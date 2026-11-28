@@ -19,15 +19,6 @@
   align-items: center;
 }
 
-.visually-hidden {
-  position: absolute;
-  inline-size: var(--q-radius-hair);
-  block-size: var(--q-radius-hair);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 // The keyboard scrolls a long column's box: its ring when it has the focus.
 .blocks:focus-visible {
   outline: var(--q-focus-width) solid var(--q-focus-color);

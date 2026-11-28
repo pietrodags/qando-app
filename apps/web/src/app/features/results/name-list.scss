@@ -81,12 +81,3 @@ li {
     font-size: var(--q-fs-xs-plus);
   }
 }
-
-.visually-hidden {
-  position: absolute;
-  width: var(--q-radius-hair);
-  height: var(--q-radius-hair);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
