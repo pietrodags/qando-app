@@ -3,11 +3,12 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Toaster } from './toast';
 
 /**
- * Shares a link: "Compartir" opens the device's share sheet, and a row always under it opens
- * WhatsApp or Telegram in a new tab, writes an email or copies the link (the toast confirms).
- * Without a share sheet, "Compartir" points to that row. Every channel carries the same title,
- * text and link, as given. Given no link, it shares the text alone, a message with nothing to
- * open, and its copy button copies the message.
+ * Shares a link from a row of round icons on one line: WhatsApp and Telegram in a new tab, the
+ * device's share sheet in the middle (only on a device that has one), an email, and a copy of the
+ * link (the toast confirms). Every channel carries the same title, text and link, as given. Given
+ * no link, it shares the text alone, a message with nothing to open, and its copy button copies
+ * the message. `small` draws it smaller, for a block under a list's item; a row with no room for
+ * its icons shrinks as a whole instead of wrapping.
  */
 @Component({
   selector: 'app-share-links',
@@ -22,9 +23,13 @@ export class ShareLinks {
   readonly text = input.required<string>();
   /** The absolute link to share; without one, the text goes alone. */
   readonly url = input<string>();
+  /** Smaller icons, for a block under each item of a list. */
+  readonly small = input<boolean>(false);
 
   private readonly transloco = inject(TranslocoService);
   private readonly toaster = inject(Toaster);
+  /** Whether the device has a share sheet: a browser without one (Firefox on a computer) has none to offer. */
+  protected readonly sheet = 'share' in navigator;
 
   private readonly message = computed(() => {
     const url = this.url();
@@ -55,16 +60,10 @@ export class ShareLinks {
       url === undefined
         ? { title: this.title(), text: this.text() }
         : { title: this.title(), text: this.text(), url };
-    // `canShare` came after `share`: a browser without it still has the share sheet.
-    const shareable = 'canShare' in navigator ? navigator.canShare(data) : true;
-    if (!('share' in navigator) || !shareable) {
-      this.toaster.show(this.transloco.translate('common.toast.useShareButtons'));
-      return;
-    }
     try {
       await navigator.share(data);
     } catch {
-      // Closed by the user, or refused by the device: the row below is still there.
+      // Closed by the user, or refused by the device: the rest of the row is still there.
     }
   }
 

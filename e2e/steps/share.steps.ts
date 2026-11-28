@@ -5,6 +5,7 @@ import type { SeededEvent } from '@qando/api/seed';
 import { createBdd } from 'playwright-bdd';
 import { type StoredEvents, test } from './fixtures.js';
 import { openSection, sectionBody } from './manage.steps.js';
+import { expectShareSheet } from './share-sheet.js';
 
 const { When, Then } = createBdd(test);
 
@@ -15,9 +16,9 @@ async function participationLink(page: Page, baseURL: string | undefined): Promi
   return `${new URL(baseURL ?? '').origin}/vote/${id}`;
 }
 
-/** That "Compartir" is there, and that WhatsApp, Telegram and email share `link` with `text`. */
+/** That the share sheet is there if any, and WhatsApp, Telegram and email share `link` with `text`. */
 async function expectShared(scope: Page | Locator, link: string, text: string): Promise<void> {
-  await expect(scope.getByRole('button', { name: 'Compartir', exact: true })).toBeVisible();
+  await expectShareSheet(scope);
   for (const channel of ['WhatsApp', 'Telegram', 'Email']) {
     const href = await scope.getByRole('link', { name: channel, exact: true }).getAttribute('href');
     expect(href, channel).toContain(encodeURIComponent(text));

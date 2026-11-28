@@ -81,7 +81,6 @@
   // among its ribbons (owner, 2026-11-28), a sage ribbon fading into the palest one.
   --q-success-bg: linear-gradient(180deg, var(--q-waves-left-mint-2), var(--q-waves-pale-sage-2));
   --q-toast-bg: var(--q-grey-850);
-  --q-share-button-bg: rgba(255, 255, 255, 0.6);
   // The main action of a page or a question (confirm a date): a green darkened until it reads at
   // 4.5:1 as the text of a white button (owner, 2026-11-22).
   --q-action: var(--q-green-700);
@@ -326,11 +325,14 @@
     var(--q-unavailable-strike) 50%,
     transparent calc(50% + 0.5px)
   );
-  // Sharing: "Compartir" and the row of channels under it.
-  --q-share-button-padding: 14px 28px;
+  // Sharing: the row of round channel icons, drawn from the icon's size (smaller under each of the
+  // management page's links); the gap and the glyphs are parts of it, so a row with no room
+  // shrinks as a whole.
   --q-share-channel-size: 50px;
-  --q-share-icon-size: 30px;
-  --q-share-brand-icon-size: 38px;
+  --q-share-channel-size-small: 40px;
+  --q-share-gap-ratio: 0.3;
+  --q-share-icon-ratio: 0.6;
+  --q-share-brand-icon-ratio: 0.76;
 
   // ---- Radii -----------------------------------------------------------------------------------
 

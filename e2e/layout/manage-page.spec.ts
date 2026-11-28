@@ -213,6 +213,13 @@ test('every stop of the deadline and of its question shows that it has the focus
 test('every section is closed as the page opens, and opens and closes with the keyboard alone', async ({
   page,
 }) => {
+  // A device with a share sheet, so each link's share block holds all its icons.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      value: () => Promise.resolve(),
+      configurable: true,
+    });
+  });
   await open(page, { ...event, emails: [sentSummary] });
   const choose = page.getByRole('button', { name: 'Elige la fecha final', exact: true });
   const links = page.getByRole('button', { name: 'Enlaces', exact: true });
@@ -243,14 +250,16 @@ test('every section is closed as the page opens, and opens and closes with the k
   await expect(page.getByText('Para votar', { exact: true })).toBeVisible();
   // The link to vote has no control in its well: its share block comes first, then the
   // results' bar chart.
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Compartir', exact: true }).first()).toBeFocused();
-  for (const name of ['WhatsApp', 'Telegram', 'Email']) {
+  for (const [role, name] of [
+    ['link', 'WhatsApp'],
+    ['link', 'Telegram'],
+    ['button', 'Compartir'],
+    ['link', 'Email'],
+    ['button', 'Copiar enlace'],
+  ] as const) {
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name, exact: true }).first()).toBeFocused();
+    await expect(page.getByRole(role, { name, exact: true }).first()).toBeFocused();
   }
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Copiar enlace' }).first()).toBeFocused();
   await page.keyboard.press('Tab');
   // The results' well comes before the card's foot, which has a round link of the same name.
   await expect(page.getByRole('link', { name: 'Ver resultados' }).first()).toBeFocused();

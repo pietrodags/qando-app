@@ -14,7 +14,7 @@ describe('ShareLinks', () => {
   });
 
   afterEach(() => {
-    for (const name of ['share', 'canShare', 'clipboard'] as const) {
+    for (const name of ['share', 'clipboard'] as const) {
       Reflect.deleteProperty(navigator, name);
     }
   });
@@ -45,6 +45,13 @@ describe('ShareLinks', () => {
     );
     if (found === undefined) throw new Error(`No button ${name}`);
     return found;
+  }
+
+  /** The names of the row's buttons and links, in their order. */
+  function channels(fixture: ComponentFixture<ShareLinks>): string[] {
+    return Array.from(element(fixture).querySelectorAll('.row > *')).map(
+      (channel) => channel.getAttribute('title') ?? '',
+    );
   }
 
   function toast(): string | null {
@@ -107,20 +114,23 @@ describe('ShareLinks', () => {
     expect(toast()).toBeNull();
   });
 
-  it("opens the device's share sheet with the title, the text and the link", async () => {
-    const share = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
-    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
-    const fixture = await render();
+  it("puts the device's share sheet in the middle of the row when it has one", async () => {
+    Object.defineProperty(navigator, 'share', { value: vi.fn(), configurable: true });
 
-    button(fixture, 'Compartir').click();
-    await fixture.whenStable();
-
-    expect(share).toHaveBeenCalledWith({ title: "L'Antic", text, url });
-    expect(toast()).toBeNull();
+    expect(channels(await render())).toEqual([
+      'WhatsApp',
+      'Telegram',
+      'Compartir',
+      'Email',
+      'Copiar enlace',
+    ]);
   });
 
-  it('opens the share sheet on a browser that cannot check the data first', async () => {
+  it('leaves the share sheet out of the row on a device with none', async () => {
+    expect(channels(await render())).toEqual(['WhatsApp', 'Telegram', 'Email', 'Copiar enlace']);
+  });
+
+  it("opens the device's share sheet with the title, the text and the link", async () => {
     const share = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     const fixture = await render();
@@ -134,7 +144,6 @@ describe('ShareLinks', () => {
 
   it('says nothing when the share sheet is closed or fails', async () => {
     const share = vi.fn(() => Promise.reject(new DOMException('Cancelled', 'AbortError')));
-    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     const fixture = await render();
 
@@ -142,28 +151,6 @@ describe('ShareLinks', () => {
     await fixture.whenStable();
 
     expect(toast()).toBeNull();
-  });
-
-  it('points to the buttons below when the device has no share sheet', async () => {
-    const fixture = await render();
-
-    button(fixture, 'Compartir').click();
-    await fixture.whenStable();
-
-    expect(toast()).toBe('Usa los botones de abajo para compartir');
-  });
-
-  it('points to the buttons below when the device cannot share these data', async () => {
-    const share = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true });
-    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
-    const fixture = await render();
-
-    button(fixture, 'Compartir').click();
-    await fixture.whenStable();
-
-    expect(share).not.toHaveBeenCalled();
-    expect(toast()).toBe('Usa los botones de abajo para compartir');
   });
 
   describe('with no link, a message alone', () => {
@@ -198,15 +185,12 @@ describe('ShareLinks', () => {
 
     it("opens the device's share sheet with the title and the text", async () => {
       const share = vi.fn(() => Promise.resolve());
-      const canShare = vi.fn(() => true);
-      Object.defineProperty(navigator, 'canShare', { value: canShare, configurable: true });
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
       const fixture = await render(null);
 
       button(fixture, 'Compartir').click();
       await fixture.whenStable();
 
-      expect(canShare).toHaveBeenCalledWith({ title: "L'Antic", text });
       expect(share).toHaveBeenCalledWith({ title: "L'Antic", text });
     });
   });

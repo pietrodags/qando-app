@@ -9,6 +9,7 @@ import { monthTitle, showMonthOf } from './create.steps.js';
 import { datesOnScreen, day, dayNames } from './dates-calendar.js';
 import { storeOwned } from './events.steps.js';
 import { type ScenarioClock, type StoredEvents, test } from './fixtures.js';
+import { expectShareSheet } from './share-sheet.js';
 import { pageHeaders, signInThroughTheApi } from './sign-in.steps.js';
 import { currentStep } from './step-card.js';
 import { expectNoVoting } from './vote.steps.js';
@@ -869,7 +870,7 @@ Then(
   async ({ page, events }, text: string) => {
     const shown = events.openedOn ?? page;
     await expect(shown.getByText(text, { exact: true })).toBeVisible();
-    await expect(shown.getByRole('button', { name: 'Compartir', exact: true })).toBeVisible();
+    await expectShareSheet(shown);
     // Every channel carries the text alone: nothing is left to link to.
     for (const channel of ['WhatsApp', 'Telegram', 'Email']) {
       const link = shown.getByRole('link', { name: channel, exact: true });
