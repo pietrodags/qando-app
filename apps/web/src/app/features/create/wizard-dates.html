@@ -1,5 +1,6 @@
-<!-- The step's question and, beside it, the sparkles: the button that opens the smart calendar,
-     lit while it is open, when a press closes it; under the mouse they say what they do. -->
+<!-- The step's question and, at the start of its row, the sparkles: the button that opens the
+     smart calendar, lit while it is open, when a press closes it; under the mouse they say what
+     they do. Screen readers hear the question first. -->
 <div class="top">
   <p class="question">{{ 'create.dates.question' | transloco }}</p>
   <app-smart-calendar-toggle [open]="asking()" (pressed)="ask(!asking())" />

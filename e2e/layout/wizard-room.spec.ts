@@ -1,6 +1,9 @@
 // The organizer wizard as the browser draws it, at each width: the label of the card on screen
 // ("paso 1", "último paso") stands apart from what the step asks under it, every step's question
-// (in the text's grey) and the last step's labels are bold in the brand's typeface, and the last step's "Voto anónimo"
+// (in the text's grey) and the last step's labels are bold in the brand's typeface, the dates
+// step's question is centred on the calendar with the sparkles at its row's start, in line with
+// the trash under the calendar, and its "Horario" is bold too, with a mouse and with a finger,
+// and the last step's "Voto anónimo"
 // reads its ⓘ, its name and then its switch, the switch at the fields' right edge. The API is not
 // called for anything these checks need, so nothing is stored or sent.
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -115,6 +118,65 @@ test("every step's question is bold in the brand's typeface, in the text's grey"
   await next();
   await expectQuestion(question('¿Confirmas?'));
 });
+
+/** From the home page to the dates step, Saturday 20 June marked with the keyboard. */
+async function toDatesWithADay(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/');
+  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(currentStep(page).getByRole('button', { name: 'Limpiar selección' })).toBeVisible();
+  await settled(page);
+}
+
+/** Where the drawing of a button's icon starts on screen, its lines' left. */
+function drawingLeft(button: Locator): Promise<number> {
+  return button.evaluate((element) =>
+    Math.min(
+      ...[...element.querySelectorAll('svg path')].map((line) => line.getBoundingClientRect().left),
+    ),
+  );
+}
+
+for (const finger of [false, true]) {
+  test.describe(finger ? 'with a finger' : 'with a mouse', () => {
+    test.use({ hasTouch: finger });
+
+    test('the dates step asks its question centred on the calendar, the sparkles in line with the trash', async ({
+      page,
+    }) => {
+      await toDatesWithADay(page);
+      const step = currentStep(page);
+      const sparkles = step.getByRole('button', { name: 'Generar fechas con IA', exact: true });
+      const trash = step.getByRole('button', { name: 'Limpiar selección' });
+
+      const question = await box(step.getByText('¿Cuándo?', { exact: true }));
+      const calendar = await box(step.locator('.calendar'));
+      const toggle = await box(sparkles);
+
+      expect(
+        Math.abs(question.x + question.width / 2 - (calendar.x + calendar.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs((await drawingLeft(sparkles)) - (await drawingLeft(trash))),
+      ).toBeLessThanOrEqual(1);
+      // On one line: the two share their middle.
+      expect(
+        Math.abs(toggle.y + toggle.height / 2 - (question.y + question.height / 2)),
+      ).toBeLessThanOrEqual(2);
+    });
+
+    test('the name of the dates step\'s switch, "Horario", is bold in the brand\'s typeface', async ({
+      page,
+    }) => {
+      await toDatesWithADay(page);
+
+      await expectBrandBold(currentStep(page).getByText('Horario', { exact: true }));
+    });
+  });
+}
 
 test('"Voto anónimo" reads its ⓘ, its name and its switch, the switch at the fields\' right edge', async ({
   page,

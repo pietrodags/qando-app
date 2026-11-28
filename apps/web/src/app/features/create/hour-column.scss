@@ -381,16 +381,6 @@
   }
 }
 
-// What screen readers hear when an hour is held: the eyes have the tip.
-.visually-hidden {
-  position: absolute;
-  width: var(--q-radius-hair);
-  height: var(--q-radius-hair);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 // The trash's place right under the column, kept with the trash's height where the room of the
 // list spares it (`PLACE_PX`), so that nothing under the columns moves when the trash comes; it
 // takes nothing while it is neither kept nor holds the trash. The trash is centred in it, its

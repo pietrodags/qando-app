@@ -36,15 +36,6 @@
   margin-top: var(--q-space-9);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: var(--q-radius-hair);
-  height: var(--q-radius-hair);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .nav-button {
   @include controls.round-button;
 }
