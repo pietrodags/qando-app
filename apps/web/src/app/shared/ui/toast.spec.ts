@@ -53,10 +53,10 @@ describe('Toast', () => {
 
     toaster.show('Enlace copiado');
     vi.advanceTimersByTime(1500);
-    toaster.show('Usa los botones de abajo para compartir');
+    toaster.show('Mensaje copiado');
     vi.advanceTimersByTime(1500);
 
-    expect(shown(element)).toBe('Usa los botones de abajo para compartir');
+    expect(shown(element)).toBe('Mensaje copiado');
     vi.advanceTimersByTime(500);
     expect(shown(element)).toBeUndefined();
   });

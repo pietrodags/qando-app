@@ -1,46 +1,32 @@
-@use 'controls';
-
-// "Compartir" as a translucent pill, and under it the row of round channel icons.
+// The row of round channel icons, on one line in the middle of the block. Every part is drawn
+// from the icon's size, so where the block has no room for the row at that size the whole row
+// shrinks to fit, never wrapping (five icons at 50 px need 310 px; a 375 px phone's card gives 283).
 :host {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--q-space-8);
-}
-
-.share {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--q-space-4);
-  padding: var(--q-share-button-padding);
-  border: 0;
-  border-radius: var(--q-radius-pill);
-  background: var(--q-share-button-bg);
-  color: var(--q-text);
-  font: inherit;
-  font-size: var(--q-fs-md);
-  cursor: pointer;
-
-  @include controls.raised-hover;
-
-  svg {
-    width: var(--q-icon-size-sm);
-    height: var(--q-icon-size-sm);
-  }
+  display: block;
+  // The block takes its parent's width, which the row measures (a container's own width cannot
+  // come from what it holds).
+  width: 100%;
+  container-type: inline-size;
 }
 
 .row {
+  --channel: min(var(--q-share-channel-size), 100cqi / var(--q-share-row-span));
+
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: var(--q-space-7);
+  gap: calc(var(--channel) * var(--q-share-gap-ratio));
+
+  &.small {
+    --channel: min(var(--q-share-channel-size-small), 100cqi / var(--q-share-row-span));
+  }
 }
 
 .channel {
   display: grid;
+  flex: none;
   place-items: center;
-  width: var(--q-share-channel-size);
-  height: var(--q-share-channel-size);
+  width: var(--channel);
+  height: var(--channel);
   padding: 0;
   border: 0;
   border-radius: var(--q-radius-circle);
@@ -50,22 +36,19 @@
   transition: transform var(--q-duration-quick) var(--q-ease);
 
   svg {
-    width: var(--q-share-icon-size);
-    height: var(--q-share-icon-size);
+    width: calc(var(--channel) * var(--q-share-icon-ratio));
+    height: calc(var(--channel) * var(--q-share-icon-ratio));
   }
 
   &.brand svg {
-    width: var(--q-share-brand-icon-size);
-    height: var(--q-share-brand-icon-size);
+    width: calc(var(--channel) * var(--q-share-brand-icon-ratio));
+    height: calc(var(--channel) * var(--q-share-brand-icon-ratio));
   }
 
   &:hover {
     transform: scale(1.1);
   }
-}
 
-.share,
-.channel {
   &:focus-visible {
     outline: var(--q-focus-width) solid var(--q-focus-color);
     outline-offset: var(--q-focus-offset);
