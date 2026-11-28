@@ -126,11 +126,6 @@
   display: flex;
   align-items: center;
   margin-inline-start: auto;
-
-  // Its name, which the switch takes from here.
-  app-switch {
-    font-weight: var(--q-fw-bold);
-  }
 }
 
 // The organizer's name, under the note.

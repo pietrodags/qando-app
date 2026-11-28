@@ -476,11 +476,8 @@ app-ask-first-button {
 }
 
 // The "Horario" switch: at the end of the row under the calendar, or between the two arrows,
-// near "Siguiente" but not so near that a finger presses one for the other. Its name, which the
-// switch takes from here, is bold, as the last step's "Voto anónimo".
+// near "Siguiente" but not so near that a finger presses one for the other.
 app-switch {
-  font-weight: var(--q-fw-bold);
-
   .tools & {
     grid-column: 3;
     justify-self: end;
