@@ -161,8 +161,9 @@
   --q-ended-closed-icon: var(--q-grey-600);
   --q-ended-confirmed-icon: var(--q-success-icon);
   // The cancelled card in a warm peach coral that goes with the cream paper and the greens,
-  // ending in a warm white as the other cards do, its ✕ on a toasted coral (the white ✕ on it
-  // at 3.4:1, an icon's 3:1); the red of "Cancelar evento" stays (owner, 2026-11-28).
+  // ending in a warm white as the other cards do, its crossed-out calendar on a toasted coral (the
+  // white calendar on it at 3.4:1, an icon's 3:1); the red of "Cancelar evento" stays (owner,
+  // 2026-11-28).
   --q-ended-cancelled-icon: #d96c4f;
   --q-ended-cancelled-bg: linear-gradient(180deg, #f9d3c2, #fdf0e8);
   --q-success-check: var(--q-white);

@@ -91,7 +91,7 @@ const indicatorPairs: Record<string, string[]> = {
   '--q-engaged': neutralSurfaces,
   // The thank-you icon: its meaning is the white tick, drawn on the green circle.
   '--q-success-check': ['--q-success-icon'],
-  // The cancelled card's icon: the white ✕ on its coral circle.
+  // The cancelled card's icon: the white crossed-out calendar on its coral circle.
   '--q-white': ['--q-ended-cancelled-icon'],
   // The ring round the chosen date, on its white well, and round "Enviar" under the mouse.
   '--q-ring-confirm': ['--q-surface', '--q-button-bg'],
@@ -165,7 +165,7 @@ describe('design tokens', () => {
     }
   });
 
-  it('colours the cancelled card a warm peach and the circle behind its ✕ a toasted coral', () => {
+  it('colours the cancelled card a warm peach and the circle behind its crossed-out calendar a toasted coral', () => {
     expect(stops('--q-ended-cancelled-bg')).toEqual(['#f9d3c2', '#fdf0e8']);
     expect(token('--q-ended-cancelled-icon')).toBe('#d96c4f');
   });
