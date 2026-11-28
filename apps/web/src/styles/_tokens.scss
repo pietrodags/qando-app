@@ -327,13 +327,12 @@
   );
   // Sharing: the row of round channel icons, drawn from the icon's size (smaller under each of the
   // management page's links); the gap and the glyphs are parts of it, so a row with no room
-  // shrinks as a whole. Five icons and four gaps span 6.2 icons.
+  // shrinks as a whole.
   --q-share-channel-size: 50px;
   --q-share-channel-size-small: 40px;
   --q-share-gap-ratio: 0.3;
   --q-share-icon-ratio: 0.6;
   --q-share-brand-icon-ratio: 0.76;
-  --q-share-row-span: 6.2;
 
   // ---- Radii -----------------------------------------------------------------------------------
 

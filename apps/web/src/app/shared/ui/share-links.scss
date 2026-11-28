@@ -10,14 +10,21 @@
 }
 
 .row {
-  --channel: min(var(--q-share-channel-size), 100cqi / var(--q-share-row-span));
+  // Four icons, or five with the device's share sheet; the row spans them and their gaps.
+  --icons: 4;
+  --span: calc(var(--icons) + (var(--icons) - 1) * var(--q-share-gap-ratio));
+  --channel: min(var(--q-share-channel-size), 100cqi / var(--span));
 
   display: flex;
   justify-content: center;
   gap: calc(var(--channel) * var(--q-share-gap-ratio));
 
+  &:has(> :nth-child(5)) {
+    --icons: 5;
+  }
+
   &.small {
-    --channel: min(var(--q-share-channel-size-small), 100cqi / var(--q-share-row-span));
+    --channel: min(var(--q-share-channel-size-small), 100cqi / var(--span));
   }
 }
 

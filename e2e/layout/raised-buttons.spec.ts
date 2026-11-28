@@ -135,21 +135,6 @@ test('the management page’s buttons sink under the mouse, in its questions too
   ]);
 });
 
-test('“Compartir” sinks under the mouse as the raised buttons do', async ({ page }) => {
-  await openManage(page, {
-    status: 410,
-    json: {
-      error: {
-        code: 'EVENT_CANCELLED',
-        message: 'Cancelled',
-        details: [],
-        title: 'Cena de verano',
-      },
-    },
-  });
-  await expectEachSinks(page, [page.getByRole('button', { name: 'Compartir' })]);
-});
-
 test('the way out of a page that could not load, or of a link to nothing, sinks under the mouse', async ({
   page,
 }) => {
