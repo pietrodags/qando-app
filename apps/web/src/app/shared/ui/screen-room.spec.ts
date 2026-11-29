@@ -385,12 +385,15 @@ describe('screenRoom', () => {
       installTestScreen();
       clock = installMotionClock();
       // An element is as tall as written on it while it glides, or as its part says.
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return this.style.height === ''
-          ? Number(this.dataset['height'] ?? 0)
-          : parseFloat(this.style.height);
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      const drawn = rect.getMockImplementation();
+      rect.mockImplementation(function (this: HTMLElement) {
+        const height =
+          this.style.height === ''
+            ? Number(this.dataset['height'] ?? 0)
+            : parseFloat(this.style.height);
+        const { top, bottom } = drawn?.call(this) ?? new DOMRect();
+        return { top, bottom, height } as DOMRect;
       });
     });
 

@@ -8,7 +8,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 
 @Component({
   imports: [Unfold],
-  styles: '.block { margin: 16px 0 8px; padding: 4px 0 2px; }',
+  styles: '.block { height: 30px; margin: 16px 0 8px; padding: 4px 0 2px; }',
   template: `<p>Antes</p>
     <div class="block" *appUnfold="open()"><span>Dentro</span></div>
     <p>Después</p>`,
@@ -114,6 +114,16 @@ describe('Unfold', () => {
     expect(parseFloat(style['margin-bottom'] ?? '')).toBeCloseTo(8, 0);
     expect(parseFloat(style['padding-top'] ?? '')).toBeCloseTo(4, 0);
     expect(parseFloat(style['padding-bottom'] ?? '')).toBeCloseTo(2, 0);
+  });
+
+  // The room inside it as well: every box measures its height with its padding.
+  it('grows the element to the height its styles give it, its padding inside it', async () => {
+    const fixture = await render(false);
+    await turn(fixture, true);
+
+    clock.advance(399);
+
+    expect(parseFloat(written(shown(fixture))['height'] ?? '')).toBeCloseTo(30, 0);
   });
 
   it('ends unfolded in 0.4 s, giving the element its own styles back', async () => {

@@ -46,27 +46,28 @@ class Host {
 
 describe('Swap', () => {
   let clock: MotionClock;
-  const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
 
   beforeEach(() => {
     // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     clock = installMotionClock();
-    // jsdom lays nothing out: an element is as tall as written on it, or as its part says.
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.style.height === ''
+    // jsdom lays nothing out: an element is as tall as written on it, or as its part says, to the
+    // fraction of a pixel.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const height =
+        this.style.height === ''
           ? Number(this.dataset['height'] ?? 0)
           : parseFloat(this.style.height);
-      },
+      return { height } as DOMRect;
     });
   });
 
   afterEach(() => {
     clock.uninstall();
-    if (offsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeight);
+    vi.restoreAllMocks();
   });
 
   async function render({ loaded = true }: { loaded?: boolean } = {}): Promise<

@@ -74,6 +74,24 @@ interface Marks {
   readonly cuts: HTMLElement[];
 }
 
+/**
+ * An unfolding of a block (`Motion.unfolding`), played either way: a change of way while it moves
+ * turns it round from where it is.
+ */
+export interface Unfolding {
+  /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
+  unfold(): void;
+  /** Folds the block to nothing. */
+  fold(): void;
+  /** Stops it where it is. */
+  stop(): void;
+}
+
+/** How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds). */
+function heightOf(element: HTMLElement): number {
+  return element.getBoundingClientRect().height;
+}
+
 /** A box gliding from the height of the part that went to that of the part that came. */
 interface Glide {
   readonly coming: HTMLElement;
@@ -109,22 +127,25 @@ export class Motion {
   }
 
   /**
-   * A paused unfolding of `block`, which is on the page, from nothing (`FOLDED`) to its own
-   * height, opacity and room: `null` while nothing moves. Played forward it unfolds the block and
-   * gives it its own styles back at the end; played backwards it folds it.
+   * An unfolding of `block`, which is on the page with its content drawn, between nothing
+   * (`FOLDED`) and its own height, opacity and room as they are now: `null` while nothing moves.
+   * It starts `from` one end, written on the block at once; `ends` are told when it reaches one.
    */
   unfolding(
     block: HTMLElement,
+    from: 'folded' | 'unfolded',
     ends: { readonly unfolded: () => void; readonly folded: () => void },
-  ): Tween | null {
+  ): Unfolding | null {
     const engine = this.playing();
     if (engine === null) return null;
+    // Read before the tween writes `FOLDED`: its height with its padding, as every box is
+    // measured, and the room its styles give it.
     const own = getComputedStyle(block);
-    return engine.fromTo(
+    const tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
       {
-        height: 'auto',
+        height: own.height,
         opacity: 1,
         marginTop: own.marginTop,
         marginBottom: own.marginBottom,
@@ -139,6 +160,19 @@ export class Motion {
         onReverseComplete: ends.folded,
       },
     );
+    // At its end without telling it: the block is as it is now.
+    if (from === 'unfolded') tween.progress(1, true);
+    return {
+      unfold: () => {
+        tween.play();
+      },
+      fold: () => {
+        tween.reverse();
+      },
+      stop: () => {
+        tween.kill();
+      },
+    };
   }
 
   /**
@@ -148,7 +182,7 @@ export class Motion {
   growth(element: Element): number {
     let growth = 0;
     for (const [box, { coming }] of this.glides) {
-      if (element.contains(box)) growth += coming.offsetHeight - box.offsetHeight;
+      if (element.contains(box)) growth += heightOf(coming) - heightOf(box);
     }
     return growth;
   }
@@ -187,7 +221,7 @@ export class Motion {
     before?.finish();
     before?.glide.kill();
     before?.fadeIn.kill();
-    const from = before === undefined ? going.offsetHeight : box.offsetHeight;
+    const from = heightOf(before === undefined ? going : box);
     // A stacking context of its own, for the part that goes to be under the one that comes.
     Object.assign(box.style, { position: 'relative', isolation: 'isolate', clipPath: GLIDE_CLIP });
     Object.assign(going.style, {
@@ -232,10 +266,10 @@ export class Motion {
     const progress = { done: 0 };
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
     const follow = (): void => {
-      const height = from + (coming.offsetHeight - from) * progress.done;
+      const height = from + (heightOf(coming) - from) * progress.done;
       box.style.height = `${String(height)}px`;
       for (const { part, foot } of feet) {
-        const by = `0px ${String(height - part.offsetHeight)}px`;
+        const by = `0px ${String(height - heightOf(part))}px`;
         for (const element of foot) element.style.translate = by;
       }
     };
@@ -318,7 +352,7 @@ export class Unfold {
   private readonly injector = inject(Injector);
   private view: EmbeddedViewRef<unknown> | null = null;
   /** The unfolding or folding under way, if any. */
-  private tween: Tween | null = null;
+  private moving: Unfolding | null = null;
 
   constructor() {
     let first = true;
@@ -331,14 +365,14 @@ export class Unfold {
       first = false;
     });
     inject(DestroyRef).onDestroy(() => {
-      this.tween?.kill();
+      this.moving?.stop();
     });
   }
 
   private open(first: boolean): void {
     if (this.view !== null) {
       // Folding: it turns round.
-      this.tween?.play();
+      this.moving?.unfold();
       return;
     }
     const view = this.container.createEmbeddedView(this.template);
@@ -349,8 +383,8 @@ export class Unfold {
       {
         write: () => {
           if (this.view !== view) return;
-          this.tween = this.unfolding(view);
-          this.tween?.play();
+          this.moving = this.unfolding(view, 'folded');
+          this.moving?.unfold();
         },
       },
       { injector: this.injector },
@@ -361,15 +395,15 @@ export class Unfold {
     const view = this.view;
     if (view === null) return;
     // Unfolded and still, it folds from its height as it is now.
-    this.tween ??= this.unfolding(view)?.progress(1, true) ?? null;
-    if (this.tween === null) this.remove();
-    else this.tween.reverse();
+    this.moving ??= this.unfolding(view, 'unfolded');
+    if (this.moving === null) this.remove();
+    else this.moving.fold();
   }
 
-  private unfolding(view: EmbeddedViewRef<unknown>): Tween | null {
-    return this.motion.unfolding(view.rootNodes[0] as HTMLElement, {
+  private unfolding(view: EmbeddedViewRef<unknown>, from: 'folded' | 'unfolded'): Unfolding | null {
+    return this.motion.unfolding(view.rootNodes[0] as HTMLElement, from, {
       unfolded: () => {
-        this.tween = null;
+        this.moving = null;
       },
       folded: () => {
         this.remove();
@@ -378,7 +412,7 @@ export class Unfold {
   }
 
   private remove(): void {
-    this.tween = null;
+    this.moving = null;
     this.view = null;
     this.container.clear();
   }
