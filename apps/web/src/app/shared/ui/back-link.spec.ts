@@ -1,4 +1,5 @@
-import { Location } from '@angular/common';
+import { Location, PlatformLocation } from '@angular/common';
+import { MockPlatformLocation } from '@angular/common/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, type Routes, provideRouter } from '@angular/router';
@@ -110,13 +111,31 @@ describe('backTrail', () => {
 
   it('keeps it when the page opens with the app, as on a reload, which brings the last state back', async () => {
     const list = await open('/my-events');
-    const onward = list.trail().onward;
+    await open('/manage/k3Jd9', list.trail().onward);
+    const browser = TestBed.inject(PlatformLocation);
+    const entry = { url: browser.pathname, state: browser.getState() };
+
+    // The app starts again on the same entry of the browser's history, its state kept.
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter(pages())] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(pages()),
+        {
+          provide: PlatformLocation,
+          useFactory: () => {
+            const reloaded = new MockPlatformLocation();
+            reloaded.replaceState(entry.state, '', entry.url);
+            return reloaded;
+          },
+        },
+      ],
+    });
     harness = await RouterTestingHarness.create();
+    router().initialNavigation();
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
 
-    await open('/manage/k3Jd9', onward);
-
+    expect(router().url).toBe('/manage/k3Jd9');
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
   });
 
@@ -158,6 +177,39 @@ describe('backTrail', () => {
     expect(router().url).toBe('/manage/a');
     expect(arrow()).toBeNull();
     expect(kept.trail().onward).toEqual({ backTrail: ['/manage/a'] });
+  });
+
+  it('follows the history to another entry of the same address, which the router does not open again', async () => {
+    router().setUpLocationChangeListener();
+    const location = TestBed.inject(Location);
+    /** The browser moves through its history, and tells of it in a later task. */
+    const go = async (steps: number): Promise<void> => {
+      location.historyGo(steps);
+      await new Promise((resolve) => setTimeout(resolve));
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+    };
+    // From the wizard, then from the list.
+    await open('/manage/a');
+    const list = await open('/my-events');
+    await open('/manage/a', list.trail().onward);
+
+    await go(-2);
+    expect(router().url).toBe('/manage/a');
+    expect(arrow()).toBeNull();
+
+    await go(2);
+    expect(router().url).toBe('/manage/a');
+    expect(arrow()?.getAttribute('href')).toBe('/my-events');
+  });
+
+  it('keeps it when a link opens the page it is on again, which leaves the history as it was', async () => {
+    const list = await open('/my-events');
+    await open('/manage/a', list.trail().onward);
+
+    await open('/manage/a');
+
+    expect(arrow()?.getAttribute('href')).toBe('/my-events');
   });
 
   it.each([

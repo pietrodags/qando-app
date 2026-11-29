@@ -253,6 +253,9 @@ test('the management page opened from "Mis eventos" has its arrow back beside th
   }
 
   await expectArrowBesideTitle(card, 'Volver a Mis eventos', '/my-events');
+  // A reload keeps it: the browser keeps the state of the page's entry in its history.
+  await page.reload();
+  await expect(card.getByRole('link', { name: 'Volver a Mis eventos' })).toBeVisible();
 });
 
 test('the results opened from the management page have their arrow back beside the title', async ({

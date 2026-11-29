@@ -1,7 +1,13 @@
 import { Component, type Signal, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
-import { combineLatest, map } from 'rxjs';
+import {
+  ActivatedRoute,
+  NavigationSkipped,
+  Router,
+  RouterLink,
+  type UrlTree,
+} from '@angular/router';
+import { combineLatest, filter, map, merge } from 'rxjs';
 
 /** Where the history's state keeps the trail: the pages to go back to, the nearest first. */
 const TRAIL = 'backTrail';
@@ -30,15 +36,26 @@ export interface BackTrail {
  * history's state, so the arrow stays after a reload and when the browser goes back or forward to
  * the page, and the arrow carries the rest of it, so the page it goes back to keeps its own. The
  * router keeps a page for another address of its route (another event, as when the history jumps
- * from one to another): the trail is then the one of the navigation to that address. Called
- * while the page is built, while its navigation is still on.
+ * from one to another): the trail is then the one of the navigation to that address; and when the
+ * browser's history moves to another entry of the address on, the one of that entry. Called while
+ * the page is built, while its navigation is still on.
  */
 export function backTrail(): Signal<BackTrail> {
   const router = inject(Router);
   const route = inject(ActivatedRoute);
   // Each address the page shows comes with its navigation, still on while the route changes.
   const shown = combineLatest([route.url, route.queryParams, route.fragment]);
-  return toSignal(shown.pipe(map(() => trailOf(router))), { requireSync: true });
+  // The router does not open the address it is on again, but an entry of the history has its own
+  // state; a link to the page it is on leaves the history as it was.
+  const sameAddressEntry = router.events.pipe(
+    filter(
+      (event) =>
+        event instanceof NavigationSkipped && router.currentNavigation()?.trigger !== 'imperative',
+    ),
+  );
+  return toSignal(merge(shown, sameAddressEntry).pipe(map(() => trailOf(router))), {
+    requireSync: true,
+  });
 }
 
 /** The way back the navigation on, or the last one, carries. */
