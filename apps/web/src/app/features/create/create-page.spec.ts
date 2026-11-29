@@ -362,6 +362,25 @@ describe('CreatePage', () => {
       expect(card(fixture)?.querySelector('app-wizard-finish')).not.toBeNull();
     });
 
+    it('carries the row of the "+" button over the times\' arrows with them on a touch screen, as their summary comes', async () => {
+      installTestScreen({ '(min-width: 650px)': true, '(hover: none), (pointer: coarse)': true });
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      const fixture = await askForTimes();
+      await press(fixture, /^Siguiente$/);
+
+      await press(fixture, /^Siguiente$/);
+
+      // jsdom lays nothing out: the row is where it is, carried by nothing.
+      const row = card(fixture)?.querySelector<HTMLElement>('app-wizard-times app-save-offer');
+      expect(row?.style.translate).toBe('0px 0px');
+    });
+
     it('moves the focus to the card when the times give way to their summary, and back', async () => {
       const fixture = await askForTimes();
       await press(fixture, /^Siguiente$/);
