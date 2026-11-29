@@ -21,6 +21,7 @@ import { ShareLinks } from '../../shared/ui/share-links';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { longDate } from '../vote/display';
 import { VoteEnded } from '../vote/vote-ended';
+import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { notSavedOnArrival } from './back-to-management';
 import { CancelEvent } from './cancel-event';
 import { EventDeadline } from './event-deadline';
@@ -46,6 +47,7 @@ import { FinalDate, type FinalDateNotice } from './final-date';
 @Component({
   selector: 'app-manage-page',
   imports: [
+    BackLink,
     CancelEvent,
     ErrorState,
     EventDeadline,
@@ -90,6 +92,8 @@ export class ManagePage {
   protected readonly failure = requestFailure(() => this.failed());
   /** Why the options saved in the editor were not, when the page was opened from it. */
   private readonly notSaved = notSavedOnArrival();
+  /** Its arrow back to the list of events, when opened from it, and what its links carry. */
+  protected readonly trail = backTrail();
   /**
    * What "Elige la fecha final" says: why the options saved in the editor that opened the page
    * were not, then why the last confirmation was not made; a new event starts with none.

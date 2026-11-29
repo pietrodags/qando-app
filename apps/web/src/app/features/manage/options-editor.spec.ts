@@ -9,6 +9,7 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { backTrail } from '../../shared/ui/back-link';
 import { Toaster } from '../../shared/ui/toast';
 import { EventManagement } from './event-management';
 import { OptionsEditor } from './options-editor';
@@ -20,11 +21,16 @@ const OPTIONS = '/api/events/k3Jd9/options';
 const SAVED = 'Opciones guardadas: el enlace para votar ya muestra las nuevas.';
 const FAILED = 'No se han podido guardar las opciones. Inténtalo de nuevo.';
 
-@Component({ template: '' })
-class ManageStub {}
+/** The pages around the editor, with their way back. */
+@Component({ selector: 'app-manage-stub', template: '' })
+class ManageStub {
+  readonly trail = backTrail();
+}
 
-@Component({ template: '' })
-class Elsewhere {}
+@Component({ selector: 'app-elsewhere', template: '' })
+class Elsewhere {
+  readonly trail = backTrail();
+}
 
 function id(n: number): string {
   return `6f1c2a0e-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
@@ -225,6 +231,60 @@ describe('OptionsEditor', () => {
 
   it('is styled only with tokens', () => {
     expect(literalValues(editorStyles)).toEqual([]);
+  });
+
+  describe('opened from a management page that goes back to the list of events', () => {
+    /** The list, its event's management page from it, then the editor from there. */
+    async function openedFromTheList(): Promise<void> {
+      harness = await RouterTestingHarness.create('/my-events');
+      fixture = harness.fixture;
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/manage/k3Jd9', { state: (page() as Elsewhere).trail.onward });
+      await router.navigateByUrl('/manage/k3Jd9/options', {
+        state: (page() as ManageStub).trail.onward,
+      });
+      TestBed.tick();
+      httpTesting.expectOne(MANAGED).flush(cena);
+      await update();
+    }
+
+    function page(): unknown {
+      return harness.routeDebugElement?.componentInstance;
+    }
+
+    it('goes back to it, still going back to the list, once saved', async () => {
+      await openedFromTheList();
+
+      await click(forward());
+      httpTesting.expectOne(OPTIONS).flush(cena);
+      await update();
+
+      expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
+      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+    });
+
+    it('goes back to it, still going back to the list, when the options were not saved', async () => {
+      await openedFromTheList();
+
+      await click(forward());
+      httpTesting
+        .expectOne(OPTIONS)
+        .flush(errorBody('VOTES_EXIST'), { status: 409, statusText: 'Conflict' });
+      await update();
+
+      expect(at().state).toMatchObject({ notice: 'votedMeanwhile' });
+      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+    });
+
+    it('goes back to it, still going back to the list, with "Volver sin guardar"', async () => {
+      await openedFromTheList();
+
+      leave().click();
+      await update();
+
+      expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
+      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+    });
   });
 
   describe('while the event is read', () => {

@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'corner-label';
 
 :host {
   display: flex;
@@ -142,27 +143,9 @@
 
 // Readable text with the same coloured dot beside it for every step.
 .step-label {
-  position: absolute;
+  @include corner-label.corner-label(var(--q-step-dot));
+
   z-index: var(--q-z-cell);
-  top: var(--q-space-7);
-  right: var(--q-space-8);
-  display: flex;
-  align-items: center;
-  gap: var(--q-space-4);
-  margin: 0;
-  font-size: var(--q-fs-md);
-
-  @include bp.from-tablet {
-    font-size: var(--q-fs-base);
-  }
-
-  &::before {
-    content: '';
-    width: var(--q-space-4);
-    height: var(--q-space-4);
-    border-radius: var(--q-radius-circle);
-    background: var(--q-step-dot);
-  }
 }
 
 // The folded step's strip is its button: pressing it goes back to the step.

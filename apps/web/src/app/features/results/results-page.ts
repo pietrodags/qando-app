@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
 import { apiError, apiResource } from '../../core/api/api-resource';
+import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
@@ -40,6 +41,7 @@ interface Counter {
 @Component({
   selector: 'app-results-page',
   imports: [
+    BackLink,
     ErrorState,
     LoadingState,
     NameList,
@@ -55,6 +57,8 @@ interface Counter {
 export class ResultsPage {
   /** The results ID, from the route. */
   readonly resultsId = input.required<string>();
+  /** Its arrow back to the event's management page, when opened from it. */
+  protected readonly trail = backTrail();
 
   private readonly transloco = inject(TranslocoService);
   protected readonly labels = inject(OptionLabels);

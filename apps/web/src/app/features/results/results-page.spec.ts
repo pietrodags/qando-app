@@ -1,10 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import type { Option, Results, ResultsOption } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { backTrail } from '../../shared/ui/back-link';
 import { ResultsPage } from './results-page';
 import pageStyles from './results-page.scss' with { loader: 'text' };
 
@@ -452,6 +455,55 @@ describe('ResultsPage', () => {
       expect(decodeURIComponent(whatsapp?.href ?? '')).toContain(
         'Mira los resultados de la votación para Cena de verano\n\n',
       );
+    });
+  });
+
+  describe('its way back', () => {
+    /** The page the results may be opened from, with its way back. */
+    @Component({ selector: 'app-around', template: '' })
+    class Around {
+      readonly trail = backTrail();
+    }
+
+    @Component({ imports: [ResultsPage], template: '<app-results-page resultsId="Qw7p2" />' })
+    class ResultsRoute {}
+
+    let harness: RouterTestingHarness;
+
+    /** The results, opened from the event's management page or from somewhere else. */
+    async function arrive(from: 'management' | 'elsewhere'): Promise<HTMLElement> {
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'manage/k3Jd9', component: Around },
+        { path: 'results/Qw7p2', component: ResultsRoute },
+        { path: '**', component: Around },
+      ]);
+      harness = await RouterTestingHarness.create(from === 'management' ? '/manage/k3Jd9' : '/');
+      const opener = harness.routeDebugElement?.componentInstance as Around;
+      await router.navigateByUrl(
+        '/results/Qw7p2',
+        from === 'management' ? { state: opener.trail.onward } : {},
+      );
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(oneWinner);
+      await harness.fixture.whenStable();
+      return harness.fixture.nativeElement as HTMLElement;
+    }
+
+    it('goes back to the management page when opened from it, the arrow beside the title', async () => {
+      const page = await arrive('management');
+
+      const arrow = page.querySelector('app-back-link a');
+      expect(arrow?.getAttribute('href')).toBe('/manage/k3Jd9');
+      expect(arrow?.getAttribute('aria-label')).toBe('Volver a la gestión');
+      expect(page.querySelector('.heading > app-back-link + h1.title')).not.toBeNull();
+    });
+
+    it('has no arrow when opened from its link, as a participant does', async () => {
+      const page = await arrive('elsewhere');
+
+      expect(page.querySelector('app-back-link')).toBeNull();
+      expect(page.querySelector('.heading > h1.title')?.textContent.trim()).toBe('Cena de verano');
     });
   });
 });

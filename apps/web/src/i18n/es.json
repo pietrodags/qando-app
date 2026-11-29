@@ -171,6 +171,7 @@
   },
   "results": {
     "cornerLabel": "resultados",
+    "back": "Volver a la gestión",
     "sentence": {
       "one": "La fecha elegida es:",
       "oneGroup": "Las fechas elegidas son:",
@@ -381,6 +382,7 @@
   },
   "manage": {
     "cornerLabel": "gestión",
+    "back": "Volver a Mis eventos",
     "state": {
       "open": "Votación abierta hasta el <strong>{deadline}</strong>",
       "closed": "Votación cerrada el <strong>{deadline}</strong>",

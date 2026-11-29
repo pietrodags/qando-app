@@ -1,0 +1,28 @@
+@use 'breakpoints' as bp;
+
+// The label in a card's top right corner, a coloured dot before its text: the wizard's steps and
+// the management and results pages. The same place, size and dot on every card, only the dot's
+// colour its own; the card is the label's containing block.
+@mixin corner-label($dot) {
+  position: absolute;
+  top: var(--q-space-7);
+  right: var(--q-space-8);
+  display: flex;
+  align-items: center;
+  gap: var(--q-space-4);
+  margin: 0;
+  font-family: var(--q-font-brand);
+  font-size: var(--q-fs-md);
+
+  @include bp.from-tablet {
+    font-size: var(--q-fs-base);
+  }
+
+  &::before {
+    content: '';
+    width: var(--q-space-4);
+    height: var(--q-space-4);
+    border-radius: var(--q-radius-circle);
+    background: $dot;
+  }
+}

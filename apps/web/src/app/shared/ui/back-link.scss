@@ -1,0 +1,31 @@
+@use 'controls';
+
+// One line high in the text around it, so that standing at the top of a title it is in the middle
+// of the title's first line; the link reaches a finger's height over and under that line.
+:host {
+  position: relative;
+  display: block;
+  width: var(--q-space-11);
+  height: 1lh;
+}
+
+a {
+  @include controls.line-icon-hover;
+
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--q-space-11);
+  border-radius: var(--q-radius-circle);
+  color: var(--q-text);
+  translate: 0 -50%;
+
+  svg {
+    width: var(--q-icon-size);
+    height: var(--q-icon-size);
+  }
+}

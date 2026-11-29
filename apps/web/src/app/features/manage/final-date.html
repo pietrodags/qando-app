@@ -18,7 +18,7 @@
     }
     <p class="message">{{ 'manage.confirmed.message' | transloco }}</p>
   </div>
-  <a class="results" [routerLink]="['/results', shown.resultsId]">
+  <a class="results" [routerLink]="['/results', shown.resultsId]" [state]="onward()">
     {{ 'manage.resultsLink' | transloco }}
   </a>
 } @else {
@@ -129,7 +129,11 @@
         {{ 'manage.choose.edit' | transloco }}
       </ng-template>
       @if (editLock() === null) {
-        <a class="edit" [routerLink]="['/manage', shown.participationId, 'options']">
+        <a
+          class="edit"
+          [routerLink]="['/manage', shown.participationId, 'options']"
+          [state]="onward()"
+        >
           <ng-container [ngTemplateOutlet]="editLabel" />
         </a>
       } @else {
@@ -146,7 +150,7 @@
         <p class="failed">{{ 'manage.choose.failed' | transloco }}</p>
       }
     </div>
-    <a class="results" [routerLink]="['/results', shown.resultsId]">
+    <a class="results" [routerLink]="['/results', shown.resultsId]" [state]="onward()">
       {{ 'manage.resultsLink' | transloco }}
     </a>
   </app-manage-section>

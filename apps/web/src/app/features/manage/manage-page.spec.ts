@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { ManagedEvent, Option } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { backTrail } from '../../shared/ui/back-link';
 import { EventManagement } from './event-management';
 import { ManagePage } from './manage-page';
 import pageStyles from './manage-page.scss' with { loader: 'text' };
@@ -781,6 +782,78 @@ describe('ManagePage', () => {
 
       expect(text('.title')).toBe('Cena de verano');
       expect(notice()).toBeUndefined();
+    });
+  });
+
+  describe('its way back', () => {
+    /** The pages around the management page, with their way back. */
+    @Component({ selector: 'app-around', template: '' })
+    class Around {
+      readonly trail = backTrail();
+    }
+
+    @Component({ imports: [ManagePage], template: '<app-manage-page eventId="k3Jd9" />' })
+    class ManageRoute {}
+
+    let harness: RouterTestingHarness;
+
+    function router(): Router {
+      return TestBed.inject(Router);
+    }
+
+    function around(): Around {
+      return harness.routeDebugElement?.componentInstance as Around;
+    }
+
+    /** The event's management page, opened from the list of events or from somewhere else. */
+    async function arrive(from: 'the list' | 'elsewhere', event: ManagedEvent = cena): Promise<void> {
+      router().resetConfig([
+        { path: 'my-events', component: Around },
+        { path: 'manage/k3Jd9', component: ManageRoute },
+        { path: '**', component: Around },
+      ]);
+      harness = await RouterTestingHarness.create(from === 'the list' ? '/my-events' : '/');
+      fixture = harness.fixture;
+      await router().navigateByUrl(
+        '/manage/k3Jd9',
+        from === 'the list' ? { state: around().trail.onward } : {},
+      );
+      TestBed.tick();
+      httpTesting.expectOne(managed).flush(event);
+      await update();
+    }
+
+    function arrow(): HTMLAnchorElement | null {
+      return element().querySelector('app-back-link a');
+    }
+
+    it('goes back to "Mis eventos" when opened from it, the arrow beside the title', async () => {
+      await arrive('the list');
+
+      expect(arrow()?.getAttribute('href')).toBe('/my-events');
+      expect(arrow()?.getAttribute('aria-label')).toBe('Volver a Mis eventos');
+      expect(element().querySelector('.heading > app-back-link + h1.title')).not.toBeNull();
+    });
+
+    it('has no arrow when opened from anywhere else (its link, the wizard)', async () => {
+      await arrive('elsewhere');
+
+      expect(arrow()).toBeNull();
+      expect(text('.heading > h1.title')).toBe('Cena de verano');
+    });
+
+    it.each([
+      ['the results button', 'a.to-results', { ...cena, state: 'open' as const, voters: 0 }],
+      ['"Ver los resultados completos"', 'app-final-date a.results', cena],
+      ['the link to edit the options', 'app-final-date a.edit', { ...cena, state: 'open' as const, voters: 0 }],
+      ['the confirmed date\'s results link', 'app-final-date a.results', confirmed],
+    ])('opens the page under it from %s with the way back to it', async (_link, selector, event) => {
+      await arrive('elsewhere', event);
+
+      element().querySelector<HTMLAnchorElement>(selector)!.click();
+      await update();
+
+      expect(around().trail.back?.url).toBe('/manage/k3Jd9');
     });
   });
 });

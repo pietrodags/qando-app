@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
+import type { CarriedState } from '../../shared/ui/back-link';
 import type { OptionsSave } from './event-management';
 
 /** Why the options the organizer saved were not: someone voted, or they were replaced meanwhile. */
@@ -7,14 +8,17 @@ export type OptionsNotSaved = Extract<OptionsSave, 'votedMeanwhile' | 'optionsOu
 
 /**
  * Opens the event's management page in place of the page on screen, the options editor, telling
- * it why the options were not saved when they were not, for the page to say it once.
+ * it why the options were not saved when they were not, for the page to say it once, and carrying
+ * what the editor's way back carries there, for the page to keep its own arrow.
  */
 export function backToManagement(
   router: Router,
   eventId: string,
   notSaved: OptionsNotSaved | null = null,
+  carried: CarriedState | null = null,
 ): void {
-  const told = notSaved === null ? {} : { state: { notice: notSaved } };
+  const state = { ...carried, ...(notSaved === null ? {} : { notice: notSaved }) };
+  const told = Object.keys(state).length === 0 ? {} : { state };
   void router.navigate(['/manage', eventId], { replaceUrl: true, ...told });
 }
 
