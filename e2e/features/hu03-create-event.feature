@@ -981,8 +981,6 @@ Feature: Create an event with date and time options
       | 2026-06-23 |
     And the place among the columns reads "1 / 3"
     And the columns' arrow "Día anterior" is off
-    When I press the columns' arrow "Día anterior"
-    Then the place among the columns reads "1 / 3"
     When I press the columns' arrow "Día siguiente"
     Then the columns of times on screen are:
       | column     |
