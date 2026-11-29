@@ -12,12 +12,12 @@
         />
       }
       @case ('confirmed') {
-        <!-- Heroicons outline: calendar, with a check -->
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5M9 15l2 2 4-4"
-        />
+        <!-- Lucide: calendar-check, the cancelled card's calendar with a check -->
+        <g stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 2v3M16 2v3M3 9h18" />
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="m9 15 2 2 4-4" />
+        </g>
       }
       @case ('cancelled') {
         <!-- Lucide: calendar-x-2 -->
