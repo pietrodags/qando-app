@@ -2,12 +2,21 @@
   @if (notFound()) {
     <app-not-found-card />
   } @else if (cancelledTitle(); as title) {
-    <app-vote-ended [ended]="{ kind: 'cancelled', title }" />
+    <app-vote-ended [ended]="{ kind: 'cancelled', title }">
+      @if (trail().back; as back) {
+        <app-back-link [to]="back" [label]="'results.back' | transloco" />
+      }
+    </app-vote-ended>
   } @else if (results.hasValue()) {
     @let shown = results.value();
     <article class="card">
       <p class="corner">{{ 'results.cornerLabel' | transloco }}</p>
-      <h1 class="title">{{ shown.title }}</h1>
+      <div class="heading" [class.with-back]="trail().back">
+        @if (trail().back; as back) {
+          <app-back-link [to]="back" [label]="'results.back' | transloco" />
+        }
+        <h1 class="title">{{ shown.title }}</h1>
+      </div>
 
       @if (shown.confirmedOption; as confirmed) {
         <p class="confirmed">

@@ -11,9 +11,13 @@
             </button>
           </div>
         }
-        <a class="leave" [routerLink]="['/manage', eventId()]" [replaceUrl]="true">{{
-          'manage.editor.leave' | transloco
-        }}</a>
+        <a
+          class="leave"
+          [routerLink]="['/manage', eventId()]"
+          [replaceUrl]="true"
+          [state]="trail().back?.state"
+          >{{ 'manage.editor.leave' | transloco }}</a
+        >
       </ng-template>
 
       @let saveLabel = 'manage.editor.save' | transloco;

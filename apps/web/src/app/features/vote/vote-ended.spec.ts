@@ -1,7 +1,10 @@
+import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type { Option } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { BackLink } from '../../shared/ui/back-link';
 import { type Ended, type LateNotice, VoteEnded } from './vote-ended';
 import endedStyles from './vote-ended.scss' with { loader: 'text' };
 
@@ -29,6 +32,38 @@ describe('VoteEnded', () => {
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(endedStyles)).toEqual([]);
+  });
+
+  describe('with an arrow back, which the page it stands on gives it', () => {
+    @Component({
+      imports: [VoteEnded, BackLink],
+      template: `
+        <app-vote-ended [ended]="ended">
+          <app-back-link [to]="{ url: '/my-events', state: {} }" label="Volver a Mis eventos" />
+          <p class="added">Avisa al grupo</p>
+        </app-vote-ended>
+      `,
+    })
+    class WithArrow {
+      readonly ended: Ended = { kind: 'cancelled', title: 'Cena de verano' };
+    }
+
+    it('puts it beside the title, which keeps room for it, and the rest under the card', async () => {
+      TestBed.configureTestingModule({ providers: [provideRouter([])] });
+      const fixture = TestBed.createComponent(WithArrow);
+      await fixture.whenStable();
+      const card = (fixture.nativeElement as HTMLElement).querySelector('app-vote-ended')!;
+
+      expect(card.querySelector('.top.with-back > app-back-link + h1.title')).not.toBeNull();
+      expect(card.querySelector('.top a')?.getAttribute('href')).toBe('/my-events');
+      expect(card.lastElementChild?.textContent).toBe('Avisa al grupo');
+    });
+
+    it('keeps no room beside the title without one', async () => {
+      const fixture = await render({ kind: 'cancelled', title: 'Cena de verano' });
+
+      expect(element(fixture).querySelector('.top:not(.with-back) > h1.title')).not.toBeNull();
+    });
   });
 
   it("writes the confirmed date's time zone in the quiet text that reads on the green card", () => {

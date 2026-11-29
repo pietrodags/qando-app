@@ -13,6 +13,7 @@ import { type MyEvent, myEventsEndpoint } from '@qando/contracts';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { signInAgainOnceEnded } from '../../core/auth/session-ended';
 import { ErrorState } from '../../shared/ui/error-state';
+import { backTrail } from '../../shared/ui/back-link';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { longDate } from '../vote/display';
 
@@ -39,6 +40,8 @@ interface Row {
   host: { '(window:resize)': 'measure()' },
 })
 export class MyEventsPage {
+  /** What each row carries to its management page, for that page's arrow back here. */
+  protected readonly trail = backTrail();
   private readonly transloco = inject(TranslocoService);
   private readonly locale = this.transloco.getActiveLang();
 

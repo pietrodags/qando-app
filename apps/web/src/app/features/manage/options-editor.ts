@@ -32,6 +32,7 @@ import { WizardDates } from '../create/wizard-dates';
 import { WizardSummary } from '../create/wizard-summary';
 import { WizardTimes } from '../create/wizard-times';
 import { OptionLabels } from '../results/option-labels';
+import { backTrail } from '../../shared/ui/back-link';
 import { backToManagement, type OptionsNotSaved } from './back-to-management';
 import { EventManagement, optionsLock } from './event-management';
 
@@ -104,6 +105,8 @@ export class OptionsEditor {
   /** The event, from the address. */
   readonly eventId = input.required<string>();
 
+  /** The management page's way back, carried back to it. */
+  protected readonly trail = backTrail();
   private readonly management = inject(EventManagement);
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
@@ -211,7 +214,7 @@ export class OptionsEditor {
    * why the options were not saved, for the page to say it.
    */
   private back(eventId: string, notSaved: OptionsNotSaved | null = null): void {
-    if (this.present) backToManagement(this.router, eventId, notSaved);
+    if (this.present) backToManagement(this.router, eventId, notSaved, this.trail().back?.state);
   }
 
   private draftOf(event: ManagedEvent): Draft {

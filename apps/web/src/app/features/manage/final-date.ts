@@ -25,6 +25,7 @@ import { OptionLabels } from '../results/option-labels';
 import { optionInFull, zoneCity } from '../vote/display';
 import { optionsLock, type OptionsLock } from './event-management';
 import { ManageSection } from './manage-section';
+import type { CarriedState } from '../../shared/ui/back-link';
 
 /**
  * The final date of an event on its management page. Until one is confirmed, a section closed as
@@ -68,6 +69,8 @@ export class FinalDate {
    * told until the organizer closes it or the page takes it away.
    */
   readonly notice = input<FinalDateNotice | null>(null);
+  /** What its links to the pages under the management page carry, for their arrow back. */
+  readonly onward = input<CarriedState>({});
   /** The option to confirm, chosen and, when it was asked, accepted. */
   readonly confirm = output<string>();
 

@@ -3,14 +3,22 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import type { MyEvent } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { backTrail } from '../../shared/ui/back-link';
 import { MyEventsPage } from './my-events-page';
 import pageStyles from './my-events-page.scss' with { loader: 'text' };
 
 @Component({ template: '' })
 class Elsewhere {}
+
+/** An event's management page, with its way back. */
+@Component({ template: '' })
+class Management {
+  readonly trail = backTrail();
+}
 
 function event(id: string, title: string, state: MyEvent['state'], deadline: string): MyEvent {
   return { id, title, state, deadline, voters: 0, createdAt: '2026-06-01T10:00:00.000Z' };
@@ -104,6 +112,26 @@ describe('MyEventsPage', () => {
     rows(fixture)[1]?.click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/manage/C3naVeran0');
+  });
+
+  it('opens the management page with the way back to the list', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'my-events', component: MyEventsPage },
+      { path: 'manage/:eventId', component: Management },
+    ]);
+    const harness = await RouterTestingHarness.create('/my-events');
+    httpTesting.expectOne('/api/me/events').flush([excursion, dinner]);
+    await harness.fixture.whenStable();
+
+    (harness.fixture.nativeElement as HTMLElement)
+      .querySelectorAll<HTMLAnchorElement>('li a')[1]
+      ?.click();
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/manage/C3naVeran0');
+    const management = harness.routeDebugElement?.componentInstance as Management;
+    expect(management.trail().back?.url).toBe('/my-events');
   });
 
   it('marks the line whose bold date reads in the text colour', async () => {

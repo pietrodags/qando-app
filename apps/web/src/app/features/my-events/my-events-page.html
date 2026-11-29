@@ -7,7 +7,7 @@
         <ul #list class="list" [class.more-below]="moreBelow()" (scroll)="measure()">
           @for (row of shown; track row.id) {
             <li>
-              <a class="row" [routerLink]="['/manage', row.id]">
+              <a class="row" [routerLink]="['/manage', row.id]" [state]="trail().onward">
                 <span class="text">
                   <span class="title">{{ row.title }}</span>
                   <span class="state">

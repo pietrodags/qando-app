@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { ManagedEvent, Option } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { backTrail } from '../../shared/ui/back-link';
 import { EventManagement } from './event-management';
 import { ManagePage } from './manage-page';
 import pageStyles from './manage-page.scss' with { loader: 'text' };
@@ -782,5 +783,146 @@ describe('ManagePage', () => {
       expect(text('.title')).toBe('Cena de verano');
       expect(notice()).toBeUndefined();
     });
+  });
+
+  describe('its way back', () => {
+    /** The pages around the management page, with their way back. */
+    @Component({ selector: 'app-around', template: '' })
+    class Around {
+      readonly trail = backTrail();
+    }
+
+    @Component({ imports: [ManagePage], template: '<app-manage-page eventId="k3Jd9" />' })
+    class ManageRoute {}
+
+    let harness: RouterTestingHarness;
+
+    function router(): Router {
+      return TestBed.inject(Router);
+    }
+
+    function around(): Around {
+      return harness.routeDebugElement?.componentInstance as Around;
+    }
+
+    /** The event's management page, opened from the list of events or from somewhere else. */
+    async function arrive(
+      from: 'the list' | 'elsewhere',
+      answer: [body: object, init?: { status: number; statusText: string }] = [cena],
+    ): Promise<void> {
+      router().resetConfig([
+        { path: 'my-events', component: Around },
+        { path: 'manage/k3Jd9', component: ManageRoute },
+        { path: '**', component: Around },
+      ]);
+      harness = await RouterTestingHarness.create(from === 'the list' ? '/my-events' : '/');
+      fixture = harness.fixture;
+      await router().navigateByUrl(
+        '/manage/k3Jd9',
+        from === 'the list' ? { state: around().trail().onward } : {},
+      );
+      TestBed.tick();
+      httpTesting.expectOne(managed).flush(...answer);
+      await update();
+    }
+
+    function arrow(): HTMLAnchorElement | null {
+      return element().querySelector('app-back-link a');
+    }
+
+    it('goes back to "Mis eventos" when opened from it, the arrow beside the title', async () => {
+      await arrive('the list');
+
+      expect(arrow()?.getAttribute('href')).toBe('/my-events');
+      expect(arrow()?.getAttribute('aria-label')).toBe('Volver a Mis eventos');
+      expect(element().querySelector('.heading > app-back-link + h1.title')).not.toBeNull();
+    });
+
+    it('has no arrow when opened from anywhere else (its link, the wizard)', async () => {
+      await arrive('elsewhere');
+
+      expect(arrow()).toBeNull();
+      expect(text('.heading > h1.title')).toBe('Cena de verano');
+    });
+
+    /** The cards the page shows in place of the event, each with its title's row. */
+    const otherCards = [
+      [
+        'the cancelled card',
+        [
+          errorBody('EVENT_CANCELLED', { title: 'Cena de verano' }),
+          { status: 410, statusText: 'Gone' },
+        ],
+        'app-vote-ended .top',
+        'h1.title',
+      ],
+      [
+        'the refusal',
+        [errorBody('FORBIDDEN'), { status: 403, statusText: 'Forbidden' }],
+        '.refused .heading',
+        'h1',
+      ],
+    ] as const;
+
+    it.each(otherCards)(
+      'goes back to "Mis eventos" from %s too, the arrow beside its title',
+      async (_card, [body, init], row, title) => {
+        await arrive('the list', [body, init]);
+
+        expect(arrow()?.getAttribute('href')).toBe('/my-events');
+        expect(arrow()?.getAttribute('aria-label')).toBe('Volver a Mis eventos');
+        expect(
+          element().querySelector(`${row}.with-back > app-back-link + ${title}`),
+        ).not.toBeNull();
+      },
+    );
+
+    it.each(otherCards)(
+      'has no arrow on %s when opened from anywhere else',
+      async (_card, [body, init], row, title) => {
+        await arrive('elsewhere', [body, init]);
+
+        expect(arrow()).toBeNull();
+        expect(element().querySelector(`${row}:not(.with-back) > ${title}`)).not.toBeNull();
+      },
+    );
+
+    it('keeps the arrow on the cancelled card once the organizer cancels the event there', async () => {
+      await arrive('the list');
+
+      element().querySelector<HTMLButtonElement>('app-cancel-event button.cancel')!.click();
+      await fixture.whenStable();
+      [...element().querySelectorAll<HTMLButtonElement>('dialog button')]
+        .find((button) => button.textContent.trim() === 'Cancelar evento')!
+        .click();
+      await fixture.whenStable();
+      httpTesting.expectOne(managed).flush({ title: 'Cena de verano' });
+      await update();
+
+      expect(text('app-vote-ended h2')).toBe('Evento cancelado');
+      expect(arrow()?.getAttribute('href')).toBe('/my-events');
+    });
+
+    it.each([
+      ['the results button', 'a.to-results', { ...cena, state: 'open' as const, voters: 0 }],
+      ['"Abrir" in the links', 'app-event-links a.open', cena],
+      ['"Ver los resultados completos"', 'app-final-date a.results', cena],
+      [
+        'the link to edit the options',
+        'app-final-date a.edit',
+        { ...cena, state: 'open' as const, voters: 0 },
+      ],
+      ["the confirmed date's results link", 'app-final-date a.results', confirmed],
+    ])(
+      'opens the page under it from %s with the way back to it',
+      async (_link, selector, event) => {
+        await arrive('elsewhere', [event]);
+
+        element().querySelector<HTMLAnchorElement>(selector)!.click();
+        await update();
+
+        expect(around().trail().back?.url).toBe('/manage/k3Jd9');
+      },
+    );
   });
 });
