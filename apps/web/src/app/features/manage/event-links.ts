@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import type { CarriedState } from '../../shared/ui/back-link';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -37,6 +38,8 @@ export class EventLinks {
   readonly resultsId = input.required<string>();
   /** The event's title, which the links are shared with. */
   readonly title = input.required<string>();
+  /** What opening the results here carries, for their arrow back to the page (`backTrail`). */
+  readonly onward = input<CarriedState>({});
 
   protected readonly host = location.host;
 

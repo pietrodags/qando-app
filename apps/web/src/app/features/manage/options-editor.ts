@@ -214,7 +214,7 @@ export class OptionsEditor {
    * why the options were not saved, for the page to say it.
    */
   private back(eventId: string, notSaved: OptionsNotSaved | null = null): void {
-    if (this.present) backToManagement(this.router, eventId, notSaved, this.trail.back?.state);
+    if (this.present) backToManagement(this.router, eventId, notSaved, this.trail().back?.state);
   }
 
   private draftOf(event: ManagedEvent): Draft {

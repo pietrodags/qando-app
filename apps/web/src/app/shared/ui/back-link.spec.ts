@@ -11,7 +11,7 @@ import linkStyles from './back-link.scss' with { loader: 'text' };
 @Component({
   imports: [BackLink],
   template: `
-    @if (trail.back; as back) {
+    @if (trail().back; as back) {
       <app-back-link [to]="back" label="Volver" />
     }
   `,
@@ -71,13 +71,13 @@ describe('backTrail', () => {
     await open('/my-events');
     await open('/manage/k3Jd9');
 
-    expect(page().trail.back).toBeNull();
+    expect(page().trail().back).toBeNull();
     expect(arrow()).toBeNull();
   });
 
   it('goes back to the page whose link opened it, named by its label', async () => {
     const list = await open('/my-events');
-    await open('/manage/k3Jd9', list.trail.onward);
+    await open('/manage/k3Jd9', list.trail().onward);
 
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
     expect(arrow()?.getAttribute('aria-label')).toBe('Volver');
@@ -86,8 +86,8 @@ describe('backTrail', () => {
 
   it('keeps the way back of the page it goes back to', async () => {
     const list = await open('/my-events');
-    const manage = await open('/manage/k3Jd9', list.trail.onward);
-    await open('/results/Qw7p2', manage.trail.onward);
+    const manage = await open('/manage/k3Jd9', list.trail().onward);
+    await open('/results/Qw7p2', manage.trail().onward);
 
     expect(arrow()?.getAttribute('href')).toBe('/manage/k3Jd9');
     await followArrow();
@@ -100,7 +100,7 @@ describe('backTrail', () => {
 
   it('goes back to a page that had no way back, which then shows none', async () => {
     const manage = await open('/manage/k3Jd9');
-    await open('/results/Qw7p2', manage.trail.onward);
+    await open('/results/Qw7p2', manage.trail().onward);
 
     await followArrow();
 
@@ -110,7 +110,7 @@ describe('backTrail', () => {
 
   it('keeps it when the page opens with the app, as on a reload, which brings the last state back', async () => {
     const list = await open('/my-events');
-    const onward = list.trail.onward;
+    const onward = list.trail().onward;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter(pages())] });
     harness = await RouterTestingHarness.create();
@@ -124,7 +124,7 @@ describe('backTrail', () => {
     // As the app does when it starts: the browser's back and forward move the router.
     router().setUpLocationChangeListener();
     const list = await open('/my-events');
-    await open('/manage/k3Jd9', list.trail.onward);
+    await open('/manage/k3Jd9', list.trail().onward);
     await open('/privacy');
 
     TestBed.inject(Location).back();
@@ -137,10 +137,46 @@ describe('backTrail', () => {
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
   });
 
+  it('follows each address the page the router keeps shows, as when the history jumps between events', async () => {
+    router().setUpLocationChangeListener();
+    const list = await open('/my-events');
+    const fromTheList = list.trail().onward;
+    const shown = await open('/manage/a');
+
+    // The router keeps the page for another event of the same route.
+    const kept = await open('/manage/b', fromTheList);
+    expect(kept).toBe(shown);
+    expect(arrow()?.getAttribute('href')).toBe('/my-events');
+    expect(kept.trail().onward).toEqual({ backTrail: ['/manage/b', '/my-events'] });
+
+    TestBed.inject(Location).back();
+    // The browser tells of the move in a later task.
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(router().url).toBe('/manage/a');
+    expect(arrow()).toBeNull();
+    expect(kept.trail().onward).toEqual({ backTrail: ['/manage/a'] });
+  });
+
+  it.each([
+    ['its fragment', '/manage/a#t=Zx8'],
+    ['its query', '/manage/a?from=email'],
+  ])('follows a navigation of the page that changes only %s', async (_what, url) => {
+    const list = await open('/my-events');
+    const shown = await open('/manage/a', list.trail().onward);
+
+    const kept = await open(url);
+
+    expect(kept).toBe(shown);
+    expect(arrow()).toBeNull();
+  });
+
   it('carries the address the page ended on, after its redirects', async () => {
     router().resetConfig([{ path: 'old', redirectTo: '/my-events' }, ...pages()]);
     const list = await open('/old');
-    await open('/manage/k3Jd9', list.trail.onward);
+    await open('/manage/k3Jd9', list.trail().onward);
 
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
   });
@@ -155,12 +191,12 @@ describe('backTrail', () => {
   ])('has no way back when the navigation carries %s', async (_what, state) => {
     await open('/manage/k3Jd9', state);
 
-    expect(page().trail.back).toBeNull();
+    expect(page().trail().back).toBeNull();
   });
 
   it('keeps what else the navigation carries out of what its links carry', async () => {
     const manage = await open('/manage/k3Jd9', { notice: 'votedMeanwhile' });
 
-    expect(Object.keys(manage.trail.onward)).toEqual(['backTrail']);
+    expect(Object.keys(manage.trail().onward)).toEqual(['backTrail']);
   });
 });

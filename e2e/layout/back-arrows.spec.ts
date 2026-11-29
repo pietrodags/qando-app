@@ -1,10 +1,10 @@
 // The way back from the pages under another, as the browser lays them out: the management page
 // opened from "Mis eventos" (its event, its cancelled card, its refusal) and the results opened
-// from the management page show an arrow back at the top of their title, in the middle of its
-// first line, beside it and never over it, the title still centred in its card; opened from
-// their own link, none. Their corner labels stand
-// where the wizard's steps have theirs, as large, each with its own dot, and the two titles stand
-// as far from the top of their card. The API is answered here, so nothing is stored.
+// from the management page (also cancelled meanwhile) show an arrow back at the top of their
+// title, in the middle of its first line, beside it and never over it, the title still centred
+// in its card; opened from their own link, none. Their corner labels stand where the wizard's
+// steps have theirs, as large, each with its own dot, and the two titles stand as far from the
+// top of their card. The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -297,6 +297,24 @@ test('the refusal opened from "Mis eventos" has its arrow back beside its headin
   await expect(card.locator('h1')).toBeVisible();
 
   await expectArrowBesideTitle(card, 'Volver a Mis eventos', '/my-events', card.locator('h1'));
+});
+
+test('the results of an event cancelled meanwhile, opened from the management page, have their arrow back', async ({
+  page,
+}) => {
+  await manageFromTheList(page);
+  // The last route set answers first: the event was cancelled since its page was read.
+  await page.route(`**/api/results/${resultsId}`, (route) =>
+    route.fulfill({
+      status: 410,
+      json: { error: { code: 'EVENT_CANCELLED', message: 'Gone', details: [], title: LONG_TITLE } },
+    }),
+  );
+  await page.locator('a.to-results').click();
+  const card = page.locator('app-results-page app-vote-ended');
+  await expect(card.getByRole('heading', { name: 'Evento cancelado' })).toBeVisible();
+
+  await expectArrowBesideTitle(card, 'Volver a la gestión', `/manage/${eventId}`);
 });
 
 test('opened from their own link, neither page has an arrow back', async ({ page }) => {

@@ -131,7 +131,7 @@ describe('MyEventsPage', () => {
 
     expect(router.url).toBe('/manage/C3naVeran0');
     const management = harness.routeDebugElement?.componentInstance as Management;
-    expect(management.trail.back?.url).toBe('/my-events');
+    expect(management.trail().back?.url).toBe('/my-events');
   });
 
   it('marks the line whose bold date reads in the text colour', async () => {

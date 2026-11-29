@@ -471,7 +471,10 @@ describe('ResultsPage', () => {
     let harness: RouterTestingHarness;
 
     /** The results, opened from the event's management page or from somewhere else. */
-    async function arrive(from: 'management' | 'elsewhere'): Promise<HTMLElement> {
+    async function arrive(
+      from: 'management' | 'elsewhere',
+      answer: [body: object, init?: { status: number; statusText: string }] = [oneWinner],
+    ): Promise<HTMLElement> {
       const router = TestBed.inject(Router);
       router.resetConfig([
         { path: 'manage/k3Jd9', component: Around },
@@ -482,13 +485,26 @@ describe('ResultsPage', () => {
       const opener = harness.routeDebugElement?.componentInstance as Around;
       await router.navigateByUrl(
         '/results/Qw7p2',
-        from === 'management' ? { state: opener.trail.onward } : {},
+        from === 'management' ? { state: opener.trail().onward } : {},
       );
       TestBed.tick();
-      httpTesting.expectOne('/api/results/Qw7p2').flush(oneWinner);
+      httpTesting.expectOne('/api/results/Qw7p2').flush(...answer);
       await harness.fixture.whenStable();
       return harness.fixture.nativeElement as HTMLElement;
     }
+
+    /** The event was cancelled since the management page was read. */
+    const cancelled: [object, { status: number; statusText: string }] = [
+      {
+        error: {
+          code: 'EVENT_CANCELLED',
+          message: 'EVENT_CANCELLED',
+          details: [],
+          title: 'Cena de verano',
+        },
+      },
+      { status: 410, statusText: 'Gone' },
+    ];
 
     it('goes back to the management page when opened from it, the arrow beside the title', async () => {
       const page = await arrive('management');
@@ -497,6 +513,22 @@ describe('ResultsPage', () => {
       expect(arrow?.getAttribute('href')).toBe('/manage/k3Jd9');
       expect(arrow?.getAttribute('aria-label')).toBe('Volver a la gestión');
       expect(page.querySelector('.heading > app-back-link + h1.title')).not.toBeNull();
+    });
+
+    it('goes back to the management page from the cancelled card too, beside its title', async () => {
+      const page = await arrive('management', cancelled);
+
+      const arrow = page.querySelector('app-vote-ended app-back-link a');
+      expect(arrow?.getAttribute('href')).toBe('/manage/k3Jd9');
+      expect(arrow?.getAttribute('aria-label')).toBe('Volver a la gestión');
+      expect(page.querySelector('.top.with-back > app-back-link + h1.title')).not.toBeNull();
+    });
+
+    it('has no arrow on the cancelled card opened from its link', async () => {
+      const page = await arrive('elsewhere', cancelled);
+
+      expect(page.querySelector('app-vote-ended h1')?.textContent.trim()).toBe('Cena de verano');
+      expect(page.querySelector('app-back-link')).toBeNull();
     });
 
     it('has no arrow when opened from its link, as a participant does', async () => {

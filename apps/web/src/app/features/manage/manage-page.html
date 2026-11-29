@@ -5,8 +5,8 @@
       @case ('managed') {
         <article class="card">
           <p class="corner">{{ 'manage.cornerLabel' | transloco }}</p>
-          <div class="heading" [class.with-back]="trail.back">
-            @if (trail.back; as back) {
+          <div class="heading" [class.with-back]="trail().back">
+            @if (trail().back; as back) {
               <app-back-link [to]="back" [label]="'manage.back' | transloco" />
             }
             <h1 class="title">{{ shown.event.title }}</h1>
@@ -38,7 +38,7 @@
             [sending]="sending()"
             [failure]="failure()"
             [notice]="notice()"
-            [onward]="trail.onward"
+            [onward]="trail().onward"
             (confirm)="confirm($event)"
           />
           <app-event-deadline
@@ -50,6 +50,7 @@
             [participationId]="shown.event.participationId"
             [resultsId]="shown.event.resultsId"
             [title]="shown.event.title"
+            [onward]="trail().onward"
           />
           <app-event-emails
             [eventId]="eventId()"
@@ -70,7 +71,7 @@
               #resultsTip="appHoverTip"
               class="to-results"
               [routerLink]="['/results', shown.event.resultsId]"
-              [state]="trail.onward"
+              [state]="trail().onward"
               [attr.aria-label]="results"
             >
               <svg
@@ -106,8 +107,8 @@
               />
             </svg>
           </span>
-          <div class="heading" [class.with-back]="trail.back">
-            @if (trail.back; as back) {
+          <div class="heading" [class.with-back]="trail().back">
+            @if (trail().back; as back) {
               <app-back-link [to]="back" [label]="'manage.back' | transloco" />
             }
             <h1 #refusedHeading tabindex="-1">{{ 'manage.refused.title' | transloco }}</h1>
@@ -119,7 +120,7 @@
         <!-- Every time it opens: the organizer can still tell the group. -->
         @let message = 'manage.cancelled.shareText' | transloco: { title: shown.title };
         <app-vote-ended [ended]="{ kind: 'cancelled', title: shown.title }">
-          @if (trail.back; as back) {
+          @if (trail().back; as back) {
             <app-back-link [to]="back" [label]="'manage.back' | transloco" />
           }
           <p class="lead">{{ 'manage.cancelled.lead' | transloco }}</p>

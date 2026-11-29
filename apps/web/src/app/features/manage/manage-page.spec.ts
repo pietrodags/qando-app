@@ -819,7 +819,7 @@ describe('ManagePage', () => {
       fixture = harness.fixture;
       await router().navigateByUrl(
         '/manage/k3Jd9',
-        from === 'the list' ? { state: around().trail.onward } : {},
+        from === 'the list' ? { state: around().trail().onward } : {},
       );
       TestBed.tick();
       httpTesting.expectOne(managed).flush(...answer);
@@ -905,6 +905,7 @@ describe('ManagePage', () => {
 
     it.each([
       ['the results button', 'a.to-results', { ...cena, state: 'open' as const, voters: 0 }],
+      ['"Abrir" in the links', 'app-event-links a.open', cena],
       ['"Ver los resultados completos"', 'app-final-date a.results', cena],
       [
         'the link to edit the options',
@@ -920,7 +921,7 @@ describe('ManagePage', () => {
         element().querySelector<HTMLAnchorElement>(selector)!.click();
         await update();
 
-        expect(around().trail.back?.url).toBe('/manage/k3Jd9');
+        expect(around().trail().back?.url).toBe('/manage/k3Jd9');
       },
     );
   });

@@ -239,9 +239,9 @@ describe('OptionsEditor', () => {
       harness = await RouterTestingHarness.create('/my-events');
       fixture = harness.fixture;
       const router = TestBed.inject(Router);
-      await router.navigateByUrl('/manage/k3Jd9', { state: (page() as Elsewhere).trail.onward });
+      await router.navigateByUrl('/manage/k3Jd9', { state: (page() as Elsewhere).trail().onward });
       await router.navigateByUrl('/manage/k3Jd9/options', {
-        state: (page() as ManageStub).trail.onward,
+        state: (page() as ManageStub).trail().onward,
       });
       TestBed.tick();
       httpTesting.expectOne(MANAGED).flush(cena);
@@ -260,7 +260,7 @@ describe('OptionsEditor', () => {
       await update();
 
       expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
-      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+      expect((page() as ManageStub).trail().back?.url).toBe('/my-events');
     });
 
     it('goes back to it, still going back to the list, when the options were not saved', async () => {
@@ -273,7 +273,7 @@ describe('OptionsEditor', () => {
       await update();
 
       expect(at().state).toMatchObject({ notice: 'votedMeanwhile' });
-      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+      expect((page() as ManageStub).trail().back?.url).toBe('/my-events');
     });
 
     it('goes back to it, still going back to the list, with "Volver sin guardar"', async () => {
@@ -283,7 +283,7 @@ describe('OptionsEditor', () => {
       await update();
 
       expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
-      expect((page() as ManageStub).trail.back?.url).toBe('/my-events');
+      expect((page() as ManageStub).trail().back?.url).toBe('/my-events');
     });
   });
 

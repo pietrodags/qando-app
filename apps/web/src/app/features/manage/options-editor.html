@@ -15,7 +15,7 @@
           class="leave"
           [routerLink]="['/manage', eventId()]"
           [replaceUrl]="true"
-          [state]="trail.back?.state"
+          [state]="trail().back?.state"
           >{{ 'manage.editor.leave' | transloco }}</a
         >
       </ng-template>
