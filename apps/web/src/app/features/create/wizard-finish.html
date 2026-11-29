@@ -95,7 +95,7 @@
         </div>
       </div>
       <!-- The note and its count unfold under the question together. -->
-      <div *appUnfold="noteOpen()">
+      <div class="note-block" *appUnfold="noteOpen()">
         <!-- The text box grows with what is written: its wrapper lays the same text out under it. -->
         <div class="grow" [attr.data-text]="ending().note">
           <textarea
