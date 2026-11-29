@@ -101,8 +101,11 @@ export const texts = {
     stopped('Las opciones del evento han cambiado mientras se votaba.', sent, total),
   rejected: (voter: string, status: number, sent: number, total: number) =>
     stopped(`qando ha rechazado el voto de «${voter}» (${String(status)}).`, sent, total),
-  unreachableWhileVoting: (origin: string, reason: string, sent: number, total: number) =>
-    stopped(`No se ha podido llegar a ${origin} (${reason}).`, sent, total),
+  noAnswer: (seconds: number) =>
+    `  qando no responde: espero ${String(seconds)} s y envío el mismo voto otra vez…`,
+  gatewayFailed: (status: number) => `qando no ha respondido (${String(status)}).`,
+  lostAnswer: (reason: string, voter: string, sent: number, total: number) =>
+    `${reason} Enviados ${String(sent)} de ${String(total)} votos, y quizá también el de «${voter}»: el resultado ya no será el previsto, mejor en otro evento.`,
 
   outcome: (
     sent: number,

@@ -67,6 +67,10 @@ const TOKEN_BYTES = 16;
 const MOST_WAITS = 3;
 /** When qando does not say how long to wait. */
 const DEFAULT_WAIT_SECONDS = 60;
+/** What the proxy in front of qando answers when qando does not: the vote may still be stored. */
+const LOST_STATUSES = new Set([502, 503, 504]);
+/** The wait before a vote whose answer was lost is sent again. */
+const LOST_WAIT_SECONDS = 5;
 
 /** Why the run stops before sending a vote; `lines` say it. */
 class Refusal extends Error {
@@ -88,8 +92,8 @@ class Refusal extends Error {
 export async function demoVotes(args: readonly string[], edges: Edges): Promise<number> {
   try {
     const request = readArguments(args);
-    const event = await readEvent(request.origin, request.id, edges);
-    return await vote(event, request, edges);
+    const { event, origin } = await readEvent(request.origin, request.id, edges);
+    return await vote(event, { ...request, origin }, edges);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     for (const line of error.lines) edges.print(line);
@@ -146,10 +150,14 @@ function readArguments(args: readonly string[]): Request {
   };
 }
 
-/** The origin and the participation ID of a link `…/vote/<id>`, or `undefined`. */
+/**
+ * The origin and the participation ID of a link `…/vote/<id>`, or `undefined`. A link without its
+ * protocol, as the pages show it (`qando.app/vote/<id>`), is read as `https`.
+ */
 function votingLink(link: string): { origin: string; id: string } | undefined {
-  if (!URL.canParse(link)) return undefined;
-  const url = new URL(link);
+  const written = URL.canParse(link) ? link : `https://${link}`;
+  if (!URL.canParse(written)) return undefined;
+  const url = new URL(written);
   const id = /^\/vote\/([^/]+)\/?$/.exec(url.pathname)?.[1];
   return id === undefined ? undefined : { origin: url.origin, id };
 }
@@ -182,13 +190,27 @@ function wholeNumber(value: string): number {
   return /^\d+$/.test(value) ? Number(value) : Number.NaN;
 }
 
-async function readEvent(origin: string, id: string, edges: Edges): Promise<PublicEvent> {
+/**
+ * The event, and the origin that answered it: a link that redirects (`http://`, `www.`) is
+ * followed there, so the votes go where the event is read, never through a redirect, which would
+ * turn each into a `GET` without its body.
+ */
+async function readEvent(
+  origin: string,
+  id: string,
+  edges: Edges,
+): Promise<{ event: PublicEvent; origin: string }> {
   const url = origin + urlOf(publicEventEndpoint, { id });
   const answer = await send(url, edges).catch((error: unknown) => {
     throw new Refusal([texts.unreachable(origin, reasonOf(error))]);
   });
   const event = answer.status === 200 ? readable(answer.body) : undefined;
-  if (event !== undefined) return refuseClosed(event);
+  if (event !== undefined) {
+    return {
+      event: refuseClosed(event),
+      origin: new URL(answer.url === '' ? url : answer.url).origin,
+    };
+  }
   const error = errorResponseOf(publicEventEndpoint, answer.status, answer.body);
   if (error?.status === 404) throw new Refusal([texts.notFound]);
   if (error?.status === 410) throw new Refusal([texts.cancelled(error.body.error.title)]);
@@ -219,11 +241,7 @@ async function vote(event: PublicEvent, request: Request, edges: Edges): Promise
   for (const [voter, votes] of plan.votes.entries()) {
     const label = labels[voter] ?? '';
     const body = event.anonymous ? { votes } : { name: label, votes };
-    const stop = await sent(url, body, edges).catch(
-      (error: unknown): Stop =>
-        (_, sent, total) =>
-          texts.unreachableWhileVoting(request.origin, reasonOf(error), sent, total),
-    );
+    const stop = await sent(url, body, request.origin, edges);
     if (stop !== undefined) {
       edges.print('');
       edges.print(stop(label, voter, voters));
@@ -267,14 +285,41 @@ function printPlan(event: PublicEvent, plan: VotePlan<Option>, voters: number, e
 /** Why the run stops at a vote, said of its voter and of the votes sent before it. */
 type Stop = (voter: string, sent: number, total: number) => string;
 
-/** Sends one vote: `undefined` once it is stored, or why the run stops there. */
-async function sent(url: string, body: object, edges: Edges): Promise<Stop | undefined> {
+/**
+ * Sends one vote: `undefined` once it is stored, or why the run stops there. A vote whose answer
+ * is lost (the network failed, or the proxy in front of qando answered for it) may be stored: it
+ * is sent again with the same token, which stores nothing twice, up to three times.
+ */
+async function sent(
+  url: string,
+  body: object,
+  origin: string,
+  edges: Edges,
+): Promise<Stop | undefined> {
   const token = randomBytes(TOKEN_BYTES).toString('base64url');
-  const answer = await send(url, edges, {
+  const init = {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-vote-token': token },
     body: JSON.stringify(body),
-  });
+  };
+  let lost = '';
+  for (let tries = 0; tries <= MOST_WAITS; tries += 1) {
+    if (tries > 0) {
+      edges.print(texts.noAnswer(LOST_WAIT_SECONDS));
+      await edges.wait(LOST_WAIT_SECONDS * 1000);
+    }
+    const answer = await send(url, edges, init).catch((error: unknown) => {
+      lost = texts.unreachable(origin, reasonOf(error));
+      return undefined;
+    });
+    if (answer !== undefined && !LOST_STATUSES.has(answer.status)) return stopOf(answer);
+    if (answer !== undefined) lost = texts.gatewayFailed(answer.status);
+  }
+  return (voter, sent, total) => texts.lostAnswer(lost, voter, sent, total);
+}
+
+/** What a vote's answer means for the run: `undefined` once the vote is stored. */
+function stopOf(answer: { status: number; body: unknown }): Stop | undefined {
   if (answer.status === 201) return undefined;
   if (answer.status === 429) return (_, sent, total) => texts.tooManyRequests(sent, total);
   const conflict = errorResponseOf(castVoteEndpoint, answer.status, answer.body);
@@ -294,11 +339,12 @@ async function send(
   url: string,
   edges: Edges,
   init?: RequestInit,
-): Promise<{ status: number; body: unknown }> {
+): Promise<{ status: number; body: unknown; url: string }> {
   for (let waits = 0; ; waits += 1) {
     const response = await edges.fetch(url, init);
     if (response.status !== 429 || waits === MOST_WAITS) {
-      return { status: response.status, body: await response.json().catch(() => undefined) };
+      const body: unknown = await response.json().catch(() => undefined);
+      return { status: response.status, body, url: response.url };
     }
     // No header reads as 0, anything but a number as NaN: both wait the default.
     const asked = Number(response.headers.get('retry-after'));
@@ -308,10 +354,17 @@ async function send(
   }
 }
 
-/** Why a request did not reach qando: the network's own reason when it gives one. */
+/**
+ * Why a request did not reach qando: the network's own reason when it gives one, or its code
+ * when the reason has no words (a refused connection to a local address).
+ */
 function reasonOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  return error.cause instanceof Error ? error.cause.message : error.message;
+  const { cause } = error;
+  if (!(cause instanceof Error)) return error.message;
+  if (cause.message !== '') return cause.message;
+  const { code } = cause as { code?: unknown };
+  return typeof code === 'string' ? code : error.message;
 }
 
 function printOutcome(

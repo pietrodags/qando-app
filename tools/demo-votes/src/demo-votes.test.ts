@@ -2,7 +2,7 @@ import { voteTokenSchema, type Option, type PublicEvent } from '@qando/contracts
 import { isValidVoterName, sameVoterName } from '@qando/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { demoVotes } from './demo-votes.ts';
+import { demoVotes, type Edges } from './demo-votes.ts';
 import { planVotes } from './plan.ts';
 
 const LINK = 'https://qando.app/vote/uHuaiU4BzZfa7oUR2OC3QQ';
@@ -90,8 +90,12 @@ async function fetchFromApi(input: string | URL | Request, init?: RequestInit): 
 }
 
 function run(...args: string[]): Promise<number> {
+  return runWith(fetchFromApi, ...args);
+}
+
+function runWith(fetch: Edges['fetch'], ...args: string[]): Promise<number> {
   return demoVotes(args, {
-    fetch: fetchFromApi,
+    fetch,
     print: (line) => printed.push(line),
     wait: (milliseconds) => {
       waits.push(milliseconds);
@@ -321,12 +325,8 @@ describe('demoVotes', () => {
       message: 'qando ha rechazado el voto de «Carmen» (400).',
     },
     {
-      answer: { status: 502, body: 'Bad gateway' },
-      message: 'qando ha rechazado el voto de «Carmen» (502).',
-    },
-    {
-      answer: new TypeError('fetch failed'),
-      message: 'No se ha podido llegar a https://qando.app (fetch failed).',
+      answer: { status: 422, body: 'Unprocessable' },
+      message: 'qando ha rechazado el voto de «Carmen» (422).',
     },
   ])('stops at the vote qando does not take: $message', async ({ answer, message }) => {
     api.answers = [
@@ -347,6 +347,71 @@ describe('demoVotes', () => {
     api.answers = [new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') })];
     expect(await run(LINK)).toBe(1);
     expect(printed).toEqual(['No se ha podido llegar a https://qando.app (connect ECONNREFUSED).']);
+  });
+
+  it.each([
+    { lost: new TypeError('fetch failed') },
+    { lost: { status: 502, body: 'Bad gateway' } },
+    { lost: { status: 503, body: '' } },
+    { lost: { status: 504, body: '' } },
+  ])('sends the same vote again when its answer is lost: $lost', async ({ lost }) => {
+    api.answers = [{ status: 200, body: event() }, lost];
+    expect(await run(LINK, '--people', '3')).toBe(0);
+
+    expect(waits).toEqual([5000]);
+    expect(printed).toContain('  qando no responde: espero 5 s y envío el mismo voto otra vez…');
+    const sent = votesSent();
+    expect(sent).toHaveLength(4);
+    expect(sent[1]?.headers.get('x-vote-token')).toBe(sent[0]?.headers.get('x-vote-token'));
+    expect(sent[1]?.body).toEqual(sent[0]?.body);
+  });
+
+  it.each([
+    {
+      lost: new TypeError('fetch failed'),
+      reason: 'No se ha podido llegar a https://qando.app (fetch failed).',
+    },
+    { lost: { status: 502, body: 'Bad gateway' }, reason: 'qando no ha respondido (502).' },
+  ])(
+    'stops when the answers keep being lost, saying the vote may be stored: $reason',
+    async ({ lost, reason }) => {
+      const stored = { status: 201, body: { participationId: ids[0] } };
+      api.answers = [{ status: 200, body: event() }, stored, lost, lost, lost, lost];
+      expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen')).toBe(1);
+
+      expect(waits).toEqual([5000, 5000, 5000]);
+      expect(printed.slice(-1)).toEqual([
+        `${reason} Enviados 1 de 3 votos, y quizá también el de «Marcos»: el resultado ya no será el previsto, mejor en otro evento.`,
+      ]);
+    },
+  );
+
+  it('sends the votes where the link leads when another address answers it', async () => {
+    const moved = 'http://www.qando.app/vote/uHuaiU4BzZfa7oUR2OC3QQ';
+    const code = await runWith(async (url, init) => {
+      if (!url.startsWith('http://www.')) return fetchFromApi(url, init);
+      // What fetch does with a 301: a POST comes back as a GET without its body, which no route
+      // of qando answers.
+      if (init?.method === 'POST') return json(404, failure('NOT_FOUND'));
+      const answer = await fetchFromApi(url.replace('http://www.', 'https://'), init);
+      Object.defineProperty(answer, 'url', { value: url.replace('http://www.', 'https://') });
+      return answer;
+    }, moved);
+
+    expect(code).toBe(0);
+    expect(votesSent().map(({ url }) => url)).toEqual(Array.from({ length: 6 }, () => VOTES_URL));
+  });
+
+  it('names the code of the network when its reason has no words', async () => {
+    const refused = Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
+    api.answers = [new TypeError('fetch failed', { cause: refused })];
+    expect(await run(LINK)).toBe(1);
+    expect(printed).toEqual(['No se ha podido llegar a https://qando.app (ECONNREFUSED).']);
+
+    printed = [];
+    api.answers = [new TypeError('fetch failed', { cause: new AggregateError([], '') })];
+    expect(await run(LINK)).toBe(1);
+    expect(printed).toEqual(['No se ha podido llegar a https://qando.app (fetch failed).']);
   });
 
   it('waits a second when qando asks for one', async () => {
@@ -389,6 +454,11 @@ describe('demoVotes', () => {
     expect(printed.slice(3, 5)).toEqual(['  3. lun 21 dic  ← alternativa', '']);
   });
 
+  it('reads a link without its protocol, as the pages show it, as https', async () => {
+    expect(await run('qando.app/vote/uHuaiU4BzZfa7oUR2OC3QQ')).toBe(0);
+    expect(api.sent[0]?.url).toBe(EVENT_URL);
+  });
+
   it('says so when qando cannot be reached at all', async () => {
     api.answers = [new TypeError('fetch failed')];
     expect(await run('http://localhost:4200/vote/abc/')).toBe(1);
@@ -402,10 +472,8 @@ describe('demoVotes', () => {
       args: ['https://qando.app/manage/abc'],
       message: '«https://qando.app/manage/abc» no es un enlace de votación (…/vote/<id>).',
     },
-    {
-      args: ['qando.app/vote/abc'],
-      message: '«qando.app/vote/abc» no es un enlace de votación (…/vote/<id>).',
-    },
+    { args: ['abc'], message: '«abc» no es un enlace de votación (…/vote/<id>).' },
+    { args: ['qando app'], message: '«qando app» no es un enlace de votación (…/vote/<id>).' },
     {
       args: [LINK, LINK],
       message: 'Sobra «https://qando.app/vote/uHuaiU4BzZfa7oUR2OC3QQ»: solo va un enlace.',

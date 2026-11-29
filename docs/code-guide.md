@@ -1582,7 +1582,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** —
 
-**Used by:** `apps/api`, `apps/web`.
+**Used by:** `apps/api`, `apps/web`, `tools/demo-votes`.
 
 ### `packages/contracts`
 
@@ -1594,7 +1594,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** —
 
-**Used by:** `apps/api`, `apps/web`.
+**Used by:** `apps/api`, `apps/web`, `tools/demo-votes`.
 
 ### `packages/contracts/src`
 
@@ -1621,7 +1621,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** —
 
-**Used by:** `apps/api/src`, `apps/api/src/http`, `apps/api/src/modules`, `apps/web/src/app/core/api`.
+**Used by:** `apps/api/src`, `apps/api/src/http`, `apps/api/src/modules`, `apps/web/src/app/core/api`, `tools/demo-votes/src`.
 
 ### `packages/contracts/src/auth`
 
@@ -1865,7 +1865,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** —
 
-**Used by:** `apps/api`, `apps/web`, `packages/date-reader`.
+**Used by:** `apps/api`, `apps/web`, `packages/date-reader`, `tools/demo-votes`.
 
 ### `packages/domain/src`
 
@@ -1917,7 +1917,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** —
 
-**Used by:** `apps/api/src/email`, `apps/api/src/modules/auth`, `apps/api/src/modules/connector`, `apps/api/src/modules/date-interpretations`, `apps/api/src/modules/events`, `apps/api/src/modules/management`, `apps/api/src/modules/participations`, `apps/api/src/modules/public-events`, `apps/api/src/modules/results`, `apps/api/src/seed`, `apps/api/src/test`, `apps/web/src/app/features/create`, `apps/web/src/app/features/manage`, `apps/web/src/app/features/vote`, `apps/web/src/app/shared/ui`, `packages/date-reader/src`.
+**Used by:** `apps/api/src/email`, `apps/api/src/modules/auth`, `apps/api/src/modules/connector`, `apps/api/src/modules/date-interpretations`, `apps/api/src/modules/events`, `apps/api/src/modules/management`, `apps/api/src/modules/participations`, `apps/api/src/modules/public-events`, `apps/api/src/modules/results`, `apps/api/src/seed`, `apps/api/src/test`, `apps/web/src/app/features/create`, `apps/web/src/app/features/manage`, `apps/web/src/app/features/vote`, `apps/web/src/app/shared/ui`, `packages/date-reader/src`, `tools/demo-votes/src`.
 
 ### `tools`
 
@@ -1937,7 +1937,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Purpose:** `npm run demo:votes -- <voting link> [--names "Lucía, Marcos, …"] [--people N] [--gana N]` sends the votes of several people to an event, so that its results can be shown without voting by hand: one winner, the option `--gana` names by its place in the event's order (the second without it), decided by "preferred" among options everyone can attend, and the two options nearest it as alternatives. It sends the voting page's own requests through the public API, so it works against qando.app or a local API alike (the link's origin), and prints each vote, the result it makes and how to vote live without changing it. It assumes an event without other votes, sends nothing to a closed, confirmed or cancelled one, no names to an anonymous one, and is typed by `@qando/contracts`, so a change of the API fails its type-check, not a demonstration.
 
-**Contents:** `src/`; `vitest.config.ts` (the workspace packages read from their sources); `stryker.config.mjs` (threshold 70 %, `main.ts` not mutated).
+**Contents:** `src/`; `vitest.config.ts` (the workspace packages read from their sources); `stryker.config.mjs` (threshold 70 %, `main.ts` not mutated: `main.test.ts` runs the npm script itself with arguments it refuses).
 
 **Depends on:** `packages/contracts`, `packages/domain`.
 
@@ -1953,7 +1953,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 | Export | What it does |
 | --- | --- |
-| `demoVotes(args, edges)` (`demo-votes.ts`) | Reads the voting link and the options in `args`, reads the event, sends one vote per person (a fresh `x-vote-token` each) and prints the options with the winner and alternatives marked, each vote, the result and the live vote's rule. Answers the exit code: 0 once every vote was sent, 1 when it refused before sending (the arguments, an event closed, confirmed, cancelled, without options or not found, qando unreachable) or stopped midway, saying how many votes were sent. A "too many requests" is sent again with the same token after the wait qando asks for (a minute when it does not say), up to three times. |
+| `demoVotes(args, edges)` (`demo-votes.ts`) | Reads the voting link and the options in `args`, reads the event, sends one vote per person (a fresh `x-vote-token` each) and prints the options with the winner and alternatives marked, each vote, the result and the live vote's rule. Answers the exit code: 0 once every vote was sent, 1 when it refused before sending (the arguments, an event closed, confirmed, cancelled, without options or not found, qando unreachable) or stopped midway, saying how many votes were sent. A link without its protocol, as the pages show it, is read as `https`; the votes go to the origin that answered the event, so a link that redirects (`http://`, `www.`) never sends them through the redirect. A "too many requests" is sent again with the same token after the wait qando asks for (a minute when it does not say), and a vote whose answer is lost (the network failed, or the proxy answered 502, 503 or 504) after 5 s, each up to three times; a vote still lost may be stored, and the run says so. |
 | `Edges` (`demo-votes.ts`) | What the run reaches outside itself: `fetch`, `print` (one line) and `wait` (milliseconds). |
 | `planVotes(options, voters, winner)` (`plan.ts`) | The votes of 3 to 30 voters that make `winner` the only winner among `options` (any objects with an `id`, in the event's order), with the two options nearest it as alternatives (one with two options, none with one), in the order the results list them: `VotePlan`. Everyone can attend the three, each voter prefers at most one of them (about half the winner, a third the first alternative, a sixth the second, so each alternative has a preferred of its own from four voters on), and every other option is attended by some voters and not by at least one. A vote with any of the three, the winner preferred or none, and every other option unavailable keeps the winner and alternatives, cast before or after. |
 | `VotePlan` (`plan.ts`) | `winner`, `alternatives` and `votes`: one per voter, each answering every option once by its ID, in the event's order. |
