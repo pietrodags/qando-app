@@ -2,17 +2,23 @@ import { Component, input, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { Motion, Swap, SwapFoot } from './motion';
+import { Motion, Swap, SwapCut, SwapFoot } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
-/** A part that takes another's place, as the times and their summary do, ended by its foot. */
+/**
+ * A part that takes another's place, as the times and their summary do: its question changes by
+ * cut, and its foot ends it.
+ */
 @Component({
   selector: 'app-part',
-  imports: [SwapFoot],
+  imports: [SwapCut, SwapFoot],
   hostDirectives: [Swap],
   host: { '[attr.data-height]': 'height()' },
-  template: '<ng-content /><div class="foot" appSwapFoot></div><div class="after-foot"></div>',
+  template: `<p class="question" appSwapCut></p>
+    <p class="text"><ng-content /></p>
+    <div class="foot" appSwapFoot></div>
+    <div class="after-foot"></div>`,
 })
 class Part {
   readonly height = input.required<number>();
@@ -136,11 +142,12 @@ describe('Swap', () => {
   it('fades the part that comes in over the one that goes in 0.2 s, then the one that goes out under it in 0.2 s, and it leaves', async () => {
     const fixture = await render();
     await swap(fixture);
-    const going = get(fixture, '.first');
-    const coming = get(fixture, '.second');
+    const going = get(fixture, '.first .text');
+    const coming = get(fixture, '.second .text');
 
     clock.advance(100);
     expect(seen(coming)).toBeCloseTo(0.5, 2);
+    expect(seen(get(fixture, '.second .foot'))).toBeCloseTo(0.5, 2);
     expect(seen(going)).toBe(1);
 
     clock.advance(100);
@@ -149,6 +156,7 @@ describe('Swap', () => {
 
     clock.advance(100);
     expect(seen(going)).toBeCloseTo(0.5, 2);
+    expect(seen(get(fixture, '.first .foot'))).toBeCloseTo(0.5, 2);
 
     await advance(fixture, 100);
     expect(parts(fixture)).toEqual(['Segunda']);
@@ -161,7 +169,22 @@ describe('Swap', () => {
     fixture.componentInstance.second.set(true);
     fixture.detectChanges();
 
-    expect(get(fixture, '.second').style.opacity).toBe('0');
+    expect(get(fixture, '.second .text').style.opacity).toBe('0');
+    expect(get(fixture, '.second .foot').style.opacity).toBe('0');
+  });
+
+  it('changes what the parts mark to change by cut at once: whole in the part that comes, gone from the one that goes', async () => {
+    const fixture = await render();
+
+    await swap(fixture);
+
+    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    expect(get(fixture, '.first .question').style.visibility).toBe('hidden');
+    // What holds them is not faded: the question is whole from the start.
+    expect(get(fixture, '.second').style.opacity).toBe('');
+    clock.advance(100);
+    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    expect(get(fixture, '.first').style.opacity).toBe('');
   });
 
   it('glides the box from the height of the part that went to that of the part that came', async () => {
@@ -264,13 +287,13 @@ describe('Swap', () => {
     await swap(fixture, false);
     // The first part, still under the second, leaves at once.
     expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
-    // Whole as far as it had faded in while the first fades in over it.
+    // As far as it had faded in while the first fades in over it.
     clock.advance(200);
-    expect(seen(get(fixture, '.second'))).toBeCloseTo(0.5, 2);
+    expect(seen(get(fixture, '.second .text'))).toBeCloseTo(0.5, 2);
     clock.advance(50);
 
     // At the same pace as a whole fade: halfway faded in, it is gone in 0.1 s.
-    expect(seen(get(fixture, '.second'))).toBeCloseTo(0.25, 2);
+    expect(seen(get(fixture, '.second .text'))).toBeCloseTo(0.25, 2);
     await advance(fixture, 50);
     expect(parts(fixture)).toEqual(['Primera']);
   });
@@ -322,6 +345,7 @@ describe('Swap', () => {
       expect(get(fixture, '.box').getAttribute('style')).toBeNull();
       expect(get(fixture, '.second').getAttribute('style')).toBeNull();
       expect(get(fixture, '.second .foot').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second .text').getAttribute('style')).toBeNull();
     });
   });
 

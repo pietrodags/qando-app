@@ -141,13 +141,13 @@ describe('Unfold', () => {
     expect(Number(shown(fixture).style.opacity)).toBeCloseTo(halfway, 3);
   });
 
-  it('follows the subtle curve until another is chosen', async () => {
+  it('follows the smooth curve until another is chosen', async () => {
     const fixture = await render(false);
     await turn(fixture, true);
 
     clock.advance(200);
 
-    expect(Number(shown(fixture).style.opacity)).toBeCloseTo(0.979, 3);
+    expect(Number(shown(fixture).style.opacity)).toBeCloseTo(0.875, 3);
   });
 
   it('folds the element that goes, keeping it on the page until it has folded', async () => {

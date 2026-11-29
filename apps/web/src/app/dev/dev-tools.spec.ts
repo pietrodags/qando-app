@@ -40,7 +40,7 @@ describe('provideDevTools', () => {
     await TestBed.inject(ApplicationRef).whenStable();
   }
 
-  it('shows the motion curves over the page once it has shown, the subtle one chosen', async () => {
+  it('shows the motion curves over the page once it has shown, the smooth one chosen', async () => {
     await render();
 
     expect(curves().map((curve) => curve.closest('label')?.textContent.trim())).toEqual([
@@ -51,7 +51,7 @@ describe('provideDevTools', () => {
     expect(document.querySelector('app-curve-picker legend')?.textContent.trim()).toBe(
       'Curva del movimiento',
     );
-    expect(chosen()).toBe('Sutil');
+    expect(chosen()).toBe('Suave');
   });
 
   it('sets the curve chosen for the whole app, and keeps it for the next visit', async () => {
@@ -65,12 +65,12 @@ describe('provideDevTools', () => {
   });
 
   it('opens on the curve kept from an earlier visit', async () => {
-    localStorage.setItem(STORED, 'smooth');
+    localStorage.setItem(STORED, 'subtle');
 
     await render();
 
-    expect(TestBed.inject(Motion).curve()).toBe('smooth');
-    expect(chosen()).toBe('Suave');
+    expect(TestBed.inject(Motion).curve()).toBe('subtle');
+    expect(chosen()).toBe('Sutil');
   });
 
   it('leaves the curve as it is when what was kept is not one', async () => {
@@ -78,7 +78,7 @@ describe('provideDevTools', () => {
 
     await render();
 
-    expect(TestBed.inject(Motion).curve()).toBe('subtle');
+    expect(TestBed.inject(Motion).curve()).toBe('smooth');
   });
 
   it('shows nothing to a browser driven by automation, as in the end-to-end tests', async () => {

@@ -66,6 +66,14 @@ const GLIDE_WRITES = ['position', 'height', 'isolation', 'clip-path'];
  */
 const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)';
 
+/** What a part (`Swap`) marks in its own template. */
+interface Marks {
+  /** Where its foot starts (`SwapFoot`). */
+  foot: HTMLElement | null;
+  /** What changes by cut (`SwapCut`). */
+  readonly cuts: HTMLElement[];
+}
+
 /** A box gliding from the height of the part that went to that of the part that came. */
 interface Glide {
   readonly coming: HTMLElement;
@@ -84,13 +92,13 @@ interface Glide {
  */
 @Service()
 export class Motion {
-  /** The curve every motion follows. */
-  readonly curve = signal<MotionCurve>('subtle');
+  /** The curve every motion follows: smooth unless another is chosen. */
+  readonly curve = signal<MotionCurve>('smooth');
   private engine: Engine | null = null;
   /** The parts on the page that may take each other's place (`Swap`). */
   private readonly parts = new Set<HTMLElement>();
-  /** Where the foot of each part starts (`SwapFoot`), kept after it has left the page's parts. */
-  private readonly feet = new WeakMap<HTMLElement, () => HTMLElement | null>();
+  /** What each part marks in itself, kept after it has left the page's parts. */
+  private readonly marks = new WeakMap<HTMLElement, Marks>();
   /** Every box gliding, by its element. */
   private readonly glides = new Map<HTMLElement, Glide>();
 
@@ -146,12 +154,12 @@ export class Motion {
   }
 
   /**
-   * `part`, on the page, may take another's place (`Swap`); `foot` tells where its foot starts, if
-   * it has one (`SwapFoot`). The returned function ends it.
+   * `part`, on the page, may take another's place (`Swap`); `marks` tells where its foot starts
+   * and what in it changes by cut, as they are when it does. The returned function ends it.
    */
-  present(part: HTMLElement, foot: () => HTMLElement | null): () => void {
+  present(part: HTMLElement, marks: Marks): () => void {
     this.parts.add(part);
-    this.feet.set(part, foot);
+    this.marks.set(part, marks);
     return () => {
       this.parts.delete(part);
     };
@@ -160,7 +168,8 @@ export class Motion {
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did:
    * it stays where it was, out of reach and under the part that came, which fades in over it;
-   * then it fades out under it. The box glides from the height it had to the new part's,
+   * then it fades out under it. What they mark to change by cut (`SwapCut`) does so at once,
+   * whole in the part that came and gone from the other. The box glides from the height it had to the new part's,
    * following it as it changes, its bottom edge carrying each part's foot (`SwapFoot`); what
    * reaches below it is clipped (`GLIDE_CLIP`). `gone` takes the part off the page: once it has
    * faded, at once when nothing came or nothing moves.
@@ -190,6 +199,10 @@ export class Motion {
     });
     going.inert = true;
     going.setAttribute('aria-hidden', 'true');
+    for (const cut of this.marked(going).cuts) cut.style.visibility = 'hidden';
+    // Each of their elements on its own, for what changes by cut to be whole at once.
+    const goingFades = this.fading(going);
+    const comingFades = this.fading(coming);
 
     let left = false;
     const leave = (): void => {
@@ -200,8 +213,9 @@ export class Motion {
     };
     // Once the part that comes has faded in over it, at the pace of a whole fade, from as far as
     // it had faded in.
-    const seen = going.style.opacity === '' ? 1 : Number(going.style.opacity);
-    const fadeOut = engine.to(going, {
+    const opacity = goingFades[0]?.style.opacity ?? '';
+    const seen = opacity === '' ? 1 : Number(opacity);
+    const fadeOut = engine.to(goingFades, {
       opacity: 0,
       delay: FADE_SECONDS,
       duration: FADE_SECONDS * seen,
@@ -210,7 +224,7 @@ export class Motion {
     });
     // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
     const fadeIn = engine.fromTo(
-      coming,
+      comingFades,
       { opacity: 0 },
       { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
     );
@@ -241,10 +255,23 @@ export class Motion {
     this.glides.set(box, { coming, glide, fadeIn, finish: leave });
   }
 
+  /** What `part` marks in itself (`Swap`): nothing when it is no part. */
+  private marked(part: HTMLElement): Marks {
+    return this.marks.get(part) ?? { foot: null, cuts: [] };
+  }
+
+  /** The elements of `part` that fade as it comes or goes: all but those that change by cut. */
+  private fading(part: HTMLElement): HTMLElement[] {
+    const { cuts } = this.marked(part);
+    return [...part.children].filter(
+      (child): child is HTMLElement => child instanceof HTMLElement && !cuts.includes(child),
+    );
+  }
+
   /** The foot of `part` (`SwapFoot`): the element that starts it and those after it in the part. */
   private foot(part: HTMLElement): HTMLElement[] {
     const foot: HTMLElement[] = [];
-    let element: Element | null = this.feet.get(part)?.() ?? null;
+    let element: Element | null = this.marked(part).foot;
     while (element instanceof HTMLElement) {
       foot.push(element);
       element = element.nextElementSibling;
@@ -360,23 +387,29 @@ export class Unfold {
 /**
  * On each of the parts that take each other's place in one box, the branches of an `@if` and its
  * `@else` that hold nothing else: the part that comes fades in over the part that goes, which
- * stays whole under it and then fades out where it was, and the box glides from the old part's
- * height to the new one's, carrying each part's foot (`SwapFoot`) with its bottom edge. A part
- * that goes with none coming, as when what holds the box goes, leaves at once.
+ * stays whole under it and then fades out where it was, but for what they mark to change by cut
+ * (`SwapCut`); the box glides from the old part's height to the new one's, carrying each part's
+ * foot (`SwapFoot`) with its bottom edge. A part that goes with none coming, as when what holds
+ * the box goes, leaves at once.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private foot: HTMLElement | null = null;
+  private readonly marks: Marks = { foot: null, cuts: [] };
 
   constructor() {
-    inject(DestroyRef).onDestroy(this.motion.present(this.host, () => this.foot));
+    inject(DestroyRef).onDestroy(this.motion.present(this.host, this.marks));
   }
 
   /** `element`, in the part, starts its foot (`SwapFoot`). */
   markFoot(element: HTMLElement): void {
-    this.foot = element;
+    this.marks.foot = element;
+  }
+
+  /** `element`, in the part, changes by cut (`SwapCut`). */
+  markCut(element: HTMLElement): void {
+    this.marks.cuts.push(element);
   }
 
   protected leave(event: AnimationCallbackEvent): void {
@@ -395,5 +428,17 @@ export class Swap {
 export class SwapFoot {
   constructor() {
     inject(Swap).markFoot(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+  }
+}
+
+/**
+ * On an element of a part (`Swap`) that changes by cut, one of the part's own in its template (a
+ * step's question): whole at once in the part that comes, gone at once from the part that goes,
+ * while the rest fades.
+ */
+@Directive({ selector: '[appSwapCut]' })
+export class SwapCut {
+  constructor() {
+    inject(Swap).markCut(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
   }
 }
