@@ -23,6 +23,7 @@ import { type StepFinish, StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
 import { foldOf } from '../vote/time-pages';
 import { clockLabel } from '../vote/display';
+import { ColumnArrow } from './column-arrow';
 import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import { type DayTime, type DayTimes, timesOf } from './day-times';
@@ -30,7 +31,8 @@ import { HourColumn } from './hour-column';
 import { OptionCounter } from './option-counter';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
-import { type ColumnWindow, type TimeColumn, columnWindow } from './time-columns';
+import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
+import { today } from './today';
 
 /**
  * From this width (the tablet breakpoint) the hours of the open column keep their own height;
@@ -101,6 +103,7 @@ type SummaryColumn = TimeColumn & {
 @Component({
   selector: 'app-wizard-summary',
   imports: [
+    ColumnArrow,
     ColumnHeader,
     ColumnStrip,
     HourColumn,
@@ -141,21 +144,19 @@ export class WizardSummary {
   });
 
   /** How many columns are on screen at a time. */
+  /** Today, whose year goes unnamed over the columns. */
+  private readonly today = today();
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
-    columnWindow(this.selection(), this.place(), this.visible()),
+    columnWindow(this.selection(), this.place(), this.visible(), this.today),
   );
   protected readonly first = computed<number>(() => this.window().first);
   protected readonly places = computed<number>(() => this.window().places);
   protected readonly columns = computed<readonly SummaryColumn[]>(() =>
     this.window().columns.map((column) => this.viewOf(column)),
   );
-  /**
-   * The years of the days on screen: the first one beside the first column, a second beside the
-   * last when the days reach into another year.
-   */
-  protected readonly firstYear = computed<string>(() => this.window().years[0] ?? '');
-  protected readonly secondYear = computed<string>(() => this.window().years[1] ?? '');
+  /** The years over the columns on screen. */
+  protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   /** The device has no mouse: the column to correct is touched, and its "+" asked for. */
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;

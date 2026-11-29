@@ -159,8 +159,10 @@
   [(page)]="page"
   [pages]="pageCount()"
   [backLabel]="'vote.days.back' | transloco"
-  [previousLabel]="'vote.days.previousMonth' | transloco"
-  [nextLabel]="'vote.days.nextMonth' | transloco"
+  [turning]="{
+    previous: ('vote.days.previousMonth' | transloco),
+    next: ('vote.days.nextMonth' | transloco),
+  }"
   [forwardLabel]="(goesToTimes() ? 'vote.days.toTimes' : 'vote.days.done') | transloco"
   [forwardIcon]="goesToTimes() ? 'arrow' : 'check'"
   (back)="back.emit()"

@@ -62,15 +62,15 @@ Feature: Create an event with date and time options
       | 2026-06-22             | 18:00       |
       | 2026-06-22..2026-06-25 | Sin horario |
 
-  Scenario: The summary opens in the times' card, on the columns the times showed, and its arrows move them back to the times
+  Scenario: The summary opens in the times' card, on the columns the times showed, its chevrons move them, and its arrow back returns to the times from any place
     Given the screen measures 1280 by 800
     And I am on the dates step of the creation wizard
     When I mark the 6 days from "2026-06-20"
     And I turn the "Horario" switch on
     And I go on to the times step
     And I press the time "9:00" of "2026-06-21"
-    And I press the step's arrow "Día siguiente"
-    And I press the step's arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
     And I press the step's arrow "Siguiente"
     Then I am on step 3, on its summary
     And the summary on screen is:
@@ -80,22 +80,29 @@ Feature: Create an event with date and time options
       | 2026-06-24 | Sin horario |
       | 2026-06-25 | Sin horario |
     And the place among the columns reads "3 / 3"
-    When I press the step's arrow "Día anterior"
-    And I press the step's arrow "Día anterior"
+    When I press the columns' arrow "Día anterior"
+    Then the summary on screen is:
+      | column     | options     |
+      | 2026-06-21 | 9:00        |
+      | 2026-06-22 | Sin horario |
+      | 2026-06-23 | Sin horario |
+      | 2026-06-24 | Sin horario |
+    When I press the columns' arrow "Día anterior"
     Then the summary on screen is:
       | column     | options     |
       | 2026-06-20 | Sin horario |
       | 2026-06-21 | 9:00        |
       | 2026-06-22 | Sin horario |
       | 2026-06-23 | Sin horario |
-    When I press the step's arrow "Volver a los horarios"
+    When I press the columns' arrow "Día siguiente"
+    And I press the step's arrow "Volver a los horarios"
     Then I am on step 3, on its times
     And the columns of times on screen are:
       | column     |
-      | 2026-06-20 |
       | 2026-06-21 |
       | 2026-06-22 |
       | 2026-06-23 |
+      | 2026-06-24 |
 
   Scenario: From the summary's last columns on to the last step, after step 3, and back to the summary as it was left
     Given the screen measures 1280 by 800
@@ -103,8 +110,8 @@ Feature: Create an event with date and time options
     When I mark the 6 days from "2026-06-20"
     And I turn the "Horario" switch on
     And I go on to the times step
-    And I press the step's arrow "Día siguiente"
-    And I press the step's arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
     And I press the step's arrow "Siguiente"
     Then I am on step 3, on its summary
     When I press the step's arrow "Siguiente"
@@ -156,18 +163,18 @@ Feature: Create an event with date and time options
       | 2026-07-06 | 18:15, 20:00–22:00 |
       | 2026-07-10 | 9:00, 11:00        |
 
-  Scenario: The summary's arrows close the open column and move the columns
+  Scenario: The summary's chevrons close the open column and move the columns
     Given the screen measures 1280 by 800
     And I am on the dates step of the creation wizard
     When I mark the 6 days from "2026-06-20"
     And I turn the "Horario" switch on
     And I go on to the times step
-    And I press the step's arrow "Día siguiente"
-    And I press the step's arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
+    And I press the columns' arrow "Día siguiente"
     And I press the step's arrow "Siguiente"
     And I press the summary's column of "2026-06-23"
     Then only the summary's column of "2026-06-23" is open
-    When I press the step's arrow "Día anterior"
+    When I press the columns' arrow "Día anterior"
     Then no column of the summary is open
     And the place among the columns reads "2 / 3"
 
@@ -960,7 +967,7 @@ Feature: Create an event with date and time options
     When I go back to the dates step
     Then the options counter reads "59 de 60 opciones"
 
-  Scenario: The step's arrows move the columns one at a time, four on screen
+  Scenario: The chevrons beside the columns move them one at a time, four on screen, and are off at the ends
     Given the screen measures 1280 by 800
     And I am on the dates step of the creation wizard
     When I mark the 6 days from "2026-06-20"
@@ -973,7 +980,10 @@ Feature: Create an event with date and time options
       | 2026-06-22 |
       | 2026-06-23 |
     And the place among the columns reads "1 / 3"
-    When I press the step's arrow "Día siguiente"
+    And the columns' arrow "Día anterior" is off
+    When I press the columns' arrow "Día anterior"
+    Then the place among the columns reads "1 / 3"
+    When I press the columns' arrow "Día siguiente"
     Then the columns of times on screen are:
       | column     |
       | 2026-06-21 |
@@ -981,7 +991,7 @@ Feature: Create an event with date and time options
       | 2026-06-23 |
       | 2026-06-24 |
     And the place among the columns reads "2 / 3"
-    When I press the step's arrow "Día siguiente"
+    When I press the columns' arrow "Día siguiente"
     Then the columns of times on screen are:
       | column     |
       | 2026-06-22 |
@@ -989,20 +999,43 @@ Feature: Create an event with date and time options
       | 2026-06-24 |
       | 2026-06-25 |
     And the place among the columns reads "3 / 3"
-    When I press the step's arrow "Día anterior"
+    And the columns' arrow "Día siguiente" is off
+    When I press the columns' arrow "Día anterior"
     Then the place among the columns reads "2 / 3"
-    When I press the step's arrow "Día siguiente"
+    And no columns' arrow is off
+
+  Scenario: The step's arrows leave the times from any place among the columns
+    Given the screen measures 1280 by 800
+    And I am on the dates step of the creation wizard
+    When I mark the 6 days from "2026-06-20"
+    And I turn the "Horario" switch on
+    And I go on to the times step
+    And I press the columns' arrow "Día siguiente"
     And I press the step's arrow "Siguiente"
     Then I am on step 3, on its summary
     And there are no columns of times
+    And the place among the columns reads "2 / 3"
+    When I press the step's arrow "Volver a los horarios"
+    Then I am on step 3, on its times
+    And the place among the columns reads "2 / 3"
+    When I press the step's arrow "Volver al paso 2"
+    Then I am on step 2
 
-  Scenario: A held arrow goes on moving the columns and stops at the last, without leaving the step
+  Scenario: With every column on screen, no chevrons beside them
+    Given the screen measures 1280 by 800
+    And I am on the dates step of the creation wizard
+    When I mark the 4 days from "2026-06-20"
+    And I turn the "Horario" switch on
+    And I go on to the times step
+    Then the columns show no arrows of their own
+
+  Scenario: A held chevron goes on moving the columns and stops at the last, without leaving the step
     Given the screen measures 1280 by 800
     And I am on the dates step of the creation wizard
     When I mark the 7 days from "2026-06-20"
     And I turn the "Horario" switch on
     And I go on to the times step
-    And I hold the step's arrow "Día siguiente" down
+    And I hold the columns' arrow "Día siguiente" down
     Then the place among the columns reads "4 / 4"
     When I let the arrow go half a second later
     Then I am on step 3
@@ -1023,14 +1056,14 @@ Feature: Create an event with date and time options
     And I go on to the times step
     And I press the "﹀" of the column of "2026-06-20" 5 times in a row
     Then the column of "2026-06-20" shows the 9 hours from "14:00"
-    When I press the step's arrow "Día siguiente"
+    When I press the columns' arrow "Día siguiente"
     Then the columns of times on screen are:
       | column     |
       | 2026-06-21 |
       | 2026-06-22 |
       | 2026-06-23 |
       | 2026-06-24 |
-    When I press the step's arrow "Día anterior"
+    When I press the columns' arrow "Día anterior"
     Then the column of "2026-06-20" shows the 9 hours from "14:00"
 
   Scenario: The times are marked and moved with the keyboard alone
@@ -1113,7 +1146,8 @@ Feature: Create an event with date and time options
     When I mark the 5 days from "2026-06-20"
     And I turn the "Horario" switch on
     And I go on to the times step
-    And I slide a finger from the time "9:00" of "2026-06-21" to the time "9:00" of "2026-06-20"
+    Then the columns show no arrows of their own
+    When I slide a finger from the time "9:00" of "2026-06-21" to the time "9:00" of "2026-06-20"
     Then the columns of times on screen are:
       | column     |
       | 2026-06-21 |
@@ -1121,7 +1155,7 @@ Feature: Create an event with date and time options
       | 2026-06-23 |
     And the place among the columns reads "2 / 3"
     And no time is marked on "2026-06-21"
-    When I press the step's arrow "Día siguiente"
+    When I slide a finger from the time "9:00" of "2026-06-22" to the time "9:00" of "2026-06-21"
     Then the place among the columns reads "3 / 3"
     # The columns follow the finger: the way of two columns moves two.
     When I slide a finger from the time "9:00" of "2026-06-22" to the time "9:00" of "2026-06-24"
@@ -1168,19 +1202,22 @@ Feature: Create an event with date and time options
       | 2026-06-21 |
       | 2026-06-22 |
     And the place among the columns reads "1 / 2"
+    And the columns show no arrows of their own
     And the step ends above the bottom of the screen
     When I press the time "9:00" of "2026-06-20"
     And I move the time "9:00" of "2026-06-20" 1 quarter later
     Then the times marked on "2026-06-20" are "9:15"
     And the arrows of the time "9:15" of "2026-06-20" are the two ends of its band
-    When I press the step's arrow "Día siguiente"
+    When I slide a finger from the time "10:00" of "2026-06-21" to the time "10:00" of "2026-06-20"
     Then the columns of times on screen are:
       | column     |
       | 2026-06-21 |
       | 2026-06-22 |
       | 2026-06-23 |
-    When I press the step's arrow "Día anterior"
+    When I slide a finger from the time "10:00" of "2026-06-21" to the time "10:00" of "2026-06-22"
     Then the times marked on "2026-06-20" are "9:15"
+    When I press the step's arrow "Siguiente"
+    Then I am on step 3, on its summary
 
   Scenario: A deadline after the first date warns but does not block
     Given I am signed in as "ana@example.com" with the name "Ana"

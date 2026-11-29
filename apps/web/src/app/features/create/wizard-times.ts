@@ -20,9 +20,11 @@ import { type DateSelection, isFull, withTimes } from './date-selection';
 import type { DayTimes } from './day-times';
 import { HourColumn } from './hour-column';
 import { OptionCounter } from './option-counter';
+import { ColumnArrow } from './column-arrow';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
-import { type ColumnWindow, type TimeColumn, columnWindow } from './time-columns';
+import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
+import { today } from './today';
 
 /**
  * From this width (the tablet breakpoint) the lists of hours keep their own height; below it, they
@@ -62,6 +64,7 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
 @Component({
   selector: 'app-wizard-times',
   imports: [
+    ColumnArrow,
     ColumnHeader,
     ColumnStrip,
     HourColumn,
@@ -95,10 +98,12 @@ export class WizardTimes {
   });
 
   private readonly wide = screenMatches(WIDE_QUERY);
+  /** Today, whose year goes unnamed over the columns. */
+  private readonly today = today();
   /** How many columns are on screen at a time. */
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
-    columnWindow(this.selection(), this.place(), this.visible()),
+    columnWindow(this.selection(), this.place(), this.visible(), this.today),
   );
   protected readonly first = computed<number>(() => this.window().first);
   protected readonly places = computed<number>(() => this.window().places);
@@ -124,12 +129,8 @@ export class WizardTimes {
       (column) => column.onScreen && column.kind === 'day' && column.times.marked.length > 0,
     ),
   );
-  /**
-   * The years of the days on screen: the first one beside the first column, a second beside the
-   * last when the days reach into another year.
-   */
-  protected readonly firstYear = computed<string>(() => this.window().years[0] ?? '');
-  protected readonly secondYear = computed<string>(() => this.window().years[1] ?? '');
+  /** The years over the columns on screen. */
+  protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /**

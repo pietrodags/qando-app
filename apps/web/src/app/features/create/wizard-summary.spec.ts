@@ -126,10 +126,11 @@ describe('WizardSummary', () => {
     });
   }
 
+  /** An arrow of the step's (`StepPager`) or a chevron beside the columns (`ColumnArrow`). */
   function arrow(name: string): HTMLButtonElement {
-    const found = [...step().querySelectorAll<HTMLButtonElement>('app-step-pager button')].find(
-      (button) => button.getAttribute('aria-label') === name,
-    );
+    const found = [
+      ...step().querySelectorAll<HTMLButtonElement>(':is(app-step-pager, app-column-arrow) button'),
+    ].find((button) => button.getAttribute('aria-label') === name);
     if (!found) throw new Error(`No arrow named ${name}`);
     return found;
   }
@@ -244,7 +245,7 @@ describe('WizardSummary', () => {
     expect(onScreen()).toHaveLength(2);
   });
 
-  describe('the step’s arrows', () => {
+  describe('the chevrons beside the columns and the step’s arrows', () => {
     it('move the columns one at a time, and say the place of the first on screen', async () => {
       await render(timed({ singles: days(20, 6) }));
       expect(place()).toBe('1 / 3');
@@ -277,20 +278,22 @@ describe('WizardSummary', () => {
       expect(fixture.componentInstance.place()).toBe(1);
     });
 
-    it('go back to the times from the first columns, and on from the last', async () => {
-      await render(timed({ singles: days(20, 5) }));
+    it('go back to the times and on from any place', async () => {
+      await render(timed({ singles: days(20, 6) }));
 
-      await press('Volver a los horarios');
       await press('Día siguiente');
+      await press('Volver a los horarios');
       await press('Siguiente');
 
       expect(fixture.componentInstance.went).toEqual(['back', 'next']);
+      expect(place()).toBe('2 / 3');
     });
 
     it('go back or on at once when every column is on screen', async () => {
       await render(timed({ singles: days(20, 2) }));
 
       expect(place()).toBeUndefined();
+      expect(step().querySelectorAll('app-column-arrow button')).toHaveLength(0);
       await press('Volver a los horarios');
       await press('Siguiente');
 
@@ -316,10 +319,33 @@ describe('WizardSummary', () => {
     expect(fixture.componentInstance.place()).toBe(1);
   });
 
-  it('shows the year of the days on screen, and a second one when they reach into it', async () => {
-    await render(timed({ singles: ['2026-12-30', '2027-01-02'] }));
+  describe('the years', () => {
+    beforeEach(() => {
+      // Today, for the years: 2026 is this year.
+      vi.setSystemTime(new Date('2026-06-15T10:00:00'));
+    });
 
-    expect(years()).toEqual(['2026', '2027']);
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('are both when the days on screen fall in two years, the earlier first', async () => {
+      await render(timed({ singles: ['2026-12-30', '2027-01-02'] }));
+
+      expect(years()).toEqual(['2026', '2027']);
+    });
+
+    it('are one at the start when the days on screen are all of another year', async () => {
+      await render(timed({ singles: ['2027-01-04', '2027-01-05'] }));
+
+      expect(years()).toEqual(['2027', '']);
+    });
+
+    it('are none when the days on screen are all of this year', async () => {
+      await render(timed({ singles: days(20, 2) }));
+
+      expect(years()).toEqual(['', '']);
+    });
   });
 
   it('counts the options from 50 on, as the steps before it', async () => {
@@ -332,13 +358,16 @@ describe('WizardSummary', () => {
     expect(step().querySelector('app-option-counter')?.textContent).toContain('50');
   });
 
-  it('shows its years beside the columns, before and after their window, and the counter over the arrows', async () => {
-    await render(timed({ singles: ['2026-12-30', '2027-01-02'] }));
+  it('shows its years in a line over the columns, inside their window, a chevron at each side, and the counter over the arrows', async () => {
+    await render(timed({ singles: days(20, 6) }));
 
-    const [first, second] = [...step().querySelectorAll('.year')];
+    const line = step().querySelector('.window > .years');
+    const strip = step().querySelector('.window > .strip');
+    expect(line && strip && precedes(line, strip)).toBe(true);
+    const [back, forward] = [...step().querySelectorAll('app-column-arrow')];
     const window = step().querySelector('.window');
-    expect(first && window && precedes(first, window)).toBe(true);
-    expect(second && window && precedes(window, second)).toBe(true);
+    expect(back && window && precedes(back, window)).toBe(true);
+    expect(forward && window && precedes(window, forward)).toBe(true);
     expect(counterOverArrows(step())).toBe(true);
   });
 

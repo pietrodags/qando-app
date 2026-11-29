@@ -17,11 +17,11 @@ const CHECK = 'm4.5 12.75 6 6 9-13.5';
     [(page)]="page"
     [pages]="pages()"
     backLabel="Volver al paso 2"
-    previousLabel="Días anteriores"
-    nextLabel="Días siguientes"
+    [turning]="
+      turns() ? { previous: 'Días anteriores', next: 'Días siguientes', held: held() } : null
+    "
     forwardLabel="Siguiente"
     [forwardIcon]="icon()"
-    [held]="held()"
     [busy]="busy()"
     (back)="went.push('back')"
     (forward)="went.push('forward')"
@@ -31,6 +31,7 @@ class Host {
   readonly page = signal(0);
   readonly pages = signal(1);
   readonly icon = signal<'arrow' | 'check'>('arrow');
+  readonly turns = signal(true);
   readonly held = signal(false);
   readonly busy = signal(false);
   readonly went: string[] = [];
@@ -225,6 +226,48 @@ describe('StepPager', () => {
     });
   });
 
+  describe('with pages turned by something else', () => {
+    async function renderTurnedElsewhere(pages: number, page: number): Promise<void> {
+      await render(pages, page);
+      fixture.componentInstance.turns.set(false);
+      await fixture.whenStable();
+    }
+
+    it('shows the place among the pages, and leaves the step back from a later page', async () => {
+      await renderTurnedElsewhere(3, 1);
+
+      expect(names()).toEqual(['Volver al paso 2', 'Siguiente']);
+      expect(icons()).toEqual([ARROW_LEFT, ARROW_RIGHT]);
+      expect(place()?.textContent.trim()).toBe('2 / 3');
+      expect(place()?.classList).not.toContain('last');
+
+      await press(0);
+
+      expect(fixture.componentInstance.page()).toBe(1);
+      expect(fixture.componentInstance.went).toEqual(['back']);
+    });
+
+    it('leaves the step forward from an earlier page, with its tick when it ends the steps', async () => {
+      await renderTurnedElsewhere(3, 0);
+      fixture.componentInstance.icon.set('check');
+      await fixture.whenStable();
+
+      expect(icons()).toEqual([ARROW_LEFT, CHECK]);
+
+      await press(1);
+
+      expect(fixture.componentInstance.page()).toBe(0);
+      expect(fixture.componentInstance.went).toEqual(['forward']);
+    });
+
+    it('marks the last page', async () => {
+      await renderTurnedElsewhere(3, 2);
+
+      expect(place()?.textContent.trim()).toBe('3 / 3');
+      expect(place()?.classList).toContain('last');
+    });
+  });
+
   describe('under a pointer', () => {
     afterEach(() => {
       vi.useRealTimers();
@@ -276,6 +319,18 @@ describe('StepPager', () => {
       hold(0, 4);
       lift(0);
       expect(page()).toBe(1);
+    });
+
+    it('leaves the step once, turning no page, however long an arrow is held when something else turns the pages', async () => {
+      await renderHeld(true, 3, 1);
+      fixture.componentInstance.turns.set(false);
+      fixture.detectChanges();
+
+      hold(1, 4);
+      lift(1);
+
+      expect(page()).toBe(1);
+      expect(went()).toEqual(['forward']);
     });
 
     describe('when its arrows are to be held', () => {

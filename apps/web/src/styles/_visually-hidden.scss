@@ -1,0 +1,10 @@
+// Unseen, but read by screen readers: what the class `.visually-hidden` does (`_base.scss`), for a
+// component whose element is only unseen at times.
+@mixin visually-hidden {
+  position: absolute;
+  width: var(--q-radius-hair);
+  height: var(--q-radius-hair);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

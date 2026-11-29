@@ -1,0 +1,22 @@
+@use 'calendar';
+@use 'visually-hidden';
+
+// A chevron beside a step's columns, as the arrows beside a calendar's month: the step places it
+// and gives it its height, the chevron in the middle.
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arrow {
+  @include calendar.month-arrow;
+}
+
+// Without a mouse the columns slide under the finger: the chevron is kept for screen readers, and
+// shown to a keyboard that reaches it.
+@media (hover: none), (pointer: coarse) {
+  .arrow:not(:focus-visible) {
+    @include visually-hidden.visually-hidden;
+  }
+}

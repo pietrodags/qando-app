@@ -234,9 +234,10 @@ describe('WizardTimes', () => {
     await fixture.whenStable();
   }
 
+  /** An arrow of the step's (`StepPager`) or a chevron beside the columns (`ColumnArrow`). */
   function arrow(name: string): HTMLButtonElement {
     const found = step().querySelector<HTMLButtonElement>(
-      `app-step-pager button[aria-label="${name}"]`,
+      `:is(app-step-pager, app-column-arrow) button[aria-label="${name}"]`,
     );
     if (!found) throw new Error(`No arrow named ${name}`);
     return found;
@@ -443,7 +444,7 @@ describe('WizardTimes', () => {
       expect(strip()).toEqual({ moved: '0', shows: '2' });
     });
 
-    it('move one column at a time with the arrows of the step', async () => {
+    it('move one column at a time with the chevrons beside them', async () => {
       await render(sixDays);
 
       await go('Día siguiente');
@@ -462,7 +463,7 @@ describe('WizardTimes', () => {
       expect(fixture.componentInstance.went).toEqual([]);
     });
 
-    it('go on moving while an arrow is held, and stop at the last without leaving the step', async () => {
+    it('go on moving while a chevron is held, and stop at the last without leaving the step', async () => {
       await render(sixDays);
       vi.useFakeTimers();
 
@@ -498,21 +499,33 @@ describe('WizardTimes', () => {
       expect(fixture.componentInstance.place()).toBe(1);
     });
 
-    it('lead back to step 2 from the first ones and on from the last', async () => {
+    it('leave the step with its arrows from any place, back to step 2 and on', async () => {
       await render(sixDays);
 
+      await go('Día siguiente');
       await go('Volver al paso 2');
-      await go('Día siguiente');
-      await go('Día siguiente');
       await go('Siguiente');
 
       expect(fixture.componentInstance.went).toEqual(['back', 'next']);
+      expect(place()).toBe('2 / 3');
     });
 
-    it('have no place to show when they are all the columns', async () => {
+    it('have a chevron at each side, the window between them', async () => {
+      await render(sixDays);
+
+      const [back, forward] = [...step().querySelectorAll('app-column-arrow')];
+      const window = step().querySelector('.window');
+      expect(back && window && precedes(back, window)).toBe(true);
+      expect(forward && window && precedes(window, forward)).toBe(true);
+      expect(arrow('Día anterior').getAttribute('aria-disabled')).toBe('true');
+      expect(arrow('Día siguiente').hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('have no place to show and no chevrons when they are all the columns', async () => {
       await render(timed({ singles: ['2026-06-20', '2026-06-21'] }));
 
       expect(place()).toBe('no place');
+      expect(step().querySelectorAll('app-column-arrow button')).toHaveLength(0);
       expect(arrow('Volver al paso 2')).toBeTruthy();
       expect(arrow('Siguiente')).toBeTruthy();
     });
@@ -686,7 +699,7 @@ describe('WizardTimes', () => {
         expect(place()).toBe('4 / 4');
         expect(names()).toEqual([TUESDAY, WEDNESDAY, THURSDAY]);
 
-        // From the last place the arrow goes back one, however far the finger went.
+        // From the last place the chevron goes back one, however far the finger went.
         await go('Día anterior');
         expect(place()).toBe('3 / 4');
       });
@@ -760,29 +773,44 @@ describe('WizardTimes', () => {
   });
 
   describe('the years', () => {
-    it('shows the year of the days on screen beside them, before and after their window', async () => {
-      await render(timed({ singles: ['2026-06-20', '2026-06-21'] }));
-
-      expect(years()).toEqual(['2026', '']);
-      const [first, second] = [...step().querySelectorAll('.year')];
-      const window = step().querySelector('.window');
-      expect(first && window && precedes(first, window)).toBe(true);
-      expect(second && window && precedes(window, second)).toBe(true);
+    beforeEach(() => {
+      // Today, for the years: 2026 is this year.
+      vi.setSystemTime(new Date('2026-06-15T10:00:00'));
     });
 
-    it('shows a second year at its end when the days on screen reach into it', async () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stand in a line of their own over the columns, inside their window', async () => {
       await render(timed({ ranges: [{ start: '2026-12-30', end: '2027-01-02' }] }));
 
+      const line = step().querySelector('.window > .years');
+      const strip = step().querySelector('.window > .strip');
+      expect(line && strip && precedes(line, strip)).toBe(true);
       expect(years()).toEqual(['2026', '2027']);
     });
 
-    it('follows the columns on screen', async () => {
+    it('are none when the days on screen are all of this year, the line kept', async () => {
+      await render(timed({ singles: ['2026-06-20', '2026-06-21'] }));
+
+      expect(step().querySelector('.window > .years')).not.toBeNull();
+      expect(years()).toEqual(['', '']);
+    });
+
+    it('are one at the start when the days on screen are all of another year', async () => {
+      await render(timed({ singles: ['2027-01-04', '2027-01-05'] }));
+
+      expect(years()).toEqual(['2027', '']);
+    });
+
+    it('follow the columns on screen', async () => {
       await render(
         timed({
           singles: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02'],
         }),
       );
-      expect(years()).toEqual(['2026', '']);
+      expect(years()).toEqual(['', '']);
 
       await go('Día siguiente');
 
