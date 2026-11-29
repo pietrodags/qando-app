@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 // Controls shared by the pages' steps.
 
 // How every raised button answers the mouse, where the device has one (owner, 2026-11-22): its
@@ -374,5 +376,17 @@ $least-target: calc(var(--q-space-8) + var(--q-space-2));
       color: var(--q-text-heading);
       transform: scale(1.4);
     }
+  }
+}
+
+// The height of the row of ︿ or ﹀ at an end of a list of the times step (a day's hours, its
+// saved times stacked), set on `$property`: 24 px, the least a finger presses, below 650 px, and
+// 20 px from there. One height for those rows and for the room the times' summary keeps where a
+// day's ︿ was, so that every box of hours or of times starts at the same height.
+@mixin fold-size($property: --fold-size) {
+  #{$property}: calc(var(--q-space-8) + var(--q-space-2));
+
+  @include bp.from-tablet {
+    #{$property}: var(--q-space-8);
   }
 }

@@ -6,10 +6,8 @@
 :host {
   // An hour of the list, as tall as its row.
   --row-size: calc(var(--q-space-10) + var(--q-space-3));
-  // The list's padding at its two sides, the height of ︿ ﹀, and the least width of what is
-  // pressed (24 px).
+  // The list's padding at its two sides, and the least width of what is pressed (24 px).
   --list-side: var(--q-space-2);
-  --fold-size: calc(var(--q-space-8) + var(--q-space-2));
   --least-target: calc(var(--q-space-8) + var(--q-space-2));
   // An arrow of a marked time, as wide as it is drawn beside the band.
   --arrow-size: var(--q-space-5);
@@ -22,9 +20,11 @@
   display: flex;
   flex-direction: column;
 
+  // The height of ︿ ﹀.
+  @include controls.fold-size;
+
   @include bp.from-tablet {
     --list-side: var(--q-space-3);
-    --fold-size: var(--q-space-8);
   }
 }
 

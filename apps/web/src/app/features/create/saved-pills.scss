@@ -1,4 +1,3 @@
-@use 'breakpoints' as bp;
 @use 'controls';
 
 // Saved items, each a pill, in a white well; where the well goes is up to the page, and so is
@@ -103,18 +102,15 @@
 // Stacked: a narrow column, as wide as its page makes it. Its pills are square, as wide as the
 // list and 28 px tall, four in sight at most: with more, ︿ over the well and ﹀ under it.
 :host(.stacked) {
-  // The height of ︿ ﹀, and how far the "−" of a pill and its shadow reach past the end of the
-  // well.
-  --fold-size: calc(var(--q-space-8) + var(--q-space-2));
+  // How far the "−" of a pill and its shadow reach past the end of the well.
   --overhang: var(--q-space-4);
 
   position: relative;
   display: flex;
   flex-direction: column;
 
-  @include bp.from-tablet {
-    --fold-size: var(--q-space-8);
-  }
+  // The height of ︿ ﹀.
+  @include controls.fold-size;
 
   // The floor of the well under the pills, and over them the shadow its walls cast: it falls on
   // the pills that scroll under its top and its bottom. Neither scrolls with the list.
