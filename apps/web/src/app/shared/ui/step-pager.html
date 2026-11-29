@@ -12,12 +12,7 @@
 @if (several()) {
   <span class="place" [class.last]="onLast()">{{ page() + 1 }} / {{ pages() }}</span>
 }
-<button
-  type="button"
-  class="arrow"
-  [attr.aria-label]="second().label"
-  (click)="goForward()"
->
+<button type="button" class="arrow" [attr.aria-label]="second().label" (click)="goForward()">
   @if (busy()) {
     <span class="spinner" aria-hidden="true"></span>
   } @else {

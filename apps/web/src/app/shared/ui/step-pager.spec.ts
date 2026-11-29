@@ -17,9 +17,7 @@ const CHECK = 'm4.5 12.75 6 6 9-13.5';
     [(page)]="page"
     [pages]="pages()"
     backLabel="Volver al paso 2"
-    [turning]="
-      turns() ? { previous: 'Días anteriores', next: 'Días siguientes' } : null
-    "
+    [turning]="turns() ? { previous: 'Días anteriores', next: 'Días siguientes' } : null"
     forwardLabel="Siguiente"
     [forwardIcon]="icon()"
     [busy]="busy()"
