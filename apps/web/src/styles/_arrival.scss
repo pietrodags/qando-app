@@ -1,6 +1,8 @@
 // How a page's card arrives, the same on every page (owner, 2026-11-29): it fades in rising a
-// little, and its pieces come in one after another, at most six in turn and the rest with the
-// sixth. It plays while the card has the class `arriving`, which the directive `appArrival` on the
+// little, and its pieces fade in one after another where they stay, at most six in turn and the
+// rest with the sixth. Only the card moves: a piece that moved would be, while it moves, the box
+// what is placed against its edges is placed in (the arrow back beside a title), and would grow
+// the room of a box that scrolls on its own (a list). It plays while the card has the class `arriving`, which the directive `appArrival` on the
 // card gives it as it is made and takes away once the card's own animations have ended: what
 // changes in the card afterwards does not arrive again. Only where they start from is
 // written, and only while they play (`backwards`): before and after, the card and its pieces are
@@ -56,7 +58,6 @@ $in-turn: 6;
   @keyframes arrive-piece {
     from {
       opacity: 0;
-      translate: 0 calc(var(--q-arrive-rise) / 2);
     }
   }
 

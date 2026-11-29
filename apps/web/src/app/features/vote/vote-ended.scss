@@ -121,3 +121,12 @@
   font-size: var(--q-fs-md);
   line-height: var(--q-lh-relaxed);
 }
+
+// What the page adds under the card's own lines, laid out as if it were the card's: across it,
+// each piece centred.
+.added {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: center;
+}

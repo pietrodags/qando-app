@@ -86,12 +86,6 @@ describe('Arrival', () => {
     expect(card().classList).toContain('arriving');
   });
 
-  it('has arrived at its first animation ended, in a browser that cannot list them', () => {
-    animationEnded(card());
-
-    expect(card().classList).not.toContain('arriving');
-  });
-
   it('arrives again when it is put on the page again', () => {
     playing(card(), 0);
     animationEnded(card());

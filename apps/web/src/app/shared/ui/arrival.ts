@@ -25,8 +25,7 @@ export class Arrival {
   protected ended(event: Event): void {
     // A piece's own animation ends inside it: the card's go on.
     if (event.target !== this.host) return;
-    // A browser that cannot list them has nothing to wait for.
-    if ('getAnimations' in this.host && this.host.getAnimations().length > 0) return;
+    if (this.host.getAnimations().length > 0) return;
     this.arriving.set(false);
   }
 }

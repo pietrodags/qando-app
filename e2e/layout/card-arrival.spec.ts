@@ -98,6 +98,16 @@ function firstShown(frames: Frames, name: string): number[] {
   });
 }
 
+/**
+ * Every piece fades in where it stays: only the card moves, so what is placed against a piece's
+ * edge (the arrow back beside a title) stays where it is.
+ */
+function expectInPlace(frames: Frames, name: string): void {
+  for (const frame of frames[name] ?? []) {
+    for (const seen of frame) expect(seen.below).toBe(0);
+  }
+}
+
 /** It came in from unseen and below its place, and stands whole where it stays. */
 function expectArrived(seen: readonly Seen[]): void {
   const [first] = seen;
@@ -129,6 +139,7 @@ test.describe('with motion', () => {
       expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
       expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
     }
+    expectInPlace(frames, 'pieces');
     // Arrived: what changes in it from now on does not arrive again.
     await expect(page.locator('.card')).not.toHaveClass(/arriving/);
   });
@@ -151,6 +162,63 @@ test.describe('with motion', () => {
       expect(apart, `event ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
       expect(apart, `event ${String(index + 1)}`).toBeLessThanOrEqual(85);
     }
+    // The list scrolls on its own: with its rows in place, a short list never grows past its foot
+    // while they come, and keeps no fade at its foot afterwards.
+    expectInPlace(frames, 'pieces');
+    await expect(page.locator('.list')).not.toHaveClass(/more-below/);
+  });
+
+  test("the management page's cancelled card brings its pieces in turn, the page's own last", async ({
+    page,
+  }) => {
+    const id = 'k'.repeat(22);
+    await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
+    await page.route(`**/api/events/${id}`, (route) =>
+      route.fulfill({
+        status: 410,
+        json: {
+          error: {
+            code: 'EVENT_CANCELLED',
+            message: 'Cancelled',
+            details: [],
+            title: 'Cena de verano',
+          },
+        },
+      }),
+    );
+    await recordFrames(page, { card: 'app-vote-ended', pieces: 'app-vote-ended > *' });
+    await page.goto(`/manage/${id}#t=${'T'.repeat(22)}`);
+    await expect(page.getByRole('heading', { name: 'Cena de verano' })).toBeVisible();
+    const frames = await framesSettled(page);
+
+    expectArrived(one(frames, 'card'));
+    const shown = firstShown(frames, 'pieces');
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    for (let index = 1; index < shown.length; index++) {
+      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
+      expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
+      expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
+    }
+    // Its title's row holds the arrow back where the page gives one: it stays where it is.
+    expectInPlace(frames, 'pieces');
+  });
+
+  test('the sign-in card brings what its step holds one after another', async ({ page }) => {
+    await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
+    await recordFrames(page, { card: '.card', pieces: '.card .step > *' });
+    await page.goto('/sign-in');
+    await expect(page.locator('.card')).toBeVisible();
+    const frames = await framesSettled(page);
+
+    expectArrived(one(frames, 'card'));
+    const shown = firstShown(frames, 'pieces');
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    for (let index = 1; index < Math.min(shown.length, 6); index++) {
+      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
+      expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
+      expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
+    }
+    expectInPlace(frames, 'pieces');
   });
 
   test('a long card brings six pieces in turn and the rest with the sixth', async ({ page }) => {
