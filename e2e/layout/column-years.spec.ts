@@ -198,7 +198,7 @@ for (const step of ['times', 'summary'] as const) {
           near((forward.box.top + forward.box.bottom) / 2, headers, 1);
           expect(back.box.right).toBeLessThanOrEqual(now.first.left);
           expect(forward.box.left).toBeGreaterThanOrEqual(now.last.right);
-          for (const { box } of [back, forward]) {
+          for (const box of [back.box, forward.box]) {
             expect(box.left).toBeGreaterThanOrEqual(now.card.left);
             expect(box.right).toBeLessThanOrEqual(now.card.right);
           }
