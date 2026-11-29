@@ -366,6 +366,8 @@ describe('CreatePage', () => {
       installTestScreen({ '(min-width: 650px)': true, '(hover: none), (pointer: coarse)': true });
       // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
       TestBed.configureTestingModule({ animationsEnabled: true });
+      // The steps' own leave animations, CSS ones, which jsdom does not play.
+      Element.prototype.getAnimations = (): Animation[] => [];
       const clock = installMotionClock();
       onTestFinished(() => {
         clock.uninstall();
