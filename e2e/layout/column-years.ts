@@ -73,7 +73,7 @@ export async function drawn(page: Page): Promise<Drawn> {
       back: boxOf(arrows[0]),
       forward: boxOf(arrows[1]),
       card: boxOf(card),
-      columns: boxOf(card.querySelector('.frame > .side + *')),
+      columns: boxOf(card.querySelector('.frame > .side + *') ?? card.querySelector('.window')),
     };
   });
 }

@@ -1,16 +1,17 @@
 // The years and the options counter of the wizard's steps of columns, the times and the summary,
-// as the browser draws them at each width. The year of the days on screen is beside them, level
-// with their month: at the edge of the back arrow where the card leaves it room beside the
-// columns, written upright in the card's margin where it does not (a phone's three columns take
-// the step's whole width). A second year, when the days reach into it, is its mirror on the right.
-// The counter is over the arrows; without a mouse in the middle of the row of the "+" button,
-// which is always there, so nothing moves when it comes. From the times to their summary nothing
-// jumps either: the question and the columns keep their places. The wizard sends nothing before
-// its last step, so nothing is stored.
+// as the browser draws them at each width. The years of the days on screen stand in a line of their
+// own between the question and the columns: the first at the first column's left edge, the second
+// at the last column's right edge, only the first when the days are all of a year other than this
+// one, none when they are all of this one; the line is there all the same, so the columns never
+// move. With a mouse a chevron at each side of the columns moves them, level with their headers;
+// without one they slide. The counter is over the arrows; without a mouse in the middle of the row
+// of the "+" button, which is always there, so nothing moves when it comes. From the times to their
+// summary nothing jumps either: the question and the columns keep their places. The wizard sends
+// nothing before its last step, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { day, monthArrow, press } from '../steps/dates-calendar.js';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
-import { WIDE, centre, drawn, expectFirstYear, expectSecondYear, middle } from './column-years.js';
+import { centre, drawn, middle } from './column-years.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -19,11 +20,27 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * with a finger or the mouse, once its card has come in and the step before has folded away: a
  * time focused meanwhile, with the card still lower than it stays, would scroll the page.
  */
-async function toTimes(page: Page, first: string, days: number, finger = false): Promise<void> {
-  await page.clock.setFixedTime(new Date(`${first}T10:00:00Z`).getTime() - 5 * DAY_MS);
+async function toTimes(
+  page: Page,
+  first: string,
+  days: number,
+  finger = false,
+  today = new Date(`${first}T10:00:00Z`).getTime() - 5 * DAY_MS,
+): Promise<void> {
+  await page.clock.setFixedTime(today);
   await page.goto('/');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  // The calendar opens on today's month: on to the first day's.
+  const now = new Date(today);
+  const months =
+    (Number(first.slice(0, 4)) - now.getUTCFullYear()) * 12 +
+    Number(first.slice(5, 7)) -
+    1 -
+    now.getUTCMonth();
+  for (let month = 0; month < months; month++) {
+    await press(monthArrow(page, 'Mes siguiente'), finger);
+  }
   for (let place = 0; place < days; place++) {
     const date = new Date(Date.parse(first) + place * DAY_MS).toISOString().slice(0, 10);
     // On to the next month once its first day is the one to mark.
@@ -42,31 +59,156 @@ async function toSummary(page: Page): Promise<void> {
   await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
 }
 
+/** What the browser draws of the step's years, question and columns, in one go. */
+async function drawnStep(page: Page) {
+  await page.mouse.move(0, 0);
+  await settled(page);
+  return currentStep(page).evaluate((card) => {
+    const boxOf = (element: Element | null | undefined) => {
+      if (!element) throw new Error('Not drawn');
+      const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+      return { left, top, right, bottom, width, height };
+    };
+    const headers = [...card.querySelectorAll('.column:not([inert]) app-column-header')];
+    const line = card.querySelector('.window > .years');
+    const arrow = (way: string) => card.querySelector(`app-column-arrow[way="${way}"]`);
+    const button = (way: string) => arrow(way)?.querySelector('button') ?? null;
+    return {
+      question: boxOf(card.querySelector('.question')),
+      line: boxOf(line),
+      years: [...(line?.querySelectorAll('.year') ?? [])].map((year) => ({
+        text: year.textContent.trim(),
+        box: boxOf(year),
+      })),
+      shown: headers.length,
+      first: boxOf(headers[0]),
+      last: boxOf(headers.at(-1)),
+      card: boxOf(card),
+      chevrons: (['back', 'forward'] as const).map((way) => ({
+        way,
+        there: button(way) !== null,
+        box: button(way) ? boxOf(button(way)) : null,
+        disabled: button(way)?.getAttribute('aria-disabled') ?? null,
+      })),
+      overflowing: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+}
+type Seen = Awaited<ReturnType<typeof drawnStep>>;
+
+/** The headers' top below the question's top: what the columns never change. */
+const headersBelow = ({ first, question }: Seen): number => first.top - question.top;
+
+const near = (a: number, b: number, by: number): void => {
+  expect(Math.abs(a - b), `${String(a)} against ${String(b)}`).toBeLessThanOrEqual(by);
+};
+
+/** The years' line is under the question and over the headers, close to both. */
+function expectLineBetween({ question, line, first }: Seen): void {
+  expect(line.top).toBeGreaterThanOrEqual(question.bottom);
+  expect(line.bottom).toBeLessThanOrEqual(first.top);
+  expect(line.top - question.bottom).toBeLessThan(4);
+  expect(first.top - line.bottom).toBeLessThan(6);
+}
+
 for (const step of ['times', 'summary'] as const) {
   test.describe(`the ${step} step`, () => {
-    test('shows the year of the days beside them, level with their month', async ({ page }) => {
-      await toTimes(page, '2026-06-20', 3);
-      if (step === 'summary') await toSummary(page);
-
-      const seen = await drawn(page);
-
-      expect(seen.years.map(({ text }) => text)).toEqual(['2026']);
-      expectFirstYear(page, seen);
-    });
-
-    test('mirrors the year on the right when the days on screen reach into another', async ({
+    test('puts both years on a line of their own, over the first and the last column', async ({
       page,
     }) => {
-      await toTimes(page, '2026-12-30', 3);
+      await toTimes(page, '2026-12-31', 3);
       if (step === 'summary') await toSummary(page);
 
-      const seen = await drawn(page);
+      const now = await drawnStep(page);
 
-      expect(seen.years.map(({ text }) => text)).toEqual(['2026', '2027']);
-      expectFirstYear(page, seen);
-      expectSecondYear(page, seen);
+      expect(now.years.map(({ text }) => text)).toEqual(['2026', '2027']);
+      near(now.years[0]?.box.left ?? NaN, now.first.left, 1);
+      near(now.years[1]?.box.right ?? NaN, now.last.right, 1);
+      expectLineBetween(now);
+      expect(now.years[0]?.box.top).toBeGreaterThanOrEqual(now.question.bottom);
+      expect(now.years[0]?.box.bottom).toBeLessThanOrEqual(now.first.top);
+    });
+
+    test('puts only the first year, at the first column, when the days are of another year', async ({
+      page,
+    }) => {
+      await toTimes(page, '2027-01-12', 3, false, new Date('2026-11-29T10:00:00Z').getTime());
+      if (step === 'summary') await toSummary(page);
+
+      const now = await drawnStep(page);
+
+      expect(now.years.map(({ text }) => text)).toEqual(['2027', '']);
+      near(now.years[0]?.box.left ?? NaN, now.first.left, 1);
+      expectLineBetween(now);
+    });
+
+    test('shows no year, but keeps the line, when the days are all of this year; the columns stay', async ({
+      page,
+    }) => {
+      await toTimes(page, '2026-12-28', 3, false, new Date('2026-11-29T10:00:00Z').getTime());
+      if (step === 'summary') await toSummary(page);
+      const same = await drawnStep(page);
+
+      // The same screen on a page of its own, with days of two years.
+      const other = await page.context().newPage();
+      await toTimes(other, '2026-12-31', 3, false, new Date('2026-11-29T10:00:00Z').getTime());
+      if (step === 'summary') await toSummary(other);
+      const two = await drawnStep(other);
+
+      expect(same.years.map(({ text }) => text)).toEqual(['', '']);
+      expect(same.line.height).toBeGreaterThan(0);
+      expectLineBetween(same);
+      near(headersBelow(same), headersBelow(two), 0.5);
     });
   });
+}
+
+for (const step of ['times', 'summary'] as const) {
+  for (const finger of [false, true]) {
+    test.describe(`the ${step} step, ${finger ? 'with a finger' : 'with a mouse'}`, () => {
+      test.use({ hasTouch: finger });
+
+      test(
+        finger
+          ? 'keeps the chevrons unseen, the columns sliding'
+          : 'puts the chevrons level with the headers, beside the columns',
+        async ({ page }) => {
+          await toTimes(page, '2026-06-20', 9, finger);
+          if (step === 'summary') await toSummary(page);
+          const width = page.viewportSize()?.width ?? 0;
+
+          const now = await drawnStep(page);
+
+          expect(now.chevrons.map(({ way }) => way)).toEqual(['back', 'forward']);
+          if (finger) {
+            for (const { box, there } of now.chevrons) {
+              expect(there).toBe(true);
+              expect(box?.width).toBeLessThanOrEqual(1);
+              expect(box?.height).toBeLessThanOrEqual(1);
+            }
+            if (width === 375) expect(now.shown).toBe(3);
+            if (width === 768) expect(now.shown).toBe(4);
+            expect(now.overflowing).toBe(false);
+            return;
+          }
+          const [back, forward] = now.chevrons;
+          if (!back?.box || !forward?.box) throw new Error('No chevrons');
+          const headers = (now.first.top + now.first.bottom) / 2;
+          near((back.box.top + back.box.bottom) / 2, headers, 1);
+          near((forward.box.top + forward.box.bottom) / 2, headers, 1);
+          expect(back.box.right).toBeLessThanOrEqual(now.first.left);
+          expect(forward.box.left).toBeGreaterThanOrEqual(now.last.right);
+          for (const box of [back.box, forward.box]) {
+            expect(box.left).toBeGreaterThanOrEqual(now.card.left);
+            expect(box.right).toBeLessThanOrEqual(now.card.right);
+          }
+          expect(back.disabled).toBe('true');
+          expect(forward.disabled).toBeNull();
+          expect(now.overflowing).toBe(false);
+        },
+      );
+    });
+  }
 }
 
 /**
@@ -121,31 +263,32 @@ for (const finger of [false, true]) {
         page,
       }) => {
         await toTimes(page, '2026-06-20', days, finger);
-        const place = currentStep(page).locator('app-step-pager .place');
         const arrows = currentStep(page).locator('app-step-pager button.arrow');
-        /** Through the pages of columns with the arrow `at`, to the last page that way. */
+        /** Moves the columns with the chevron `at` as far as it goes, by keyboard: it is kept for it. */
         const toEnd = async (at: 'first' | 'last'): Promise<void> => {
-          // One page has no place.
-          while ((await place.count()) > 0) {
-            const [now, of] = (await place.innerText()).split(' / ').map(Number);
-            if (now === undefined || of === undefined) break;
-            const next = at === 'last' ? now + 1 : now - 1;
-            if (next < 1 || next > of) break;
-            await press(arrows[at](), finger);
-            await expect(place).toHaveText(`${String(next)} / ${String(of)}`);
+          const chevron = currentStep(page).locator(
+            `app-column-arrow[way="${at === 'last' ? 'forward' : 'back'}"] button`,
+          );
+          while (
+            (await chevron.count()) > 0 &&
+            (await chevron.getAttribute('aria-disabled')) === null
+          ) {
+            await chevron.focus();
+            await page.keyboard.press('Enter');
+            await settled(page);
           }
         };
         /**
          * Where the step places its parts with the arrow `at` in sight, as whoever presses it sees
          * them: the page scrolled down to it if it is below the screen.
          */
-        const seen = async (at: 'first' | 'last') => {
+        const seenFrom = async (at: 'first' | 'last') => {
           await arrows[at]().scrollIntoViewIfNeeded();
           return placed(page);
         };
         // On the last page of columns, where "Siguiente" leads to the summary.
         await toEnd('last');
-        const times = await seen('last');
+        const times = await seenFrom('last');
 
         await toSummary(page);
 
@@ -157,7 +300,7 @@ for (const finger of [false, true]) {
 
         // On the first page of columns, where the arrow back leads to the times.
         await toEnd('first');
-        const first = await seen('first');
+        const first = await seenFrom('first');
         await press(arrows.first(), finger);
 
         await expect(currentStep(page).locator('app-wizard-times')).toBeVisible();
@@ -166,74 +309,6 @@ for (const finger of [false, true]) {
     }
   });
 }
-
-test('on a phone, a single day leaves the year room at the edge of the back arrow', async ({
-  page,
-}) => {
-  test.skip((page.viewportSize()?.width ?? 0) >= WIDE, 'Only a phone lacks the room.');
-  await toTimes(page, '2026-06-20', 1);
-
-  const { years, back, first, firstMonth } = await drawn(page);
-
-  const [year] = years;
-  expect(year?.box.width).toBeGreaterThan(year?.box.height ?? Infinity);
-  expect(Math.abs((year?.box.left ?? 0) - back.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(middle(year?.box ?? first) - middle(firstMonth))).toBeLessThanOrEqual(2);
-});
-
-/**
- * Watches a tab growing back into the card, one frame at a time: how many frames showed a year,
- * and how far at most a year was cut at its sides by what hides what overflows it (the card grows
- * from its top, so what it holds is cut at the bottom meanwhile, and that is not measured).
- */
-async function watchSideCuts(page: Page): Promise<() => Promise<{ frames: number; most: number }>> {
-  const record = await page.evaluateHandle(() => {
-    const seen = { frames: 0, most: 0, watching: true };
-    const frame = (): void => {
-      const card = document.querySelector('.step.card.returning');
-      const years = [...(card?.querySelectorAll('.year') ?? [])].filter(
-        (year) => year.textContent.trim() !== '',
-      );
-      if (years.length > 0) seen.frames++;
-      for (const year of years) {
-        const box = year.getBoundingClientRect();
-        for (let around = year.parentElement; around; around = around.parentElement) {
-          if (getComputedStyle(around).overflowX === 'visible') continue;
-          const left = around.getBoundingClientRect().left + around.clientLeft;
-          seen.most = Math.max(seen.most, left - box.left, box.right - (left + around.clientWidth));
-        }
-      }
-      if (seen.watching) requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    return seen;
-  });
-  return async () => {
-    await settled(page);
-    return record.evaluate((seen) => {
-      seen.watching = false;
-      return { frames: seen.frames, most: seen.most };
-    });
-  };
-}
-
-test('on a phone, the upright year is whole while its step grows back into the card', async ({
-  page,
-}) => {
-  test.skip((page.viewportSize()?.width ?? 0) >= WIDE, 'Only a phone writes the year upright.');
-  await toTimes(page, '2026-06-20', 3);
-  await toSummary(page);
-  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(currentStep(page)).toHaveAccessibleName('último paso');
-  await settled(page);
-  const seen = await watchSideCuts(page);
-
-  await page.getByRole('button', { name: 'paso 3', exact: true }).click();
-
-  const { frames, most } = await seen();
-  expect(frames).toBeGreaterThan(0);
-  expect(most).toBeLessThanOrEqual(0);
-});
 
 for (const finger of [false, true]) {
   test.describe(finger ? 'with a finger' : 'with a mouse', () => {

@@ -1364,9 +1364,31 @@ When("I press the step's arrow {string}", async ({ page, hasTouch }, name: strin
   await press(currentStep(page).getByRole('button', { name, exact: true }), hasTouch);
 });
 
-When("I hold the step's arrow {string} down", async ({ page }, name: string) => {
-  await currentStep(page).getByRole('button', { name, exact: true }).hover();
+When("I press the columns' arrow {string}", async ({ page, hasTouch }, name: string) => {
+  await press(columnArrow(page, name), hasTouch);
+});
+
+When("I hold the columns' arrow {string} down", async ({ page }, name: string) => {
+  await columnArrow(page, name).hover();
   await page.mouse.down();
+});
+
+Then("the columns' arrow {string} is off", async ({ page }, name: string) => {
+  await expect(columnArrow(page, name)).toHaveAttribute('aria-disabled', 'true');
+});
+
+Then("no columns' arrow is off", async ({ page }) => {
+  await expect(columnArrows(page).and(page.locator('[aria-disabled="true"]'))).toHaveCount(0);
+});
+
+// With every column on screen there are none; with a finger they are kept for screen readers
+// only, a pixel each.
+Then('the columns show no arrows of their own', async ({ page }) => {
+  await expect(async () => {
+    for (const arrow of await columnArrows(page).all()) {
+      expect((await arrow.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    }
+  }).toPass();
 });
 
 // Long enough for a held arrow to act again, were it not to stop.
@@ -1489,9 +1511,18 @@ Given(
   },
 );
 
+/** The chevrons beside the columns of the times step and its summary, which move them. */
+function columnArrows(page: Page): Locator {
+  return currentStep(page).getByRole('button', { name: /^Día (anterior|siguiente)$/ });
+}
+
+function columnArrow(page: Page, name: string): Locator {
+  return currentStep(page).getByRole('button', { name, exact: true });
+}
+
 async function reachSummary(page: Page, hasTouch: boolean): Promise<void> {
-  // The times step's arrow forward moves a column ("Día siguiente") until its last place.
-  const forward = currentStep(page).getByRole('button', { name: /^(Siguiente|Día siguiente)$/ });
+  // The times step's arrow forward leaves it from any place among the columns.
+  const forward = currentStep(page).getByRole('button', { name: 'Siguiente', exact: true });
   await expect(async () => {
     if ((await summaryLabel(page).count()) === 0) {
       await (hasTouch ? forward.tap({ timeout: 1000 }) : forward.click({ timeout: 1000 }));

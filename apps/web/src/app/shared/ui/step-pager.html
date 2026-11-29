@@ -3,8 +3,7 @@
   class="arrow"
   [attr.aria-label]="first().label"
   [disabled]="busy()"
-  (appHoldRepeat)="goBack()"
-  [repeatWhile]="turnsBack"
+  (click)="goBack()"
 >
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
     <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="first().icon" />
@@ -13,13 +12,7 @@
 @if (several()) {
   <span class="place" [class.last]="onLast()">{{ page() + 1 }} / {{ pages() }}</span>
 }
-<button
-  type="button"
-  class="arrow"
-  [attr.aria-label]="second().label"
-  (appHoldRepeat)="goForward()"
-  [repeatWhile]="turnsForward"
->
+<button type="button" class="arrow" [attr.aria-label]="second().label" (click)="goForward()">
   @if (busy()) {
     <span class="spinner" aria-hidden="true"></span>
   } @else {

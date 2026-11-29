@@ -119,8 +119,10 @@
   [(page)]="page"
   [pages]="pageCount()"
   [backLabel]="'vote.times.back' | transloco"
-  [previousLabel]="'vote.times.previousPage' | transloco"
-  [nextLabel]="'vote.times.nextPage' | transloco"
+  [turning]="{
+    previous: ('vote.times.previousPage' | transloco),
+    next: ('vote.times.nextPage' | transloco),
+  }"
   [forwardLabel]="'vote.times.done' | transloco"
   forwardIcon="check"
   (back)="back.emit()"

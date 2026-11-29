@@ -1,16 +1,26 @@
 @use 'breakpoints' as bp;
-@use 'column-years';
 @use 'step-question';
 
-// A wizard's step of columns: its label and its columns behind a window (`ColumnStrip`), the year
-// of the days on screen beside them. Columns of 94 px below 650 px and of 106 px from 650 px, as
-// on the voting page, each narrower when the card leaves less room for those on screen: three fit
-// a phone 320 px wide. The step is the container the columns are measured against.
+// A wizard's step of columns: its question, its columns behind a window (`ColumnStrip`) with a
+// chevron at each side (`ColumnArrow`), and the years of the days on screen over them. Columns of
+// 94 px below 650 px and of 106 px from 650 px, as on the voting page, each narrower when the card
+// leaves less room for those on screen: three fit a phone 320 px wide. The step is the container
+// the columns are measured against.
 :host {
   display: block;
   container-type: inline-size;
   --column-most: calc(var(--q-space-12) * 2 + var(--q-space-2));
   --column-gap: var(--q-space-5);
+  // The room of a chevron beside the window, as wide as it, and how many take room: two, none
+  // without a mouse, where the columns slide under the finger and the chevrons are unseen.
+  --arrow-room: var(--q-space-11);
+  --arrows: 2;
+  // The line of the years over the columns: one line of their text.
+  --year-line: calc(var(--q-fs-sm) * var(--q-lh-tight));
+
+  @media (hover: none), (pointer: coarse) {
+    --arrows: 0;
+  }
 
   @include bp.from-tablet {
     --column-most: calc(var(--q-space-12) * 2 + var(--q-space-6) + var(--q-space-2));
@@ -20,27 +30,67 @@
 
 // The step's question, in place of instructions: the times' and their summary's, the same size in
 // the same place, so that their columns start at the same height; a little smaller than the
-// other steps' questions, over the columns.
+// other steps' questions, over the line of the years. It comes up by what that line and its
+// small margins take beyond the room it once left before the columns, which stay where they were.
 .question {
   @include step-question.step-question;
 
-  margin-bottom: var(--q-space-7);
+  margin-top: calc(var(--q-space-7) - var(--q-space-1) - var(--year-line) - var(--q-space-2));
+  margin-bottom: var(--q-space-1);
   font-size: var(--q-fs-base);
 }
 
-@include column-years.rules;
+// The window in the middle of the step, a chevron at each side of it.
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
 
-// The window on the columns: as wide as the columns on screen (the step sets how many), or as the
-// columns there are when they are fewer. It hides the rest of
+// Each chevron beside the window, level with the headers of the columns, under the line of the
+// years: as tall as a header (`ColumnHeader`), and as wide as its room where it takes one (none
+// without a mouse, so that nothing reaches past the card).
+app-column-arrow {
+  align-self: start;
+  justify-self: end;
+  inline-size: calc(var(--arrows) / 2 * var(--arrow-room));
+  block-size: calc(var(--q-space-10) * 2);
+  margin-top: calc(var(--year-line) + var(--q-space-2));
+
+  &:last-child {
+    justify-self: start;
+  }
+}
+
+// The years over the columns on screen, in a line of their own as wide as the columns: the first
+// at the left edge of the first column, the second at the right edge of the last, so that two
+// columns bring them close. The line stays when it has no year, and the columns never move.
+.years {
+  display: flex;
+  justify-content: space-between;
+  block-size: var(--year-line);
+  margin-bottom: var(--q-space-2);
+  color: var(--q-text-inactive);
+  font-size: var(--q-fs-sm);
+  line-height: var(--q-lh-tight);
+  white-space: nowrap;
+}
+
+// The window on the columns and the years over them: as wide as the columns on screen (the step
+// sets how many), or as the columns there are when they are fewer. It hides the rest of
 // their row to the sides only, a little past the first and the last column on screen: what hangs
 // from a column's side (the "−" of a saved time, with its shadow) is whole, and it is less than
 // the gap between two columns, so nothing of the next one shows.
 .window {
   --reach: var(--q-space-4);
-  // The columns on screen, their gaps and the reach at both sides fill the step's width at most.
+  // The columns on screen, their gaps, the reach and the chevrons' room at both sides fill the
+  // step's width at most.
   --column-width: min(
     var(--column-most),
-    (100cqi - (var(--visible) - 1) * var(--column-gap) - 2 * var(--reach)) / var(--visible)
+    (
+        100cqi - (var(--visible) - 1) * var(--column-gap) - 2 * var(--reach) - var(--arrows) *
+          var(--arrow-room)
+      ) /
+      var(--visible)
   );
 
   inline-size: fit-content;

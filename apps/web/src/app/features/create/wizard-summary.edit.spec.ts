@@ -153,7 +153,9 @@ describe('WizardSummary, correcting a column', () => {
   }
 
   function arrow(name: string): HTMLButtonElement {
-    return step().querySelector<HTMLButtonElement>(`app-step-pager button[aria-label="${name}"]`)!;
+    return step().querySelector<HTMLButtonElement>(
+      `:is(app-step-pager, app-column-arrow) button[aria-label="${name}"]`,
+    )!;
   }
 
   /** What screen readers hear of each option of a closed column. */
@@ -326,7 +328,7 @@ describe('WizardSummary, correcting a column', () => {
     expect(await focused()).toBe(edit('domingo, 21 de junio'));
   });
 
-  it('closes when the step’s arrows move the columns', async () => {
+  it('closes when the chevrons beside the columns move them', async () => {
     await render({ ...NO_DATES, timed: true, singles: days(6) });
     await click(edit('sábado, 20 de junio'));
 

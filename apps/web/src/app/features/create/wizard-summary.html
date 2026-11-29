@@ -1,11 +1,15 @@
 <p class="question">{{ 'create.summary.question' | transloco }}</p>
 
-<!-- The years of the days on screen beside them: the first one, and a second one at the end when
-     the days reach into it. -->
+<!-- The columns behind their window, a chevron at each side that moves them; over them, in a line
+     of their own, the years of the days on screen that are not all of this year. -->
 <div class="frame">
-  <span class="side"
-    ><span class="year">{{ firstYear() }}</span></span
-  >
+  <app-column-arrow
+    way="back"
+    [place]="first()"
+    (placeChange)="moveTo($event)"
+    [places]="places()"
+    [label]="'create.summary.previousColumn' | transloco"
+  />
   <div
     class="window"
     [style.--visible]="visible()"
@@ -15,6 +19,10 @@
     [places]="places()"
     (asked)="moveTo($event)"
   >
+    <div class="years">
+      <span class="year">{{ years().start }}</span
+      ><span class="year">{{ years().end }}</span>
+    </div>
     <div class="strip" [class.with-finger]="strip.withFinger()" [style.--first]="strip.moved()">
       @for (column of columns(); track column.key) {
         <!-- A column of a date is pressed anywhere to be corrected: in its place, the times step's. -->
@@ -143,9 +151,13 @@
       }
     </div>
   </div>
-  <span class="side end"
-    ><span class="year">{{ secondYear() }}</span></span
-  >
+  <app-column-arrow
+    way="forward"
+    [place]="first()"
+    (placeChange)="moveTo($event)"
+    [places]="places()"
+    [label]="'create.summary.nextColumn' | transloco"
+  />
 </div>
 
 <!-- Over the arrows, the options counter once they are near the most: without a mouse, while a
@@ -161,12 +173,8 @@
 
 <app-step-pager
   [page]="first()"
-  (pageChange)="moveTo($event)"
   [pages]="places()"
-  [held]="true"
   [backLabel]="'create.summary.back' | transloco"
-  [previousLabel]="'create.summary.previousColumn' | transloco"
-  [nextLabel]="'create.summary.nextColumn' | transloco"
   [forwardLabel]="finish()?.label ?? ('create.summary.next' | transloco)"
   [forwardIcon]="finish() ? 'check' : 'arrow'"
   [busy]="finish()?.busy ?? false"

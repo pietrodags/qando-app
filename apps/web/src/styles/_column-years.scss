@@ -1,9 +1,7 @@
-// The years beside the days of a step of columns, as the wizard's times and summary and the
-// voting page's times draw them: the columns in the middle of the step (in the wizard, the
-// window on them), and at each side what is left of the step's width, the year of the first day
-// on screen at the start and the year the last one reaches into at the end (the arrows under
-// them). An upright year keeps `--year-gap` from the columns: none where they leave a room of
-// their own at their sides (the wizard's window).
+// The years beside the days of a step of columns, as the voting page's times draw them: the
+// columns in the middle of the step, and at each side what is left of the step's width, the year
+// of the first day on screen at the start and the year the last one reaches into at the end (the
+// arrows under them). An upright year keeps `--year-gap` from the columns.
 @mixin rules {
   .frame {
     display: grid;

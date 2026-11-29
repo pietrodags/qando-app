@@ -23,6 +23,7 @@ import { type StepFinish, StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
 import { foldOf } from '../vote/time-pages';
 import { clockLabel } from '../vote/display';
+import { ColumnArrow } from './column-arrow';
 import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import { type DayTime, type DayTimes, timesOf } from './day-times';
@@ -30,7 +31,8 @@ import { HourColumn } from './hour-column';
 import { OptionCounter } from './option-counter';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
-import { type ColumnWindow, type TimeColumn, columnWindow } from './time-columns';
+import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
+import { today } from './today';
 
 /**
  * From this width (the tablet breakpoint) the hours of the open column keep their own height;
@@ -75,10 +77,11 @@ type SummaryColumn = TimeColumn & {
  * "Sin horario" without any; a range of days is one option, "Sin horario". Each option is drawn
  * as the voting page draws it, and a column longer than the voting page shows scrolls inside its
  * box under ︿ and ﹀, which the keyboard reaches by the box itself. Each column is a list named
- * after its day ("lunes, 6 de julio"); a time range is heard as "20:00–22:00". The step's two round arrows move the
- * columns one at a time, on and on while held (`StepPager`): back to the times from the first
- * columns, on from the last. It opens on the columns the times showed. The years of the days on
- * screen are beside the columns and the options counter over the arrows, as on the times step.
+ * after its day ("lunes, 6 de julio"); a time range is heard as "20:00–22:00". As on the times
+ * step, the chevrons at each side move the columns one at a time with a mouse (`ColumnArrow`), a
+ * finger slides them, and the step's two round arrows leave it from any place (`StepPager`): back
+ * to the times, or on. It opens on the columns the times showed. The years of the days on screen
+ * are over the columns and the options counter over the arrows, as on the times step.
  *
  * A column of a date of its own is corrected in place: pressed anywhere (but on its ︿ ﹀), or
  * with its "Editar", which the keyboard reaches and the mouse shows over the column, it becomes
@@ -101,6 +104,7 @@ type SummaryColumn = TimeColumn & {
 @Component({
   selector: 'app-wizard-summary',
   imports: [
+    ColumnArrow,
     ColumnHeader,
     ColumnStrip,
     HourColumn,
@@ -140,22 +144,20 @@ export class WizardSummary {
     timeZone: 'UTC',
   });
 
+  /** Today, whose year goes unnamed over the columns. */
+  private readonly today = today();
   /** How many columns are on screen at a time. */
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
-    columnWindow(this.selection(), this.place(), this.visible()),
+    columnWindow(this.selection(), this.place(), this.visible(), this.today),
   );
   protected readonly first = computed<number>(() => this.window().first);
   protected readonly places = computed<number>(() => this.window().places);
   protected readonly columns = computed<readonly SummaryColumn[]>(() =>
     this.window().columns.map((column) => this.viewOf(column)),
   );
-  /**
-   * The years of the days on screen: the first one beside the first column, a second beside the
-   * last when the days reach into another year.
-   */
-  protected readonly firstYear = computed<string>(() => this.window().years[0] ?? '');
-  protected readonly secondYear = computed<string>(() => this.window().years[1] ?? '');
+  /** The years over the columns on screen. */
+  protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   /** The device has no mouse: the column to correct is touched, and its "+" asked for. */
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;

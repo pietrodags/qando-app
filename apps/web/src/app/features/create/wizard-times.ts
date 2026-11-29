@@ -20,9 +20,11 @@ import { type DateSelection, isFull, withTimes } from './date-selection';
 import type { DayTimes } from './day-times';
 import { HourColumn } from './hour-column';
 import { OptionCounter } from './option-counter';
+import { ColumnArrow } from './column-arrow';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
-import { type ColumnWindow, type TimeColumn, columnWindow } from './time-columns';
+import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
+import { today } from './today';
 
 /**
  * From this width (the tablet breakpoint) the lists of hours keep their own height; below it, they
@@ -39,16 +41,18 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
  * same columns. Under the label, a column for each date, range and saved range, by first day: a
  * date has its day over the 24 hours, where a press marks a time (`HourColumn`); a range only
  * says it has no times. Four columns are on screen at a time from 650 px, three below, narrower
- * when the card leaves less room, and two of their usual width under 320 px; the two round arrows of the step move them one column at a time, on and on while held, before
- * they leave it (`StepPager`): back to step 2 from the first columns, on to the summary from the
- * last. The
- * columns are all in one row that slides behind a window as wide as the ones on screen
- * (`ColumnStrip`, which a finger sliding sideways moves too); the rest are out of reach of the
+ * when the card leaves less room, and two of their usual width under 320 px, or under 420 px
+ * with a mouse (`columnsOnScreen`). With a mouse, a chevron at each side moves them one column at
+ * a time, on and on while held (`ColumnArrow`); a finger slides them. The step's two round arrows
+ * leave it from any place (`StepPager`), back to step 2 or on to the summary, the place among the
+ * columns between them. The columns are all in one row that slides behind a window as wide as
+ * the ones on screen (`ColumnStrip`, which a finger sliding sideways moves); the rest are out of
+ * reach of the
  * mouse, the keyboard and screen readers, and come back as they were left. When the screen
  * turns wider or narrower the first column on screen stays, as far as the
- * last ones allow. Beside the columns, level with their months, the year of the days on screen,
- * and a second one by the last when they reach into it, upright in the card's margin where the
- * columns leave them no room; over the arrows the options counter, since every time is an option
+ * last ones allow. Over the columns, in a line of their own under the question, the years of the
+ * days on screen when they are not all of this year (`columnWindow`): the first over the first
+ * column, a second over the last when they reach into it; over the arrows the options counter, since every time is an option
  * (without a mouse, in the middle of the row of the button that shows the "+"). Below 650 px the columns show the hours that leave the
  * whole card on screen with the page at its top. Each column is a group named after its day
  * ("sábado, 20 de junio"); the headers are for the eye only. A marked time is saved with its "+"
@@ -62,6 +66,7 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
 @Component({
   selector: 'app-wizard-times',
   imports: [
+    ColumnArrow,
     ColumnHeader,
     ColumnStrip,
     HourColumn,
@@ -95,10 +100,12 @@ export class WizardTimes {
   });
 
   private readonly wide = screenMatches(WIDE_QUERY);
+  /** Today, whose year goes unnamed over the columns. */
+  private readonly today = today();
   /** How many columns are on screen at a time. */
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
-    columnWindow(this.selection(), this.place(), this.visible()),
+    columnWindow(this.selection(), this.place(), this.visible(), this.today),
   );
   protected readonly first = computed<number>(() => this.window().first);
   protected readonly places = computed<number>(() => this.window().places);
@@ -124,12 +131,8 @@ export class WizardTimes {
       (column) => column.onScreen && column.kind === 'day' && column.times.marked.length > 0,
     ),
   );
-  /**
-   * The years of the days on screen: the first one beside the first column, a second beside the
-   * last when the days reach into another year.
-   */
-  protected readonly firstYear = computed<string>(() => this.window().years[0] ?? '');
-  protected readonly secondYear = computed<string>(() => this.window().years[1] ?? '');
+  /** The years over the columns on screen. */
+  protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /**

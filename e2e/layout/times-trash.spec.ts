@@ -18,8 +18,7 @@ async function mark(page: Page, column: Locator, hour: number): Promise<void> {
 /** Where the step's forward arrow is, from the top of the page, read in one go. */
 function forwardTop(page: Page): Promise<number> {
   return currentStep(page)
-    .getByRole('button', { name: 'Día siguiente', exact: true })
-    .or(currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }))
+    .getByRole('button', { name: 'Siguiente', exact: true })
     .evaluate((arrow) => arrow.getBoundingClientRect().top + window.scrollY);
 }
 

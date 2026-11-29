@@ -1,11 +1,15 @@
 <p class="question">{{ 'create.times.question' | transloco }}</p>
 
-<!-- The years of the days on screen beside them: the first one, and a second one at the end when
-     the days reach into it. -->
+<!-- The columns behind their window, a chevron at each side that moves them; over them, in a line
+     of their own, the years of the days on screen that are not all of this year. -->
 <div class="frame">
-  <span class="side"
-    ><span class="year">{{ firstYear() }}</span></span
-  >
+  <app-column-arrow
+    way="back"
+    [place]="first()"
+    (placeChange)="place.set($event)"
+    [places]="places()"
+    [label]="'create.times.previousColumn' | transloco"
+  />
   <div
     class="window"
     [style.--visible]="visible()"
@@ -15,6 +19,10 @@
     [places]="places()"
     (asked)="place.set($event)"
   >
+    <div class="years">
+      <span class="year">{{ years().start }}</span
+      ><span class="year">{{ years().end }}</span>
+    </div>
     <div class="strip" [class.with-finger]="strip.withFinger()" [style.--first]="strip.moved()">
       @for (column of columns(); track column.key) {
         <!-- Each column is a group named after its day, so screen readers skip the header. -->
@@ -43,9 +51,13 @@
       }
     </div>
   </div>
-  <span class="side end"
-    ><span class="year">{{ secondYear() }}</span></span
-  >
+  <app-column-arrow
+    way="forward"
+    [place]="first()"
+    (placeChange)="place.set($event)"
+    [places]="places()"
+    [label]="'create.times.nextColumn' | transloco"
+  />
 </div>
 
 <!-- Over the arrows, the options counter once they are near the most: without a mouse in the
@@ -61,12 +73,8 @@
 
 <app-step-pager
   [page]="first()"
-  (pageChange)="place.set($event)"
   [pages]="places()"
-  [held]="true"
   [backLabel]="'create.times.back' | transloco"
-  [previousLabel]="'create.times.previousColumn' | transloco"
-  [nextLabel]="'create.times.nextColumn' | transloco"
   [forwardLabel]="'create.times.next' | transloco"
   (back)="back.emit()"
   (forward)="goOn()"

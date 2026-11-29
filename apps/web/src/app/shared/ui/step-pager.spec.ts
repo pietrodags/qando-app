@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { literalValues } from '../../../styles/token-usage';
 import { REPEAT_DELAY_MS, REPEAT_EVERY_MS } from './hold-repeat';
@@ -17,11 +17,9 @@ const CHECK = 'm4.5 12.75 6 6 9-13.5';
     [(page)]="page"
     [pages]="pages()"
     backLabel="Volver al paso 2"
-    previousLabel="Días anteriores"
-    nextLabel="Días siguientes"
+    [turning]="turns() ? { previous: 'Días anteriores', next: 'Días siguientes' } : null"
     forwardLabel="Siguiente"
     [forwardIcon]="icon()"
-    [held]="held()"
     [busy]="busy()"
     (back)="went.push('back')"
     (forward)="went.push('forward')"
@@ -31,7 +29,7 @@ class Host {
   readonly page = signal(0);
   readonly pages = signal(1);
   readonly icon = signal<'arrow' | 'check'>('arrow');
-  readonly held = signal(false);
+  readonly turns = signal(true);
   readonly busy = signal(false);
   readonly went: string[] = [];
 }
@@ -225,15 +223,55 @@ describe('StepPager', () => {
     });
   });
 
+  describe('with pages turned by something else', () => {
+    async function renderTurnedElsewhere(pages: number, page: number): Promise<void> {
+      await render(pages, page);
+      fixture.componentInstance.turns.set(false);
+      await fixture.whenStable();
+    }
+
+    it('shows the place among the pages, and leaves the step back from a later page', async () => {
+      await renderTurnedElsewhere(3, 1);
+
+      expect(names()).toEqual(['Volver al paso 2', 'Siguiente']);
+      expect(icons()).toEqual([ARROW_LEFT, ARROW_RIGHT]);
+      expect(place()?.textContent.trim()).toBe('2 / 3');
+      expect(place()?.classList).not.toContain('last');
+
+      await press(0);
+
+      expect(fixture.componentInstance.page()).toBe(1);
+      expect(fixture.componentInstance.went).toEqual(['back']);
+    });
+
+    it('leaves the step forward from an earlier page, with its tick when it ends the steps', async () => {
+      await renderTurnedElsewhere(3, 0);
+      fixture.componentInstance.icon.set('check');
+      await fixture.whenStable();
+
+      expect(icons()).toEqual([ARROW_LEFT, CHECK]);
+
+      await press(1);
+
+      expect(fixture.componentInstance.page()).toBe(0);
+      expect(fixture.componentInstance.went).toEqual(['forward']);
+    });
+
+    it('marks the last page', async () => {
+      await renderTurnedElsewhere(3, 2);
+
+      expect(place()?.textContent.trim()).toBe('3 / 3');
+      expect(place()?.classList).toContain('last');
+    });
+  });
+
   describe('under a pointer', () => {
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    async function renderHeld(held: boolean, pages: number, page = 0): Promise<void> {
+    async function renderPressed(pages: number, page = 0): Promise<void> {
       await render(pages, page);
-      fixture.componentInstance.held.set(held);
-      await fixture.whenStable();
       vi.useFakeTimers();
     }
 
@@ -265,7 +303,7 @@ describe('StepPager', () => {
     }
 
     it('turns a page when the press ends, and no more however long it is held', async () => {
-      await renderHeld(false, 5, 1);
+      await renderPressed(5, 1);
 
       hold(1, 4);
       expect(page()).toBe(1);
@@ -278,78 +316,16 @@ describe('StepPager', () => {
       expect(page()).toBe(1);
     });
 
-    describe('when its arrows are to be held', () => {
-      it('turns a page as soon as an arrow is pressed, and another at each repeat', async () => {
-        await renderHeld(true, 6);
+    it('leaves the step once, turning no page, however long an arrow is held when something else turns the pages', async () => {
+      await renderPressed(3, 1);
+      fixture.componentInstance.turns.set(false);
+      fixture.detectChanges();
 
-        hold(1);
-        expect(page()).toBe(1);
+      hold(1, 4);
+      lift(1);
 
-        vi.advanceTimersByTime(REPEAT_DELAY_MS);
-        fixture.detectChanges();
-        expect(page()).toBe(2);
-
-        vi.advanceTimersByTime(REPEAT_EVERY_MS);
-        fixture.detectChanges();
-        expect(page()).toBe(3);
-
-        lift(1);
-        expect(page()).toBe(3);
-
-        hold(0, 2);
-        lift(0);
-        expect(page()).toBe(0);
-        expect(went()).toEqual([]);
-      });
-
-      it('stops on the last page without leaving the step, which takes a new press', async () => {
-        await renderHeld(true, 3);
-
-        hold(1, 6);
-        expect(page()).toBe(2);
-        lift(1);
-        expect(went()).toEqual([]);
-
-        hold(1);
-        expect(went()).toEqual([]);
-        lift(1);
-        expect(went()).toEqual(['forward']);
-      });
-
-      it('stops on the first page without leaving the step, which takes a new press', async () => {
-        await renderHeld(true, 3, 2);
-
-        hold(0, 6);
-        expect(page()).toBe(0);
-        lift(0);
-        expect(went()).toEqual([]);
-
-        hold(0, 6);
-        expect(went()).toEqual([]);
-        lift(0);
-        expect(went()).toEqual(['back']);
-      });
-
-      // A busy page runs the repeats that are due one after the other, with nothing drawn between.
-      describe('on a page too busy to be drawn again between two repeats', () => {
-        it.each([
-          ['last', 1, 0, 2],
-          ['first', 0, 2, 0],
-        ])(
-          'stops on the %s page all the same, without leaving the step',
-          async (_, arrow, from, to) => {
-            await renderHeld(true, 3, from);
-
-            fire('pointerdown', arrow);
-            // From here on the pager is not drawn again.
-            fixture.debugElement.children[0]?.injector.get(ChangeDetectorRef).detach();
-            vi.advanceTimersByTime(REPEAT_DELAY_MS + REPEAT_EVERY_MS * 4);
-
-            expect(page()).toBe(to);
-            expect(went()).toEqual([]);
-          },
-        );
-      });
+      expect(page()).toBe(1);
+      expect(went()).toEqual(['forward']);
     });
   });
 });
