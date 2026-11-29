@@ -362,6 +362,32 @@ describe('CreatePage', () => {
       expect(card(fixture)?.querySelector('app-wizard-finish')).not.toBeNull();
     });
 
+    it('carries the row of the "+" button over the times\' arrows with them on a touch screen, as their summary comes', async () => {
+      installTestScreen({ '(min-width: 650px)': true, '(hover: none), (pointer: coarse)': true });
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+      // The steps' own leave animations, CSS ones, which jsdom does not play.
+      Element.prototype.getAnimations = (): Animation[] => [];
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      const fixture = await askForTimes();
+      await press(fixture, /^Siguiente$/);
+
+      await press(fixture, /^Siguiente$/);
+
+      // jsdom lays nothing out: the row is where it is, carried by nothing.
+      const row = card(fixture)?.querySelector<HTMLElement>('app-wizard-times app-save-offer');
+      expect(row?.style.translate).toBe('0px 0px');
+      // Faded and taken off the page before the test ends, which takes the stand-in away.
+      clock.advance(400);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-times')).toBeNull();
+      });
+    });
+
     it('moves the focus to the card when the times give way to their summary, and back', async () => {
       const fixture = await askForTimes();
       await press(fixture, /^Siguiente$/);
@@ -377,7 +403,7 @@ describe('CreatePage', () => {
       expect(document.activeElement).toBe(card(fixture));
     });
 
-    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows carried with the card and their questions changed by cut', async () => {
+    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows and the counter over them carried with the card and their questions changed by cut', async () => {
       // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
       TestBed.configureTestingModule({ animationsEnabled: true });
       // The steps' own leave animations, CSS ones, which jsdom does not play.
@@ -401,10 +427,22 @@ describe('CreatePage', () => {
         '0px 0px',
         '0px 0px',
       ]);
+      // The options counter over the arrows travels with them.
+      const counter = (part: string): string | undefined =>
+        card(fixture)?.querySelector<HTMLElement>(`${part} app-option-counter`)?.style.translate;
+      expect([counter('app-wizard-times'), counter('app-wizard-summary')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
+      const whole = (element: HTMLElement | null | undefined): string[] => [
+        element?.style.visibility ?? 'none',
+        element?.style.opacity ?? 'none',
+      ];
       const question = (part: string): HTMLElement | null | undefined =>
         card(fixture)?.querySelector<HTMLElement>(`${part} .question`);
       expect(question('app-wizard-times')?.style.visibility).toBe('hidden');
-      expect(question('app-wizard-summary')?.getAttribute('style')).toBeNull();
+      // Neither hidden nor faded.
+      expect(whole(question('app-wizard-summary'))).toEqual(['', '']);
       // Angular takes it off the page a task after it has faded.
       clock.advance(400);
       await vi.waitFor(() => {
@@ -419,7 +457,7 @@ describe('CreatePage', () => {
         '0px 0px',
       ]);
       expect(question('app-wizard-summary')?.style.visibility).toBe('hidden');
-      expect(question('app-wizard-times')?.getAttribute('style')).toBeNull();
+      expect(whole(question('app-wizard-times'))).toEqual(['', '']);
       clock.advance(400);
       await vi.waitFor(() => {
         expect(card(fixture)?.querySelector('app-wizard-summary')).toBeNull();

@@ -53,7 +53,7 @@ describe('Swap', () => {
     installTestScreen();
     clock = installMotionClock();
     // jsdom lays nothing out: an element is as tall as written on it, or as its part says, to the
-    // fraction of a pixel.
+    // fraction of a pixel, and starts at the top.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -61,7 +61,7 @@ describe('Swap', () => {
         this.style.height === ''
           ? Number(this.dataset['height'] ?? 0)
           : parseFloat(this.style.height);
-      return { height } as DOMRect;
+      return { height, top: 0, bottom: height } as DOMRect;
     });
   });
 
@@ -99,6 +99,11 @@ describe('Swap', () => {
     return Array.from(get(fixture, '.box').children, (part) => part.textContent.trim()).sort();
   }
 
+  /** What hides `element` or fades it, as written on it: nothing when it is whole. */
+  function whole(element: HTMLElement): string[] {
+    return [element.style.visibility, element.style.opacity];
+  }
+
   /** How seen `element` is: from 0, unseen, to 1, whole. */
   function seen(element: HTMLElement): number {
     return element.style.opacity === '' ? 1 : Number(element.style.opacity);
@@ -108,6 +113,12 @@ describe('Swap', () => {
   function carried(element: HTMLElement): number | null {
     const translate = element.style.translate;
     return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
+  }
+
+  /** How far up from its bottom `element` is cut off, in px (a reach past it when negative); null when it is not. */
+  function cutBelow(element: HTMLElement): number | null {
+    const bottom = /^inset\(-100vh -100vw (-?[\d.]+)px -100vw\)$/.exec(element.style.clipPath)?.[1];
+    return bottom === undefined ? null : parseFloat(bottom);
   }
 
   /** Moves the motion on, and lets the page take away what has left. */
@@ -179,12 +190,14 @@ describe('Swap', () => {
 
     await swap(fixture);
 
-    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    // Neither hidden nor faded.
+    expect(whole(get(fixture, '.second .question'))).toEqual(['', '']);
     expect(get(fixture, '.first .question').style.visibility).toBe('hidden');
     // What holds them is not faded: the question is whole from the start.
     expect(get(fixture, '.second').style.opacity).toBe('');
     clock.advance(100);
-    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    // Neither hidden nor faded.
+    expect(whole(get(fixture, '.second .question'))).toEqual(['', '']);
     expect(get(fixture, '.first').style.opacity).toBe('');
   });
 
@@ -232,6 +245,29 @@ describe('Swap', () => {
     await advance(fixture, 200);
     expect(carried(get(fixture, '.second .foot'))).toBeNull();
     expect(carried(get(fixture, '.second .after-foot'))).toBeNull();
+  });
+
+  it("shows below the box's bottom edge only each part's foot while it glides: the rest of them ends at the edge", async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+
+    await swap(fixture);
+    // The text of the part that comes reaches 280 px down, the one that goes 250.
+    get(fixture, '.second .text').dataset['height'] = '280';
+    get(fixture, '.first .text').dataset['height'] = '250';
+    expect(cutBelow(get(fixture, '.second .question'))).toBe(-300);
+
+    clock.advance(200);
+    // The box is 212.5 px tall.
+    expect(cutBelow(get(fixture, '.second .text'))).toBeCloseTo(67.5, 1);
+    expect(cutBelow(get(fixture, '.first .text'))).toBeCloseTo(37.5, 1);
+    for (const foot of ['.second .foot', '.second .after-foot', '.first .foot']) {
+      expect(get(fixture, foot).style.clipPath, foot).toBe('');
+    }
+
+    await advance(fixture, 200);
+    expect(get(fixture, '.second .text').style.clipPath).toBe('');
+    expect(get(fixture, '.second .question').style.clipPath).toBe('');
   });
 
   it('follows the part that came as it grows or shrinks while the box glides', async () => {

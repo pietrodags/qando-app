@@ -37,8 +37,10 @@
           } @else {
             <app-column-header aria-hidden="true" [start]="column.start" [end]="column.end" />
           }
+          <!-- Its boxes and its hours take each other's place, the card gliding as a whole. -->
           @if (column.kind === 'day' && column.date === opened()) {
             <app-hour-column
+              appSwap
               role="group"
               tabindex="-1"
               [attr.aria-label]="column.name"
@@ -70,81 +72,84 @@
               </button>
             </app-hour-column>
           } @else {
-            <!-- Kept in every column, so that all boxes start at the same height. -->
-            <div class="fold-row">
-              @if (scroller.folded()) {
-                <!-- For the mouse and the finger; the keyboard scrolls the box itself. -->
-                <button
-                  type="button"
-                  class="fold-arrow"
-                  aria-hidden="true"
-                  tabindex="-1"
-                  [disabled]="scroller.atStart()"
-                  (click)="scroller.back()"
-                >
-                  ︿
-                </button>
-              }
-            </div>
-            <div class="boxes">
-              <ul
-                class="blocks"
-                role="list"
-                [attr.aria-label]="column.name"
-                [attr.tabindex]="scroller.folded() ? 0 : null"
-                [appScrollFold]="column.fold"
-                #scroller="appScrollFold"
-              >
-                @for (option of column.options; track option.key) {
-                  <li class="block {{ option.kind }}">
-                    @switch (option.kind) {
-                      @case ('whole-day') {
-                        {{ 'common.noTime' | transloco }}
-                      }
-                      @case ('single') {
-                        <span
-                          >{{ option.at.hour }}<small>{{ option.at.minutes }}</small></span
-                        >
-                      }
-                      @case ('range') {
-                        <span class="visually-hidden">{{ option.name }}</span>
-                        <span class="drawn" aria-hidden="true">
-                          <span
-                            >{{ option.start.hour }}<small>{{ option.start.minutes }}</small></span
-                          >
-                          <!-- Drawn, never written: as a character each device draws its own, and a phone an emoji. -->
-                          <svg class="arrow" viewBox="0 0 26 32" aria-hidden="true">
-                            <path d="M8 0h10v19h8L13 32 0 19h8z" />
-                          </svg>
-                          <span
-                            >{{ option.end.hour }}<small>{{ option.end.minutes }}</small></span
-                          >
-                        </span>
-                      }
-                    }
-                  </li>
+            <div class="options" appSwap>
+              <!-- Kept in every column, so that all boxes start at the same height. -->
+              <div class="fold-row">
+                @if (scroller.folded()) {
+                  <!-- For the mouse and the finger; the keyboard scrolls the box itself. -->
+                  <button
+                    type="button"
+                    class="fold-arrow"
+                    aria-hidden="true"
+                    tabindex="-1"
+                    [disabled]="scroller.atStart()"
+                    (click)="scroller.back()"
+                  >
+                    ︿
+                  </button>
                 }
-              </ul>
-              @if (column.edit) {
-                <!-- Shown over the column by the mouse, and by the focus of the keyboard. -->
-                <button type="button" class="edit" [attr.aria-label]="column.edit">
-                  {{ 'create.summary.edit' | transloco }}
-                </button>
-              }
-            </div>
-            <div class="fold-row">
-              @if (scroller.folded()) {
-                <button
-                  type="button"
-                  class="fold-arrow"
-                  aria-hidden="true"
-                  tabindex="-1"
-                  [disabled]="scroller.atEnd()"
-                  (click)="scroller.forward()"
+              </div>
+              <div class="boxes">
+                <ul
+                  class="blocks"
+                  role="list"
+                  [attr.aria-label]="column.name"
+                  [attr.tabindex]="scroller.folded() ? 0 : null"
+                  [appScrollFold]="column.fold"
+                  #scroller="appScrollFold"
                 >
-                  ﹀
-                </button>
-              }
+                  @for (option of column.options; track option.key) {
+                    <li class="block {{ option.kind }}">
+                      @switch (option.kind) {
+                        @case ('whole-day') {
+                          {{ 'common.noTime' | transloco }}
+                        }
+                        @case ('single') {
+                          <span
+                            >{{ option.at.hour }}<small>{{ option.at.minutes }}</small></span
+                          >
+                        }
+                        @case ('range') {
+                          <span class="visually-hidden">{{ option.name }}</span>
+                          <span class="drawn" aria-hidden="true">
+                            <span
+                              >{{ option.start.hour
+                              }}<small>{{ option.start.minutes }}</small></span
+                            >
+                            <!-- Drawn, never written: as a character each device draws its own, and a phone an emoji. -->
+                            <svg class="arrow" viewBox="0 0 26 32" aria-hidden="true">
+                              <path d="M8 0h10v19h8L13 32 0 19h8z" />
+                            </svg>
+                            <span
+                              >{{ option.end.hour }}<small>{{ option.end.minutes }}</small></span
+                            >
+                          </span>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+                @if (column.edit) {
+                  <!-- Shown over the column by the mouse, and by the focus of the keyboard. -->
+                  <button type="button" class="edit" [attr.aria-label]="column.edit">
+                    {{ 'create.summary.edit' | transloco }}
+                  </button>
+                }
+              </div>
+              <div class="fold-row">
+                @if (scroller.folded()) {
+                  <button
+                    type="button"
+                    class="fold-arrow"
+                    aria-hidden="true"
+                    tabindex="-1"
+                    [disabled]="scroller.atEnd()"
+                    (click)="scroller.forward()"
+                  >
+                    ﹀
+                  </button>
+                }
+              </div>
             </div>
           }
         </div>
@@ -162,17 +167,17 @@
 
 <!-- Over the arrows, the options counter once they are near the most: without a mouse, while a
      column is open, in the middle of the row of the button that shows its "+"; otherwise in a row
-     of its own then. -->
+     of its own then. It starts the foot that travels with the card's bottom edge while the card
+     glides, the arrows under it. -->
 @if (touch && opened() !== null) {
-  <app-save-offer [times]="selection" [savable]="savable()">
+  <app-save-offer appSwapFoot [times]="selection" [savable]="savable()">
     <app-option-counter [selection]="selection()" />
   </app-save-offer>
 } @else {
-  <app-option-counter class="over-arrows" [selection]="selection()" />
+  <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
 }
 
 <app-step-pager
-  appSwapFoot
   [page]="first()"
   [pages]="places()"
   [backLabel]="'create.summary.back' | transloco"
