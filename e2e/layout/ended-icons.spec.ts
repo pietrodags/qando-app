@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 const participationId = 'e'.repeat(22);
-const managementId = 'm'.repeat(22);
 const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 
 const confirmed = {
@@ -64,13 +63,10 @@ async function votingCard(page: Page, answer: { status?: number; json: object })
   return drawingIn(page.locator('app-vote-ended .icon svg'));
 }
 
-/** The management page's confirmed date's drawing. */
+/** The management page's confirmed date's drawing, the page opened with its token. */
 async function managementCard(page: Page) {
-  await page.addInitScript((id) => {
-    localStorage.setItem(`qando.managementToken.${id}`, 't'.repeat(22));
-  }, managementId);
-  await page.route(`**/api/events/${managementId}`, (route) => route.fulfill({ json: managed }));
-  await page.goto(`/manage/${managementId}`);
+  await page.route(`**/api/events/${participationId}`, (route) => route.fulfill({ json: managed }));
+  await page.goto(`/manage/${participationId}#t=${'T'.repeat(22)}`);
   return drawingIn(page.locator('app-final-date .confirmed .icon svg'));
 }
 
