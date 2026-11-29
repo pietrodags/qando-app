@@ -69,13 +69,15 @@
 }
 
 // The "−" that deletes a saved item, on the corner of its pill: under the mouse or with the
-// keyboard's focus on the pill; without a mouse, whenever it is there (SavedPills says when).
+// keyboard's focus on the pill; without a mouse, whenever it is there (SavedPills says when). Tab
+// goes from a pill to its "−" and on to the next pill, and Shift+Tab back.
 .remove {
   --round: calc(var(--q-space-6) + var(--q-space-2));
   --from-bottom: calc(var(--q-space-3) * -1);
   --from-end: calc((var(--q-space-3) - var(--q-space-1)) * -1);
 
   @include controls.corner-control;
+  @include controls.corner-control-in-tab-order;
 
   font-size: var(--q-fs-md);
 

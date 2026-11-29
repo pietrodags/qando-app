@@ -321,37 +321,33 @@ for (const finger of [false, true]) {
 // A step that folds into its tab clips what it holds only at its foot: its question, which comes
 // up a little over the step's content, stays whole as the summary's step folds on to the last.
 // Seen while it folds: once folded, the step no longer holds it.
-test.describe('with motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+test("keeps the summary's question whole as its step folds into its tab", async ({ page }) => {
+  await toTimes(page, '2026-06-20', 3, false);
+  await toSummary(page);
 
-  test("keeps the summary's question whole as its step folds into its tab", async ({ page }) => {
-    await toTimes(page, '2026-06-20', 3, false);
-    await toSummary(page);
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  const folded = page.locator('section.step', { has: page.locator('app-wizard-summary') });
+  await expect(folded).not.toHaveClass(/\bcard\b/);
 
-    await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-    const folded = page.locator('section.step', { has: page.locator('app-wizard-summary') });
-    await expect(folded).not.toHaveClass(/\bcard\b/);
-
-    // How far the question's top is under what clips it, from the question up to its step.
-    const cut = await folded.evaluate((step) => {
-      const question = step.querySelector('.question');
-      if (!question) throw new Error('No question');
-      const top = question.getBoundingClientRect().top;
-      let cut = 0;
-      for (let box = question.parentElement; box && box !== step; box = box.parentElement) {
-        const style = getComputedStyle(box);
-        const edge = box.getBoundingClientRect().top;
-        if (['clip', 'hidden', 'auto', 'scroll'].includes(style.overflowY)) {
-          cut = Math.max(cut, edge - top);
-        }
-        const inset = /^inset\((-?[\d.]+)px/.exec(style.clipPath);
-        if (inset) cut = Math.max(cut, edge + Number(inset[1]) - top);
+  // How far the question's top is under what clips it, from the question up to its step.
+  const cut = await folded.evaluate((step) => {
+    const question = step.querySelector('.question');
+    if (!question) throw new Error('No question');
+    const top = question.getBoundingClientRect().top;
+    let cut = 0;
+    for (let box = question.parentElement; box && box !== step; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      const edge = box.getBoundingClientRect().top;
+      if (['clip', 'hidden', 'auto', 'scroll'].includes(style.overflowY)) {
+        cut = Math.max(cut, edge - top);
       }
-      return cut;
-    });
-
-    expect(cut).toBeLessThanOrEqual(0);
+      const inset = /^inset\((-?[\d.]+)px/.exec(style.clipPath);
+      if (inset) cut = Math.max(cut, edge + Number(inset[1]) - top);
+    }
+    return cut;
   });
+
+  expect(cut).toBeLessThanOrEqual(0);
 });
 
 // A day without times is drawn at the size of a day with them, so that its box's edges are where

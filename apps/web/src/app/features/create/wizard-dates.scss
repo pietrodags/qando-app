@@ -386,6 +386,11 @@ app-hold-ring {
   z-index: 1;
   font-size: var(--q-fs-lg);
 
+  // The "+" Tab goes to from the days of its range, and back to them with Shift+Tab.
+  &.reachable {
+    @include controls.corner-control-in-tab-order;
+  }
+
   &.offered,
   &:focus-visible,
   .adding &,

@@ -243,7 +243,8 @@ $least-target: calc(var(--q-space-8) + var(--q-space-2));
 // A small white circle with a sign in it, on a corner of the element it acts on: `--round` across,
 // its bottom and end sides `--from-bottom` and `--from-end` away from those of that element, which
 // is positioned. It is there only while it is shown (`corner-control-shown`): hidden, it is
-// neither pressed nor reached with Tab. What is pressed is never smaller than the least target: a
+// neither pressed nor reached with Tab, unless it is one the keyboard goes to next
+// (`corner-control-in-tab-order`). What is pressed is never smaller than the least target: a
 // smaller circle is drawn in the middle of a button of that size.
 @mixin corner-control {
   // The room around the circle, up to the least size.
@@ -294,9 +295,20 @@ $least-target: calc(var(--q-space-8) + var(--q-space-2));
   }
 }
 
+// A corner control in the Tab order, shown or not: shown only while its neighbour has the focus,
+// hidden it would leave the Tab order as that neighbour lets go of the focus, before the focus
+// reaches it, and Tab would lose the focus (its fade kept it there, and with reduced motion there
+// is none). Not shown, it is only clear: the mouse finds what is under it. Included before the
+// rules that show it.
+@mixin corner-control-in-tab-order {
+  visibility: visible;
+  pointer-events: none;
+}
+
 @mixin corner-control-shown {
   visibility: visible;
   opacity: 1;
+  pointer-events: auto;
 }
 
 // A button of the row of tools of a step: an icon with 40 px to press and no shape of its own,
