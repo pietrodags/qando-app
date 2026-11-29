@@ -1,13 +1,13 @@
 import { Component, type Signal, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
-  ActivatedRoute,
+  NavigationEnd,
   NavigationSkipped,
   Router,
   RouterLink,
   type UrlTree,
 } from '@angular/router';
-import { combineLatest, filter, map, merge } from 'rxjs';
+import { filter, map, startWith } from 'rxjs';
 
 /** Where the history's state keeps the trail: the pages to go back to, the nearest first. */
 const TRAIL = 'backTrail';
@@ -30,32 +30,38 @@ export interface BackTrail {
 }
 
 /**
- * The way back of the page being built, and of each address it shows after. A page below another
- * (an event's management under the list of events, its results under its management) shows its
- * back arrow only when a link of that page opened it, carrying `onward`. The trail travels in the
- * history's state, so the arrow stays after a reload and when the browser goes back or forward to
- * the page, and the arrow carries the rest of it, so the page it goes back to keeps its own. The
- * router keeps a page for another address of its route (another event, as when the history jumps
- * from one to another): the trail is then the one of the navigation to that address; and when the
- * browser's history moves to another entry of the address on, the one of that entry. Called while
- * the page is built, while its navigation is still on.
+ * The way back of the page being built. A page below another (an event's management under the
+ * list of events, its results under its management) shows its back arrow only when a link of
+ * that page opened it, carrying `onward`. The trail travels in the history's state, so the arrow
+ * stays after a reload and when the browser goes back or forward to the page, and the arrow
+ * carries the rest of it, so the page it goes back to keeps its own. A page the router keeps
+ * through later navigations (another event of its route, as when the history jumps from one to
+ * another, or the same event opened again by its pasted link) takes the trail of each, and of
+ * each entry of the history it is moved to. Called while the page is built, while its navigation
+ * is still on.
  */
 export function backTrail(): Signal<BackTrail> {
   const router = inject(Router);
-  const route = inject(ActivatedRoute);
-  // Each address the page shows comes with its navigation, still on while the route changes.
-  const shown = combineLatest([route.url, route.queryParams, route.fragment]);
-  // The router does not open the address it is on again, but an entry of the history has its own
-  // state; a link to the page it is on leaves the history as it was.
-  const sameAddressEntry = router.events.pipe(
+  // Each navigation ended while the page is on is still on as it ends. The router does not open
+  // the address it is on again, but another entry of the history has its own state; a link to the
+  // page it is on leaves the history as it was.
+  const ended = router.events.pipe(
     filter(
       (event) =>
-        event instanceof NavigationSkipped && router.currentNavigation()?.trigger !== 'imperative',
+        event instanceof NavigationEnd ||
+        (event instanceof NavigationSkipped &&
+          router.currentNavigation()?.trigger !== 'imperative'),
     ),
   );
-  return toSignal(merge(shown, sameAddressEntry).pipe(map(() => trailOf(router))), {
-    requireSync: true,
-  });
+  return toSignal(
+    ended.pipe(
+      startWith(null),
+      map(() => trailOf(router)),
+    ),
+    {
+      requireSync: true,
+    },
+  );
 }
 
 /** The way back the navigation on, or the last one, carries. */

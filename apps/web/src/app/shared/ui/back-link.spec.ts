@@ -1,8 +1,8 @@
 import { Location, PlatformLocation } from '@angular/common';
 import { MockPlatformLocation } from '@angular/common/testing';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, type Routes, provideRouter } from '@angular/router';
+import { RedirectCommand, Router, type Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { literalValues } from '../../../styles/token-usage';
 import { BackLink, backTrail } from './back-link';
@@ -210,6 +210,40 @@ describe('backTrail', () => {
     await open('/manage/a');
 
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
+  });
+
+  it('has none on the page a pasted link opens, also over the same page opened from the list', async () => {
+    // As the management link does: its token taken, the page opens again without it.
+    router().resetConfig([
+      {
+        path: 'manage/:eventId',
+        component: Page,
+        runGuardsAndResolvers: 'always',
+        canActivate: [
+          ({ params, fragment }) =>
+            fragment === null ||
+            new RedirectCommand(
+              inject(Router).createUrlTree(['/manage', String(params['eventId'])]),
+              { replaceUrl: true },
+            ),
+        ],
+      },
+      ...pages(),
+    ]);
+    router().setUpLocationChangeListener();
+    const list = await open('/my-events');
+    const shown = await open('/manage/a', list.trail().onward);
+
+    // Pasted in the address bar: the browser adds an entry of its own, with no state.
+    history.pushState(null, '', '/manage/a#t=Zx8');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    expect(page()).toBe(shown);
+    expect(router().url).toBe('/manage/a');
+    expect(arrow()).toBeNull();
   });
 
   it.each([
