@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Motion } from './motion';
 import { StepStack } from './step-stack';
 
 /** The parts of a step that its room is measured with: CSS selectors. */
@@ -27,8 +28,9 @@ const NOISE_PX = 0.01;
 /**
  * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons)
  * to end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`,
- * the steps above it folded into their tabs: a card that comes in while the step before it still
- * folds gets at once the room it keeps. `null` while `active()` is false or the parts are not on
+ * the steps above it folded into their tabs, and every box gliding in what ends the step still
+ * (`Motion`): a card that comes in while the step before it still folds, or while the box it is in
+ * glides from the part that was there, gets at once the room it keeps. `null` while `active()` is false or the parts are not on
  * the page. `parts` are CSS selectors: the boxes, inside `host`, which start at the same height,
  * and what ends the step below them, inside `host` or around it (the card the step is in); and,
  * if given, `aside`: boxes under the boxes whose height is left out of what goes below them, the
@@ -46,6 +48,7 @@ export function screenRoom(
 ): Signal<number | null> {
   const room = signal<number | null>(null);
   const stack = inject(StepStack, { optional: true });
+  const motion = inject(Motion);
   const screenHeight = signal(window.innerHeight);
   const layoutChanges = signal(0);
 
@@ -72,25 +75,33 @@ export function screenRoom(
   afterRenderEffect(() => {
     layoutChanges();
     const screen = screenHeight();
-    room.set(active() ? roomFor(host, parts, screen, stack?.rise(host) ?? 0) : null);
+    room.set(active() ? roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0) : null);
   });
   return room.asReadonly();
 }
 
 /**
  * What a screen `screen` pixels tall leaves between the boxes' top and what goes below the
- * longest box, with the host `rise` pixels higher on the page than it is now.
+ * longest box, with the host `rise` pixels higher on the page than it is now and what ends the
+ * step as tall as it will be once still.
  */
-function roomFor(host: HTMLElement, parts: Parts, screen: number, rise: number): number | null {
+function roomFor(
+  host: HTMLElement,
+  parts: Parts,
+  motion: Motion,
+  screen: number,
+  rise: number,
+): number | null {
   const boxes = Array.from(host.querySelectorAll(parts.boxes), (box) =>
     box.getBoundingClientRect(),
   );
-  const end = (host.querySelector(parts.end) ?? host.closest(parts.end))?.getBoundingClientRect();
+  const end = host.querySelector(parts.end) ?? host.closest(parts.end);
   const [first] = boxes;
-  if (first === undefined || end === undefined) return null;
+  if (first === undefined || end === null) return null;
+  const endBottom = end.getBoundingClientRect().bottom + motion.growth(end);
   const aside = parts.aside === undefined ? [] : Array.from(host.querySelectorAll(parts.aside));
   const asideHeight = Math.max(0, ...aside.map((box) => box.getBoundingClientRect().height));
-  const below = end.bottom - Math.max(...boxes.map(({ bottom }) => bottom)) - asideHeight;
+  const below = endBottom - Math.max(...boxes.map(({ bottom }) => bottom)) - asideHeight;
   const top = pageTop(host) - rise + first.top - host.getBoundingClientRect().top;
   return Math.floor(screen - BOTTOM_ROOM_PX - top - below + NOISE_PX);
 }

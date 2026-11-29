@@ -1,7 +1,10 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { restoreWindow, setWindow } from '../../../test/window-values';
+import { Motion, Swap } from './motion';
 import { screenRoom } from './screen-room';
 import { Step, StepStack } from './step-stack';
 
@@ -35,6 +38,38 @@ class HostInCard {
     { boxes: '.box', end: '.card' },
     () => true,
   );
+}
+
+/** A step that takes another's place in the box of the card it is in: 300 px tall. */
+@Component({
+  selector: 'app-coming',
+  hostDirectives: [Swap],
+  host: { 'data-height': '300' },
+  template: `<div class="box long"></div>`,
+})
+class ComingStep {
+  readonly room = screenRoom(
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    { boxes: '.box', end: '.card' },
+    () => true,
+  );
+}
+
+/** A card whose box glides from the part that goes, 100 px tall, to the step that comes. */
+@Component({
+  imports: [ComingStep, Swap],
+  template: `<div class="card">
+    <div class="content">
+      @if (coming()) {
+        <app-coming />
+      } @else {
+        <div appSwap data-height="100"></div>
+      }
+    </div>
+  </div>`,
+})
+class Swapping {
+  readonly coming = signal(false);
 }
 
 /** A step with boxes under its boxes that are left out of the room: two, 40 and 25 px tall. */
@@ -339,6 +374,52 @@ describe('screenRoom', () => {
     await fixture.whenStable();
     expect(room(fixture)).toBe(30);
     stack.remove();
+  });
+
+  describe('while the box it is in glides', () => {
+    let clock: MotionClock;
+
+    beforeEach(() => {
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+      installTestScreen();
+      clock = installMotionClock();
+      // An element is as tall as written on it while it glides, or as its part says.
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.style.height === ''
+          ? Number(this.dataset['height'] ?? 0)
+          : parseFloat(this.style.height);
+      });
+    });
+
+    afterEach(() => {
+      clock.uninstall();
+    });
+
+    it('measures down to the card it is in as the card will be once still', async () => {
+      innerHeight = 1000;
+      const observer = installResizeObserver();
+      await TestBed.inject(Motion).load();
+      const fixture = TestBed.createComponent(Swapping);
+      await fixture.whenStable();
+      fixture.componentInstance.coming.set(true);
+      await fixture.whenStable();
+      const step = fixture.debugElement.query(By.directive(ComingStep))
+        .componentInstance as ComingStep;
+
+      observer.resized();
+      await fixture.whenStable();
+      // 1000 − 10 − 400 − (130 + 200): the card will be 200 px taller once its box is still.
+      expect(step.room()).toBe(260);
+
+      clock.advance(400);
+      observer.resized();
+      await fixture.whenStable();
+      // 1000 − 10 − 400 − 130.
+      expect(step.room()).toBe(460);
+    });
   });
 
   it('stops listening once its component is gone', async () => {

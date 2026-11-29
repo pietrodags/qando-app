@@ -94,7 +94,8 @@
           }
         </div>
       </div>
-      @if (noteOpen()) {
+      <!-- The note and its count unfold under the question together. -->
+      <div *appUnfold="noteOpen()">
         <!-- The text box grows with what is written: its wrapper lays the same text out under it. -->
         <div class="grow" [attr.data-text]="ending().note">
           <textarea
@@ -112,7 +113,7 @@
         <p id="event-note-count" class="count">
           {{ 'create.finish.counter' | transloco: { count: noteCount(), max: noteMax } }}
         </p>
-      }
+      </div>
 
       <app-organizer-name-field
         class="name"

@@ -4,6 +4,7 @@ import {
   Directive,
   ElementRef,
   type EmbeddedViewRef,
+  type EnvironmentProviders,
   Injector,
   Service,
   TemplateRef,
@@ -12,6 +13,7 @@ import {
   effect,
   inject,
   input,
+  provideEnvironmentInitializer,
   signal,
   untracked,
 } from '@angular/core';
@@ -165,7 +167,11 @@ export class Motion {
     before?.fadeIn.kill();
     const from = before === undefined ? going.offsetHeight : box.offsetHeight;
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
-    Object.assign(box.style, { position: 'relative', height: `${String(from)}px`, overflowY: 'clip' });
+    Object.assign(box.style, {
+      position: 'relative',
+      height: `${String(from)}px`,
+      overflowY: 'clip',
+    });
     Object.assign(going.style, { position: 'absolute', top: '0px', left: '0px', right: '0px' });
     going.inert = true;
     going.setAttribute('aria-hidden', 'true');
@@ -185,10 +191,11 @@ export class Motion {
       ease: 'none',
       onComplete: leave,
     });
+    // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
     const fadeIn = engine.fromTo(
       coming,
       { opacity: 0 },
-      { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity' },
+      { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
     );
     const progress = { done: 0 };
     const glide = engine.to(progress, {
@@ -211,6 +218,21 @@ export class Motion {
     if (this.engine === null) return null;
     return window.matchMedia(REDUCED_MOTION_QUERY).matches ? null : this.engine;
   }
+}
+
+/**
+ * Sets the app moving: its motion's engine loads once the page has first shown (`Motion.load`),
+ * so that it never delays it. If it cannot load, the app goes on without moving.
+ */
+export function provideMotion(): EnvironmentProviders {
+  return provideEnvironmentInitializer(() => {
+    const motion = inject(Motion);
+    afterNextRender(() => {
+      motion.load().catch(() => {
+        // Nothing moves: what comes or goes does so at once.
+      });
+    });
+  });
 }
 
 /**

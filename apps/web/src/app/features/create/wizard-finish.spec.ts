@@ -10,6 +10,9 @@ import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { type DateSelection, NO_DATES } from './date-selection';
 import type { ProposedName } from './organizer-name-field';
 import { type CreatedEvent, type EventEnding, NO_ENDING, WizardFinish } from './wizard-finish';
@@ -384,6 +387,30 @@ describe('WizardFinish', () => {
 
       await click(noteToggle());
       expect(noteToggle().getAttribute('aria-expanded')).toBe('false');
+      expect(element().querySelector('textarea')).toBeNull();
+    });
+
+    it('unfolds the note with its count, the cursor in it, and folds them away before they go', async () => {
+      installTestScreen();
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      await render();
+
+      await click(noteToggle());
+      const fold = note().closest<HTMLElement>('[style]');
+      expect([fold?.style.height, fold?.style.opacity]).toEqual(['0px', '0']);
+      expect(fold?.querySelector('.count')).not.toBeNull();
+      expect(document.activeElement).toBe(note());
+      clock.advance(400);
+      expect(fold?.style.height).toBe('');
+
+      await click(noteToggle());
+      clock.advance(200);
+      expect(element().querySelector('textarea')).not.toBeNull();
+      clock.advance(200);
       expect(element().querySelector('textarea')).toBeNull();
     });
 

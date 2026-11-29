@@ -54,6 +54,10 @@
                 {
                   "replace": "src/app/dev/dev-routes.ts",
                   "with": "src/app/dev/dev-routes.production.ts"
+                },
+                {
+                  "replace": "src/app/dev/dev-tools.ts",
+                  "with": "src/app/dev/dev-tools.production.ts"
                 }
               ],
               "conditions": ["@qando/source", "module", "production"]

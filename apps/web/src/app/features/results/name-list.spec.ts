@@ -1,6 +1,9 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { NameList } from './name-list';
 import listStyles from './name-list.scss' with { loader: 'text' };
 
@@ -93,6 +96,31 @@ describe('NameList', () => {
     await fixture.whenStable();
 
     expect(toggle(fixture).getAttribute('aria-expanded')).toBe('false');
+    expect(chips(fixture)).toEqual([]);
+  });
+
+  it('unfolds the list as it opens, and folds it away before it leaves', async () => {
+    installTestScreen();
+    const clock = installMotionClock();
+    onTestFinished(() => {
+      clock.uninstall();
+    });
+    await TestBed.inject(Motion).load();
+    const fixture = await render();
+
+    toggle(fixture).click();
+    await fixture.whenStable();
+    const list = element(fixture).querySelector<HTMLElement>('.names');
+    expect([list?.style.height, list?.style.opacity]).toEqual(['0px', '0']);
+    clock.advance(400);
+    expect(list?.style.height).toBe('');
+
+    toggle(fixture).click();
+    await fixture.whenStable();
+    clock.advance(200);
+    expect(chips(fixture)).toHaveLength(4);
+    expect(Number(list?.style.opacity)).toBeLessThan(1);
+    clock.advance(200);
     expect(chips(fixture)).toEqual([]);
   });
 });

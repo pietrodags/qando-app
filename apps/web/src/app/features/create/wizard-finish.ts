@@ -41,6 +41,7 @@ import { Session } from '../../core/auth/session';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
@@ -107,8 +108,8 @@ export interface CreatedEvent {
  * organizer has not chosen a deadline it is the suggested one (`suggestedDeadline`), which
  * follows the dates; once chosen it is kept. When voting would close on or after the first date
  * proposed, an amber line under the selects says so, naming that date; it does not stop the
- * event. The note opens three rows tall (unfolded from the start when it holds a note), the
- * cursor going into it, stops at 150 characters as people see them, a count under it, and grows
+ * event. The note unfolds three rows tall with its count, and folds away with it (`Unfold`;
+ * unfolded from the start when it holds a note), the cursor going into it, stops at 150 characters as people see them, a count under it, and grows
  * with its text. Anonymous voting has an ⓘ that opens what it means in a tip, closed again by
  * the ⓘ, Escape or a press anywhere else. "Crear" with a name an event cannot have says so under
  * the name, and the cursor goes there first, then to an email that is not an address.
@@ -148,6 +149,7 @@ export interface CreatedEvent {
     Switch,
     Tooltip,
     TranslocoPipe,
+    Unfold,
   ],
   styleUrl: './wizard-finish.scss',
   templateUrl: './wizard-finish.html',

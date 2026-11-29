@@ -131,10 +131,12 @@ describe('Swap', () => {
     expect(get(fixture, '.second').style.opacity).toBe('');
   });
 
-  it('fades the part that comes in from unseen', async () => {
+  it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {
     const fixture = await render();
 
-    await swap(fixture);
+    // Before any frame of the motion: the page is never drawn with the part seen.
+    fixture.componentInstance.second.set(true);
+    fixture.detectChanges();
 
     expect(get(fixture, '.second').style.opacity).toBe('0');
   });

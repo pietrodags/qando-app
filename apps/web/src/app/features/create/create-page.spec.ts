@@ -10,6 +10,8 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
 import { keepDraft, newDraft, openingDraft } from './wizard-draft';
@@ -373,6 +375,38 @@ describe('CreatePage', () => {
       await press(fixture, /^Volver a los horarios$/);
 
       expect(document.activeElement).toBe(card(fixture));
+    });
+
+    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back', async () => {
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+      // The steps' own leave animations, CSS ones, which jsdom does not play.
+      Element.prototype.getAnimations = (): Animation[] => [];
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      const fixture = await askForTimes();
+      await press(fixture, /^Siguiente$/);
+
+      await press(fixture, /^Siguiente$/);
+      const times = card(fixture)?.querySelector<HTMLElement>('app-wizard-times');
+      expect(card(fixture)?.querySelector('app-wizard-summary')).not.toBeNull();
+      expect([times?.inert, times?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      // Angular takes it off the page a task after it has faded.
+      clock.advance(200);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-times')).toBeNull();
+      });
+
+      await press(fixture, /^Volver a los horarios$/);
+      const summary = card(fixture)?.querySelector<HTMLElement>('app-wizard-summary');
+      expect([summary?.inert, summary?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      clock.advance(200);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-summary')).toBeNull();
+      });
     });
 
     it("keeps the page as tall as was seen of it as the times and their summary take each other's place, and lets it go on another step", async () => {
