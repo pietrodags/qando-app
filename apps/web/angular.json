@@ -63,6 +63,9 @@
               "extractLicenses": false,
               "sourceMap": true,
               "conditions": ["@qando/source", "module", "development"]
+            },
+            "test": {
+              "polyfills": ["src/test/web-animations.ts"]
             }
           },
           "defaultConfiguration": "production"
@@ -85,6 +88,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "buildTarget": "web:build:development,test",
             "runnerConfig": "vitest-base.config.mts"
           }
         }
