@@ -1,0 +1,19 @@
+{
+  "name": "@qando/demo-votes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "mutation": "stryker run"
+  },
+  "dependencies": {
+    "@qando/contracts": "0.0.0",
+    "@qando/domain": "0.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.2"
+  }
+}

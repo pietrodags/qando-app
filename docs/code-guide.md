@@ -82,7 +82,9 @@ The guide is one file with a strict shape, so that a person or a tool can split 
 │   │       └── vocabulary/        the words of each language
 │   └── domain/                business rules
 │       └── src/               event details, event state, vote rules, results and what confirming a date is decided from
-├── tools/                     scripts that check the repository
+├── tools/                     scripts that check the repository, and the demonstration's votes
+│   ├── demo-votes/            fills an event with a demonstration's votes from its voting link
+│   │   └── src/               the plan of votes, its run through the public API and its words
 │   └── guide-check/           checks this guide against the code, and that no file points outside
 │       └── src/               the two checks and their commands
 ├── e2e/                       acceptance tests (Playwright + Gherkin)
@@ -346,6 +348,12 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 1. `npm run db:seed` (`apps/api/src/seed.ts`) or an acceptance scenario (`e2e/steps`) calls **`seedEvent`** through `openSeeder` (`apps/api/src/seed`).
 2. `seedEvent` writes the event, its options, votes and outcome in one transaction and returns its links; `storedVotes` reads the votes back and `storedRows` what is left of an event, for the tests to check.
 
+### Fill an event with a demonstration's votes
+
+1. `npm run demo:votes -- <voting link>` (`tools/demo-votes/src/main.ts`) hands **`demoVotes`** (`tools/demo-votes/src`) the arguments, the network, the terminal and the time.
+2. `demoVotes` reads the event as the voting page does (`GET /api/public/events/{id}`) and refuses one closed, confirmed or cancelled.
+3. **`planVotes`** decides the votes of one winner and its alternatives; `demoVotes` sends them one by one as the voting page does (`POST /api/public/events/{id}/participations`, a token each) and prints each vote, the result and how to vote live without changing it.
+
 ## Folders
 
 ### `.`
@@ -359,10 +367,10 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `apps/`: the API and the web app.
 - `packages/`: the contract and the business rules both applications share, and the reader of dates written in plain language.
 - `e2e/`: acceptance tests.
-- `tools/`: scripts that check the repository.
+- `tools/`: scripts that check the repository, and one that fills an event with a demonstration's votes.
 - `docs/`: planning and design documents, including this guide.
 - `.github/`: continuous integration.
-- `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`).
+- `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`) and the demonstration's votes (`demo:votes`).
 - `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends.
 - `render.yaml`: the deployment on Render.
 
@@ -1913,15 +1921,48 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 ### `tools`
 
-**Summary:** Scripts that check the repository.
+**Summary:** Scripts that check the repository, and the demonstration's votes.
 
-**Purpose:** Checks that run with `npm run check` and in CI but are part of no application; each is a workspace of its own, with its tests and mutation testing.
+**Purpose:** Scripts that are part of no application, each a workspace of its own with its tests and mutation testing: checks that run with `npm run check` and in CI, and a tool run by hand on the organizer's computer, never deployed, that fills an event with the votes of a demonstration.
 
-**Contents:** `guide-check/`.
+**Contents:** `demo-votes/`, `guide-check/`.
 
 **Depends on:** —
 
 **Used by:** `.`
+
+### `tools/demo-votes`
+
+**Summary:** Fills an event with a demonstration's votes from its voting link.
+
+**Purpose:** `npm run demo:votes -- <voting link> [--names "Lucía, Marcos, …"] [--people N] [--gana N]` sends the votes of several people to an event, so that its results can be shown without voting by hand: one winner, the option `--gana` names by its place in the event's order (the second without it), decided by "preferred" among options everyone can attend, and the two options nearest it as alternatives. It sends the voting page's own requests through the public API, so it works against qando.app or a local API alike (the link's origin), and prints each vote, the result it makes and how to vote live without changing it. It assumes an event without other votes, sends nothing to a closed, confirmed or cancelled one, no names to an anonymous one, and is typed by `@qando/contracts`, so a change of the API fails its type-check, not a demonstration.
+
+**Contents:** `src/`; `vitest.config.ts` (the workspace packages read from their sources); `stryker.config.mjs` (threshold 70 %, `main.ts` not mutated).
+
+**Depends on:** `packages/contracts`, `packages/domain`.
+
+**Used by:** `.`, `.github/workflows`.
+
+### `tools/demo-votes/src`
+
+**Summary:** The plan of votes, its run through the public API and its words.
+
+**Purpose:** `plan.ts` decides the votes as a pure function, tested against the domain's own results rule for every plan the tool can make; `demo-votes.ts` reads the arguments and the event, sends the plan and prints it, with the network, the terminal and the time as its edges; `texts.ts` holds every word it prints, in Spanish, the vote's words those of the voting page; `main.ts` hands the run the real edges and sets the exit code.
+
+**Exports:**
+
+| Export | What it does |
+| --- | --- |
+| `demoVotes(args, edges)` (`demo-votes.ts`) | Reads the voting link and the options in `args`, reads the event, sends one vote per person (a fresh `x-vote-token` each) and prints the options with the winner and alternatives marked, each vote, the result and the live vote's rule. Answers the exit code: 0 once every vote was sent, 1 when it refused before sending (the arguments, an event closed, confirmed, cancelled, without options or not found, qando unreachable) or stopped midway, saying how many votes were sent. A "too many requests" is sent again with the same token after the wait qando asks for (a minute when it does not say), up to three times. |
+| `Edges` (`demo-votes.ts`) | What the run reaches outside itself: `fetch`, `print` (one line) and `wait` (milliseconds). |
+| `planVotes(options, voters, winner)` (`plan.ts`) | The votes of 3 to 30 voters that make `winner` the only winner among `options` (any objects with an `id`, in the event's order), with the two options nearest it as alternatives (one with two options, none with one), in the order the results list them: `VotePlan`. Everyone can attend the three, each voter prefers at most one of them (about half the winner, a third the first alternative, a sixth the second, so each alternative has a preferred of its own from four voters on), and every other option is attended by some voters and not by at least one. A vote with any of the three, the winner preferred or none, and every other option unavailable keeps the winner and alternatives, cast before or after. |
+| `VotePlan` (`plan.ts`) | `winner`, `alternatives` and `votes`: one per voter, each answering every option once by its ID, in the event's order. |
+| `optionLabel(option)` (`texts.ts`) | An option as the tool lists it: `sáb 19 dic`, `lun 21 dic 21:00`, `mar 22 dic 09:30–13:00`, `mié 30 dic – sáb 2 ene`. |
+| `texts` (`texts.ts`) | Every other line the tool prints, each a string or a function of what it says. |
+
+**Depends on:** `packages/contracts`, `packages/domain`.
+
+**Used by:** `tools/demo-votes`.
 
 ### `tools/guide-check`
 
