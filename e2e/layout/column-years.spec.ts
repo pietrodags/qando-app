@@ -223,10 +223,18 @@ async function placed(page: Page) {
     if (!question) throw new Error('No question');
     const boxes: [string, Element][] = [
       ['the question', question],
-      ...[...card.querySelectorAll('.column:not([inert])')].map((column, at): [string, Element] => [
-        `column ${String(at + 1)}`,
-        column,
-      ]),
+      // Each column, and its box of hours or of times under the room of its ︿.
+      ...[...card.querySelectorAll('.column:not([inert])')].flatMap(
+        (column, at): [string, Element][] => {
+          const name = `column ${String(at + 1)}`;
+          const box = column.querySelector('.well, .no-times, .blocks');
+          if (!box) throw new Error(`No box in ${name}`);
+          return [
+            [name, column],
+            [`${name}'s box`, box],
+          ];
+        },
+      ),
     ];
     const { fontSize, textAlign } = getComputedStyle(question);
     return {
@@ -252,8 +260,8 @@ function expectInPlace(now: Awaited<ReturnType<typeof placed>>, before: typeof n
 
 // From the times to their summary and back the columns do not move: the summary asks its question
 // where the times asked theirs, as large and centred, and each column on screen keeps its place
-// and its width, also with the page scrolled down to the arrows; only how long the columns and
-// the card are changes.
+// and its width, its box starting at the same height, also with the page scrolled down to the
+// arrows; only how long the columns and the card are changes.
 for (const finger of [false, true]) {
   test.describe(finger ? 'with a finger' : 'with a mouse', () => {
     test.use({ hasTouch: finger });

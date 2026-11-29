@@ -2,16 +2,17 @@ import { Component, input, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { Motion, Swap } from './motion';
+import { Motion, Swap, SwapFoot } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
-/** A part that takes another's place, as the times and their summary do. */
+/** A part that takes another's place, as the times and their summary do, ended by its foot. */
 @Component({
   selector: 'app-part',
+  imports: [SwapFoot],
   hostDirectives: [Swap],
   host: { '[attr.data-height]': 'height()' },
-  template: '<ng-content />',
+  template: '<ng-content /><div class="foot" appSwapFoot></div><div class="after-foot"></div>',
 })
 class Part {
   readonly height = input.required<number>();
@@ -91,6 +92,17 @@ describe('Swap', () => {
     return Array.from(get(fixture, '.box').children, (part) => part.textContent.trim()).sort();
   }
 
+  /** How seen `element` is: from 0, unseen, to 1, whole. */
+  function seen(element: HTMLElement): number {
+    return element.style.opacity === '' ? 1 : Number(element.style.opacity);
+  }
+
+  /** How far `element` is carried down from its place (up when negative), in px; null when it is not. */
+  function carried(element: HTMLElement): number | null {
+    const translate = element.style.translate;
+    return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
+  }
+
   /** Moves the motion on, and lets the page take away what has left. */
   async function advance(fixture: ComponentFixture<Host>, ms: number): Promise<void> {
     clock.advance(ms);
@@ -105,7 +117,7 @@ describe('Swap', () => {
     expect(get(fixture, '.box').getAttribute('style')).toBeNull();
   });
 
-  it('keeps the part that goes where it was, over the one that comes, out of reach', async () => {
+  it('keeps the part that goes where it was, under the one that comes, out of reach', async () => {
     const fixture = await render();
 
     await swap(fixture);
@@ -114,21 +126,32 @@ describe('Swap', () => {
     const going = get(fixture, '.first');
     expect(going.style.position).toBe('absolute');
     expect([going.style.top, going.style.left, going.style.right]).toEqual(['0px', '0px', '0px']);
+    // Under the part that comes: the box stacks what it holds on its own.
+    expect(going.style.zIndex).toBe('-1');
+    expect(get(fixture, '.box').style.isolation).toBe('isolate');
     expect(going.inert).toBe(true);
     expect(going.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('crossfades the parts in 0.2 s: the one that goes fades out and leaves', async () => {
+  it('fades the part that comes in over the one that goes in 0.2 s, then the one that goes out under it in 0.2 s, and it leaves', async () => {
     const fixture = await render();
     await swap(fixture);
+    const going = get(fixture, '.first');
+    const coming = get(fixture, '.second');
 
     clock.advance(100);
-    expect(Number(get(fixture, '.first').style.opacity)).toBeCloseTo(0.5, 2);
-    expect(Number(get(fixture, '.second').style.opacity)).toBeCloseTo(0.5, 2);
+    expect(seen(coming)).toBeCloseTo(0.5, 2);
+    expect(seen(going)).toBe(1);
+
+    clock.advance(100);
+    expect(coming.style.opacity).toBe('');
+    expect(seen(going)).toBe(1);
+
+    clock.advance(100);
+    expect(seen(going)).toBeCloseTo(0.5, 2);
 
     await advance(fixture, 100);
     expect(parts(fixture)).toEqual(['Segunda']);
-    expect(get(fixture, '.second').style.opacity).toBe('');
   });
 
   it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {
@@ -149,13 +172,42 @@ describe('Swap', () => {
     const box = get(fixture, '.box');
     expect(box.style.height).toBe('300px');
     expect(box.style.position).toBe('relative');
-    expect(box.style.overflowY).toBe('clip');
 
     clock.advance(200);
     expect(parseFloat(box.style.height)).toBeCloseTo(212.5, 1);
 
     clock.advance(200);
     expect(box.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('clips what the box holds only below its bottom edge and the room its card leaves under it', async () => {
+    const fixture = await render();
+
+    await swap(fixture);
+
+    expect(get(fixture, '.box').style.clipPath).toBe(
+      'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)',
+    );
+  });
+
+  it("carries each part's foot, and what follows it, with the box's bottom edge while it glides", async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+
+    await swap(fixture);
+    // From the change that brings the part, before any frame.
+    expect(carried(get(fixture, '.second .foot'))).toBe(100);
+    expect(carried(get(fixture, '.second .after-foot'))).toBe(100);
+    expect(carried(get(fixture, '.first .foot'))).toBe(0);
+
+    clock.advance(200);
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(12.5, 1);
+    expect(carried(get(fixture, '.second .after-foot'))).toBeCloseTo(12.5, 1);
+    expect(carried(get(fixture, '.first .foot'))).toBeCloseTo(-87.5, 1);
+
+    await advance(fixture, 200);
+    expect(carried(get(fixture, '.second .foot'))).toBeNull();
+    expect(carried(get(fixture, '.second .after-foot'))).toBeNull();
   });
 
   it('follows the part that came as it grows or shrinks while the box glides', async () => {
@@ -179,6 +231,8 @@ describe('Swap', () => {
     clock.advance(200);
 
     expect(parseFloat(get(fixture, '.box').style.height)).toBeCloseTo(195.125, 1);
+    // The foot past its place too.
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(-4.875, 1);
   });
 
   it('glides from where the box is when the parts change again, the part that went leaving at once', async () => {
@@ -196,6 +250,9 @@ describe('Swap', () => {
 
     await advance(fixture, 200);
     expect(parseFloat(box.style.height)).toBeCloseTo(212.5 + (300 - 212.5) * 0.875, 1);
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(212.5 + 87.5 * 0.875 - 200, 1);
+
+    await advance(fixture, 200);
     expect(parts(fixture)).toEqual(['Primera']);
   });
 
@@ -205,12 +262,15 @@ describe('Swap', () => {
     clock.advance(100);
 
     await swap(fixture, false);
-    // The first part, still fading out, leaves at once.
+    // The first part, still under the second, leaves at once.
     expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
+    // Whole as far as it had faded in while the first fades in over it.
+    clock.advance(200);
+    expect(seen(get(fixture, '.second'))).toBeCloseTo(0.5, 2);
     clock.advance(50);
 
     // At the same pace as a whole fade: halfway faded in, it is gone in 0.1 s.
-    expect(Number(get(fixture, '.second').style.opacity)).toBeCloseTo(0.25, 2);
+    expect(seen(get(fixture, '.second'))).toBeCloseTo(0.25, 2);
     await advance(fixture, 50);
     expect(parts(fixture)).toEqual(['Primera']);
   });
@@ -261,6 +321,7 @@ describe('Swap', () => {
       expect(parts(fixture)).toEqual(['Segunda']);
       expect(get(fixture, '.box').getAttribute('style')).toBeNull();
       expect(get(fixture, '.second').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second .foot').getAttribute('style')).toBeNull();
     });
   });
 

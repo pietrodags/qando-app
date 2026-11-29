@@ -5,6 +5,16 @@
 // The voting page's boxes of times, each option in the colours of an option that can be made.
 @include time-blocks.rules;
 
+// Its ︿ and ﹀ in the room of the times' (`--fold-room`), so that the boxes start where the hours
+// did.
+.fold-row {
+  block-size: var(--fold-room);
+}
+
+.fold-arrow {
+  block-size: 100%;
+}
+
 .block {
   background: var(--q-available-soft-bg);
   color: var(--q-on-available);

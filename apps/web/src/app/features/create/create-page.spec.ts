@@ -377,7 +377,7 @@ describe('CreatePage', () => {
       expect(document.activeElement).toBe(card(fixture));
     });
 
-    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back', async () => {
+    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows carried with the card', async () => {
       // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
       TestBed.configureTestingModule({ animationsEnabled: true });
       // The steps' own leave animations, CSS ones, which jsdom does not play.
@@ -394,8 +394,15 @@ describe('CreatePage', () => {
       const times = card(fixture)?.querySelector<HTMLElement>('app-wizard-times');
       expect(card(fixture)?.querySelector('app-wizard-summary')).not.toBeNull();
       expect([times?.inert, times?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      // jsdom lays nothing out: every part as tall as the card, its arrows where they are.
+      const arrows = (part: string): string | undefined =>
+        card(fixture)?.querySelector<HTMLElement>(`${part} app-step-pager`)?.style.translate;
+      expect([arrows('app-wizard-times'), arrows('app-wizard-summary')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
       // Angular takes it off the page a task after it has faded.
-      clock.advance(200);
+      clock.advance(400);
       await vi.waitFor(() => {
         expect(card(fixture)?.querySelector('app-wizard-times')).toBeNull();
       });
@@ -403,7 +410,11 @@ describe('CreatePage', () => {
       await press(fixture, /^Volver a los horarios$/);
       const summary = card(fixture)?.querySelector<HTMLElement>('app-wizard-summary');
       expect([summary?.inert, summary?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
-      clock.advance(200);
+      expect([arrows('app-wizard-summary'), arrows('app-wizard-times')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
+      clock.advance(400);
       await vi.waitFor(() => {
         expect(card(fixture)?.querySelector('app-wizard-summary')).toBeNull();
       });

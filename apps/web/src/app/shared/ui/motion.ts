@@ -59,7 +59,12 @@ const FOLDED = {
 /** What the motion writes on a block, taken away once it has unfolded. */
 const UNFOLD_WRITES = 'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,overflowY';
 /** What the motion writes on a box while it glides. */
-const GLIDE_WRITES = ['position', 'height', 'overflow-y'];
+const GLIDE_WRITES = ['position', 'height', 'isolation', 'clip-path'];
+/**
+ * What a gliding box clips: only what reaches below its bottom edge and the room its card leaves
+ * under it (`--glide-overhang`), never above it or at its sides.
+ */
+const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)';
 
 /** A box gliding from the height of the part that went to that of the part that came. */
 interface Glide {
@@ -84,6 +89,8 @@ export class Motion {
   private engine: Engine | null = null;
   /** The parts on the page that may take each other's place (`Swap`). */
   private readonly parts = new Set<HTMLElement>();
+  /** Where the foot of each part starts (`SwapFoot`), kept after it has left the page's parts. */
+  private readonly feet = new WeakMap<HTMLElement, () => HTMLElement | null>();
   /** Every box gliding, by its element. */
   private readonly glides = new Map<HTMLElement, Glide>();
 
@@ -138,9 +145,13 @@ export class Motion {
     return growth;
   }
 
-  /** `part`, on the page, may take another's place (`Swap`): the returned function ends it. */
-  present(part: HTMLElement): () => void {
+  /**
+   * `part`, on the page, may take another's place (`Swap`); `foot` tells where its foot starts, if
+   * it has one (`SwapFoot`). The returned function ends it.
+   */
+  present(part: HTMLElement, foot: () => HTMLElement | null): () => void {
     this.parts.add(part);
+    this.feet.set(part, foot);
     return () => {
       this.parts.delete(part);
     };
@@ -148,9 +159,11 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did:
-   * it stays where it was, out of reach, fading out over the part that came, which fades in, and
-   * the box glides from the height it had to the new part's, following it as it changes. `gone`
-   * takes it off the page: once it has faded, at once when nothing came or nothing moves.
+   * it stays where it was, out of reach and under the part that came, which fades in over it;
+   * then it fades out under it. The box glides from the height it had to the new part's,
+   * following it as it changes, its bottom edge carrying each part's foot (`SwapFoot`); what
+   * reaches below it is clipped (`GLIDE_CLIP`). `gone` takes the part off the page: once it has
+   * faded, at once when nothing came or nothing moves.
    */
   giveWay(going: HTMLElement, gone: () => void): void {
     const box = going.parentElement;
@@ -166,13 +179,15 @@ export class Motion {
     before?.glide.kill();
     before?.fadeIn.kill();
     const from = before === undefined ? going.offsetHeight : box.offsetHeight;
-    // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
-    Object.assign(box.style, {
-      position: 'relative',
-      height: `${String(from)}px`,
-      overflowY: 'clip',
+    // A stacking context of its own, for the part that goes to be under the one that comes.
+    Object.assign(box.style, { position: 'relative', isolation: 'isolate', clipPath: GLIDE_CLIP });
+    Object.assign(going.style, {
+      position: 'absolute',
+      top: '0px',
+      left: '0px',
+      right: '0px',
+      zIndex: '-1',
     });
-    Object.assign(going.style, { position: 'absolute', top: '0px', left: '0px', right: '0px' });
     going.inert = true;
     going.setAttribute('aria-hidden', 'true');
 
@@ -183,10 +198,12 @@ export class Motion {
       fadeOut.kill();
       gone();
     };
-    // At the pace of a whole fade, from as far as it had faded in.
+    // Once the part that comes has faded in over it, at the pace of a whole fade, from as far as
+    // it had faded in.
     const seen = going.style.opacity === '' ? 1 : Number(going.style.opacity);
     const fadeOut = engine.to(going, {
       opacity: 0,
+      delay: FADE_SECONDS,
       duration: FADE_SECONDS * seen,
       ease: 'none',
       onComplete: leave,
@@ -197,20 +214,42 @@ export class Motion {
       { opacity: 0 },
       { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
     );
+    const feet = [going, coming].map((part) => ({ part, foot: this.foot(part) }));
     const progress = { done: 0 };
+    // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
+    const follow = (): void => {
+      const height = from + (coming.offsetHeight - from) * progress.done;
+      box.style.height = `${String(height)}px`;
+      for (const { part, foot } of feet) {
+        const by = `0px ${String(height - part.offsetHeight)}px`;
+        for (const element of foot) element.style.translate = by;
+      }
+    };
+    // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
+    follow();
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,
       ease: EASES[this.curve()],
-      onUpdate: () => {
-        box.style.height = `${String(from + (coming.offsetHeight - from) * progress.done)}px`;
-      },
+      onUpdate: follow,
       onComplete: () => {
         for (const written of GLIDE_WRITES) box.style.removeProperty(written);
+        for (const element of this.foot(coming)) element.style.removeProperty('translate');
         this.glides.delete(box);
       },
     });
     this.glides.set(box, { coming, glide, fadeIn, finish: leave });
+  }
+
+  /** The foot of `part` (`SwapFoot`): the element that starts it and those after it in the part. */
+  private foot(part: HTMLElement): HTMLElement[] {
+    const foot: HTMLElement[] = [];
+    let element: Element | null = this.feet.get(part)?.() ?? null;
+    while (element instanceof HTMLElement) {
+      foot.push(element);
+      element = element.nextElementSibling;
+    }
+    return foot;
   }
 
   /** The engine, when it has loaded and motion is not reduced. */
@@ -321,21 +360,40 @@ export class Unfold {
 /**
  * On each of the parts that take each other's place in one box, the branches of an `@if` and its
  * `@else` that hold nothing else: the part that comes fades in over the part that goes, which
- * fades out where it was, and the box glides from the old part's height to the new one's. A part
+ * stays whole under it and then fades out where it was, and the box glides from the old part's
+ * height to the new one's, carrying each part's foot (`SwapFoot`) with its bottom edge. A part
  * that goes with none coming, as when what holds the box goes, leaves at once.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private foot: HTMLElement | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(this.motion.present(this.host));
+    inject(DestroyRef).onDestroy(this.motion.present(this.host, () => this.foot));
+  }
+
+  /** `element`, in the part, starts its foot (`SwapFoot`). */
+  markFoot(element: HTMLElement): void {
+    this.foot = element;
   }
 
   protected leave(event: AnimationCallbackEvent): void {
     this.motion.giveWay(this.host, () => {
       event.animationComplete();
     });
+  }
+}
+
+/**
+ * On the element that starts the foot of a part (`Swap`), in the part's own template: it and
+ * what follows it in the part, a step's arrows and what is under them, travel with the bottom
+ * edge of the box while it glides, so that they end the card all along.
+ */
+@Directive({ selector: '[appSwapFoot]' })
+export class SwapFoot {
+  constructor() {
+    inject(Swap).markFoot(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
   }
 }

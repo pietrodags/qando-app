@@ -17,6 +17,9 @@
   --arrows: 2;
   // The line of the years over the columns: one line of their text.
   --year-line: calc(var(--q-fs-sm) * var(--q-lh-tight));
+  // The room of the ︿ over a column's box, as tall as the one over a day's hours (HourColumn):
+  // every box, of hours or of times, starts at the same height in the times and their summary.
+  --fold-room: calc(var(--q-space-8) + var(--q-space-2));
 
   @media (hover: none), (pointer: coarse) {
     --arrows: 0;
@@ -25,6 +28,7 @@
   @include bp.from-tablet {
     --column-most: calc(var(--q-space-12) * 2 + var(--q-space-6) + var(--q-space-2));
     --column-gap: var(--q-space-7);
+    --fold-room: var(--q-space-8);
   }
 }
 

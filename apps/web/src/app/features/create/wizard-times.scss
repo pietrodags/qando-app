@@ -1,17 +1,8 @@
 @use 'breakpoints' as bp;
 @use 'column-step';
 
-// Inside the step card (StepStack), its columns in a row behind a window (`ColumnStrip`).
-:host {
-  // As tall as the ︿ over a day's hours (HourColumn), which a range does not have.
-  --fold-room: calc(var(--q-space-8) + var(--q-space-2));
-
-  @include bp.from-tablet {
-    --fold-room: var(--q-space-8);
-  }
-}
-
-// A range has no times: a box with a soft outline that says so, where a day's hours start.
+// A range has no times: a box with a soft outline that says so, where a day's hours start, under
+// the room of a ︿ it does not have.
 .no-times {
   display: flex;
   align-items: center;
