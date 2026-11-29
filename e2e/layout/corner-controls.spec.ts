@@ -92,7 +92,9 @@ test('Shift+Tab from a saved time comes back to the "−" of the time before it'
   page,
 }) => {
   const column = await savedTimes(page, [9, 10]);
-  const [first, second] = [0, 1].map((at) => column.locator('app-saved-pills li.pill').nth(at));
+  const pills = column.locator('app-saved-pills li.pill');
+  const first = pills.nth(0);
+  const second = pills.nth(1);
 
   await second.locator('button.pill-view').focus();
   await page.keyboard.press('Shift+Tab');
