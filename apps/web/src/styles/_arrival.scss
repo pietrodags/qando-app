@@ -7,7 +7,7 @@
 // changes in the card afterwards does not arrive again. Only where they start from is
 // written, and only while they play (`backwards`): before and after, the card and its pieces are
 // as their own styles draw them. With reduced motion the tokens are zero: everything is there at
-// once.
+// once, but a page loading's spinner, which waits as long (`waiting`).
 
 @use 'sass:selector';
 
@@ -71,7 +71,11 @@ $in-turn: 6;
   }
 }
 
-/** "Cargando…": it fades in once the wait has lasted a moment, never for a quick answer. */
+/**
+ * A page loading (`LoadingState`'s spinner): it fades in once the wait has lasted a second, never
+ * for a quick answer; with reduced motion it waits as long, as a wait is not motion, and shows
+ * whole.
+ */
 @mixin waiting {
   @at-root #{arriving(false)} {
     animation: arrive-late var(--q-arrive-duration) var(--q-arrive-easing)

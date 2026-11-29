@@ -1,29 +1,44 @@
 @use 'arrival';
-@use 'state-card';
+@use 'breakpoints' as bp;
 
-// In a card, as the page it stands in for.
+// Straight on the drawing behind the page, where the page's card will be (owner, 2026-11-29): only
+// the spinner is seen, as words on the drawing's waves would not read; they are for screen
+// readers. As far down as the card's first line will be.
 .loading {
-  @include state-card.state-card;
+  display: flex;
+  justify-content: center;
+  padding-block: var(--q-space-11);
   @include arrival.waiting;
+
+  @include bp.from-tablet {
+    padding-block: var(--q-space-12);
+  }
 }
 
 .spinner {
   width: var(--q-spinner-size);
   height: var(--q-spinner-size);
-  border: var(--q-spinner-stroke) solid var(--q-divider);
-  border-top-color: var(--q-spinner-arc);
+  border: var(--q-spinner-stroke) solid var(--q-loading-track);
+  border-top-color: var(--q-loading-arc);
   border-radius: var(--q-radius-circle);
   animation: spin var(--q-duration-spin) linear infinite;
-}
 
-.message {
-  margin: 0;
-  color: var(--q-text);
-  font-size: var(--q-fs-md);
+  // With reduced motion it does not turn, and with no words a still ring would look stopped: its
+  // arc fades into its ring and back, light and not motion (owner, 2026-11-29). The one animation
+  // kept then, over the rule that stops every other (`_base.scss`).
+  @media (prefers-reduced-motion: reduce) {
+    animation: pulse var(--q-loading-pulse-duration) ease-in-out infinite !important;
+  }
 }
 
 @keyframes spin {
   to {
     transform: rotate(1turn);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    border-top-color: var(--q-loading-track);
   }
 }

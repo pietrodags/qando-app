@@ -1,6 +1,7 @@
 // How a page's card arrives, as the browser draws it frame by frame: it fades in rising a little,
-// its pieces come in one after another (at most six in turn, the rest with the sixth), and
-// "Cargando…" shows only when the wait is long; with reduced motion everything is there at once.
+// its pieces come in one after another (at most six in turn, the rest with the sixth), and a
+// page loading shows its spinner only when the wait is long; with reduced motion everything is
+// there at once.
 // It runs once, on a computer's screen; the API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
@@ -236,39 +237,53 @@ test.describe('with motion', () => {
       expect(Math.abs(at - sixth), `piece ${String(index + 7)}`).toBeLessThanOrEqual(20);
     }
   });
-
-  test('"Cargando…" stays unseen when the answer comes quickly', async ({ page }) => {
-    await page.route('**/api/results/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      await route.fulfill({ json: results() });
-    });
-    await recordFrames(page, { loading: '.loading' });
-    await page.goto(`/results/${'r'.repeat(22)}`);
-    await expect(page.locator('.card')).toBeVisible();
-    const frames = await framesSettled(page);
-
-    const loading = one(frames, 'loading');
-    expect(loading.length).toBeGreaterThan(0);
-    expect(Math.max(...loading.map(({ opacity }) => opacity))).toBe(0);
-  });
-
-  test('"Cargando…" fades in once the wait passes 0.3 s', async ({ page }) => {
-    await page.route('**/api/results/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      await route.fulfill({ json: results() });
-    });
-    await recordFrames(page, { loading: '.loading' });
-    await page.goto(`/results/${'r'.repeat(22)}`);
-    await expect(page.locator('.loading')).toBeVisible();
-    await page.waitForTimeout(900);
-    const loading = one(await page.evaluate(() => window.arrivalFrames ?? {}), 'loading');
-
-    const [first] = loading;
-    const shown = loading.find(({ opacity }) => opacity > 0.05);
-    expect((shown?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(280);
-    expect(loading.at(-1)?.opacity).toBe(1);
-  });
 });
+
+// The answers of the app's server take 0.4 to 0.75 s: the spinner would only flash. The wait is
+// the same with reduced motion, as a wait is not motion; only the fade is left out.
+for (const { motion, title } of [
+  { motion: 'no-preference', title: 'with motion' },
+  { motion: 'reduce', title: 'with reduced motion' },
+] as const) {
+  test.describe(`the spinner, ${title}`, () => {
+    test.use({ contextOptions: { reducedMotion: motion } });
+
+    test('it stays unseen when the answer comes within a second', async ({ page }) => {
+      await page.route('**/api/results/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.fulfill({ json: results() });
+      });
+      await recordFrames(page, { loading: '.loading' });
+      await page.goto(`/results/${'r'.repeat(22)}`);
+      await expect(page.locator('.card')).toBeVisible();
+      const frames = await framesSettled(page);
+
+      const loading = one(frames, 'loading');
+      expect(loading.length).toBeGreaterThan(0);
+      expect(Math.max(...loading.map(({ opacity }) => opacity))).toBe(0);
+    });
+
+    test(`it shows once the wait passes 1 s, ${motion === 'reduce' ? 'whole at once' : 'fading in'}`, async ({
+      page,
+    }) => {
+      await page.route('**/api/results/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 2200));
+        await route.fulfill({ json: results() });
+      });
+      await recordFrames(page, { loading: '.loading' });
+      await page.goto(`/results/${'r'.repeat(22)}`);
+      await expect(page.locator('.loading')).toBeVisible();
+      await page.waitForTimeout(1600);
+      const loading = one(await page.evaluate(() => window.arrivalFrames ?? {}), 'loading');
+
+      const [first] = loading;
+      const shown = loading.find(({ opacity }) => opacity > 0.05);
+      expect((shown?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(980);
+      expect(shown?.opacity === 1).toBe(motion === 'reduce');
+      expect(loading.at(-1)?.opacity).toBe(1);
+    });
+  });
+}
 
 test('with reduced motion the card and its pieces are there at once', async ({ page }) => {
   await page.route('**/api/results/**', (route) => route.fulfill({ json: results() }));

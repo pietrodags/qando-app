@@ -136,7 +136,7 @@ test('the two answers sit side by side, "Permitir" last, over "Privacidad y cond
   expect((await read!.boundingBox())!.x).toBe((await manage!.boundingBox())!.x);
 });
 
-test('while it loads, and when it could not, the page shows the same card, never one inside another', async ({
+test('while it loads it shows the spinner alone, and when it could not, a card as wide as the one it stands for, never one inside another', async ({
   page,
 }) => {
   let fails = false;
@@ -162,12 +162,9 @@ test('while it loads, and when it could not, the page shows the same card, never
   await page.goto(`/connect${asked}`);
   await expect(page.getByRole('main').getByRole('status')).toHaveText('Cargando…');
   await expect(page.locator('main .card')).toHaveCount(0);
-  const loadingCard = await cardOf('main app-loading-state .loading');
-  expect(loadingCard.boxShadow).not.toBe('none');
-  // As wide as the card it stands for, up to the page's gutters.
-  const main = await page.locator('main').boundingBox();
-  const loading = await page.locator('main app-loading-state').boundingBox();
-  expect(loading!.width).toBeGreaterThan(Math.min(main!.width, 650) - 50);
+  // The spinner alone, straight on the drawing.
+  const loading = await cardOf('main app-loading-state .loading');
+  expect([loading.boxShadow, loading.backgroundImage]).toEqual(['none', 'none']);
   expect(await sidewaysOverflow(page)).toBe(0);
   await expectAccessible(page);
 
@@ -175,8 +172,12 @@ test('while it loads, and when it could not, the page shows the same card, never
   answer();
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   await expect(page.locator('main .card')).toHaveCount(0);
-  // What it could not load is said in a card, the one "Cargando…" had: no words on the waves.
-  expect(await cardOf('main app-error-state .error')).toEqual(loadingCard);
+  // What it could not load is said in a card: no words on the waves. As wide as the card it
+  // stands for, up to the page's gutters.
+  const failed = await cardOf('main app-error-state .error');
+  expect(failed.boxShadow).not.toBe('none');
+  const main = await page.locator('main').boundingBox();
+  expect(failed.width).toBeGreaterThan(Math.min(main!.width, 650) - 50);
   expect(await sidewaysOverflow(page)).toBe(0);
   await expectAccessible(page);
 });

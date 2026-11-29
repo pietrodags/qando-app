@@ -1,12 +1,12 @@
 import { Directive, ElementRef, inject, signal } from '@angular/core';
 
 /**
- * On a page's card, whose stylesheet makes it arrive (`arrival.card`, or `arrival.waiting` for
- * "Cargando…"): the card has the class `arriving` from its first frame on the page, so that it
+ * On a page's card, whose stylesheet makes it arrive (`arrival.card`, or `arrival.waiting` for a
+ * page loading): the card has the class `arriving` from its first frame on the page, so that it
  * is never drawn whole before it fades in, and loses it once its own animations have all ended
  * (the last one keeps it until its last piece has come): what changes in it afterwards does not
  * arrive again. Put on the page again, it arrives again. With reduced motion its animations last
- * nothing and it has arrived at once.
+ * nothing and it has arrived at once (a page loading, once its wait has passed).
  */
 @Directive({
   selector: '[appArrival]',

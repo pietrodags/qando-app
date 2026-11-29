@@ -170,6 +170,12 @@
   --q-ended-cancelled-bg: linear-gradient(180deg, #f9d3c2, #fdf0e8);
   --q-success-check: var(--q-white);
   --q-spinner-arc: var(--q-green-accent);
+  // A page loading: the spinner alone, straight on the drawing (owner, 2026-11-29). Its arc in the
+  // strongest text grey, 3:1 on every colour of the drawing (3.9:1 on the waves' deepest green,
+  // behind it on a phone on its side; the text's own grey 1.9:1); its ring a shade of whatever
+  // lies behind it.
+  --q-loading-arc: var(--q-text-strong);
+  --q-loading-track: rgba(0, 0, 0, 0.12);
   --q-share-icon: rgba(0, 0, 0, 0.6);
   --q-drag-arrow: rgba(0, 0, 0, 0.4);
   --q-danger: var(--q-red-alert);
@@ -469,6 +475,9 @@
   --q-duration-sink: 350ms;
   --q-duration-celebrate: 700ms;
   --q-duration-spin: 1s;
+  // With reduced motion the loading spinner does not turn: its arc fades into its ring and back
+  // in this time (owner, 2026-11-29). Not cut for reduced motion: it is what plays then.
+  --q-loading-pulse-duration: 2s;
 
   --q-ease: ease;
   --q-ease-in-out: ease-in-out;
@@ -489,14 +498,17 @@
   --q-step-tab-scale: 0.05;
 
   // A page's card as it arrives (`arrival`): it fades in rising a little and its pieces come in
-  // one after another; "Cargando…" waits before it shows. The motion's smooth curve, GSAP's
-  // `power2.out` written for CSS: a page's card shows before the motion's engine has loaded.
+  // one after another; a page loading waits before its spinner shows, a second: the app's server
+  // answers in 0.4 to 0.75 s, and a shorter wait made it flash between pages (owner, 2026-11-29).
+  // The same with reduced motion: a wait is not motion.
+  // The motion's smooth curve, GSAP's `power2.out` written for CSS: a page's card shows before
+  // the motion's engine has loaded.
   --q-arrive-duration: 400ms;
   --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;
   --q-arrive-stagger-duration: 60ms;
-  --q-loading-delay-duration: 300ms;
+  --q-loading-delay-duration: 1000ms;
 
   // The microphone's bars: one swing while it listens and while words come, and the beat their
   // swings are apart by.
@@ -526,6 +538,5 @@
     --q-arrive-duration: 0ms;
     --q-arrive-piece-duration: 0ms;
     --q-arrive-stagger-duration: 0ms;
-    --q-loading-delay-duration: 0ms;
   }
 }

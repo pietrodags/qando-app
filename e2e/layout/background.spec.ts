@@ -62,8 +62,8 @@ async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise
   }
 }
 
-// Upright, on their side and wide: where the drawing's waves fall behind the words changes with
-// the screen's shape.
+// Upright, on their side and wide: where the drawing's waves fall behind the words and the spinner
+// changes with the screen's shape.
 const textScreens = [
   { width: 375, height: 740 },
   { width: 844, height: 390 },
@@ -77,14 +77,12 @@ for (const screen of textScreens) {
   test.describe(`at ${screen.width}×${screen.height}`, () => {
     test.use({ viewport: screen });
 
-    test(`At ${screen.width}×${screen.height}, the words of a page being built and of a page loading read at 4.5:1 on every colour behind them`, async ({
+    test(`At ${screen.width}×${screen.height}, the words of a page being built read at 4.5:1 on every colour behind them`, async ({
       page,
     }) => {
       await page.route('**/api/auth/session', (route) =>
         route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
       );
-      // The voting page's event never arrives, so it stays on "loading".
-      await page.route('**/api/public/events/**', () => undefined);
       // "Perfil" is still a page being built.
       await page.goto('/profile');
       await drawn(page);
@@ -92,13 +90,79 @@ for (const screen of textScreens) {
         page.getByRole('heading', { name: 'Perfil' }),
         page.getByText('Esta página está en construcción.'),
       ]);
+    });
+
+    test(`At ${screen.width}×${screen.height}, a page loading shows its spinner alone on the drawing, its arc at 3:1 on every colour behind it`, async ({
+      page,
+    }) => {
+      // The voting page's event never arrives, so it stays on "loading".
+      await page.route('**/api/public/events/**', () => undefined);
       await page.goto(`/vote/${'k'.repeat(22)}`);
-      await expectReadableOnTheDrawing(page, [
-        page.getByRole('status').filter({ hasText: 'Cargando…' }),
-      ]);
+      await drawn(page);
+      const loading = page.locator('app-loading-state');
+      const spinner = loading.locator('.spinner');
+      await expect(spinner).toBeVisible();
+      // Once it has faded in: meanwhile the drawing shows through it.
+      await expect(page.locator('.arriving')).toHaveCount(0);
+      // Its words are heard, not seen.
+      await expect(loading.getByRole('status')).toHaveText('Cargando…');
+
+      // Nothing but the spinner is drawn: with it hidden, the screen is the same as with the
+      // whole loading state hidden (no card, no words).
+      const hidden = async (element: Locator): Promise<Buffer> => {
+        await element.evaluate((node: HTMLElement) => {
+          node.style.visibility = 'hidden';
+        });
+        const shot = await page.screenshot();
+        await element.evaluate((node: HTMLElement) => {
+          node.style.visibility = '';
+        });
+        return shot;
+      };
+      expect((await hidden(spinner)).equals(await hidden(loading))).toBe(true);
+
+      // Its ring a shade of whatever lies behind it.
+      expect(await spinner.evaluate((element) => getComputedStyle(element).borderRightColor)).toBe(
+        'rgba(0, 0, 0, 0.12)',
+      );
+      const arc = await spinner.evaluate((element) => getComputedStyle(element).borderTopColor);
+      const box = await spinner.boundingBox();
+      if (!box) throw new Error('No spinner drawn');
+      await spinner.evaluate((node: HTMLElement) => {
+        node.style.visibility = 'hidden';
+      });
+      for (const behind of await coloursIn(page, box)) {
+        expect(contrast(arc, behind), `${arc} on ${behind}`).toBeGreaterThanOrEqual(3);
+      }
     });
   });
 }
+
+test.describe('with reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('A page loading shows its spinner still, its arc fading into its ring and back, so that it is seen to be working', async ({
+    page,
+  }) => {
+    await page.route('**/api/public/events/**', () => undefined);
+    await page.goto(`/vote/${'k'.repeat(22)}`);
+    const spinner = page.locator('app-loading-state .spinner');
+    await expect(spinner).toBeVisible();
+    /** How much of the arc is drawn: its colour's opacity, 1 when written `rgb(…)`. */
+    const arc = () =>
+      spinner.evaluate((element) => {
+        const [, , , alpha = '1'] = getComputedStyle(element).borderTopColor.match(/[\d.]+/g) ?? [];
+        return Number(alpha);
+      });
+    const turned = () => spinner.evaluate((element) => getComputedStyle(element).transform);
+    // Looked at often: it is strongest and faintest only for a moment of each cycle.
+    const often = { intervals: [50] };
+    await expect.poll(arc, often).toBeLessThan(0.5);
+    expect(await turned()).toBe('none');
+    await expect.poll(arc, often).toBeGreaterThan(0.9);
+    expect(await turned()).toBe('none');
+  });
+});
 
 test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
