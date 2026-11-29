@@ -12,19 +12,27 @@ const WIDE_QUERY = '(min-width: 650px)';
  */
 const NARROWEST_QUERY = '(max-width: 319.98px)';
 
+/**
+ * A mouse on a screen too narrow for three columns and the chevrons beside them (`ColumnArrow`),
+ * which take room only for a mouse: three would leave a column too narrow for what it holds (the
+ * question of its trash).
+ */
+const NARROW_MOUSE_QUERY = '(max-width: 419.98px) and (hover: hover) and (pointer: fine)';
+
 /** A finger has passed a column once it has gone more than this part of the way to it. */
 const PASSED = 0.25;
 
 /**
  * How many columns a step of the wizard puts on screen at a time: four from 650 px, three
- * below, and two under 320 px. Called where a component is built.
+ * below, and two under 320 px, or under 420 px with a mouse. Called where a component is built.
  */
 export function columnsOnScreen(): Signal<number> {
   const wide = screenMatches(WIDE_QUERY);
   const narrowest = screenMatches(NARROWEST_QUERY);
+  const narrowMouse = screenMatches(NARROW_MOUSE_QUERY);
   return computed<number>(() => {
     if (wide()) return 4;
-    return narrowest() ? 2 : 3;
+    return narrowest() || narrowMouse() ? 2 : 3;
   });
 }
 

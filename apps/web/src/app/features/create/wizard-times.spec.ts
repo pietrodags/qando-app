@@ -15,6 +15,8 @@ import timesStyles from './wizard-times.scss' with { loader: 'text' };
 const WIDE = '(min-width: 650px)';
 const NO_MOUSE = '(hover: none), (pointer: coarse)';
 const NARROWEST = '(max-width: 319.98px)';
+/** A mouse on a screen too narrow for three columns and their chevrons beside them. */
+const NARROW_MOUSE = '(max-width: 419.98px) and (hover: hover) and (pointer: fine)';
 
 // As the column's stylesheet lays them out: rows of 35 px, 6 px apart.
 const ROW = 35;
@@ -432,6 +434,15 @@ describe('WizardTimes', () => {
 
       expect(names()).toEqual([SATURDAY, SUNDAY, MONDAY]);
       expect(place()).toBe('1 / 4');
+    });
+
+    it('are two with a mouse under 420 px, leaving room for the chevrons', async () => {
+      screen.set(WIDE, false);
+      screen.set(NARROW_MOUSE, true);
+      await render(sixDays);
+
+      expect(names()).toEqual([SATURDAY, SUNDAY]);
+      expect(place()).toBe('1 / 5');
     });
 
     it('are two on a screen narrower than 320 px', async () => {
