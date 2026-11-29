@@ -80,15 +80,18 @@ async function recordFrames(page: Page, selectors: Record<string, string>): Prom
 }
 
 /**
- * When a selector first finds an element in the page, on the frames' clock. A frame comes some
- * time after the element enters, longer on a busy computer, so a wait that starts as it enters is
- * counted from here.
+ * When a selector first finds an element in the page, on the clock of the page's animations and
+ * frames. The first frame that records it may come long after, on a busy computer, so a wait that
+ * starts as it enters is counted from here. The animations' clock, not `performance.now()`: an
+ * animation starts at its frame's time, which `performance.now()` has passed by the time the page
+ * has put the element in; the animations' clock never runs ahead of that frame.
  */
 async function recordEntry(page: Page, selector: string): Promise<void> {
   await page.addInitScript((selector) => {
     const observer = new MutationObserver(() => {
       if (document.querySelector(selector) === null) return;
-      window.enteredAt = performance.now();
+      const now = document.timeline.currentTime;
+      window.enteredAt = typeof now === 'number' ? now : Number.NaN;
       observer.disconnect();
     });
     observer.observe(document, { childList: true, subtree: true });
