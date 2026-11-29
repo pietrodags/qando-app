@@ -22,10 +22,23 @@
   border-top-color: var(--q-loading-arc);
   border-radius: var(--q-radius-circle);
   animation: spin var(--q-duration-spin) linear infinite;
+
+  // With reduced motion it does not turn, and with no words a still ring would look stopped: its
+  // arc fades into its ring and back, light and not motion (owner, 2026-11-29). The one animation
+  // kept then, over the rule that stops every other (`_base.scss`).
+  @media (prefers-reduced-motion: reduce) {
+    animation: pulse var(--q-loading-pulse-duration) ease-in-out infinite !important;
+  }
 }
 
 @keyframes spin {
   to {
     transform: rotate(1turn);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    border-top-color: var(--q-loading-track);
   }
 }

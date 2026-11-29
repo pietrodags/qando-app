@@ -189,14 +189,19 @@ describe('design tokens', () => {
     expect(token('--q-chatgpt-logo')).toBe(token('--q-text'));
   });
 
-  it('turns every duration off when the user prefers reduced motion', () => {
+  it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn", () => {
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(
       tokensSource,
     )?.[1];
-    const durations = [...tokens().keys()].filter((name) => name.includes('-duration'));
+    const pulse = '--q-loading-pulse-duration';
+    const durations = [...tokens().keys()].filter(
+      (name) => name.includes('-duration') && name !== pulse,
+    );
     expect(durations.length).toBeGreaterThan(0);
     for (const name of durations) {
       expect(reduced, name).toMatch(new RegExp(`${name}\\s*:\\s*0ms`));
     }
+    expect(reduced).not.toContain(pulse);
+    expect(token(pulse)).toBe('2s');
   });
 });

@@ -71,7 +71,7 @@ $in-turn: 6;
   }
 }
 
-/** "Cargando…": it fades in once the wait has lasted a moment, never for a quick answer. */
+/** A page loading (`LoadingState`'s spinner): it fades in once the wait has lasted a moment, never for a quick answer. */
 @mixin waiting {
   @at-root #{arriving(false)} {
     animation: arrive-late var(--q-arrive-duration) var(--q-arrive-easing)

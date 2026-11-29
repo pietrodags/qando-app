@@ -121,6 +121,10 @@ for (const screen of textScreens) {
       };
       expect((await hidden(spinner)).equals(await hidden(loading))).toBe(true);
 
+      // Its ring a shade of whatever lies behind it.
+      expect(await spinner.evaluate((element) => getComputedStyle(element).borderRightColor)).toBe(
+        'rgba(0, 0, 0, 0.12)',
+      );
       const arc = await spinner.evaluate((element) => getComputedStyle(element).borderTopColor);
       const box = await spinner.boundingBox();
       if (!box) throw new Error('No spinner drawn');
@@ -133,6 +137,32 @@ for (const screen of textScreens) {
     });
   });
 }
+
+test.describe('with reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('A page loading shows its spinner still, its arc fading into its ring and back, so that it is seen to be working', async ({
+    page,
+  }) => {
+    await page.route('**/api/public/events/**', () => undefined);
+    await page.goto(`/vote/${'k'.repeat(22)}`);
+    const spinner = page.locator('app-loading-state .spinner');
+    await expect(spinner).toBeVisible();
+    /** How much of the arc is drawn: its colour's opacity, 1 when written `rgb(…)`. */
+    const arc = () =>
+      spinner.evaluate((element) => {
+        const [, , , alpha = '1'] = getComputedStyle(element).borderTopColor.match(/[\d.]+/g) ?? [];
+        return Number(alpha);
+      });
+    const turned = () => spinner.evaluate((element) => getComputedStyle(element).transform);
+    // Looked at often: it is strongest and faintest only for a moment of each cycle.
+    const often = { intervals: [50] };
+    await expect.poll(arc, often).toBeLessThan(0.5);
+    expect(await turned()).toBe('none');
+    await expect.poll(arc, often).toBeGreaterThan(0.9);
+    expect(await turned()).toBe('none');
+  });
+});
 
 test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });

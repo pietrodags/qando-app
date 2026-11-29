@@ -475,6 +475,9 @@
   --q-duration-sink: 350ms;
   --q-duration-celebrate: 700ms;
   --q-duration-spin: 1s;
+  // With reduced motion the loading spinner does not turn: its arc fades into its ring and back
+  // in this time (owner, 2026-11-29). Not cut for reduced motion: it is what plays then.
+  --q-loading-pulse-duration: 2s;
 
   --q-ease: ease;
   --q-ease-in-out: ease-in-out;
