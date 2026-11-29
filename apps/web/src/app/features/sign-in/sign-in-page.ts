@@ -21,6 +21,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { returnTarget } from '../../core/auth/sign-in-return';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
+import { Arrival } from '../../shared/ui/arrival';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { connectionRequestOf } from '../../core/auth/connection-request';
@@ -41,7 +42,7 @@ interface SentCode {
  */
 @Component({
   selector: 'app-sign-in-page',
-  imports: [FailureNotice, FormField, FormRoot, PrivacyLink, SignInCode, TranslocoPipe],
+  imports: [Arrival, FailureNotice, FormField, FormRoot, PrivacyLink, SignInCode, TranslocoPipe],
   styleUrl: './sign-in-page.scss',
   templateUrl: './sign-in-page.html',
 })

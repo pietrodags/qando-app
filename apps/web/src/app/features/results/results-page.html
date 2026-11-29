@@ -9,7 +9,7 @@
     </app-vote-ended>
   } @else if (results.hasValue()) {
     @let shown = results.value();
-    <article class="card">
+    <article class="card" appArrival>
       <p class="corner">{{ 'results.cornerLabel' | transloco }}</p>
       <div class="heading" [class.with-back]="trail().back">
         @if (trail().back; as back) {

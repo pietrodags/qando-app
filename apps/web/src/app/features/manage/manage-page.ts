@@ -14,6 +14,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { ManagedEvent } from '@qando/contracts';
 import { requestFailure } from '../../core/api/request-failure';
 import { signInFrom } from '../../core/auth/sign-in-return';
+import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { LoadingState } from '../../shared/ui/loading-state';
@@ -47,6 +48,7 @@ import { FinalDate, type FinalDateNotice } from './final-date';
 @Component({
   selector: 'app-manage-page',
   imports: [
+    Arrival,
     BackLink,
     CancelEvent,
     ErrorState,

@@ -19,6 +19,7 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { signInAgainOnceEnded } from '../../core/auth/session-ended';
+import { Arrival } from '../../shared/ui/arrival';
 import { AskFirstButton } from '../../shared/ui/ask-first-button';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
@@ -50,6 +51,7 @@ interface Row {
 @Component({
   selector: 'app-connected-apps-page',
   imports: [
+    Arrival,
     AskFirstButton,
     AssistantName,
     ConnectorAddress,

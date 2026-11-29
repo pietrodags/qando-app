@@ -1,0 +1,84 @@
+// How a page's card arrives, the same on every page (owner, 2026-11-29): it fades in rising a
+// little, and its pieces come in one after another, at most six in turn and the rest with the
+// sixth. It plays while the card has the class `arriving`, which the directive `appArrival` on the
+// card gives it as it is made and takes away once the card's own animations have ended: what
+// changes in the card afterwards does not arrive again. Only where they start from is
+// written, and only while they play (`backwards`): before and after, the card and its pieces are
+// as their own styles draw them. With reduced motion the tokens are zero: everything is there at
+// once.
+
+@use 'sass:selector';
+
+/** How many pieces come in turn; those after them come with the last. */
+$in-turn: 6;
+
+/** The card while it arrives: the rule it is included in, or the component's host (`$host`). */
+@function arriving($host) {
+  @return if($host, ':host(.arriving)', selector.append(&, '.arriving'));
+}
+
+/**
+ * The card arrives; `$pieces`, selectors inside it, are what comes in turn: its children unless
+ * given (a list's rows, for a card that lists things). `$host`: the card is the component itself,
+ * included in its `:host`.
+ */
+@mixin card($pieces: ('> *'), $host: false) {
+  $arriving: arriving($host);
+
+  @at-root #{$arriving} {
+    animation:
+      arrive var(--q-arrive-duration) var(--q-arrive-easing) backwards,
+      arrive-hold
+        calc(var(--q-arrive-piece-duration) + var(--q-arrive-stagger-duration) * #{$in-turn - 1})
+        linear;
+  }
+
+  @each $piece in $pieces {
+    @at-root #{$arriving} #{$piece} {
+      animation: arrive-piece var(--q-arrive-piece-duration) var(--q-arrive-easing)
+        calc(var(--q-arrive-stagger-duration) * #{$in-turn - 1}) backwards;
+
+      @for $n from 1 to $in-turn {
+        &:nth-child(#{$n}) {
+          animation-delay: calc(var(--q-arrive-stagger-duration) * #{$n - 1});
+        }
+      }
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 var(--q-arrive-rise);
+    }
+  }
+
+  @keyframes arrive-piece {
+    from {
+      opacity: 0;
+      translate: 0 calc(var(--q-arrive-rise) / 2);
+    }
+  }
+
+  // Draws nothing (the card is seen all along): it keeps the class on the card until its last
+  // piece has come, as Angular takes it away once the card's own longest animation has ended.
+  @keyframes arrive-hold {
+    from {
+      visibility: visible;
+    }
+  }
+}
+
+/** "Cargando…": it fades in once the wait has lasted a moment, never for a quick answer. */
+@mixin waiting {
+  @at-root #{arriving(false)} {
+    animation: arrive-late var(--q-arrive-duration) var(--q-arrive-easing)
+      var(--q-loading-delay-duration) backwards;
+  }
+
+  @keyframes arrive-late {
+    from {
+      opacity: 0;
+    }
+  }
+}

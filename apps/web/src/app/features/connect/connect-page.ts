@@ -17,6 +17,7 @@ import { requestFailure, waiting } from '../../core/api/request-failure';
 import { connectionRequestOf } from '../../core/auth/connection-request';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
+import { Arrival } from '../../shared/ui/arrival';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
 import { FailureNotice } from '../../shared/ui/failure-notice';
@@ -73,6 +74,7 @@ type Shown =
 @Component({
   selector: 'app-connect-page',
   imports: [
+    Arrival,
     AssistantName,
     ErrorState,
     FailureNotice,

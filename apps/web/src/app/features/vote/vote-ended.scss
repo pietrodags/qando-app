@@ -1,3 +1,4 @@
+@use 'arrival';
 @use 'breakpoints' as bp;
 @use 'room-for-back' as back;
 
@@ -19,6 +20,8 @@
   color: var(--q-text);
   font-family: var(--q-font-brand);
   text-align: center;
+
+  @include arrival.card($host: true);
 
   @include bp.from-tablet {
     padding: var(--q-space-12) var(--q-space-10) var(--q-space-11);

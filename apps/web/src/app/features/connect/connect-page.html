@@ -8,7 +8,7 @@
       <app-error-state [error]="state.error" (retry)="load()" />
     }
     @case ('expired') {
-      <section class="card">
+      <section class="card" appArrival>
         <h1 #heading class="title" tabindex="-1">{{ 'connect.expired.title' | transloco }}</h1>
         <p class="lead">{{ 'connect.expired.message' | transloco }}</p>
         <div class="answers">
@@ -18,7 +18,7 @@
     }
     @case ('handed') {
       @let app = state.application.name;
-      <section class="card">
+      <section class="card" appArrival>
         <h1 #heading class="title" tabindex="-1">
           <app-assistant-name [application]="state.application" key="connect.handed.title" />
         </h1>
@@ -32,7 +32,7 @@
     }
     @case ('consent') {
       @let app = state.application.name;
-      <section class="card">
+      <section class="card" appArrival>
         <h1 #heading class="title" tabindex="-1">
           <app-assistant-name [application]="state.application" key="connect.title" />
         </h1>

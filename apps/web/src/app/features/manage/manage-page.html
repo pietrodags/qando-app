@@ -3,7 +3,7 @@
     @let shown = view.value();
     @switch (shown.kind) {
       @case ('managed') {
-        <article class="card">
+        <article class="card" appArrival>
           <p class="corner">{{ 'manage.cornerLabel' | transloco }}</p>
           <div class="heading" [class.with-back]="trail().back">
             @if (trail().back; as back) {
@@ -96,7 +96,7 @@
         </article>
       }
       @case ('refused') {
-        <article class="card refused">
+        <article class="card refused" appArrival>
           <span class="icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <!-- Heroicons outline: lock-closed -->
