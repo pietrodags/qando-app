@@ -6,6 +6,8 @@ import { appRoutes } from './app.routes';
 import { provideI18n } from './core/i18n/provide-i18n';
 import { provideKeyboardFocusRing } from './core/layout/keyboard-focus';
 import { provideScrollbarRoom } from './core/layout/scrollbar-room';
+import { provideDevTools } from './dev/dev-tools';
+import { provideMotion } from './shared/ui/motion';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -15,5 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideKeyboardFocusRing(),
     provideScrollbarRoom(),
+    provideMotion(),
+    provideDevTools(),
   ],
 };

@@ -509,12 +509,21 @@ When('I move the mouse over the day {string}', async ({ page }, date: string) =>
   await day(page, date).hover();
 });
 
-/** The "+" that saves a range: there only while the mouse or the keyboard is on its range. */
+/**
+ * The "+" that saves a range: seen only while the mouse or the keyboard is on its range; the one
+ * the keyboard goes to next is there unseen too, in the Tab order.
+ */
 const savePlus = (page: Page): Locator =>
   calendar(page).getByRole('button', { name: /^Guardar el rango del / });
 
 Then('no "+" is shown on the calendar', async ({ page }) => {
-  await expect(savePlus(page)).toHaveCount(0);
+  await expect
+    .poll(() =>
+      savePlus(page).evaluateAll(
+        (pluses) => pluses.filter((plus) => getComputedStyle(plus).opacity !== '0').length,
+      ),
+    )
+    .toBe(0);
 });
 
 When('I save the range with its "+"', async ({ page }) => savePlus(page).click());

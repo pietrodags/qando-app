@@ -10,6 +10,8 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
 import { keepDraft, newDraft, openingDraft } from './wizard-draft';
@@ -373,6 +375,55 @@ describe('CreatePage', () => {
       await press(fixture, /^Volver a los horarios$/);
 
       expect(document.activeElement).toBe(card(fixture));
+    });
+
+    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows carried with the card and their questions changed by cut', async () => {
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+      // The steps' own leave animations, CSS ones, which jsdom does not play.
+      Element.prototype.getAnimations = (): Animation[] => [];
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      const fixture = await askForTimes();
+      await press(fixture, /^Siguiente$/);
+
+      await press(fixture, /^Siguiente$/);
+      const times = card(fixture)?.querySelector<HTMLElement>('app-wizard-times');
+      expect(card(fixture)?.querySelector('app-wizard-summary')).not.toBeNull();
+      expect([times?.inert, times?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      // jsdom lays nothing out: every part as tall as the card, its arrows where they are.
+      const arrows = (part: string): string | undefined =>
+        card(fixture)?.querySelector<HTMLElement>(`${part} app-step-pager`)?.style.translate;
+      expect([arrows('app-wizard-times'), arrows('app-wizard-summary')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
+      const question = (part: string): HTMLElement | null | undefined =>
+        card(fixture)?.querySelector<HTMLElement>(`${part} .question`);
+      expect(question('app-wizard-times')?.style.visibility).toBe('hidden');
+      expect(question('app-wizard-summary')?.getAttribute('style')).toBeNull();
+      // Angular takes it off the page a task after it has faded.
+      clock.advance(400);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-times')).toBeNull();
+      });
+
+      await press(fixture, /^Volver a los horarios$/);
+      const summary = card(fixture)?.querySelector<HTMLElement>('app-wizard-summary');
+      expect([summary?.inert, summary?.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+      expect([arrows('app-wizard-summary'), arrows('app-wizard-times')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
+      expect(question('app-wizard-summary')?.style.visibility).toBe('hidden');
+      expect(question('app-wizard-times')?.getAttribute('style')).toBeNull();
+      clock.advance(400);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-summary')).toBeNull();
+      });
     });
 
     it("keeps the page as tall as was seen of it as the times and their summary take each other's place, and lets it go on another step", async () => {

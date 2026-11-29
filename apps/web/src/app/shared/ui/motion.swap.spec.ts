@@ -1,0 +1,361 @@
+import { Component, input, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { Motion, Swap, SwapCut, SwapFoot } from './motion';
+
+const REDUCED = '(prefers-reduced-motion: reduce)';
+
+/**
+ * A part that takes another's place, as the times and their summary do: its question changes by
+ * cut, and its foot ends it.
+ */
+@Component({
+  selector: 'app-part',
+  imports: [SwapCut, SwapFoot],
+  hostDirectives: [Swap],
+  host: { '[attr.data-height]': 'height()' },
+  template: `<p class="question" appSwapCut></p>
+    <p class="text"><ng-content /></p>
+    <div class="foot" appSwapFoot></div>
+    <div class="after-foot"></div>`,
+})
+class Part {
+  readonly height = input.required<number>();
+}
+
+@Component({
+  imports: [Part],
+  template: `@if (shown()) {
+    <div class="card">
+      <div class="box">
+        @if (second()) {
+          <app-part class="second" [height]="secondHeight()">Segunda</app-part>
+        } @else {
+          <app-part class="first" [height]="300">Primera</app-part>
+        }
+      </div>
+    </div>
+  }`,
+})
+class Host {
+  readonly shown = signal(true);
+  readonly second = signal(false);
+  readonly secondHeight = signal(200);
+}
+
+describe('Swap', () => {
+  let clock: MotionClock;
+
+  beforeEach(() => {
+    // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+    TestBed.configureTestingModule({ animationsEnabled: true });
+    installTestScreen();
+    clock = installMotionClock();
+    // jsdom lays nothing out: an element is as tall as written on it, or as its part says, to the
+    // fraction of a pixel.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const height =
+        this.style.height === ''
+          ? Number(this.dataset['height'] ?? 0)
+          : parseFloat(this.style.height);
+      return { height } as DOMRect;
+    });
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+    vi.restoreAllMocks();
+  });
+
+  async function render({ loaded = true }: { loaded?: boolean } = {}): Promise<
+    ComponentFixture<Host>
+  > {
+    if (loaded) await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  async function swap(fixture: ComponentFixture<Host>, second = true): Promise<void> {
+    fixture.componentInstance.second.set(second);
+    await fixture.whenStable();
+  }
+
+  function find(fixture: ComponentFixture<Host>, selector: string): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(selector);
+  }
+
+  function get(fixture: ComponentFixture<Host>, selector: string): HTMLElement {
+    const found = find(fixture, selector);
+    if (found === null) throw new Error(`No ${selector} on the page`);
+    return found;
+  }
+
+  /** The parts in the box, in no order: the one that goes stays out of the flow. */
+  function parts(fixture: ComponentFixture<Host>): string[] {
+    return Array.from(get(fixture, '.box').children, (part) => part.textContent.trim()).sort();
+  }
+
+  /** How seen `element` is: from 0, unseen, to 1, whole. */
+  function seen(element: HTMLElement): number {
+    return element.style.opacity === '' ? 1 : Number(element.style.opacity);
+  }
+
+  /** How far `element` is carried down from its place (up when negative), in px; null when it is not. */
+  function carried(element: HTMLElement): number | null {
+    const translate = element.style.translate;
+    return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
+  }
+
+  /** Moves the motion on, and lets the page take away what has left. */
+  async function advance(fixture: ComponentFixture<Host>, ms: number): Promise<void> {
+    clock.advance(ms);
+    await fixture.whenStable();
+  }
+
+  it('shows the part the page first draws, with nothing written on it or on its box', async () => {
+    const fixture = await render();
+
+    expect(parts(fixture)).toEqual(['Primera']);
+    expect(get(fixture, '.first').getAttribute('style')).toBeNull();
+    expect(get(fixture, '.box').getAttribute('style')).toBeNull();
+  });
+
+  it('keeps the part that goes where it was, under the one that comes, out of reach', async () => {
+    const fixture = await render();
+
+    await swap(fixture);
+
+    expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
+    const going = get(fixture, '.first');
+    expect(going.style.position).toBe('absolute');
+    expect([going.style.top, going.style.left, going.style.right]).toEqual(['0px', '0px', '0px']);
+    // Under the part that comes: the box stacks what it holds on its own.
+    expect(going.style.zIndex).toBe('-1');
+    expect(get(fixture, '.box').style.isolation).toBe('isolate');
+    expect(going.inert).toBe(true);
+    expect(going.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('fades the part that comes in over the one that goes in 0.2 s, then the one that goes out under it in 0.2 s, and it leaves', async () => {
+    const fixture = await render();
+    await swap(fixture);
+    const going = get(fixture, '.first .text');
+    const coming = get(fixture, '.second .text');
+
+    clock.advance(100);
+    expect(seen(coming)).toBeCloseTo(0.5, 2);
+    expect(seen(get(fixture, '.second .foot'))).toBeCloseTo(0.5, 2);
+    expect(seen(going)).toBe(1);
+
+    clock.advance(100);
+    expect(coming.style.opacity).toBe('');
+    expect(seen(going)).toBe(1);
+
+    clock.advance(100);
+    expect(seen(going)).toBeCloseTo(0.5, 2);
+    expect(seen(get(fixture, '.first .foot'))).toBeCloseTo(0.5, 2);
+
+    await advance(fixture, 100);
+    expect(parts(fixture)).toEqual(['Segunda']);
+  });
+
+  it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {
+    const fixture = await render();
+
+    // Before any frame of the motion: the page is never drawn with the part seen.
+    fixture.componentInstance.second.set(true);
+    fixture.detectChanges();
+
+    expect(get(fixture, '.second .text').style.opacity).toBe('0');
+    expect(get(fixture, '.second .foot').style.opacity).toBe('0');
+  });
+
+  it('changes what the parts mark to change by cut at once: whole in the part that comes, gone from the one that goes', async () => {
+    const fixture = await render();
+
+    await swap(fixture);
+
+    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    expect(get(fixture, '.first .question').style.visibility).toBe('hidden');
+    // What holds them is not faded: the question is whole from the start.
+    expect(get(fixture, '.second').style.opacity).toBe('');
+    clock.advance(100);
+    expect(get(fixture, '.second .question').getAttribute('style')).toBeNull();
+    expect(get(fixture, '.first').style.opacity).toBe('');
+  });
+
+  it('glides the box from the height of the part that went to that of the part that came', async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+
+    await swap(fixture);
+    const box = get(fixture, '.box');
+    expect(box.style.height).toBe('300px');
+    expect(box.style.position).toBe('relative');
+
+    clock.advance(200);
+    expect(parseFloat(box.style.height)).toBeCloseTo(212.5, 1);
+
+    clock.advance(200);
+    expect(box.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('clips what the box holds only below its bottom edge and the room its card leaves under it', async () => {
+    const fixture = await render();
+
+    await swap(fixture);
+
+    expect(get(fixture, '.box').style.clipPath).toBe(
+      'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)',
+    );
+  });
+
+  it("carries each part's foot, and what follows it, with the box's bottom edge while it glides", async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+
+    await swap(fixture);
+    // From the change that brings the part, before any frame.
+    expect(carried(get(fixture, '.second .foot'))).toBe(100);
+    expect(carried(get(fixture, '.second .after-foot'))).toBe(100);
+    expect(carried(get(fixture, '.first .foot'))).toBe(0);
+
+    clock.advance(200);
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(12.5, 1);
+    expect(carried(get(fixture, '.second .after-foot'))).toBeCloseTo(12.5, 1);
+    expect(carried(get(fixture, '.first .foot'))).toBeCloseTo(-87.5, 1);
+
+    await advance(fixture, 200);
+    expect(carried(get(fixture, '.second .foot'))).toBeNull();
+    expect(carried(get(fixture, '.second .after-foot'))).toBeNull();
+  });
+
+  it('follows the part that came as it grows or shrinks while the box glides', async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+    await swap(fixture);
+    clock.advance(100);
+
+    fixture.componentInstance.secondHeight.set(100);
+    await fixture.whenStable();
+    clock.advance(100);
+
+    expect(parseFloat(get(fixture, '.box').style.height)).toBeCloseTo(125, 1);
+  });
+
+  it('glides with the curve chosen', async () => {
+    TestBed.inject(Motion).curve.set('bouncy');
+    const fixture = await render();
+    await swap(fixture);
+
+    clock.advance(200);
+
+    expect(parseFloat(get(fixture, '.box').style.height)).toBeCloseTo(195.125, 1);
+    // The foot past its place too.
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(-4.875, 1);
+  });
+
+  it('glides from where the box is when the parts change again, the part that went leaving at once', async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+    await swap(fixture);
+    clock.advance(200);
+
+    await swap(fixture, false);
+
+    expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
+    const box = get(fixture, '.box');
+    expect(parseFloat(box.style.height)).toBeCloseTo(212.5, 1);
+    expect(get(fixture, '.second').style.position).toBe('absolute');
+
+    await advance(fixture, 200);
+    expect(parseFloat(box.style.height)).toBeCloseTo(212.5 + (300 - 212.5) * 0.875, 1);
+    expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(212.5 + 87.5 * 0.875 - 200, 1);
+
+    await advance(fixture, 200);
+    expect(parts(fixture)).toEqual(['Primera']);
+  });
+
+  it('fades out the part that goes from where its fading in had got to', async () => {
+    const fixture = await render();
+    await swap(fixture);
+    clock.advance(100);
+
+    await swap(fixture, false);
+    // The first part, still under the second, leaves at once.
+    expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
+    // As far as it had faded in while the first fades in over it.
+    clock.advance(200);
+    expect(seen(get(fixture, '.second .text'))).toBeCloseTo(0.5, 2);
+    clock.advance(50);
+
+    // At the same pace as a whole fade: halfway faded in, it is gone in 0.1 s.
+    expect(seen(get(fixture, '.second .text'))).toBeCloseTo(0.25, 2);
+    await advance(fixture, 50);
+    expect(parts(fixture)).toEqual(['Primera']);
+  });
+
+  it('takes a part away at once when none comes in its place', async () => {
+    const fixture = await render();
+
+    fixture.componentInstance.shown.set(false);
+    await fixture.whenStable();
+
+    expect(find(fixture, 'app-part')).toBeNull();
+  });
+
+  describe('how much taller a card will be once still (growth)', () => {
+    it('is what the box has left to glide, for the card the box is in', async () => {
+      TestBed.inject(Motion).curve.set('smooth');
+      const fixture = await render();
+      await swap(fixture);
+      clock.advance(200);
+
+      const motion = TestBed.inject(Motion);
+      expect(motion.growth(get(fixture, '.card'))).toBeCloseTo(-12.5, 1);
+      expect(motion.growth(get(fixture, '.box'))).toBeCloseTo(-12.5, 1);
+    });
+
+    it('is nothing for what the box is not in, and once the box is still', async () => {
+      const fixture = await render();
+      await swap(fixture);
+      const motion = TestBed.inject(Motion);
+
+      expect(motion.growth(get(fixture, '.second'))).toBe(0);
+
+      clock.advance(400);
+      expect(motion.growth(get(fixture, '.card'))).toBe(0);
+    });
+  });
+
+  describe('with reduced motion', () => {
+    beforeEach(() => {
+      installTestScreen({ [REDUCED]: true });
+    });
+
+    it('puts the part that comes in place of the other at once', async () => {
+      const fixture = await render();
+
+      await swap(fixture);
+
+      expect(parts(fixture)).toEqual(['Segunda']);
+      expect(get(fixture, '.box').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second .foot').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second .text').getAttribute('style')).toBeNull();
+    });
+  });
+
+  it('puts the part that comes in place of the other at once before the motion has loaded', async () => {
+    const fixture = await render({ loaded: false });
+
+    await swap(fixture);
+
+    expect(parts(fixture)).toEqual(['Segunda']);
+    expect(get(fixture, '.box').getAttribute('style')).toBeNull();
+  });
+});

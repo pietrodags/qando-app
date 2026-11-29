@@ -223,10 +223,18 @@ async function placed(page: Page) {
     if (!question) throw new Error('No question');
     const boxes: [string, Element][] = [
       ['the question', question],
-      ...[...card.querySelectorAll('.column:not([inert])')].map((column, at): [string, Element] => [
-        `column ${String(at + 1)}`,
-        column,
-      ]),
+      // Each column, and its box of hours or of times under the room of its ︿.
+      ...[...card.querySelectorAll('.column:not([inert])')].flatMap(
+        (column, at): [string, Element][] => {
+          const name = `column ${String(at + 1)}`;
+          const box = column.querySelector('.well, .no-times, .blocks');
+          if (!box) throw new Error(`No box in ${name}`);
+          return [
+            [name, column],
+            [`${name}'s box`, box],
+          ];
+        },
+      ),
     ];
     const { fontSize, textAlign } = getComputedStyle(question);
     return {
@@ -252,8 +260,8 @@ function expectInPlace(now: Awaited<ReturnType<typeof placed>>, before: typeof n
 
 // From the times to their summary and back the columns do not move: the summary asks its question
 // where the times asked theirs, as large and centred, and each column on screen keeps its place
-// and its width, also with the page scrolled down to the arrows; only how long the columns and
-// the card are changes.
+// and its width, its box starting at the same height, also with the page scrolled down to the
+// arrows; only how long the columns and the card are changes.
 for (const finger of [false, true]) {
   test.describe(finger ? 'with a finger' : 'with a mouse', () => {
     test.use({ hasTouch: finger });
@@ -309,6 +317,63 @@ for (const finger of [false, true]) {
     }
   });
 }
+
+// A step that folds into its tab clips what it holds only at its foot: its question, which comes
+// up a little over the step's content, stays whole as the summary's step folds on to the last.
+// Seen while it folds: once folded, the step no longer holds it.
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test("keeps the summary's question whole as its step folds into its tab", async ({ page }) => {
+    await toTimes(page, '2026-06-20', 3, false);
+    await toSummary(page);
+
+    await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+    const folded = page.locator('section.step', { has: page.locator('app-wizard-summary') });
+    await expect(folded).not.toHaveClass(/\bcard\b/);
+
+    // How far the question's top is under what clips it, from the question up to its step.
+    const cut = await folded.evaluate((step) => {
+      const question = step.querySelector('.question');
+      if (!question) throw new Error('No question');
+      const top = question.getBoundingClientRect().top;
+      let cut = 0;
+      for (let box = question.parentElement; box && box !== step; box = box.parentElement) {
+        const style = getComputedStyle(box);
+        const edge = box.getBoundingClientRect().top;
+        if (['clip', 'hidden', 'auto', 'scroll'].includes(style.overflowY)) {
+          cut = Math.max(cut, edge - top);
+        }
+        const inset = /^inset\((-?[\d.]+)px/.exec(style.clipPath);
+        if (inset) cut = Math.max(cut, edge + Number(inset[1]) - top);
+      }
+      return cut;
+    });
+
+    expect(cut).toBeLessThanOrEqual(0);
+  });
+});
+
+// A day without times is drawn at the size of a day with them, so that its box's edges are where
+// its summary's box has them: neither its outline nor its hours are scaled.
+test('draws the outline and the hours of a day without times unscaled', async ({ page }) => {
+  await toTimes(page, '2026-06-20', 3, false);
+
+  const days = await currentStep(page).evaluate((card) =>
+    [...card.querySelectorAll('.column:not([inert]) .well')].map((well) => ({
+      outline: getComputedStyle(well, '::after').transform,
+      hours: [
+        ...new Set(
+          [...well.querySelectorAll('.time')].map((time) => getComputedStyle(time).transform),
+        ),
+      ],
+    })),
+  );
+
+  // Two or three on screen, with the screen's width.
+  expect(days.length).toBeGreaterThan(1);
+  for (const day of days) expect(day).toEqual({ outline: 'none', hours: ['none'] });
+});
 
 for (const finger of [false, true]) {
   test.describe(finger ? 'with a finger' : 'with a mouse', () => {

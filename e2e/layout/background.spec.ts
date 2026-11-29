@@ -6,6 +6,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { coloursIn } from './screen-colours.js';
 
+// With motion: it watches the waves and their button, which reduced motion leaves out.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /** Waits until the drawing's waves are drawn. */
 async function drawn(page: Page): Promise<void> {
   await expect(page.locator('app-waves-background svg.scene g path').first()).toBeAttached();

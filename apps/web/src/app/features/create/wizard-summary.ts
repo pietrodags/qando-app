@@ -18,6 +18,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
+import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { type StepFinish, StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -95,7 +96,8 @@ type SummaryColumn = TimeColumn & {
  *
  * As the summary and the times take each other's place, the page is kept as tall as was seen of
  * it (`PartHandover`), so that its question and its columns are where the times'
- * were, also with the page scrolled down to the arrows; the card ends where its columns do.
+ * were, also with the page scrolled down to the arrows; the card ends where its columns do. The
+ * part that goes fades out where it was as the other fades in (`Swap`).
  *
  * A page that edits an event's options makes the summary the last step (`finish`): its arrow
  * forward is then a tick, with a spinner in its place while what it set going is under way. What
@@ -103,6 +105,7 @@ type SummaryColumn = TimeColumn & {
  */
 @Component({
   selector: 'app-wizard-summary',
+  hostDirectives: [Swap],
   imports: [
     ColumnArrow,
     ColumnHeader,
@@ -112,6 +115,8 @@ type SummaryColumn = TimeColumn & {
     SaveOffer,
     ScrollFold,
     StepPager,
+    SwapCut,
+    SwapFoot,
     TranslocoPipe,
   ],
   styleUrl: './wizard-summary.scss',

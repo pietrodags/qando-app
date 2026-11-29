@@ -89,13 +89,21 @@
 }
 
 // The note's question, which folds it, at the start of the row; anonymous voting at its end.
+// The room under it is the note's own (`.note-block`), and the name's when the note is folded.
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--q-space-4) var(--q-space-6);
-  margin: var(--q-space-9) 0 var(--q-space-4);
+  margin: var(--q-space-9) 0 0;
+}
+
+// The note and its count, with the room over them as their own: it unfolds with them from
+// nothing, so that what is under the note never jumps as it comes or goes. Room kept under the
+// row would stop meeting the name's as soon as the note is on the page, however short.
+.note-block {
+  margin-top: var(--q-space-4);
 }
 
 // A fold as the page's others (`controls.disclosure-toggle`), in the look of the step's labels.

@@ -12,6 +12,7 @@ import {
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
+import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -60,11 +61,13 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
  * without a mouse a button over the forward arrow shows the "+" of every marked time on screen,
  * in red, until one is pressed, the times change, a press lands anywhere else or Escape. As the
  * times and their summary take each other's place, the page is kept as tall as was seen of it
- * (`PartHandover`), so that their columns stay where they were. What the page puts
+ * (`PartHandover`), so that their columns stay where they were, and the part that goes fades
+ * out where it was as the other fades in (`Swap`). What the page puts
  * inside the step shows under the arrows.
  */
 @Component({
   selector: 'app-wizard-times',
+  hostDirectives: [Swap],
   imports: [
     ColumnArrow,
     ColumnHeader,
@@ -73,6 +76,8 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
     OptionCounter,
     SaveOffer,
     StepPager,
+    SwapCut,
+    SwapFoot,
     TranslocoPipe,
   ],
   styleUrl: './wizard-times.scss',

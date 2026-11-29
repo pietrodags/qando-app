@@ -54,6 +54,10 @@
                 {
                   "replace": "src/app/dev/dev-routes.ts",
                   "with": "src/app/dev/dev-routes.production.ts"
+                },
+                {
+                  "replace": "src/app/dev/dev-tools.ts",
+                  "with": "src/app/dev/dev-tools.production.ts"
                 }
               ],
               "conditions": ["@qando/source", "module", "production"]
@@ -63,6 +67,9 @@
               "extractLicenses": false,
               "sourceMap": true,
               "conditions": ["@qando/source", "module", "development"]
+            },
+            "test": {
+              "polyfills": ["src/test/web-animations.ts"]
             }
           },
           "defaultConfiguration": "production"
@@ -85,6 +92,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "buildTarget": "web:build:development,test",
             "runnerConfig": "vitest-base.config.mts"
           }
         }

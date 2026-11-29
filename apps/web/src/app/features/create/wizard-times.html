@@ -1,4 +1,4 @@
-<p class="question">{{ 'create.times.question' | transloco }}</p>
+<p class="question" appSwapCut>{{ 'create.times.question' | transloco }}</p>
 
 <!-- The columns behind their window, a chevron at each side that moves them; over them, in a line
      of their own, the years of the days on screen that are not all of this year. -->
@@ -72,6 +72,7 @@
 }
 
 <app-step-pager
+  appSwapFoot
   [page]="first()"
   [pages]="places()"
   [backLabel]="'create.times.back' | transloco"

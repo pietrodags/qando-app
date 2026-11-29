@@ -11,8 +11,10 @@
 // spans the page (the page gutter); from 650 px it gets the desktop padding.
 .step {
   position: relative;
+  // The room under what the step holds, down to the card's bottom edge.
+  --step-foot-room: var(--q-space-10);
   // The top leaves room under the step's label, which stands in it.
-  padding: calc(var(--q-space-11) + var(--q-space-7)) var(--q-space-8) var(--q-space-10);
+  padding: calc(var(--q-space-11) + var(--q-space-7)) var(--q-space-8) var(--step-foot-room);
   border: var(--q-border-edge);
   border-radius: var(--q-radius-card);
   background: var(--q-card-highlight), var(--q-card-bg);
@@ -28,7 +30,8 @@
     color var(--q-step-duration) var(--q-step-easing);
 
   @include bp.from-tablet {
-    padding: calc(var(--q-space-12) + var(--q-space-7)) var(--q-space-10) var(--q-space-11);
+    --step-foot-room: var(--q-space-11);
+    padding: calc(var(--q-space-12) + var(--q-space-7)) var(--q-space-10) var(--step-foot-room);
   }
 
   // The tab's background, faded in over the card's (a gradient cannot be transitioned).
@@ -78,14 +81,18 @@
 .content {
   min-width: 0;
   min-height: 0;
+  // While its parts take each other's place (`Swap`), what they hold shows down to the card's
+  // bottom edge, the step's arrows and their shadows whole.
+  --glide-overhang: var(--step-foot-room);
 }
 
 // Clipped only while it folds or grows, and only at its foot, which moves: a settled card lets its
-// popovers out, and what reaches into the card's margin at the sides (an upright year, the
-// calendar) stays whole meanwhile.
-.step:not(.card) .content,
-.returning .content {
-  overflow-y: clip;
+// popovers out, and what reaches over its top (a step's question) or into the card's margin at
+// the sides (an upright year, the calendar) stays whole meanwhile. On the body, not on the
+// content, which its parts may clip on their own as they take each other's place (`Swap`).
+.step:not(.card) .body,
+.returning .body {
+  clip-path: inset(-100vh -100vw 0 -100vw);
 }
 
 // An earlier step folded into its label: a strip of the tab height shows, the card below covers
