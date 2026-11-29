@@ -19,6 +19,7 @@ type Frames = Record<string, Seen[][]>;
 declare global {
   interface Window {
     arrivalFrames?: Frames;
+    enteredAt?: number;
   }
 }
 
@@ -76,6 +77,22 @@ async function recordFrames(page: Page, selectors: Record<string, string>): Prom
     };
     requestAnimationFrame(look);
   }, selectors);
+}
+
+/**
+ * When a selector first finds an element in the page, on the frames' clock. A frame comes some
+ * time after the element enters, longer on a busy computer, so a wait that starts as it enters is
+ * counted from here.
+ */
+async function recordEntry(page: Page, selector: string): Promise<void> {
+  await page.addInitScript((selector) => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector(selector) === null) return;
+      window.enteredAt = performance.now();
+      observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  }, selector);
 }
 
 /** The frames recorded until now, once what arrives has had time to settle. */
@@ -271,14 +288,15 @@ for (const { motion, title } of [
         await route.fulfill({ json: results() });
       });
       await recordFrames(page, { loading: '.loading' });
+      await recordEntry(page, '.loading');
       await page.goto(`/results/${'r'.repeat(22)}`);
       await expect(page.locator('.loading')).toBeVisible();
       await page.waitForTimeout(1600);
       const loading = one(await page.evaluate(() => window.arrivalFrames ?? {}), 'loading');
+      const entered = await page.evaluate(() => window.enteredAt ?? Number.NaN);
 
-      const [first] = loading;
       const shown = loading.find(({ opacity }) => opacity > 0.05);
-      expect((shown?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(980);
+      expect((shown?.at ?? 0) - entered).toBeGreaterThanOrEqual(980);
       expect(shown?.opacity === 1).toBe(motion === 'reduce');
       expect(loading.at(-1)?.opacity).toBe(1);
     });
