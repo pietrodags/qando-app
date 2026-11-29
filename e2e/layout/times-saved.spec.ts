@@ -3,7 +3,12 @@
 // well falls on its hours alone. The wizard sends nothing before its last step, so nothing is
 // stored.
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { currentStep } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
+
+/** The last column the window shows: with a mouse on a phone only two of the three are on screen. */
+const lastOnScreen = (page: Page): Locator =>
+  currentStep(page).locator('.column:not([inert])').last().getByRole('group');
 
 const pill = (column: Locator, time: string): Locator =>
   column.locator('app-saved-pills li.pill').filter({ hasText: time });
@@ -116,7 +121,7 @@ for (const finger of [false, true]) {
       page,
     }) => {
       await openTimes(page);
-      const last = columns(page).last();
+      const last = lastOnScreen(page);
       await save(page, last, 10);
 
       const remove = await showRemove(page, pill(last, '10:00'), finger);
@@ -129,7 +134,7 @@ for (const finger of [false, true]) {
       page,
     }) => {
       await openTimes(page);
-      const last = columns(page).last();
+      const last = lastOnScreen(page);
       for (const hour of [9, 10, 11, 12, 13]) await save(page, last, hour);
       await expect(last.locator('app-saved-pills button.fold')).toHaveCount(2);
 
