@@ -9,6 +9,7 @@ import {
   Service,
   TemplateRef,
   ViewContainerRef,
+  afterEveryRender,
   afterNextRender,
   effect,
   inject,
@@ -101,6 +102,8 @@ interface Glide {
   /** The parts whose foot (`SwapFoot`) the box's bottom edge carries. */
   readonly feet: readonly HTMLElement[];
   readonly glide: Tween;
+  /** Draws the box and its feet as the glide is now, from what fills the box as it is now. */
+  readonly follow: () => void;
 }
 
 /** A part fading in over the one whose place it takes, in the box they share. */
@@ -141,6 +144,18 @@ export class Motion {
           }
         })
       : null;
+
+  constructor() {
+    // A render while a box glides may change what fills it (the room on the screen, given at
+    // once): the box and its feet follow it before the page is shown, not on the engine's next
+    // frame. Last in the render, once the parts that left in it have given way: a box that a part
+    // of this render glides again glides on from where it was shown, not from where it follows.
+    afterEveryRender({
+      read: () => {
+        for (const { follow } of this.glides.values()) follow();
+      },
+    });
+  }
 
   /** Loads the engine that plays the motion; until then nothing moves. */
   async load(): Promise<void> {
@@ -368,7 +383,7 @@ export class Motion {
         this.glides.delete(box);
       },
     });
-    this.glides.set(box, { fills, feet: carried, glide });
+    this.glides.set(box, { fills, feet: carried, glide, follow });
   }
 
   /** The outermost part that holds `box`, if a part does: `box` itself when it is one. */

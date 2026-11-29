@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { installTestScreen } from '../../../test/media-queries';
@@ -282,6 +282,24 @@ describe('screenRoom', () => {
     fixture.componentInstance.active.set(false);
     await fixture.whenStable();
     expect(room(fixture)).toBeNull();
+  });
+
+  it('measures the page as the render that changed what it reads leaves it, once what moves parts in it has run', async () => {
+    const fixture = await render((host) => {
+      host.active.set(false);
+    });
+
+    // In the same render, a part that goes is taken out of the flow: the boxes start 50 px higher.
+    TestBed.runInInjectionContext(() => {
+      afterNextRender(() => {
+        boxesDown = 350;
+      });
+    });
+    fixture.componentInstance.active.set(true);
+    await fixture.whenStable();
+
+    // 600 − 10 − 350 − 100.
+    expect(room(fixture)).toBe(140);
   });
 
   it('gives no room while the boxes are not on the page', async () => {

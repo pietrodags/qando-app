@@ -2,7 +2,8 @@
 // the card glides as a whole from its height to the new one while the column's boxes and its hours
 // take each other's place, also when one column's edit gives way to another's (a column that
 // glided on its own would make the card dip and come back up). Clipped only below its bottom edge,
-// which the step's round arrows ride with their shadows. The wizard sends nothing before its last
+// which the step's round arrows ride with their shadows, as far above it in every frame as when
+// the card is still. The wizard sends nothing before its last
 // step, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -22,13 +23,19 @@ interface Frame {
   readonly shown: number;
   /** The lowest the step's round arrows reach, with their shadows. */
   readonly arrows: number;
+  /** How far above the box's bottom edge the step's round arrows end, without their shadows. */
+  readonly above: number;
 }
 
-/** What the recording ends with: every frame the box glided in, and its height once still. */
+/**
+ * What the recording ends with: every frame the box glided in, its height before and once still,
+ * and how far above its bottom edge the arrows end once still.
+ */
 interface Recording {
   readonly frames: Frame[];
   readonly before: number;
   readonly after: number;
+  readonly above: number;
 }
 
 /** The list of a day's boxes on the summary, which a press opens to correct it. */
@@ -51,6 +58,11 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
           return;
         }
         const before = box.getBoundingClientRect().height;
+        const arrows = (): Element[] => [...card.querySelectorAll('app-step-pager .arrow')];
+        /** How far above the box's bottom edge the arrows end, without their shadows. */
+        const above = (): number =>
+          box.getBoundingClientRect().bottom -
+          Math.max(...arrows().map((arrow) => arrow.getBoundingClientRect().bottom));
         /** How far below its box a shadow reaches: its offset, blur and spread, if it is outside. */
         const below = (shadow: string): number => {
           if (shadow.includes('inset')) return 0;
@@ -69,8 +81,9 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
             frames.push({
               height,
               shown: edge - (bottom ?? NaN),
+              above: above(),
               arrows: Math.max(
-                ...[...card.querySelectorAll('app-step-pager .arrow')].map(
+                ...arrows().map(
                   (arrow) =>
                     arrow.getBoundingClientRect().bottom +
                     Math.max(
@@ -84,7 +97,9 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
             });
           }
           if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve({ frames, before, after: box.getBoundingClientRect().height });
+          else {
+            resolve({ frames, before, after: box.getBoundingClientRect().height, above: above() });
+          }
         };
         requestAnimationFrame(frame);
       }),
@@ -108,14 +123,17 @@ async function still(page: Page): Promise<void> {
     .toBe('none');
 }
 
-/** The frames glide one way, from the height before to the one after, never past either. */
-function expectGlide({ frames, before, after }: Recording): void {
+/**
+ * The frames glide one way, from the height before to the one after, never past either, with the
+ * arrows as far above the bottom edge as once still.
+ */
+function expectGlide({ frames, before, after, above: still }: Recording): void {
   // Seen while it glides, over more than a few frames.
   expect(frames.length).toBeGreaterThan(5);
   const low = Math.min(before, after) - 0.5;
   const high = Math.max(before, after) + 0.5;
   let last = before;
-  for (const [place, { height, shown, arrows }] of frames.entries()) {
+  for (const [place, { height, shown, arrows, above }] of frames.entries()) {
     const at = `frame ${String(place)}`;
     expect(height, at).toBeGreaterThanOrEqual(low);
     expect(height, at).toBeLessThanOrEqual(high);
@@ -123,6 +141,8 @@ function expectGlide({ frames, before, after }: Recording): void {
     expect((height - last) * Math.sign(after - before), at).toBeGreaterThanOrEqual(-0.5);
     last = height;
     expect(shown, at).toBeGreaterThanOrEqual(arrows - 0.5);
+    // The arrows ride the bottom edge: never apart from it, not even for a frame.
+    expect(Math.abs(above - still), at).toBeLessThanOrEqual(0.5);
   }
 }
 

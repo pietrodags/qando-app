@@ -191,11 +191,14 @@ export class WizardSummary {
   private readonly wide = screenMatches(WIDE_QUERY);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /** Below 650 px, the most the open column's hours may measure for the card to end on screen. */
+  /**
+   * Below 650 px, the most the open column's hours may measure for the card to end on screen:
+   * measured as a column opens, so that it is drawn at once with the hours it keeps.
+   */
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD },
-    () => !this.wide(),
+    () => !this.wide() && this.opened() !== null,
   );
   private readonly handover = inject(PartHandover);
 

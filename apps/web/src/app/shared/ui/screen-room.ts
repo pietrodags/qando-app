@@ -35,7 +35,8 @@ const NOISE_PX = 0.01;
  * and what ends the step below them, inside `host` or around it (the card the step is in); and,
  * if given, `aside`: boxes under the boxes whose height is left out of what goes below them, the
  * tallest one's, as if they were not there, for the page to show them only where the room has
- * some to spare. Measured again after a render in which a signal read by `active` changed, when
+ * some to spare. Measured at the end of a render in which a signal read by `active` changed, once
+ * what that render moves on the page is in place (the room then given before the page is shown), when
  * the window changes height and when the host, anything it is in or the page changes size: the
  * rows above the boxes, a late font, a step that folds above this one (which, in a stack, leaves
  * the room as it was). The boxes' own height never changes the room they have, so the measure
@@ -72,10 +73,14 @@ export function screenRoom(
     observer?.disconnect();
   });
 
-  afterRenderEffect(() => {
-    layoutChanges();
-    const screen = screenHeight();
-    room.set(active() ? roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0) : null);
+  // Read last in the render, once what moves parts on the page (a part that goes taken out of the
+  // flow) has run: the room is the one the page keeps, given in the same render.
+  afterRenderEffect({
+    read: () => {
+      layoutChanges();
+      const screen = screenHeight();
+      room.set(active() ? roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0) : null);
+    },
   });
   return room.asReadonly();
 }

@@ -4,6 +4,7 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { type TestPage, installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { restoreWindow, setWindow } from '../../../test/window-values';
 import { type DateSelection, NO_DATES } from './date-selection';
 import type { DayTime, DayTimes } from './day-times';
 import { PartHandover } from './part-handover';
@@ -62,7 +63,7 @@ function days(count: number): string[] {
   imports: [WizardSummary],
   template: `
     <p class="elsewhere">Fuera del paso</p>
-    <app-wizard-summary [(selection)]="selection" />
+    <div class="card"><app-wizard-summary [(selection)]="selection" /></div>
   `,
 })
 class Host {
@@ -99,9 +100,9 @@ describe('WizardSummary, correcting a column', () => {
   async function render(
     selection: DateSelection,
     noMouse = false,
-    { left = false }: { left?: boolean } = {},
+    { left = false, narrow = false }: { left?: boolean; narrow?: boolean } = {},
   ): Promise<void> {
-    installTestScreen({ [WIDE]: true, [NO_MOUSE]: noMouse });
+    installTestScreen({ [WIDE]: !narrow, [NO_MOUSE]: noMouse });
     TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
     if (left) TestBed.inject(PartHandover).leave();
     fixture = TestBed.createComponent(Host);
@@ -483,6 +484,53 @@ describe('WizardSummary, correcting a column', () => {
 
       expect(current().times[SATURDAY]).toEqual({ marked: [], saved: [at('18:00')] });
       expect(open()).toEqual(['sábado, 20 de junio']);
+    });
+  });
+
+  describe('on a narrow screen', () => {
+    const ROW = 35;
+    const GAP = 6;
+    const LIST_TOP = 400;
+
+    beforeEach(() => {
+      // The hours lay their rows out as a browser would; the card ends 100 px below the longest.
+      const height = (list: HTMLElement): number => {
+        const set = Number.parseFloat(list.style.blockSize);
+        return Number.isNaN(set) ? 24 * ROW + 23 * GAP : set;
+      };
+      const placed = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      const columns = placed.getMockImplementation();
+      placed.mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('hours')) {
+          return { top: LIST_TOP, bottom: LIST_TOP + height(this) } as DOMRect;
+        }
+        if (this.classList.contains('card')) {
+          const lists = [...document.querySelectorAll<HTMLElement>('.hours')];
+          return { bottom: LIST_TOP + Math.max(0, ...lists.map(height)) + 100 } as DOMRect;
+        }
+        const list = this.parentElement;
+        if (list?.classList.contains('hours')) {
+          const top = LIST_TOP + [...list.children].indexOf(this) * (ROW + GAP) - list.scrollTop;
+          return { top, bottom: top + ROW } as DOMRect;
+        }
+        return columns?.call(this) ?? new DOMRect();
+      });
+      setWindow('innerHeight', () => 800);
+      HTMLElement.prototype.scrollTo = () => {};
+    });
+
+    afterEach(() => {
+      restoreWindow();
+    });
+
+    it('gives the column it opens, in the render that opens it, the hours that leave the card on screen', async () => {
+      await render(withTimes(), false, { narrow: true });
+
+      await click(edit('sábado, 20 de junio'));
+
+      // 800 − 10 − 400 − 100 leaves 290 px: seven hours.
+      const hours = step().querySelector<HTMLElement>('app-hour-column .hours');
+      expect(hours?.style.blockSize).toBe(`${String(7 * ROW + 6 * GAP)}px`);
     });
   });
 

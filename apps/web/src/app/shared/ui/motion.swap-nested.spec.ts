@@ -189,6 +189,18 @@ describe('Swap, of parts inside another part', () => {
     expect(column.getAttribute('style') ?? '').toBe('');
   });
 
+  it('carries the foot from where the part around ends after each render while the box glides, before the engine’s next frame', async () => {
+    const fixture = await render();
+    await open(fixture, 'a', 400);
+
+    // The room on the screen gives the open column fewer hours in the next render, at once.
+    fixture.componentInstance.height.set(380);
+    await fixture.whenStable();
+
+    expect(get(fixture, '.box').style.height).toBe('300px');
+    expect(carried(get(fixture, '.foot'))).toBe(-80);
+  });
+
   it("carries the foot of the part around with the box's bottom edge while it glides", async () => {
     const fixture = await render();
 
