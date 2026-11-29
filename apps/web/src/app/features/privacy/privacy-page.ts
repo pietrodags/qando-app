@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Arrival } from '../../shared/ui/arrival';
 
 /**
  * "Privacidad y condiciones": what qando keeps, what for, for how long, who else handles it and
@@ -7,7 +8,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
  */
 @Component({
   selector: 'app-privacy-page',
-  imports: [TranslocoPipe],
+  imports: [Arrival, TranslocoPipe],
   templateUrl: './privacy-page.html',
   styleUrl: './privacy-page.scss',
 })

@@ -1,3 +1,4 @@
+@use 'arrival';
 @use 'breakpoints' as bp;
 
 .page {
@@ -17,6 +18,8 @@
   background: var(--q-card-highlight), var(--q-card-bg);
   box-shadow: var(--q-shadow-card);
   text-align: center;
+
+  @include arrival.card;
 
   @include bp.from-tablet {
     padding: var(--q-space-12) var(--q-space-10);

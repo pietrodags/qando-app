@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { requestFailure, waiting } from '../../core/api/request-failure';
+import { Arrival } from './arrival';
 
 /**
  * A message when a page could not get its data, with "Reintentar" when trying again can help.
@@ -9,10 +10,10 @@ import { requestFailure, waiting } from '../../core/api/request-failure';
  */
 @Component({
   selector: 'app-error-state',
-  imports: [TranslocoPipe],
+  imports: [Arrival, TranslocoPipe],
   styleUrl: './error-state.scss',
   template: `
-    <div class="error">
+    <div class="error" appArrival>
       <p class="message" role="alert">
         {{
           limited()

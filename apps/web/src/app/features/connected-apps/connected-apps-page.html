@@ -1,7 +1,7 @@
 <main class="page">
   @if (applications.hasValue()) {
     @let shown = rows();
-    <section class="card">
+    <section class="card" appArrival>
       <h1 #heading class="heading" tabindex="-1">{{ 'pages.connectedApps.title' | transloco }}</h1>
       @if (shown.length > 0) {
         <p class="lead">{{ 'connectedApps.lead' | transloco }}</p>

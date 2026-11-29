@@ -53,6 +53,8 @@ async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
 async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise<void> {
   for (const piece of words) {
     await expect(piece).toBeVisible();
+    // Once its card has arrived: while the card fades in, the drawing shows through it.
+    await expect(page.locator('.arriving')).toHaveCount(0);
     const text = await piece.evaluate((element) => getComputedStyle(element).color);
     for (const behind of await coloursBehind(page, piece)) {
       expect(contrast(text, behind), `${text} on ${behind}`).toBeGreaterThanOrEqual(4.5);

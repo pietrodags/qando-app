@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
+import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
 import { capitalised, optionInFull, zoneCity } from './display';
 
@@ -55,6 +56,7 @@ export type Ended =
 @Component({
   selector: 'app-vote-ended',
   imports: [TranslocoPipe],
+  hostDirectives: [Arrival],
   styleUrl: './vote-ended.scss',
   templateUrl: './vote-ended.html',
   host: { '[class]': 'ended().kind' },

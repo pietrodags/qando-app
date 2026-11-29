@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
 import { apiError, apiResource } from '../../core/api/api-resource';
+import { Arrival } from '../../shared/ui/arrival';
 import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
@@ -41,6 +42,7 @@ interface Counter {
 @Component({
   selector: 'app-results-page',
   imports: [
+    Arrival,
     BackLink,
     ErrorState,
     LoadingState,

@@ -1,6 +1,7 @@
 import { Component, type ElementRef, afterNextRender, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Arrival } from './arrival';
 
 /**
  * The card for an address that leads nowhere (no page of the app, or a link of no event): says
@@ -10,6 +11,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 @Component({
   selector: 'app-not-found-card',
   imports: [RouterLink, TranslocoPipe],
+  hostDirectives: [Arrival],
   styleUrl: './not-found-card.scss',
   template: `
     <h1 #heading class="title" tabindex="-1">{{ 'pages.notFound.title' | transloco }}</h1>

@@ -488,6 +488,16 @@
   --q-step-tab-height: 50px;
   --q-step-tab-scale: 0.05;
 
+  // A page's card as it arrives (`arrival`): it fades in rising a little and its pieces come in
+  // one after another; "Cargando…" waits before it shows. The motion's smooth curve, GSAP's
+  // `power2.out` written for CSS: a page's card shows before the motion's engine has loaded.
+  --q-arrive-duration: 400ms;
+  --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
+  --q-arrive-rise: 12px;
+  --q-arrive-piece-duration: 400ms;
+  --q-arrive-stagger-duration: 60ms;
+  --q-loading-delay-duration: 300ms;
+
   // The microphone's bars: one swing while it listens and while words come, and the beat their
   // swings are apart by.
   --q-mic-listening-duration: 1200ms;
@@ -513,5 +523,9 @@
     --q-step-collapse-duration: 0ms;
     --q-step-radius-duration: 0ms;
     --q-step-return-duration: 0ms;
+    --q-arrive-duration: 0ms;
+    --q-arrive-piece-duration: 0ms;
+    --q-arrive-stagger-duration: 0ms;
+    --q-loading-delay-duration: 0ms;
   }
 }

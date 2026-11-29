@@ -12,6 +12,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type MyEvent, myEventsEndpoint } from '@qando/contracts';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { signInAgainOnceEnded } from '../../core/auth/session-ended';
+import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
 import { backTrail } from '../../shared/ui/back-link';
 import { LoadingState } from '../../shared/ui/loading-state';
@@ -34,7 +35,7 @@ interface Row {
  */
 @Component({
   selector: 'app-my-events-page',
-  imports: [ErrorState, LoadingState, RouterLink, TranslocoPipe],
+  imports: [Arrival, ErrorState, LoadingState, RouterLink, TranslocoPipe],
   styleUrl: './my-events-page.scss',
   templateUrl: './my-events-page.html',
   host: { '(window:resize)': 'measure()' },

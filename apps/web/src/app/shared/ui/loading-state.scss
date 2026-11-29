@@ -1,8 +1,10 @@
+@use 'arrival';
 @use 'state-card';
 
 // In a card, as the page it stands in for.
 .loading {
   @include state-card.state-card;
+  @include arrival.waiting;
 }
 
 .spinner {

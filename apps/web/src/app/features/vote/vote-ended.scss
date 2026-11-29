@@ -1,3 +1,4 @@
+@use 'arrival';
 @use 'breakpoints' as bp;
 @use 'room-for-back' as back;
 
@@ -19,6 +20,8 @@
   color: var(--q-text);
   font-family: var(--q-font-brand);
   text-align: center;
+
+  @include arrival.card($host: true);
 
   @include bp.from-tablet {
     padding: var(--q-space-12) var(--q-space-10) var(--q-space-11);
@@ -117,4 +120,13 @@
   box-shadow: var(--q-shadow-well);
   font-size: var(--q-fs-md);
   line-height: var(--q-lh-relaxed);
+}
+
+// What the page adds under the card's own lines, laid out as if it were the card's: across it,
+// each piece centred.
+.added {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: center;
 }
