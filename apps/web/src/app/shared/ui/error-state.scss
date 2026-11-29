@@ -2,7 +2,7 @@
 @use 'controls';
 @use 'state-card';
 
-// In a card, as the page it stands in for and as "Cargando…" before it.
+// In a card, as the page it stands in for: its words and its button must be read.
 .error {
   @include state-card.state-card;
 

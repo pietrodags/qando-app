@@ -2,7 +2,10 @@ import { Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Arrival } from './arrival';
 
-/** A spinner and a message while a page waits for its data. */
+/**
+ * A spinner while a page waits for its data, straight on the drawing behind the page; the message
+ * is for screen readers only.
+ */
 @Component({
   selector: 'app-loading-state',
   imports: [Arrival, TranslocoPipe],
@@ -10,7 +13,7 @@ import { Arrival } from './arrival';
   template: `
     <div class="loading" appArrival>
       <span class="spinner" aria-hidden="true"></span>
-      <p class="message" role="status">{{ message() ?? ('common.loading' | transloco) }}</p>
+      <p class="visually-hidden" role="status">{{ message() ?? ('common.loading' | transloco) }}</p>
     </div>
   `,
 })

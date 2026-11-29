@@ -33,6 +33,12 @@ describe('LoadingState', () => {
     );
   });
 
+  it('says it to screen readers only: the spinner alone is seen', async () => {
+    const element = await render();
+
+    expect(element.querySelector('[role="status"]')?.classList).toContain('visually-hidden');
+  });
+
   it('hides the spinner from screen readers', async () => {
     const element = await render();
 

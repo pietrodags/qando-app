@@ -170,6 +170,12 @@
   --q-ended-cancelled-bg: linear-gradient(180deg, #f9d3c2, #fdf0e8);
   --q-success-check: var(--q-white);
   --q-spinner-arc: var(--q-green-accent);
+  // A page loading: the spinner alone, straight on the drawing (owner, 2026-11-29). Its arc in the
+  // strongest text grey, 3:1 on every colour of the drawing (3.9:1 on the waves' deepest green,
+  // behind it on a phone on its side; the text's own grey 1.9:1); its ring a shade of whatever
+  // lies behind it.
+  --q-loading-arc: var(--q-text-strong);
+  --q-loading-track: rgba(0, 0, 0, 0.12);
   --q-share-icon: rgba(0, 0, 0, 0.6);
   --q-drag-arrow: rgba(0, 0, 0, 0.4);
   --q-danger: var(--q-red-alert);

@@ -62,8 +62,8 @@ async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise
   }
 }
 
-// Upright, on their side and wide: where the drawing's waves fall behind the words changes with
-// the screen's shape.
+// Upright, on their side and wide: where the drawing's waves fall behind the words and the spinner
+// changes with the screen's shape.
 const textScreens = [
   { width: 375, height: 740 },
   { width: 844, height: 390 },
@@ -77,14 +77,12 @@ for (const screen of textScreens) {
   test.describe(`at ${screen.width}×${screen.height}`, () => {
     test.use({ viewport: screen });
 
-    test(`At ${screen.width}×${screen.height}, the words of a page being built and of a page loading read at 4.5:1 on every colour behind them`, async ({
+    test(`At ${screen.width}×${screen.height}, the words of a page being built read at 4.5:1 on every colour behind them`, async ({
       page,
     }) => {
       await page.route('**/api/auth/session', (route) =>
         route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
       );
-      // The voting page's event never arrives, so it stays on "loading".
-      await page.route('**/api/public/events/**', () => undefined);
       // "Perfil" is still a page being built.
       await page.goto('/profile');
       await drawn(page);
@@ -92,10 +90,46 @@ for (const screen of textScreens) {
         page.getByRole('heading', { name: 'Perfil' }),
         page.getByText('Esta página está en construcción.'),
       ]);
+    });
+
+    test(`At ${screen.width}×${screen.height}, a page loading shows its spinner alone on the drawing, its arc at 3:1 on every colour behind it`, async ({
+      page,
+    }) => {
+      // The voting page's event never arrives, so it stays on "loading".
+      await page.route('**/api/public/events/**', () => undefined);
       await page.goto(`/vote/${'k'.repeat(22)}`);
-      await expectReadableOnTheDrawing(page, [
-        page.getByRole('status').filter({ hasText: 'Cargando…' }),
-      ]);
+      await drawn(page);
+      const loading = page.locator('app-loading-state');
+      const spinner = loading.locator('.spinner');
+      await expect(spinner).toBeVisible();
+      // Once it has faded in: meanwhile the drawing shows through it.
+      await expect(page.locator('.arriving')).toHaveCount(0);
+      // Its words are heard, not seen.
+      await expect(loading.getByRole('status')).toHaveText('Cargando…');
+
+      // Nothing but the spinner is drawn: with it hidden, the screen is the same as with the
+      // whole loading state hidden (no card, no words).
+      const hidden = async (element: Locator): Promise<Buffer> => {
+        await element.evaluate((node: HTMLElement) => {
+          node.style.visibility = 'hidden';
+        });
+        const shot = await page.screenshot();
+        await element.evaluate((node: HTMLElement) => {
+          node.style.visibility = '';
+        });
+        return shot;
+      };
+      expect((await hidden(spinner)).equals(await hidden(loading))).toBe(true);
+
+      const arc = await spinner.evaluate((element) => getComputedStyle(element).borderTopColor);
+      const box = await spinner.boundingBox();
+      if (!box) throw new Error('No spinner drawn');
+      await spinner.evaluate((node: HTMLElement) => {
+        node.style.visibility = 'hidden';
+      });
+      for (const behind of await coloursIn(page, box)) {
+        expect(contrast(arc, behind), `${arc} on ${behind}`).toBeGreaterThanOrEqual(3);
+      }
     });
   });
 }
