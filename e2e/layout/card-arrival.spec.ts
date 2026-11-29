@@ -126,7 +126,7 @@ test.describe('with motion', () => {
     page,
   }) => {
     await page.route('**/api/results/**', (route) => route.fulfill({ json: results() }));
-    await recordFrames(page, { card: '.card', pieces: '.card > *' });
+    await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
     await page.goto(`/results/${'r'.repeat(22)}`);
     await expect(page.locator('.card')).toBeVisible();
     const frames = await framesSettled(page);
@@ -186,7 +186,7 @@ test.describe('with motion', () => {
         },
       }),
     );
-    await recordFrames(page, { card: 'app-vote-ended', pieces: 'app-vote-ended > *' });
+    await recordFrames(page, { card: 'app-vote-ended', pieces: 'app-vote-ended > :not(:empty)' });
     await page.goto(`/manage/${id}#t=${'T'.repeat(22)}`);
     await expect(page.getByRole('heading', { name: 'Cena de verano' })).toBeVisible();
     const frames = await framesSettled(page);
@@ -205,7 +205,7 @@ test.describe('with motion', () => {
 
   test('the sign-in card brings what its step holds one after another', async ({ page }) => {
     await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
-    await recordFrames(page, { card: '.card', pieces: '.card .step > *' });
+    await recordFrames(page, { card: '.card', pieces: '.card .step > :not(:empty)' });
     await page.goto('/sign-in');
     await expect(page.locator('.card')).toBeVisible();
     const frames = await framesSettled(page);
@@ -222,7 +222,7 @@ test.describe('with motion', () => {
   });
 
   test('a long card brings six pieces in turn and the rest with the sixth', async ({ page }) => {
-    await recordFrames(page, { card: '.card', pieces: '.card > *' });
+    await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
     await page.goto('/privacy');
     await expect(page.locator('.card')).toBeVisible();
     const frames = await framesSettled(page);
@@ -272,7 +272,7 @@ test.describe('with motion', () => {
 
 test('with reduced motion the card and its pieces are there at once', async ({ page }) => {
   await page.route('**/api/results/**', (route) => route.fulfill({ json: results() }));
-  await recordFrames(page, { card: '.card', pieces: '.card > *' });
+  await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
   await page.goto(`/results/${'r'.repeat(22)}`);
   await expect(page.locator('.card')).toBeVisible();
   const frames = await framesSettled(page);
