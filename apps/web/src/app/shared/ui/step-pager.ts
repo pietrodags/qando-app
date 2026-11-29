@@ -1,5 +1,4 @@
 import { Component, computed, input, model, output } from '@angular/core';
-import { HoldRepeat } from './hold-repeat';
 
 // Heroicons outline.
 const ARROW_LEFT = 'M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18';
@@ -23,8 +22,6 @@ export interface PageTurning {
   readonly previous: string;
   /** The name of the second arrow on any page before the last. */
   readonly next: string;
-  /** Whether an arrow held down goes on turning pages. */
-  readonly held?: boolean;
 }
 
 /** One of the two round arrows as it is now: its name and its drawing. */
@@ -42,18 +39,12 @@ interface Arrow {
  * does next: a chevron turns a page; an arrow, or a tick when the step is the last one, leaves
  * the step. The step holds the page, to show it, and gives the names.
  *
- * A step whose pages are short to turn asks for arrows that are `held`: a page turns as soon as
- * an arrow is pressed and another at each repeat while it stays down (`HoldRepeat`). The hold
- * stops at the first or the last page; leaving the step always takes a press of its own, which
- * acts when it ends.
- *
- * While what the second arrow set going on the last page is under way (`busy`), neither arrow
+ * While what the second arrow set going where it leaves the step is under way (`busy`), neither arrow
  * acts: the first is off, and the second keeps its name and its focus with a spinner in place of
  * its drawing.
  */
 @Component({
   selector: 'app-step-pager',
-  imports: [HoldRepeat],
   styleUrl: './step-pager.scss',
   templateUrl: './step-pager.html',
 })
@@ -106,14 +97,6 @@ export class StepPager {
     };
   });
 
-  /**
-   * Whether each arrow turns a page, and so acts while held. Functions, for `HoldRepeat` to ask
-   * as the pages turn: the answer drawn last may be a page behind.
-   */
-  protected readonly turnsBack: () => boolean = () => this.held() && this.turns().back !== null;
-  protected readonly turnsForward: () => boolean = () =>
-    this.held() && this.turns().forward !== null;
-
   protected goBack(): void {
     // Off while busy: only the second arrow can be pressed then.
     if (this.turns().back === null) this.back.emit();
@@ -124,9 +107,5 @@ export class StepPager {
     if (this.busy()) return;
     if (this.turns().forward === null) this.forward.emit();
     else this.page.update((page) => page + 1);
-  }
-
-  private held(): boolean {
-    return this.turning()?.held === true;
   }
 }

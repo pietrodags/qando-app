@@ -173,7 +173,6 @@
 
 <app-step-pager
   [page]="first()"
-  (pageChange)="moveTo($event)"
   [pages]="places()"
   [backLabel]="'create.summary.back' | transloco"
   [forwardLabel]="finish()?.label ?? ('create.summary.next' | transloco)"

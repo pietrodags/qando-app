@@ -77,10 +77,11 @@ type SummaryColumn = TimeColumn & {
  * "Sin horario" without any; a range of days is one option, "Sin horario". Each option is drawn
  * as the voting page draws it, and a column longer than the voting page shows scrolls inside its
  * box under ︿ and ﹀, which the keyboard reaches by the box itself. Each column is a list named
- * after its day ("lunes, 6 de julio"); a time range is heard as "20:00–22:00". The step's two round arrows move the
- * columns one at a time, on and on while held (`StepPager`): back to the times from the first
- * columns, on from the last. It opens on the columns the times showed. The years of the days on
- * screen are beside the columns and the options counter over the arrows, as on the times step.
+ * after its day ("lunes, 6 de julio"); a time range is heard as "20:00–22:00". As on the times
+ * step, the chevrons at each side move the columns one at a time with a mouse (`ColumnArrow`), a
+ * finger slides them, and the step's two round arrows leave it from any place (`StepPager`): back
+ * to the times, or on. It opens on the columns the times showed. The years of the days on screen
+ * are over the columns and the options counter over the arrows, as on the times step.
  *
  * A column of a date of its own is corrected in place: pressed anywhere (but on its ︿ ﹀), or
  * with its "Editar", which the keyboard reaches and the mouse shows over the column, it becomes
@@ -143,9 +144,9 @@ export class WizardSummary {
     timeZone: 'UTC',
   });
 
-  /** How many columns are on screen at a time. */
   /** Today, whose year goes unnamed over the columns. */
   private readonly today = today();
+  /** How many columns are on screen at a time. */
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
     columnWindow(this.selection(), this.place(), this.visible(), this.today),
