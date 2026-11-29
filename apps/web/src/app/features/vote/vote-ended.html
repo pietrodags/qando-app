@@ -1,4 +1,8 @@
-<h1 class="title">{{ ended().title }}</h1>
+<!-- The arrow back the page puts before the title, when it has one. -->
+<div class="top" [class.with-back]="arrow()">
+  <ng-content select="app-back-link" />
+  <h1 class="title">{{ ended().title }}</h1>
+</div>
 
 <span class="icon" aria-hidden="true">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">

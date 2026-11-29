@@ -106,7 +106,12 @@
               />
             </svg>
           </span>
-          <h1 #refusedHeading tabindex="-1">{{ 'manage.refused.title' | transloco }}</h1>
+          <div class="heading" [class.with-back]="trail.back">
+            @if (trail.back; as back) {
+              <app-back-link [to]="back" [label]="'manage.back' | transloco" />
+            }
+            <h1 #refusedHeading tabindex="-1">{{ 'manage.refused.title' | transloco }}</h1>
+          </div>
           <p>{{ 'manage.refused.message' | transloco }}</p>
         </article>
       }
@@ -114,6 +119,9 @@
         <!-- Every time it opens: the organizer can still tell the group. -->
         @let message = 'manage.cancelled.shareText' | transloco: { title: shown.title };
         <app-vote-ended [ended]="{ kind: 'cancelled', title: shown.title }">
+          @if (trail.back; as back) {
+            <app-back-link [to]="back" [label]="'manage.back' | transloco" />
+          }
           <p class="lead">{{ 'manage.cancelled.lead' | transloco }}</p>
           <p class="forward">{{ message }}</p>
           <app-share-links [title]="shown.title" [text]="message" />

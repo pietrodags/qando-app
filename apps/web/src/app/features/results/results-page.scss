@@ -1,5 +1,6 @@
 @use 'breakpoints' as bp;
 @use 'corner-label';
+@use 'room-for-back' as back;
 
 // One card, full width on a phone and up to the container width from a tablet: the
 // "resultados" label in its corner, the arrow back beside the title when there is one, then
@@ -33,30 +34,17 @@
   color: var(--q-text-subtle);
 }
 
-// The arrow back at the top of the title, so in the middle of its first line (the arrow is one
-// line high in the title's text). The arrow stands as far from the card's left edge as the
-// corner label from its right, its drawing at 20 px; the title keeps the same room at both
-// sides, to stay centred.
+// The title's row, the arrow back at the top of it when there is one, so in the middle of the
+// title's first line (the arrow is one line high in the row's text).
 .heading {
+  @include back.room-for-back(var(--q-space-8), var(--q-space-10));
+
   margin: var(--q-space-10) 0 var(--q-space-6);
   font-size: var(--q-fs-2xl);
   line-height: var(--q-lh-tight);
 
   @include bp.from-tablet {
     font-size: var(--q-fs-3xl);
-  }
-
-  &.with-back {
-    padding-inline: calc(var(--q-space-11) + var(--q-space-4) - var(--q-space-8));
-
-    @include bp.from-tablet {
-      padding-inline: calc(var(--q-space-11) + var(--q-space-4) - var(--q-space-10));
-    }
-  }
-
-  app-back-link {
-    position: absolute;
-    left: var(--q-space-2);
   }
 }
 

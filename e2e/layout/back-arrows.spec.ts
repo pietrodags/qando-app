@@ -1,7 +1,8 @@
 // The way back from the pages under another, as the browser lays them out: the management page
-// opened from "Mis eventos" and the results opened from the management page show an arrow back
-// at the top of their title, in the middle of its first line, beside it and never over it, the
-// title still centred in its card; opened from their own link, none. Their corner labels stand
+// opened from "Mis eventos" (its event, its cancelled card, its refusal) and the results opened
+// from the management page show an arrow back at the top of their title, in the middle of its
+// first line, beside it and never over it, the title still centred in its card; opened from
+// their own link, none. Their corner labels stand
 // where the wizard's steps have theirs, as large, each with its own dot, and the two titles stand
 // as far from the top of their card. The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
@@ -68,19 +69,23 @@ async function answerTheApi(page: Page, title: string): Promise<void> {
   );
   await page.route(`**/api/events/${eventId}`, (route) =>
     route.fulfill({
-      json: {
-        title,
-        timeZone: 'Europe/Madrid',
-        deadline: '2026-07-01',
-        state: 'open',
-        options: [july10],
-        confirmedOption: null,
-        voters: 2,
-        recommendedOptionIds: [july10.id],
-        participationId: eventId,
-        resultsId,
-        emails: [],
-      },
+      // Cancelling the event answers its title, which the cancelled card keeps.
+      json:
+        route.request().method() === 'DELETE'
+          ? { title }
+          : {
+              title,
+              timeZone: 'Europe/Madrid',
+              deadline: '2026-07-01',
+              state: 'open',
+              options: [july10],
+              confirmedOption: null,
+              voters: 2,
+              recommendedOptionIds: [july10.id],
+              participationId: eventId,
+              resultsId,
+              emails: [],
+            },
     }),
   );
   await page.route(`**/api/results/${resultsId}`, (route) =>
@@ -142,11 +147,15 @@ async function cornerOf(card: Locator, label: Locator) {
 }
 
 /** The arrow back of a card beside its title, and where both stand in the card. */
-async function expectArrowBesideTitle(card: Locator, label: string, href: string): Promise<void> {
+async function expectArrowBesideTitle(
+  card: Locator,
+  label: string,
+  href: string,
+  title: Locator = card.locator('h1.title'),
+): Promise<void> {
   const link = card.getByRole('link', { name: label });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', href);
-  const title = card.locator('h1.title');
   const [around, arrow, drawing, heading, lines] = await Promise.all([
     boxOf(card),
     boxOf(link),
@@ -255,6 +264,39 @@ test('the results opened from the management page have their arrow back beside t
   }
 
   await expectArrowBesideTitle(card, 'Volver a la gestión', `/manage/${eventId}`);
+});
+
+test('the cancelled card, once the event is cancelled there, has its arrow back beside the title', async ({
+  page,
+}, testInfo) => {
+  await manageFromTheList(page);
+  await page.locator('app-cancel-event button.cancel').click();
+  await page.locator('dialog').getByRole('button', { name: 'Cancelar evento' }).click();
+  const card = page.locator('app-manage-page app-vote-ended');
+  await expect(card.getByRole('heading', { name: 'Evento cancelado' })).toBeVisible();
+  if (testInfo.project.name === 'layout phone') {
+    expect((await linesOf(card.locator('h1.title'))).length).toBeGreaterThan(1);
+  }
+
+  await expectArrowBesideTitle(card, 'Volver a Mis eventos', '/my-events');
+});
+
+test('the refusal opened from "Mis eventos" has its arrow back beside its heading', async ({
+  page,
+}) => {
+  // The last route set answers first: the session no longer manages the event.
+  await page.route(`**/api/events/${eventId}`, (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: { code: 'FORBIDDEN', message: 'Forbidden', details: [] } },
+    }),
+  );
+  await page.goto('/my-events');
+  await page.locator('a.row').click();
+  const card = page.locator('app-manage-page article.refused');
+  await expect(card.locator('h1')).toBeVisible();
+
+  await expectArrowBesideTitle(card, 'Volver a Mis eventos', '/my-events', card.locator('h1'));
 });
 
 test('opened from their own link, neither page has an arrow back', async ({ page }) => {

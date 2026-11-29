@@ -3,12 +3,14 @@ import {
   type ElementRef,
   afterNextRender,
   computed,
+  contentChild,
   inject,
   input,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
+import { BackLink } from '../../shared/ui/back-link';
 import { capitalised, optionInFull, zoneCity } from './display';
 
 /** A vote sent from the open page arrived after voting ended: a new one, or an edit. */
@@ -47,6 +49,8 @@ export type Ended =
  * the state's icon and heading, and what it means to the voter. Closed on the white step card,
  * confirmed on the thank-you green with the chosen date, cancelled on peach. Takes the focus to
  * its heading, so a screen reader follows the page when a refused vote turns it into this card.
+ * What the page puts in it goes under it, but an arrow back (`app-back-link`), which goes before
+ * the title, the title keeping room for it.
  */
 @Component({
   selector: 'app-vote-ended',
@@ -61,6 +65,8 @@ export class VoteEnded {
   private readonly transloco = inject(TranslocoService);
   private readonly locale = this.transloco.getActiveLang();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  /** The arrow back the page put before the title, if any. */
+  protected readonly arrow = contentChild(BackLink);
 
   protected readonly organizer = computed(() => {
     const ended = this.ended();

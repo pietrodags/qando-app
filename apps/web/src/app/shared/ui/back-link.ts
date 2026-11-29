@@ -55,9 +55,10 @@ function isAppAddress(value: unknown): value is string {
 }
 
 /**
- * The back arrow, a `<` that goes back to the page above, carrying the rest of its trail. It is
- * one line high in the text around it (the title it stands beside), its arrow in the middle, and
- * a finger's room to press it; where it stands is its page's.
+ * The back arrow, a `<` that goes back to the page above, carrying the rest of its trail. Put
+ * just before a title, it stands at the left edge of the card it is in (the card its containing
+ * block), one line high in the title's text, so its arrow is in the middle of the title's first
+ * line, with a finger's room to press it; the title keeps the room for it (`room-for-back`).
  */
 @Component({
   selector: 'app-back-link',

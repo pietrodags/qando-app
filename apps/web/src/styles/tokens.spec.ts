@@ -142,6 +142,10 @@ describe('design tokens', () => {
     expect(token('--q-step-dot')).toBe('#ff9a79');
   });
 
+  it("colours the dot of the management and results pages' corner label grey-blue, #8eb4c8", () => {
+    expect(token('--q-page-dot')).toBe('#8eb4c8');
+  });
+
   it("keeps the cards and the steps' tabs warm, as the drawing's paper behind them", () => {
     for (const surface of ['--q-card-bg', '--q-tab-bg', '--q-ended-cancelled-bg']) {
       for (const stop of stops(surface)) {

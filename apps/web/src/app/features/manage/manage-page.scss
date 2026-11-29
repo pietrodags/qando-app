@@ -1,6 +1,7 @@
 @use 'breakpoints' as bp;
 @use 'corner-label';
 @use 'controls';
+@use 'room-for-back' as back;
 
 // One card, full width on a phone and up to the container width from a tablet: the "gestión"
 // label in its corner, the arrow back beside the title when there is one, then everything
@@ -36,11 +37,12 @@
   color: var(--q-text-subtle);
 }
 
-// The title, at the height of the results page's, and the arrow back at the top of it, so in the
-// middle of its first line (the arrow is one line high in the title's text). The arrow stands as
-// far from the card's left edge as the corner label from its right, its drawing at 20 px; the
-// title keeps the same room at both sides, to stay centred.
+// The title's row, the arrow back at the top of it when there is one, so in the middle of the
+// title's first line (the arrow is one line high in the row's text): the event's title, at the
+// height of the results page's, or the refusal's.
 .heading {
+  @include back.room-for-back(var(--q-space-6), var(--q-space-10));
+
   align-self: stretch;
   margin: var(--q-space-8) 0 var(--q-space-4);
   font-size: var(--q-fs-2xl);
@@ -48,19 +50,6 @@
 
   @include bp.from-tablet {
     font-size: var(--q-fs-4xl);
-  }
-
-  &.with-back {
-    padding-inline: calc(var(--q-space-11) + var(--q-space-4) - var(--q-space-6));
-
-    @include bp.from-tablet {
-      padding-inline: calc(var(--q-space-11) + var(--q-space-4) - var(--q-space-10));
-    }
-  }
-
-  app-back-link {
-    position: absolute;
-    left: var(--q-space-2);
   }
 }
 
@@ -114,13 +103,19 @@ app-cancel-event {
 }
 
 // The refusal: the closed card's grey lock, its heading and what to do.
+// The refusal: a lock, then why, its heading at the size it always had.
 .refused {
   padding-top: var(--q-space-11);
 
-  h1 {
-    margin: var(--q-space-8) 0 var(--q-space-4);
-    color: var(--q-text-heading);
+  .heading {
     font-size: var(--q-fs-xl);
+    line-height: inherit;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--q-text-heading);
+    font-size: inherit;
     font-weight: var(--q-fw-bold);
 
     &:focus {
