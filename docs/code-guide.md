@@ -1113,23 +1113,21 @@ Entry points (no exports): `main.ts` starts the API on `PORT` with `DATABASE_URL
 
 **Summary:** Development-only pages and tools (not in production).
 
-**Purpose:** Pages and tools for reviewing shared components while they are built, such as the step motion, the motion's curve and how a page's card arrives. The production build swaps `dev-routes.ts` for `dev-routes.production.ts` (an empty list) and `dev-tools.ts` for `dev-tools.production.ts` (which provides nothing) ( `fileReplacements` in `apps/web/angular.json`), so none of them reaches qando.app; mutation testing leaves them out.
+**Purpose:** Pages and tools for reviewing shared components while they are built, such as the step motion and the motion's curve. The production build swaps `dev-routes.ts` for `dev-routes.production.ts` (an empty list) and `dev-tools.ts` for `dev-tools.production.ts` (which provides nothing) ( `fileReplacements` in `apps/web/angular.json`), so none of them reaches qando.app; mutation testing leaves them out.
 
 **Components:**
 
 | Component                                                                      | Inputs → outputs | What it does                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`StepStackPlayground`** (`step-stack-playground.*`), route `/dev/step-stack` | —                | A four-step `StepStack` with steps of different heights, buttons for every change (each step, back, a burst of quick clicks), a lock and a slow-motion switch (the step tokens × 4), where the step motion is reviewed at phone and desktop widths. |
-| **`CurvePicker`** (`dev-tools.ts`, `curve-picker.scss`), `app-curve-picker` | — | A row of the tools' panel that chooses the curve of the app's motion (`Motion.curve`, `MOTION_CURVES`, `apps/web/src/app/shared/ui`) and keeps it in `localStorage` under `qando.dev.motionCurve`. |
-| **`ArrivalPicker`** (`dev-tools.ts`, `curve-picker.scss`), `app-arrival-picker` | — | A row of the tools' panel that chooses how a page's card arrives, to try the three ways on the real pages: only a fade, a fade and a rise, or a fade and a rise with its pieces one after another (the tokens' own); it writes zeros over the arrival's tokens on the page (`apps/web/src/styles`), so it never brings motion back where it is reduced, and keeps the choice in `localStorage` under `qando.dev.arrival`. |
-| **`DevPanel`** (`dev-tools.ts`, `dev-panel.scss`), `app-dev-panel` | — | The small fixed panel in the page's corner that holds the `CurvePicker` and the `ArrivalPicker`. |
+| **`CurvePicker`** (`dev-tools.ts`, `curve-picker.scss`), `app-curve-picker` | — | A small fixed panel that chooses the curve of the app's motion (`Motion.curve`, `MOTION_CURVES`, `apps/web/src/app/shared/ui`) and keeps it in `localStorage` under `qando.dev.motionCurve`. |
 
 **Exports:**
 
 | Export                                                    | What it does                                                                                           |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `devRoutes` (`dev-routes.ts`, `dev-routes.production.ts`) | The development pages' routes, spread into `appRoutes()` (`apps/web/src/app`); an empty list in production. |
-| `provideDevTools()` (`dev-tools.ts`, `dev-tools.production.ts`) | In development, shows the `DevPanel` over every page once the app has started, but not to a browser driven by automation (the end-to-end tests); nothing in production. |
+| `provideDevTools()` (`dev-tools.ts`, `dev-tools.production.ts`) | In development, shows the `CurvePicker` over every page once the app has started, but not to a browser driven by automation (the end-to-end tests); nothing in production. |
 
 **Depends on:** `apps/web/src/app/shared/ui`.
 

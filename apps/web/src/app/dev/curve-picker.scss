@@ -1,4 +1,16 @@
-// One row of choices in the development tools' panel (`DevPanel`).
+// A small panel in the page's corner, over everything, for development only.
+:host {
+  position: fixed;
+  bottom: var(--q-space-6);
+  left: var(--q-space-6);
+  z-index: 1000;
+  padding: var(--q-space-4) var(--q-space-6);
+  border-radius: var(--q-radius-md);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-well);
+  font-family: var(--q-font-ui);
+  font-size: var(--q-fs-xs-plus);
+}
 fieldset {
   display: flex;
   gap: var(--q-space-6);
