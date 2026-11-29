@@ -4,6 +4,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
+// With motion: it watches the days' glide.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 test.use({ hasTouch: true });
 
 async function openDates(page: Page): Promise<void> {

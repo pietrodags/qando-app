@@ -8,6 +8,9 @@ import { currentStep } from '../steps/step-card.js';
 import { centre, drawn, expectFirstYear, expectSecondYear } from './column-years.js';
 import { eventOn, expectColumnsAndYear, toTimes } from './vote-times-step.js';
 
+// With motion: it watches the steps as they change, which the way to the times step waits for.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 test.use({ timezoneId: 'Europe/Madrid' });
 
 test('shows the year of the days beside them, level with their month', async ({ page }) => {

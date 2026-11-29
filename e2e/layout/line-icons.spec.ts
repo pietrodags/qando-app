@@ -4,6 +4,9 @@
 // any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
+// With motion: it watches the waves' button, which reduced motion leaves out.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 const account = { name: 'Ana', email: 'ana@example.com' };
 
 async function open(page: Page, session: typeof account | null): Promise<void> {

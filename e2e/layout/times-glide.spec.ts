@@ -6,6 +6,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
 
+// With motion: it watches the box as it glides.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 /** How long the frames are recorded for: the glide takes 0.4 s, and the press a moment. */
 const RECORDED_MS = 1000;
 

@@ -60,6 +60,12 @@ export default defineConfig({
     locale: 'es-ES',
     timezoneId: 'Europe/Madrid',
     trace: 'retain-on-failure',
+    // With reduced motion, as some people browse: what comes or goes does so at once, so that a
+    // part leaving is never found beside the one taking its place, and no motion waits on a clock
+    // a test has stopped (the motion's engine counts time with `Date.now`, which a fixed clock
+    // stops). A layout test that watches the motion asks for it, on a running clock where the
+    // engine plays it.
+    contextOptions: { reducedMotion: 'reduce' },
   },
   // Every test runs at the three widths the design is checked at (phone, tablet, desktop): the
   // features in Chromium, and the rendered layout no unit test can measure (jsdom lays nothing
@@ -75,11 +81,8 @@ export default defineConfig({
       viewport: { width, height: 800 },
       isMobile: name !== 'desktop',
     };
-    // The features with reduced motion, as some people browse: what comes or goes does so at
-    // once, so that a part leaving is never found beside the one taking its place. The layout
-    // tests with motion, as most people see the page: some measure it while it moves.
     return [
-      { name, use: { ...use, contextOptions: { reducedMotion: 'reduce' as const } } },
+      { name, use },
       { name: `layout ${name}`, testDir: './layout', use },
     ];
   }),

@@ -5,6 +5,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
+// With motion: it watches the note as it unfolds and folds.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
 const NOTE_LABEL = 'Añade un comentario, si quieres.';
 
 /** How long the frames are recorded for: the motion takes 0.4 s, and the press a moment. */
