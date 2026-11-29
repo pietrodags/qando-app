@@ -11,6 +11,13 @@
 
 .arrow {
   @include calendar.month-arrow;
+
+  // Under the mouse, darker as the calendar's, but only a little larger.
+  @media (hover: hover) {
+    &:hover:not([aria-disabled='true']) {
+      transform: scale(1.15);
+    }
+  }
 }
 
 // Without a mouse the columns slide under the finger: the chevron is kept for screen readers, and
