@@ -51,9 +51,6 @@ interface Placed {
 
 const named = ({ place, label }: Placed) => `${String(place)} (${label})`;
 
-const stopped = (reason: string, sent: number, total: number) =>
-  `${reason} Enviados ${String(sent)} de ${String(total)} votos: el resultado ya no será el previsto, mejor en otro evento.`;
-
 export const texts = {
   usage:
     'Uso: npm run demo:votes -- <enlace de votación> [--names "Lucía, Marcos, …"] [--people N] [--gana N]',
@@ -93,19 +90,17 @@ export const texts = {
     `  ✓ ${voter}  ${states.map((state, index) => `${String(index + 1)} ${stateWords[state]}`).join(' · ')}`,
 
   waiting: (seconds: number) => `  Demasiadas peticiones seguidas: espero ${String(seconds)} s…`,
-  tooManyRequests: (sent: number, total: number) =>
-    stopped('qando no acepta más peticiones por ahora.', sent, total),
-  votingClosed: (sent: number, total: number) =>
-    stopped('La votación se ha cerrado mientras se votaba.', sent, total),
-  optionsChanged: (sent: number, total: number) =>
-    stopped('Las opciones del evento han cambiado mientras se votaba.', sent, total),
-  rejected: (voter: string, status: number, sent: number, total: number) =>
-    stopped(`qando ha rechazado el voto de «${voter}» (${String(status)}).`, sent, total),
   noAnswer: (seconds: number) =>
     `  qando no responde: espero ${String(seconds)} s y envío el mismo voto otra vez…`,
-  gatewayFailed: (status: number) => `qando no ha respondido (${String(status)}).`,
-  lostAnswer: (reason: string, voter: string, sent: number, total: number) =>
-    `${reason} Enviados ${String(sent)} de ${String(total)} votos, y quizá también el de «${voter}»: el resultado ya no será el previsto, mejor en otro evento.`,
+  tooManyRequests: 'qando no acepta más peticiones por ahora.',
+  votingClosed: 'La votación se ha cerrado mientras se votaba.',
+  optionsChanged: 'Las opciones del evento han cambiado mientras se votaba.',
+  rejected: (voter: string, status: number) =>
+    `qando ha rechazado el voto de «${voter}» (${String(status)}).`,
+  answered: (status: number) => `qando ha respondido ${String(status)}.`,
+  /** Why the run stopped, and how many votes it sent; `maybe`, a voter whose vote may be stored. */
+  stopped: (reason: string, sent: number, total: number, maybe: string | undefined) =>
+    `${reason} Enviados ${String(sent)} de ${String(total)} votos${maybe === undefined ? '' : `, y quizá también el de «${maybe}»`}: el resultado ya no será el previsto, mejor en otro evento.`,
 
   outcome: (
     sent: number,

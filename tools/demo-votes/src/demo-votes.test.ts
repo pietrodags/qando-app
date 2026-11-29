@@ -351,9 +351,10 @@ describe('demoVotes', () => {
 
   it.each([
     { lost: new TypeError('fetch failed') },
+    { lost: { status: 500, body: failure('INTERNAL_ERROR') } },
     { lost: { status: 502, body: 'Bad gateway' } },
-    { lost: { status: 503, body: '' } },
-    { lost: { status: 504, body: '' } },
+    { lost: { status: 520, body: '' } },
+    { lost: { status: 524, body: '' } },
   ])('sends the same vote again when its answer is lost: $lost', async ({ lost }) => {
     api.answers = [{ status: 200, body: event() }, lost];
     expect(await run(LINK, '--people', '3')).toBe(0);
@@ -371,7 +372,7 @@ describe('demoVotes', () => {
       lost: new TypeError('fetch failed'),
       reason: 'No se ha podido llegar a https://qando.app (fetch failed).',
     },
-    { lost: { status: 502, body: 'Bad gateway' }, reason: 'qando no ha respondido (502).' },
+    { lost: { status: 524, body: '' }, reason: 'qando ha respondido 524.' },
   ])(
     'stops when the answers keep being lost, saying the vote may be stored: $reason',
     async ({ lost, reason }) => {
@@ -380,6 +381,28 @@ describe('demoVotes', () => {
       expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen')).toBe(1);
 
       expect(waits).toEqual([5000, 5000, 5000]);
+      expect(printed.slice(-1)).toEqual([
+        `${reason} Enviados 1 de 3 votos, y quizá también el de «Marcos»: el resultado ya no será el previsto, mejor en otro evento.`,
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      answer: { status: 404, body: failure('NOT_FOUND') },
+      reason: 'qando ha rechazado el voto de «Marcos» (404).',
+    },
+    {
+      answer: { status: 409, body: failure('VOTING_CLOSED') },
+      reason: 'La votación se ha cerrado mientras se votaba.',
+    },
+  ])(
+    'still says a vote may be stored when it stops after a lost answer: $reason',
+    async ({ answer, reason }) => {
+      const stored = { status: 201, body: { participationId: ids[0] } };
+      api.answers = [{ status: 200, body: event() }, stored, { status: 502, body: '' }, answer];
+      expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen')).toBe(1);
+
       expect(printed.slice(-1)).toEqual([
         `${reason} Enviados 1 de 3 votos, y quizá también el de «Marcos»: el resultado ya no será el previsto, mejor en otro evento.`,
       ]);

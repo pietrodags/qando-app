@@ -67,8 +67,11 @@ const TOKEN_BYTES = 16;
 const MOST_WAITS = 3;
 /** When qando does not say how long to wait. */
 const DEFAULT_WAIT_SECONDS = 60;
-/** What the proxy in front of qando answers when qando does not: the vote may still be stored. */
-const LOST_STATUSES = new Set([502, 503, 504]);
+/**
+ * From this status on a vote's answer is lost: qando failed, or a proxy in front of it answered
+ * for it (Render's 502–504, Cloudflare's 52x), and the vote may still be stored.
+ */
+const LOST_FROM = 500;
 /** The wait before a vote whose answer was lost is sent again. */
 const LOST_WAIT_SECONDS = 5;
 
@@ -241,10 +244,10 @@ async function vote(event: PublicEvent, request: Request, edges: Edges): Promise
   for (const [voter, votes] of plan.votes.entries()) {
     const label = labels[voter] ?? '';
     const body = event.anonymous ? { votes } : { name: label, votes };
-    const stop = await sent(url, body, request.origin, edges);
+    const stop = await sent(url, body, label, request.origin, edges);
     if (stop !== undefined) {
       edges.print('');
-      edges.print(stop(label, voter, voters));
+      edges.print(texts.stopped(stop.reason, voter, voters, stop.maybeStored ? label : undefined));
       return 1;
     }
     // A vote answers the options in the event's order.
@@ -282,17 +285,22 @@ function printPlan(event: PublicEvent, plan: VotePlan<Option>, voters: number, e
   edges.print('');
 }
 
-/** Why the run stops at a vote, said of its voter and of the votes sent before it. */
-type Stop = (voter: string, sent: number, total: number) => string;
+/** Why the run stops at a vote, and whether that vote may be stored all the same. */
+interface Stop {
+  readonly reason: string;
+  readonly maybeStored: boolean;
+}
 
 /**
- * Sends one vote: `undefined` once it is stored, or why the run stops there. A vote whose answer
- * is lost (the network failed, or the proxy in front of qando answered for it) may be stored: it
- * is sent again with the same token, which stores nothing twice, up to three times.
+ * Sends one vote of `voter`: `undefined` once it is stored, or why the run stops there. A vote
+ * whose answer is lost (the network failed, or qando or the proxies in front of it answered
+ * 500 or above) may be stored: it is sent again with the same token, which stores nothing twice,
+ * up to three times, and from then on may be stored whatever stops the run.
  */
 async function sent(
   url: string,
   body: object,
+  voter: string,
   origin: string,
   edges: Edges,
 ): Promise<Stop | undefined> {
@@ -312,23 +320,24 @@ async function sent(
       lost = texts.unreachable(origin, reasonOf(error));
       return undefined;
     });
-    if (answer !== undefined && !LOST_STATUSES.has(answer.status)) return stopOf(answer);
-    if (answer !== undefined) lost = texts.gatewayFailed(answer.status);
+    if (answer !== undefined && answer.status < LOST_FROM) {
+      const reason = whyStopped(answer, voter);
+      return reason === undefined ? undefined : { reason, maybeStored: tries > 0 };
+    }
+    if (answer !== undefined) lost = texts.answered(answer.status);
   }
-  return (voter, sent, total) => texts.lostAnswer(lost, voter, sent, total);
+  return { reason: lost, maybeStored: true };
 }
 
-/** What a vote's answer means for the run: `undefined` once the vote is stored. */
-function stopOf(answer: { status: number; body: unknown }): Stop | undefined {
+/** Why a vote's answer stops the run: `undefined` once the vote is stored. */
+function whyStopped(answer: { status: number; body: unknown }, voter: string): string | undefined {
   if (answer.status === 201) return undefined;
-  if (answer.status === 429) return (_, sent, total) => texts.tooManyRequests(sent, total);
+  if (answer.status === 429) return texts.tooManyRequests;
   const conflict = errorResponseOf(castVoteEndpoint, answer.status, answer.body);
   if (conflict?.status === 409) {
-    const stopped =
-      conflict.body.error.code === 'VOTING_CLOSED' ? texts.votingClosed : texts.optionsChanged;
-    return (_, sent, total) => stopped(sent, total);
+    return conflict.body.error.code === 'VOTING_CLOSED' ? texts.votingClosed : texts.optionsChanged;
   }
-  return (voter, sent, total) => texts.rejected(voter, answer.status, sent, total);
+  return texts.rejected(voter, answer.status);
 }
 
 /**
