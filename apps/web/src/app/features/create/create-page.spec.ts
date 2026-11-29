@@ -381,6 +381,11 @@ describe('CreatePage', () => {
       // jsdom lays nothing out: the row is where it is, carried by nothing.
       const row = card(fixture)?.querySelector<HTMLElement>('app-wizard-times app-save-offer');
       expect(row?.style.translate).toBe('0px 0px');
+      // Faded and taken off the page before the test ends, which takes the stand-in away.
+      clock.advance(400);
+      await vi.waitFor(() => {
+        expect(card(fixture)?.querySelector('app-wizard-times')).toBeNull();
+      });
     });
 
     it('moves the focus to the card when the times give way to their summary, and back', async () => {
