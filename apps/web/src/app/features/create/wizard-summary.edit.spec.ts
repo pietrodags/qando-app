@@ -4,6 +4,8 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { type TestPage, installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { restoreWindow, setWindow } from '../../../test/window-values';
 import { type DateSelection, NO_DATES } from './date-selection';
 import type { DayTime, DayTimes } from './day-times';
@@ -100,10 +102,19 @@ describe('WizardSummary, correcting a column', () => {
   async function render(
     selection: DateSelection,
     noMouse = false,
-    { left = false, narrow = false }: { left?: boolean; narrow?: boolean } = {},
+    {
+      left = false,
+      narrow = false,
+      animated = false,
+    }: { left?: boolean; narrow?: boolean; animated?: boolean } = {},
   ): Promise<void> {
     installTestScreen({ [WIDE]: !narrow, [NO_MOUSE]: noMouse });
-    TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
+    // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+    TestBed.configureTestingModule({
+      imports: [Host],
+      providers: [provideI18n()],
+      animationsEnabled: animated,
+    });
     if (left) TestBed.inject(PartHandover).leave();
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.selection.set(selection);
@@ -468,6 +479,25 @@ describe('WizardSummary, correcting a column', () => {
 
       expect(step().querySelector('.tools')).not.toBeNull();
       expect(adder()).toBeNull();
+    });
+
+    it('carries the row of the "+" button with the arrows while the card glides as a column opens', async () => {
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await render(withTimes({ [SATURDAY]: { marked: [at('18:00')] } }), true, { animated: true });
+      await TestBed.inject(Motion).load();
+
+      await click(edit('sábado, 20 de junio'));
+
+      // jsdom lays nothing out: the row and the arrows are where they are, carried by nothing.
+      const carried = (selector: string): string | undefined =>
+        step().querySelector<HTMLElement>(selector)?.style.translate;
+      expect([carried('app-save-offer'), carried('app-step-pager')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
     });
 
     it('shows the "+" of the open column with the button, which leaves it open, and a "+" saves its time', async () => {

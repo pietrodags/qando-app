@@ -377,7 +377,7 @@ describe('CreatePage', () => {
       expect(document.activeElement).toBe(card(fixture));
     });
 
-    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows carried with the card and their questions changed by cut', async () => {
+    it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows and the counter over them carried with the card and their questions changed by cut', async () => {
       // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
       TestBed.configureTestingModule({ animationsEnabled: true });
       // The steps' own leave animations, CSS ones, which jsdom does not play.
@@ -401,10 +401,22 @@ describe('CreatePage', () => {
         '0px 0px',
         '0px 0px',
       ]);
+      // The options counter over the arrows travels with them.
+      const counter = (part: string): string | undefined =>
+        card(fixture)?.querySelector<HTMLElement>(`${part} app-option-counter`)?.style.translate;
+      expect([counter('app-wizard-times'), counter('app-wizard-summary')]).toEqual([
+        '0px 0px',
+        '0px 0px',
+      ]);
+      const whole = (element: HTMLElement | null | undefined): string[] => [
+        element?.style.visibility ?? 'none',
+        element?.style.opacity ?? 'none',
+      ];
       const question = (part: string): HTMLElement | null | undefined =>
         card(fixture)?.querySelector<HTMLElement>(`${part} .question`);
       expect(question('app-wizard-times')?.style.visibility).toBe('hidden');
-      expect(question('app-wizard-summary')?.getAttribute('style')).toBeNull();
+      // Neither hidden nor faded.
+      expect(whole(question('app-wizard-summary'))).toEqual(['', '']);
       // Angular takes it off the page a task after it has faded.
       clock.advance(400);
       await vi.waitFor(() => {
@@ -419,7 +431,7 @@ describe('CreatePage', () => {
         '0px 0px',
       ]);
       expect(question('app-wizard-summary')?.style.visibility).toBe('hidden');
-      expect(question('app-wizard-times')?.getAttribute('style')).toBeNull();
+      expect(whole(question('app-wizard-times'))).toEqual(['', '']);
       clock.advance(400);
       await vi.waitFor(() => {
         expect(card(fixture)?.querySelector('app-wizard-summary')).toBeNull();

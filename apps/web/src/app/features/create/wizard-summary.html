@@ -167,17 +167,17 @@
 
 <!-- Over the arrows, the options counter once they are near the most: without a mouse, while a
      column is open, in the middle of the row of the button that shows its "+"; otherwise in a row
-     of its own then. -->
+     of its own then. It starts the foot that travels with the card's bottom edge while the card
+     glides, the arrows under it. -->
 @if (touch && opened() !== null) {
-  <app-save-offer [times]="selection" [savable]="savable()">
+  <app-save-offer appSwapFoot [times]="selection" [savable]="savable()">
     <app-option-counter [selection]="selection()" />
   </app-save-offer>
 } @else {
-  <app-option-counter class="over-arrows" [selection]="selection()" />
+  <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
 }
 
 <app-step-pager
-  appSwapFoot
   [page]="first()"
   [pages]="places()"
   [backLabel]="'create.summary.back' | transloco"

@@ -77,7 +77,8 @@ describe('Swap, of parts inside another part', () => {
         this.style.height === ''
           ? Number(this.dataset['height'] ?? 0)
           : parseFloat(this.style.height);
-      return { height, top: Number(this.dataset['top'] ?? 0) } as DOMRect;
+      const top = Number(this.dataset['top'] ?? 0);
+      return { height, top, bottom: top + height } as DOMRect;
     });
   });
 
@@ -132,6 +133,12 @@ describe('Swap, of parts inside another part', () => {
     return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
   }
 
+  /** How far up from its bottom `element` is cut off, in px (a reach past it when negative); null when it is not. */
+  function cutBelow(element: HTMLElement): number | null {
+    const bottom = /^inset\(-100vh -100vw (-?[\d.]+)px -100vw\)$/.exec(element.style.clipPath)?.[1];
+    return bottom === undefined ? null : parseFloat(bottom);
+  }
+
   async function advance(fixture: ComponentFixture<Host>, ms: number): Promise<void> {
     clock.advance(ms);
     await fixture.whenStable();
@@ -144,7 +151,8 @@ describe('Swap, of parts inside another part', () => {
     const box = get(fixture, '.box');
     expect(box.style.height).toBe('300px');
     expect(get(fixture, '.column.a').style.height).toBe('');
-    expect(get(fixture, '.column.a').style.clipPath).toBe('');
+    // Not clipped as a box that glides.
+    expect(get(fixture, '.column.a').style.clipPath).not.toContain('glide-overhang');
 
     clock.advance(200);
     expect(parseFloat(box.style.height)).toBeCloseTo(387.5, 1);
@@ -199,6 +207,23 @@ describe('Swap, of parts inside another part', () => {
 
     expect(get(fixture, '.box').style.height).toBe('300px');
     expect(carried(get(fixture, '.foot'))).toBe(-80);
+  });
+
+  it("shows below the box's bottom edge only the foot of the part around while it glides: its columns end at the edge", async () => {
+    const fixture = await render();
+
+    await open(fixture, 'a', 400);
+    // The open column reaches 395 px down.
+    get(fixture, '.column.a').dataset['height'] = '395';
+
+    clock.advance(200);
+    // The box is 387.5 px tall.
+    expect(cutBelow(get(fixture, '.column.a'))).toBeCloseTo(7.5, 1);
+    expect(cutBelow(get(fixture, '.column.b'))).toBeCloseTo(-387.5, 1);
+    expect(get(fixture, '.foot').style.clipPath).toBe('');
+
+    await advance(fixture, 200);
+    expect(get(fixture, '.column.a').style.clipPath).toBe('');
   });
 
   it("carries the foot of the part around with the box's bottom edge while it glides", async () => {

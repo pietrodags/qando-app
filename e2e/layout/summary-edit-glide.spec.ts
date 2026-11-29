@@ -3,7 +3,7 @@
 // take each other's place, also when one column's edit gives way to another's (a column that
 // glided on its own would make the card dip and come back up). Clipped only below its bottom edge,
 // which the step's round arrows ride with their shadows, as far above it in every frame as when
-// the card is still. The wizard sends nothing before its last
+// the card is still, and on a touch screen the row of the "+" button over them with them. The wizard sends nothing before its last
 // step, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -25,17 +25,21 @@ interface Frame {
   readonly arrows: number;
   /** How far above the box's bottom edge the step's round arrows end, without their shadows. */
   readonly above: number;
+  /** How far above the arrows the row of the "+" button ends, while it is there. */
+  readonly offer: number | null;
 }
 
 /**
  * What the recording ends with: every frame the box glided in, its height before and once still,
- * and how far above its bottom edge the arrows end once still.
+ * how far above its bottom edge the arrows end once still, and the row of the "+" button above
+ * them.
  */
 interface Recording {
   readonly frames: Frame[];
   readonly before: number;
   readonly after: number;
   readonly above: number;
+  readonly offer: number | null;
 }
 
 /** The list of a day's boxes on the summary, which a press opens to correct it. */
@@ -63,6 +67,13 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
         const above = (): number =>
           box.getBoundingClientRect().bottom -
           Math.max(...arrows().map((arrow) => arrow.getBoundingClientRect().bottom));
+        const offer = (): number | null => {
+          const row = card.querySelector('app-save-offer');
+          return row === null
+            ? null
+            : Math.min(...arrows().map((arrow) => arrow.getBoundingClientRect().top)) -
+                row.getBoundingClientRect().bottom;
+        };
         /** How far below its box a shadow reaches: its offset, blur and spread, if it is outside. */
         const below = (shadow: string): number => {
           if (shadow.includes('inset')) return 0;
@@ -82,6 +93,7 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
               height,
               shown: edge - (bottom ?? NaN),
               above: above(),
+              offer: offer(),
               arrows: Math.max(
                 ...arrows().map(
                   (arrow) =>
@@ -98,7 +110,8 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
           }
           if (performance.now() - start < ms) requestAnimationFrame(frame);
           else {
-            resolve({ frames, before, after: box.getBoundingClientRect().height, above: above() });
+            const after = box.getBoundingClientRect().height;
+            resolve({ frames, before, after, above: above(), offer: offer() });
           }
         };
         requestAnimationFrame(frame);
@@ -127,13 +140,13 @@ async function still(page: Page): Promise<void> {
  * The frames glide one way, from the height before to the one after, never past either, with the
  * arrows as far above the bottom edge as once still.
  */
-function expectGlide({ frames, before, after, above: still }: Recording): void {
+function expectGlide({ frames, before, after, above: still, offer: row }: Recording): void {
   // Seen while it glides, over more than a few frames.
   expect(frames.length).toBeGreaterThan(5);
   const low = Math.min(before, after) - 0.5;
   const high = Math.max(before, after) + 0.5;
   let last = before;
-  for (const [place, { height, shown, arrows, above }] of frames.entries()) {
+  for (const [place, { height, shown, arrows, above, offer }] of frames.entries()) {
     const at = `frame ${String(place)}`;
     expect(height, at).toBeGreaterThanOrEqual(low);
     expect(height, at).toBeLessThanOrEqual(high);
@@ -143,12 +156,13 @@ function expectGlide({ frames, before, after, above: still }: Recording): void {
     expect(shown, at).toBeGreaterThanOrEqual(arrows - 0.5);
     // The arrows ride the bottom edge: never apart from it, not even for a frame.
     expect(Math.abs(above - still), at).toBeLessThanOrEqual(0.5);
+    // The row of the "+" button travels with them.
+    if (row !== null) expect(Math.abs((offer ?? NaN) - row), at).toBeLessThanOrEqual(0.5);
   }
 }
 
-test('a column opened to correct it, and another after it, glide the card as a whole', async ({
-  page,
-}) => {
+/** On to the summary of the times, a time marked on the first day, once it is still. */
+async function toSummary(page: Page): Promise<void> {
   await openTimes(page, { running: true });
   await columns(page)
     .first()
@@ -158,6 +172,12 @@ test('a column opened to correct it, and another after it, glide the card as a w
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
   await still(page);
+}
+
+test('a column opened to correct it, and another after it, glide the card as a whole', async ({
+  page,
+}) => {
+  await toSummary(page);
 
   const opening = await framesWhile(page, () => dayList(page, 'sábado, 20 de junio').click());
   await expect(currentStep(page).locator('app-hour-column')).toHaveCount(1);
@@ -175,4 +195,22 @@ test('a column opened to correct it, and another after it, glide the card as a w
   await expect(currentStep(page).locator('app-hour-column')).toHaveCount(0);
   expect(closing.after).toBeLessThan(closing.before - 10);
   expectGlide(closing);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('the row of the "+" button over the arrows glides with them as a column opens', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a computer has a mouse');
+    await toSummary(page);
+
+    const opening = await framesWhile(page, () => dayList(page, 'sábado, 20 de junio').click());
+
+    await expect(currentStep(page).locator('app-save-offer')).toHaveCount(1);
+    expect(opening.offer).not.toBeNull();
+    expectGlide(opening);
+  });
 });

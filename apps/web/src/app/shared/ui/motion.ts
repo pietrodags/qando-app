@@ -65,7 +65,8 @@ const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
 /**
  * What a gliding box clips: only what reaches below its bottom edge and the room its card leaves
- * under it (`--glide-overhang`), never above it or at its sides.
+ * under it (`--glide-overhang`), never above it or at its sides. That room is for the shadows of
+ * the parts' feet (`SwapFoot`): the rest of each part ends at the edge.
  */
 const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)';
 
@@ -90,6 +91,14 @@ export interface Unfolding {
   stop(): void;
 }
 
+/** What of `part` is not its `foot`: its children that neither are in the foot nor hold some of it. */
+function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] {
+  return [...part.children].filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && !foot.some((element) => child.contains(element)),
+  );
+}
+
 /** How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds). */
 function heightOf(element: HTMLElement): number {
   return element.getBoundingClientRect().height;
@@ -104,6 +113,8 @@ interface Glide {
   readonly glide: Tween;
   /** Draws the box and its feet as the glide is now, from what fills the box as it is now. */
   readonly follow: () => void;
+  /** What of those parts is not their foot, cut off at the box's bottom edge while it glides. */
+  readonly cut: ReadonlySet<HTMLElement>;
 }
 
 /** A part fading in over the one whose place it takes, in the box they share. */
@@ -245,10 +256,11 @@ export class Motion {
    * then it fades out under it. What they mark to change by cut (`SwapCut`) does so at once,
    * whole in the part that came and gone from the other. The box glides from the height it had to
    * the new part's, following it as it changes, its bottom edge carrying each part's foot
-   * (`SwapFoot`); what reaches below it is clipped (`GLIDE_CLIP`). Parts inside another part (a
-   * column of the summary, its boxes or its hours) glide the box of the part around them instead,
-   * from how tall it was last drawn, carrying its foot: the card glides once as a whole, also when
-   * several of them change at once. `gone` takes the part off the page: once it has faded, at
+   * (`SwapFoot`); below it only the feet show, what reaches further down clipped (`GLIDE_CLIP`),
+   * the rest of the parts ending at the edge. Parts inside another part (a column of the summary,
+   * its boxes or its hours) glide the box of the part around them instead, from how tall it was
+   * last drawn, carrying its foot: the card glides once as a whole, also when several of them
+   * change at once. `gone` takes the part off the page: once it has faded, at
    * once when nothing came or nothing moves.
    */
   giveWay(going: HTMLElement, gone: () => void): void {
@@ -357,15 +369,34 @@ export class Motion {
     const start = before === undefined ? from : heightOf(box);
     box.style.clipPath = GLIDE_CLIP;
     const carried = [...new Set([...(before?.feet ?? []), ...feet])];
-    const footOf = carried.map((part) => ({ part, foot: this.foot(part) }));
+    const footOf = carried.map((part) => {
+      const foot = this.foot(part);
+      return { part, foot, rest: restOf(part, foot) };
+    });
+    const cut = new Set(before?.cut);
     const progress = { done: 0 };
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
+    // Everything read before anything is written, for the page to be laid out once.
     const follow = (): void => {
       const height = start + (heightOf(fills) - start) * progress.done;
+      const edge = box.getBoundingClientRect().top + height;
+      const drawn = footOf.map(({ part, foot, rest }) => ({
+        foot,
+        by: `0px ${String(height - heightOf(part))}px`,
+        rest: rest.map((element) => ({
+          element,
+          below: element.getBoundingClientRect().bottom - edge,
+        })),
+      }));
       box.style.height = `${String(height)}px`;
-      for (const { part, foot } of footOf) {
-        const by = `0px ${String(height - heightOf(part))}px`;
+      for (const { foot, by, rest } of drawn) {
         for (const element of foot) element.style.translate = by;
+        // Below the bottom edge only the feet show, down to the room the card leaves for their
+        // shadows: the rest of the part ends at the edge.
+        for (const { element, below } of rest) {
+          element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
+          cut.add(element);
+        }
       }
     };
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
@@ -380,10 +411,11 @@ export class Motion {
         for (const { foot } of footOf) {
           for (const element of foot) element.style.removeProperty('translate');
         }
+        for (const element of cut) element.style.removeProperty('clip-path');
         this.glides.delete(box);
       },
     });
-    this.glides.set(box, { fills, feet: carried, glide, follow });
+    this.glides.set(box, { fills, feet: carried, glide, follow, cut });
   }
 
   /** The outermost part that holds `box`, if a part does: `box` itself when it is one. */
@@ -560,9 +592,10 @@ export class Swap {
 }
 
 /**
- * On the element that starts the foot of a part (`Swap`), in the part's own template: it and
- * what follows it in the part, a step's arrows and what is under them, travel with the bottom
- * edge of the box while it glides, so that they end the card all along.
+ * On the element that starts the foot of a part (`Swap`), at the top of the part's own template
+ * (a step's row over its arrows): it and what follows it in the part, the step's arrows and what
+ * is under them, travel with the bottom edge of the box while it glides, so that they end the
+ * card all along, and only they show below that edge.
  */
 @Directive({ selector: '[appSwapFoot]' })
 export class SwapFoot {
