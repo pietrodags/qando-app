@@ -124,7 +124,9 @@ describe('MyEventsPage', () => {
     httpTesting.expectOne('/api/me/events').flush([excursion, dinner]);
     await harness.fixture.whenStable();
 
-    (harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('li a')[1]?.click();
+    (harness.fixture.nativeElement as HTMLElement)
+      .querySelectorAll<HTMLAnchorElement>('li a')[1]
+      ?.click();
     await harness.fixture.whenStable();
 
     expect(router.url).toBe('/manage/C3naVeran0');

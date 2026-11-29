@@ -806,7 +806,10 @@ describe('ManagePage', () => {
     }
 
     /** The event's management page, opened from the list of events or from somewhere else. */
-    async function arrive(from: 'the list' | 'elsewhere', event: ManagedEvent = cena): Promise<void> {
+    async function arrive(
+      from: 'the list' | 'elsewhere',
+      event: ManagedEvent = cena,
+    ): Promise<void> {
       router().resetConfig([
         { path: 'my-events', component: Around },
         { path: 'manage/k3Jd9', component: ManageRoute },
@@ -845,15 +848,22 @@ describe('ManagePage', () => {
     it.each([
       ['the results button', 'a.to-results', { ...cena, state: 'open' as const, voters: 0 }],
       ['"Ver los resultados completos"', 'app-final-date a.results', cena],
-      ['the link to edit the options', 'app-final-date a.edit', { ...cena, state: 'open' as const, voters: 0 }],
-      ['the confirmed date\'s results link', 'app-final-date a.results', confirmed],
-    ])('opens the page under it from %s with the way back to it', async (_link, selector, event) => {
-      await arrive('elsewhere', event);
+      [
+        'the link to edit the options',
+        'app-final-date a.edit',
+        { ...cena, state: 'open' as const, voters: 0 },
+      ],
+      ["the confirmed date's results link", 'app-final-date a.results', confirmed],
+    ])(
+      'opens the page under it from %s with the way back to it',
+      async (_link, selector, event) => {
+        await arrive('elsewhere', event);
 
-      element().querySelector<HTMLAnchorElement>(selector)!.click();
-      await update();
+        element().querySelector<HTMLAnchorElement>(selector)!.click();
+        await update();
 
-      expect(around().trail.back?.url).toBe('/manage/k3Jd9');
-    });
+        expect(around().trail.back?.url).toBe('/manage/k3Jd9');
+      },
+    );
   });
 });
