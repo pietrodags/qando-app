@@ -1,6 +1,7 @@
 // How a page's card arrives, as the browser draws it frame by frame: it fades in rising a little,
-// its pieces come in one after another (at most six in turn, the rest with the sixth), and
-// "Cargando…" shows only when the wait is long; with reduced motion everything is there at once.
+// its pieces come in one after another (at most six in turn, the rest with the sixth), and a
+// page loading shows its spinner only when the wait is long; with reduced motion everything is
+// there at once.
 // It runs once, on a computer's screen; the API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
@@ -237,9 +238,10 @@ test.describe('with motion', () => {
     }
   });
 
-  test('"Cargando…" stays unseen when the answer comes quickly', async ({ page }) => {
+  // The answers of the app's server take 0.4 to 0.75 s: the spinner would only flash.
+  test('The spinner stays unseen when the answer comes within a second', async ({ page }) => {
     await page.route('**/api/results/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 800));
       await route.fulfill({ json: results() });
     });
     await recordFrames(page, { loading: '.loading' });
@@ -252,20 +254,20 @@ test.describe('with motion', () => {
     expect(Math.max(...loading.map(({ opacity }) => opacity))).toBe(0);
   });
 
-  test('"Cargando…" fades in once the wait passes 0.3 s', async ({ page }) => {
+  test('The spinner fades in once the wait passes 1 s', async ({ page }) => {
     await page.route('**/api/results/**', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await new Promise((resolve) => setTimeout(resolve, 2200));
       await route.fulfill({ json: results() });
     });
     await recordFrames(page, { loading: '.loading' });
     await page.goto(`/results/${'r'.repeat(22)}`);
     await expect(page.locator('.loading')).toBeVisible();
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1600);
     const loading = one(await page.evaluate(() => window.arrivalFrames ?? {}), 'loading');
 
     const [first] = loading;
     const shown = loading.find(({ opacity }) => opacity > 0.05);
-    expect((shown?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(280);
+    expect((shown?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(980);
     expect(loading.at(-1)?.opacity).toBe(1);
   });
 });
