@@ -500,6 +500,7 @@
   // A page's card as it arrives (`arrival`): it fades in rising a little and its pieces come in
   // one after another; a page loading waits before its spinner shows, a second: the app's server
   // answers in 0.4 to 0.75 s, and a shorter wait made it flash between pages (owner, 2026-11-29).
+  // The same with reduced motion: a wait is not motion.
   // The motion's smooth curve, GSAP's `power2.out` written for CSS: a page's card shows before
   // the motion's engine has loaded.
   --q-arrive-duration: 400ms;
@@ -537,6 +538,5 @@
     --q-arrive-duration: 0ms;
     --q-arrive-piece-duration: 0ms;
     --q-arrive-stagger-duration: 0ms;
-    --q-loading-delay-duration: 0ms;
   }
 }

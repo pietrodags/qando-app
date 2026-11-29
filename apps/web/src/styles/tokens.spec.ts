@@ -189,19 +189,21 @@ describe('design tokens', () => {
     expect(token('--q-chatgpt-logo')).toBe(token('--q-text'));
   });
 
-  it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn", () => {
+  it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn, and its wait, which is not motion", () => {
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(
       tokensSource,
     )?.[1];
-    const pulse = '--q-loading-pulse-duration';
+    const kept = { '--q-loading-pulse-duration': '2s', '--q-loading-delay-duration': '1000ms' };
     const durations = [...tokens().keys()].filter(
-      (name) => name.includes('-duration') && name !== pulse,
+      (name) => name.includes('-duration') && !(name in kept),
     );
     expect(durations.length).toBeGreaterThan(0);
     for (const name of durations) {
       expect(reduced, name).toMatch(new RegExp(`${name}\\s*:\\s*0ms`));
     }
-    expect(reduced).not.toContain(pulse);
-    expect(token(pulse)).toBe('2s');
+    for (const [name, value] of Object.entries(kept)) {
+      expect(reduced).not.toContain(name);
+      expect(token(name)).toBe(value);
+    }
   });
 });

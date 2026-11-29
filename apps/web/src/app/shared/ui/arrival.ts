@@ -6,7 +6,7 @@ import { Directive, ElementRef, inject, signal } from '@angular/core';
  * is never drawn whole before it fades in, and loses it once its own animations have all ended
  * (the last one keeps it until its last piece has come): what changes in it afterwards does not
  * arrive again. Put on the page again, it arrives again. With reduced motion its animations last
- * nothing and it has arrived at once.
+ * nothing and it has arrived at once (a page loading, once its wait has passed).
  */
 @Directive({
   selector: '[appArrival]',
