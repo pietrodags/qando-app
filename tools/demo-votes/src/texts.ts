@@ -91,7 +91,7 @@ export const texts = {
 
   waiting: (seconds: number) => `  Demasiadas peticiones seguidas: espero ${String(seconds)} s…`,
   noAnswer: (seconds: number) =>
-    `  qando no responde: espero ${String(seconds)} s y envío el mismo voto otra vez…`,
+    `  No sé si el voto ha llegado: espero ${String(seconds)} s y lo envío otra vez (no se guarda dos veces)…`,
   tooManyRequests: 'qando no acepta más peticiones por ahora.',
   votingClosed: 'La votación se ha cerrado mientras se votaba.',
   optionsChanged: 'Las opciones del evento han cambiado mientras se votaba.',

@@ -360,7 +360,9 @@ describe('demoVotes', () => {
     expect(await run(LINK, '--people', '3')).toBe(0);
 
     expect(waits).toEqual([5000]);
-    expect(printed).toContain('  qando no responde: espero 5 s y envío el mismo voto otra vez…');
+    expect(printed).toContain(
+      '  No sé si el voto ha llegado: espero 5 s y lo envío otra vez (no se guarda dos veces)…',
+    );
     const sent = votesSent();
     expect(sent).toHaveLength(4);
     expect(sent[1]?.headers.get('x-vote-token')).toBe(sent[0]?.headers.get('x-vote-token'));
