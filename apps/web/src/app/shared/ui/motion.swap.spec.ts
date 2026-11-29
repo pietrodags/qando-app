@@ -61,7 +61,7 @@ describe('Swap', () => {
         this.style.height === ''
           ? Number(this.dataset['height'] ?? 0)
           : parseFloat(this.style.height);
-      return { height } as DOMRect;
+      return { height, top: 0 } as DOMRect;
     });
   });
 

@@ -115,6 +115,7 @@ type SummaryColumn = TimeColumn & {
     SaveOffer,
     ScrollFold,
     StepPager,
+    Swap,
     SwapCut,
     SwapFoot,
     TranslocoPipe,

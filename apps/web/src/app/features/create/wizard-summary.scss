@@ -5,6 +5,12 @@
 // The voting page's boxes of times, each option in the colours of an option that can be made.
 @include time-blocks.rules;
 
+// A column's boxes with their ︿ and ﹀, laid out as if the column held them itself.
+.options {
+  display: flex;
+  flex-direction: column;
+}
+
 // Its ︿ and ﹀ in the room of the times' (`--fold-room`), so that the boxes start where the hours
 // did.
 .fold-row {
