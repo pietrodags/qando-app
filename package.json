@@ -13,6 +13,7 @@
     "apps/api",
     "apps/web",
     "tools/guide-check",
+    "tools/demo-votes",
     "e2e"
   ],
   "scripts": {
@@ -31,7 +32,8 @@
     "check:guide": "node tools/guide-check/src/main.ts",
     "check:references": "node tools/guide-check/src/references-main.ts",
     "start:api": "npm run start --workspace @qando/api",
-    "start:web": "npm run start --workspace @qando/web"
+    "start:web": "npm run start --workspace @qando/web",
+    "demo:votes": "tsx --conditions=@qando/source tools/demo-votes/src/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
