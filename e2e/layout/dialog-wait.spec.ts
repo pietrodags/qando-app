@@ -168,14 +168,20 @@ test.describe('the modal of a day with many times', () => {
       room: list.scrollHeight - list.clientHeight,
       page: window.scrollY,
     }));
-    // Swiped up at once, to reach the later times.
-    await browser.send('Input.synthesizeScrollGesture', {
-      x,
-      y,
-      yDistance: -150,
-      speed: 3000,
-      gestureSourceType: 'touch',
+    // Swiped up at once, to reach the later times: touch by touch, which the browser turns into
+    // the gesture the same way on every system (its own synthetic gesture scrolls nothing on
+    // Linux).
+    await browser.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y }],
     });
+    for (let moved = 10; moved <= 150; moved += 10) {
+      await browser.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y - moved }],
+      });
+    }
+    await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
     expect(before.room).toBeGreaterThan(150);
     await expect
