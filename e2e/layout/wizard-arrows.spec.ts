@@ -107,13 +107,23 @@ test("the way of a range being made is larger, red as the trash under the mouse,
         content: arrow.content,
         color: arrow.color,
         size: arrow.fontSize,
+        weight: arrow.fontWeight,
+        width: arrow.width,
         from: left,
         to: left + parseFloat(arrow.width),
       };
     });
   const { from, to, ...drawn } = way;
-  expect(drawn).toEqual({ content: '"›"', color: red, size: '32px' });
-  // Below 650 px the month's card reaches the step's sides: the arrow stays on the step's card.
+  // Below 650 px the month's card reaches the step's sides: the arrow's box is narrower, nearer
+  // the day, and it stays on the step's card.
+  const narrow = (page.viewportSize()?.width ?? NaN) < 650;
+  expect(drawn).toEqual({
+    content: '"›"',
+    color: red,
+    size: '32px',
+    weight: '400',
+    width: narrow ? '12px' : '20px',
+  });
   expect(from).toBeGreaterThanOrEqual(card?.x ?? NaN);
   expect(to).toBeLessThanOrEqual((card?.x ?? NaN) + (card?.width ?? NaN));
 });
