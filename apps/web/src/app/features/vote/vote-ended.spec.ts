@@ -251,4 +251,19 @@ describe('VoteEnded', () => {
     expect(heading?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(heading);
   });
+
+  it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    try {
+      await render({ kind: 'cancelled', title: 'Cena de verano' });
+      TestBed.tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
 });

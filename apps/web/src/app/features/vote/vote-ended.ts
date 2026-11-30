@@ -12,6 +12,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
+import { focusIfFree } from '../../shared/ui/focus-if-free';
 import { capitalised, optionInFull, zoneCity } from './display';
 
 /** A vote sent from the open page arrived after voting ended: a new one, or an edit. */
@@ -49,7 +50,8 @@ export type Ended =
  * The card of the voting page once voting has ended, in place of the steps: the event's title,
  * the state's icon and heading, and what it means to the voter. Closed on the white step card,
  * confirmed on the thank-you green with the chosen date, cancelled on peach. Takes the focus to
- * its heading, so a screen reader follows the page when a refused vote turns it into this card.
+ * its heading, so a screen reader follows the page when a refused vote turns it into this card,
+ * unless the person put the focus elsewhere meanwhile (the account menu opened as it loaded).
  * What the page puts in it goes under it, but an arrow back (`app-back-link`), which goes before
  * the title, the title keeping room for it.
  */
@@ -101,7 +103,7 @@ export class VoteEnded {
 
   constructor() {
     afterNextRender(() => {
-      this.heading().nativeElement.focus();
+      focusIfFree(this.heading().nativeElement);
     });
   }
 }

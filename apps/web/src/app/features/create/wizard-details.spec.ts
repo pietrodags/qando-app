@@ -215,6 +215,39 @@ describe('WizardDetails', () => {
       expect(document.activeElement).toBe(titleField(fixture));
     });
 
+    it('stays where the person put it before the step arrived, as on the account menu’s button', async () => {
+      const elsewhere = document.createElement('button');
+      document.body.append(elsewhere);
+      elsewhere.focus();
+
+      try {
+        const fixture = await render();
+
+        expect(document.activeElement).toBe(elsewhere);
+        expect(document.activeElement).not.toBe(titleField(fixture));
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
+    it('starts in the title too when the focus is on what holds the step, its card', async () => {
+      const card = document.createElement('section');
+      card.tabIndex = -1;
+      document.body.append(card);
+      const fixture = TestBed.createComponent(WizardDetails);
+      card.append(fixture.nativeElement as HTMLElement);
+      card.focus();
+
+      try {
+        fixture.componentRef.setInput('details', { organizerName: '', title: '' });
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(titleField(fixture));
+      } finally {
+        card.remove();
+      }
+    });
+
     it('stays where it was on a phone, where the keyboard would cover the step', async () => {
       screen.set('(min-width: 650px)', false);
       const fixture = await render();

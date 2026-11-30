@@ -5,7 +5,7 @@
   aria-controls="account-menu"
   [attr.aria-label]="'shell.account' | transloco: { who: who() }"
   [attr.aria-expanded]="open()"
-  (click)="open.set(!open())"
+  (click)="toggleMenu()"
 >
   <span class="initial" aria-hidden="true">
     <!-- The circle of the "Entrar" icon's line. -->

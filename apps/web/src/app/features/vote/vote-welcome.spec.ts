@@ -367,6 +367,21 @@ describe('VoteWelcome', () => {
       expect(document.activeElement).toBe(nameField(fixture));
     });
 
+    it('leaves the cursor where the person put it before the page arrived, as on the account menu’s button', async () => {
+      const elsewhere = document.createElement('button');
+      document.body.append(elsewhere);
+      elsewhere.focus();
+
+      try {
+        const fixture = await render(cenaDeVerano);
+
+        expect(document.activeElement).toBe(elsewhere);
+        expect(document.activeElement).not.toBe(nameField(fixture));
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
     it('leaves the cursor out on a phone, where the keyboard would cover the note', async () => {
       screen.set('(min-width: 650px)', false);
       const fixture = await render(cenaDeVerano);

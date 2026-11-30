@@ -174,6 +174,21 @@ describe('AccountMenu', () => {
     expect(document.activeElement).toBe(toggle());
   });
 
+  it('holds the focus on its button once pressed, which Safari leaves on the page, so Escape reaches it', async () => {
+    await render();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    // Like Safari, the test's browser gives a pressed button no focus.
+    await open();
+
+    expect(document.activeElement).toBe(toggle());
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await stable();
+    expect(menu()).toBeNull();
+  });
+
   it('leaves the focus where it is when Escape is pressed with the menu closed', async () => {
     await render();
     outside.focus();
