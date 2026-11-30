@@ -108,16 +108,55 @@ describe('planVotes', () => {
     }
   });
 
-  it('lets everyone attend the winner and its alternatives, and nobody else attend every option', () => {
+  it('lets one voter in ten, at least one, miss the winner and each alternative, and fewer attend every other option', () => {
+    for (const { optionIds, voters, winner } of everyPlan()) {
+      const plan = planVotes(optionIds, voters, winner);
+      const attending = voters - Math.ceil(voters / 10);
+      const top = [plan.winner, ...plan.alternatives];
+      for (const optionId of top) expect(attendingOn(plan, optionId)).toBe(attending);
+      for (const optionId of optionIds.filter((id) => !top.includes(id))) {
+        expect(attendingOn(plan, optionId)).toBeGreaterThan(0);
+        expect(attendingOn(plan, optionId)).toBeLessThan(attending);
+      }
+    }
+  });
+
+  it.each([
+    { voters: 3, missing: 1 },
+    { voters: 10, missing: 1 },
+    { voters: 11, missing: 2 },
+    { voters: 20, missing: 2 },
+    { voters: 21, missing: 3 },
+    { voters: 30, missing: 3 },
+  ])('has $missing of $voters voters miss each of the three', ({ voters, missing }) => {
+    const plan = planVotes(options(5), voters, 'o3');
+    for (const optionId of ['o2', 'o3', 'o4']) {
+      expect(voters - attendingOn(plan, optionId)).toBe(missing);
+    }
+  });
+
+  it('has a different voter miss each of the three', () => {
     for (const { optionIds, voters, winner } of everyPlan()) {
       const plan = planVotes(optionIds, voters, winner);
       const top = [plan.winner, ...plan.alternatives];
-      for (const optionId of top) expect(attendingOn(plan, optionId)).toBe(voters);
-      for (const optionId of optionIds.filter((id) => !top.includes(id))) {
-        expect(attendingOn(plan, optionId)).toBeGreaterThan(0);
-        expect(attendingOn(plan, optionId)).toBeLessThan(voters);
+      for (const vote of plan.votes) {
+        const missed = top.filter((optionId) => vote[optionId] === 'unavailable');
+        expect(missed.length).toBeLessThan(2);
       }
     }
+  });
+
+  it('has the last voters miss the winner, the first the first alternative and the next the second', () => {
+    const missing = (plan: VotePlan, optionId: string) =>
+      plan.votes.flatMap((vote, voter) => (vote[optionId] === 'unavailable' ? [voter] : []));
+    const six = planVotes(options(5), 6, 'o2');
+    expect([missing(six, 'o2'), missing(six, 'o1'), missing(six, 'o3')]).toEqual([[5], [0], [1]]);
+    const twelve = planVotes(options(5), 12, 'o2');
+    expect([missing(twelve, 'o2'), missing(twelve, 'o1'), missing(twelve, 'o3')]).toEqual([
+      [10, 11],
+      [0, 1],
+      [2, 3],
+    ]);
   });
 
   it('gives each alternative a preferred of its own from four voters on, and fewer than the winner', () => {
@@ -173,26 +212,29 @@ describe('planVotes', () => {
     const alone = planVotes(options(1), 6, 'o1');
     expect(alone.alternatives).toEqual([]);
     expect(preferredOn(alone, 'o1')).toBe(3);
+    expect(attendingOn(alone, 'o1')).toBe(5);
   });
 
   it('lets fewer attend each option further on, starting again below the top', () => {
-    // Six voters, seven options: the winner o4 and its alternatives o3 and o5 are attended by all;
-    // o1, o2, o6 and o7 by 5, 4, 3 and 2.
+    // Six voters, seven options: the winner o4 and its alternatives o3 and o5 are attended by five;
+    // o1, o2, o6 and o7 by 4, 3, 2 and 1.
     const plan = planVotes(options(7), 6, 'o4');
-    expect(options(7).map((id) => attendingOn(plan, id))).toEqual([5, 4, 6, 6, 6, 3, 2]);
-    // With three voters the others are attended by 2, then 1, then 2 again.
+    expect(options(7).map((id) => attendingOn(plan, id))).toEqual([4, 3, 5, 5, 5, 2, 1]);
+    // Twelve voters: the three by ten, the others by 9, 8, 7… starting again after one.
+    const many = planVotes(options(13), 12, 'o2');
+    expect(options(13).map((id) => attendingOn(many, id))).toEqual([
+      10, 10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 9,
+    ]);
+    // With three voters the three are attended by two, and every other option by one.
     const few = planVotes(options(6), 3, 'o1');
-    expect(options(6).map((id) => attendingOn(few, id))).toEqual([3, 3, 3, 2, 1, 2]);
+    expect(options(6).map((id) => attendingOn(few, id))).toEqual([2, 2, 2, 1, 1, 1]);
   });
 
   it('starts the attendance of each other option one voter later than the one before', () => {
     const plan = planVotes(options(5), 4, 'o5');
     const attending = (id: string) =>
       plan.votes.flatMap((vote, voter) => (vote[id] === 'available' ? [voter] : []));
-    // o1 by voters 0, 1 and 2; o2 by 1 and 2... each next option starts one voter later.
-    expect([attending('o1'), attending('o2')]).toEqual([
-      [0, 1, 2],
-      [1, 2],
-    ]);
+    // o1 by voters 0 and 1; o2 by 1... each next option starts one voter later.
+    expect([attending('o1'), attending('o2')]).toEqual([[0, 1], [1]]);
   });
 });
