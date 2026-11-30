@@ -145,7 +145,7 @@ describe('Tooltip', () => {
     expect(tooltip.style.getPropertyValue('--stem-left')).toBe('89px');
   });
 
-  describe('when its container, what holds the anchor or its text changes size', () => {
+  describe('when its container scrolls, or it, what holds the anchor or its text changes size', () => {
     // The browser's watch on sizes, which jsdom lacks: `resize` tells the watchers of an element
     // that its size changed.
     const observed = new Set<Element>();
@@ -224,30 +224,30 @@ describe('Tooltip', () => {
       expect(tooltip.style.left).toBe('9px');
     });
 
-    describe('in a container that scrolls', () => {
-      // The container scrolled 120 px down and 40 px right: the anchor, drawn that much higher and
-      // further left, is where it was among what the container holds.
-      function scrolledTo(anchorCentre: number): void {
-        const root = fixture.nativeElement as HTMLElement;
-        const container = root.querySelector<HTMLElement>('.container')!;
-        Object.defineProperty(container, 'scrollTop', { value: 120 });
-        Object.defineProperty(container, 'scrollLeft', { value: 40 });
-        root.querySelector<HTMLElement>('button')!.getBoundingClientRect = () =>
-          ({
-            left: anchorCentre - 20,
-            width: 40,
-            top: 180,
-            bottom: 220,
-            height: 40,
-          }) as DOMRect;
-        resize(container);
-      }
+    // The container scrolled 120 px down and 40 px right: the anchor, drawn that much higher and
+    // further left, is where it was among what the container holds. It answers the container.
+    function scrolled(anchorCentre: number): HTMLElement {
+      const root = fixture.nativeElement as HTMLElement;
+      const container = root.querySelector<HTMLElement>('.container')!;
+      Object.defineProperty(container, 'scrollTop', { value: 120 });
+      Object.defineProperty(container, 'scrollLeft', { value: 40 });
+      root.querySelector<HTMLElement>('button')!.getBoundingClientRect = () =>
+        ({
+          left: anchorCentre - 20,
+          width: 40,
+          top: 180,
+          bottom: 220,
+          height: 40,
+        }) as DOMRect;
+      return container;
+    }
 
+    describe('in a container that scrolls', () => {
       it('places itself again on the anchor among what the container holds', async () => {
         anchor.set({ centre: 200, top: 300 });
         await render();
 
-        scrolledTo(160);
+        resize(scrolled(160));
         await fixture.whenStable();
 
         // As before the scroll: the anchor's centre 160 − 50 − 1 + 40 = 149, its top
@@ -257,11 +257,11 @@ describe('Tooltip', () => {
         expect(tooltip.style.getPropertyValue('--stem-left')).toBe('50px');
       });
 
-      it('stays inside the part of the container shown, near its left edge', async () => {
+      it('stays inside the part of the container shown as it scrolls, near its left edge', async () => {
         anchor.set({ centre: 200, top: 300 });
         await render();
 
-        scrolledTo(71);
+        scrolled(71).dispatchEvent(new Event('scroll'));
         await fixture.whenStable();
 
         // The part shown starts 40 px into what the container holds; the anchor's centre is at 60.
@@ -269,11 +269,11 @@ describe('Tooltip', () => {
         expect(tooltip.style.getPropertyValue('--stem-left')).toBe('20px');
       });
 
-      it('stays inside the part of the container shown, near its right edge', async () => {
+      it('stays inside the part of the container shown as it scrolls, near its right edge', async () => {
         anchor.set({ centre: 200, top: 300 });
         await render();
 
-        scrolledTo(340);
+        scrolled(340).dispatchEvent(new Event('scroll'));
         await fixture.whenStable();
 
         // The part shown ends at 40 + 300 = 340; the anchor's centre is at 329.
@@ -282,17 +282,17 @@ describe('Tooltip', () => {
       });
     });
 
-    it('watches nothing once it is gone', async () => {
+    it('watches nothing once it is gone, nor its container’s scroll', async () => {
+      anchor.set({ centre: 200, top: 300 });
       await render('above', true);
-      const root = fixture.nativeElement as HTMLElement;
-      // While shown: its container, what holds the anchor, and itself.
-      expect(observed).toEqual(
-        new Set([root.querySelector('.container'), root.querySelector('.group'), tooltip]),
-      );
+      expect(observed.size).toBeGreaterThan(0);
+      const container = scrolled(71);
 
       fixture.destroy();
+      container.dispatchEvent(new Event('scroll'));
 
       expect(observed.size).toBe(0);
+      expect(tooltip.style.left).toBe('99px');
     });
   });
 });

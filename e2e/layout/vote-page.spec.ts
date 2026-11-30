@@ -40,21 +40,28 @@ const overlapping = {
 };
 
 /**
- * Fourteen ranges of four days with a time each, every one starting a day after the last: one
- * overlap of fourteen chips, which a phone's modal scrolls through. The mouse over a chip shows
- * its times above it.
+ * Thirteen ranges of four days, every one starting a day after the last, and a day with a time at
+ * the end of the last: one overlap of fourteen chips, which a phone's modal scrolls through. The
+ * mouse over the day's chip shows its time above it.
  */
 const manyOverlapping = {
   ...event,
-  options: Array.from({ length: 14 }, (_, day) => ({
-    id: randomUUID(),
-    dates: {
-      kind: 'range',
-      start: `2026-07-${String(7 + day).padStart(2, '0')}`,
-      end: `2026-07-${String(10 + day).padStart(2, '0')}`,
+  options: [
+    ...Array.from({ length: 13 }, (_, day) => ({
+      id: randomUUID(),
+      dates: {
+        kind: 'range',
+        start: `2026-07-${String(7 + day).padStart(2, '0')}`,
+        end: `2026-07-${String(10 + day).padStart(2, '0')}`,
+      },
+      time: null,
+    })),
+    {
+      id: randomUUID(),
+      dates: { kind: 'single', date: '2026-07-22' },
+      time: { kind: 'single', at: '19:00' },
     },
-    time: { kind: 'single', at: '19:00' },
-  })),
+  ],
 };
 
 /** Opens the voting page, answering the API with `shown`; returns the votes it sends. */
@@ -184,7 +191,7 @@ test('a chip’s times sit on it in a modal scrolled down to it', async ({ page 
   });
   expect(scrolled).toBeGreaterThan(0);
 
-  const chip = dialog.getByRole('button', { name: /^Lun 20 – Jue 23/ });
+  const chip = dialog.getByRole('button', { name: /^Mié 22,/ });
   await chip.hover();
   const preview = page.getByRole('tooltip');
   await expect(preview).toBeVisible();

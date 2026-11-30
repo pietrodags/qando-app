@@ -93,6 +93,8 @@ test('the trash’s tooltip stays before it when its text widens late, and the t
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
   await page.goto('/');
+  // The first step's field takes the focus as its card arrives, which closes an open menu.
+  await expect(page.getByRole('textbox', { name: '¿Qué organizamos?' })).toBeFocused();
   await page.locator('app-account-menu button.account').click();
   await page.getByText('ana@example.com').hover();
   const trash = page.getByRole('button', { name: 'Eliminar mi cuenta' });

@@ -4,12 +4,13 @@ import { Component, ElementRef, afterRenderEffect, inject, input } from '@angula
  * A small white box above an element, or (`placement`) below it or before it on its line (on its
  * left) where above would cover what the page needs seen, with a stem pointing at the element:
  * what it is given (`<app-tooltip [anchor]="day">09:00 • 18:15</app-tooltip>`). Above or below,
- * it centres itself on the anchor but stays inside the part of its container shown (the nearest
- * positioned ancestor, which may scroll), and the stem follows the anchor when it cannot be
- * centred; before it, it is centred on the anchor's height, its stem in the middle of its right
- * edge. It places itself again when its container, what holds the anchor or its own text changes
- * size (a phone turned, a window narrowed, a name beside the anchor or its own typeface arriving
- * late), which may move the anchor in it or move its edge off it.
+ * it centres itself on the anchor but stays, sideways, inside the part of its container shown
+ * (the nearest positioned ancestor, which may scroll), and the stem follows the anchor when it
+ * cannot be centred; before it, it is centred on the anchor's height, its stem in the middle of
+ * its right edge. It places itself again when its container scrolls, and when its container, what
+ * holds the anchor or its own text changes size (a phone turned, a window narrowed, a name beside
+ * the anchor or its own typeface arriving late), which may move the anchor in it or move its edge
+ * off it.
  * Showing and hiding it is the page's: it is shown while it is in the page.
  */
 @Component({
@@ -31,23 +32,26 @@ export class Tooltip {
   private readonly tooltip = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    // Watched while it points at an anchor: its container; what holds the anchor, which may change
-    // width with the container unchanged (a name beside the anchor whose typeface arrives late);
-    // and itself, as its own text may too, which moves its edge off the anchor before it. Any of
-    // them places it again at once. Older browsers without the watch place it again only when
-    // something is drawn again.
+    // Watched while it points at an anchor: its container, whose scroll moves the part shown that
+    // bounds it sideways; and the sizes of its container, of what holds the anchor, which may
+    // change width with the container unchanged (a name beside the anchor whose typeface arrives
+    // late), and of itself, as its own text may too, which moves its edge off the anchor before
+    // it. Any of them places it again at once. Older browsers without the watch on sizes place it
+    // again only when something is drawn again.
     afterRenderEffect((onCleanup) => {
-      if (!('ResizeObserver' in window)) return;
       const anchor = this.anchor();
       const container = this.container();
-      const watch = new ResizeObserver(() => {
+      const place = (): void => {
         this.placeOnAnchor();
-      });
-      watch.observe(container);
-      watch.observe(anchor.parentElement ?? container);
-      watch.observe(this.tooltip);
+      };
+      container.addEventListener('scroll', place, { passive: true });
+      const watch = 'ResizeObserver' in window ? new ResizeObserver(place) : null;
+      for (const element of [container, anchor.parentElement ?? container, this.tooltip]) {
+        watch?.observe(element);
+      }
       onCleanup(() => {
-        watch.disconnect();
+        container.removeEventListener('scroll', place);
+        watch?.disconnect();
       });
     });
     afterRenderEffect(() => {
