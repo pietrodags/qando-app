@@ -14,9 +14,9 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { PublicEvent } from '@qando/contracts';
 import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
 import { type RequestFailure, waiting } from '../../core/api/request-failure';
+import { PageFocus } from '../../core/layout/page-focus';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
-import { focusIfFree } from '../../shared/ui/focus-if-free';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { capitalised, longDate } from './display';
 
@@ -58,6 +58,7 @@ export class VoteWelcome {
   readonly notice = input<VoteNotice | null>(null);
 
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
+  private readonly pageFocus = inject(PageFocus);
   private readonly locale = inject(TranslocoService).getActiveLang();
 
   /** Shown capitalised, as typed otherwise. */
@@ -88,7 +89,7 @@ export class VoteWelcome {
   constructor() {
     afterNextRender(() => {
       const field = this.nameField()?.nativeElement;
-      if (field && window.matchMedia(AUTOFOCUS_QUERY).matches) focusIfFree(field);
+      if (field && window.matchMedia(AUTOFOCUS_QUERY).matches) this.pageFocus.moveTo(field);
     });
   }
 }

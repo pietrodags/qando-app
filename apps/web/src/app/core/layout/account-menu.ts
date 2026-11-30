@@ -53,7 +53,7 @@ export class AccountMenu {
   /**
    * Opens or closes the menu, the focus on its button, where most browsers put it on a press but
    * Safari does not: an open menu holds the focus, so Escape reaches it, and a page moves the
-   * focus to what arrives only while nobody has it (`focusIfFree`).
+   * focus to what arrives only while nobody has it (`PageFocus`).
    */
   protected toggleMenu(): void {
     this.toggle().nativeElement.focus();

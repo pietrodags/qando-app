@@ -3,6 +3,7 @@ import {
   type ElementRef,
   afterNextRender,
   computed,
+  inject,
   model,
   output,
   viewChild,
@@ -10,8 +11,8 @@ import {
 import { FormField, FormRoot, form, validate } from '@angular/forms/signals';
 import { TranslocoPipe, translateSignal } from '@jsverse/transloco';
 import { EVENT_TITLE_MAX_LENGTH, type EventDetails, titleProblem } from '@qando/domain';
+import { PageFocus } from '../../core/layout/page-focus';
 import { CharacterLimit } from '../../shared/ui/character-limit';
-import { focusIfFree } from '../../shared/ui/focus-if-free';
 
 /** From this width the keyboard no longer covers the page, so the title field takes the cursor. */
 const AUTOFOCUS_QUERY = '(min-width: 650px)';
@@ -74,10 +75,12 @@ export class WizardDetails {
   protected readonly missing = computed<string>(() => this.missingSentences().join(' '));
 
   private readonly titleField = viewChild.required<ElementRef<HTMLInputElement>>('titleField');
+  private readonly pageFocus = inject(PageFocus);
 
   constructor() {
     afterNextRender(() => {
-      if (window.matchMedia(AUTOFOCUS_QUERY).matches) focusIfFree(this.titleField().nativeElement);
+      if (window.matchMedia(AUTOFOCUS_QUERY).matches)
+        this.pageFocus.moveTo(this.titleField().nativeElement);
     });
   }
 }

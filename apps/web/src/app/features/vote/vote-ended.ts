@@ -10,9 +10,9 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
+import { PageFocus } from '../../core/layout/page-focus';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
-import { focusIfFree } from '../../shared/ui/focus-if-free';
 import { capitalised, optionInFull, zoneCity } from './display';
 
 /** A vote sent from the open page arrived after voting ended: a new one, or an edit. */
@@ -69,6 +69,7 @@ export class VoteEnded {
   private readonly transloco = inject(TranslocoService);
   private readonly locale = this.transloco.getActiveLang();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly pageFocus = inject(PageFocus);
   /** The arrow back the page put before the title, if any. */
   protected readonly arrow = contentChild(BackLink);
 
@@ -103,7 +104,7 @@ export class VoteEnded {
 
   constructor() {
     afterNextRender(() => {
-      focusIfFree(this.heading().nativeElement);
+      this.pageFocus.moveTo(this.heading().nativeElement);
     });
   }
 }

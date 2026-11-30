@@ -1,0 +1,113 @@
+import { EnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { PageFocus, providePageFocus } from './page-focus';
+
+describe('PageFocus', () => {
+  // The header, which outlives every navigation: its logo, a link, and the account menu's button.
+  let header: HTMLElement;
+  let logo: HTMLAnchorElement;
+  let menu: HTMLButtonElement;
+  // What a page shows as it arrives: a card that a change of step may focus, and its field.
+  let card: HTMLElement;
+  let field: HTMLInputElement;
+
+  beforeEach(() => {
+    header = document.createElement('header');
+    logo = document.createElement('a');
+    logo.href = '/';
+    menu = document.createElement('button');
+    header.append(logo, menu);
+    card = document.createElement('section');
+    card.tabIndex = -1;
+    field = document.createElement('input');
+    card.append(field);
+    document.body.append(header, card);
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', children: [] }]), providePageFocus()],
+    });
+    TestBed.inject(EnvironmentInjector);
+  });
+
+  afterEach(() => {
+    header.remove();
+    card.remove();
+  });
+
+  async function navigate(): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl('/next');
+  }
+
+  function moveToField(): void {
+    TestBed.inject(PageFocus).moveTo(field);
+  }
+
+  it('moves the focus while nothing has it', () => {
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('moves the focus while what holds the element has it', () => {
+    card.focus();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves the focus on anything else', () => {
+    menu.focus();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it('moves the focus while it is still where it was as the navigation started', async () => {
+    logo.focus();
+    await navigate();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves the focus moved since the navigation started, even back where it was', async () => {
+    logo.focus();
+    await navigate();
+    menu.focus();
+    logo.focus();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(logo);
+  });
+
+  it('sees the focus move even inside an element that stops its focus event', async () => {
+    header.addEventListener('focusin', (event) => {
+      event.stopPropagation();
+    });
+    logo.focus();
+    await navigate();
+    menu.focus();
+    logo.focus();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(logo);
+  });
+
+  it('stops listening to the focus when the app is destroyed', async () => {
+    logo.focus();
+    await navigate();
+    const pageFocus = TestBed.inject(PageFocus);
+    TestBed.resetTestingModule();
+    menu.focus();
+    logo.focus();
+
+    pageFocus.moveTo(field);
+
+    expect(document.activeElement).toBe(field);
+  });
+});
