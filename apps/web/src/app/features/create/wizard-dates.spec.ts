@@ -3620,6 +3620,34 @@ describe('WizardDates', () => {
         expect(went).toEqual(['next']);
       });
 
+      it('takes the focus from the button that sent the phrase', async () => {
+        await render();
+        await open('el 29');
+        button('Generar fechas').focus();
+
+        await generate(days(june(29)));
+
+        expect(focusedDay()).toBe('lunes, 15 de junio');
+      });
+
+      it('leaves the focus where the person put it while the phrase was read, as on the account menu’s button', async () => {
+        await render();
+        await open('el 29');
+        await click(button('Generar fechas'));
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        elsewhere.focus();
+
+        try {
+          httpTesting.expectOne(READINGS).flush(days(june(29)));
+          await taken();
+
+          expect(marked()).toEqual(['29']);
+          expect(document.activeElement).toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
       it('takes the calendar to the month of the first day marked, whichever was said first', async () => {
         await render();
 

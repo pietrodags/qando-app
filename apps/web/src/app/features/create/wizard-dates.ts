@@ -24,6 +24,7 @@ import { AskFirstButton } from '../../shared/ui/ask-first-button';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { SideSlide, type SlideEnd } from '../../shared/ui/side-slide';
 import { Switch } from '../../shared/ui/switch';
 import type { StepFinish } from '../../shared/ui/step-pager';
@@ -232,6 +233,7 @@ export class WizardDates implements OnInit {
   readonly next = output();
 
   private readonly injector = inject(Injector);
+  private readonly pageFocus = inject(PageFocus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** The device has no mouse: the "+" and the "−" are asked for with a press. */
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
@@ -725,8 +727,9 @@ export class WizardDates implements OnInit {
 
   /**
    * A phrase gave dates: they take the place of those chosen, with what the reading tells above
-   * the calendar, which is back on the month of the first day marked and with the focus. Those
-   * chosen before, if there were any, can be put back for a while.
+   * the calendar, which is back on the month of the first day marked and with the focus, unless
+   * the person put it elsewhere while the phrase was read. Those chosen before, if there were any,
+   * can be put back for a while.
    */
   protected marked({ selection, lines }: PhraseMarked): void {
     const before = this.selection();
@@ -736,7 +739,13 @@ export class WizardDates implements OnInit {
     if (first !== undefined) this.month.set(monthOf(first));
     this.notices.set(lines);
     this.asking.set(false);
-    this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
+    afterNextRender(
+      () => {
+        const day = this.dayButtons().find(inTabOrder)?.nativeElement;
+        if (day) this.pageFocus.moveTo(day);
+      },
+      { injector: this.injector },
+    );
     const count = before.singles.length + before.ranges.length + before.saved.length;
     if (count === 0) return;
     this.phraseDates = selection;

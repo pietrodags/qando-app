@@ -26,12 +26,14 @@ export class PageFocus {
 
   constructor() {
     // Captured, so an element that stops its focus event cannot hide the move from here. The
-    // router lives and ends with this service: its events need no unsubscribing.
+    // browser tells of the focus again on the element that keeps it as its window comes back:
+    // that is no move. The router lives and ends with this service: its events need no
+    // unsubscribing.
     const listening = new AbortController();
     this.document.addEventListener(
       'focusin',
-      () => {
-        this.askedFrom = null;
+      ({ target }) => {
+        if (target !== this.askedFrom) this.askedFrom = null;
       },
       { capture: true, signal: listening.signal },
     );

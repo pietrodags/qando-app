@@ -93,6 +93,17 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(logo);
   });
 
+  it('still counts the focus where it was as it comes back there, as when the window is left and found again', async () => {
+    logo.focus();
+    await navigate();
+    // The browser tells of the focus again, on the element that keeps it, as the window comes back.
+    logo.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
   it('leaves the focus moved since the navigation started, even back where it was', async () => {
     logo.focus();
     await navigate();
