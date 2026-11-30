@@ -820,18 +820,32 @@ describe('FinalDate', () => {
       expect(document.activeElement).toBe(element().querySelector('.confirmed h2'));
     });
 
+    it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
+      await render(cena);
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+
+      try {
+        fixture.componentRef.setInput('event', done);
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
     it('takes the focus only once, not again when the event is read anew', async () => {
       await render(cena);
       fixture.componentRef.setInput('event', done);
       await fixture.whenStable();
-      const elsewhere = document.body.appendChild(document.createElement('button'));
-      elsewhere.focus();
+      // Left on nothing, where it could be taken again.
+      (document.activeElement as HTMLElement).blur();
 
       fixture.componentRef.setInput('event', { ...done, voters: 3 });
       await fixture.whenStable();
 
-      expect(document.activeElement).toBe(elsewhere);
-      elsewhere.remove();
+      expect(document.activeElement).toBe(document.body);
     });
 
     it('leaves the focus alone when the page opens on it', async () => {

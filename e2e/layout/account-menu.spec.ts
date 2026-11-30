@@ -2,8 +2,10 @@
 // is over the email, then the wizard's grey trash, red and a little larger under the mouse, with
 // nothing drawn behind it and its tooltip in red too, before it on the email's row, where it
 // covers none of the menu's items and the trash stays shown with the mouse on it, even once its
-// typeface arrives late. The API is answered here, so this runs against any URL.
-import { expect, type Locator, test } from '@playwright/test';
+// typeface arrives late. Opened while the page's content is still on its way, the menu stays open
+// as it arrives, the focus kept on its button, or on the menu itself once pressed there. The API
+// is answered here, so this runs against any URL.
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // Transitions end at once, so the trash's look is read where it ends.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -23,6 +25,29 @@ function look(trash: Locator): Promise<Look> {
 }
 
 const nothing = 'rgba(0, 0, 0, 0)';
+
+const ana = { name: 'Ana', email: 'ana@example.com' };
+
+/**
+ * Holds back the script holding `selector`'s component (the page's code, which arrives on its
+ * own) until the returned function is called.
+ */
+async function holdCodeOf(page: Page, selector: string): Promise<() => void> {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname.endsWith('.js'),
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes(selector)) await released;
+      await route.fulfill({ response, body });
+    },
+  );
+  return release;
+}
 
 test('the trash beside the email is the wizard’s: grey, red under the mouse, no circle, its tooltip red', async ({
   page,
@@ -93,8 +118,6 @@ test('the trash’s tooltip stays before it when its text widens late, and the t
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
   await page.goto('/');
-  // The first step's field takes the focus as its card arrives, which closes an open menu.
-  await expect(page.getByRole('textbox', { name: '¿Qué organizamos?' })).toBeFocused();
   await page.locator('app-account-menu button.account').click();
   await page.getByText('ana@example.com').hover();
   const trash = page.getByRole('button', { name: 'Eliminar mi cuenta' });
@@ -121,4 +144,104 @@ test('the trash’s tooltip stays before it when its text widens late, and the t
   const { stem } = await measure();
   expect(stem).toBeGreaterThan(0);
   expect(stem).toBeLessThanOrEqual(10);
+});
+
+test('opened before the first step’s card arrives, it stays open, the cursor left on its button', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'layout desktop',
+    'once, with the laptop, where the card takes the cursor',
+  );
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
+  const release = await holdCodeOf(page, 'app-wizard-details');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const toggle = page.locator('app-account-menu button.account');
+  await toggle.click();
+  await expect(page.locator('#account-menu')).toBeVisible();
+
+  release();
+  const title = page.getByRole('textbox', { name: '¿Qué organizamos?' });
+  await expect(title).toBeVisible();
+  // A frame after the card's: the field would have taken the cursor by then.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+  await expect(page.locator('#account-menu')).toBeVisible();
+  await expect(toggle).toBeFocused();
+});
+
+test('pressed on its email before the first step’s card arrives, it stays open, holding the cursor unseen', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'layout desktop',
+    'once, with the laptop, where the card takes the cursor',
+  );
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
+  const release = await holdCodeOf(page, 'app-wizard-details');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('app-account-menu button.account').click();
+  const menu = page.locator('#account-menu');
+  // The email cannot take the cursor: the press is on the menu itself.
+  await menu.getByText(ana.email).click();
+
+  release();
+  await expect(page.getByRole('textbox', { name: '¿Qué organizamos?' })).toBeVisible();
+  // A frame after the card's: the field would have taken the cursor by then.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeFocused();
+  // No ring: the mouse brought the cursor there.
+  expect(await menu.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
+});
+
+test('opened before the voting page’s event arrives, it stays open, the cursor left on its button', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'layout desktop',
+    'once, with the laptop, where the name field takes the cursor',
+  );
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
+  const participationId = 'p'.repeat(22);
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/public/events/${participationId}`, async (route) => {
+    await released;
+    await route.fulfill({
+      json: {
+        title: 'Cena de verano',
+        organizerName: 'Ana',
+        note: null,
+        deadline: '2026-07-01',
+        timeZone: 'Europe/Madrid',
+        anonymous: false,
+        state: 'open',
+        options: [
+          {
+            id: '6f1c2a52-8d4e-4f0b-9a57-1d2e3f4a5b6c',
+            dates: { kind: 'single', date: '2026-07-06' },
+            time: null,
+          },
+        ],
+        confirmedOption: null,
+      },
+    });
+  });
+  await page.goto(`/vote/${participationId}`);
+  const toggle = page.locator('app-account-menu button.account');
+  await toggle.click();
+  await expect(page.locator('#account-menu')).toBeVisible();
+
+  release();
+  await expect(page.getByLabel('Escribe tu nombre para votar')).toBeVisible();
+  // A frame after the card's: the field would have taken the cursor by then.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+  await expect(page.locator('#account-menu')).toBeVisible();
+  await expect(toggle).toBeFocused();
 });

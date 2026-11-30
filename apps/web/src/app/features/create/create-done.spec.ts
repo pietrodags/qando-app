@@ -53,6 +53,27 @@ describe('CreateDone', () => {
     expect(document.activeElement).toBe(element().querySelector('h2'));
   });
 
+  it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
+    fixture.destroy();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    try {
+      const another = TestBed.createComponent(CreateDone);
+      another.componentRef.setInput('event', {
+        participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
+        deadline: '2026-11-27',
+        title: 'Cena de verano',
+      });
+      await another.whenStable();
+
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
   it('shows the link to vote, without its protocol, to share it', () => {
     expect(text('.lead')).toBe('Comparte el enlace para votar.');
     expect(text('.link')).toBe(`${location.host}/vote/uHuaiU4BzZfa7oUR2OC3QQ`);

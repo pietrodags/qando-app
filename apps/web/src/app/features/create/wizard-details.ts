@@ -3,6 +3,7 @@ import {
   type ElementRef,
   afterNextRender,
   computed,
+  inject,
   model,
   output,
   viewChild,
@@ -11,6 +12,7 @@ import { FormField, FormRoot, form, validate } from '@angular/forms/signals';
 import { TranslocoPipe, translateSignal } from '@jsverse/transloco';
 import { EVENT_TITLE_MAX_LENGTH, type EventDetails, titleProblem } from '@qando/domain';
 import { CharacterLimit } from '../../shared/ui/character-limit';
+import { PageFocus } from '../../shared/ui/page-focus';
 
 /** From this width the keyboard no longer covers the page, so the title field takes the cursor. */
 const AUTOFOCUS_QUERY = '(min-width: 650px)';
@@ -25,7 +27,8 @@ const MISSING = { TITLE_MISSING: 'titleMissing', TITLE_TOO_LONG: 'titleTooLong' 
  * characters as people see them, and shows no check once valid. Until the title is written, the
  * arrow, still in the Tab order, does nothing and tells screen readers what is missing (on
  * screen, the question above the field already says what to write); Enter in the field presses
- * it. Where the keyboard does not cover the page, the cursor starts in the field.
+ * it. Where the keyboard does not cover the page, the cursor starts in the field, unless the
+ * person put the focus elsewhere before the step arrived (the account menu opened meanwhile).
  */
 @Component({
   selector: 'app-wizard-details',
@@ -72,10 +75,12 @@ export class WizardDetails {
   protected readonly missing = computed<string>(() => this.missingSentences().join(' '));
 
   private readonly titleField = viewChild.required<ElementRef<HTMLInputElement>>('titleField');
+  private readonly pageFocus = inject(PageFocus);
 
   constructor() {
     afterNextRender(() => {
-      if (window.matchMedia(AUTOFOCUS_QUERY).matches) this.titleField().nativeElement.focus();
+      if (window.matchMedia(AUTOFOCUS_QUERY).matches)
+        this.pageFocus.moveTo(this.titleField().nativeElement);
     });
   }
 }

@@ -573,6 +573,10 @@ describe('PhraseBox', () => {
       expect(field().value).toBe('el viernes por la tarde y el sábado a las 8');
     });
 
+    it('takes the focus from the text box the phrase was sent from to its first answer', () => {
+      expect(document.activeElement).toBe(host().querySelector('app-time-questions button'));
+    });
+
     it('keeps what the reading tells for the calendar: the box holds the question alone', () => {
       expect(said('status')).toEqual([]);
       expect(said('alert')).toEqual([]);

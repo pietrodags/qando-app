@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type { DateInterpretation } from '@qando/contracts';
+import { PageFocus } from '../../shared/ui/page-focus';
 import type { HalfOfDay } from './reading';
 import { type QuestionLine, questionLines } from './reading-words';
 
@@ -43,6 +44,7 @@ export class TimeQuestions {
 
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly pageFocus = inject(PageFocus);
   private readonly answers = viewChildren<ElementRef<HTMLButtonElement>>('answer');
 
   protected readonly halves: readonly HalfOfDay[] = ['morning', 'afternoon'];
@@ -55,9 +57,16 @@ export class TimeQuestions {
   });
 
   constructor() {
+    // Each reading's questions take the focus from where the phrase was sent, unless the person
+    // put it elsewhere while it was read.
     effect(() => {
       this.questions();
-      afterNextRender(() => this.answers()[0]?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(
+        () => {
+          this.pageFocus.moveTo(this.answers()[0]?.nativeElement);
+        },
+        { injector: this.injector },
+      );
     });
   }
 

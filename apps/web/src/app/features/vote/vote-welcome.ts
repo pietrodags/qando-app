@@ -16,6 +16,7 @@ import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
 import { type RequestFailure, waiting } from '../../core/api/request-failure';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { capitalised, longDate } from './display';
 
@@ -32,6 +33,8 @@ const AUTOFOCUS_QUERY = '(min-width: 650px)';
  * Step 1 of the voting page, inside its card: what the organizer proposes and until when, the
  * voter's name on named events (shared with the page through `name`; the field stops at the 30
  * characters a vote's name allows), what it knows of an earlier vote, and the two ways to vote.
+ * Where the keyboard does not cover the page, the cursor starts in the name field, unless the
+ * person put the focus elsewhere before the step arrived (the account menu opened meanwhile).
  */
 @Component({
   selector: 'app-vote-welcome',
@@ -55,6 +58,7 @@ export class VoteWelcome {
   readonly notice = input<VoteNotice | null>(null);
 
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
+  private readonly pageFocus = inject(PageFocus);
   private readonly locale = inject(TranslocoService).getActiveLang();
 
   /** Shown capitalised, as typed otherwise. */
@@ -84,9 +88,8 @@ export class VoteWelcome {
 
   constructor() {
     afterNextRender(() => {
-      if (window.matchMedia(AUTOFOCUS_QUERY).matches) {
-        this.nameField()?.nativeElement.focus();
-      }
+      if (window.matchMedia(AUTOFOCUS_QUERY).matches)
+        this.pageFocus.moveTo(this.nameField()?.nativeElement);
     });
   }
 }

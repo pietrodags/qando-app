@@ -1,7 +1,8 @@
-import { Component, type ElementRef, afterNextRender, viewChild } from '@angular/core';
+import { Component, type ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Arrival } from './arrival';
+import { PageFocus } from './page-focus';
 
 /**
  * The card for an address that leads nowhere (no page of the app, or a link of no event): says
@@ -36,10 +37,11 @@ import { Arrival } from './arrival';
 })
 export class NotFoundCard {
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly pageFocus = inject(PageFocus);
 
   constructor() {
     afterNextRender(() => {
-      this.heading().nativeElement.focus();
+      this.pageFocus.moveTo(this.heading().nativeElement);
     });
   }
 }

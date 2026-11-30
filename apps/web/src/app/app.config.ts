@@ -8,6 +8,7 @@ import { provideKeyboardFocusRing } from './core/layout/keyboard-focus';
 import { provideScrollbarRoom } from './core/layout/scrollbar-room';
 import { provideDevTools } from './dev/dev-tools';
 import { provideMotion } from './shared/ui/motion';
+import { providePageFocus } from './shared/ui/page-focus';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -16,6 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(appRoutes(), withComponentInputBinding()),
     provideHttpClient(),
     provideKeyboardFocusRing(),
+    providePageFocus(),
     provideScrollbarRoom(),
     provideMotion(),
     provideDevTools(),

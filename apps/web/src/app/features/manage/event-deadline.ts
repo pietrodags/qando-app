@@ -17,6 +17,7 @@ import type { ManagedEvent } from '@qando/contracts';
 import { closesAfterFirstOption, firstOptionDay, suggestedDeadline } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { Dialog } from '../../shared/ui/dialog';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { Toaster } from '../../shared/ui/toast';
 import { DeadlineField } from '../create/deadline-field';
 import { today } from '../create/today';
@@ -60,6 +61,7 @@ export class EventDeadline {
   private readonly toaster = inject(Toaster);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly pageFocus = inject(PageFocus);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
 
   /** What names the selects: the help line over them. */
@@ -166,11 +168,17 @@ export class EventDeadline {
 
   /**
    * After closing, the focus on "Reabrir votación" (none when a date was confirmed meanwhile:
-   * the section is gone); a new deadline in a toast.
+   * the section is gone), unless the organizer put it elsewhere while the answer was on its way;
+   * a new deadline in a toast.
    */
   private tell(action: Action, { state, deadline, timeZone }: ManagedEvent): void {
     if (action === 'close') {
-      afterNextRender(() => this.mainButton()?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(
+        () => {
+          this.pageFocus.moveTo(this.mainButton()?.nativeElement);
+        },
+        { injector: this.injector },
+      );
     } else if (state === 'open') {
       const day = this.words.dayOfMonth(deadline, today(timeZone));
       const key = action === 'save' ? 'manage.deadline.saved' : 'manage.deadline.reopened';

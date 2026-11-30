@@ -328,6 +328,40 @@ describe('EventEmails', () => {
       fixture.detectChanges();
     });
 
+    it('takes the focus from the "Reintentar" pressed, still there as the answer comes', async () => {
+      render(withEmails(failedSummary, waitingClosing));
+      // Where most browsers put the focus on a press.
+      retryButton().focus();
+      retryButton().click();
+      fixture.detectChanges();
+
+      httpTesting.expectOne(summaryRetry).flush(pendingSummary);
+      await update();
+
+      expect(document.activeElement).toBe(section().querySelector('.state'));
+      fixture.componentInstance.shown.set(false);
+      fixture.detectChanges();
+    });
+
+    it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
+      render(withEmails(failedSummary, waitingClosing));
+      retryButton().click();
+      fixture.detectChanges();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+
+      try {
+        httpTesting.expectOne(summaryRetry).flush(pendingSummary);
+        await update();
+
+        expect(document.activeElement).toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+        fixture.componentInstance.shown.set(false);
+        fixture.detectChanges();
+      }
+    });
+
     it('says when the retry did not get through, and lets it be pressed again', async () => {
       render(withEmails(failedSummary));
       retryButton().click();

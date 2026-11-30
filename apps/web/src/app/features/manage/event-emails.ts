@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { EmailState, EmailType, ManagedEvent } from '@qando/contracts';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { clockAt, longDate } from '../vote/display';
 import { EventManagement, type Management, type RetryAnswer } from './event-management';
 import { ManageSection } from './manage-section';
@@ -73,6 +74,7 @@ export class EventEmails {
   private readonly locale = inject(TranslocoService).getActiveLang();
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly pageFocus = inject(PageFocus);
 
   /**
    * Whether the section is open: by itself whenever an email has failed, as the page opens or
@@ -144,6 +146,7 @@ export class EventEmails {
   }
 
   protected async retry(type: EmailType): Promise<void> {
+    this.pageFocus.asked();
     this.retrying.set(type);
     this.retryFailed.set(false);
     let answer: RetryAnswer;
@@ -157,8 +160,11 @@ export class EventEmails {
     }
     if (this.destroyRef.destroyed) return;
     this.changed.emit(answer.kind === 'retried' ? withEmail(this.event(), answer.email) : answer);
-    // Its "Reintentar" goes: the keyboard's focus stays on the email, now being sent. (A refused
-    // or cancelled event replaces the section, and the page places the focus itself.)
-    this.host.nativeElement.querySelector<HTMLElement>(`[data-type="${type}"]`)?.focus();
+    // Its "Reintentar" goes: the keyboard's focus stays on the email, now being sent, unless the
+    // organizer put it elsewhere meanwhile. (A refused or cancelled event replaces the section,
+    // and the page places the focus itself.)
+    this.pageFocus.moveTo(
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-type="${type}"]`),
+    );
   }
 }
