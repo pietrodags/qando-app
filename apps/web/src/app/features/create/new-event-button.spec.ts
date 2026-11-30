@@ -75,11 +75,9 @@ describe('NewEventButton', () => {
     return node?.textContent.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  /** The round "+", a link or a button: the one control out of the question. */
+  /** The round "+": the one control out of the question. */
   function plus(): HTMLElement {
-    const found = element().querySelector<HTMLElement>(
-      'app-new-event-button > a, app-new-event-button > button',
-    );
+    const found = element().querySelector<HTMLElement>('app-new-event-button > button');
     if (found === null) throw new Error('No "+" on the page');
     return found;
   }

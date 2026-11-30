@@ -33,7 +33,7 @@ describe('MyEventsPage', () => {
 
   beforeEach(() => {
     // A tab whose wizard holds nothing half made, whatever the tests run before left (mutation
-    // runs share the storage): the "+" is a link.
+    // runs share the storage): the "+" opens the wizard with no question.
     sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [MyEventsPage],
