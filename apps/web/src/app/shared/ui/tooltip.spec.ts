@@ -37,8 +37,20 @@ class PlainHost {}
 })
 class GroupHost {}
 
+@Component({
+  imports: [Tooltip],
+  template: `<div class="container">
+    <span class="group"><button type="button" #first>6</button></span>
+    <span class="group"><button type="button" #second>7</button></span>
+    <app-tooltip [anchor]="onSecond() ? second : first">09:00 • 18:15</app-tooltip>
+  </div>`,
+})
+class SwitchHost {
+  readonly onSecond = signal(false);
+}
+
 describe('Tooltip', () => {
-  let fixture: ComponentFixture<Host | PlainHost | GroupHost>;
+  let fixture: ComponentFixture<Host | PlainHost | GroupHost | SwitchHost>;
   let tooltip: HTMLElement;
   // Where the anchor's centre is, from the page's left edge, and its top.
   const anchor = signal({ centre: 200, top: 300 });
@@ -280,6 +292,39 @@ describe('Tooltip', () => {
         expect(tooltip.style.left).toBe('240px');
         expect(tooltip.style.getPropertyValue('--stem-left')).toBe('89px');
       });
+    });
+
+    it('follows a new anchor when what holds the new one changes size, the tip still shown', async () => {
+      const switching = TestBed.createComponent(SwitchHost);
+      fixture = switching;
+      const root = switching.nativeElement as HTMLElement;
+      const container = root.querySelector<HTMLElement>('.container')!;
+      const [, secondGroup] = root.querySelectorAll<HTMLElement>('.group');
+      const [first, second] = root.querySelectorAll<HTMLElement>('button');
+      tooltip = root.querySelector<HTMLElement>('app-tooltip')!;
+      container.getBoundingClientRect = () =>
+        ({ left: CONTAINER.left, top: CONTAINER.top }) as DOMRect;
+      Object.defineProperty(container, 'clientWidth', { value: CONTAINER.width });
+      Object.defineProperty(container, 'clientLeft', { value: CONTAINER.border });
+      Object.defineProperty(container, 'clientTop', { value: CONTAINER.border });
+      Object.defineProperty(tooltip, 'offsetWidth', { value: TIP.width });
+      Object.defineProperty(tooltip, 'offsetHeight', { value: TIP.height });
+      const at = (centre: number) => () =>
+        ({ left: centre - 20, width: 40, top: 300, bottom: 340, height: 40 }) as DOMRect;
+      first!.getBoundingClientRect = at(120);
+      second!.getBoundingClientRect = at(200);
+      await switching.whenStable();
+
+      // The mouse moved on to the second day: the same tip points at it.
+      switching.componentInstance.onSecond.set(true);
+      await switching.whenStable();
+      // Then the name beside it widened and moved it 60 px nearer the container's start.
+      second!.getBoundingClientRect = at(140);
+      resize(secondGroup!);
+      await switching.whenStable();
+
+      // The second day's centre, 140, inside the border: 89; the tip's left 89 − 50.
+      expect(tooltip.style.left).toBe('39px');
     });
 
     it('watches nothing once it is gone, nor its container’s scroll', async () => {
