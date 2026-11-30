@@ -102,10 +102,15 @@ export const texts = {
   stopped: (reason: string, sent: number, total: number, maybe: string | undefined) =>
     `${reason} Enviados ${String(sent)} de ${String(total)} votos${maybe === undefined ? '' : `, y quizá también el de «${maybe}»`}: el resultado ya no será el previsto, mejor en otro evento.`,
 
+  /**
+   * The result of `sent` votes; `notAttending` of them cannot attend the winner, and as many each
+   * alternative.
+   */
   outcome: (
     sent: number,
     winner: Placed & { readonly preferred: number },
     alternatives: readonly (Placed & { readonly preferred: number })[],
+    notAttending: number,
   ) => {
     const others =
       alternatives.length === 0
@@ -113,7 +118,8 @@ export const texts = {
         : `${alternatives.length === 1 ? 'alternativa' : 'alternativas'}: ${list(
             alternatives.map((option) => `${named(option)} con ${String(option.preferred)}`),
           )}`;
-    return `Enviados ${String(sent)} votos. Resultado: gana ${named(winner)} con ${String(winner.preferred)} «preferido»; ${others}. Se da por hecho que el evento no tenía otros votos.`;
+    const missing = `${notAttending === 1 ? 'no asiste' : 'no asisten'} ${String(notAttending)} de ${String(sent)}${alternatives.length === 0 ? '' : ' en cada una'}`;
+    return `Enviados ${String(sent)} votos. Resultado: gana ${named(winner)} con ${String(winner.preferred)} «preferido»; ${others}; ${missing}. Se da por hecho que el evento no tenía otros votos.`;
   },
   liveVote: (top: readonly number[], others: boolean, winner: number) => [
     'Para votar en directo sin cambiar el resultado, antes o después:',

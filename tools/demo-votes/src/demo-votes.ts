@@ -390,7 +390,7 @@ function printOutcome(
   const winner = placed(plan.winner);
   const top = [winner.place, ...plan.alternatives.map((option) => placed(option).place)];
   edges.print('');
-  edges.print(texts.outcome(voters, winner, plan.alternatives.map(placed)));
+  edges.print(texts.outcome(voters, winner, plan.alternatives.map(placed), plan.notAttending));
   edges.print('');
   const others = event.options.length > top.length;
   for (const line of texts.liveVote(

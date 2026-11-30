@@ -120,14 +120,14 @@ describe('demoVotes', () => {
         '  4. mar 22 dic',
         '  5. mié 23 dic',
         '',
-        '  ✓ Lucía   1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 no puedo',
-        '  ✓ Marcos  1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 disponible',
+        '  ✓ Lucía   1 no puedo · 2 preferido · 3 disponible · 4 disponible · 5 no puedo',
+        '  ✓ Marcos  1 disponible · 2 preferido · 3 no puedo · 4 disponible · 5 disponible',
         '  ✓ Carmen  1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 disponible',
         '  ✓ Javier  1 preferido · 2 disponible · 3 disponible · 4 disponible · 5 disponible',
-        '  ✓ Elena   1 preferido · 2 disponible · 3 disponible · 4 disponible · 5 disponible',
-        '  ✓ Pablo   1 disponible · 2 disponible · 3 preferido · 4 no puedo · 5 no puedo',
+        '  ✓ Elena   1 preferido · 2 disponible · 3 disponible · 4 no puedo · 5 no puedo',
+        '  ✓ Pablo   1 disponible · 2 no puedo · 3 preferido · 4 no puedo · 5 no puedo',
         '',
-        'Enviados 6 votos. Resultado: gana 2 (dom 20 dic) con 3 «preferido»; alternativas: 1 (sáb 19 dic) con 2 y 3 (lun 21 dic) con 1. Se da por hecho que el evento no tenía otros votos.',
+        'Enviados 6 votos. Resultado: gana 2 (dom 20 dic) con 3 «preferido»; alternativas: 1 (sáb 19 dic) con 2 y 3 (lun 21 dic) con 1; no asiste 1 de 6 en cada una. Se da por hecho que el evento no tenía otros votos.',
         '',
         'Para votar en directo sin cambiar el resultado, antes o después:',
         '  · disponible o preferido en 1, 2 y 3; no puedo en las demás;',
@@ -190,12 +190,19 @@ describe('demoVotes', () => {
       '  5. mié 23 dic  ← gana',
     ]);
     expect(printed).toContain(
-      'Enviados 3 votos. Resultado: gana 5 (mié 23 dic) con 2 «preferido»; alternativas: 3 (lun 21 dic) con 1 y 4 (mar 22 dic) con 0. Se da por hecho que el evento no tenía otros votos.',
+      'Enviados 3 votos. Resultado: gana 5 (mié 23 dic) con 2 «preferido»; alternativas: 3 (lun 21 dic) con 1 y 4 (mar 22 dic) con 0; no asiste 1 de 3 en cada una. Se da por hecho que el evento no tenía otros votos.',
     );
     expect(printed.slice(-2)).toEqual([
       '  · disponible o preferido en 3, 4 y 5; no puedo en las demás;',
       '  · preferido solo en 5, o en ninguna.',
     ]);
+  });
+
+  it('says how many of the voters do not attend each of the three', async () => {
+    await run(LINK, '--people', '12');
+    expect(printed).toContain(
+      'Enviados 12 votos. Resultado: gana 2 (dom 20 dic) con 6 «preferido»; alternativas: 1 (sáb 19 dic) con 4 y 3 (lun 21 dic) con 2; no asisten 2 de 12 en cada una. Se da por hecho que el evento no tenía otros votos.',
+    );
   });
 
   it('sends no names to an anonymous event, and counts the names given', async () => {
@@ -211,9 +218,9 @@ describe('demoVotes', () => {
       '«Cena de verano», de «Ana»: 5 opciones, votan 3 personas. El evento es anónimo: no se envían nombres.',
     );
     expect(printed.filter((line) => line.startsWith('  ✓ '))).toEqual([
-      '  ✓ Persona 1  1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 no puedo',
-      '  ✓ Persona 2  1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 disponible',
-      '  ✓ Persona 3  1 preferido · 2 disponible · 3 disponible · 4 no puedo · 5 no puedo',
+      '  ✓ Persona 1  1 no puedo · 2 preferido · 3 disponible · 4 disponible · 5 no puedo',
+      '  ✓ Persona 2  1 disponible · 2 preferido · 3 no puedo · 4 no puedo · 5 disponible',
+      '  ✓ Persona 3  1 preferido · 2 no puedo · 3 disponible · 4 no puedo · 5 no puedo',
     ]);
   });
 
@@ -227,7 +234,7 @@ describe('demoVotes', () => {
       'Con 2 opciones solo hay una alternativa.',
     ]);
     expect(printed).toContain(
-      'Enviados 4 votos. Resultado: gana 2 (dom 20 dic) con 2 «preferido»; alternativa: 1 (sáb 19 dic) con 1. Se da por hecho que el evento no tenía otros votos.',
+      'Enviados 4 votos. Resultado: gana 2 (dom 20 dic) con 2 «preferido»; alternativa: 1 (sáb 19 dic) con 1; no asiste 1 de 4 en cada una. Se da por hecho que el evento no tenía otros votos.',
     );
     expect(printed.slice(-2)).toEqual([
       '  · disponible o preferido en 1 y 2;',
@@ -243,7 +250,7 @@ describe('demoVotes', () => {
       'Con 1 opción no hay alternativas.',
     ]);
     expect(printed).toContain(
-      'Enviados 4 votos. Resultado: gana 1 (sáb 19 dic) con 2 «preferido»; sin alternativas. Se da por hecho que el evento no tenía otros votos.',
+      'Enviados 4 votos. Resultado: gana 1 (sáb 19 dic) con 2 «preferido»; sin alternativas; no asiste 1 de 4. Se da por hecho que el evento no tenía otros votos.',
     );
     expect(printed.slice(-2)).toEqual([
       '  · disponible o preferido en 1;',
@@ -337,7 +344,7 @@ describe('demoVotes', () => {
     expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen, Javier')).toBe(1);
 
     expect(printed.slice(-3)).toEqual([
-      '  ✓ Marcos  1 disponible · 2 preferido · 3 disponible · 4 disponible · 5 disponible',
+      '  ✓ Marcos  1 disponible · 2 preferido · 3 no puedo · 4 disponible · 5 disponible',
       '',
       `${message} Enviados 2 de 4 votos: el resultado ya no será el previsto, mejor en otro evento.`,
     ]);
