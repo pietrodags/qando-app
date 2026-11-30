@@ -18,8 +18,8 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present && npm run test:lint-config",
-    "test:lint-config": "vitest run --root . eslint.config.test.js",
+    "test": "npm run test --workspaces --if-present && npm run test:config",
+    "test:config": "vitest run --root . eslint.config.test.js stryker.base.test.mjs",
     "test:integration": "npm run test:integration --workspace @qando/api",
     "e2e": "npm run e2e --workspace @qando/e2e",
     "mutation": "npm run mutation --workspaces --if-present",
