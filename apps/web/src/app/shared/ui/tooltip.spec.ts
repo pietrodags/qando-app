@@ -128,4 +128,65 @@ describe('Tooltip', () => {
     expect(tooltip.style.left).toBe('200px');
     expect(tooltip.style.getPropertyValue('--stem-left')).toBe('89px');
   });
+
+  describe('when its container changes size', () => {
+    // The browser's watch on sizes, which jsdom lacks: `resize` tells the watchers of an element
+    // that its size changed.
+    const observed = new Set<Element>();
+    let disconnected = false;
+    let resize: (target: Element) => void = () => undefined;
+
+    beforeEach(() => {
+      observed.clear();
+      disconnected = false;
+      window.ResizeObserver = class implements ResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          resize = (target) => {
+            if (observed.has(target)) callback([], this);
+          };
+        }
+        observe(target: Element): void {
+          observed.add(target);
+        }
+        unobserve(target: Element): void {
+          observed.delete(target);
+        }
+        disconnect(): void {
+          disconnected = true;
+          observed.clear();
+        }
+      };
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(window, 'ResizeObserver');
+    });
+
+    it('places itself again on the anchor, which the change moved', async () => {
+      anchor.set({ centre: 200, top: 300 });
+      await render();
+      const root = fixture.nativeElement as HTMLElement;
+      const container = root.querySelector<HTMLElement>('.container')!;
+      const day = root.querySelector<HTMLElement>('button')!;
+      // The container narrowed, and the anchor at its end came 60 px nearer its start: nothing
+      // but the size's change says so.
+      day.getBoundingClientRect = () =>
+        ({ left: 120, width: 40, top: 300, bottom: 340, height: 40 }) as DOMRect;
+
+      resize(container);
+      await fixture.whenStable();
+
+      // The anchor's centre, 140, inside the border: 140 − 50 − 1 = 89; the tip's left 89 − 50.
+      expect(tooltip.style.left).toBe('39px');
+      expect(tooltip.style.getPropertyValue('--stem-left')).toBe('50px');
+    });
+
+    it('stops watching its container once it is gone', async () => {
+      await render();
+
+      fixture.destroy();
+
+      expect(disconnected).toBe(true);
+    });
+  });
 });
