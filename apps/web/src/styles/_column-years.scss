@@ -1,3 +1,5 @@
+@use 'column-header-size' as header;
+
 // The years beside the days of a step of columns, as the voting page's times draw them: the
 // columns in the middle of the step, and at each side what is left of the step's width, the year
 // of the first day on screen at the start and the year the last one reaches into at the end (the
@@ -15,13 +17,13 @@
     font-size: var(--q-fs-sm);
   }
 
-  // The year, level with the month of the days: at the step's edge, as the arrow under it; where
-  // the side is narrower than the year and 8 px from the columns (a phone's three columns leave
-  // none), written upright, reading upwards, in the card's margin beside the columns. It takes no
-  // room of the step's.
+  // The year, level with the month of the days (its line's middle on the middle of theirs): at the
+  // step's edge, as the arrow under it; where the side is narrower than the year and 8 px from the
+  // columns (a phone's three columns leave none), written upright, reading upwards, in the card's
+  // margin beside the columns. It takes no room of the step's.
   .year {
     position: absolute;
-    top: var(--q-space-2);
+    top: calc(header.$month-middle - var(--q-fs-sm) * var(--q-lh-tight) / 2);
     left: 0;
     color: var(--q-text-inactive);
     line-height: var(--q-lh-tight);

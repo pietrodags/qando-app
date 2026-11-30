@@ -1,0 +1,11 @@
+// The header of a column of times (ColumnHeader), for what lines up with it: its height, and its
+// three lines, a day's month, day and weekday, each as tall as a day's letters make it, together
+// in the middle of that height. A range's ends keep the same lines in smaller letters.
+$month-line: calc(var(--q-fs-sm-plus) * var(--q-lh-tight));
+$day-line: calc(var(--q-fs-2xl) * var(--q-lh-tight));
+$weekday-line: calc(var(--q-fs-xs-plus) * var(--q-lh-tight));
+$height: calc(var(--q-space-10) * 2 + var(--q-space-4) * 2);
+
+// The middle of the month's line, below the header's top: half of what the lines leave free over
+// them, and half of the month's line.
+$month-middle: calc(($height - $month-line - $day-line - $weekday-line) / 2 + $month-line / 2);
