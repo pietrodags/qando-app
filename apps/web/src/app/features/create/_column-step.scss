@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'column-header-size' as header;
 @use 'controls';
 @use 'step-question';
 
@@ -58,7 +59,7 @@ app-column-arrow {
   align-self: start;
   justify-self: end;
   inline-size: calc(var(--arrows) / 2 * var(--arrow-room));
-  block-size: calc(var(--q-space-10) * 2);
+  block-size: header.$height;
   margin-top: calc(var(--year-line) + var(--q-space-2));
 
   &:last-child {

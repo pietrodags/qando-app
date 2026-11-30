@@ -20,11 +20,50 @@ export async function openTimes(page: Page, { running = false } = {}): Promise<v
   for (const day of DAYS) {
     await currentStep(page).getByRole('button', { name: day, exact: true }).click();
   }
+  await onToTimes(page, DAYS.length);
+}
+
+/**
+ * From the dates step, with "Horario" on, to the times step with that many columns, once its card
+ * has come in and the step before has folded away.
+ */
+export async function onToTimes(page: Page, count: number): Promise<void> {
   await currentStep(page).getByRole('switch', { name: 'Horario', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(columns(page)).toHaveCount(DAYS.length);
+  await expect(columns(page)).toHaveCount(count);
   await stepsSettled(page);
 }
+
+/** The dates step with the range from 29 to 30 June made with the keyboard, the focus on the 30th. */
+export async function rangeWithTheKeyboard(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/');
+  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await stepsSettled(page);
+  const focusedDay = currentStep(page).locator(
+    'button[aria-pressed][aria-label*=" de junio"]:focus',
+  );
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(focusedDay).toHaveCount(1, { timeout: 100 });
+  }).toPass();
+  for (const key of ['ArrowDown', 'ArrowDown', 'Shift+Enter']) await page.keyboard.press(key);
+  await expect(
+    currentStep(page).getByRole('status').filter({ hasText: 'Elige el último día del rango.' }),
+  ).toHaveCount(1);
+  // The focus goes to the next day once it is drawn: the range ends there, not on the day before.
+  await page.keyboard.press('ArrowRight');
+  await expect(focusedDay).toHaveAccessibleName(/^martes, 30 de junio/);
+  await page.keyboard.press('Enter');
+  await expect(saveRange(page)).toHaveCount(1);
+}
+
+/** The "+" that saves the range from 29 to 30 June. */
+export const saveRange = (page: Page): Locator =>
+  currentStep(page).getByRole('button', {
+    name: 'Guardar el rango del 29 de junio al 30 de junio',
+  });
 
 /** The columns of the step, one for each day. */
 export const columns = (page: Page): Locator => currentStep(page).getByRole('group');

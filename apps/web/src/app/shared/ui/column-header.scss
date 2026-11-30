@@ -1,10 +1,12 @@
-// The box that heads a column of times, as wide as its column.
+@use 'column-header-size' as header;
+
+// The box that heads a column of times, as wide as its column, its lines in the middle of it.
 :host {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--q-space-2);
-  height: calc(var(--q-space-10) * 2);
+  height: header.$height;
   border-radius: var(--q-radius-md);
   background: var(--q-surface);
   box-shadow: var(--q-shadow-well);
@@ -17,22 +19,27 @@
   opacity: 0.6;
 }
 
+// Each line as tall as a day's letters make it, whatever the size of its own: a range's ends,
+// in smaller letters, keep a day's lines.
 .stack {
   display: flex;
   flex-direction: column;
   align-items: center;
 
   .month {
-    font-size: var(--q-fs-sm-plus);
+    font-size: header.$month-size;
+    line-height: header.$month-line;
   }
 
   .day {
-    font-size: var(--q-fs-2xl);
+    font-size: header.$day-size;
     font-weight: var(--q-fw-medium);
+    line-height: header.$day-line;
   }
 
   .weekday {
-    font-size: var(--q-fs-xs-plus);
+    font-size: header.$weekday-size;
+    line-height: header.$weekday-line;
   }
 }
 
