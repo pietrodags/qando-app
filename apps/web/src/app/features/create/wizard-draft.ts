@@ -87,14 +87,29 @@ export function keepDraft(draft: WizardDraft): void {
   }
 }
 
+/** An event the wizard holds half made. */
+export interface HalfMadeEvent {
+  /** Its title as written, without the spaces around it; `null` while it has none. */
+  readonly title: string | null;
+}
+
 /**
- * The title of the event this tab's wizard holds half made, as written without the spaces around
- * it; `null` while it holds none. A draft without a title holds none, whatever else it holds:
- * nothing is asked past step 1 without one, and the organizer's name alone is the account's.
+ * The event this tab's wizard holds half made: anything written or chosen in any of its steps, in
+ * the draft as it can go on today (the dates and a deadline before today are gone); `null` while
+ * it holds nothing. Spaces alone are nothing written; nor are the organizer's name, filled in from
+ * the account, the step on screen or the month the calendar shows.
  */
-export function halfMadeTitle(): string | null {
-  const title = keptDraft()?.details.title.trim() ?? '';
-  return title === '' ? null : title;
+export function halfMadeEvent(): HalfMadeEvent | null {
+  const kept = keptDraft();
+  if (kept === null) return null;
+  const { details, dates, phrase, ending } = asOf(kept, today());
+  const written = [details.title, phrase, ending.note, ending.email].some(
+    (text) => text.trim() !== '',
+  );
+  const chosen = hasDates(dates) || dates.timed || ending.deadline !== null || ending.anonymous;
+  if (!written && !chosen) return null;
+  const title = details.title.trim();
+  return { title: title === '' ? null : title };
 }
 
 /** Forgets the draft this tab kept: its event is created, or thrown away for a new one. */

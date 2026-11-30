@@ -504,6 +504,7 @@
     "halfMade": {
       "title": "Tienes un evento a medias",
       "line": "«{title}» aún no está creado. Si empiezas otro, se borrará lo que llevas hecho.",
+      "untitledLine": "Tu evento aún no está creado. Si empiezas otro, se borrará lo que llevas hecho.",
       "goOn": "Acabarlo",
       "startAnother": "Empezar otro"
     }

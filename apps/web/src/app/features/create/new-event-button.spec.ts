@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { NewEventButton } from './new-event-button';
-import { type WizardDraft, halfMadeTitle, keepDraft, newDraft, openingDraft } from './wizard-draft';
+import { type WizardDraft, halfMadeEvent, keepDraft, newDraft, openingDraft } from './wizard-draft';
 import buttonStyles from './new-event-button.scss' with { loader: 'text' };
 
 @Component({ template: '' })
@@ -12,6 +12,11 @@ class Elsewhere {}
 
 @Component({ imports: [NewEventButton], template: '<app-new-event-button />' })
 class Host {}
+
+/** Ana's wizard as it opened, on the month after: her name filled in, nothing written or chosen. */
+function opened(): WizardDraft {
+  return { ...newDraft(), details: { organizerName: 'Ana', title: '  ' }, month: '2099-08' };
+}
 
 /** Ana's wizard left on the dates of "Cena de verano", one of them chosen. */
 function halfMade(title = 'Cena de verano'): WizardDraft {
@@ -123,8 +128,8 @@ describe('NewEventButton', () => {
       expect(openingDraft()).toEqual(newDraft());
     });
 
-    it('opens it empty, with no question, while the wizard holds no title, whatever else it holds', async () => {
-      keepDraft(halfMade('   '));
+    it("opens it empty, with no question, while nothing is written or chosen in the wizard, whatever its step, its month or the account's name", async () => {
+      keepDraft(opened());
       await render();
       expect(plus().hasAttribute('aria-haspopup')).toBe(false);
       await press(plus());
@@ -134,9 +139,9 @@ describe('NewEventButton', () => {
     });
 
     it('leaves the draft as it is until it is pressed', async () => {
-      keepDraft(halfMade('   '));
+      keepDraft(opened());
       await render();
-      expect(openingDraft().dates).toEqual(halfMade('   ').dates);
+      expect(openingDraft().details.organizerName).toBe('Ana');
     });
   });
 
@@ -187,6 +192,20 @@ describe('NewEventButton', () => {
       );
     });
 
+    it('asks the same without a title, naming it "Tu evento"', async () => {
+      keepDraft(halfMade('   '));
+      await render();
+      expect(plus().getAttribute('aria-haspopup')).toBe('dialog');
+      await press(plus());
+      expect(dialog()?.getAttribute('aria-label')).toBe('Tienes un evento a medias');
+      expect(text(dialog()?.querySelector('p'))).toBe(
+        'Tu evento aún no está creado. Si empiezas otro, se borrará lo que llevas hecho.',
+      );
+      await press(answer('Empezar otro'));
+      expect(url()).toBe('/');
+      expect(openingDraft()).toEqual(newDraft());
+    });
+
     it('"Acabarlo" opens the wizard where it was left', async () => {
       await render();
       await press(plus());
@@ -202,7 +221,7 @@ describe('NewEventButton', () => {
       await press(answer('Empezar otro'));
 
       expect(url()).toBe('/');
-      expect(halfMadeTitle()).toBeNull();
+      expect(halfMadeEvent()).toBeNull();
       expect(openingDraft()).toEqual(newDraft());
     });
 

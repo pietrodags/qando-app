@@ -28,6 +28,19 @@ Feature: Manage, edit and cancel my events
     When I type the title "Café" and press Enter
     Then no date is marked on the calendar
 
+  Scenario: The "+" also asks for an event half made whose title was erased, and "Empezar otro" leaves none of its dates
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I have left the event "Excursión" half made, with the date "2026-07-06"
+    And I go back from the last step to step 1 and erase the title
+    When I choose "Mis eventos" in the header menu
+    And I press the round "+" under my events
+    Then a dialog says "Tienes un evento a medias" and "Tu evento aún no está creado. Si empiezas otro, se borrará lo que llevas hecho."
+    When I press "Empezar otro" in the dialog
+    Then I am on step 1
+    And the title field holds ""
+    When I type the title "Café" and press Enter
+    Then no date is marked on the calendar
+
   Scenario: The "+" with an event half made goes on with it, and closing its question stays on "Mis eventos"
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have left the event "Excursión" half made, with the date "2026-07-06"

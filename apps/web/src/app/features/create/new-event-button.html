@@ -14,14 +14,20 @@
 <!-- One dialog per question: a question asked again before the page removed the one just closed
      (Escape, then Enter at once) opens a new dialog, and the old one's late `close` event leaves
      it alone. -->
-@if (halfMade; as title) {
+@if (halfMade; as event) {
   @for (question of questions(); track question) {
     @let heading = 'myEvents.halfMade.title' | transloco;
     <app-dialog [label]="heading" [ownAnswers]="true" (closed)="dismiss(question)">
       <div class="question">
         <h2>{{ heading }}</h2>
-        <!-- The organizer's title as text, never as markup. -->
-        <p class="note">{{ 'myEvents.halfMade.line' | transloco: { title } }}</p>
+        <p class="note">
+          <!-- The organizer's title as text, never as markup. -->
+          @if (event.title; as title) {
+            {{ 'myEvents.halfMade.line' | transloco: { title } }}
+          } @else {
+            {{ 'myEvents.halfMade.untitledLine' | transloco }}
+          }
+        </p>
       </div>
       <div class="answers">
         <button type="button" class="answer" (click)="goOn()">
