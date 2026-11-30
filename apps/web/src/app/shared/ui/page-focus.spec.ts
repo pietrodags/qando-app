@@ -104,6 +104,34 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(logo);
   });
 
+  it('leaves the focus moved while the page is on its way, as on the account menu opened then', async () => {
+    let reached = (): void => undefined;
+    const reaching = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let release = (): void => undefined;
+    const released = new Promise<boolean>((resolve) => {
+      release = () => {
+        resolve(true);
+      };
+    });
+    const held = (): Promise<boolean> => {
+      reached();
+      return released;
+    };
+    TestBed.inject(Router).resetConfig([{ path: '**', children: [], canActivate: [held] }]);
+    logo.focus();
+    const navigated = navigate();
+    await reaching;
+    menu.focus();
+    release();
+    await navigated;
+
+    moveToField();
+
+    expect(document.activeElement).toBe(menu);
+  });
+
   it('sees the focus move even inside an element that stops its focus event', async () => {
     header.addEventListener('focusin', (event) => {
       event.stopPropagation();
