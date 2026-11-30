@@ -40,7 +40,7 @@ test('a long list scrolls inside the card, which never grows past the screen', a
   expect(card).not.toBeNull();
   expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(screen?.height ?? 0);
   // The round "+" at its foot, under the list, inside the card.
-  const create = await page.getByRole('link', { name: 'Crear un evento' }).boundingBox();
+  const create = await page.getByRole('button', { name: 'Crear un evento' }).boundingBox();
   const rows = await list(page).boundingBox();
   expect(create?.y ?? 0).toBeGreaterThan((rows?.y ?? 0) + (rows?.height ?? 0));
   expect((create?.y ?? 0) + (create?.height ?? 0)).toBeLessThan(
@@ -80,7 +80,7 @@ test('the keyboard alone reaches every row and then the "+", each showing its fo
 test('an empty list says so, the "+" centred under it', async ({ page }) => {
   await open(page, 0);
   const sentence = await page.getByText('Aún no has creado ningún evento.').boundingBox();
-  const create = await page.getByRole('link', { name: 'Crear un evento' }).boundingBox();
+  const create = await page.getByRole('button', { name: 'Crear un evento' }).boundingBox();
   const card = await page.getByRole('main').locator('section').boundingBox();
   expect(create?.y ?? 0).toBeGreaterThan((sentence?.y ?? 0) + (sentence?.height ?? 0));
   const middle = (box: typeof card): number => (box?.x ?? 0) + (box?.width ?? 0) / 2;

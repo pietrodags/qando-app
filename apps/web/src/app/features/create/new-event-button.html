@@ -1,0 +1,42 @@
+<button
+  type="button"
+  class="plus"
+  [attr.aria-haspopup]="halfMade === null ? null : 'dialog'"
+  [attr.aria-label]="'myEvents.create' | transloco"
+  (click)="press()"
+>
+  <!-- Heroicons outline: plus -->
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+  </svg>
+</button>
+
+<!-- One dialog per question: a question asked again before the page removed the one just closed
+     (Escape, then Enter at once) opens a new dialog, and the old one's late `close` event leaves
+     it alone. -->
+@if (halfMade; as event) {
+  @for (question of questions(); track question) {
+    @let heading = 'myEvents.halfMade.title' | transloco;
+    <app-dialog [label]="heading" [ownAnswers]="true" (closed)="dismiss(question)">
+      <div class="question">
+        <h2>{{ heading }}</h2>
+        <p class="note">
+          <!-- The organizer's title as text, never as markup. -->
+          @if (event.title; as title) {
+            {{ 'myEvents.halfMade.line' | transloco: { title } }}
+          } @else {
+            {{ 'myEvents.halfMade.untitledLine' | transloco }}
+          }
+        </p>
+      </div>
+      <div class="answers">
+        <button type="button" class="answer" (click)="goOn()">
+          {{ 'myEvents.halfMade.goOn' | transloco }}
+        </button>
+        <button type="button" class="answer action danger" (click)="startAnother()">
+          {{ 'myEvents.halfMade.startAnother' | transloco }}
+        </button>
+      </div>
+    </app-dialog>
+  }
+}

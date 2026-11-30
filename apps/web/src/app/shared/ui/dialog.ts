@@ -4,6 +4,7 @@ import {
   afterNextRender,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -21,6 +22,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
  * (`ownAnswers`, a question in steps) gets neither, and closes it with `close()`; it styles them
  * with the `answers` partial. While `held`, nothing closes it, so work under way in it is not
  * left before its answer is known.
+ *
+ * Just opened, it waits a moment: its buttons, its own and its content's, and the scrim take no
+ * tap, so the second tap of a double tap on what opened it lands where an answer, or the scrim,
+ * now is and answers nothing. A swipe still scrolls what it holds; the keyboard is not held.
  */
 @Component({
   selector: 'app-dialog',
@@ -49,11 +54,21 @@ export class Dialog {
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
+  /**
+   * Just opened: the open `<dialog>` is marked `data-waiting`, which holds its buttons (the global
+   * styles), and the scrim takes no tap.
+   */
+  protected readonly waiting = signal(true);
+
   constructor() {
     // In the write phase, before the page's reads: what it measures inside is already laid out.
     afterNextRender({
       write: () => {
         this.dialog().nativeElement.showModal();
+        // Not cleared if it goes sooner: the signal is then read by nothing.
+        setTimeout(() => {
+          this.waiting.set(false);
+        }, WAIT_MS);
       },
     });
   }
@@ -71,7 +86,7 @@ export class Dialog {
   }
 
   protected closeOnScrim(event: Event): void {
-    if (event.target === this.dialog().nativeElement) this.close();
+    if (event.target === this.dialog().nativeElement && !this.waiting()) this.close();
   }
 
   /** Escape, or back on a phone: the browser asks before it closes the dialog. */
@@ -79,6 +94,9 @@ export class Dialog {
     if (this.held()) event.preventDefault();
   }
 }
+
+/** How long a dialog just opened waits: longer than between the taps of a double tap. */
+const WAIT_MS = 400;
 
 /**
  * The colour of a question's action: `action`, green, the usual; `danger`, red, for one that

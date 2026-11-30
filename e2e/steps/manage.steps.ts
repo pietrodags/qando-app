@@ -602,10 +602,31 @@ Then('I do not see {string}', async ({ page }, text: string) => {
   await expect(page.getByRole('main')).not.toContainText(text);
 });
 
+/** The round "+" under the events, a button with an icon alone. */
+const createButton = (page: Page): Locator =>
+  page.getByRole('main').getByRole('button', { name: 'Crear un evento', exact: true });
+
 When('I press the round "+" under my events', async ({ page }) => {
-  const create = page.getByRole('main').getByRole('link', { name: 'Crear un evento' });
-  await expect(create).toHaveText('');
-  await create.click();
+  await expect(createButton(page)).toHaveText('');
+  await createButton(page).click();
+});
+
+Then('a dialog says {string} and {string}', async ({ page }, heading: string, line: string) => {
+  const dialog = page.getByRole('dialog', { name: heading, exact: true });
+  await expect(dialog.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  await expect(dialog.getByText(line, { exact: true })).toBeVisible();
+  // The open question is a state the next step leaves, so it is checked here.
+  await expectAccessible(page);
+});
+
+When('I press {string} in the dialog', async ({ page }, name: string) => {
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+});
+
+Then('I am on "Mis eventos" with no dialog', async ({ page }) => {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL((url) => url.pathname === '/my-events');
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis eventos' })).toBeVisible();
 });
 
 Then(

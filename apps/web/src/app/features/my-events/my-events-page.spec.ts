@@ -32,6 +32,9 @@ describe('MyEventsPage', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(() => {
+    // A tab whose wizard holds nothing half made, whatever the tests run before left (mutation
+    // runs share the storage): the "+" opens the wizard with no question.
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [MyEventsPage],
       providers: [
@@ -52,6 +55,7 @@ describe('MyEventsPage', () => {
     // The session the app asks for when it starts, as every page's header does.
     for (const request of httpTesting.match('/api/auth/session')) request.flush(null);
     httpTesting.verify();
+    sessionStorage.clear();
   });
 
   function render(): ComponentFixture<MyEventsPage> {
@@ -170,18 +174,23 @@ describe('MyEventsPage', () => {
     expect(title?.querySelector('b')).toBeNull();
   });
 
-  /** The round "+" at the card's foot: a link with an icon alone, named for screen readers. */
-  function createLink(fixture: ComponentFixture<MyEventsPage>): HTMLAnchorElement | null {
-    const card = (fixture.nativeElement as HTMLElement).querySelector('section');
-    const last = card?.lastElementChild;
-    return last instanceof HTMLAnchorElement ? last : null;
+  /** The round "+" at the card's foot, last in it. */
+  function plus(fixture: ComponentFixture<MyEventsPage>): Element | null {
+    const last = (fixture.nativeElement as HTMLElement).querySelector('section')?.lastElementChild;
+    return last?.tagName === 'APP-NEW-EVENT-BUTTON' ? last : null;
+  }
+
+  /** The "+"'s button: an icon alone, named for screen readers. */
+  function createLink(fixture: ComponentFixture<MyEventsPage>): HTMLButtonElement | null {
+    const button = plus(fixture)?.firstElementChild;
+    return button instanceof HTMLButtonElement ? button : null;
   }
 
   it('ends the card, under the list, with a round "+" leading to the start page', async () => {
     const fixture = await listed([excursion, dinner]);
+    expect(plus(fixture)?.previousElementSibling?.tagName).toBe('UL');
+    expect(plus(fixture)?.classList).toContain('create');
     const create = createLink(fixture);
-    expect(create?.previousElementSibling?.tagName).toBe('UL');
-    expect(create?.getAttribute('href')).toBe('/');
     expect(create?.getAttribute('aria-label')).toBe('Crear un evento');
     expect(text(create)).toBe('');
     expect(create?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -200,12 +209,11 @@ describe('MyEventsPage', () => {
     const fixture = await listed([]);
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('ul')).toBeNull();
+    expect(text(plus(fixture)?.previousElementSibling)).toBe('Aún no has creado ningún evento.');
     const create = createLink(fixture);
-    expect(text(create?.previousElementSibling)).toBe('Aún no has creado ningún evento.');
-    expect(create?.getAttribute('href')).toBe('/');
     expect(create?.getAttribute('aria-label')).toBe('Crear un evento');
     expect(text(create)).toBe('');
-    expect(page.querySelectorAll('a')).toHaveLength(1);
+    expect(page.querySelectorAll('a, button')).toHaveLength(1);
   });
 
   it('offers to try again when the list could not be loaded, and asks again', async () => {

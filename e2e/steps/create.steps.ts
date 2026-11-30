@@ -485,6 +485,19 @@ When('I go back to step 1 and on to the dates again', async ({ page }) => {
   await onStep(page, 2);
 });
 
+When('I go back from the last step to step 1 and erase the title', async ({ page }) => {
+  // Step 3 is the last with dates of no times; back one step at a time, as the arrows go.
+  for (const step of [2, 1]) {
+    await currentStep(page)
+      .getByRole('button', { name: `Volver al paso ${String(step)}`, exact: true })
+      .click();
+    await onStep(page, step);
+  }
+  await titleField(page).fill('');
+  // Without a title the wizard goes no further.
+  await expect(next(page)).toBeDisabled();
+});
+
 When('I reach the days of the calendar with the Tab key', async ({ page }) => {
   // Only the days say whether they are pressed (the role's `pressed: false` also matches a
   // button that does not say). Before them, the card itself and the two month arrows.

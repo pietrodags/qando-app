@@ -100,6 +100,16 @@ textarea {
   }
 }
 
+// The buttons of a dialog just opened (the `Dialog` marks it `data-waiting` for a moment), its own
+// and its content's, take no tap or click, so the second tap of a double tap on what opened it
+// answers nothing. A declaration, not a motion: a button's own motion (a preferred time's) neither
+// escapes it nor starts it again, and reduced motion keeps it. A touch on a held button falls
+// through to what scrolls around it, so a swipe still scrolls. Playwright waits for them as for any
+// button not yet reachable; the keyboard is not held.
+dialog[data-waiting] button {
+  pointer-events: none;
+}
+
 // The catalogue's own markup, set with [innerHTML], is outside every component's styles: inside an
 // element marked `data-strong-text`, its bold parts read in the text colour, darker than a line in
 // a lighter grey around them ("Votación abierta hasta el **1 de julio de 2026**").

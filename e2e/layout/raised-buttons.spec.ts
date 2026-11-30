@@ -157,7 +157,7 @@ test('the round “+” of “Mis eventos” sinks under the mouse, as the not-f
   );
   await page.route('**/api/me/events', (route) => route.fulfill({ json: [] }));
   await page.goto('/my-events');
-  await expectEachSinks(page, [page.getByRole('link', { name: 'Crear un evento' })]);
+  await expectEachSinks(page, [page.getByRole('button', { name: 'Crear un evento' })]);
 });
 
 test('the round ✓ that closes a modal sinks under the mouse', async ({ page }) => {

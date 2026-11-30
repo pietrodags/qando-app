@@ -1,5 +1,14 @@
+import { NO_DATES } from './date-selection';
 import type { DayTimes } from './day-times';
-import { type WizardDraft, forgetDraft, keepDraft, newDraft, openingDraft } from './wizard-draft';
+import { NO_ENDING } from './wizard-finish';
+import {
+  type WizardDraft,
+  forgetDraft,
+  halfMadeEvent,
+  keepDraft,
+  newDraft,
+  openingDraft,
+} from './wizard-draft';
 
 describe('the wizard draft', () => {
   /**
@@ -253,6 +262,85 @@ describe('the wizard draft', () => {
     expect(openingDraft().step).toBe(left.step);
   });
 
+  describe('the event half made', () => {
+    /** The wizard as it opened for Ana: nothing written or chosen, her name filled in. */
+    const opened: WizardDraft = {
+      ...newDraft(),
+      details: { organizerName: 'Ana', title: '' },
+      proposedName: { name: 'Ana', email: 'ana@example.com' },
+    };
+
+    it('is none while this tab has kept no draft', () => {
+      expect(halfMadeEvent()).toBeNull();
+    });
+
+    it("is none while nothing is written or chosen in any step: the name is the account's, the step and the month only where the organizer looked", () => {
+      keepDraft(opened);
+      expect(halfMadeEvent()).toBeNull();
+
+      keepDraft({ ...opened, step: 2, month: '2026-09' });
+      expect(halfMadeEvent()).toBeNull();
+    });
+
+    it('is named by the title kept, without the spaces around it', () => {
+      keepDraft({ ...left, details: { ...left.details, title: '  Cena de verano ' } });
+      expect(halfMadeEvent()).toEqual({ title: 'Cena de verano' });
+    });
+
+    it('is the draft of a title alone, on step 1', () => {
+      keepDraft({ ...opened, details: { organizerName: '', title: 'Café' } });
+      expect(halfMadeEvent()).toEqual({ title: 'Café' });
+    });
+
+    it.each<[string, Partial<WizardDraft>]>([
+      ['a date of its own', { dates: { ...NO_DATES, singles: ['2026-06-20'] } }],
+      ['a range', { dates: { ...NO_DATES, ranges: [{ start: '2026-06-26', end: '2026-06-28' }] } }],
+      [
+        'a saved range',
+        { dates: { ...NO_DATES, saved: [{ start: '2026-07-03', end: '2026-07-05' }] } },
+      ],
+      ['times asked for', { dates: { ...NO_DATES, timed: true } }],
+      ["the calendar's phrase", { phrase: 'el sábado' }],
+      ['a deadline', { ending: { ...NO_ENDING, deadline: '2026-06-18' } }],
+      ['a note', { ending: { ...NO_ENDING, note: 'Cenamos en casa de Marta.' } }],
+      ['voting without names', { ending: { ...NO_ENDING, anonymous: true } }],
+      ['an email', { ending: { ...NO_ENDING, email: 'ana@example.com' } }],
+    ])('is one without a title with %s alone', (_what, chosen) => {
+      keepDraft({ ...opened, ...chosen });
+      expect(halfMadeEvent()).toEqual({ title: null });
+    });
+
+    it('is one without a title with all else and a title erased to spaces', () => {
+      keepDraft({ ...left, details: { ...left.details, title: ' \n ' } });
+      expect(halfMadeEvent()).toEqual({ title: null });
+    });
+
+    it('is none with nothing but spaces written', () => {
+      keepDraft({
+        ...opened,
+        details: { organizerName: 'Ana', title: ' \n ' },
+        phrase: '  ',
+        ending: { ...NO_ENDING, note: ' \n', email: ' ' },
+      });
+      expect(halfMadeEvent()).toBeNull();
+    });
+
+    it('is none with nothing but a date and a deadline gone before today, as the wizard opens without them', () => {
+      keepDraft({
+        ...opened,
+        dates: { ...NO_DATES, singles: ['2026-06-13'] },
+        ending: { ...NO_ENDING, deadline: '2026-06-14' },
+      });
+      expect(halfMadeEvent()).toBeNull();
+    });
+
+    it('is none once the draft is forgotten', () => {
+      keepDraft(left);
+      forgetDraft();
+      expect(halfMadeEvent()).toBeNull();
+    });
+  });
+
   it.each([
     ['something that is not JSON', () => 'not a draft'],
     ['nothing', () => 'null'],
@@ -271,6 +359,7 @@ describe('the wizard draft', () => {
     sessionStorage.setItem(key, written(sessionStorage.getItem(key) ?? ''));
 
     expect(openingDraft()).toEqual(newDraft());
+    expect(halfMadeEvent()).toBeNull();
   });
 
   it('goes on without a draft in a tab whose storage is refused', () => {
@@ -288,6 +377,7 @@ describe('the wizard draft', () => {
       keepDraft(left);
     }).not.toThrow();
     expect(openingDraft()).toEqual(newDraft());
+    expect(halfMadeEvent()).toBeNull();
     expect(() => {
       forgetDraft();
     }).not.toThrow();

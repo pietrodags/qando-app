@@ -16,6 +16,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
 import { backTrail } from '../../shared/ui/back-link';
 import { LoadingState } from '../../shared/ui/loading-state';
+import { NewEventButton } from '../create/new-event-button';
 import { longDate } from '../vote/display';
 
 /** One event as its row shows it: where it leads, its title and its state line. */
@@ -30,12 +31,13 @@ interface Row {
 
 /**
  * "Mis eventos": the signed-in account's events, newest first, each row opening its management
- * page. A long list scrolls inside the card and fades at its foot while rows wait below. A session
- * that ended since the page opened sends to the sign-in page, which comes back here.
+ * page, and a round "+" under them that opens the creation wizard (`NewEventButton`). A long list
+ * scrolls inside the card and fades at its foot while rows wait below. A session that ended since
+ * the page opened sends to the sign-in page, which comes back here.
  */
 @Component({
   selector: 'app-my-events-page',
-  imports: [Arrival, ErrorState, LoadingState, RouterLink, TranslocoPipe],
+  imports: [Arrival, ErrorState, LoadingState, NewEventButton, RouterLink, TranslocoPipe],
   styleUrl: './my-events-page.scss',
   templateUrl: './my-events-page.html',
   host: { '(window:resize)': 'measure()' },

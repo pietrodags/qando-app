@@ -64,6 +64,14 @@ Given('I have chosen the date {string}', async ({ page, hasTouch, myEvent }, dat
   await fillWizard({ page, hasTouch }, myEvent, 'Cena de verano', [{ dates: date }]);
 });
 
+Given(
+  'I have left the event {string} half made, with the date {string}',
+  async ({ page, hasTouch, myEvent }, title: string, date: string) => {
+    // On its last step, "Crear" not pressed.
+    await fillWizard({ page, hasTouch }, myEvent, title, [{ dates: date }]);
+  },
+);
+
 const NOTE_LABEL = 'Añade un comentario, si quieres.';
 
 /** The comment's box, there only while unfolded; its label is the button that unfolds it. */

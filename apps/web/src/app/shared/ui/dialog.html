@@ -1,4 +1,10 @@
-<dialog #dialog [attr.aria-label]="label()" (cancel)="holdOnCancel($event)" (close)="closed.emit()">
+<dialog
+  #dialog
+  [attr.aria-label]="label()"
+  [attr.data-waiting]="waiting() ? '' : null"
+  (cancel)="holdOnCancel($event)"
+  (close)="closed.emit()"
+>
   <div class="card">
     <ng-content />
     @if (confirmLabel(); as action) {

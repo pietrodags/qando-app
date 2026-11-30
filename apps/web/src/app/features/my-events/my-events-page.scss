@@ -1,4 +1,3 @@
-@use 'controls';
 @use 'list-card';
 
 // "Mis eventos": each row a link to its event's management page, with an arrow (owner,
@@ -37,10 +36,8 @@
   color: var(--q-text-subtle);
 }
 
-// The round "+" at the card's foot, centred under the list or the empty list's sentence, as the
-// not-found card's house (owner, 2026-11-24).
+// The round "+" at the card's foot, centred under the list or the empty list's sentence (owner,
+// 2026-11-24).
 .create {
-  @include controls.circle-link;
-
   margin: var(--q-space-9) auto 0;
 }

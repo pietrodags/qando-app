@@ -1,0 +1,25 @@
+@use 'answers';
+@use 'controls';
+@use 'question';
+
+// The round "+" that opens the wizard, as the not-found card's house (owner, 2026-11-24), a button
+// as it may delete what the wizard holds. Its place is the page's.
+:host {
+  display: block;
+  inline-size: fit-content;
+  // The question's typeface, its answers included.
+  font-family: var(--q-font-brand);
+}
+
+.plus {
+  @include controls.circle-link;
+
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+// A title of one long word wraps inside its line.
+.note {
+  overflow-wrap: anywhere;
+}
