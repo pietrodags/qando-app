@@ -1,12 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  afterNextRender,
-  afterRenderEffect,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, inject, input } from '@angular/core';
 
 /**
  * A small white box above an element, or (`placement`) below it or before it on its line (on its
@@ -15,7 +7,8 @@ import {
  * it centres itself on the anchor but stays inside its container, the nearest positioned
  * ancestor, and the stem follows the anchor when it cannot be centred; before it, it is centred
  * on the anchor's height, its stem in the middle of its right edge. It places itself again when
- * its container changes size (a phone turned, a window narrowed), which may move the anchor in it.
+ * its container or what holds the anchor changes size (a phone turned, a window narrowed, a name
+ * beside the anchor widened), which may move the anchor in it.
  * Showing and hiding it is the page's: it is shown while it is in the page.
  */
 @Component({
@@ -37,20 +30,22 @@ export class Tooltip {
   private readonly tooltip = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    // A change of the container's size places it again at once. Older browsers without the watch
-    // place it again only when something is drawn again.
-    const observer =
-      'ResizeObserver' in window
-        ? new ResizeObserver(() => {
-            this.placeOnAnchor();
-          })
-        : undefined;
-    // Watched once it is laid out, when its container is known.
-    afterNextRender(() => {
-      observer?.observe(this.container());
-    });
-    inject(DestroyRef).onDestroy(() => {
-      observer?.disconnect();
+    // Watched while it points at an anchor: its container, and what holds the anchor, which may
+    // change width with the container unchanged (a name beside the anchor whose typeface arrives
+    // late); either change may move the anchor, and places it again at once. Older browsers without
+    // the watch place it again only when something is drawn again.
+    afterRenderEffect((onCleanup) => {
+      if (!('ResizeObserver' in window)) return;
+      const anchor = this.anchor();
+      const container = this.container();
+      const watch = new ResizeObserver(() => {
+        this.placeOnAnchor();
+      });
+      watch.observe(container);
+      watch.observe(anchor.parentElement ?? container);
+      onCleanup(() => {
+        watch.disconnect();
+      });
     });
     afterRenderEffect(() => {
       this.placeOnAnchor();

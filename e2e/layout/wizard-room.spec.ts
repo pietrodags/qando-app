@@ -2,8 +2,8 @@
 // ("paso 1", "último paso") stands apart from what the step asks under it, every step's question
 // (in the text's grey) and the last step's labels are bold in the brand's typeface, the labels at
 // the least size of the page's text, as the tip of "Voto anónimo" is, which is wider than its row
-// (as wide as the fields on the narrowest phones) and stays between the fields' edges, also once a
-// phone turns, the dates
+// (as wide as the fields on the narrowest phones) and stays between the fields' edges, its stem on
+// its ⓘ also once a phone turns or the name beside the ⓘ widens, the dates
 // step's question is centred on the calendar with the sparkles at its row's start, in line with
 // the trash under the calendar, and its "Horario" is bold too, with a mouse and with a finger,
 // and the last step's "Voto anónimo"
@@ -150,6 +150,33 @@ async function tipAndFields(page: Page): Promise<{ tip: Box; fields: Box; card: 
   };
 }
 
+/**
+ * The stem of the open tip of "Voto anónimo" is drawn and points at the middle of its ⓘ, the tip
+ * between the fields' edges. The browser tells of a new size after a frame or two, and the tip is
+ * placed again then: this waits for it.
+ */
+async function expectStemOnInfo(page: Page): Promise<void> {
+  const info = page.getByRole('button', { name: '¿Qué es el voto anónimo?' });
+  await expect(async () => {
+    const ring = await box(info);
+    const stem = await page.locator('app-tooltip.help').evaluate((tip) => {
+      const look = getComputedStyle(tip, '::after');
+      const width = Number.parseFloat(look.width);
+      const [shift = '0px'] = look.translate.split(' ');
+      const moved = shift.endsWith('%')
+        ? (Number.parseFloat(shift) / 100) * width
+        : Number.parseFloat(shift);
+      return {
+        drawn: look.content !== 'none' && width > 0,
+        middle: tip.getBoundingClientRect().left + Number.parseFloat(look.left) + moved + width / 2,
+      };
+    });
+    expect(stem.drawn).toBe(true);
+    expect(Math.abs(stem.middle - (ring.x + ring.width / 2))).toBeLessThanOrEqual(1);
+    expectWithinFields(await tipAndFields(page));
+  }).toPass({ timeout: 2000 });
+}
+
 /** `tip` is between the fields' edges and under the card's top. */
 function expectWithinFields({ tip, fields, card }: { tip: Box; fields: Box; card: Box }): void {
   expect(tip.x).toBeGreaterThanOrEqual(fields.x - 1);
@@ -196,18 +223,23 @@ test('the tip of "Voto anónimo" still points at its ⓘ, between the fields\' e
   await page.setViewportSize(portrait);
   await settled(page);
 
-  // The browser tells of the new size after a frame or two: the tip is placed again then.
-  await expect(async () => {
-    const drawn = await tipAndFields(page);
-    const ring = await box(page.getByRole('button', { name: '¿Qué es el voto anónimo?' }));
-    const stem = await page
-      .locator('app-tooltip.help')
-      .evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).getPropertyValue('--stem-left')),
-      );
-    expect(Math.abs(drawn.tip.x + stem - (ring.x + ring.width / 2))).toBeLessThanOrEqual(1);
-    expectWithinFields(drawn);
-  }).toPass({ timeout: 2000 });
+  await expectStemOnInfo(page);
+});
+
+test('the tip of "Voto anónimo" still points at its ⓘ once its name beside it widens, as when its typeface arrives late', async ({
+  page,
+}) => {
+  await toLastStep(page);
+  await openAnonymousTip(page);
+
+  await page
+    .locator('app-switch')
+    .getByText('Voto anónimo', { exact: true })
+    .evaluate((name: HTMLElement) => {
+      name.style.letterSpacing = '0.3em';
+    });
+
+  await expectStemOnInfo(page);
 });
 
 test("every step's question is bold in the brand's typeface, in the text's grey", async ({

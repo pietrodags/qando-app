@@ -28,16 +28,31 @@ class Host {
 })
 class PlainHost {}
 
+@Component({
+  imports: [Tooltip],
+  template: `<div class="container">
+    <span class="group"><button type="button" #day>6</button></span>
+    <app-tooltip [anchor]="day">09:00 • 18:15</app-tooltip>
+  </div>`,
+})
+class GroupHost {}
+
 describe('Tooltip', () => {
-  let fixture: ComponentFixture<Host | PlainHost>;
+  let fixture: ComponentFixture<Host | PlainHost | GroupHost>;
   let tooltip: HTMLElement;
   // Where the anchor's centre is, from the page's left edge, and its top.
   const anchor = signal({ centre: 200, top: 300 });
 
-  async function render(placement: 'above' | 'below' | 'start' | null = 'above'): Promise<void> {
-    // `null`: the page names no placement.
-    const created =
-      placement === null ? TestBed.createComponent(PlainHost) : TestBed.createComponent(Host);
+  async function render(
+    placement: 'above' | 'below' | 'start' | null = 'above',
+    grouped = false,
+  ): Promise<void> {
+    // `null`: the page names no placement; `grouped`: the anchor is held by an element of its own.
+    const created = grouped
+      ? TestBed.createComponent(GroupHost)
+      : placement === null
+        ? TestBed.createComponent(PlainHost)
+        : TestBed.createComponent(Host);
     if (created.componentInstance instanceof Host && placement !== null) {
       created.componentInstance.placement.set(placement);
     }
@@ -179,6 +194,23 @@ describe('Tooltip', () => {
       // The anchor's centre, 140, inside the border: 140 − 50 − 1 = 89; the tip's left 89 − 50.
       expect(tooltip.style.left).toBe('39px');
       expect(tooltip.style.getPropertyValue('--stem-left')).toBe('50px');
+    });
+
+    it('places itself again when what holds the anchor changes size, the container unchanged', async () => {
+      anchor.set({ centre: 200, top: 300 });
+      await render('above', true);
+      const root = fixture.nativeElement as HTMLElement;
+      const group = root.querySelector<HTMLElement>('.group')!;
+      const day = root.querySelector<HTMLElement>('button')!;
+      // The name beside the anchor widened (its typeface arrived late), and the anchor came 60 px
+      // nearer the container's start.
+      day.getBoundingClientRect = () =>
+        ({ left: 120, width: 40, top: 300, bottom: 340, height: 40 }) as DOMRect;
+
+      resize(group);
+      await fixture.whenStable();
+
+      expect(tooltip.style.left).toBe('39px');
     });
 
     it('stops watching its container once it is gone', async () => {
