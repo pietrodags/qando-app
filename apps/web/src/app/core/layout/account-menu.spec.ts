@@ -212,6 +212,15 @@ describe('AccountMenu', () => {
     expect(menu()).toBeNull();
   });
 
+  it('can hold the focus itself, out of the Tab order, for a press on none of its controls', async () => {
+    await render();
+    await open();
+
+    // A browser gives a pressed element the focus when it can take it: the email cannot, so the
+    // menu around it takes it, and the focus stays in the menu.
+    expect(menu()!.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('closes when the focus moves out of it, and stays open while it moves inside', async () => {
     await render();
     await open();

@@ -3,8 +3,8 @@
 // nothing drawn behind it and its tooltip in red too, before it on the email's row, where it
 // covers none of the menu's items and the trash stays shown with the mouse on it, even once its
 // typeface arrives late. Opened while the page's content is still on its way, the menu stays open
-// as it arrives, the focus kept on its button. The API is answered here, so this runs against any
-// URL.
+// as it arrives, the focus kept on its button, or on the menu itself once pressed there. The API
+// is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // Transitions end at once, so the trash's look is read where it ends.
@@ -168,6 +168,32 @@ test('opened before the first step’s card arrives, it stays open, the cursor l
 
   await expect(page.locator('#account-menu')).toBeVisible();
   await expect(toggle).toBeFocused();
+});
+
+test('pressed on its email before the first step’s card arrives, it stays open, holding the cursor unseen', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'layout desktop',
+    'once, with the laptop, where the card takes the cursor',
+  );
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
+  const release = await holdCodeOf(page, 'app-wizard-details');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('app-account-menu button.account').click();
+  const menu = page.locator('#account-menu');
+  // The email cannot take the cursor: the press is on the menu itself.
+  await menu.getByText(ana.email).click();
+
+  release();
+  await expect(page.getByRole('textbox', { name: '¿Qué organizamos?' })).toBeVisible();
+  // A frame after the card's: the field would have taken the cursor by then.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeFocused();
+  // No ring: the mouse brought the cursor there.
+  expect(await menu.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('none');
 });
 
 test('opened before the voting page’s event arrives, it stays open, the cursor left on its button', async ({

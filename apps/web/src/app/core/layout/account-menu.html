@@ -16,7 +16,9 @@
   </span>
 </button>
 @if (open()) {
-  <div class="menu" id="account-menu">
+  <!-- Takes the focus itself on a press on none of its controls (its email), out of the Tab
+       order: the focus stays in the menu, which a page then leaves alone. -->
+  <div class="menu" id="account-menu" tabindex="-1">
     <div class="email-row">
       <p class="email">{{ account().email }}</p>
       <button
