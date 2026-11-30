@@ -85,7 +85,9 @@ test('the sparkles’ tip, above them, can be read with the mouse on it and goes
   );
 });
 
-test("a tip's words are at the least size of the page's text, 14 px", async ({ page }, testInfo) => {
+test("a tip's words are at the least size of the page's text, 14 px", async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'layout desktop', ONCE);
   await page.goto('/');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
