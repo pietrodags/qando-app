@@ -12,8 +12,8 @@ const mutate = [
   '!src/app/core/layout/waves-background/wave-compositions.ts',
 ];
 
-// CI runs the web's mutation testing in eighteen parallel parts (`strykerConfig` in
-// `stryker.base.mjs` says how): the seventeen lists below and the last part, which takes
+// CI runs the web's mutation testing in nineteen parallel parts (`strykerConfig` in
+// `stryker.base.mjs` says how): the eighteen lists below and the last part, which takes
 // everything else: results, sign-in, the consent page, "Mis eventos", the token checks, routes
 // and the rest. They are balanced by time, measured in CI: a file costs about its mutants plus
 // the time of the tests that run against them (each mutant's `duration` in the part's
@@ -38,9 +38,13 @@ const parts = [
     `${vote}/{vote-page,calendar-months,time-pages,answers,vote-confirm,vote-thanks,my-vote-link}.ts`,
     `${ui}/long-press.ts`,
   ],
-  // The shared components that fold and page what does not fit on the screen, and the press
-  // that repeats, whose tests wait the longest.
-  [`${ui}/{scroll-fold,step-pager,screen-room,hold-repeat}.ts`],
+  // The shared component that folds what does not fit on the screen, whose tests wait the
+  // longest: two thirds of the time of the part below, which it shared until a run from
+  // scratch neared the 20 minutes.
+  [`${ui}/scroll-fold.ts`],
+  // The shared components that page what does not fit on the screen and measure the room left,
+  // and the press that repeats.
+  [`${ui}/{step-pager,screen-room,hold-repeat}.ts`],
   // The motion of the pages (a card unfolding, one content swapped for another) and the
   // arrival on a page, whose tests play the animations.
   [`${ui}/{motion,arrival}.ts`],
