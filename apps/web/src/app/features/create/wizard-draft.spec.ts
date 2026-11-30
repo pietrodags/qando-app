@@ -1,5 +1,12 @@
 import type { DayTimes } from './day-times';
-import { type WizardDraft, forgetDraft, keepDraft, newDraft, openingDraft } from './wizard-draft';
+import {
+  type WizardDraft,
+  forgetDraft,
+  halfMadeTitle,
+  keepDraft,
+  newDraft,
+  openingDraft,
+} from './wizard-draft';
 
 describe('the wizard draft', () => {
   /**
@@ -253,6 +260,33 @@ describe('the wizard draft', () => {
     expect(openingDraft().step).toBe(left.step);
   });
 
+  describe('the event half made', () => {
+    it('is none while this tab has kept no draft', () => {
+      expect(halfMadeTitle()).toBeNull();
+    });
+
+    it('is named by the title kept, without the spaces around it', () => {
+      keepDraft({ ...left, details: { ...left.details, title: '  Cena de verano ' } });
+      expect(halfMadeTitle()).toBe('Cena de verano');
+    });
+
+    it('is the draft of a title alone, on step 1', () => {
+      keepDraft({ ...newDraft(), details: { organizerName: '', title: 'Café' } });
+      expect(halfMadeTitle()).toBe('Café');
+    });
+
+    it('is none while the draft holds no title, whatever else it holds', () => {
+      keepDraft({ ...left, details: { ...left.details, title: ' \n ' } });
+      expect(halfMadeTitle()).toBeNull();
+    });
+
+    it('is none once the draft is forgotten', () => {
+      keepDraft(left);
+      forgetDraft();
+      expect(halfMadeTitle()).toBeNull();
+    });
+  });
+
   it.each([
     ['something that is not JSON', () => 'not a draft'],
     ['nothing', () => 'null'],
@@ -271,6 +305,7 @@ describe('the wizard draft', () => {
     sessionStorage.setItem(key, written(sessionStorage.getItem(key) ?? ''));
 
     expect(openingDraft()).toEqual(newDraft());
+    expect(halfMadeTitle()).toBeNull();
   });
 
   it('goes on without a draft in a tab whose storage is refused', () => {
@@ -288,6 +323,7 @@ describe('the wizard draft', () => {
       keepDraft(left);
     }).not.toThrow();
     expect(openingDraft()).toEqual(newDraft());
+    expect(halfMadeTitle()).toBeNull();
     expect(() => {
       forgetDraft();
     }).not.toThrow();

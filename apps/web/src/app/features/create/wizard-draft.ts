@@ -87,7 +87,17 @@ export function keepDraft(draft: WizardDraft): void {
   }
 }
 
-/** Forgets the draft this tab kept: its event is created. */
+/**
+ * The title of the event this tab's wizard holds half made, as written without the spaces around
+ * it; `null` while it holds none. A draft without a title holds none, whatever else it holds:
+ * nothing is asked past step 1 without one, and the organizer's name alone is the account's.
+ */
+export function halfMadeTitle(): string | null {
+  const title = keptDraft()?.details.title.trim() ?? '';
+  return title === '' ? null : title;
+}
+
+/** Forgets the draft this tab kept: its event is created, or thrown away for a new one. */
 export function forgetDraft(): void {
   try {
     sessionStorage.removeItem(KEY);
