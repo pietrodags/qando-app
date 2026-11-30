@@ -265,7 +265,9 @@ describe('AccountDeletion', () => {
     await codeSent();
 
     await type('482914');
-    // A tap on the scrim, and Escape (the browser asks first and closes unless told not to).
+    // Once the wait of a dialog just opened is over (0.4 s), a tap on the scrim, and Escape (the
+    // browser asks first and closes unless told not to).
+    await pass(400);
     dialog().click();
     const escape = new Event('cancel', { cancelable: true });
     dialog().dispatchEvent(escape);

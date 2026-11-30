@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
@@ -45,12 +45,23 @@ class QuestionHost {
   readonly events: string[] = [];
 }
 
+/** How long a dialog just opened takes no tap on its scrim: 0.4 s. */
+const WAIT = 400;
+
+/** Lets `ms` pass on the test's clock, then the rendering that follows. */
+async function pass(fixture: ComponentFixture<unknown>, ms = 0): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  TestBed.inject(ApplicationRef).tick();
+  fixture.detectChanges();
+}
+
 describe('Dialog', () => {
   let fixture: ComponentFixture<Host>;
   let modals: number;
 
   // jsdom has no modal dialogs: these stand for the browser's, closing with a `close` event.
   beforeEach(async () => {
+    vi.useFakeTimers();
     modals = 0;
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       modals += 1;
@@ -63,10 +74,11 @@ describe('Dialog', () => {
     };
     TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
-    await fixture.whenStable();
+    await pass(fixture);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
@@ -77,10 +89,6 @@ describe('Dialog', () => {
 
   function done(): HTMLButtonElement {
     return dialog()!.querySelector<HTMLButtonElement>('button.done')!;
-  }
-
-  async function settle(): Promise<void> {
-    await fixture.whenStable();
   }
 
   it('styles itself only with design tokens', () => {
@@ -99,22 +107,38 @@ describe('Dialog', () => {
     expect(dialog()?.querySelectorAll('button:not(.inside)')).toHaveLength(1);
 
     done().click();
-    await settle();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
     expect(dialog()).toBeNull();
   });
 
-  it('closes with a tap on the scrim around the card', async () => {
+  it('is marked waiting as it opens, and no longer once 0.4 s have passed', async () => {
+    expect(dialog()?.hasAttribute('data-waiting')).toBe(true);
+
+    await pass(fixture, WAIT - 1);
+    expect(dialog()?.hasAttribute('data-waiting')).toBe(true);
+    await pass(fixture, 1);
+    expect(dialog()?.hasAttribute('data-waiting')).toBe(false);
+  });
+
+  it('stays open with a tap on the scrim while it waits; once the wait is over the tap closes it', async () => {
     dialog()!.click();
-    await settle();
+    await pass(fixture);
+    expect(fixture.componentInstance.closings).toBe(0);
+    expect(dialog()?.hasAttribute('open')).toBe(true);
+
+    await pass(fixture, WAIT);
+    dialog()!.click();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
   });
 
-  it('stays open with a tap inside the card', async () => {
+  it('stays open with a tap inside the card, the wait over', async () => {
+    await pass(fixture, WAIT);
     dialog()!.querySelector<HTMLElement>('.inside')!.click();
-    await settle();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(0);
     expect(dialog()?.hasAttribute('open')).toBe(true);
@@ -122,7 +146,7 @@ describe('Dialog', () => {
 
   it('closes when the browser closes it: Escape, or back on a phone', async () => {
     dialog()!.close();
-    await settle();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
     expect(dialog()).toBeNull();
@@ -130,13 +154,13 @@ describe('Dialog', () => {
 
   it('says it closed only once, and nothing when the page removes it', async () => {
     done().click();
-    await settle();
+    await pass(fixture);
     expect(fixture.componentInstance.closings).toBe(1);
 
     fixture.componentInstance.shown.set(true);
-    await settle();
+    await pass(fixture);
     fixture.componentInstance.shown.set(false);
-    await settle();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
   });
@@ -146,6 +170,7 @@ describe('Dialog asking a question', () => {
   let fixture: ComponentFixture<QuestionHost>;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
     };
@@ -156,10 +181,11 @@ describe('Dialog asking a question', () => {
     };
     TestBed.configureTestingModule({ imports: [QuestionHost], providers: [provideI18n()] });
     fixture = TestBed.createComponent(QuestionHost);
-    await fixture.whenStable();
+    await pass(fixture);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
@@ -188,17 +214,17 @@ describe('Dialog asking a question', () => {
     expect(tones()).toEqual([]);
 
     fixture.componentInstance.tone.set('danger');
-    await fixture.whenStable();
+    await pass(fixture);
     expect(tones()).toEqual(['danger']);
 
     fixture.componentInstance.tone.set('plain');
-    await fixture.whenStable();
+    await pass(fixture);
     expect(tones()).toEqual(['plain']);
   });
 
   it('says the action was chosen, then closes', async () => {
     button('Confirmar')!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.events).toEqual(['confirmed', 'closed']);
     expect(dialog()).toBeNull();
@@ -206,14 +232,15 @@ describe('Dialog asking a question', () => {
 
   it('closes without the action when going back', async () => {
     button('Volver')!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.events).toEqual(['closed']);
   });
 
-  it('closes without the action with a tap on the scrim or Escape', async () => {
+  it('closes without the action with a tap on the scrim once the wait is over', async () => {
+    await pass(fixture, WAIT);
     dialog()!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.events).toEqual(['closed']);
   });
@@ -246,6 +273,7 @@ describe('Dialog whose content brings its own answers', () => {
   let fixture: ComponentFixture<OwnAnswersHost>;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
     };
@@ -256,10 +284,11 @@ describe('Dialog whose content brings its own answers', () => {
     };
     TestBed.configureTestingModule({ imports: [OwnAnswersHost], providers: [provideI18n()] });
     fixture = TestBed.createComponent(OwnAnswersHost);
-    await fixture.whenStable();
+    await pass(fixture);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
@@ -277,7 +306,7 @@ describe('Dialog whose content brings its own answers', () => {
 
   it('closes when its content closes it, saying so once', async () => {
     dialog()!.querySelector<HTMLButtonElement>('.back')!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
     expect(dialog()).toBeNull();
@@ -285,15 +314,16 @@ describe('Dialog whose content brings its own answers', () => {
 
   it('stays open while its content is used', async () => {
     dialog()!.querySelector<HTMLButtonElement>('.send')!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(0);
     expect(dialog()?.hasAttribute('open')).toBe(true);
   });
 
-  it('still closes with a tap on the scrim', async () => {
+  it('still closes with a tap on the scrim once the wait is over', async () => {
+    await pass(fixture, WAIT);
     dialog()!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
   });
@@ -308,19 +338,19 @@ describe('Dialog whose content brings its own answers', () => {
 
   it('lets Escape close it', async () => {
     expect(escape()).toBe(false);
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
   });
 
   it('stays open while held: neither the scrim, Escape nor its content close it', async () => {
     fixture.componentInstance.held.set(true);
-    await fixture.whenStable();
+    await pass(fixture, WAIT);
 
     dialog()!.click();
     expect(escape()).toBe(true);
     dialog()!.querySelector<HTMLButtonElement>('.back')!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(0);
     expect(dialog()?.hasAttribute('open')).toBe(true);
@@ -328,12 +358,12 @@ describe('Dialog whose content brings its own answers', () => {
 
   it('closes again once it is no longer held', async () => {
     fixture.componentInstance.held.set(true);
-    await fixture.whenStable();
+    await pass(fixture);
     fixture.componentInstance.held.set(false);
-    await fixture.whenStable();
+    await pass(fixture, WAIT);
 
     dialog()!.click();
-    await fixture.whenStable();
+    await pass(fixture);
 
     expect(fixture.componentInstance.closings).toBe(1);
   });

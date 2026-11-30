@@ -1,8 +1,9 @@
 // A question takes no tap for a moment once it opens, the scrim around its card included: on a
 // phone, the second tap of a double tap on what opened it lands where an answer, or the scrim, now
 // is. Seen on the question of "Mis eventos"' "+" with an event half made in the wizard, and on the
-// phone's modal of a day's times, whose preferred time plays a motion of its own; what changes
-// inside the question once the wait is over answers at once. The API is answered here.
+// phone's modal of a day's times, whose preferred time plays a motion of its own; a swipe on what
+// it holds still scrolls it, and what changes inside the question once the wait is over answers at
+// once. The API is answered here.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
@@ -97,7 +98,10 @@ test('a tap on the scrim as the question opens leaves it open; once the wait is 
   await expect(question).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 
-  // Tapped once it can be (the dialog fills the screen from its corner): it closes, the draft kept.
+  // Tapped once the wait is over (the dialog fills the screen from its corner): it closes, the
+  // draft kept. The scrim is the dialog itself, always there to be hit, so Playwright cannot wait
+  // for it as it does for a held button.
+  await expect(question).not.toHaveAttribute('data-waiting');
   await question.click({ position: { x, y } });
   await expect(question).toBeHidden();
   expect(await kept(page)).not.toBeNull();
@@ -108,13 +112,19 @@ test('a tap on the scrim as the question opens leaves it open; once the wait is 
 test.describe('the modal of a day with many times', () => {
   test.use({ hasTouch: true });
 
-  /** Saturday 19 December, from 08:00 to 21:00, its first time preferred: its column folded. */
-  async function toFoldedDay(page: Page): Promise<void> {
+  /**
+   * Saturday 19 December with `count` times every half hour from 08:00 (14: to 14:30), its first
+   * time preferred: its column folded.
+   */
+  async function toFoldedDay(page: Page, count = 14): Promise<void> {
     test.skip((page.viewportSize()?.width ?? 0) >= 650, "The modal of a day is a phone's");
-    const options = Array.from({ length: 14 }, (_, n) => ({
+    const options = Array.from({ length: count }, (_, n) => ({
       id: randomUUID(),
       dates: { kind: 'single', date: '2026-12-19' },
-      time: { kind: 'single', at: `${String(n + 8).padStart(2, '0')}:00` },
+      time: {
+        kind: 'single',
+        at: `${String(8 + Math.floor(n / 2)).padStart(2, '0')}:${n % 2 === 0 ? '00' : '30'}`,
+      },
     }));
     await toTimes(page, { ...eventOn([]), options });
     await currentStep(page).locator('button.block').first().focus();
@@ -133,13 +143,45 @@ test.describe('the modal of a day with many times', () => {
     await currentStep(page).locator('button.expandable').first().tap();
     const { x, y } = await centre(modalTime(page));
     await page.touchscreen.tap(x, y);
-    // Read once the modal's motions and its wait are over, the tap long answered if it was.
-    await page
-      .getByRole('dialog')
-      .evaluate((modal) =>
-        Promise.all(modal.getAnimations({ subtree: true }).map((motion) => motion.finished)),
-      );
+    // Read once the modal's wait and its motions are over, the tap long answered if it was.
+    const modal = page.getByRole('dialog');
+    await expect(modal).not.toHaveAttribute('data-waiting');
+    await modal.evaluate((shown) =>
+      Promise.all(shown.getAnimations({ subtree: true }).map((motion) => motion.finished)),
+    );
     await expect(modalTime(page)).toHaveAccessibleName(/: Preferido$/);
+  });
+
+  test('a swipe on its times as the modal opens scrolls them, not the page behind', async ({
+    page,
+  }) => {
+    // 08:00 to 21:30: more than the phone's modal shows at once.
+    await toFoldedDay(page, 28);
+    // The finger's own gesture, hit where it starts as a phone's is, not an event sent to an
+    // element.
+    const browser = await page.context().newCDPSession(page);
+    await currentStep(page).locator('button.expandable').first().tap();
+    const times = page.getByRole('dialog').locator('.blocks');
+    const { x, y } = await centre(times);
+    const before = await times.evaluate((list) => ({
+      scrolled: list.scrollTop,
+      room: list.scrollHeight - list.clientHeight,
+      page: window.scrollY,
+    }));
+    // Swiped up at once, to reach the later times.
+    await browser.send('Input.synthesizeScrollGesture', {
+      x,
+      y,
+      yDistance: -150,
+      speed: 3000,
+      gestureSourceType: 'touch',
+    });
+
+    expect(before.room).toBeGreaterThan(150);
+    await expect
+      .poll(() => times.evaluate((list) => list.scrollTop))
+      .toBeGreaterThan(before.scrolled);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before.page);
   });
 
   test('once the wait is over, a quick second tap on a time that stopped being preferred answers', async ({
