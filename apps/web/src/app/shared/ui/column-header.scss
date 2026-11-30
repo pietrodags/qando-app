@@ -27,18 +27,18 @@
   align-items: center;
 
   .month {
-    font-size: var(--q-fs-sm-plus);
+    font-size: header.$month-size;
     line-height: header.$month-line;
   }
 
   .day {
-    font-size: var(--q-fs-2xl);
+    font-size: header.$day-size;
     font-weight: var(--q-fw-medium);
     line-height: header.$day-line;
   }
 
   .weekday {
-    font-size: var(--q-fs-xs-plus);
+    font-size: header.$weekday-size;
     line-height: header.$weekday-line;
   }
 }

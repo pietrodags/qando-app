@@ -3,40 +3,18 @@
 // the lines of a single day's, though in smaller letters, the "➔" between them level with their
 // days. The wizard sends nothing before its last step, so nothing is stored.
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { currentStep } from '../steps/step-card.js';
+import { onToTimes, rangeWithTheKeyboard, saveRange } from './times-step.js';
 
 /**
  * The times step with a column for 20 June and one for the range from 29 to 30 June, made with
  * the keyboard and saved.
  */
 async function timesWithARange(page: Page): Promise<void> {
-  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
-  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
-  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await stepsSettled(page);
-  const focusedDay = currentStep(page).locator(
-    'button[aria-pressed][aria-label*=" de junio"]:focus',
-  );
-  await expect(async () => {
-    await page.keyboard.press('Tab');
-    await expect(focusedDay).toHaveCount(1, { timeout: 100 });
-  }).toPass();
-  for (const key of ['ArrowDown', 'ArrowDown', 'Shift+Enter']) await page.keyboard.press(key);
-  await expect(
-    currentStep(page).getByRole('status').filter({ hasText: 'Elige el último día del rango.' }),
-  ).toHaveCount(1);
-  await page.keyboard.press('ArrowRight');
-  await expect(focusedDay).toHaveAccessibleName(/^martes, 30 de junio/);
-  await page.keyboard.press('Enter');
-  await currentStep(page)
-    .getByRole('button', { name: 'Guardar el rango del 29 de junio al 30 de junio' })
-    .click();
+  await rangeWithTheKeyboard(page);
+  await saveRange(page).click();
   await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();
-  await currentStep(page).getByRole('switch', { name: 'Horario', exact: true }).click();
-  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await expect(currentStep(page).locator('app-wizard-times app-column-header')).toHaveCount(2);
-  await stepsSettled(page);
+  await onToTimes(page, 2);
 }
 
 const ROWS = ['month', 'day', 'weekday'] as const;
