@@ -49,16 +49,16 @@ export function planVotes<O extends Planned>(
   const others = options.map(({ id }) => id).filter((id) => !top.includes(id));
   const preferred = preferredOf(voters, top);
   const notAttending = Math.ceil(voters / NOT_ATTENDING_ONE_IN);
-  const missing = missingOf(voters, notAttending, top);
-  const votes = Array.from({ length: voters }, (_, voter) =>
-    Object.fromEntries(
+  const votes = Array.from({ length: voters }, (_, voter) => {
+    const missing = missedBy(voter, voters, notAttending, top);
+    return Object.fromEntries(
       options.map(({ id }): [string, VoteState] => {
-        if (missing[voter] === id) return [id, 'unavailable'];
+        if (missing === id) return [id, 'unavailable'];
         if (top.includes(id)) return [id, preferred[voter] === id ? 'preferred' : 'available'];
         return [id, attends(others.indexOf(id), voter, voters, voters - notAttending)];
       }),
-    ),
-  );
+    );
+  });
   return { winner, alternatives, notAttending, votes };
 }
 
@@ -88,21 +88,19 @@ function preferredOf(voters: number, top: readonly string[]): (string | undefine
 }
 
 /**
- * The option among `top` (winner first) each voter cannot attend; `undefined` for none. `count`
- * voters each: the last the winner, the first the first alternative, the next the second. About
- * half the voters, the first, prefer the winner, more than `2 × count`, and the last prefer an
- * alternative or none, so nobody misses the option they prefer.
+ * The option among `top` (winner first) that `voter` cannot attend, or `undefined`: `count`
+ * voters each, the last the winner, the first the first alternative, the next the second, and
+ * past the alternatives none. About half the voters, the first, prefer the winner, more than
+ * `2 × count`, and the last prefer an alternative or none, so nobody misses the option they prefer.
  */
-function missingOf(voters: number, count: number, top: readonly string[]): (string | undefined)[] {
-  const [winner, ...alternatives] = top;
-  const missing = Array.from({ length: voters }, (): string | undefined => undefined);
-  for (let turn = 0; turn < count; turn += 1) {
-    missing[voters - 1 - turn] = winner;
-    for (const [rank, alternative] of alternatives.entries()) {
-      missing[rank * count + turn] = alternative;
-    }
-  }
-  return missing;
+function missedBy(
+  voter: number,
+  voters: number,
+  count: number,
+  top: readonly string[],
+): string | undefined {
+  if (voter >= voters - count) return top[0];
+  return top[Math.floor(voter / count) + 1];
 }
 
 /**
