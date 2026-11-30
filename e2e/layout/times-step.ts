@@ -12,11 +12,7 @@ const DAYS = ['sábado, 20 de junio', 'domingo, 21 de junio', 'martes, 23 de jun
  * counts its time by the clock, so a clock that stays holds whatever moves with it at its start.
  */
 export async function openTimes(page: Page, { running = false } = {}): Promise<void> {
-  const now = new Date('2026-06-15T10:00:00+02:00');
-  await (running ? page.clock.setSystemTime(now) : page.clock.setFixedTime(now));
-  await page.goto('/');
-  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
-  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await openDates(page, { running });
   for (const day of DAYS) {
     await currentStep(page).getByRole('button', { name: day, exact: true }).click();
   }
@@ -34,13 +30,22 @@ export async function onToTimes(page: Page, count: number): Promise<void> {
   await stepsSettled(page);
 }
 
-/** The dates step with the range from 29 to 30 June made with the keyboard, the focus on the 30th. */
-export async function rangeWithTheKeyboard(page: Page): Promise<void> {
-  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+/**
+ * Goes through the wizard to the dates step, on June 2026, once its card has come in. The clock
+ * stays at 15 June, 10:00, unless it is `running` from then.
+ */
+export async function openDates(page: Page, { running = false } = {}): Promise<void> {
+  const now = new Date('2026-06-15T10:00:00+02:00');
+  await (running ? page.clock.setSystemTime(now) : page.clock.setFixedTime(now));
   await page.goto('/');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await stepsSettled(page);
+}
+
+/** The dates step with the range from 29 to 30 June made with the keyboard, the focus on the 30th. */
+export async function rangeWithTheKeyboard(page: Page): Promise<void> {
+  await openDates(page);
   const focusedDay = currentStep(page).locator(
     'button[aria-pressed][aria-label*=" de junio"]:focus',
   );
@@ -57,6 +62,12 @@ export async function rangeWithTheKeyboard(page: Page): Promise<void> {
   await expect(focusedDay).toHaveAccessibleName(/^martes, 30 de junio/);
   await page.keyboard.press('Enter');
   await expect(saveRange(page)).toHaveCount(1);
+}
+
+/** Marks an hour of a column with the keyboard: the same at every width, mouse or finger. */
+export async function mark(page: Page, column: Locator, hour: number): Promise<void> {
+  await column.locator('button.time', { hasText: new RegExp(`^\\s*${String(hour)}\\s*:`) }).focus();
+  await page.keyboard.press('Enter');
 }
 
 /** The "+" that saves the range from 29 to 30 June. */

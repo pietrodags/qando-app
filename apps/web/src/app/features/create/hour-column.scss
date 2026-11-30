@@ -213,7 +213,7 @@
   flex: none;
   inline-size: var(--arrow-size);
   color: var(--q-text-muted);
-  font-size: var(--q-fs-xs-plus);
+  font-size: var(--q-fs-base);
   font-weight: var(--q-fw-regular);
   line-height: var(--q-lh-none);
   opacity: 0.6;
@@ -351,7 +351,7 @@
     inset-block: 0;
     inline-size: var(--least-target);
     color: inherit;
-    font-size: calc((var(--q-fs-base) + var(--q-fs-lg)) / 2);
+    font-size: var(--q-fs-xl);
     opacity: 0.75;
 
     &::before {

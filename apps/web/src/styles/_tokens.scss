@@ -177,8 +177,9 @@
   --q-loading-arc: var(--q-text-strong);
   --q-loading-track: rgba(0, 0, 0, 0.12);
   --q-share-icon: rgba(0, 0, 0, 0.6);
-  --q-drag-arrow: rgba(0, 0, 0, 0.4);
   --q-danger: var(--q-red-alert);
+  // The way of a range being made on the calendar: red as the trash under the mouse.
+  --q-drag-arrow: var(--q-danger);
   // The app's one trash: the grey of the text around it (owner, 2026-11-28).
   --q-trash: var(--q-text);
   // The assistants' logos before their names: Claude's (and Claude Code's) in its own orange,

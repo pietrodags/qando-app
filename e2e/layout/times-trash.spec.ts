@@ -7,13 +7,7 @@
 // nothing is stored.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
-import { columns, openTimes } from './times-step.js';
-
-/** Marks an hour with the keyboard: the same at every width, mouse or finger. */
-async function mark(page: Page, column: Locator, hour: number): Promise<void> {
-  await column.locator('button.time', { hasText: new RegExp(`^\\s*${String(hour)}\\s*:`) }).focus();
-  await page.keyboard.press('Enter');
-}
+import { columns, mark, openTimes } from './times-step.js';
 
 /** Where the step's forward arrow is, from the top of the page, read in one go. */
 function forwardTop(page: Page): Promise<number> {
