@@ -90,7 +90,9 @@
 
 // The note's question, which folds it, at the start of the row; anonymous voting at its end.
 // The room under it is the note's own (`.note-block`), and the name's when the note is folded.
+// The tip of anonymous voting is placed inside it: as wide as the fields at most, never cut.
 .row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -126,11 +128,10 @@
   height: var(--q-space-7);
 }
 
-// The switch and, near it, its ⓘ; the tip is placed above the ⓘ, inside this row.
+// The switch and, near it, its ⓘ; the tip is placed above the ⓘ, inside the whole row.
 // At the row's end, also alone on a line of its own on a narrow screen: the switch at the fields'
 // right edge.
 .anonymous {
-  position: relative;
   display: flex;
   align-items: center;
   margin-inline-start: auto;
@@ -165,6 +166,11 @@
       color: var(--q-text-heading);
     }
   }
+}
+
+// Wider than anonymous voting's own row, so the tip reads in a few lines and stays on the card.
+.help {
+  max-inline-size: min(100%, var(--q-help-tip-width));
 }
 
 .help-title,

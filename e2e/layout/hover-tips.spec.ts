@@ -1,7 +1,8 @@
 // The tips that say under the mouse what a button does, as the browser draws them: the mouse can
 // cross the gap of the tip's stem onto the tip and rest there to read it (as someone reading
 // through a screen magnifier does), the tip goes once the mouse is over neither, and Escape takes
-// it away. The mouse crosses off the stem, which is as thin as a line. The API is answered here,
+// it away. The mouse crosses off the stem, which is as thin as a line. A tip's words are at the
+// least size of the page's text. The API is answered here,
 // so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
@@ -82,6 +83,23 @@ test('the sparkles’ tip, above them, can be read with the mouse on it and goes
     step.locator('.top app-tooltip'),
     'Generar fechas con IA',
   );
+});
+
+test("a tip's words are at the least size of the page's text, 14 px", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout desktop', ONCE);
+  await page.goto('/');
+  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  const step = currentStep(page);
+  await step.getByRole('button', { name: 'Generar fechas con IA', exact: true }).hover();
+  const tip = step.locator('.top app-tooltip');
+  await expect(tip).toHaveText('Generar fechas con IA');
+
+  const size = await tip.evaluate((element) => getComputedStyle(element).fontSize);
+
+  expect(size).toBe('14px');
 });
 
 test('the trash’s tip, before it on the email’s row, can be read with the mouse on it and goes with Escape', async ({

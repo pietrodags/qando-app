@@ -1,6 +1,9 @@
 // The organizer wizard as the browser draws it, at each width: the label of the card on screen
 // ("paso 1", "último paso") stands apart from what the step asks under it, every step's question
-// (in the text's grey) and the last step's labels are bold in the brand's typeface, the dates
+// (in the text's grey) and the last step's labels are bold in the brand's typeface, the labels at
+// the least size of the page's text, as the tip of "Voto anónimo" is, which is wider than its row
+// (as wide as the fields on the narrowest phones) and stays between the fields' edges, its stem on
+// its ⓘ also once a phone turns or the name beside the ⓘ widens, the dates
 // step's question is centred on the calendar with the sparkles at its row's start, in line with
 // the trash under the calendar, and its "Horario" is bold too, with a mouse and with a finger,
 // and the last step's "Voto anónimo"
@@ -37,6 +40,20 @@ async function expectBrandBold(text: Locator): Promise<void> {
     return { family: style.fontFamily.split(',')[0]?.trim(), weight: style.fontWeight };
   });
   expect(look, await text.innerText()).toEqual({ family: '"Comfortaa Variable"', weight: '700' });
+}
+
+/** The least size of the page's text, in px. */
+const LEAST_TEXT_SIZE = '14px';
+
+/**
+ * The width of the tip of "Voto anónimo", which reads it in a few lines: wider than its row (its
+ * ⓘ, its name, its switch), narrower than the fields at every width.
+ */
+const HELP_TIP_WIDTH = 288;
+
+/** The size of `text`'s letters, as drawn. */
+async function textSize(text: Locator): Promise<string> {
+  return text.evaluate((element) => getComputedStyle(element).fontSize);
 }
 
 /** The room between the label of the card on screen and the top of `first`, in px. */
@@ -78,7 +95,9 @@ test('the last step asks the deadline with room under its label', async ({ page 
   expect(room).toBeGreaterThanOrEqual(LABEL_ROOM);
 });
 
-test("the last step's labels are bold in the brand's typeface", async ({ page }) => {
+test("the last step's labels are bold in the brand's typeface, at the least size of the page's text", async ({
+  page,
+}) => {
   await toLastStep(page);
   const labels = [
     page.getByText('¿Hasta cuándo quieres que voten los participantes?', { exact: true }),
@@ -88,7 +107,139 @@ test("the last step's labels are bold in the brand's typeface", async ({ page })
     page.getByText('Tu email, para recibir un resumen y los resultados.', { exact: true }),
   ];
 
-  for (const label of labels) await expectBrandBold(label);
+  for (const label of labels) {
+    await expectBrandBold(label);
+    expect(await textSize(label), await label.innerText()).toBe(LEAST_TEXT_SIZE);
+  }
+});
+
+test('the tip of "Voto anónimo" says its name and its two paragraphs at the least size of the page\'s text', async ({
+  page,
+}) => {
+  await toLastStep(page);
+  await page.getByRole('button', { name: '¿Qué es el voto anónimo?' }).click();
+  const tip = page.locator('app-tooltip.help');
+  await expect(tip).toBeVisible();
+  const parts = [
+    tip.locator('.help-title'),
+    tip.getByText('Si activas este switch', { exact: false }),
+    tip.getByText('Más facilidad para ellos', { exact: false }),
+  ];
+
+  for (const part of parts) {
+    expect(await textSize(part), await part.innerText()).toBe(LEAST_TEXT_SIZE);
+  }
+});
+
+/** Opens the tip of "Voto anónimo" on the last step and answers where it and the fields are. */
+async function openAnonymousTip(page: Page): Promise<{ tip: Box; fields: Box; card: Box }> {
+  await page.getByRole('button', { name: '¿Qué es el voto anónimo?' }).click();
+  const tip = page.locator('app-tooltip.help');
+  await expect(tip).toBeVisible();
+  await settled(page);
+  return tipAndFields(page);
+}
+
+/** Where the open tip of "Voto anónimo", the fields (the name's field spans them) and the card are. */
+async function tipAndFields(page: Page): Promise<{ tip: Box; fields: Box; card: Box }> {
+  const tip = page.locator('app-tooltip.help');
+  return {
+    tip: await box(tip),
+    fields: await box(page.getByLabel('Tu nombre, para comunicárselo a los demás.')),
+    card: await box(page.locator('.step.card', { has: tip })),
+  };
+}
+
+/**
+ * The stem of the open tip of "Voto anónimo" is drawn and points at the middle of its ⓘ, the tip
+ * between the fields' edges. The browser tells of a new size after a frame or two, and the tip is
+ * placed again then: this waits for it.
+ */
+async function expectStemOnInfo(page: Page): Promise<void> {
+  const info = page.getByRole('button', { name: '¿Qué es el voto anónimo?' });
+  await expect(async () => {
+    const ring = await box(info);
+    const stem = await page.locator('app-tooltip.help').evaluate((tip) => {
+      const look = getComputedStyle(tip, '::after');
+      const width = Number.parseFloat(look.width);
+      const [shift = '0px'] = look.translate.split(' ');
+      const moved = shift.endsWith('%')
+        ? (Number.parseFloat(shift) / 100) * width
+        : Number.parseFloat(shift);
+      return {
+        drawn: look.content !== 'none' && width > 0,
+        middle: tip.getBoundingClientRect().left + Number.parseFloat(look.left) + moved + width / 2,
+      };
+    });
+    expect(stem.drawn).toBe(true);
+    expect(Math.abs(stem.middle - (ring.x + ring.width / 2))).toBeLessThanOrEqual(1);
+    expectWithinFields(await tipAndFields(page));
+  }).toPass({ timeout: 2000 });
+}
+
+/** `tip` is between the fields' edges and under the card's top. */
+function expectWithinFields({ tip, fields, card }: { tip: Box; fields: Box; card: Box }): void {
+  expect(tip.x).toBeGreaterThanOrEqual(fields.x - 1);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(fields.x + fields.width + 1);
+  expect(tip.y).toBeGreaterThanOrEqual(card.y);
+}
+
+test('the tip of "Voto anónimo" is wider than its row, 288 px, between the fields\' edges', async ({
+  page,
+}) => {
+  await toLastStep(page);
+
+  const drawn = await openAnonymousTip(page);
+
+  expect(Math.abs(drawn.tip.width - HELP_TIP_WIDTH)).toBeLessThanOrEqual(1);
+  expectWithinFields(drawn);
+});
+
+for (const width of [320, 280]) {
+  test(`on a ${String(width)} px phone, the tip of "Voto anónimo" is as wide as the fields`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'layout phone', 'once, with the phone');
+    await page.setViewportSize({ width, height: 800 });
+    await toLastStep(page);
+
+    const drawn = await openAnonymousTip(page);
+
+    expect(Math.abs(drawn.tip.width - drawn.fields.width)).toBeLessThanOrEqual(1);
+    expectWithinFields(drawn);
+  });
+}
+
+test('the tip of "Voto anónimo" still points at its ⓘ, between the fields\' edges, once a phone turns from landscape to portrait', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'once, with the phone');
+  const portrait = page.viewportSize();
+  if (!portrait) throw new Error('The phone has no screen size');
+  await page.setViewportSize({ width: 640, height: portrait.width });
+  await toLastStep(page);
+  await openAnonymousTip(page);
+
+  await page.setViewportSize(portrait);
+  await settled(page);
+
+  await expectStemOnInfo(page);
+});
+
+test('the tip of "Voto anónimo" still points at its ⓘ once its name beside it widens, as when its typeface arrives late', async ({
+  page,
+}) => {
+  await toLastStep(page);
+  await openAnonymousTip(page);
+
+  await page
+    .locator('app-switch')
+    .getByText('Voto anónimo', { exact: true })
+    .evaluate((name: HTMLElement) => {
+      name.style.letterSpacing = '0.3em';
+    });
+
+  await expectStemOnInfo(page);
 });
 
 test("every step's question is bold in the brand's typeface, in the text's grey", async ({

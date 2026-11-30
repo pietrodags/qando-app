@@ -399,3 +399,9 @@ app-ask-first-button {
 .given {
   margin-inline-start: auto;
 }
+
+// The hint of a range being made with the keyboard, above the hour that starts it: a press on an
+// hour under it goes to the hour.
+app-tooltip {
+  pointer-events: none;
+}
