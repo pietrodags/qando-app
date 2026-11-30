@@ -371,7 +371,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `docs/`: planning and design documents, including this guide.
 - `.github/`: continuous integration.
 - `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`) and the demonstration's votes (`demo:votes`).
-- `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends.
+- `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends; `strykerConfig` also splits a workspace's mutation testing in the parts CI runs in parallel (`parts`: each list of patterns is a part, and one more takes every other file). The tests of the lint rules and of the parts: `eslint.config.test.js`, `stryker.base.test.mjs` (`npm run test:config`).
 - `render.yaml`: the deployment on Render.
 
 **Depends on:** —
@@ -394,7 +394,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 
 **Summary:** Continuous integration (CI).
 
-**Purpose:** `ci.yml` runs three jobs on every pull request and push: format, lint, type-check, unit and integration tests and the build; the acceptance tests against a PostgreSQL service; and mutation testing, one job per workspace, failing below its threshold. The two longest run in parallel parts (`STRYKER_PART`), each held to the threshold on its own: the web's in twelve (files listed in `apps/web/stryker.config.mjs`, which refuses a run whose number of parts is not its own) and the date reader's in five (`packages/date-reader/stryker.config.mjs`, which refuses the same); one check for each, _Mutation testing (apps/web)_ and _Mutation testing (packages/date-reader)_, passes when all its parts do. Every night at 03:23 UTC (scheduled runs at the start of an hour are delayed or dropped), and when started by hand, it runs the mutation testing alone, of every mutant (`--force`), and saves the reports the next incremental runs start from.
+**Purpose:** `ci.yml` runs three jobs on every pull request and push: format, lint, type-check, unit and integration tests and the build; the acceptance tests against a PostgreSQL service; and mutation testing, one job per workspace, failing below its threshold. The three longest run in parallel parts (`STRYKER_PART`), each held to the threshold on its own: the web's in twelve and the API's in three (files listed in `apps/web/stryker.config.mjs` and `apps/api/stryker.config.mjs`; `strykerConfig` refuses a run whose number of parts is not theirs) and the date reader's in five (`packages/date-reader/stryker.config.mjs`, which refuses the same); one check for each, _Mutation testing (apps/web)_, _Mutation testing (apps/api)_ and _Mutation testing (packages/date-reader)_, passes when all its parts do. Every night at 03:23 UTC (scheduled runs at the start of an hour are delayed or dropped), and when started by hand, it runs the mutation testing alone, of every mutant (`--force`), and saves the reports the next incremental runs start from.
 
 **Contents:** `ci.yml`.
 
@@ -425,7 +425,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `src/`: the source.
 - `drizzle/`: the SQL migrations.
 - `drizzle.config.ts`: where drizzle-kit reads the schema and writes migrations.
-- `vitest.config.ts`, `vitest.stryker.config.ts`, `stryker.config.mjs`: unit tests and mutation testing.
+- `vitest.config.ts`, `vitest.stryker.config.ts`, `stryker.config.mjs`: unit tests and mutation testing (CI runs it in three parallel parts, `STRYKER_PART`: the connector, then sign-in and the HTTP layer, then the other files).
 
 **Depends on:** `packages/contracts`, `packages/date-reader`, `packages/domain`.
 

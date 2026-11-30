@@ -123,8 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workspace:
-          [packages/domain, packages/contracts, apps/api, tools/guide-check, tools/demo-votes]
+        workspace: [packages/domain, packages/contracts, tools/guide-check, tools/demo-votes]
     env:
       # Each job keeps its own incremental report.
       REPORT_KEY: stryker-${{ matrix.workspace }}
@@ -167,6 +166,37 @@ jobs:
           name: mutation-report-${{ github.job }}-${{ strategy.job-index }}
           path: ${{ matrix.workspace }}/reports/mutation/
           if-no-files-found: ignore
+
+  # The API's run from scratch neared the 30 minutes in one job (more than half of it on values
+  # built when a module loads, each checked against every test of the API), so it runs in three
+  # parallel parts, each held to the threshold on its own; `apps/api/stryker.config.mjs` says
+  # which files each takes, and a part refuses to run when the parts listed here are not as many
+  # as its own.
+  mutation-api-part:
+    name: Mutation testing (apps/api, part ${{ matrix.part }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [apps/api]
+        part: [1, 2, 3]
+    env:
+      STRYKER_PART: ${{ matrix.part }}
+      STRYKER_PARTS: ${{ strategy.job-total }}
+      REPORT_KEY: stryker-apps/api-part-${{ matrix.part }}
+    steps: *mutation-steps
+
+  # One check for the API whatever the number of parts: it passes only when every part did.
+  mutation-api:
+    name: Mutation testing (apps/api)
+    needs: mutation-api-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part reached the threshold
+        run: test "${{ needs.mutation-api-part.result }}" = success
 
   # Half of the date reader's mutants are in one file, and all of them run again when its
   # grammar changes, so it runs in five parallel parts, each held to the threshold on its own;
