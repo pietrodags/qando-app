@@ -73,6 +73,26 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('moves the focus while it is still where it was as the person asked for what arrives', () => {
+    logo.focus();
+    TestBed.inject(PageFocus).asked();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('leaves the focus moved since the person asked, even back where it was', () => {
+    logo.focus();
+    TestBed.inject(PageFocus).asked();
+    menu.focus();
+    logo.focus();
+
+    moveToField();
+
+    expect(document.activeElement).toBe(logo);
+  });
+
   it('leaves the focus moved since the navigation started, even back where it was', async () => {
     logo.focus();
     await navigate();

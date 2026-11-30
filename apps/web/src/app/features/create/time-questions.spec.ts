@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { DateInterpretation } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { literalValues } from '../../../styles/token-usage';
 import type { HalfOfDay } from './reading';
 import { TimeQuestions } from './time-questions';
@@ -130,6 +131,19 @@ describe('TimeQuestions', () => {
     expect(document.activeElement).toBe(answers(0)[0]);
   });
 
+  it('leaves the focus where the person put it while the phrase was read, as on the account menu’s button', async () => {
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    elsewhere.focus();
+
+    try {
+      await render([AT_TEN, FIVE_TO_SEVEN]);
+
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
   it('tells the answer of its only question as soon as it is picked', async () => {
     await render([AT_TEN]);
 
@@ -174,7 +188,9 @@ describe('TimeQuestions', () => {
   it('starts again with other questions: none picked, and the focus on the first answer', async () => {
     await render([AT_TEN, FIVE_TO_SEVEN]);
     await press(1, 'afternoon');
+    // The phrase sent again, from an answer still focused.
     answers(1)[1]?.focus();
+    TestBed.inject(PageFocus).asked();
 
     fixture.componentRef.setInput('questions', [FIVE_TO_SEVEN, AT_TEN]);
     await fixture.whenStable();

@@ -69,6 +69,21 @@ describe('VoteThanks', () => {
     expect(document.activeElement).toBe(element(fixture).querySelector('h2'));
   });
 
+  it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    try {
+      await render();
+      TestBed.tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
   it('tells how to change the vote and links to the private edit link', async () => {
     const fixture = await render();
 

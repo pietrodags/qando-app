@@ -19,6 +19,7 @@ import type { ManagedEvent, Option } from '@qando/contracts';
 import { confirmationNotes, type ConfirmationNote } from '@qando/domain';
 import type { RequestFailure } from '../../core/api/request-failure';
 import { Dialog } from '../../shared/ui/dialog';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { NoticeBox, type NoticeLine } from '../create/notice-box';
 import { OptionLabels } from '../results/option-labels';
@@ -157,16 +158,18 @@ export class FinalDate {
 
   private readonly choices = viewChild<ElementRef<HTMLElement>>('choices');
   private readonly confirmedHeading = viewChild<ElementRef<HTMLElement>>('confirmedHeading');
+  private readonly pageFocus = inject(PageFocus);
 
   constructor() {
-    // The organizer has just confirmed: the focus follows the choice, now gone, to the card.
+    // The organizer has just confirmed: the focus follows the choice, now gone, to the card,
+    // unless the organizer put it elsewhere while the answer was on its way.
     let choosing = false;
     effect(() => {
       const heading = this.confirmedHeading();
       if (this.choices() !== undefined) choosing = true;
       if (heading === undefined || !choosing) return;
       choosing = false;
-      heading.nativeElement.focus();
+      this.pageFocus.moveTo(heading.nativeElement);
     });
   }
 

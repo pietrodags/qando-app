@@ -450,6 +450,24 @@ describe('EventDeadline', () => {
       expect(toast()).toBeNull();
     });
 
+    it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
+      await render();
+      await closeVoting();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+
+      try {
+        httpTesting.expectOne(closing).flush(closedToday);
+        await settle();
+        await fixture.whenStable();
+
+        expect(buttons().map((each) => text(each))).toEqual(['Reabrir votación']);
+        expect(document.activeElement).toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
     it('says when the closing did not get through', async () => {
       await render();
       await closeVoting();

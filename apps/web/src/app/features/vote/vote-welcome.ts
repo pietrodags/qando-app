@@ -14,9 +14,9 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { PublicEvent } from '@qando/contracts';
 import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
 import { type RequestFailure, waiting } from '../../core/api/request-failure';
-import { PageFocus } from '../../core/layout/page-focus';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { capitalised, longDate } from './display';
 

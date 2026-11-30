@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { today } from './today';
 import type { CreatedEvent } from './wizard-finish';
@@ -46,10 +47,11 @@ export class CreateDone {
   );
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly pageFocus = inject(PageFocus);
 
   constructor() {
     afterNextRender(() => {
-      this.heading().nativeElement.focus();
+      this.pageFocus.moveTo(this.heading().nativeElement);
     });
   }
 }

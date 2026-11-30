@@ -24,4 +24,24 @@ describe('NotFoundCard', () => {
     expect(heading?.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(heading);
   });
+
+  it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    TestBed.configureTestingModule({
+      imports: [NotFoundCard],
+      providers: [provideI18n(), provideRouter([])],
+    });
+
+    try {
+      const fixture = TestBed.createComponent(NotFoundCard);
+      await fixture.whenStable();
+      TestBed.tick();
+
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
+  });
 });

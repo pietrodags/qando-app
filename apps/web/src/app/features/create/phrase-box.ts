@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { DateInterpretation } from '@qando/contracts';
+import { PageFocus } from '../../shared/ui/page-focus';
 import type { DateSelection } from './date-selection';
 import { Dictation } from './dictation';
 import { NoticeBox, type NoticeLine } from './notice-box';
@@ -67,6 +68,7 @@ export class PhraseBox {
   readonly closed = output();
 
   private readonly reader = inject(PhraseReader);
+  private readonly pageFocus = inject(PageFocus);
   private readonly transloco = inject(TranslocoService);
   private readonly field = viewChild.required<ElementRef<HTMLTextAreaElement>>('field');
   private readonly dictation = viewChild.required(Dictation);
@@ -119,6 +121,7 @@ export class PhraseBox {
   /** Has the phrase read, when there is one and no answer is waited for. */
   async generate(): Promise<void> {
     if (!this.ready()) return;
+    this.pageFocus.asked();
     this.dictation().stop();
     this.waiting.set(true);
     this.asking.set(null);

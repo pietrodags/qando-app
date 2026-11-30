@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LinkCopier } from '../../shared/ui/link-copier';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { capitalised, longDate } from './display';
 
 /**
@@ -37,13 +38,14 @@ export class VoteThanks {
   private readonly locale = this.transloco.getActiveLang();
   private readonly copier = inject(LinkCopier);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly pageFocus = inject(PageFocus);
 
   protected readonly organizer = computed(() => capitalised(this.organizerName(), this.locale));
   protected readonly from = computed(() => longDate(this.deadline(), this.locale));
 
   constructor() {
     afterNextRender(() => {
-      this.heading().nativeElement.focus();
+      this.pageFocus.moveTo(this.heading().nativeElement);
     });
   }
 

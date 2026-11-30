@@ -10,9 +10,9 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
-import { PageFocus } from '../../core/layout/page-focus';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { capitalised, optionInFull, zoneCity } from './display';
 
 /** A vote sent from the open page arrived after voting ended: a new one, or an edit. */

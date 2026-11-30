@@ -820,6 +820,21 @@ describe('FinalDate', () => {
       expect(document.activeElement).toBe(element().querySelector('.confirmed h2'));
     });
 
+    it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
+      await render(cena);
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.focus();
+
+      try {
+        fixture.componentRef.setInput('event', done);
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
     it('takes the focus only once, not again when the event is read anew', async () => {
       await render(cena);
       fixture.componentRef.setInput('event', done);
