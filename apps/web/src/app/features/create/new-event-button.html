@@ -1,18 +1,20 @@
-@let name = 'myEvents.create' | transloco;
-@if (halfMade; as title) {
-  <button
-    type="button"
-    class="plus"
-    aria-haspopup="dialog"
-    [attr.aria-label]="name"
-    (click)="ask()"
-  >
-    <ng-container [ngTemplateOutlet]="icon" />
-  </button>
+<button
+  type="button"
+  class="plus"
+  [attr.aria-haspopup]="halfMade === null ? null : 'dialog'"
+  [attr.aria-label]="'myEvents.create' | transloco"
+  (click)="press()"
+>
+  <!-- Heroicons outline: plus -->
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+  </svg>
+</button>
 
-  <!-- One dialog per question: a question asked again before the page removed the one just
-       closed (Escape, then Enter at once) opens a new dialog, and the old one's late `close`
-       event leaves it alone. -->
+<!-- One dialog per question: a question asked again before the page removed the one just closed
+     (Escape, then Enter at once) opens a new dialog, and the old one's late `close` event leaves
+     it alone. -->
+@if (halfMade; as title) {
   @for (question of questions(); track question) {
     @let heading = 'myEvents.halfMade.title' | transloco;
     <app-dialog [label]="heading" [ownAnswers]="true" (closed)="dismiss(question)">
@@ -31,15 +33,4 @@
       </div>
     </app-dialog>
   }
-} @else {
-  <a class="plus" routerLink="/" [attr.aria-label]="name">
-    <ng-container [ngTemplateOutlet]="icon" />
-  </a>
 }
-
-<ng-template #icon>
-  <!-- Heroicons outline: plus -->
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-  </svg>
-</ng-template>

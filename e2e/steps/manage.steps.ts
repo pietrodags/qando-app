@@ -602,14 +602,24 @@ Then('I do not see {string}', async ({ page }, text: string) => {
   await expect(page.getByRole('main')).not.toContainText(text);
 });
 
+/** The round "+" under the events, a button with an icon alone. */
+const createButton = (page: Page): Locator =>
+  page.getByRole('main').getByRole('button', { name: 'Crear un evento', exact: true });
+
 When('I press the round "+" under my events', async ({ page }) => {
-  // A link to the wizard, or a button that asks first while an event is half made in it.
-  const main = page.getByRole('main');
-  const create = main
-    .getByRole('link', { name: 'Crear un evento', exact: true })
-    .or(main.getByRole('button', { name: 'Crear un evento', exact: true }));
-  await expect(create).toHaveText('');
-  await create.click();
+  await expect(createButton(page)).toHaveText('');
+  await createButton(page).click();
+});
+
+When('I tap the round "+" under my events twice, a moment apart', async ({ page, hasTouch }) => {
+  // As a quick double tap does: the second lands where the "+" was, once the question is open.
+  const box = await createButton(page).boundingBox();
+  if (box === null) throw new Error('The "+" is not on screen');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const tap = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await tap();
 });
 
 Then('a dialog says {string} and {string}', async ({ page }, heading: string, line: string) => {

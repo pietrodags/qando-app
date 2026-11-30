@@ -105,10 +105,11 @@ describe('NewEventButton', () => {
   });
 
   describe('with nothing half made', () => {
-    it('is a link to the wizard, an icon alone named for screen readers', async () => {
+    it('is a button, an icon alone named for screen readers, that opens no question', async () => {
       await render();
-      expect(plus().tagName).toBe('A');
-      expect(plus().getAttribute('href')).toBe('/');
+      expect(plus().tagName).toBe('BUTTON');
+      expect(plus().getAttribute('type')).toBe('button');
+      expect(plus().hasAttribute('aria-haspopup')).toBe(false);
       expect(plus().getAttribute('aria-label')).toBe('Crear un evento');
       expect(text(plus())).toBe('');
       expect(plus().querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -119,15 +120,23 @@ describe('NewEventButton', () => {
       await press(plus());
       expect(dialog()).toBeNull();
       expect(url()).toBe('/');
+      expect(openingDraft()).toEqual(newDraft());
     });
 
-    it('opens it at once while the wizard holds no title, whatever else it holds', async () => {
+    it('opens it empty, with no question, while the wizard holds no title, whatever else it holds', async () => {
       keepDraft(halfMade('   '));
       await render();
-      expect(plus().tagName).toBe('A');
+      expect(plus().hasAttribute('aria-haspopup')).toBe(false);
       await press(plus());
       expect(dialog()).toBeNull();
       expect(url()).toBe('/');
+      expect(openingDraft()).toEqual(newDraft());
+    });
+
+    it('leaves the draft as it is until it is pressed', async () => {
+      keepDraft(halfMade('   '));
+      await render();
+      expect(openingDraft().dates).toEqual(halfMade('   ').dates);
     });
   });
 

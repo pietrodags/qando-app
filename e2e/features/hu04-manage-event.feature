@@ -28,12 +28,13 @@ Feature: Manage, edit and cancel my events
     When I type the title "Café" and press Enter
     Then no date is marked on the calendar
 
-  Scenario: The "+" with an event half made goes on with it, and closing its question stays on "Mis eventos"
+  Scenario: The "+" with an event half made goes on with it, a double tap answers nothing, and closing its question stays on "Mis eventos"
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have left the event "Excursión" half made, with the date "2026-07-06"
     When I choose "Mis eventos" in the header menu
-    And I press the round "+" under my events
-    And I press the key "Escape"
+    And I tap the round "+" under my events twice, a moment apart
+    Then a dialog says "Tienes un evento a medias" and "«Excursión» aún no está creado. Si empiezas otro, se borrará lo que llevas hecho."
+    When I press the key "Escape"
     Then I am on "Mis eventos" with no dialog
     When I press the round "+" under my events
     And I press "Acabarlo" in the dialog

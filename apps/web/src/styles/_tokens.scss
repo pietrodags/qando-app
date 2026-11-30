@@ -510,6 +510,11 @@
   --q-arrive-stagger-duration: 60ms;
   --q-loading-delay-duration: 1000ms;
 
+  // A question's buttons take no tap for a moment once it opens: the second tap of a double tap on
+  // what opened it lands where an answer now is (owner, 2026-11-30). Longer than the time between
+  // the taps of a double tap; the same with reduced motion: a wait is not motion.
+  --q-dialog-wait-duration: 400ms;
+
   // The microphone's bars: one swing while it listens and while words come, and the beat their
   // swings are apart by.
   --q-mic-listening-duration: 1200ms;

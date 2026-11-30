@@ -1,6 +1,5 @@
 import { Component, type WritableSignal, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Dialog } from '../../shared/ui/dialog';
 import { forgetDraft, halfMadeTitle } from './wizard-draft';
@@ -9,15 +8,16 @@ import { forgetDraft, halfMadeTitle } from './wizard-draft';
 type Question = object;
 
 /**
- * The round "+" that opens the creation wizard, at the foot of "Mis eventos". With nothing half
- * made in this tab's wizard (no title written, `halfMadeTitle`) it is a link to it. With an event
- * half made it asks first, naming it by its title: "Acabarlo" opens the wizard where it was left,
- * "Empezar otro" deletes what was done and opens it empty, and closing the question (Escape, a
- * tap on the scrim, back on a phone) stays on the page with the event kept.
+ * The round "+" that opens the creation wizard, at the foot of "Mis eventos": a button, as it may
+ * delete what the wizard holds. With an event half made in this tab's wizard (a title written,
+ * `halfMadeTitle`) it asks first, naming it by its title: "Acabarlo" opens the wizard where it was
+ * left, "Empezar otro" deletes what was done and opens it empty, and closing the question (Escape,
+ * a tap on the scrim, back on a phone) stays on the page with the event kept. With nothing half
+ * made it opens the wizard empty at once, whatever a draft without a title held.
  */
 @Component({
   selector: 'app-new-event-button',
-  imports: [Dialog, NgTemplateOutlet, RouterLink, TranslocoPipe],
+  imports: [Dialog, TranslocoPipe],
   styleUrl: './new-event-button.scss',
   templateUrl: './new-event-button.html',
 })
@@ -35,8 +35,9 @@ export class NewEventButton {
     return question === null ? [] : [question];
   });
 
-  protected ask(): void {
-    this.asking.set({});
+  protected press(): void {
+    if (this.halfMade === null) this.startAnother();
+    else this.asking.set({});
   }
 
   /** The question was closed: unless another one was asked since. */
@@ -46,12 +47,13 @@ export class NewEventButton {
 
   /** "Acabarlo": the wizard as it was left. */
   protected goOn(): void {
+    // Stryker disable next-line StringLiteral: an empty address is the home page too.
     void this.router.navigateByUrl('/');
   }
 
-  /** "Empezar otro": the wizard empty, what was done deleted. */
+  /** "Empezar otro", or the "+" with nothing half made: the wizard empty, what was done deleted. */
   protected startAnother(): void {
     forgetDraft();
-    void this.router.navigateByUrl('/');
+    this.goOn();
   }
 }

@@ -189,11 +189,15 @@ describe('design tokens', () => {
     expect(token('--q-chatgpt-logo')).toBe(token('--q-text'));
   });
 
-  it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn, and its wait, which is not motion", () => {
+  it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn, and the waits, which are not motion: the spinner's, and a question's buttons' after it opens", () => {
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(
       tokensSource,
     )?.[1];
-    const kept = { '--q-loading-pulse-duration': '2s', '--q-loading-delay-duration': '1000ms' };
+    const kept = {
+      '--q-loading-pulse-duration': '2s',
+      '--q-loading-delay-duration': '1000ms',
+      '--q-dialog-wait-duration': '400ms',
+    };
     const durations = [...tokens().keys()].filter(
       (name) => name.includes('-duration') && !(name in kept),
     );

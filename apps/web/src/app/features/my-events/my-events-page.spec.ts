@@ -180,10 +180,10 @@ describe('MyEventsPage', () => {
     return last?.tagName === 'APP-NEW-EVENT-BUTTON' ? last : null;
   }
 
-  /** The "+" with nothing half made in the wizard: a link with an icon alone, named for screen readers. */
-  function createLink(fixture: ComponentFixture<MyEventsPage>): HTMLAnchorElement | null {
-    const link = plus(fixture)?.firstElementChild;
-    return link instanceof HTMLAnchorElement ? link : null;
+  /** The "+"'s button: an icon alone, named for screen readers. */
+  function createLink(fixture: ComponentFixture<MyEventsPage>): HTMLButtonElement | null {
+    const button = plus(fixture)?.firstElementChild;
+    return button instanceof HTMLButtonElement ? button : null;
   }
 
   it('ends the card, under the list, with a round "+" leading to the start page', async () => {
@@ -191,7 +191,6 @@ describe('MyEventsPage', () => {
     expect(plus(fixture)?.previousElementSibling?.tagName).toBe('UL');
     expect(plus(fixture)?.classList).toContain('create');
     const create = createLink(fixture);
-    expect(create?.getAttribute('href')).toBe('/');
     expect(create?.getAttribute('aria-label')).toBe('Crear un evento');
     expect(text(create)).toBe('');
     expect(create?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -212,10 +211,9 @@ describe('MyEventsPage', () => {
     expect(page.querySelector('ul')).toBeNull();
     expect(text(plus(fixture)?.previousElementSibling)).toBe('Aún no has creado ningún evento.');
     const create = createLink(fixture);
-    expect(create?.getAttribute('href')).toBe('/');
     expect(create?.getAttribute('aria-label')).toBe('Crear un evento');
     expect(text(create)).toBe('');
-    expect(page.querySelectorAll('a')).toHaveLength(1);
+    expect(page.querySelectorAll('a, button')).toHaveLength(1);
   });
 
   it('offers to try again when the list could not be loaded, and asks again', async () => {
