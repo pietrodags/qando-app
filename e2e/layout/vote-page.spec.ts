@@ -178,6 +178,8 @@ test('the chips of dates that overlap show their focus and pass the checks, in t
 
 test('a chip’s times sit on it in a modal scrolled down to it', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'layout phone', 'the modal is a phone’s');
+  // A small phone's window, its browser's bars shown: the modal scrolls whatever its letters.
+  await page.setViewportSize({ width: 375, height: 560 });
   await open(page, manyOverlapping);
   await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
   await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
