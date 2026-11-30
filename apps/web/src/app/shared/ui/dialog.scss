@@ -24,6 +24,19 @@ dialog {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    // Just opened, it takes no tap or click while `--q-dialog-wait-duration` lasts, its card, its
+    // answers and the scrim around it alike, so the second tap of a double tap on what opened it
+    // answers nothing. Held on the dialog, which all it holds inherits, so a motion of a button's
+    // own (a preferred time's) neither escapes the wait nor starts it again. Playwright waits for
+    // its buttons as for any not yet reachable; the keyboard is not held. A delay, not a duration,
+    // so reduced motion keeps it.
+    animation: wait var(--q-duration-instant) step-start var(--q-dialog-wait-duration) backwards;
+  }
+}
+
+@keyframes wait {
+  from {
+    pointer-events: none;
   }
 }
 

@@ -100,21 +100,6 @@ textarea {
   }
 }
 
-// The buttons of a question just opened, its answers and its ✓, take no tap or click while
-// `--q-dialog-wait-duration` lasts, so the second tap of a double tap on what opened it answers
-// nothing: it lands on the card. Playwright waits for them as for any button not yet reachable; the
-// keyboard is not held. A delay, not a duration, so reduced motion keeps it.
-dialog[open] button {
-  animation: dialog-wait var(--q-duration-instant) step-start var(--q-dialog-wait-duration)
-    backwards;
-}
-
-@keyframes dialog-wait {
-  from {
-    pointer-events: none;
-  }
-}
-
 // The catalogue's own markup, set with [innerHTML], is outside every component's styles: inside an
 // element marked `data-strong-text`, its bold parts read in the text colour, darker than a line in
 // a lighter grey around them ("Votación abierta hasta el **1 de julio de 2026**").
