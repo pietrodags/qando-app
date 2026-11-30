@@ -76,6 +76,33 @@ describe('strykerConfig', () => {
     );
   });
 
+  // Each part puts the files `mutate` leaves out after its own, and the files of the lists
+  // before it after an "!", so these shapes would leave a file in no part.
+  it('refuses a file taken back after one left out, which no part would mutate', () => {
+    const takenBack = ['src/**/*.ts', '!src/seed/**', 'src/seed/keep.ts'];
+
+    expect(() => strykerConfig({ breakAt: 70, mutate: takenBack, parts }, {})).toThrow(
+      'With parts, the patterns of mutate that leave files out come after every file: "src/seed/keep.ts" comes after one',
+    );
+  });
+
+  it('refuses a part that leaves files out, which the parts after it would not take', () => {
+    const leaving = [['src/a/**/*.ts', '!src/a/x.ts']];
+
+    expect(() => strykerConfig({ breakAt: 70, mutate, parts: leaving }, {})).toThrow(
+      'A part lists the files it takes, not "!src/a/x.ts": files are left out in mutate',
+    );
+  });
+
+  it.each(['src/a.ts:1-40', 'src/a.ts:1:5-40:2'])(
+    'refuses a part of some lines of a file, as its other lines would be in no part: %s',
+    (lines) => {
+      expect(() => strykerConfig({ breakAt: 70, mutate, parts: [[lines]] }, {})).toThrow(
+        `A part takes whole files, not the lines of "${lines}"`,
+      );
+    },
+  );
+
   it('runs a part on its own when the number of parts run is not said', () => {
     const config = strykerConfig({ breakAt: 70, mutate, parts }, { STRYKER_PART: '1' });
 

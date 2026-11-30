@@ -45,6 +45,9 @@ export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = pr
  * @param {Record<string, string | undefined>} env
  */
 function partOf(mutate, parts, env) {
+  if (parts !== undefined) {
+    refuseFilesInNoPart(mutate, parts);
+  }
   const part = env.STRYKER_PART;
   if (parts === undefined || part === undefined) {
     return { mutate, incrementalFile: 'reports/stryker-incremental.json' };
@@ -67,4 +70,37 @@ function partOf(mutate, parts, env) {
     // would be scored on files that are not its own.
     incrementalFile: `reports/stryker-incremental-part-${part}.json`,
   };
+}
+
+/**
+ * Refuses the settings whose split would leave a file in no part, every part passing all the
+ * same: a file of `mutate` taken back after one of its "!" patterns (each part puts them after
+ * its own files), a "!" pattern in a part (an "!" before it in the parts after it matches no
+ * file), and some lines of a file in a part (a "!" before it takes the whole file from the
+ * parts after it).
+ * @param {string[]} mutate
+ * @param {string[][]} parts
+ */
+function refuseFilesInNoPart(mutate, parts) {
+  const firstLeftOut = mutate.findIndex((pattern) => pattern.startsWith('!'));
+  const takenBack =
+    firstLeftOut === -1
+      ? undefined
+      : mutate.slice(firstLeftOut).find((pattern) => !pattern.startsWith('!'));
+  if (takenBack !== undefined) {
+    throw new Error(
+      `With parts, the patterns of mutate that leave files out come after every file: "${takenBack}" comes after one`,
+    );
+  }
+  for (const pattern of parts.flat()) {
+    if (pattern.startsWith('!')) {
+      throw new Error(
+        `A part lists the files it takes, not "${pattern}": files are left out in mutate`,
+      );
+    }
+    // StrykerJS's ranges: `file:line-line` or `file:line:column-line:column`.
+    if (/:\d+(:\d+)?-\d+(:\d+)?$/.test(pattern)) {
+      throw new Error(`A part takes whole files, not the lines of "${pattern}"`);
+    }
+  }
 }
