@@ -39,6 +39,24 @@ const overlapping = {
   ],
 };
 
+/**
+ * Fourteen ranges of four days with a time each, every one starting a day after the last: one
+ * overlap of fourteen chips, which a phone's modal scrolls through. The mouse over a chip shows
+ * its times above it.
+ */
+const manyOverlapping = {
+  ...event,
+  options: Array.from({ length: 14 }, (_, day) => ({
+    id: randomUUID(),
+    dates: {
+      kind: 'range',
+      start: `2026-07-${String(7 + day).padStart(2, '0')}`,
+      end: `2026-07-${String(10 + day).padStart(2, '0')}`,
+    },
+    time: { kind: 'single', at: '19:00' },
+  })),
+};
+
 /** Opens the voting page, answering the API with `shown`; returns the votes it sends. */
 async function open(page: Page, shown: object = event): Promise<unknown[]> {
   const sent: unknown[] = [];
@@ -149,4 +167,33 @@ test('the chips of dates that overlap show their focus and pass the checks, in t
       'Mié 8 – Sáb 11, miércoles, 8 de julio – sábado, 11 de julio: Disponible',
     ]),
   );
+});
+
+test('a chip’s times sit on it in a modal scrolled down to it', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'the modal is a phone’s');
+  await open(page, manyOverlapping);
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  await page.getByRole('button', { name: 'martes, 7 de julio: Fechas que se solapan' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Fechas que se solapan' });
+  await expect(dialog).toBeVisible();
+  // Down to its last chip.
+  const scrolled = await dialog.locator('.sheet').evaluate((sheet) => {
+    sheet.scrollTop = sheet.scrollHeight;
+    return sheet.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+
+  const chip = dialog.getByRole('button', { name: /^Lun 20 – Jue 23/ });
+  await chip.hover();
+  const preview = page.getByRole('tooltip');
+  await expect(preview).toBeVisible();
+
+  // Above the chip, its stem reaching the chip's top.
+  const gap = await chip.evaluate(
+    (element, tip) => element.getBoundingClientRect().top - tip.getBoundingClientRect().bottom,
+    await preview.elementHandle(),
+  );
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(10);
 });

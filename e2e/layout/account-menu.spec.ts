@@ -1,8 +1,8 @@
 // The account menu's trash ("Eliminar mi cuenta") as the mouse finds it: hidden until the pointer
 // is over the email, then the wizard's grey trash, red and a little larger under the mouse, with
 // nothing drawn behind it and its tooltip in red too, before it on the email's row, where it
-// covers none of the menu's items and the trash stays shown with the mouse on it. The API is
-// answered here, so this runs against any URL.
+// covers none of the menu's items and the trash stays shown with the mouse on it, even once its
+// typeface arrives late. The API is answered here, so this runs against any URL.
 import { expect, type Locator, test } from '@playwright/test';
 
 // Transitions end at once, so the trash's look is read where it ends.
@@ -83,4 +83,40 @@ test('the trash beside the email is the wizard’s: grey, red under the mouse, n
   await page.mouse.move(tip.left + 6, tip.top + 4, { steps: 8 });
   await expect(tooltip).toHaveText('Eliminar mi cuenta');
   await expect.poll(async () => (await look(trash)).opacity).toBe('1');
+});
+
+test('the trash’s tooltip stays before it when its text widens late, and the trash takes a click', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout desktop', 'once, with the laptop');
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
+  );
+  await page.goto('/');
+  await page.locator('app-account-menu button.account').click();
+  await page.getByText('ana@example.com').hover();
+  const trash = page.getByRole('button', { name: 'Eliminar mi cuenta' });
+  await trash.hover();
+  const tooltip = page.locator('app-tooltip');
+  await expect(tooltip).toHaveText('Eliminar mi cuenta');
+
+  // Its typeface arrives once it is shown, wider than the one it was placed with; the menu and
+  // the email's row keep their size.
+  await tooltip.evaluate((element) => {
+    element.style.letterSpacing = '0.25em';
+  });
+
+  const measure = (): Promise<{ stem: number; clickable: boolean }> =>
+    trash.evaluate((element) => {
+      const tip = document.querySelector('app-tooltip')!.getBoundingClientRect();
+      const { left, top, width, height } = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return { stem: left - tip.right, clickable: hit !== null && element.contains(hit) };
+    });
+  // Placed again once it is seen wider: nothing lies over the trash, and its stem still reaches
+  // the trash's edge.
+  await expect.poll(async () => (await measure()).clickable).toBe(true);
+  const { stem } = await measure();
+  expect(stem).toBeGreaterThan(0);
+  expect(stem).toBeLessThanOrEqual(10);
 });

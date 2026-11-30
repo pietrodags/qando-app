@@ -4,11 +4,12 @@ import { Component, ElementRef, afterRenderEffect, inject, input } from '@angula
  * A small white box above an element, or (`placement`) below it or before it on its line (on its
  * left) where above would cover what the page needs seen, with a stem pointing at the element:
  * what it is given (`<app-tooltip [anchor]="day">09:00 • 18:15</app-tooltip>`). Above or below,
- * it centres itself on the anchor but stays inside its container, the nearest positioned
- * ancestor, and the stem follows the anchor when it cannot be centred; before it, it is centred
- * on the anchor's height, its stem in the middle of its right edge. It places itself again when
- * its container or what holds the anchor changes size (a phone turned, a window narrowed, a name
- * beside the anchor widened), which may move the anchor in it.
+ * it centres itself on the anchor but stays inside the part of its container shown (the nearest
+ * positioned ancestor, which may scroll), and the stem follows the anchor when it cannot be
+ * centred; before it, it is centred on the anchor's height, its stem in the middle of its right
+ * edge. It places itself again when its container, what holds the anchor or its own text changes
+ * size (a phone turned, a window narrowed, a name beside the anchor or its own typeface arriving
+ * late), which may move the anchor in it or move its edge off it.
  * Showing and hiding it is the page's: it is shown while it is in the page.
  */
 @Component({
@@ -30,10 +31,11 @@ export class Tooltip {
   private readonly tooltip = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   constructor() {
-    // Watched while it points at an anchor: its container, and what holds the anchor, which may
-    // change width with the container unchanged (a name beside the anchor whose typeface arrives
-    // late); either change may move the anchor, and places it again at once. Older browsers without
-    // the watch place it again only when something is drawn again.
+    // Watched while it points at an anchor: its container; what holds the anchor, which may change
+    // width with the container unchanged (a name beside the anchor whose typeface arrives late);
+    // and itself, as its own text may too, which moves its edge off the anchor before it. Any of
+    // them places it again at once. Older browsers without the watch place it again only when
+    // something is drawn again.
     afterRenderEffect((onCleanup) => {
       if (!('ResizeObserver' in window)) return;
       const anchor = this.anchor();
@@ -43,6 +45,7 @@ export class Tooltip {
       });
       watch.observe(container);
       watch.observe(anchor.parentElement ?? container);
+      watch.observe(this.tooltip);
       onCleanup(() => {
         watch.disconnect();
       });
@@ -58,16 +61,22 @@ export class Tooltip {
     const container = this.container();
     const box = container.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = this.tooltip;
-    // The anchor's place from the container's inner corner.
-    const anchorLeft = anchor.left - box.left - container.clientLeft;
-    const anchorTop = anchor.top - box.top - container.clientTop;
+    // The anchor's place among what the container holds, from its inner corner: a container
+    // scrolled down shows it higher than it sits there.
+    const anchorLeft = anchor.left - box.left - container.clientLeft + container.scrollLeft;
+    const anchorTop = anchor.top - box.top - container.clientTop + container.scrollTop;
     const placement = this.placement();
     if (placement === 'start') {
       this.place(anchorLeft - width, anchorTop + anchor.height / 2 - height / 2);
       return;
     }
     const centre = anchorLeft + anchor.width / 2;
-    const left = Math.max(0, Math.min(centre - width / 2, container.clientWidth - width));
+    // Inside the part shown, which starts as far in as the container is scrolled.
+    const shown = container.scrollLeft;
+    const left = Math.max(
+      shown,
+      Math.min(centre - width / 2, shown + container.clientWidth - width),
+    );
     this.place(left, placement === 'above' ? anchorTop - height : anchorTop + anchor.height);
     this.tooltip.style.setProperty('--stem-left', `${String(centre - left)}px`);
   }
