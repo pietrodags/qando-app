@@ -741,8 +741,7 @@ export class WizardDates implements OnInit {
     this.asking.set(false);
     afterNextRender(
       () => {
-        const day = this.dayButtons().find(inTabOrder)?.nativeElement;
-        if (day) this.pageFocus.moveTo(day);
+        this.pageFocus.moveTo(this.dayButtons().find(inTabOrder)?.nativeElement);
       },
       { injector: this.injector },
     );

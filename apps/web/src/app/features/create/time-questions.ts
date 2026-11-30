@@ -63,8 +63,7 @@ export class TimeQuestions {
       this.questions();
       afterNextRender(
         () => {
-          const first = this.answers()[0]?.nativeElement;
-          if (first) this.pageFocus.moveTo(first);
+          this.pageFocus.moveTo(this.answers()[0]?.nativeElement);
         },
         { injector: this.injector },
       );

@@ -88,8 +88,8 @@ export class VoteWelcome {
 
   constructor() {
     afterNextRender(() => {
-      const field = this.nameField()?.nativeElement;
-      if (field && window.matchMedia(AUTOFOCUS_QUERY).matches) this.pageFocus.moveTo(field);
+      if (window.matchMedia(AUTOFOCUS_QUERY).matches)
+        this.pageFocus.moveTo(this.nameField()?.nativeElement);
     });
   }
 }

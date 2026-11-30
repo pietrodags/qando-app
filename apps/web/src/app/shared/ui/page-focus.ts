@@ -50,8 +50,12 @@ export class PageFocus {
     this.askedFrom = this.document.activeElement;
   }
 
-  /** Focuses `element` while the focus is free. */
-  moveTo(element: HTMLElement): void {
+  /**
+   * Focuses `element` while the focus is free; nothing without one, as when what was to take the
+   * focus is not on the page.
+   */
+  moveTo(element: HTMLElement | null | undefined): void {
+    if (!element) return;
     const focused = this.document.activeElement;
     if (focused === this.askedFrom || focused?.contains(element)) element.focus();
   }

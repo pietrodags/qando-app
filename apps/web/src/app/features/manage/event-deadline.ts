@@ -175,8 +175,7 @@ export class EventDeadline {
     if (action === 'close') {
       afterNextRender(
         () => {
-          const button = this.mainButton()?.nativeElement;
-          if (button) this.pageFocus.moveTo(button);
+          this.pageFocus.moveTo(this.mainButton()?.nativeElement);
         },
         { injector: this.injector },
       );

@@ -163,7 +163,8 @@ export class EventEmails {
     // Its "Reintentar" goes: the keyboard's focus stays on the email, now being sent, unless the
     // organizer put it elsewhere meanwhile. (A refused or cancelled event replaces the section,
     // and the page places the focus itself.)
-    const email = this.host.nativeElement.querySelector<HTMLElement>(`[data-type="${type}"]`);
-    if (email) this.pageFocus.moveTo(email);
+    this.pageFocus.moveTo(
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-type="${type}"]`),
+    );
   }
 }

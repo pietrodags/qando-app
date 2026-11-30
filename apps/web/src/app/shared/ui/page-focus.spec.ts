@@ -48,6 +48,16 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('does nothing without an element, as when what was to take the focus is not on the page', () => {
+    menu.focus();
+    TestBed.inject(PageFocus).asked();
+
+    TestBed.inject(PageFocus).moveTo(null);
+    TestBed.inject(PageFocus).moveTo(undefined);
+
+    expect(document.activeElement).toBe(menu);
+  });
+
   it('moves the focus while what holds the element has it', () => {
     card.focus();
 
