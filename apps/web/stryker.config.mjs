@@ -12,8 +12,8 @@ const mutate = [
   '!src/app/core/layout/waves-background/wave-compositions.ts',
 ];
 
-// CI runs the web's mutation testing in seventeen parallel parts (`strykerConfig` in
-// `stryker.base.mjs` says how): the sixteen lists below and the last part, which takes
+// CI runs the web's mutation testing in eighteen parallel parts (`strykerConfig` in
+// `stryker.base.mjs` says how): the seventeen lists below and the last part, which takes
 // everything else: results, sign-in, the consent page, "Mis eventos", the token checks, routes
 // and the rest. They are balanced by time, measured in CI: a file costs about its mutants plus
 // the time of the tests that run against them (each mutant's `duration` in the part's
@@ -70,9 +70,12 @@ const parts = [
   // The rest of the creation wizard: the smart calendar, its details step, the draft and its
   // page.
   [`${create}/**/*.ts`],
-  // The rest of the core services: the page's frame and its waves, the translations and the
-  // access to the API. They shared a part with the shared components until it reached the 30
-  // minutes in a run from scratch.
+  // The waves drawn behind every page: two thirds of the time of the core services below, which
+  // they shared a part with until a run from scratch neared the 20 minutes.
+  ['src/app/core/layout/waves-background/**/*.ts'],
+  // The rest of the core services: the page's frame, the translations and the access to the
+  // API. They shared a part with the shared components until it reached the 30 minutes in a run
+  // from scratch.
   ['src/app/core/**/*.ts'],
   // The management page: the final date, the deadline, the emails, the links, cancelling and
   // the options editor. They shared the last part with everything else until it reached the
