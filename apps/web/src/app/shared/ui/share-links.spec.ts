@@ -15,6 +15,7 @@ describe('ShareLinks', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const name of ['share', 'clipboard'] as const) {
       Reflect.deleteProperty(navigator, name);
     }
@@ -59,15 +60,12 @@ describe('ShareLinks', () => {
     return TestBed.inject(Toaster).message();
   }
 
-  /** Presses Discord's icon, its own opening of Discord kept from leaving the test's page. */
-  async function pressDiscord(fixture: ComponentFixture<ShareLinks>): Promise<HTMLAnchorElement> {
-    const discord = link(fixture, DISCORD);
-    discord.addEventListener('click', (event) => {
-      event.preventDefault();
-    });
-    discord.click();
+  /** Presses Discord's icon: answers how the browser was asked to open a tab. */
+  async function pressDiscord(fixture: ComponentFixture<ShareLinks>) {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    button(fixture, DISCORD).click();
     await fixture.whenStable();
-    return discord;
+    return open;
   }
 
   it('draws its icons at full size unless told to draw them small', async () => {
@@ -110,14 +108,18 @@ describe('ShareLinks', () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    const discord = await pressDiscord(await render());
+    const fixture = await render();
+
+    const open = await pressDiscord(fixture);
 
     // Discord has no address that opens it with a message written: the message is pasted.
-    expect(discord.getAttribute('href')).toBe('https://discord.com/app');
-    expect(discord.target).toBe('_blank');
-    expect(discord.rel).toBe('noopener');
-    expect(discord.getAttribute('aria-label')).toBe(DISCORD);
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://discord.com/app', '_blank', 'noopener');
     expect(writeText).toHaveBeenCalledWith(`${text}\n\n${url}`);
+    // The copy starts while the page still has the focus, before Discord's tab takes it.
+    expect(writeText.mock.invocationCallOrder[0]).toBeLessThan(
+      open.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(button(fixture, DISCORD).getAttribute('aria-label')).toBe(DISCORD);
     expect(toast()).toBe('Mensaje copiado: pégalo en Discord');
   });
 
@@ -125,9 +127,10 @@ describe('ShareLinks', () => {
     const writeText = vi.fn(() => Promise.reject(new Error('denied')));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-    await pressDiscord(await render());
+    const open = await pressDiscord(await render());
 
     expect(writeText).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
     expect(toast()).toBeNull();
   });
 

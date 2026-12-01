@@ -61,6 +61,49 @@ describe('Toast', () => {
     expect(shown(element)).toBeUndefined();
   });
 
+  describe('while the page is out of sight, as when a press opens another tab in front', () => {
+    const SAID = 'Mensaje copiado: pégalo en Discord';
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    /** The page goes out of sight or comes back. */
+    function sight(state: DocumentVisibilityState): void {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    it('keeps the message on screen, and its whole time again once the page is back', () => {
+      const element = render();
+      TestBed.inject(Toaster).show(SAID);
+      vi.advanceTimersByTime(1500);
+
+      sight('hidden');
+      vi.advanceTimersByTime(60_000);
+      expect(shown(element)).toBe(SAID);
+
+      sight('visible');
+      vi.advanceTimersByTime(1999);
+      expect(shown(element)).toBe(SAID);
+      vi.advanceTimersByTime(1);
+      expect(shown(element)).toBeUndefined();
+    });
+
+    it('keeps a message said meanwhile until the page is back', () => {
+      const element = render();
+      sight('hidden');
+
+      TestBed.inject(Toaster).show(SAID);
+      vi.advanceTimersByTime(60_000);
+      expect(shown(element)).toBe(SAID);
+
+      sight('visible');
+      vi.advanceTimersByTime(2000);
+      expect(shown(element)).toBeUndefined();
+    });
+  });
+
   describe('a message with something to do about it', () => {
     const REPLACED = 'Hemos sustituido las 3 fechas que tenías marcadas.';
     let element: HTMLElement;

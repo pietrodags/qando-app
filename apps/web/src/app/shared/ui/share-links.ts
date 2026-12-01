@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Toaster } from './toast';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LinkCopier } from './link-copier';
 
 /**
  * Shares a link from a row of round icons on one line: WhatsApp, Discord and Telegram in a new tab,
@@ -28,8 +28,7 @@ export class ShareLinks {
   /** Smaller icons, for a block under each item of a list. */
   readonly small = input<boolean>(false);
 
-  private readonly transloco = inject(TranslocoService);
-  private readonly toaster = inject(Toaster);
+  private readonly copier = inject(LinkCopier);
   /** Whether the device has a share sheet: a browser without one (Firefox on a computer) has none to offer. */
   protected readonly sheet = 'share' in navigator;
 
@@ -40,7 +39,6 @@ export class ShareLinks {
   protected readonly whatsapp = computed<string>(
     () => `https://wa.me/?text=${encodeURIComponent(this.message())}`,
   );
-  protected readonly discord = 'https://discord.com/app';
   protected readonly telegram = computed<string>(() => {
     const url = this.url();
     // Telegram shares an address: with none, the text takes its place.
@@ -70,26 +68,21 @@ export class ShareLinks {
     }
   }
 
-  /** Copies the message as Discord opens, from the same press: the person pastes it there. */
-  protected async copyForDiscord(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.message());
-    } catch {
-      // The browser refused: Discord opens all the same, with nothing to paste.
-      return;
-    }
-    this.toaster.show(this.transloco.translate('common.toast.discordCopied'));
+  /**
+   * Copies the message and opens Discord in a new tab, from the same press: the person pastes it
+   * there. A button and not a link, so that no way of opening it (a middle click, "open in a new
+   * tab") opens Discord without the copy. The copy starts first, while the page has the focus.
+   */
+  protected copyForDiscord(): Promise<void> {
+    const copied = this.copier.copy(this.message(), 'common.toast.discordCopied');
+    window.open('https://discord.com/app', '_blank', 'noopener');
+    return copied;
   }
 
-  protected async copy(): Promise<void> {
+  protected copy(): Promise<void> {
     const url = this.url();
-    try {
-      await navigator.clipboard.writeText(url ?? this.text());
-    } catch {
-      // The browser refused (no permission, not a secure page): nothing was copied.
-      return;
-    }
-    const told = url === undefined ? 'common.toast.textCopied' : 'common.toast.linkCopied';
-    this.toaster.show(this.transloco.translate(told));
+    return url === undefined
+      ? this.copier.copy(this.text(), 'common.toast.textCopied')
+      : this.copier.copy(url);
   }
 }
