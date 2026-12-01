@@ -52,6 +52,9 @@ describe('liveApiResource', () => {
     if (!pageGone) page.destroy();
     httpTesting.verify();
     Reflect.deleteProperty(document, 'visibilityState');
+    // The spies on the timers and the document go before the fake timers, or a later spec's
+    // restore would put this spec's fake timers back for every spec after it.
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
