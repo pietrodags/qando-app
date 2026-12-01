@@ -116,9 +116,12 @@
     opacity: 1;
   }
 
-  &:hover {
-    transform: scaleX(calc(1 - var(--tab-depth) * var(--q-step-tab-scale)))
-      translateY(calc(var(--q-space-3) * -1));
+  // Under a mouse only: a finger's tap would leave it lifted until the next one.
+  @media (hover: hover) {
+    &:hover {
+      transform: scaleX(calc(1 - var(--tab-depth) * var(--q-step-tab-scale)))
+        translateY(calc(var(--q-space-3) * -1));
+    }
   }
 }
 

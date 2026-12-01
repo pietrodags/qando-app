@@ -2,6 +2,12 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
+import {
+  type ScrollingPage,
+  TestTransition,
+  installScrollingPage,
+  removeScrollingPage,
+} from '../../../test/scrolling-page';
 import { Step, StepStack } from './step-stack';
 import stackStyles from './step-stack.scss' with { loader: 'text' };
 
@@ -396,6 +402,164 @@ describe('StepStack', () => {
 
       expect(document.activeElement).toBe(cards()[0]);
       expect(cards()[0]?.getAttribute('aria-label')).toBe('paso 1');
+    });
+  });
+
+  describe('the page', () => {
+    let page: ScrollingPage;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+      page = installScrollingPage(0);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+      removeScrollingPage();
+    });
+
+    function frame(): void {
+      vi.advanceTimersToNextFrame();
+    }
+
+    it('goes to its top when the step changes, forward and back', async () => {
+      page.scroll(300);
+      await goTo(2);
+
+      expect(page.y()).toBe(0);
+
+      page.scroll(300);
+      await press(tabs()[0]);
+
+      expect(page.y()).toBe(0);
+    });
+
+    it('stays where it is as the stack first shows', async () => {
+      page.scroll(300);
+      const bare = TestBed.createComponent(BareHost);
+      await bare.whenStable();
+
+      expect(page.y()).toBe(300);
+    });
+
+    describe('gliding', () => {
+      /**
+       * The fold of step `n` (its body's `grid-template-rows` transition), from now on and while it
+       * runs, beside the motion every element reports: the motion the page glides with.
+       */
+      function foldOf(n: number, ...others: TestTransition[]): TestTransition {
+        const fold = new TestTransition();
+        const body = steps()[n - 1]?.querySelector('.body');
+        Element.prototype.getAnimations = function (this: Element): Animation[] {
+          const running = [...others, fold].filter(({ playState }) => playState === 'running');
+          return [...motion.animations(), ...(this === body ? running : [])];
+        };
+        return fold;
+      }
+
+      it('glides along the fold of the step it leaves going forward', async () => {
+        page.scroll(300);
+        const fold = foldOf(1);
+        await goTo(2);
+
+        fold.at(0.5);
+        frame();
+        expect(page.y()).toBe(150);
+
+        fold.finish();
+        frame();
+        expect(page.y()).toBe(0);
+      });
+
+      it('glides along the fold, not along the other motions of the body', async () => {
+        page.scroll(300);
+        const fading = new TestTransition('opacity');
+        const fold = foldOf(1, fading);
+        await goTo(2);
+
+        fading.at(0.9);
+        fold.at(0.5);
+        frame();
+
+        expect(page.y()).toBe(150);
+      });
+
+      it('glides along the tab growing back into the card going back', async () => {
+        await goTo(2);
+        page.scroll(300);
+        const fold = foldOf(1);
+        await press(tabs()[0]);
+
+        fold.at(0.25);
+        frame();
+
+        expect(page.y()).toBe(225);
+      });
+
+      it('keeps the steps it goes back from on screen until the page is at its top', async () => {
+        await goTo(2);
+        page.scroll(300);
+        motion.start();
+        const fold = foldOf(1);
+        await press(tabs()[0]);
+
+        await motion.end();
+
+        // The page shorter by them under its scroll would be put back by the browser at once.
+        expect(steps()).toHaveLength(2);
+
+        fold.finish();
+        frame();
+        await motion.end();
+
+        expect(steps()).toHaveLength(1);
+      });
+
+      it('stops the glide of the last change when the stack goes', async () => {
+        page.scroll(300);
+        foldOf(1);
+        await goTo(2);
+        const back = foldOf(1);
+        await press(tabs()[0]);
+
+        fixture.destroy();
+        back.at(0.5);
+        frame();
+
+        expect(page.y()).toBe(300);
+      });
+
+      it('follows the new motion alone when the step changes again while the page glides', async () => {
+        page.scroll(300);
+        foldOf(1);
+        await goTo(2);
+        frame();
+        // Going back halfway: the browser turns the fold round as a new, shorter transition.
+        const back = foldOf(1);
+        await press(tabs()[0]);
+        const scrolls = page.scrolls();
+
+        back.at(0.5);
+        frame();
+
+        expect(page.scrolls() - scrolls).toBe(1);
+        expect(page.y()).toBe(150);
+      });
+
+      it('stops gliding when the stack goes', async () => {
+        page.scroll(300);
+        const fold = foldOf(1);
+        await goTo(2);
+        fold.at(0.5);
+        frame();
+
+        fixture.destroy();
+        fold.at(0.75);
+        frame();
+
+        expect(page.y()).toBe(150);
+      });
     });
   });
 

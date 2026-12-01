@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
   Component,
+  DestroyRef,
   Directive,
   TemplateRef,
   afterRenderEffect,
@@ -15,6 +16,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { type Glide, glideToTop } from './page-glide';
 
 /**
  * The card of the current step, as a CSS selector: what a step holds finds the card it is in
@@ -100,7 +102,10 @@ function settled(stack: Stack, n: number, motion: Motion): Stack {
  * so the motion is CSS transitions between its places; a step leaves the screen, or a tab drops
  * its content, once its element has no animation left. Motion comes from the step tokens, which
  * reduced motion sets to zero, and then everything settles at once. When the step changes, the
- * focus moves to the new card, which its label names: the control that changed it is gone. A page
+ * page glides to its top with the cards, and the steps that go leave it only once it is there:
+ * a page shorter under its scroll would be put back by the browser at once, everything on it
+ * jumping. The focus moves to the new card, which its label names: the control that changed it
+ * is gone. A page
  * asks for the same (`focusCard`) after a change inside the card that takes away the control
  * pressed. What measures the page from inside the card asks how much higher the card will be once
  * the steps above it have folded (`rise`): the card comes in while the step before it still folds.
@@ -150,8 +155,26 @@ export class StepStack {
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly folded = viewChild.required<ElementRef<HTMLElement>>('folded');
+  /** The page's glide to its top while it runs. */
+  private glide: Glide | null = null;
 
   constructor() {
+    // Before the steps settle below: the steps that go wait for the glide that starts here.
+    let from: number | null = null;
+    afterRenderEffect(() => {
+      // Only a change of step moves the focus and the page, not a step leaving the screen.
+      const to = this.current();
+      const left = from;
+      from = to;
+      // The page opens on its first step: the focus and the page stay where the browser put them.
+      if (left === null) return;
+      untracked(() => {
+        this.focusCard();
+        // The step whose body folds or unfolds is what changes the page's height.
+        this.glideToTop(Math.min(left, to));
+      });
+    });
+
     // Each moving step settles once its element (and the body that folds) stops animating.
     afterRenderEffect(() => {
       const elements = this.elements();
@@ -161,18 +184,8 @@ export class StepStack {
       }
     });
 
-    let first = true;
-    afterRenderEffect(() => {
-      // Only a change of step moves the focus, not a step leaving the screen.
-      this.current();
-      // The page opens on its first step: the focus stays where the browser put it.
-      if (first) {
-        first = false;
-        return;
-      }
-      untracked(() => {
-        this.focusCard();
-      });
+    inject(DestroyRef).onDestroy(() => {
+      this.glide?.stop();
     });
   }
 
@@ -202,17 +215,45 @@ export class StepStack {
     return card.offsetTop - settledTop;
   }
 
+  /**
+   * The page glides along the fold of step `n`'s body, which the browser turns round, shorter,
+   * when the step changes again before it ends.
+   */
+  private glideToTop(n: number): void {
+    this.glide?.stop();
+    const body = this.elements()[n - 1]?.nativeElement.querySelector('.body');
+    const fold =
+      body && 'getAnimations' in body
+        ? body
+            .getAnimations()
+            .find(
+              (animation) =>
+                'transitionProperty' in animation &&
+                animation.transitionProperty === 'grid-template-rows',
+            )
+        : undefined;
+    const glide = glideToTop(fold);
+    this.glide = glide;
+    void glide?.done.then(() => {
+      if (this.glide === glide) this.glide = null;
+    });
+  }
+
   private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
     // A browser without the Web Animations API has nothing to wait for.
     const running = [element, element.querySelector('.body')].flatMap((moving) =>
       moving && 'getAnimations' in moving ? moving.getAnimations() : [],
     );
-    if (running.length === 0) {
+    const waits = [
+      ...running.map((animation) => animation.finished),
+      ...(this.glide ? [this.glide.done] : []),
+    ];
+    if (waits.length === 0) {
       this.stack.update((stack) => settled(stack, n, motion));
       return;
     }
     // A transition retargeted by a new change is cut short: look again, it may still be moving.
-    void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+    void Promise.allSettled(waits).then(() => {
       this.settleWhenStill(element, n, motion);
     });
   }
