@@ -62,11 +62,25 @@ describe('ShareLinks', () => {
   /** Presses Discord's icon, its own opening of Discord kept from leaving the test's page. */
   async function pressDiscord(fixture: ComponentFixture<ShareLinks>): Promise<HTMLAnchorElement> {
     const discord = link(fixture, DISCORD);
-    discord.addEventListener('click', (event) => event.preventDefault());
+    discord.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
     discord.click();
     await fixture.whenStable();
     return discord;
   }
+
+  it('draws its icons at full size unless told to draw them small', async () => {
+    const fixture = await render();
+    const row = element(fixture).querySelector('.row');
+
+    expect(row?.classList.contains('small')).toBe(false);
+
+    fixture.componentRef.setInput('small', true);
+    await fixture.whenStable();
+
+    expect(row?.classList.contains('small')).toBe(true);
+  });
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(shareStyles)).toEqual([]);
@@ -235,15 +249,15 @@ describe('ShareLinks', () => {
       expect(toast()).toBe('Mensaje copiado');
     });
 
-    it("opens the device's share sheet with the title and the text", async () => {
-      const share = vi.fn(() => Promise.resolve());
+    it("opens the device's share sheet with the title and the text, and no link", async () => {
+      const share = vi.fn<(data: ShareData) => Promise<void>>(() => Promise.resolve());
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
       const fixture = await render(null);
 
       button(fixture, 'Compartir').click();
       await fixture.whenStable();
 
-      expect(share).toHaveBeenCalledWith({ title: "L'Antic", text });
+      expect(share.mock.calls[0]?.[0]).toStrictEqual({ title: "L'Antic", text });
     });
   });
 });

@@ -160,7 +160,7 @@ A story is done when:
 - **Edit options only while voting is open and nobody has voted**, never on a confirmed event (a confirmation is final); a closed event with no votes is first reopened by extending the deadline. "Editar opciones" opens the wizard on the dates step with the current options; options already past when it opens (single dates before today, ranges that have already begun) are dropped, and a line names what was dropped. With times it saves on the times step's summary, otherwise on the dates step; the last step (the deadline) is not shown, and "Volver sin guardar" always leads back to the management page. A reload while editing starts again from the stored options (no draft, unlike creation). Saving replaces the whole list. The participation link does not change. Title and note are never editable. The summary email is not resent and nothing says so: its links still work and always lead to the current options.
 - **Deadline:** the same three selects as the creation wizard's last step (day · month · year), offering only the days from today to twelve months ahead. An earlier deadline than the current one is allowed (to hurry the group); extending it reopens a closed event and reschedules the "voting closed" email. A deadline after the first proposed date (also when extending, also past every option) shows the creation's warning, never a block. A confirmed event's deadline cannot change.
 - **"Cerrar votación"** sets the deadline to today and closes voting now, and the "voting closed" email is sent at once; the pages then show "Votación cerrada el {today}" (the original deadline is not kept). Pressed on an event already closed (by the deadline, an earlier close, another tab, a retry), it answers as the first time and changes nothing: the closing date stays the real one and no other email is sent. On a confirmed event it is refused and the page reloads with the confirmed date, where the button is gone.
-- **Cancel** at any time, after an explicit confirmation. The text to forward is `Se ha cancelado "{title}".` and nothing more (no link), with the share row of the "¡Hecho!" card (copy, WhatsApp, Telegram, email, the device's share).
+- **Cancel** at any time, after an explicit confirmation. The text to forward is `Se ha cancelado "{title}".` and nothing more (no link), with the share row of the "¡Hecho!" card (copy, WhatsApp, Discord, Telegram, email, the device's share).
 
 **What cancelling deletes and keeps**
 
@@ -200,7 +200,7 @@ Nothing else is kept; the title is already public through the participation link
 - Sharing shows a preview with the event title (`og:` tags served by the API).
 
 **Acceptance criteria**
-1. The wizard's "¡Hecho!" card and the management page show the participation link with share buttons (WhatsApp, Telegram, email, copy link, native share where available); the management page shares the results link the same way.
+1. The wizard's "¡Hecho!" card and the management page show the participation link with share buttons (WhatsApp, Discord, Telegram, email, copy link, native share where available; Discord has no address that opens it with a message written, so its button copies the message and opens Discord); the management page shares the results link the same way.
 2. Opening the link in a private window, without an account, shows the event's voting page.
 3. Pasting the link in a chat shows a preview with the title.
 
