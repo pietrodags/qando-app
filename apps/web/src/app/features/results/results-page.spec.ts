@@ -582,6 +582,19 @@ describe('ResultsPage', () => {
       expect(textsOf(fixture, '.counter')).toEqual(['4 Votantes', '4 Asisten', '0 No asisten']);
     });
 
+    it('keeps the results on screen, with no loading sign, while a read again is on its way', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      const request = httpTesting.expectOne('/api/results/Qw7p2');
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('app-loading-state')).toBeNull();
+      expect(textsOf(fixture, '.counter')).toEqual(['3 Votantes', '3 Asisten', '0 No asisten']);
+      request.flush(oneWinner);
+    });
+
     it('keeps an open attendee list open, with the new name in it', async () => {
       const fixture = await openedNow(oneWinner);
       element(fixture).querySelector<HTMLButtonElement>('.winner-names button')?.click();
