@@ -86,6 +86,7 @@ test('going back to step 1, the card grows back with what it holds at its own he
   expect(growing).toBeGreaterThan(0);
   expect(growing).toBeLessThan(whole);
   expect(holds).toBe(whole);
+  expect(await height(first.locator('.body'))).toBe(whole);
 });
 
 test('going back to step 1, the lists of hours keep their height while the times step leaves', async ({
