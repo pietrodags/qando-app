@@ -1,14 +1,16 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Toaster } from './toast';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LinkCopier } from './link-copier';
 
 /**
- * Shares a link from a row of round icons on one line: WhatsApp and Telegram in a new tab, the
- * device's share sheet in the middle (only on a device that has one), an email, and a copy of the
- * link (the toast confirms). Every channel carries the same title, text and link, as given. Given
- * no link, it shares the text alone, a message with nothing to open, and its copy button copies
- * the message. `small` draws it smaller, for a block under a list's item; a row with no room for
- * its icons shrinks as a whole instead of wrapping.
+ * Shares a link from a row of round icons on one line: WhatsApp, Discord and Telegram in a new tab,
+ * the device's share sheet in the middle (only on a device that has one), an email, and a copy of
+ * the link (the toast confirms). Discord has no address that opens it with a message written, so
+ * its icon copies the message, for the person to paste, as it opens Discord (the toast says so).
+ * Every channel carries the same title, text and link, as given. Given no link, it shares the
+ * text alone, a message with nothing to open, and its copy button copies the message. `small`
+ * draws it smaller, for a block under a list's item; a row with no room for its icons shrinks as
+ * a whole instead of wrapping.
  */
 @Component({
   selector: 'app-share-links',
@@ -26,8 +28,7 @@ export class ShareLinks {
   /** Smaller icons, for a block under each item of a list. */
   readonly small = input<boolean>(false);
 
-  private readonly transloco = inject(TranslocoService);
-  private readonly toaster = inject(Toaster);
+  private readonly copier = inject(LinkCopier);
   /** Whether the device has a share sheet: a browser without one (Firefox on a computer) has none to offer. */
   protected readonly sheet = 'share' in navigator;
 
@@ -67,15 +68,21 @@ export class ShareLinks {
     }
   }
 
-  protected async copy(): Promise<void> {
+  /**
+   * Copies the message and opens Discord in a new tab, from the same press: the person pastes it
+   * there. A button and not a link, so that no way of opening it (a middle click, "open in a new
+   * tab") opens Discord without the copy. The copy starts first, while the page has the focus.
+   */
+  protected copyForDiscord(): Promise<void> {
+    const copied = this.copier.copy(this.message(), 'common.toast.discordCopied');
+    window.open('https://discord.com/app', '_blank', 'noopener');
+    return copied;
+  }
+
+  protected copy(): Promise<void> {
     const url = this.url();
-    try {
-      await navigator.clipboard.writeText(url ?? this.text());
-    } catch {
-      // The browser refused (no permission, not a secure page): nothing was copied.
-      return;
-    }
-    const told = url === undefined ? 'common.toast.textCopied' : 'common.toast.linkCopied';
-    this.toaster.show(this.transloco.translate(told));
+    return url === undefined
+      ? this.copier.copy(this.text(), 'common.toast.textCopied')
+      : this.copier.copy(url);
   }
 }

@@ -252,6 +252,7 @@ test('every section is closed as the page opens, and opens and closes with the k
   // results' bar chart.
   for (const [role, name] of [
     ['link', 'WhatsApp'],
+    ['button', 'Copiar mensaje y abrir Discord'],
     ['link', 'Telegram'],
     ['button', 'Compartir'],
     ['link', 'Email'],

@@ -81,6 +81,34 @@ Then(
   },
 );
 
+When('I press "Copiar mensaje y abrir Discord"', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Discord itself is never reached: its tab gets an empty page.
+  await page.context().route('https://discord.com/**', (route) => route.fulfill({ body: '' }));
+  await page.getByRole('button', { name: 'Copiar mensaje y abrir Discord', exact: true }).click();
+});
+
+Then('Discord opens in a new tab and I see {string}', async ({ page }, toast: string) => {
+  // The toast comes at once and stays while Discord's tab is in front: it is checked first.
+  await expect(page.getByText(toast, { exact: true })).toBeVisible();
+  const discord = () =>
+    page
+      .context()
+      .pages()
+      .find((tab) => tab.url() === 'https://discord.com/app');
+  await expect.poll(() => discord() !== undefined).toBe(true);
+  await discord()?.close();
+  await page.bringToFront();
+});
+
+Then(
+  'the clipboard holds {string} and the participation link',
+  async ({ page, baseURL }, text: string) => {
+    const link = await participationLink(page, baseURL);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${text}\n\n${link}`);
+  },
+);
+
 When('I press "Copiar enlace"', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Copiar enlace', exact: true }).click();

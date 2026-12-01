@@ -12,6 +12,9 @@ Feature: Share the participation link
     When I create the event "Excursión al lago" with the dates "2026-07-06" and "2026-07-10"
     Then I see the "¡Hecho!" step with the participation link
     And WhatsApp, Telegram and email share the participation link with '¡Vota tus preferencias para "Excursión al lago"!'
+    When I press "Copiar mensaje y abrir Discord"
+    Then Discord opens in a new tab and I see "Mensaje copiado: pégalo en Discord"
+    And the clipboard holds '¡Vota tus preferencias para "Excursión al lago"!' and the participation link
     When I press "Copiar enlace"
     Then the participation link is in the clipboard and I see "Enlace copiado"
 

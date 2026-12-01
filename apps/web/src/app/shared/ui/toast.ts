@@ -1,4 +1,4 @@
-import { Component, Service, computed, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, Service, computed, inject, signal } from '@angular/core';
 
 /** How long a message stays on screen. */
 const SHOWN_MS = 2000;
@@ -24,7 +24,9 @@ interface Shown {
  * seconds; one with something to do about it ("Hemos sustituido… Deshacer") stays eight, has a
  * button that does it once and takes the message away, and can be taken away early by who offered
  * it. While the mouse is over a message or the focus in it, it stays, and its whole time again
- * after; so does the message that takes its place meanwhile.
+ * after; so does the message that takes its place meanwhile. While the page is out of sight (a
+ * press opened another tab in front, as Discord's icon does), a message stays too, said before or
+ * meanwhile, and its whole time again once the page is back: nobody has seen it yet.
  */
 @Service()
 export class Toaster {
@@ -36,6 +38,17 @@ export class Toaster {
   /** What rests on the message on screen and keeps it there. */
   readonly #resting = new Set<'pointer' | 'focus'>();
   #timer: ReturnType<typeof setTimeout> | undefined;
+  readonly #document = inject(DOCUMENT);
+
+  constructor() {
+    const sight = (): void => {
+      this.#time();
+    };
+    this.#document.addEventListener('visibilitychange', sight);
+    inject(DestroyRef).onDestroy(() => {
+      this.#document.removeEventListener('visibilitychange', sight);
+    });
+  }
 
   /** Shows the message, already translated, for two seconds; it replaces one still shown. */
   show(message: string): void {
@@ -84,11 +97,13 @@ export class Toaster {
     this.#time();
   }
 
-  /** The time of the message on screen starts again, unless something rests on it. */
+  /** The time of the message on screen starts again, unless something rests on it or the page is out of sight. */
   #time(): void {
     clearTimeout(this.#timer);
     const shown = this.#shown();
-    if (shown === null || this.#resting.size > 0) return;
+    if (shown === null || this.#resting.size > 0 || this.#document.visibilityState === 'hidden') {
+      return;
+    }
     this.#timer = setTimeout(() => {
       this.#shown.set(null);
     }, shown.ms);

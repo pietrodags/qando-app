@@ -27,6 +27,15 @@ describe('LinkCopier', () => {
     expect(TestBed.inject(Toaster).message()).toBe('Enlace copiado');
   });
 
+  it('says what it is told once copied', async () => {
+    const writeText = copying(Promise.resolve());
+
+    await TestBed.inject(LinkCopier).copy('Se ha cancelado "Cena".', 'common.toast.textCopied');
+
+    expect(writeText).toHaveBeenCalledWith('Se ha cancelado "Cena".');
+    expect(TestBed.inject(Toaster).message()).toBe('Mensaje copiado');
+  });
+
   it('says nothing when the browser refuses to copy', async () => {
     copying(Promise.reject(new Error('denied')));
 
