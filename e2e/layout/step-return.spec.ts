@@ -7,6 +7,13 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import { openDates, openTimes } from './times-step.js';
 
+declare global {
+  interface Window {
+    /** Holds the steps' motion still as soon as it starts (`holdTheMotion`), until `letGo`. */
+    holdTheReturn?: () => void;
+  }
+}
+
 test.use({
   viewport: { width: 375, height: 600 },
   contextOptions: { reducedMotion: 'no-preference' },
@@ -19,13 +26,10 @@ function stack(page: Page): Locator {
 /** From now on, holds the steps' motion still as soon as it starts. */
 async function holdTheMotion(page: Page): Promise<void> {
   await stack(page).evaluate((stack) => {
-    stack.addEventListener(
-      'transitionrun',
-      () => {
-        for (const motion of stack.getAnimations({ subtree: true })) motion.playbackRate = 0;
-      },
-      true,
-    );
+    window.holdTheReturn = () => {
+      for (const motion of stack.getAnimations({ subtree: true })) motion.playbackRate = 0;
+    };
+    stack.addEventListener('transitionrun', window.holdTheReturn, true);
   });
 }
 
@@ -42,7 +46,12 @@ async function heldAt(page: Page, fraction: number): Promise<void> {
 }
 
 async function letGo(page: Page): Promise<void> {
+  // The hold goes first: a motion that starts while the steps settle would hold them all again.
   await stack(page).evaluate((stack) => {
+    if (window.holdTheReturn) {
+      stack.removeEventListener('transitionrun', window.holdTheReturn, true);
+      delete window.holdTheReturn;
+    }
     for (const motion of stack.getAnimations({ subtree: true })) motion.playbackRate = 1;
   });
   await stepsSettled(page);

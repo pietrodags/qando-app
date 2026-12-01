@@ -1,4 +1,11 @@
-import { Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  ErrorHandler,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { installTestScreen } from '../../../test/media-queries';
@@ -345,6 +352,27 @@ describe('screenRoom', () => {
     observer.resized();
     await fixture.whenStable();
     expect(room(fixture)).toBe(190);
+  });
+
+  it('reports no error while the boxes or what ends the step are off the page', async () => {
+    const handleError = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ErrorHandler, useValue: { handleError } }],
+    });
+    const observer = installResizeObserver();
+    const fixture = await render();
+
+    fixture.componentInstance.boxes.set(false);
+    await fixture.whenStable();
+    observer.resized();
+    await fixture.whenStable();
+    fixture.componentInstance.boxes.set(true);
+    fixture.componentInstance.end.set(false);
+    await fixture.whenStable();
+    observer.resized();
+    await fixture.whenStable();
+
+    expect(handleError).not.toHaveBeenCalled();
   });
 
   it('measures down to what the step is in, when that is what ends it', async () => {
