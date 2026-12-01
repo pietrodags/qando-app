@@ -1,5 +1,4 @@
-import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, Service, computed, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, Service, computed, inject, signal } from '@angular/core';
 
 /** How long a message stays on screen. */
 const SHOWN_MS = 2000;

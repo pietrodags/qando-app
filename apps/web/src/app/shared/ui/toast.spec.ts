@@ -11,6 +11,7 @@ describe('Toast', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   function render(): HTMLElement {
@@ -33,6 +34,20 @@ describe('Toast', () => {
 
     expect(shown(element)).toBeUndefined();
     expect(element.querySelector('[role="status"]')).not.toBeNull();
+    expect(TestBed.inject(Toaster).message()).toBeNull();
+    expect(TestBed.inject(Toaster).action()).toBeNull();
+  });
+
+  it('stops watching whether the page is in sight once the app is gone', () => {
+    const watch = vi.spyOn(document, 'addEventListener');
+    const unwatch = vi.spyOn(document, 'removeEventListener');
+    TestBed.inject(Toaster);
+    const sight = watch.mock.calls.find(([type]) => type === 'visibilitychange')?.[1];
+
+    TestBed.resetTestingModule();
+
+    expect(sight).toBeDefined();
+    expect(unwatch).toHaveBeenCalledWith('visibilitychange', sight);
   });
 
   it('announces the message for two seconds', () => {
