@@ -75,9 +75,9 @@
   line-height: var(--q-results-bar-height);
 }
 
-// Once the chart is drawn, an answer given for the first time grows in from nothing (its count's
-// width, at least), not at once; nothing grows as the page opens.
-:host(.drawn) .segment {
+// An answer a bar shows for the first time, as the results change on screen, grows in from
+// nothing (its count's width, at least), not at once.
+.segment.entering {
   @starting-style {
     flex-basis: 0;
   }

@@ -379,6 +379,26 @@ describe('liveApiResource', () => {
     expect(live.error()).toMatchObject({ status: 503 });
   });
 
+  it("leaves a link's wait behind when another link is opened", async () => {
+    const resultsId = signal('Qw7p2');
+    const live = readResults(resultsId);
+    read().flush(results(1));
+    await settle();
+    await wait(EVERY);
+    failWith(read(), 503, { 'Retry-After': '60' });
+    await settle();
+
+    resultsId.set('Zx9k4');
+    TestBed.tick();
+    read('Zx9k4').flush(results(2));
+    await settle();
+    await wait(EVERY);
+
+    read('Zx9k4').flush(results(3));
+    await settle();
+    expect(live.value()).toEqual(results(3));
+  });
+
   describe('paused', () => {
     it('as a refusal is on its way, keeps the results on screen until it goes on', async () => {
       const paused = signal(false);

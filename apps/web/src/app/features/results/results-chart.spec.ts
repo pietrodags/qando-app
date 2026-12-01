@@ -60,23 +60,11 @@ describe('ResultsChart', () => {
     expect(literalValues(chartStyles)).toEqual([]);
   });
 
-  it('grows an answer given for the first time from nothing, once the chart is drawn', async () => {
-    const fixture = await render([july10]);
-
+  it('grows in an answer a bar shows for the first time, from nothing', () => {
     // Browsers start the segment at no width; jsdom has no @starting-style.
     expect(chartStyles).toMatch(
-      /:host\(\.drawn\) \.segment \{\s*@starting-style \{\s*flex-basis: 0;\s*\}\s*\}/,
+      /\.segment\.entering \{\s*@starting-style \{\s*flex-basis: 0;\s*\}\s*\}/,
     );
-    expect(element(fixture).classList).toContain('drawn');
-  });
-
-  it('is not drawn before its first render, so nothing grows as the page opens', () => {
-    const fixture = TestBed.createComponent(ResultsChart);
-    fixture.componentRef.setInput('winners', [july10]);
-    fixture.componentRef.setInput('alternatives', []);
-    fixture.componentRef.setInput('voters', 4);
-
-    expect(element(fixture).classList).not.toContain('drawn');
   });
 
   it('moves each answer to its new share of the bar smoothly as the results change', () => {
@@ -184,6 +172,43 @@ describe('ResultsChart', () => {
       fixture.componentRef.setInput('alternatives', alternatives);
       await fixture.whenStable();
     }
+
+    /** The segments marked new, which grow in: their texts. */
+    function entering(fixture: ComponentFixture<ResultsChart>): string[] {
+      return textsOf(fixture, '.segment.entering');
+    }
+
+    it('marks no answer new as the chart is first drawn', async () => {
+      const fixture = await render([winner], [first, second]);
+
+      expect(entering(fixture)).toEqual([]);
+    });
+
+    it('marks new an answer a bar shows for the first time, at that change only', async () => {
+      const fixture = await render([july6]);
+
+      await change(fixture, [{ ...july6, preferred: 1 }], []);
+      expect(entering(fixture)).toEqual(['1 Preferida']);
+
+      await change(fixture, [{ ...july6, preferred: 2 }], []);
+      expect(entering(fixture)).toEqual([]);
+    });
+
+    it('marks every answer of a date new as its bar comes in', async () => {
+      const fixture = await render([winner], [first]);
+
+      await change(fixture, [winner], [first, second]);
+
+      expect(entering(fixture)).toEqual(['1 Preferida', '1 Disponible']);
+    });
+
+    it('marks nothing new in bars that only change places', async () => {
+      const fixture = await render([winner], [first, second]);
+
+      await change(fixture, [first], [winner, second]);
+
+      expect(entering(fixture)).toEqual([]);
+    });
 
     it('keeps an open list under its date when two alternatives swap places', async () => {
       const fixture = await render([winner], [first, second]);

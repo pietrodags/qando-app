@@ -56,8 +56,12 @@ export function liveApiResource<E extends GetEndpoint>(
   const live = rxResource({
     params: () => urlOf(endpoint, params()),
     stream: ({ params: url }) => {
-      // Another link's value, or one shown before another link was opened, is never kept.
-      if (shown?.url !== url) shown = undefined;
+      // Another link's value, or one shown before another link was opened, is never kept, nor
+      // the wait another link's answer asked.
+      if (shown?.url !== url) {
+        shown = undefined;
+        restUntil = 0;
+      }
       const reading = http.get(url);
       return (shown === undefined ? reading : reading.pipe(timeout(GIVE_UP_AFTER_MS))).pipe(
         map((body) => successBodyOf(endpoint, body)),
