@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
 import { apiError } from '../../core/api/api-resource';
@@ -28,6 +28,12 @@ const SENTENCES: Record<Results['outcome'], string> = {
 
 /** How often the page reads the results again while it is in sight, so a new vote shows. */
 const READ_AGAIN_EVERY_MS = 5_000;
+
+/** The winner's attendee list, with the ID of its date. */
+interface WinnerList {
+  readonly id: string;
+  readonly names: NonNullable<ResultsOption['names']>;
+}
 
 /** One counter under the tally: its catalogue key and its count. */
 interface Counter {
@@ -71,19 +77,26 @@ export class ResultsPage {
   private readonly transloco = inject(TranslocoService);
   protected readonly labels = inject(OptionLabels);
 
+  /** Whether the person paused the updates: nothing is read again until they go on. */
+  protected readonly paused = signal(false);
   protected readonly results = liveApiResource(
     resultsEndpoint,
     () => ({ resultsId: this.resultsId() }),
-    READ_AGAIN_EVERY_MS,
+    { everyMs: READ_AGAIN_EVERY_MS, paused: this.paused },
   );
   /**
-   * How many times the results on screen changed since they arrived, each change said once to
-   * screen readers; back to none while the page shows no results (loading, another link).
+   * How many times the results on screen changed since they arrived; back to none while the page
+   * shows no results (loading, another link).
    */
-  protected readonly updates = linkedSignal<Results | undefined, number>({
+  private readonly updates = linkedSignal<Results | undefined, number>({
     source: () => (this.results.hasValue() ? this.results.value() : undefined),
     computation: (shown, previous) =>
       shown !== undefined && previous?.source !== undefined ? previous.value + 1 : 0,
+  });
+  /** The last change, said to screen readers: a new line each time, none before the first. */
+  protected readonly said = computed<readonly number[]>(() => {
+    const count = this.updates();
+    return count > 0 ? [count] : [];
   });
 
   protected readonly notFound = computed<boolean>(() => {
@@ -105,11 +118,17 @@ export class ResultsPage {
     const voted = confirmedOption === null ? '' : 'MostVoted';
     return `results.sentence.one${plural}${voted}`;
   });
-  /** The winner's attendee list: one winner, on a named event. */
-  protected readonly winnerNames = computed<NonNullable<ResultsOption['names']> | null>(() => {
-    if (!this.results.hasValue()) return null;
+  /**
+   * The winner's attendee list: one winner, on a named event. Its date's own, so an open list
+   * closes when another date wins.
+   */
+  protected readonly winnerList = computed<readonly WinnerList[]>(() => {
+    if (!this.results.hasValue()) return [];
     const { winnersListed, winners } = this.results.value();
-    return winnersListed && winners.length === 1 ? (winners[0]?.names ?? null) : null;
+    const [winner] = winners;
+    return winnersListed && winners.length === 1 && winner?.names !== undefined
+      ? [{ id: winner.option.id, names: winner.names }]
+      : [];
   });
   /** Several winners listed on a named event: their lists are in the chart. */
   protected readonly tieHint = computed<boolean>(() => {

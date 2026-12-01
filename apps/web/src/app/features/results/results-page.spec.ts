@@ -605,6 +605,60 @@ describe('ResultsPage', () => {
       expect(textOf(fixture, '.winner-names')).toContain('Teresa');
     });
 
+    /** The button of the line under the counters, that pauses the updates or goes on. */
+    function liveButton(fixture: ComponentFixture<ResultsPage>): HTMLButtonElement | null {
+      return element(fixture).querySelector<HTMLButtonElement>('.counters + .live button');
+    }
+
+    it('says under the counters that it updates on its own, with a button to pause it', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      expect(textOf(fixture, '.counters + .live')).toBe('Se actualiza sola · Pausar');
+      expect(liveButton(fixture)?.getAttribute('aria-label')).toBe('Pausar la actualización');
+    });
+
+    it('paused, reads nothing more and says so; going on, reads at once', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      liveButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(textOf(fixture, '.live')).toBe('Actualización en pausa · Reanudar');
+      expect(liveButton(fixture)?.getAttribute('aria-label')).toBe('Reanudar la actualización');
+      await vi.advanceTimersByTimeAsync(20_000);
+      TestBed.tick();
+      httpTesting.expectNone('/api/results/Qw7p2');
+
+      liveButton(fixture)?.click();
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush({ ...oneWinner, voters: 4, attending: 4 });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(textOf(fixture, '.live')).toBe('Se actualiza sola · Pausar');
+      expect(textsOf(fixture, '.counter')[0]).toBe('4 Votantes');
+    });
+
+    it("closes the winner's open attendee list when another date wins", async () => {
+      const fixture = await openedNow(oneWinner);
+      element(fixture).querySelector<HTMLButtonElement>('.winner-names button')?.click();
+      fixture.detectChanges();
+
+      await readAgain(fixture, {
+        ...oneWinner,
+        winners: [
+          counted(july11, [1, 2, 0], {
+            preferred: ['Luis'],
+            available: ['Álvaro', 'Marta'],
+            unavailable: [],
+          }),
+        ],
+      });
+
+      const toggle = element(fixture).querySelector('.winner-names button');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('says nothing to screen readers as the results arrive, nor when they did not change', async () => {
       const fixture = await openedNow(oneWinner);
 

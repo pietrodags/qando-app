@@ -55,9 +55,12 @@ describe('liveApiResource', () => {
     vi.useRealTimers();
   });
 
-  function readResults(resultsId = signal('Qw7p2')) {
+  function readResults(resultsId = signal('Qw7p2'), paused = signal(false)) {
     const live = runInInjectionContext(page, () =>
-      liveApiResource(resultsEndpoint, () => ({ resultsId: resultsId() }), EVERY),
+      liveApiResource(resultsEndpoint, () => ({ resultsId: resultsId() }), {
+        everyMs: EVERY,
+        paused,
+      }),
     );
     TestBed.tick();
     return live;
@@ -88,8 +91,8 @@ describe('liveApiResource', () => {
   }
 
   /** Opens the results, shown with one voter. */
-  async function shown() {
-    const live = readResults();
+  async function shown(paused = signal(false)) {
+    const live = readResults(signal('Qw7p2'), paused);
     read().flush(results(1));
     await settle();
     return live;
@@ -149,6 +152,20 @@ describe('liveApiResource', () => {
     read().flush(results(2));
   });
 
+  it('coming back into sight before its turn, reads at once and the next turn is 5 seconds after', async () => {
+    await shown();
+
+    await wait(2_000);
+    sight('visible');
+    read().flush(results(1));
+    await settle();
+
+    await wait(EVERY - 1);
+    httpTesting.expectNone('/api/results/Qw7p2');
+    await wait(1);
+    read().flush(results(1));
+  });
+
   it('does not send a second read while one is still unanswered', async () => {
     await shown();
 
@@ -164,14 +181,31 @@ describe('liveApiResource', () => {
     read().flush(results(2));
   });
 
+  /** Answers `request` with an error of `status`, with the headers given. */
+  function failWith(request: TestRequest, status: number, headers = {}): void {
+    request.flush(null, { status, statusText: 'Error', headers: new HttpHeaders(headers) });
+  }
+
   describe('a read again that fails on the way keeps the results shown, and the next turn tries again', () => {
     const failures: [string, (request: TestRequest) => void][] = [
-      ['no answer', (request) => request.error(new ProgressEvent('error'))],
       [
-        'a server error',
-        (request) => request.flush(null, { status: 503, statusText: 'Service Unavailable' }),
+        'no answer',
+        (request) => {
+          request.error(new ProgressEvent('error'));
+        },
       ],
-      ['an answer outside the contract', (request) => request.flush({ voters: 'many' })],
+      ...[408, 500, 503].map((status): [string, (request: TestRequest) => void] => [
+        `an answer ${String(status)}`,
+        (request) => {
+          failWith(request, status);
+        },
+      ]),
+      [
+        'an answer outside the contract',
+        (request) => {
+          request.flush({ voters: 'many' });
+        },
+      ],
     ];
 
     it.each(failures)('%s', async (_, fail) => {
@@ -192,52 +226,52 @@ describe('liveApiResource', () => {
     });
   });
 
-  it('after too many requests, keeps the results and waits the seconds the API asked', async () => {
-    const live = await shown();
+  it.each([400, 404, 410])(
+    'shows a refusal of the request (%i) as on arrival, and reads nothing more',
+    async (status) => {
+      const live = await shown();
+
+      await wait(EVERY);
+      failWith(read(), status);
+      await settle();
+
+      expect(live.hasValue()).toBe(false);
+      expect(live.error()).toMatchObject({ status });
+
+      await wait(4 * EVERY);
+      httpTesting.expectNone('/api/results/Qw7p2');
+    },
+  );
+
+  it.each([429, 503])(
+    'after an answer %i that asks to wait, keeps the results and waits the seconds asked',
+    async (status) => {
+      const live = await shown();
+
+      await wait(EVERY);
+      failWith(read(), status, { 'Retry-After': '30' });
+      await settle();
+      expect(live.value()).toEqual(results(1));
+
+      sight('visible');
+      await wait(30_000 - 1);
+      httpTesting.expectNone('/api/results/Qw7p2');
+      await wait(1);
+      read().flush(results(2));
+      await settle();
+      expect(live.value()).toEqual(results(2));
+    },
+  );
+
+  it('reads again at the next turn when the time to wait cannot be read', async () => {
+    await shown();
 
     await wait(EVERY);
-    read().flush(
-      { error: { code: 'RATE_LIMITED', message: 'Too many requests', details: [] } },
-      {
-        status: 429,
-        statusText: 'Too Many Requests',
-        headers: new HttpHeaders({ 'Retry-After': '30' }),
-      },
-    );
+    failWith(read(), 429, { 'Retry-After': 'soon' });
     await settle();
-    expect(live.value()).toEqual(results(1));
 
-    sight('visible');
-    await wait(30_000 - 1);
-    httpTesting.expectNone('/api/results/Qw7p2');
-    await wait(1);
+    await wait(EVERY);
     read().flush(results(2));
-    await settle();
-    expect(live.value()).toEqual(results(2));
-  });
-
-  it('shows a refusal of the link as on arrival, and reads nothing more', async () => {
-    const live = await shown();
-
-    await wait(EVERY);
-    read().flush(
-      {
-        error: {
-          code: 'EVENT_CANCELLED',
-          message: 'The event was cancelled',
-          details: [],
-          title: 'Cena de verano',
-        },
-      },
-      { status: 410, statusText: 'Gone' },
-    );
-    await settle();
-
-    expect(live.hasValue()).toBe(false);
-    expect(live.error()).toMatchObject({ status: 410 });
-
-    await wait(4 * EVERY);
-    httpTesting.expectNone('/api/results/Qw7p2');
   });
 
   it('reads nothing again while its first read failed, until the page retries', async () => {
@@ -271,14 +305,60 @@ describe('liveApiResource', () => {
     expect(live.error()).toMatchObject({ status: 503 });
   });
 
-  it('stops reading once its page is gone', async () => {
+  it('back on the first link before the second answered, a failed read of it is an error', async () => {
+    const resultsId = signal('Qw7p2');
+    const live = readResults(resultsId);
+    read().flush(results(1));
+    await settle();
+
+    resultsId.set('Zx9k4');
+    TestBed.tick();
+    resultsId.set('Qw7p2');
+    TestBed.tick();
+    httpTesting.expectOne('/api/results/Zx9k4');
+    failWith(read(), 503);
+    await settle();
+
+    expect(live.hasValue()).toBe(false);
+    expect(live.error()).toMatchObject({ status: 503 });
+  });
+
+  describe('paused', () => {
+    it('reads nothing, even coming back into sight, and reads at once when it goes on', async () => {
+      const paused = signal(false);
+      const live = await shown(paused);
+
+      paused.set(true);
+      TestBed.tick();
+      await wait(4 * EVERY);
+      sight('visible');
+      httpTesting.expectNone('/api/results/Qw7p2');
+
+      paused.set(false);
+      TestBed.tick();
+      read().flush(results(2));
+      await settle();
+      expect(live.value()).toEqual(results(2));
+
+      await wait(EVERY);
+      read().flush(results(2));
+    });
+  });
+
+  it('stops reading once its page is gone, leaving no timer nor listener', async () => {
+    const watch = vi.spyOn(document, 'addEventListener');
+    const unwatch = vi.spyOn(document, 'removeEventListener');
     await shown();
+    const listener = watch.mock.calls.find(([type]) => type === 'visibilitychange')?.[1];
 
     page.destroy();
     pageGone = true;
+
+    expect(listener).toBeDefined();
+    expect(unwatch).toHaveBeenCalledWith('visibilitychange', listener);
+    expect(vi.getTimerCount()).toBe(0);
     await wait(4 * EVERY);
     sight('visible');
-
     httpTesting.expectNone('/api/results/Qw7p2');
   });
 });

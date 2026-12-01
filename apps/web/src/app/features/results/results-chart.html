@@ -6,19 +6,13 @@
   }
 </ul>
 
-@for (result of winners(); track $index) {
-  <ng-container *ngTemplateOutlet="bar; context: { $implicit: result }" />
-}
-@if (alternatives().length > 0) {
-  <p class="alternatives-title">
-    {{ 'results.alternatives' | transloco: { count: alternatives().length } }}
-  </p>
-  @for (result of alternatives(); track $index) {
-    <ng-container *ngTemplateOutlet="bar; context: { $implicit: result }" />
+@for (bar of bars(); track bar.result.option.id) {
+  @let result = bar.result;
+  @if (bar.firstAlternative) {
+    <p class="alternatives-title">
+      {{ 'results.alternatives' | transloco: { count: alternatives().length } }}
+    </p>
   }
-}
-
-<ng-template #bar let-result>
   <section class="option">
     <h3 class="option-title">{{ labels.short(result.option) }}</h3>
     <div class="bar">
@@ -35,4 +29,4 @@
       <app-name-list [names]="names" />
     }
   </section>
-</ng-template>
+}

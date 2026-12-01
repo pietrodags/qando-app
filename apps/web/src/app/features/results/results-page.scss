@@ -1,5 +1,6 @@
 @use 'arrival';
 @use 'breakpoints' as bp;
+@use 'controls';
 @use 'corner-label';
 @use 'room-for-back' as back;
 
@@ -139,7 +140,7 @@
   display: flex;
   justify-content: center;
   gap: var(--q-space-7);
-  margin: 0 0 var(--q-space-8);
+  margin: 0 0 var(--q-space-4);
   padding: var(--q-space-5) var(--q-space-5) var(--q-space-7);
 
   @include bp.from-tablet {
@@ -172,4 +173,17 @@
 
 .share {
   margin-top: var(--q-space-11);
+}
+
+// Under the counters: the page updates on its own, and the button that pauses it.
+.live {
+  margin: 0 0 var(--q-space-8);
+  color: var(--q-text-subtle);
+  font-size: var(--q-fs-sm);
+  text-align: center;
+
+  .link {
+    @include controls.link-button;
+    color: inherit;
+  }
 }

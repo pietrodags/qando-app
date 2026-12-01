@@ -55,7 +55,18 @@ Feature: Compare the options
   Scenario: The results update on their own while the page stays open
     Given "Luis" has voted
     And I open the results link
+    And the results count 1 voter
     When "Marta" votes while the results page stays open
+    Then the results count 2 voters within a few seconds, without reloading the page
+
+  Scenario: The updates can be paused
+    Given "Luis" has voted
+    And I open the results link
+    And the results count 1 voter
+    When I pause the updates
+    And "Marta" votes while the results page stays open
+    Then the results still count 1 voter after a few seconds
+    When I let the updates go on
     Then the results count 2 voters within a few seconds, without reloading the page
 
   Scenario: Anonymous events show no names
