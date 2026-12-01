@@ -30,8 +30,10 @@ const NOISE_PX = 0.01;
  * to end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`,
  * the steps above it folded into their tabs, and every box gliding in what ends the step still
  * (`Motion`): a card that comes in while the step before it still folds, or while the box it is in
- * glides from the part that was there, gets at once the room it keeps. `null` while `active()` is false or the parts are not on
- * the page. `parts` are CSS selectors: the boxes, inside `host`, which start at the same height,
+ * glides from the part that was there, gets at once the room it keeps. `null` while `active()` is
+ * false or until the parts are first on the page; then kept while they are off it, as for a step
+ * moving out of its stack's card, which is what ends it, so that what it holds keeps its shape as
+ * it goes. `parts` are CSS selectors: the boxes, inside `host`, which start at the same height,
  * and what ends the step below them, inside `host` or around it (the card the step is in); and,
  * if given, `aside`: boxes under the boxes whose height is left out of what goes below them, the
  * tallest one's, as if they were not there, for the page to show them only where the room has
@@ -79,7 +81,12 @@ export function screenRoom(
     read: () => {
       layoutChanges();
       const screen = screenHeight();
-      room.set(active() ? roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0) : null);
+      if (!active()) {
+        room.set(null);
+        return;
+      }
+      const measured = roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0);
+      if (measured !== null) room.set(measured);
     },
   });
   return room.asReadonly();

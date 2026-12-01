@@ -1,4 +1,11 @@
-import { Component, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  ErrorHandler,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { installTestScreen } from '../../../test/media-queries';
@@ -318,7 +325,9 @@ describe('screenRoom', () => {
     expect(room(fixture)).toBeNull();
   });
 
-  it('gives no room once the boxes or what ends the step have left the page', async () => {
+  // As in a stack, where what ends the step is the card: a step on its way out of the card is no
+  // longer in it, and what it holds keeps its shape while it goes.
+  it('keeps the room it measured while the boxes or what ends the step are off the page, and measures again once they are back', async () => {
     const observer = installResizeObserver();
     const fixture = await render();
     expect(room(fixture)).toBe(90);
@@ -328,19 +337,42 @@ describe('screenRoom', () => {
     await fixture.whenStable();
     observer.resized();
     await fixture.whenStable();
-    expect(room(fixture)).toBeNull();
+    expect(room(fixture)).toBe(90);
 
+    boxesDown = 300;
     fixture.componentInstance.boxes.set(true);
     await fixture.whenStable();
     observer.resized();
     await fixture.whenStable();
-    expect(room(fixture)).toBe(90);
+    // 600 − 10 − 300 − 100.
+    expect(room(fixture)).toBe(190);
 
     fixture.componentInstance.end.set(false);
     await fixture.whenStable();
     observer.resized();
     await fixture.whenStable();
-    expect(room(fixture)).toBeNull();
+    expect(room(fixture)).toBe(190);
+  });
+
+  it('reports no error while the boxes or what ends the step are off the page', async () => {
+    const handleError = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: ErrorHandler, useValue: { handleError } }],
+    });
+    const observer = installResizeObserver();
+    const fixture = await render();
+
+    fixture.componentInstance.boxes.set(false);
+    await fixture.whenStable();
+    observer.resized();
+    await fixture.whenStable();
+    fixture.componentInstance.boxes.set(true);
+    fixture.componentInstance.end.set(false);
+    await fixture.whenStable();
+    observer.resized();
+    await fixture.whenStable();
+
+    expect(handleError).not.toHaveBeenCalled();
   });
 
   it('measures down to what the step is in, when that is what ends it', async () => {
