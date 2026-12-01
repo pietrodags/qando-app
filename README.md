@@ -84,4 +84,4 @@ Integration tests need `TEST_DATABASE_URL`, a PostgreSQL 18 server where they ma
 
 ## Copyright
 
-Copyright © 2026 Pietro D'Agostino. All rights reserved. The source is public for reference only: no licence is granted to use, copy, modify or distribute it.
+Copyright © 2026 Pietro D'Agostino. All rights reserved. The source is public for reference only: no licence is granted to use, copy, modify or distribute it ([`LICENSE`](LICENSE)).
