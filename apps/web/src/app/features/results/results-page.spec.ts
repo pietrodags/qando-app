@@ -538,4 +538,97 @@ describe('ResultsPage', () => {
       expect(page.querySelector('.heading > h1.title')?.textContent.trim()).toBe('Cena de verano');
     });
   });
+
+  describe('while it stays open', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Lets 5 seconds go by, and answers the read again they bring with `results`. */
+    async function readAgain(
+      fixture: ComponentFixture<ResultsPage>,
+      results: Results,
+    ): Promise<void> {
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(results);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    }
+
+    /** What the page says to screen readers as its results change. */
+    function said(fixture: ComponentFixture<ResultsPage>): string | undefined {
+      return textOf(fixture, 'main > [aria-live="polite"]');
+    }
+
+    /** The open results page, as `opened` gives it, with fake timers running. */
+    async function openedNow(results: Results): Promise<ComponentFixture<ResultsPage>> {
+      const fixture = render();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(results);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('reads the results again every 5 seconds, and shows a new vote', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await readAgain(fixture, { ...oneWinner, voters: 4, attending: 4 });
+
+      expect(textsOf(fixture, '.counter')).toEqual(['4 Votantes', '4 Asisten', '0 No asisten']);
+    });
+
+    it('keeps an open attendee list open, with the new name in it', async () => {
+      const fixture = await openedNow(oneWinner);
+      element(fixture).querySelector<HTMLButtonElement>('.winner-names button')?.click();
+      fixture.detectChanges();
+
+      await readAgain(fixture, {
+        ...oneWinner,
+        voters: 4,
+        attending: 4,
+        winners: [
+          counted(july10, [1, 3, 0], {
+            preferred: ['Luis'],
+            available: ['Álvaro', 'Marta', 'Teresa'],
+            unavailable: [],
+          }),
+        ],
+      });
+
+      const toggle = element(fixture).querySelector('.winner-names button');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+      expect(textOf(fixture, '.winner-names')).toContain('Teresa');
+    });
+
+    it('says nothing to screen readers as the results arrive, nor when they did not change', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      expect(said(fixture)).toBe('');
+
+      await readAgain(fixture, oneWinner);
+
+      expect(said(fixture)).toBe('');
+    });
+
+    it('says "Resultados actualizados" to screen readers once for each change, anew', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await readAgain(fixture, { ...oneWinner, voters: 4, attending: 4 });
+      const first = element(fixture).querySelector('main > [aria-live="polite"] > *');
+
+      expect(said(fixture)).toBe('Resultados actualizados');
+
+      await readAgain(fixture, { ...oneWinner, voters: 5, attending: 5 });
+      const second = element(fixture).querySelector('main > [aria-live="polite"] > *');
+
+      expect(said(fixture)).toBe('Resultados actualizados');
+      // A new line in the region, so screen readers say it again.
+      expect(second).not.toBe(first);
+    });
+  });
 });

@@ -65,6 +65,8 @@
   // other answers then giving it room, so the bar keeps its width.
   flex: 0 1 calc(var(--q-results-bar-max) * var(--share));
   min-width: max-content;
+  // A new vote read while the page is open moves each answer to its new share, not at a jump.
+  transition: flex-basis var(--q-results-bar-change) var(--q-ease-out);
   padding-inline: var(--q-space-2);
   height: var(--q-results-bar-height);
   color: var(--q-on-available);

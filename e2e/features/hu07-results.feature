@@ -52,6 +52,12 @@ Feature: Compare the options
     When I open the results link
     Then the results are marked "final"
 
+  Scenario: The results update on their own while the page stays open
+    Given "Luis" has voted
+    And I open the results link
+    When "Marta" votes while the results page stays open
+    Then the results count 2 voters within a few seconds, without reloading the page
+
   Scenario: Anonymous events show no names
     Given an anonymous event "Cena anónima" with 2 votes
     When I open its results link

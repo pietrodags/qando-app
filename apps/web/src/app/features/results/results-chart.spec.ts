@@ -59,6 +59,13 @@ describe('ResultsChart', () => {
     expect(literalValues(chartStyles)).toEqual([]);
   });
 
+  it('moves each answer to its new share of the bar smoothly as the results change', () => {
+    // Browsers run the transition (the global rule cuts it for reduced motion); jsdom does not.
+    expect(chartStyles).toMatch(
+      /\.segment \{[^}]*transition: flex-basis var\(--q-results-bar-change\) var\(--q-ease-out\);/,
+    );
+  });
+
   it('shows the legend of the three answers', async () => {
     const fixture = await render([july10]);
 

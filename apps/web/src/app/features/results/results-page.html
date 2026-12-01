@@ -81,4 +81,14 @@
   } @else {
     <app-loading-state />
   }
+  <!-- Said when the results on screen change as the page reads them again: a new line each
+       time, so screen readers say it again. In the page from the start, or the first change
+       would not be heard. -->
+  <div class="visually-hidden" aria-live="polite">
+    @for (update of [updates()]; track update) {
+      @if (update > 0) {
+        <p>{{ 'results.updated' | transloco }}</p>
+      }
+    }
+  </div>
 </main>

@@ -1,7 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
-import { apiError, apiResource } from '../../core/api/api-resource';
+import { apiError } from '../../core/api/api-resource';
+import { liveApiResource } from '../../core/api/live-api-resource';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
@@ -25,6 +26,9 @@ const SENTENCES: Record<Results['outcome'], string> = {
   all: 'results.sentence.all',
 };
 
+/** How often the page reads the results again while it is in sight, so a new vote shows. */
+const READ_AGAIN_EVERY_MS = 5_000;
+
 /** One counter under the tally: its catalogue key and its count. */
 interface Counter {
   readonly label: string;
@@ -36,7 +40,9 @@ interface Counter {
  * Under the event's title, a confirmed date when there is one, the sentence of the outcome and
  * the winning dates (one to three; with one winner on a named event, its attendee list), the
  * counts, provisional while voting is open and final after, the chart of winners and
- * alternatives, and the share buttons for the link. A link of no results (unknown, malformed,
+ * alternatives, and the share buttons for the link. While the page is in sight it reads the
+ * results again every 5 seconds, so a new vote shows without reloading, and tells screen readers
+ * when they change. A link of no results (unknown, malformed,
  * or the participation link) shows the page not found; a cancelled event says so under its title.
  */
 @Component({
@@ -65,9 +71,20 @@ export class ResultsPage {
   private readonly transloco = inject(TranslocoService);
   protected readonly labels = inject(OptionLabels);
 
-  protected readonly results = apiResource(resultsEndpoint, () => ({
-    resultsId: this.resultsId(),
-  }));
+  protected readonly results = liveApiResource(
+    resultsEndpoint,
+    () => ({ resultsId: this.resultsId() }),
+    READ_AGAIN_EVERY_MS,
+  );
+  /**
+   * How many times the results on screen changed since they arrived, each change said once to
+   * screen readers; back to none while the page shows no results (loading, another link).
+   */
+  protected readonly updates = linkedSignal<Results | undefined, number>({
+    source: () => (this.results.hasValue() ? this.results.value() : undefined),
+    computation: (shown, previous) =>
+      shown !== undefined && previous?.source !== undefined ? previous.value + 1 : 0,
+  });
 
   protected readonly notFound = computed<boolean>(() => {
     const status = apiError(resultsEndpoint, this.results.error())?.status;

@@ -1,6 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
-import { test } from './fixtures.js';
+import { scenarioHeaders, test } from './fixtures.js';
 
 const { When, Then } = createBdd(test);
 
@@ -16,6 +17,40 @@ When('I open a results link that does not exist', async ({ page }) => {
   // The shape of a results ID, which no stored event has.
   await page.goto(`/results/${'x'.repeat(22)}`);
 });
+
+/** A mark left on the open page's document: gone if the page is reloaded. */
+interface KeptOpen {
+  keptOpen?: boolean;
+}
+
+When(
+  '{string} votes while the results page stays open',
+  async ({ page, request, address, clock, events }, name: string) => {
+    await page.evaluate(() => {
+      (window as KeptOpen).keptOpen = true;
+    });
+    const event = events.latest;
+    const answer = await request.post(`/api/public/events/${event.publicId}/participations`, {
+      headers: {
+        ...scenarioHeaders(clock, address),
+        'x-vote-token': randomBytes(16).toString('base64url'),
+      },
+      data: { name, votes: Object.fromEntries(event.optionIds.map((id) => [id, 'available'])) },
+    });
+    expect(answer.status()).toBe(201);
+  },
+);
+
+Then(
+  'the results count {int} voters within a few seconds, without reloading the page',
+  async ({ page }, voters: number) => {
+    // One read every 5 seconds, plus the time the read takes.
+    await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`, {
+      timeout: 8_000,
+    });
+    expect(await page.evaluate(() => (window as KeptOpen).keptOpen)).toBe(true);
+  },
+);
 
 /** The winning dates listed under the sentence, by their long labels ("viernes 10 de julio"). */
 function winningDates(page: Page): Locator {
