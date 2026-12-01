@@ -263,6 +263,49 @@ describe('liveApiResource', () => {
     },
   );
 
+  it('waits until the date a Retry-After names', async () => {
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    const live = await shown();
+
+    await wait(EVERY);
+    failWith(read(), 503, { 'Retry-After': 'Tue, 01 Dec 2026 10:00:35 GMT' });
+    await settle();
+
+    await wait(30_000 - 1);
+    httpTesting.expectNone('/api/results/Qw7p2');
+    await wait(1);
+    read().flush(results(2));
+    await settle();
+    expect(live.value()).toEqual(results(2));
+  });
+
+  it('waits for the first read as long as it takes', async () => {
+    const live = readResults();
+
+    await wait(20_000);
+    read().flush(results(1));
+    await settle();
+
+    expect(live.value()).toEqual(results(1));
+  });
+
+  it('gives up a read again unanswered after 10 seconds, keeps the results, and reads again', async () => {
+    const live = await shown();
+
+    await wait(EVERY);
+    const stalled = read();
+    await wait(10_000);
+
+    expect(stalled.cancelled).toBe(true);
+    expect(live.value()).toEqual(results(1));
+    expect(live.error()).toBeUndefined();
+
+    await wait(EVERY);
+    read().flush(results(2));
+    await settle();
+    expect(live.value()).toEqual(results(2));
+  });
+
   it('reads again at the next turn when the time to wait cannot be read', async () => {
     await shown();
 
@@ -324,6 +367,34 @@ describe('liveApiResource', () => {
   });
 
   describe('paused', () => {
+    it("shows a link's first results, paused or not", async () => {
+      const live = readResults(signal('Qw7p2'), signal(true));
+
+      read().flush(results(1));
+      await settle();
+
+      expect(live.value()).toEqual(results(1));
+    });
+
+    it('as a read again is on its way, keeps the results on screen until it goes on', async () => {
+      const paused = signal(false);
+      const live = await shown(paused);
+
+      await wait(EVERY);
+      const onItsWay = read();
+      paused.set(true);
+      TestBed.tick();
+      onItsWay.flush(results(2));
+      await settle();
+      expect(live.value()).toEqual(results(1));
+
+      paused.set(false);
+      TestBed.tick();
+      read().flush(results(2));
+      await settle();
+      expect(live.value()).toEqual(results(2));
+    });
+
     it('reads nothing, even coming back into sight, and reads at once when it goes on', async () => {
       const paused = signal(false);
       const live = await shown(paused);

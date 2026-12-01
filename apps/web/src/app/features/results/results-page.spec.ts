@@ -682,6 +682,29 @@ describe('ResultsPage', () => {
       expect(said(fixture)).toBe('');
     });
 
+    it('says nothing to screen readers when the results give way to the cancelled event', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(
+        {
+          error: {
+            code: 'EVENT_CANCELLED',
+            message: 'The event was cancelled',
+            details: [],
+            title: 'Cena de verano',
+          },
+        },
+        { status: 410, statusText: 'Gone' },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('app-vote-ended')).not.toBeNull();
+      expect(said(fixture)).toBe('');
+    });
+
     it('says "Resultados actualizados" to screen readers once for each change, anew', async () => {
       const fixture = await openedNow(oneWinner);
 

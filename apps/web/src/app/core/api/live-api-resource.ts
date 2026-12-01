@@ -8,16 +8,22 @@ import {
   type ParamsOf,
   type SuccessBody,
 } from '@qando/contracts';
-import { catchError, map, of, tap, throwError } from 'rxjs';
+import { catchError, map, of, tap, throwError, timeout } from 'rxjs';
 
 type GetEndpoint = Endpoint & { readonly method: 'get' };
+
+/** A read again unanswered for this long is given up, as a failure on the way. */
+const GIVE_UP_AFTER_MS = 10_000;
 
 /** How a `liveApiResource` reads again. */
 export interface LiveReading {
   /** The time between two reads while the page is in sight. */
   readonly everyMs: number;
-  /** While true nothing is read again; as it turns false, it reads at once. */
-  readonly paused?: () => boolean;
+  /**
+   * While true nothing is read again, and an answer already on its way changes nothing; as it
+   * turns false, it reads at once.
+   */
+  readonly paused: () => boolean;
 }
 
 /**
@@ -27,8 +33,9 @@ export interface LiveReading {
  *
  * Only a value on screen is read again: while the first read of its parameters is on its way or
  * has failed, nothing is (the page offers to retry). A read again that fails on the way (no
- * answer, a server error, an answer outside the contract, too many requests) keeps the value on
- * screen, and the next read waits the seconds the answer asked (`Retry-After`), if it asked. A
+ * answer, none within 10 seconds, a server error, an answer outside the contract, too many
+ * requests) keeps the value on screen, and the next read waits the time the answer asked
+ * (`Retry-After`, in seconds or as a date), if it asked. A
  * refusal of the request (any other 4xx answer, as a cancelled event's) becomes the resource's
  * error, as on arrival. An answer equal to the value on screen changes nothing.
  *
@@ -37,7 +44,7 @@ export interface LiveReading {
 export function liveApiResource<E extends GetEndpoint>(
   endpoint: E,
   params: () => ParamsOf<E>,
-  { everyMs, paused = () => false }: LiveReading,
+  { everyMs, paused }: LiveReading,
 ): ResourceRef<SuccessBody<E> | undefined> {
   const http = inject(HttpClient);
   const document = inject(DOCUMENT);
@@ -51,8 +58,11 @@ export function liveApiResource<E extends GetEndpoint>(
     stream: ({ params: url }) => {
       // Another link's value, or one shown before another link was opened, is never kept.
       if (shown?.url !== url) shown = undefined;
-      return http.get(url).pipe(
+      const reading = http.get(url);
+      return (shown === undefined ? reading : reading.pipe(timeout(GIVE_UP_AFTER_MS))).pipe(
         map((body) => successBodyOf(endpoint, body)),
+        // Paused while it was on its way: what is on screen stays until the person goes on.
+        map((value) => (shown !== undefined && untracked(paused) ? shown.value : value)),
         tap((value) => (shown = { url, value })),
         catchError((error: unknown) => {
           if (shown === undefined || refused(error)) {
@@ -108,9 +118,14 @@ function refused(error: unknown): boolean {
 }
 
 /**
- * The milliseconds an answer asks to wait before the next request (`Retry-After`, in seconds):
- * none when it asks nothing, not a number when it cannot be read, which waits nothing either.
+ * The milliseconds an answer asks to wait before the next request (`Retry-After`, in seconds or
+ * as a date): none when it asks nothing, not a number when it cannot be read, which waits
+ * nothing either.
  */
 function waitAskedMs(error: unknown): number {
-  return error instanceof HttpErrorResponse ? Number(error.headers.get('Retry-After')) * 1000 : 0;
+  if (!(error instanceof HttpErrorResponse)) return 0;
+  const asked = error.headers.get('Retry-After');
+  if (asked === null) return 0;
+  const seconds = Number(asked);
+  return Number.isNaN(seconds) ? Date.parse(asked) - Date.now() : seconds * 1000;
 }

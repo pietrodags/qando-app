@@ -41,7 +41,7 @@ When(
   },
 );
 
-Then('the results count {int} voter(s)', async ({ page }, voters: number) => {
+Then('the page counts {int} voter(s)', async ({ page }, voters: number) => {
   await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`);
 });
 
@@ -55,7 +55,7 @@ When('I let the updates go on', async ({ page }) => {
 });
 
 Then(
-  'the results still count {int} voter(s) after a few seconds',
+  'the page still counts {int} voter(s) after a few seconds',
   async ({ page }, voters: number) => {
     // Longer than a turn of 5 seconds and the time a read takes.
     await page.waitForTimeout(8_000);
@@ -64,7 +64,7 @@ Then(
 );
 
 Then(
-  'the results count {int} voters within a few seconds, without reloading the page',
+  'the page counts {int} voters within a few seconds, without reloading it',
   async ({ page }, voters: number) => {
     // One read every 5 seconds, plus the time the read takes.
     await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`, {
