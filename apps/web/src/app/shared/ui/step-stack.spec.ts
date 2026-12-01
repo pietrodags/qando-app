@@ -2,6 +2,14 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
+import {
+  type AnimationClock,
+  type ScrollingPage,
+  installAnimationClock,
+  installScrollingPage,
+  removeAnimationClock,
+  removeScrollingPage,
+} from '../../../test/scrolling-page';
 import { Step, StepStack } from './step-stack';
 import stackStyles from './step-stack.scss' with { loader: 'text' };
 
@@ -396,6 +404,141 @@ describe('StepStack', () => {
 
       expect(document.activeElement).toBe(cards()[0]);
       expect(cards()[0]?.getAttribute('aria-label')).toBe('paso 1');
+    });
+  });
+
+  describe('the page', () => {
+    let page: ScrollingPage;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+      page = installScrollingPage(0);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+      removeScrollingPage();
+      removeAnimationClock();
+    });
+
+    function frame(): void {
+      vi.advanceTimersToNextFrame();
+    }
+
+    /** The step motion's timing, as the design tokens give it. */
+    function setTokens(tokens: Record<string, string>): void {
+      const stack = element().querySelector<HTMLElement>('app-step-stack');
+      for (const [name, value] of Object.entries(tokens)) stack?.style.setProperty(name, value);
+    }
+
+    it('goes to its top when the step changes, forward and back', async () => {
+      page.scroll(300);
+      await goTo(2);
+
+      expect(page.y()).toBe(0);
+
+      page.scroll(300);
+      await press(tabs()[0]);
+
+      expect(page.y()).toBe(0);
+    });
+
+    it('stays where it is as the stack first shows', async () => {
+      page.scroll(300);
+      const bare = TestBed.createComponent(BareHost);
+      await bare.whenStable();
+
+      expect(page.y()).toBe(300);
+    });
+
+    describe('gliding', () => {
+      let clock: AnimationClock;
+
+      beforeEach(() => {
+        clock = installAnimationClock();
+        setTokens({
+          '--q-step-collapse-duration': '400ms',
+          '--q-step-easing': 'ease-in-out',
+          '--q-step-return-duration': '0.5s',
+          '--q-step-return-easing': 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+        });
+      });
+
+      it('glides as the step before the card folds going forward, and as the tab grows back going back', async () => {
+        page.scroll(300);
+        await goTo(2);
+
+        expect(clock.timing()).toEqual({ duration: 400, easing: 'ease-in-out', fill: 'forwards' });
+        clock.at(0.5);
+        frame();
+        expect(page.y()).toBe(150);
+
+        clock.finish();
+        frame();
+        page.scroll(300);
+        await press(tabs()[0]);
+
+        expect(clock.timing()).toEqual({
+          duration: 500,
+          easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
+          fill: 'forwards',
+        });
+      });
+
+      it('goes at once where the motion takes no time (reduced motion)', async () => {
+        setTokens({ '--q-step-collapse-duration': '0ms' });
+        page.scroll(300);
+
+        await goTo(2);
+
+        expect(page.y()).toBe(0);
+      });
+
+      it('keeps the steps it goes back from on screen until the page is at its top', async () => {
+        await goTo(2);
+        page.scroll(300);
+        motion.start();
+        await press(tabs()[0]);
+
+        await motion.end();
+
+        // The page shorter by them under its scroll would be put back by the browser at once.
+        expect(steps()).toHaveLength(2);
+
+        clock.finish();
+        frame();
+        await motion.end();
+
+        expect(steps()).toHaveLength(1);
+      });
+
+      it('turns the glide from where the page is when the step changes again', async () => {
+        page.scroll(300);
+        await goTo(2);
+        clock.at(0.5);
+        frame();
+
+        await goTo(3);
+
+        expect(clock.cancelled()).toBe(1);
+        clock.at(0.5);
+        frame();
+        expect(page.y()).toBe(75);
+      });
+
+      it('stops gliding when the stack goes', async () => {
+        page.scroll(300);
+        await goTo(2);
+        clock.at(0.5);
+        frame();
+
+        fixture.destroy();
+        clock.at(0.75);
+        frame();
+
+        expect(page.y()).toBe(150);
+      });
     });
   });
 
