@@ -65,7 +65,8 @@ export function liveApiResource<E extends GetEndpoint>(
         map((value) => (shown !== undefined && untracked(paused) ? shown.value : value)),
         tap((value) => (shown = { url, value })),
         catchError((error: unknown) => {
-          if (shown === undefined || refused(error)) {
+          // Paused while it was on its way, even a refusal waits for the person to go on.
+          if (shown === undefined || (refused(error) && !untracked(paused))) {
             shown = undefined;
             return throwError(() => error);
           }
@@ -87,7 +88,8 @@ export function liveApiResource<E extends GetEndpoint>(
     if (document.visibilityState === 'hidden' || paused()) return;
     const resting = restUntil - Date.now();
     if (resting > 0) {
-      next(resting);
+      // Looked at again each turn: a browser's timer cannot hold a wait of weeks.
+      next(Math.min(resting, everyMs));
       return;
     }
     if (live.status() === 'resolved') live.reload();

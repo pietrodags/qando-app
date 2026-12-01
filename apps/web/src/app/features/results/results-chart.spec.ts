@@ -60,6 +60,25 @@ describe('ResultsChart', () => {
     expect(literalValues(chartStyles)).toEqual([]);
   });
 
+  it('grows an answer given for the first time from nothing, once the chart is drawn', async () => {
+    const fixture = await render([july10]);
+
+    // Browsers start the segment at no width; jsdom has no @starting-style.
+    expect(chartStyles).toMatch(
+      /:host\(\.drawn\) \.segment \{\s*@starting-style \{\s*flex-basis: 0;\s*\}\s*\}/,
+    );
+    expect(element(fixture).classList).toContain('drawn');
+  });
+
+  it('is not drawn before its first render, so nothing grows as the page opens', () => {
+    const fixture = TestBed.createComponent(ResultsChart);
+    fixture.componentRef.setInput('winners', [july10]);
+    fixture.componentRef.setInput('alternatives', []);
+    fixture.componentRef.setInput('voters', 4);
+
+    expect(element(fixture).classList).not.toContain('drawn');
+  });
+
   it('moves each answer to its new share of the bar smoothly as the results change', () => {
     // Browsers run the transition (the global rule cuts it for reduced motion); jsdom does not.
     expect(chartStyles).toMatch(

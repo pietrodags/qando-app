@@ -75,6 +75,14 @@
   line-height: var(--q-results-bar-height);
 }
 
+// Once the chart is drawn, an answer given for the first time grows in from nothing (its count's
+// width, at least), not at once; nothing grows as the page opens.
+:host(.drawn) .segment {
+  @starting-style {
+    flex-basis: 0;
+  }
+}
+
 // The two answers that can come touch, rounded only at their outer ends.
 .preferred,
 .available {

@@ -263,6 +263,19 @@ describe('liveApiResource', () => {
     },
   );
 
+  it('checks a far Retry-After again at each turn, never with a timer longer than a turn', async () => {
+    await shown();
+    await wait(EVERY);
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    failWith(read(), 503, { 'Retry-After': String(40 * 24 * 3600) });
+    await settle();
+
+    await wait(60_000);
+
+    httpTesting.expectNone('/api/results/Qw7p2');
+    expect(timers.mock.calls.filter(([, ms]) => Number(ms) > EVERY)).toEqual([]);
+  });
+
   it('waits until the date a Retry-After names', async () => {
     vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
     const live = await shown();
@@ -367,6 +380,25 @@ describe('liveApiResource', () => {
   });
 
   describe('paused', () => {
+    it('as a refusal is on its way, keeps the results on screen until it goes on', async () => {
+      const paused = signal(false);
+      const live = await shown(paused);
+
+      await wait(EVERY);
+      const onItsWay = read();
+      paused.set(true);
+      TestBed.tick();
+      failWith(onItsWay, 410);
+      await settle();
+      expect(live.value()).toEqual(results(1));
+
+      paused.set(false);
+      TestBed.tick();
+      failWith(read(), 410);
+      await settle();
+      expect(live.error()).toMatchObject({ status: 410 });
+    });
+
     it("shows a link's first results, paused or not", async () => {
       const live = readResults(signal('Qw7p2'), signal(true));
 

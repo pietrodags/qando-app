@@ -7,6 +7,14 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectEveryStopShowsFocus } from './focus.js';
 import { sidewaysOverflow } from './page-overflow.js';
 
+/** The one winning date's ID: the same in every answer, as the API's, so a read again keeps its bar. */
+const OPTION_ID = randomUUID();
+
+/** The classes of the segments whose width started to move, kept on the page's window. */
+interface Grown {
+  grown?: string[];
+}
+
 interface Counts {
   preferred: number;
   available: number;
@@ -27,7 +35,7 @@ function results(counts: Counts) {
     winnersListed: true,
     winners: [
       {
-        option: { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null },
+        option: { id: OPTION_ID, dates: { kind: 'single', date: '2026-07-10' }, time: null },
         ...counts,
       },
     ],
@@ -77,6 +85,33 @@ test('an answer too narrow for its count grows to fit it, the bar keeping its wi
   expect(preferred).toBeGreaterThan(5);
   expect(Math.abs(preferred - unavailable)).toBeLessThan(0.5);
   expect(Math.abs(preferred + available + unavailable - 250)).toBeLessThan(0.5);
+});
+
+test('an answer given for the first time while the page is open grows into its bar, none as it opens', async ({
+  page,
+}) => {
+  let counts: Counts = { preferred: 0, available: 2, unavailable: 0 };
+  await page.route('**/api/results/**', (route) => route.fulfill({ json: results(counts) }));
+  // The class of every segment whose width starts to move, from the page's first moment.
+  await page.addInitScript(() => {
+    const grown: string[] = [];
+    Object.assign(window, { grown });
+    document.addEventListener('transitionstart', (event) => {
+      if (event.propertyName === 'flex-basis') grown.push((event.target as Element).className);
+    });
+  });
+  const grown = () => page.evaluate(() => (window as Grown).grown ?? []);
+  await page.goto(`/results/${'r'.repeat(22)}`);
+  await expect(page.locator('.bar .segment')).toHaveCount(1);
+  await page.waitForTimeout(1_000);
+  expect(await grown()).toEqual([]);
+
+  counts = { preferred: 2, available: 2, unavailable: 0 };
+
+  // The next read, within 5 seconds: "Preferida" grows in, "Disponible" shrinks to make room.
+  await expect
+    .poll(grown, { timeout: 8_000 })
+    .toEqual(expect.arrayContaining(['segment preferred', 'segment available']));
 });
 
 test('the results page never scrolls sideways, whatever the counts', async ({ page }) => {

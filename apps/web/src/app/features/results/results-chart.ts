@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ResultsOption } from '@qando/contracts';
 import { NameList } from './name-list';
@@ -23,6 +23,7 @@ interface Bar {
 @Component({
   selector: 'app-results-chart',
   imports: [NameList, TranslocoPipe],
+  host: { '[class.drawn]': 'drawn()' },
   styleUrl: './results-chart.scss',
   templateUrl: './results-chart.html',
 })
@@ -34,11 +35,19 @@ export class ResultsChart {
 
   protected readonly labels = inject(OptionLabels);
   protected readonly answers = ANSWERS;
+  /** Drawn once: from then on, an answer given for the first time grows into its bar. */
+  protected readonly drawn = signal(false);
   /** The winners' bars, then the alternatives', in one list so a date moving between them keeps its bar. */
   protected readonly bars = computed<readonly Bar[]>(() => [
     ...this.winners().map((result) => ({ result, firstAlternative: false })),
     ...this.alternatives().map((result, index) => ({ result, firstAlternative: index === 0 })),
   ]);
+
+  constructor() {
+    afterNextRender(() => {
+      this.drawn.set(true);
+    });
+  }
 
   /** "0.25": the share of the voters who gave a count, of the bar's full width. */
   protected share(count: number): string {
