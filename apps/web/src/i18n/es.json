@@ -13,12 +13,14 @@
     "back": "Volver",
     "toast": {
       "linkCopied": "Enlace copiado",
-      "textCopied": "Mensaje copiado"
+      "textCopied": "Mensaje copiado",
+      "discordCopied": "Mensaje copiado: pégalo en Discord"
     },
     "noTime": "Sin horario",
     "share": {
       "button": "Compartir",
       "whatsapp": "WhatsApp",
+      "discord": "Copiar mensaje y abrir Discord",
       "telegram": "Telegram",
       "email": "Email",
       "copyLink": "Copiar enlace",

@@ -7,6 +7,7 @@ import { Toaster } from './toast';
 
 const url = 'https://qando.app/results/Qw7p2';
 const text = "Ya tenemos fecha para L'Antic: viernes 10 de julio";
+const DISCORD = 'Copiar mensaje y abrir Discord';
 
 describe('ShareLinks', () => {
   beforeEach(() => {
@@ -58,6 +59,15 @@ describe('ShareLinks', () => {
     return TestBed.inject(Toaster).message();
   }
 
+  /** Presses Discord's icon, its own opening of Discord kept from leaving the test's page. */
+  async function pressDiscord(fixture: ComponentFixture<ShareLinks>): Promise<HTMLAnchorElement> {
+    const discord = link(fixture, DISCORD);
+    discord.addEventListener('click', (event) => event.preventDefault());
+    discord.click();
+    await fixture.whenStable();
+    return discord;
+  }
+
   it('styles itself only with design tokens', () => {
     expect(literalValues(shareStyles)).toEqual([]);
   });
@@ -80,6 +90,31 @@ describe('ShareLinks', () => {
       `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`,
     );
     expect(telegram.target).toBe('_blank');
+  });
+
+  it('copies the message and opens Discord in a new tab, saying where to paste it', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    const discord = await pressDiscord(await render());
+
+    // Discord has no address that opens it with a message written: the message is pasted.
+    expect(discord.getAttribute('href')).toBe('https://discord.com/app');
+    expect(discord.target).toBe('_blank');
+    expect(discord.rel).toBe('noopener');
+    expect(discord.getAttribute('aria-label')).toBe(DISCORD);
+    expect(writeText).toHaveBeenCalledWith(`${text}\n\n${url}`);
+    expect(toast()).toBe('Mensaje copiado: pégalo en Discord');
+  });
+
+  it('opens Discord saying nothing when the browser refuses to copy', async () => {
+    const writeText = vi.fn(() => Promise.reject(new Error('denied')));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    await pressDiscord(await render());
+
+    expect(writeText).toHaveBeenCalled();
+    expect(toast()).toBeNull();
   });
 
   it('writes an email with the title as subject, in the same tab', async () => {
@@ -119,6 +154,7 @@ describe('ShareLinks', () => {
 
     expect(channels(await render())).toEqual([
       'WhatsApp',
+      DISCORD,
       'Telegram',
       'Compartir',
       'Email',
@@ -127,7 +163,13 @@ describe('ShareLinks', () => {
   });
 
   it('leaves the share sheet out of the row on a device with none', async () => {
-    expect(channels(await render())).toEqual(['WhatsApp', 'Telegram', 'Email', 'Copiar enlace']);
+    expect(channels(await render())).toEqual([
+      'WhatsApp',
+      DISCORD,
+      'Telegram',
+      'Email',
+      'Copiar enlace',
+    ]);
   });
 
   it("opens the device's share sheet with the title, the text and the link", async () => {
@@ -167,6 +209,16 @@ describe('ShareLinks', () => {
       expect(link(fixture, 'Email').getAttribute('href')).toBe(
         `mailto:?subject=${encodeURIComponent("L'Antic")}&body=${encodeURIComponent(text)}`,
       );
+    });
+
+    it('copies the message alone for Discord', async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+      await pressDiscord(await render(null));
+
+      expect(writeText).toHaveBeenCalledWith(text);
+      expect(toast()).toBe('Mensaje copiado: pégalo en Discord');
     });
 
     it('copies the message and says so', async () => {

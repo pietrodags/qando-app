@@ -1,8 +1,8 @@
-// The share block as the browser lays it out, with the device's share sheet (five icons) and
-// without one (four): the round icons on one line in the middle of their block, 50 px on the cards
+// The share block as the browser lays it out, with the device's share sheet (six icons) and
+// without one (five): the round icons on one line in the middle of their block, 50 px on the cards
 // (the results page, the cancelled card) and 40 px under the management page's links; where a row
 // has no room for its icons it shrinks as a whole, never wrapping (a 375 px phone's card is 283 px
-// wide, five icons need 310, four 245). The share sheet's icon grows under the mouse as the others
+// wide, six icons need 375, five 310). The share sheet's icon grows under the mouse as the others
 // do. The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -12,6 +12,8 @@ const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }
 const managed = 'k'.repeat(22);
 const cancelled = 'c'.repeat(22);
 const resultsId = 'r'.repeat(22);
+// Discord's icon copies the message and opens Discord: its name says both.
+const DISCORD = 'Copiar mensaje y abrir Discord';
 
 const event = {
   title: 'Cena de verano',
@@ -101,8 +103,8 @@ const pages: [string, (page: Page) => Promise<void>, number, string][] = [
 /** The icons' names in their order, with the share sheet or without it. */
 function names(sheet: boolean, copy: string): string[] {
   return sheet
-    ? ['WhatsApp', 'Telegram', 'Compartir', 'Email', copy]
-    : ['WhatsApp', 'Telegram', 'Email', copy];
+    ? ['WhatsApp', DISCORD, 'Telegram', 'Compartir', 'Email', copy]
+    : ['WhatsApp', DISCORD, 'Telegram', 'Email', copy];
 }
 
 /** Each share block's room, and its icons' boxes. */

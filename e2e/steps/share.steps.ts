@@ -81,6 +81,33 @@ Then(
   },
 );
 
+When('I press "Copiar mensaje y abrir Discord"', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Discord itself is never reached: its tab gets an empty page.
+  await page.context().route('https://discord.com/**', (route) => route.fulfill({ body: '' }));
+});
+
+Then(
+  'Discord opens in a new tab and I see {string}',
+  async ({ page }, toast: string) => {
+    const opened = page.context().waitForEvent('page');
+    await page.getByRole('link', { name: 'Copiar mensaje y abrir Discord', exact: true }).click();
+    const discord = await opened;
+    await discord.waitForURL('https://discord.com/app');
+    await discord.close();
+    await page.bringToFront();
+    await expect(page.getByText(toast, { exact: true })).toBeVisible();
+  },
+);
+
+Then(
+  'the clipboard holds {string} and the participation link',
+  async ({ page, baseURL }, text: string) => {
+    const link = await participationLink(page, baseURL);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${text}\n\n${link}`);
+  },
+);
+
 When('I press "Copiar enlace"', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Copiar enlace', exact: true }).click();

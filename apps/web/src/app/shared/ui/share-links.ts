@@ -3,12 +3,14 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Toaster } from './toast';
 
 /**
- * Shares a link from a row of round icons on one line: WhatsApp and Telegram in a new tab, the
- * device's share sheet in the middle (only on a device that has one), an email, and a copy of the
- * link (the toast confirms). Every channel carries the same title, text and link, as given. Given
- * no link, it shares the text alone, a message with nothing to open, and its copy button copies
- * the message. `small` draws it smaller, for a block under a list's item; a row with no room for
- * its icons shrinks as a whole instead of wrapping.
+ * Shares a link from a row of round icons on one line: WhatsApp, Discord and Telegram in a new tab,
+ * the device's share sheet in the middle (only on a device that has one), an email, and a copy of
+ * the link (the toast confirms). Discord has no address that opens it with a message written, so
+ * its icon copies the message, for the person to paste, as it opens Discord (the toast says so).
+ * Every channel carries the same title, text and link, as given. Given no link, it shares the
+ * text alone, a message with nothing to open, and its copy button copies the message. `small`
+ * draws it smaller, for a block under a list's item; a row with no room for its icons shrinks as
+ * a whole instead of wrapping.
  */
 @Component({
   selector: 'app-share-links',
@@ -38,6 +40,7 @@ export class ShareLinks {
   protected readonly whatsapp = computed<string>(
     () => `https://wa.me/?text=${encodeURIComponent(this.message())}`,
   );
+  protected readonly discord = 'https://discord.com/app';
   protected readonly telegram = computed<string>(() => {
     const url = this.url();
     // Telegram shares an address: with none, the text takes its place.
@@ -65,6 +68,17 @@ export class ShareLinks {
     } catch {
       // Closed by the user, or refused by the device: the rest of the row is still there.
     }
+  }
+
+  /** Copies the message as Discord opens, from the same press: the person pastes it there. */
+  protected async copyForDiscord(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.message());
+    } catch {
+      // The browser refused: Discord opens all the same, with nothing to paste.
+      return;
+    }
+    this.toaster.show(this.transloco.translate('common.toast.discordCopied'));
   }
 
   protected async copy(): Promise<void> {
