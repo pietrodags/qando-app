@@ -35,11 +35,7 @@ export class StepStackPlayground {
     if (!this.slow()) return {};
     const root = getComputedStyle(document.documentElement);
     return Object.fromEntries(
-      // In milliseconds, not `calc()`: the stack reads them as numbers for the page's glide.
-      motionTokens.map((token) => [
-        token,
-        `${String(Number.parseFloat(root.getPropertyValue(token)) * 4)}ms`,
-      ]),
+      motionTokens.map((token) => [token, `calc(${root.getPropertyValue(token).trim()} * 4)`]),
     );
   });
 

@@ -51,12 +51,12 @@ describe('StepStackPlayground', () => {
     expect(card()).toBe('paso 1');
   });
 
-  it('slows the step motion down four times, in milliseconds as the stack reads them', async () => {
+  it('slows the step motion down four times', async () => {
     document.documentElement.style.setProperty('--q-step-duration', '350ms');
     await press('Cámara lenta');
 
     const stage = element().querySelector<HTMLElement>('.stage');
-    expect(stage?.style.getPropertyValue('--q-step-duration')).toBe('1400ms');
+    expect(stage?.style.getPropertyValue('--q-step-duration')).toBe('calc(350ms * 4)');
 
     await press('Cámara lenta');
     expect(stage?.style.getPropertyValue('--q-step-duration')).toBe('');

@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
+import type { ElementRef } from '@angular/core';
 import {
   Component,
   DestroyRef,
   Directive,
-  ElementRef,
   TemplateRef,
   afterRenderEffect,
   computed,
@@ -16,7 +16,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { type Glide, type GlideTiming, glideToTop } from './page-glide';
+import { type Glide, glideToTop } from './page-glide';
 
 /**
  * The card of the current step, as a CSS selector: what a step holds finds the card it is in
@@ -79,13 +79,6 @@ function moved(stack: Stack, to: number): Stack {
     }
   }
   return { current: to, motions };
-}
-
-/** A duration token's value in ms: `400ms` or `0.4s`; 0 when there is none. */
-function milliseconds(value: string): number {
-  const amount = Number.parseFloat(value);
-  if (Number.isNaN(amount)) return 0;
-  return value.trim().endsWith('ms') ? amount : amount * 1000;
 }
 
 function settled(stack: Stack, n: number, motion: Motion): Stack {
@@ -162,7 +155,6 @@ export class StepStack {
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly folded = viewChild.required<ElementRef<HTMLElement>>('folded');
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** The page's glide to its top while it runs. */
   private glide: Glide | null = null;
 
@@ -172,14 +164,14 @@ export class StepStack {
     afterRenderEffect(() => {
       // Only a change of step moves the focus and the page, not a step leaving the screen.
       const to = this.current();
-      const back = from !== null && to < from;
-      // The page opens on its first step: the focus and the page stay where the browser put them.
-      const first = from === null;
+      const left = from;
       from = to;
-      if (first) return;
+      // The page opens on its first step: the focus and the page stay where the browser put them.
+      if (left === null) return;
       untracked(() => {
         this.focusCard();
-        this.glideToTop(back);
+        // The step whose body folds or unfolds is what changes the page's height.
+        this.glideToTop(Math.min(left, to));
       });
     });
 
@@ -224,27 +216,27 @@ export class StepStack {
   }
 
   /**
-   * The page glides with the card that grows back going `back`, else with the step that folds
-   * above the new card.
+   * The page glides along the fold of step `n`'s body, which the browser turns round, shorter,
+   * when the step changes again before it ends.
    */
-  private glideToTop(back: boolean): void {
+  private glideToTop(n: number): void {
     this.glide?.stop();
-    const glide = glideToTop(this.glideTiming(back));
+    const body = this.elements()[n - 1]?.nativeElement.querySelector('.body');
+    const fold =
+      body && 'getAnimations' in body
+        ? body
+            .getAnimations()
+            .find(
+              (animation) =>
+                'transitionProperty' in animation &&
+                animation.transitionProperty === 'grid-template-rows',
+            )
+        : undefined;
+    const glide = glideToTop(fold);
     this.glide = glide;
     void glide?.done.then(() => {
       if (this.glide === glide) this.glide = null;
     });
-  }
-
-  private glideTiming(back: boolean): GlideTiming {
-    const tokens = getComputedStyle(this.host);
-    const [duration, easing] = back
-      ? ['--q-step-return-duration', '--q-step-return-easing']
-      : ['--q-step-collapse-duration', '--q-step-easing'];
-    return {
-      duration: milliseconds(tokens.getPropertyValue(duration)),
-      easing: tokens.getPropertyValue(easing).trim(),
-    };
   }
 
   private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {

@@ -1,7 +1,6 @@
 /**
  * The page's scroll as a test has it: jsdom scrolls nothing, so `window.scrollTo` moves `scrollY`
- * here, and the browser's Web Animations, which jsdom does not have, stand in as a clock whose
- * place along its curve the test sets.
+ * here; and a CSS transition the test moves along its curve, which jsdom never runs.
  */
 import { vi } from 'vitest';
 import { restoreWindow, setWindow } from './window-values';
@@ -43,77 +42,69 @@ export function removeScrollingPage(): void {
   restoreWindow();
 }
 
-export interface AnimationClock {
-  /** The timing the last clock was made with. */
-  timing(): EffectTiming | undefined;
-  /** The last clock made is `progress` along its curve (0 to 1, its easing applied). */
-  at(progress: number): void;
-  /** The last clock made has reached its end. */
-  finish(): void;
-  /** How many clocks were cancelled. */
-  cancelled(): number;
-}
+/**
+ * A CSS transition as a test moves it, which jsdom never runs: a step's fold (`grid-template-rows`),
+ * the motion the page glides with. `at` places it along its curve; `finish` ends it and `cancel`
+ * cuts it short, as the browser does.
+ */
+export class TestTransition extends EventTarget implements Animation {
+  readonly transitionProperty = 'grid-template-rows';
+  readonly effect: AnimationEffect;
+  readonly finished: Promise<Animation>;
+  readonly ready: Promise<Animation> = Promise.resolve(this);
+  playState: AnimationPlayState = 'running';
+  currentTime: CSSNumberish | null = null;
+  id = '';
+  oncancel = null;
+  onfinish = null;
+  onremove = null;
+  readonly overallProgress = null;
+  readonly pending = false;
+  playbackRate = 1;
+  readonly replaceState = 'active';
+  startTime: CSSNumberish | null = null;
+  timeline: AnimationTimeline | null = null;
+  private progress: number | null = 0;
+  private settle: (cut: boolean) => void = () => undefined;
 
-/** Stands in `Animation` and `KeyframeEffect`; uninstall them after each test (`removeAnimationClock`). */
-export function installAnimationClock(): AnimationClock {
-  let last: Effect | undefined;
-  let cancelled = 0;
-
-  class Effect {
-    progress: number | null = null;
-    finished = false;
-
-    constructor(readonly timing: EffectTiming) {}
-
-    getComputedTiming(): ComputedEffectTiming {
-      return { progress: this.progress };
-    }
+  constructor() {
+    super();
+    this.effect = {
+      getComputedTiming: () => ({ progress: this.progress }),
+      getTiming: () => ({}),
+      updateTiming: () => undefined,
+    };
+    this.finished = new Promise((resolve, reject) => {
+      this.settle = (cut) => {
+        if (cut) reject(new DOMException('cut short', 'AbortError'));
+        else resolve(this);
+      };
+    });
+    // A test that never ends it leaves it pending, not unhandled.
+    this.finished.catch(() => undefined);
   }
 
-  class Clock {
-    private state: AnimationPlayState = 'idle';
-
-    constructor(readonly effect: Effect) {}
-
-    get playState(): AnimationPlayState {
-      return this.state === 'running' && this.effect.finished ? 'finished' : this.state;
-    }
-
-    play(): void {
-      this.state = 'running';
-    }
-
-    cancel(): void {
-      this.state = 'idle';
-      cancelled++;
-    }
+  /** `progress` along its curve, its easing applied (0 to 1). */
+  at(progress: number): void {
+    this.progress = progress;
   }
 
-  // Called with `new`: the object it returns is the one made.
-  function keyframeEffect(_target: unknown, _frames: unknown, timing: EffectTiming): Effect {
-    last = new Effect(timing);
-    return last;
+  finish(): void {
+    this.progress = null;
+    this.playState = 'finished';
+    this.settle(false);
   }
 
-  Object.defineProperty(window, 'KeyframeEffect', { configurable: true, value: keyframeEffect });
-  Object.defineProperty(window, 'Animation', { configurable: true, value: Clock });
-  return {
-    timing: () => last?.timing,
-    at: (progress) => {
-      if (last) last.progress = progress;
-    },
-    finish: () => {
-      if (last) {
-        last.progress = 1;
-        last.finished = true;
-      }
-    },
-    cancelled: () => cancelled,
-  };
-}
+  cancel(): void {
+    this.progress = null;
+    this.playState = 'idle';
+    this.settle(true);
+  }
 
-/** The browser without Web Animations again, as jsdom is. */
-export function removeAnimationClock(): void {
-  Reflect.deleteProperty(window, 'KeyframeEffect');
-  Reflect.deleteProperty(window, 'Animation');
+  readonly commitStyles = (): void => undefined;
+  readonly pause = (): void => undefined;
+  readonly persist = (): void => undefined;
+  readonly play = (): void => undefined;
+  readonly reverse = (): void => undefined;
+  readonly updatePlaybackRate = (): void => undefined;
 }
