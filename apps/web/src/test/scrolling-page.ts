@@ -43,12 +43,11 @@ export function removeScrollingPage(): void {
 }
 
 /**
- * A CSS transition as a test moves it, which jsdom never runs: a step's fold (`grid-template-rows`),
- * the motion the page glides with. `at` places it along its curve; `finish` ends it and `cancel`
+ * A CSS transition as a test moves it, which jsdom never runs: by default a step's fold
+ * (`grid-template-rows`), the motion the page glides with. `at` places it along its curve; `finish` ends it and `cancel`
  * cuts it short, as the browser does.
  */
 export class TestTransition extends EventTarget implements Animation {
-  readonly transitionProperty = 'grid-template-rows';
   readonly effect: AnimationEffect;
   readonly finished: Promise<Animation>;
   readonly ready: Promise<Animation> = Promise.resolve(this);
@@ -67,7 +66,8 @@ export class TestTransition extends EventTarget implements Animation {
   private progress: number | null = 0;
   private settle: (cut: boolean) => void = () => undefined;
 
-  constructor() {
+  /** `transitionProperty`: what the transition moves, a step's fold unless said. */
+  constructor(readonly transitionProperty = 'grid-template-rows') {
     super();
     this.effect = {
       getComputedTiming: () => ({ progress: this.progress }),

@@ -448,12 +448,12 @@ describe('StepStack', () => {
        * The fold of step `n` (its body's `grid-template-rows` transition), from now on and while it
        * runs, beside the motion every element reports: the motion the page glides with.
        */
-      function foldOf(n: number): TestTransition {
+      function foldOf(n: number, ...others: TestTransition[]): TestTransition {
         const fold = new TestTransition();
         const body = steps()[n - 1]?.querySelector('.body');
         Element.prototype.getAnimations = function (this: Element): Animation[] {
-          const folding = this === body && fold.playState === 'running';
-          return [...motion.animations(), ...(folding ? [fold] : [])];
+          const running = [...others, fold].filter(({ playState }) => playState === 'running');
+          return [...motion.animations(), ...(this === body ? running : [])];
         };
         return fold;
       }
@@ -470,6 +470,19 @@ describe('StepStack', () => {
         fold.finish();
         frame();
         expect(page.y()).toBe(0);
+      });
+
+      it('glides along the fold, not along the other motions of the body', async () => {
+        page.scroll(300);
+        const fading = new TestTransition('opacity');
+        const fold = foldOf(1, fading);
+        await goTo(2);
+
+        fading.at(0.9);
+        fold.at(0.5);
+        frame();
+
+        expect(page.y()).toBe(150);
       });
 
       it('glides along the tab growing back into the card going back', async () => {
@@ -501,6 +514,20 @@ describe('StepStack', () => {
         await motion.end();
 
         expect(steps()).toHaveLength(1);
+      });
+
+      it('stops the glide of the last change when the stack goes', async () => {
+        page.scroll(300);
+        foldOf(1);
+        await goTo(2);
+        const back = foldOf(1);
+        await press(tabs()[0]);
+
+        fixture.destroy();
+        back.at(0.5);
+        frame();
+
+        expect(page.y()).toBe(300);
       });
 
       it('follows the new motion alone when the step changes again while the page glides', async () => {
