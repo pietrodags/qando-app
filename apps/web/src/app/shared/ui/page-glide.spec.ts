@@ -9,14 +9,18 @@ import { type Glide, glideToTop } from './page-glide';
 describe('glideToTop', () => {
   let page: ScrollingPage;
   let motion: TestTransition;
+  /** Every glide a test started, stopped after it: a glide left running keeps its listeners. */
+  let started: Glide[];
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     page = installScrollingPage(300);
     motion = new TestTransition();
+    started = [];
   });
 
   afterEach(() => {
+    for (const glide of started) glide.stop();
     vi.restoreAllMocks();
     vi.useRealTimers();
     removeScrollingPage();
@@ -27,9 +31,10 @@ describe('glideToTop', () => {
   }
 
   function glide(): Glide {
-    const started = glideToTop(motion);
-    if (!started) throw new Error('Nothing glides');
-    return started;
+    const glided = glideToTop(motion);
+    if (!glided) throw new Error('Nothing glides');
+    started.push(glided);
+    return glided;
   }
 
   /** Whether `done` has settled once the promises waiting now have run. */
@@ -94,16 +99,16 @@ describe('glideToTop', () => {
   });
 
   it('stops where the page is when asked, and is done', async () => {
-    const started = glide();
+    const glided = glide();
     motion.at(0.5);
     frame();
 
-    started.stop();
+    glided.stop();
     motion.at(0.75);
     frame();
 
     expect(page.y()).toBe(150);
-    expect(await settled(started.done)).toBe(true);
+    expect(await settled(glided.done)).toBe(true);
   });
 
   it.each([
@@ -128,17 +133,17 @@ describe('glideToTop', () => {
   it('leaves a page at its top as it is: nothing glides', () => {
     page.scroll(0);
 
-    const started = glideToTop(motion);
+    const glided = glideToTop(motion);
     frame();
 
-    expect(started).toBeNull();
+    expect(glided).toBeNull();
     expect(page.scrolls()).toBe(0);
   });
 
   it('goes to the top at once with no motion to follow (reduced motion): nothing glides', () => {
-    const started = glideToTop(undefined);
+    const glided = glideToTop(undefined);
 
-    expect(started).toBeNull();
+    expect(glided).toBeNull();
     expect(page.y()).toBe(0);
     expect(page.instant()).toBe(true);
   });
