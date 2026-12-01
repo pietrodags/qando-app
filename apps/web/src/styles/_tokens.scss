@@ -328,6 +328,8 @@
   --q-results-bar-height: 32px;
   --q-results-swatch-size: 14px;
   --q-results-counter-gap: 55px;
+  // How long each answer takes to grow or shrink to its new share of a bar as the results change.
+  --q-results-bar-change: 400ms;
   --q-names-chevron-size: 14px;
   --q-names-chevron-size-lg: 16px;
   --q-names-chip-outline: inset 0 0 0 0.5px #ababab;

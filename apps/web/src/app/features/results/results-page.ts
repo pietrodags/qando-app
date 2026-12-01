@@ -1,7 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
-import { apiError, apiResource } from '../../core/api/api-resource';
+import { apiError } from '../../core/api/api-resource';
+import { liveApiResource } from '../../core/api/live-api-resource';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
@@ -25,6 +26,15 @@ const SENTENCES: Record<Results['outcome'], string> = {
   all: 'results.sentence.all',
 };
 
+/** How often the page reads the results again while it is in sight, so a new vote shows. */
+const READ_AGAIN_EVERY_MS = 5_000;
+
+/** The winner's attendee list, with the ID of its date. */
+interface WinnerList {
+  readonly id: string;
+  readonly names: NonNullable<ResultsOption['names']>;
+}
+
 /** One counter under the tally: its catalogue key and its count. */
 interface Counter {
   readonly label: string;
@@ -36,7 +46,9 @@ interface Counter {
  * Under the event's title, a confirmed date when there is one, the sentence of the outcome and
  * the winning dates (one to three; with one winner on a named event, its attendee list), the
  * counts, provisional while voting is open and final after, the chart of winners and
- * alternatives, and the share buttons for the link. A link of no results (unknown, malformed,
+ * alternatives, and the share buttons for the link. While the page is in sight it reads the
+ * results again every 5 seconds, so a new vote shows without reloading, and tells screen readers
+ * when they change. A link of no results (unknown, malformed,
  * or the participation link) shows the page not found; a cancelled event says so under its title.
  */
 @Component({
@@ -65,9 +77,27 @@ export class ResultsPage {
   private readonly transloco = inject(TranslocoService);
   protected readonly labels = inject(OptionLabels);
 
-  protected readonly results = apiResource(resultsEndpoint, () => ({
-    resultsId: this.resultsId(),
-  }));
+  /** Whether the person paused the updates: nothing is read again until they go on. */
+  protected readonly paused = signal(false);
+  protected readonly results = liveApiResource(
+    resultsEndpoint,
+    () => ({ resultsId: this.resultsId() }),
+    { everyMs: READ_AGAIN_EVERY_MS, paused: this.paused },
+  );
+  /**
+   * How many times the results on screen changed since they arrived; back to none while the page
+   * shows no results (loading, another link).
+   */
+  private readonly updates = linkedSignal<Results | undefined, number>({
+    source: () => (this.results.hasValue() ? this.results.value() : undefined),
+    computation: (shown, previous) =>
+      shown !== undefined && previous?.source !== undefined ? previous.value + 1 : 0,
+  });
+  /** The last change, said to screen readers: a new line each time, none before the first. */
+  protected readonly said = computed<readonly number[]>(() => {
+    const count = this.updates();
+    return count > 0 ? [count] : [];
+  });
 
   protected readonly notFound = computed<boolean>(() => {
     const status = apiError(resultsEndpoint, this.results.error())?.status;
@@ -88,11 +118,17 @@ export class ResultsPage {
     const voted = confirmedOption === null ? '' : 'MostVoted';
     return `results.sentence.one${plural}${voted}`;
   });
-  /** The winner's attendee list: one winner, on a named event. */
-  protected readonly winnerNames = computed<NonNullable<ResultsOption['names']> | null>(() => {
-    if (!this.results.hasValue()) return null;
+  /**
+   * The winner's attendee list: one winner, on a named event. Its date's own, so an open list
+   * closes when another date wins.
+   */
+  protected readonly winnerList = computed<readonly WinnerList[]>(() => {
+    if (!this.results.hasValue()) return [];
     const { winnersListed, winners } = this.results.value();
-    return winnersListed && winners.length === 1 ? (winners[0]?.names ?? null) : null;
+    const [winner] = winners;
+    return winnersListed && winners.length === 1 && winner?.names !== undefined
+      ? [{ id: winner.option.id, names: winner.names }]
+      : [];
   });
   /** Several winners listed on a named event: their lists are in the chart. */
   protected readonly tieHint = computed<boolean>(() => {

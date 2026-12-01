@@ -65,12 +65,22 @@
   // other answers then giving it room, so the bar keeps its width.
   flex: 0 1 calc(var(--q-results-bar-max) * var(--share));
   min-width: max-content;
+  // A new vote read while the page is open moves each answer to its new share, not at a jump.
+  transition: flex-basis var(--q-results-bar-change) var(--q-ease-out);
   padding-inline: var(--q-space-2);
   height: var(--q-results-bar-height);
   color: var(--q-on-available);
   font-size: var(--q-fs-md);
   font-weight: var(--q-fw-semibold);
   line-height: var(--q-results-bar-height);
+}
+
+// An answer a bar shows for the first time, as the results change on screen, grows in from
+// nothing (its count's width, at least), not at once.
+.segment.entering {
+  @starting-style {
+    flex-basis: 0;
+  }
 }
 
 // The two answers that can come touch, rounded only at their outer ends.

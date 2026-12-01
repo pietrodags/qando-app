@@ -42,9 +42,10 @@
         @if (zone(); as city) {
           <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
         }
-        @if (winnerNames(); as names) {
-          <app-name-list class="winner-names" look="winner" [names]="names" />
-        } @else if (tieHint()) {
+        @for (list of winnerList(); track list.id) {
+          <app-name-list class="winner-names" look="winner" [names]="list.names" />
+        }
+        @if (tieHint()) {
           <p class="tie-hint">{{ 'results.tieHint' | transloco }}</p>
         }
       }
@@ -60,6 +61,20 @@
           </p>
         }
       </div>
+      <p class="live">
+        {{ (paused() ? 'results.live.paused' : 'results.live.on') | transloco }}
+        <span aria-hidden="true">·</span>
+        <button
+          class="link"
+          type="button"
+          [attr.aria-label]="
+            (paused() ? 'results.live.resumeLabel' : 'results.live.pauseLabel') | transloco
+          "
+          (click)="paused.set(!paused())"
+        >
+          {{ (paused() ? 'results.live.resume' : 'results.live.pause') | transloco }}
+        </button>
+      </p>
 
       @if (charted()) {
         <app-results-chart
@@ -81,4 +96,12 @@
   } @else {
     <app-loading-state />
   }
+  <!-- Said when the results on screen change as the page reads them again: a new line each
+       time, so screen readers say it again. In the page from the start, or the first change
+       would not be heard. -->
+  <div class="visually-hidden" aria-live="polite">
+    @for (update of said(); track update) {
+      <p>{{ 'results.updated' | transloco }}</p>
+    }
+  </div>
 </main>

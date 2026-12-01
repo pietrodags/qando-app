@@ -538,4 +538,187 @@ describe('ResultsPage', () => {
       expect(page.querySelector('.heading > h1.title')?.textContent.trim()).toBe('Cena de verano');
     });
   });
+
+  describe('while it stays open', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Lets 5 seconds go by, and answers the read again they bring with `results`. */
+    async function readAgain(
+      fixture: ComponentFixture<ResultsPage>,
+      results: Results,
+    ): Promise<void> {
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(results);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    }
+
+    /** What the page says to screen readers as its results change. */
+    function said(fixture: ComponentFixture<ResultsPage>): string | undefined {
+      return textOf(fixture, 'main > [aria-live="polite"]');
+    }
+
+    /** The open results page, as `opened` gives it, with fake timers running. */
+    async function openedNow(results: Results): Promise<ComponentFixture<ResultsPage>> {
+      const fixture = render();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(results);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('reads the results again every 5 seconds, and shows a new vote', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await readAgain(fixture, { ...oneWinner, voters: 4, attending: 4 });
+
+      expect(textsOf(fixture, '.counter')).toEqual(['4 Votantes', '4 Asisten', '0 No asisten']);
+    });
+
+    it('keeps the results on screen, with no loading sign, while a read again is on its way', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      const request = httpTesting.expectOne('/api/results/Qw7p2');
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('app-loading-state')).toBeNull();
+      expect(textsOf(fixture, '.counter')).toEqual(['3 Votantes', '3 Asisten', '0 No asisten']);
+      request.flush(oneWinner);
+    });
+
+    it('keeps an open attendee list open, with the new name in it', async () => {
+      const fixture = await openedNow(oneWinner);
+      element(fixture).querySelector<HTMLButtonElement>('.winner-names button')?.click();
+      fixture.detectChanges();
+
+      await readAgain(fixture, {
+        ...oneWinner,
+        voters: 4,
+        attending: 4,
+        winners: [
+          counted(july10, [1, 3, 0], {
+            preferred: ['Luis'],
+            available: ['Álvaro', 'Marta', 'Teresa'],
+            unavailable: [],
+          }),
+        ],
+      });
+
+      const toggle = element(fixture).querySelector('.winner-names button');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+      expect(textOf(fixture, '.winner-names')).toContain('Teresa');
+    });
+
+    /** The button of the line under the counters, that pauses the updates or goes on. */
+    function liveButton(fixture: ComponentFixture<ResultsPage>): HTMLButtonElement | null {
+      return element(fixture).querySelector<HTMLButtonElement>('.counters + .live button');
+    }
+
+    it('says under the counters that it updates on its own, with a button to pause it', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      expect(textOf(fixture, '.counters + .live')).toBe('Se actualiza sola · Pausar');
+      expect(liveButton(fixture)?.getAttribute('aria-label')).toBe('Pausar la actualización');
+    });
+
+    it('paused, reads nothing more and says so; going on, reads at once', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      liveButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(textOf(fixture, '.live')).toBe('Actualización en pausa · Reanudar');
+      expect(liveButton(fixture)?.getAttribute('aria-label')).toBe('Reanudar la actualización');
+      await vi.advanceTimersByTimeAsync(20_000);
+      TestBed.tick();
+      httpTesting.expectNone('/api/results/Qw7p2');
+
+      liveButton(fixture)?.click();
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush({ ...oneWinner, voters: 4, attending: 4 });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(textOf(fixture, '.live')).toBe('Se actualiza sola · Pausar');
+      expect(textsOf(fixture, '.counter')[0]).toBe('4 Votantes');
+    });
+
+    it("closes the winner's open attendee list when another date wins", async () => {
+      const fixture = await openedNow(oneWinner);
+      element(fixture).querySelector<HTMLButtonElement>('.winner-names button')?.click();
+      fixture.detectChanges();
+
+      await readAgain(fixture, {
+        ...oneWinner,
+        winners: [
+          counted(july11, [1, 2, 0], {
+            preferred: ['Luis'],
+            available: ['Álvaro', 'Marta'],
+            unavailable: [],
+          }),
+        ],
+      });
+
+      const toggle = element(fixture).querySelector('.winner-names button');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('says nothing to screen readers as the results arrive, nor when they did not change', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      expect(said(fixture)).toBe('');
+
+      await readAgain(fixture, oneWinner);
+
+      expect(said(fixture)).toBe('');
+    });
+
+    it('says nothing to screen readers when the results give way to the cancelled event', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      TestBed.tick();
+      httpTesting.expectOne('/api/results/Qw7p2').flush(
+        {
+          error: {
+            code: 'EVENT_CANCELLED',
+            message: 'The event was cancelled',
+            details: [],
+            title: 'Cena de verano',
+          },
+        },
+        { status: 410, statusText: 'Gone' },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('app-vote-ended')).not.toBeNull();
+      expect(said(fixture)).toBe('');
+    });
+
+    it('says "Resultados actualizados" to screen readers once for each change, anew', async () => {
+      const fixture = await openedNow(oneWinner);
+
+      await readAgain(fixture, { ...oneWinner, voters: 4, attending: 4 });
+      const first = element(fixture).querySelector('main > [aria-live="polite"] > *');
+
+      expect(said(fixture)).toBe('Resultados actualizados');
+
+      await readAgain(fixture, { ...oneWinner, voters: 5, attending: 5 });
+      const second = element(fixture).querySelector('main > [aria-live="polite"] > *');
+
+      expect(said(fixture)).toBe('Resultados actualizados');
+      // A new line in the region, so screen readers say it again.
+      expect(second).not.toBe(first);
+    });
+  });
 });
