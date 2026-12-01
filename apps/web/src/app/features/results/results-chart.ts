@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal } from '@angular/core';
+import { Component, inject, input, linkedSignal, type Signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ResultsOption } from '@qando/contracts';
 import { NameList } from './name-list';
@@ -49,7 +49,8 @@ export class ResultsChart {
    * The winners' bars, then the alternatives', in one list so a date moving between them keeps
    * its bar; each with the answers it shows since the last change, against the bars before it.
    */
-  protected readonly bars = linkedSignal<Charted, readonly Bar[]>({
+  // Typed on the property, so the template reads this type whatever its initializer infers.
+  protected readonly bars: Signal<readonly Bar[]> = linkedSignal<Charted, readonly Bar[]>({
     source: () => ({ winners: this.winners(), alternatives: this.alternatives() }),
     computation: ({ winners, alternatives }, previous) => {
       const before = new Map(previous?.value.map(({ result }) => [result.option.id, result]));

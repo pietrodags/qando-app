@@ -10,7 +10,7 @@ import { sidewaysOverflow } from './page-overflow.js';
 /** The one winning date's ID: the same in every answer, as the API's, so a read again keeps its bar. */
 const OPTION_ID = randomUUID();
 
-/** The classes of the segments whose width started to move, kept on the page's window. */
+/** The answers whose segment's width started to move, kept on the page's window. */
 interface Grown {
   grown?: string[];
 }
@@ -101,7 +101,10 @@ test.describe('with motion on', () => {
       const grown: string[] = [];
       Object.assign(window, { grown });
       document.addEventListener('transitionstart', (event) => {
-        if (event.propertyName === 'flex-basis') grown.push((event.target as Element).className);
+        const answer = ['preferred', 'available', 'unavailable'].find((name) =>
+          (event.target as Element).classList.contains(name),
+        );
+        if (event.propertyName === 'flex-basis' && answer !== undefined) grown.push(answer);
       });
     });
     const grown = () => page.evaluate(() => (window as Grown).grown ?? []);
@@ -115,7 +118,7 @@ test.describe('with motion on', () => {
     // The next read, within 5 seconds: "Preferida" grows in, "Disponible" shrinks to make room.
     await expect
       .poll(grown, { timeout: 8_000 })
-      .toEqual(expect.arrayContaining(['segment preferred', 'segment available']));
+      .toEqual(expect.arrayContaining(['preferred', 'available']));
   });
 });
 
