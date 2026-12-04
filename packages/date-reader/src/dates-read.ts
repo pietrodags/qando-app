@@ -4,7 +4,7 @@
 export type ReadDates =
   { kind: 'single'; date: string } | { kind: 'range'; start: string; end: string };
 
-/** A clock time or a range of them; `nextDay` when the range ends on the day after it starts. */
+/** `nextDay`: the range ends on the day after it starts. */
 export type ClockTime =
   { kind: 'single'; at: string } | { kind: 'range'; start: string; end: string; nextDay?: true };
 
@@ -14,16 +14,13 @@ export type ClockTime =
  */
 export type ReadTime = ClockTime | { kind: 'question'; question: number };
 
-/** One option read from the phrase; `time` is null for a whole day or a range of days. */
+/** `time` is null for a whole day or a range of days. */
 export interface ReadOption {
   dates: ReadDates;
   time: ReadTime | null;
 }
 
-/**
- * A time to ask "morning or afternoon?" about: the words that said it, every date it is asked
- * of and its two readings.
- */
+/** A time to ask "morning or afternoon?" about, with every date it is asked of. */
 export interface TimeQuestion {
   fragment: string;
   dates: string[];
@@ -60,7 +57,6 @@ export type ReadNotice =
   | { kind: 'pastTime'; fragment: string }
   | { kind: 'tooMany' };
 
-/** The answer of the reader for one phrase. */
 export interface DatesRead {
   /** The options, in the phrase's order; none with `tooMany` or when nothing is understood. */
   options: ReadOption[];

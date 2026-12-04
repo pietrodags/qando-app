@@ -1,10 +1,7 @@
 // The parts a phrase names, as said, before any calendar arithmetic: the phrase reader writes
 // them and the calendar turns them into options.
 
-/**
- * Words of the phrase as written, and where they start in it (the place of their first
- * character): what the order of the phrase goes by.
- */
+/** Words of the phrase as written and where they start in it: the phrase's order goes by it. */
 export interface Fragment {
   text: string;
   offset: number;
@@ -26,7 +23,6 @@ export interface DayRef {
   endOfMonth?: number | undefined;
 }
 
-/** A month, with its year when said (`yearOffset` as in a day). */
 export interface MonthRef {
   month: number;
   year?: number | undefined;
@@ -34,10 +30,9 @@ export interface MonthRef {
 }
 
 /**
- * A stretch of time said as such, in one of these forms: the `months` named (one or several:
- * "de julio y agosto"; `through` when said from one to another, which alone is one range); the
- * month `monthOffset` months from this one; the week `weekOffset` weeks from this one; the days
- * `before` a day; the days `from` a day (today when absent) `to` another.
+ * A stretch of time, in one of these forms: `months` (`through`: said from one to another, one
+ * range); `monthOffset` or `weekOffset` from this month or week; the days `before` a day; the
+ * days `from` a day (today when absent) `to` another.
  */
 export interface Period {
   months?: MonthRef[];
@@ -103,7 +98,6 @@ export interface PatternExpr {
   period?: Period;
   count?: number;
 }
-/** The nth weekdays of the months named or of the month `monthOffset` months from this one. */
 export interface NthExpr {
   kind: 'nth';
   nth: Nth;
@@ -118,7 +112,6 @@ export interface NthEachMonthExpr {
   until?: DayRef | undefined;
 }
 
-/** The date expression of an item. */
 export type Expr =
   | DayExpr
   | { kind: 'offset'; days: number }
@@ -184,7 +177,6 @@ export type Except =
   | { day: number; month?: number; nth?: never; weekday?: never }
   | { month: number; nth?: never; weekday?: never; day?: never };
 
-/** One thing the phrase names. */
 export interface Item extends Fragment {
   expr: Expr;
   times: Time[];

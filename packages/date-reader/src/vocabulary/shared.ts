@@ -1,5 +1,3 @@
-// What the three languages write the same way and belongs to none of them: symbols and the
-// short forms of chat.
 import type { Language } from './term.js';
 
 export const shared: Language = {
