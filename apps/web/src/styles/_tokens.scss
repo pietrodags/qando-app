@@ -1,10 +1,9 @@
-// Design tokens: the only place where colours, type, spacing, radii, shadows, layers and motion
-// get their values. Components use the semantic tokens (`--q-text`, `--q-available-bg`…), not the
-// palette. Documented in docs/design-tokens.md; contrast is checked by tokens.spec.ts.
+// Components use the semantic tokens (`--q-text`, `--q-available-bg`…), never the palette, the
+// colours named by their hue (`--q-grey-700`, `--q-green-200`…): only this file reads those.
+// docs/design-tokens.md lists the groups. `tokens.spec.ts` checks the contrast of every `--q-text*`
+// and `--q-on-*` token on the surfaces listed there, so a new one is added to its lists.
 
 :root {
-  // ---- Palette (primitives) --------------------------------------------------------------------
-
   --q-white: #fff;
 
   --q-grey-950: #222;
@@ -18,7 +17,6 @@
   --q-grey-300: #c1c1c1;
   --q-grey-200: #ccc;
   --q-grey-100: #f3f3f3;
-  // The paper of the drawing behind every page.
   --q-paper: #ebe8da;
   --q-slate-600: #5e6b7d;
 
@@ -60,42 +58,31 @@
   --q-rose-100: #ffe4e4;
   --q-rose-900: #8b3a3a;
 
-  // ---- Surfaces --------------------------------------------------------------------------------
-
   // Shown until the drawing behind every page is drawn (core/layout/waves-background).
   --q-page-bg: var(--q-paper);
-  // The room the page keeps for its scrollbars on each side, where they take room: a near-black
-  // grey that frames the drawing, the scrollbar's track the same grey and its thumb on it at 3:1
-  // (owner, 2026-11-28).
   --q-scrollbar-room: var(--q-grey-950);
   --q-scrollbar-thumb: var(--q-grey-600);
   --q-surface: var(--q-white);
   --q-surface-translucent: rgba(255, 255, 255, 0.8);
-  // The cards and the steps' tabs: white warmed a touch, so they sit with the drawing's paper
-  // behind them (owner, 2026-11-21).
+  // White warmed a touch, as the tabs', to sit with the drawing's paper behind them.
   --q-card-bg: linear-gradient(135deg, #fefdfb 0%, #f9f8f4 50%, #f1efe8 100%);
   --q-card-highlight: radial-gradient(circle at 20% 30%, #fff 0%, transparent 50%);
   --q-tab-bg: linear-gradient(135deg, #fcfbf9 0%, #f5f3ee 100%);
   --q-button-bg: linear-gradient(145deg, #fff, #f8f8f8);
-  // The thank-you card, and a confirmed date's: the greens of the drawing behind it, so it sits warm
-  // among its ribbons (owner, 2026-11-28), a sage ribbon fading into the palest one.
+  // The drawing's own greens, so the green cards sit warm among its ribbons.
   --q-success-bg: linear-gradient(180deg, var(--q-waves-left-mint-2), var(--q-waves-pale-sage-2));
   --q-toast-bg: var(--q-grey-850);
-  // The main action of a page or a question (confirm a date): a green darkened until it reads at
-  // 4.5:1 as the text of a white button (owner, 2026-11-22).
+  // Darkened until it reads at 4.5:1 as the text of a white button.
   --q-action: var(--q-green-700);
   --q-text-action: var(--q-action);
-  // A menu item under the pointer.
   --q-menu-item-hover-bg: var(--q-grey-100);
-  // A row of a list under the pointer ("Mis eventos"): a shade on the card, whatever its colour.
+  // Translucent: a shade on the card, whatever its colour.
   --q-list-row-hover-bg: rgba(0, 0, 0, 0.035);
   --q-scrim: rgba(0, 0, 0, 0.6);
   --q-divider: var(--q-grey-300);
-  // A faint line over a card's warm white: the one before "Cancelar evento" (owner, 2026-11-22).
   --q-divider-faint: rgba(0, 0, 0, 0.08);
   --q-divider-results: var(--q-mint-100);
 
-  // Votes and selections.
   --q-available-bg: var(--q-green-200);
   --q-available-soft-bg: var(--q-green-100);
   --q-preferred-bg: var(--q-green-300);
@@ -105,11 +92,8 @@
   --q-row-cross-marker: var(--q-green-75);
   --q-hover-tint: var(--q-green-tint);
 
-  // Notices.
   --q-notice-info-bg: linear-gradient(135deg, var(--q-amber-50) 0%, var(--q-amber-100) 100%);
   --q-notice-error-bg: linear-gradient(135deg, var(--q-rose-50) 0%, var(--q-rose-100) 100%);
-
-  // ---- Text ------------------------------------------------------------------------------------
 
   --q-text: var(--q-grey-700);
   --q-text-strong: var(--q-grey-950);
@@ -118,16 +102,14 @@
   --q-text-label: var(--q-grey-800);
   --q-text-muted: var(--q-grey-650);
   --q-text-subtle: var(--q-grey-600);
-  // What a person types in a text field: lighter than the text around it, still 4.5:1.
   --q-text-typed: var(--q-grey-600);
   --q-text-day-header: var(--q-slate-600);
   --q-text-option-flexible: var(--q-peach-800);
   --q-text-option-choose: var(--q-blue-700);
-  // Exempt from contrast (WCAG 1.4.3): days that cannot be chosen.
+  // These two are exempt from contrast (WCAG 1.4.3): only for what cannot be chosen or pressed.
   --q-text-disabled: var(--q-grey-200);
   --q-text-inactive: var(--q-grey-400);
 
-  // Text on coloured surfaces.
   --q-on-available: var(--q-teal-900);
   --q-on-preferred: var(--q-teal-950);
   // Deliberately light (2:1): middle days of a range read as secondary. Listed exception.
@@ -143,11 +125,7 @@
   --q-on-notice-info: var(--q-amber-900);
   --q-on-notice-error: var(--q-rose-900);
 
-  // ---- Accents, indicators and rings -----------------------------------------------------------
-
-  // The dot beside every step's label.
   --q-step-dot: #ff9a79;
-  // The dot beside the management and results pages' corner label.
   --q-page-dot: #8eb4c8;
   // Accent colours of the dev playground's sample content.
   --q-accent-blue: var(--q-blue-300);
@@ -156,59 +134,44 @@
 
   --q-holiday-national: rgba(201, 85, 80, 1);
   --q-holiday-local: rgba(95, 165, 182, 1);
-  // The drawing's emerald, dark enough for the white check on it to reach 3:1.
+  // Dark enough for the white check on it to reach 3:1.
   --q-success-icon: var(--q-waves-deep-emerald-1);
-  // The voting page once voting has ended: the circle behind each state's icon, and the
-  // cancelled card's background (the confirmed card takes the thank-you green, --q-success-bg).
+  // The circle behind each state's icon on the voting page once voting has ended.
   --q-ended-closed-icon: var(--q-grey-600);
   --q-ended-confirmed-icon: var(--q-success-icon);
-  // The cancelled card in a warm peach coral that goes with the cream paper and the greens,
-  // ending in a warm white as the other cards do, its crossed-out calendar on a toasted coral (the
-  // white calendar on it at 3.4:1, an icon's 3:1); the red of "Cancelar evento" stays (owner,
-  // 2026-11-28).
+  // A coral that goes with the cream paper and the greens, not the red of "Cancelar evento".
   --q-ended-cancelled-icon: #d96c4f;
   --q-ended-cancelled-bg: linear-gradient(180deg, #f9d3c2, #fdf0e8);
   --q-success-check: var(--q-white);
   --q-spinner-arc: var(--q-green-accent);
-  // A page loading: the spinner alone, straight on the drawing (owner, 2026-11-29). Its arc in the
-  // strongest text grey, 3:1 on every colour of the drawing (3.9:1 on the waves' deepest green,
-  // behind it on a phone on its side; the text's own grey 1.9:1); its ring a shade of whatever
-  // lies behind it.
+  // The loading spinner lies straight on the drawing: its arc reaches 3:1 on every colour of it,
+  // which the text's own grey does not, and its ring is a shade of whatever lies behind it.
   --q-loading-arc: var(--q-text-strong);
   --q-loading-track: rgba(0, 0, 0, 0.12);
   --q-share-icon: rgba(0, 0, 0, 0.6);
   --q-danger: var(--q-red-alert);
-  // The way of a range being made on the calendar: red as the trash under the mouse.
   --q-drag-arrow: var(--q-danger);
-  // The app's one trash: the grey of the text around it (owner, 2026-11-28).
   --q-trash: var(--q-text);
-  // The assistants' logos before their names: Claude's (and Claude Code's) in its own orange,
-  // ChatGPT's in the text's grey, #555, instead of its black (owner, 2026-11-28).
   --q-claude-logo: #d97757;
+  // The text's grey on purpose, not ChatGPT's own black.
   --q-chatgpt-logo: var(--q-text);
-  // That red as the text of a white button ("Cancelar evento"), darkened just enough to read at
-  // 4.5:1 down to the button's #f8f8f8 (owner, 2026-11-22).
+  // --q-danger darkened just enough to read at 4.5:1 as the text of a white button.
   --q-text-danger: var(--q-red-alert-dark);
   --q-engaged: var(--q-red-500);
 
-  // What waits for an answer and cannot be used meanwhile (the fields of a step being sent).
   --q-busy-opacity: 0.55;
 
   --q-focus-color: var(--q-teal-900);
   --q-focus-width: 2px;
   --q-focus-offset: 2px;
 
-  // The outline of the days of options that overlap, answered by chips.
   --q-overlap-outline-width: 3px;
 
   --q-ring-neutral: rgba(102, 112, 126, 0.6);
   --q-ring-action: var(--q-green-accent);
-  // The drawing's emerald, as the green cards' check: round the chosen date on its white well and
-  // round "Enviar" under the mouse, at 3:1 on white (owner, 2026-11-28).
+  // The green cards' emerald (--q-success-icon), at 3:1 on white.
   --q-ring-confirm: var(--q-waves-deep-emerald-1);
   --q-ring-negative: var(--q-salmon-300);
-
-  // ---- Typography ------------------------------------------------------------------------------
 
   --q-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --q-font-brand: 'Comfortaa Variable', var(--q-font-ui);
@@ -243,8 +206,6 @@
   --q-lh-relaxed: 1.6;
   --q-lh-loose: 1.7;
 
-  // ---- Spacing and layout ----------------------------------------------------------------------
-
   --q-space-1: 2px;
   --q-space-2: 4px;
   --q-space-3: 5px;
@@ -264,31 +225,24 @@
   --q-account-menu-min-width: 220px;
   --q-account-menu-max-width: 310px;
   --q-account-menu-trash-size: 32px;
-  // The tip of the last step's "Voto anónimo": wider than its row, so it reads in a few lines.
   --q-help-tip-width: 288px;
   --q-logo-height: 20px;
   --q-icon-size: 24px;
   --q-icon-size-sm: 18px;
   --q-icon-size-xs: 16px;
-  // The room a small icon alone keeps for a finger, round it: the management card's trash.
   --q-touch-target: 44px;
-  // The > at the end of a row that opens a page ("Mis eventos").
   --q-row-arrow-size: 20px;
-  // An assistant's logo before its name: as large as the letters around it, sitting on their
-  // line, a narrow space before the name.
   --q-assistant-logo-size: 1em;
   --q-assistant-logo-gap: 0.3em;
   --q-assistant-logo-drop: -0.125em;
-  // The least room a row's texts keep beside its button before the button goes under them
-  // ("Desconectar" in "Apps conectadas").
+  // The least room a row's texts keep beside its button before the button goes under them.
   --q-row-text-min: 240px;
   --q-field-check-size: 14px;
   --q-success-icon-size: 100px;
   --q-success-check-stroke: 5px;
-  // The smart calendar's microphone: its button, its glyph, the room the text leaves it at its
-  // end, and the five bars that take the glyph's place while it listens.
   --q-mic-size: 34px;
   --q-mic-icon-size: 16px;
+  // The room the field's text leaves the microphone at its end.
   --q-mic-room: 52px;
   --q-mic-bar-width: 3px;
   --q-mic-bar-gap: 2.5px;
@@ -300,7 +254,6 @@
   --q-mic-bar-height-5: 8px;
   --q-thanks-change-max: 420px;
   --q-vote-notice-max: 420px;
-  // Sign-in page: the widest a text and each field get; the space between the code's digits.
   --q-sign-in-text-max: 440px;
   --q-sign-in-field-max: 380px;
   --q-sign-in-code-max: 260px;
@@ -311,24 +264,19 @@
   --q-spinner-stroke: 4px;
   --q-toast-padding: 12px 24px;
   --q-confirm-bubble-max: 340px;
-  // "Mis eventos": the list's highest (about seven and a half rows, never taller than the screen
-  // between the card's title and the round "+" under the list) and the fade at its foot while
-  // rows wait below (owner, 2026-11-21).
+  // About seven and a half rows, and never taller than the screen leaves between the card's title
+  // and the round "+" under the list.
   --q-my-events-list-max: min(700px, calc(100dvh - 325px));
   --q-my-events-fade: linear-gradient(to bottom, black calc(100% - 40px), transparent);
-  // The management page: its column of choices and links, and the confirmed card's icon.
   --q-manage-column-max: 520px;
   --q-manage-icon-size: 64px;
-  // The chevron of a management page section's heading, which opens and closes it.
   --q-manage-chevron-size: 22px;
   --q-toast-rise: 100px;
-  // Results: the attendee lists and the chart.
   --q-results-option-width: 280px;
   --q-results-bar-max: 250px;
   --q-results-bar-height: 32px;
   --q-results-swatch-size: 14px;
   --q-results-counter-gap: 55px;
-  // How long each answer takes to grow or shrink to its new share of a bar as the results change.
   --q-results-bar-change: 400ms;
   --q-names-chevron-size: 14px;
   --q-names-chevron-size-lg: 16px;
@@ -339,16 +287,12 @@
     var(--q-unavailable-strike) 50%,
     transparent calc(50% + 0.5px)
   );
-  // Sharing: the row of round channel icons, drawn from the icon's size (smaller under each of the
-  // management page's links); the gap and the glyphs are parts of it, so a row with no room
-  // shrinks as a whole.
   --q-share-channel-size: 50px;
   --q-share-channel-size-small: 40px;
+  // Ratios of the channel's size, so a row with no room shrinks as a whole.
   --q-share-gap-ratio: 0.3;
   --q-share-icon-ratio: 0.6;
   --q-share-brand-icon-ratio: 0.76;
-
-  // ---- Radii -----------------------------------------------------------------------------------
 
   --q-radius-none: 0;
   --q-radius-hair: 1px;
@@ -364,8 +308,6 @@
   --q-radius-xl: 30px;
   --q-radius-pill: 9999px;
   --q-radius-circle: 50%;
-
-  // ---- Elevation and borders (neumorphic recipe) -----------------------------------------------
 
   --q-shadow-card: inset 2px 2px 3px rgba(255, 255, 255, 1), 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-shadow-raised:
@@ -397,8 +339,6 @@
   --q-border-list-divider: 1px solid var(--q-divider);
   --q-border-faint-divider: 1px solid var(--q-divider-faint);
 
-  // ---- Layers ----------------------------------------------------------------------------------
-
   --q-z-below: -1;
   --q-z-cell: 1;
   --q-z-cell-raised: 10;
@@ -410,10 +350,6 @@
   --q-z-overlay: 2000;
   --q-z-popover: 3000;
 
-  // ---- Background waves ------------------------------------------------------------------------
-
-  // The drawing behind the pages: the paper under the ribbons, each ribbon's gradient stops, and
-  // the contour lines that cross them.
   --q-waves-paper-1: #f4f1e8;
   --q-waves-paper-2: #f1eee4;
   --q-waves-paper-3: #eae6da;
@@ -464,13 +400,9 @@
   --q-waves-line-10: rgb(150 142 125 / 13%);
   --q-waves-line-11: rgb(28 86 46 / 15%);
   --q-waves-line-12: rgb(18 60 34 / 18%);
-  // The paper's grain over the drawing: a fine grey noise, multiplied.
   --q-waves-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   --q-waves-grain-opacity: 0.14;
-  // How far from the screen's lower left corner the button that pauses the waves sits.
   --q-waves-toggle-margin: var(--q-space-8);
-
-  // ---- Motion ----------------------------------------------------------------------------------
 
   --q-duration-instant: 100ms;
   --q-duration-fast: 150ms;
@@ -480,8 +412,8 @@
   --q-duration-sink: 350ms;
   --q-duration-celebrate: 700ms;
   --q-duration-spin: 1s;
-  // With reduced motion the loading spinner does not turn: its arc fades into its ring and back
-  // in this time (owner, 2026-11-29). Not cut for reduced motion: it is what plays then.
+  // With reduced motion the loading spinner does not turn: its arc fades into its ring and back in
+  // this time. Not cut for reduced motion: it is what plays then.
   --q-loading-pulse-duration: 2s;
 
   --q-ease: ease;
@@ -491,7 +423,6 @@
   --q-ease-substep: cubic-bezier(0.2, 0.6, 0.2, 1);
   --q-ease-curtain: cubic-bezier(0.45, 0, 0.55, 1);
 
-  // Step stack (one shared component): the 0.35 s family.
   --q-step-duration: 350ms;
   --q-step-collapse-duration: 400ms;
   --q-step-radius-duration: 600ms;
@@ -502,27 +433,23 @@
   --q-step-tab-height: 50px;
   --q-step-tab-scale: 0.05;
 
-  // A page's card as it arrives (`arrival`): it fades in rising a little and its pieces come in
-  // one after another; a page loading waits before its spinner shows, a second: the app's server
-  // answers in 0.4 to 0.75 s, and a shorter wait made it flash between pages (owner, 2026-11-29).
-  // The same with reduced motion: a wait is not motion.
-  // The motion's smooth curve, GSAP's `power2.out` written for CSS: a page's card shows before
-  // the motion's engine has loaded.
   --q-arrive-duration: 400ms;
+  // GSAP's `power2.out` written for CSS: a page's card shows before the motion's engine has loaded.
   --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;
   --q-arrive-stagger-duration: 60ms;
+  // The app's server answers in 0.4 to 0.75 s, and a shorter wait lets the spinner flash between
+  // pages. Not zero with reduced motion: a wait is not motion.
   --q-loading-delay-duration: 1000ms;
 
-  // The microphone's bars: one swing while it listens and while words come, and the beat their
-  // swings are apart by.
   --q-mic-listening-duration: 1200ms;
   --q-mic-hearing-duration: 600ms;
   --q-mic-bar-beat: 50ms;
 }
 
-// Reduced motion: every duration is zero, so components need no special case.
+// Reduced motion: every duration token is zero here, which `tokens.spec.ts` checks, so components
+// need no special case.
 @media (prefers-reduced-motion: reduce) {
   :root {
     --q-duration-instant: 0ms;

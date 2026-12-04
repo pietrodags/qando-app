@@ -1,15 +1,8 @@
 @use 'breakpoints' as bp;
 
-// The month calendar shared by the pages' steps, inside the step card (StepStack): its white
-// card, its title, the grid of weekdays and days, and the size of a day. The calendar where days
-// are chosen (the wizard's dates) also takes from here the row of the month's arrows and a day as
-// a button (`header`, `picker-grid`, `weekdays-gap`, `day-margin`, `day-place`, `day-button`); its
-// month's arrows are the steps' navigation arrows (`controls.nav-arrow`).
-
 // How far a month's card reaches past the step's sides below 650 px, into the step card's padding.
 $bleed: calc(var(--q-space-8) - var(--q-space-4));
 
-// The white card around a month. Below 650 px it reaches into the step card's padding.
 @mixin card {
   margin-inline: calc($bleed * -1);
   padding: var(--q-space-6) var(--q-space-1) var(--q-space-5);
@@ -23,8 +16,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// A `$property` of what lies on a month's card, `$inset` from the step's own side: below 650 px
-// the card reaches past that side by its bleed.
 @mixin from-step-side($property, $inset) {
   #{$property}: calc($inset + $bleed);
 
@@ -33,7 +24,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// The month's name and year above the grid. Its margin is the component's.
 @mixin month-title {
   color: var(--q-on-available);
   font-size: var(--q-fs-2xl);
@@ -41,9 +31,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   text-align: center;
 }
 
-// Seven columns, Monday first: the weekdays' row, then the days. It is the container whose width
-// a day's height is measured against.
 @mixin grid {
+  // A day's height is measured against this container's width (`day-height`).
   container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -52,7 +41,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   text-align: center;
 }
 
-// A weekday's initial, above its column.
 @mixin weekday {
   padding: var(--q-space-2) 0;
   color: var(--q-text-day-header);
@@ -61,8 +49,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   text-transform: uppercase;
 }
 
-// For the component's `:host`. Below 650 px each day is as tall as it is wide, so its pill is a
-// circle on any phone; from 650 px the days have a fixed height.
+// For the component's `:host`. Below 650 px a day is as tall as it is wide, so its pill is a circle
+// on any phone.
 @mixin day-height {
   // Read on each day, where 100cqi is the grid's width: a column less the day's side margins.
   --day-height: calc(100cqi / 7 - var(--q-space-1) * 2);
@@ -72,8 +60,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// While a finger rests on a day (LongPress), a ring fills around it and closes when the
-// long-press fires. For the `::after` of the element the finger rests on, which is positioned.
+// For the `::after` of the element the finger rests on (`LongPress`, which gives it
+// `--hold-duration`); that element is positioned.
 @mixin hold-ring {
   content: '';
   position: absolute;
@@ -90,7 +78,7 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   animation: hold-fill var(--hold-duration) linear forwards;
 }
 
-// The ring's filling: once, outside any rule, in each stylesheet that draws the ring.
+// Included once, outside any rule, in each stylesheet that draws the ring.
 @mixin hold-ring-motion {
   @property --hold-progress {
     syntax: '<angle>';
@@ -105,7 +93,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// A day's cell: its number centred, as tall as `day-height` says.
 @mixin day-cell {
   display: flex;
   align-items: center;
@@ -114,8 +101,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   font-size: var(--q-fs-base);
 }
 
-// The row above the grid: the arrow to the month before, the month's title and the arrow to the
-// month after.
 @mixin header {
   display: flex;
   align-items: center;
@@ -123,7 +108,6 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   margin: 0 var(--q-space-4) var(--q-space-4);
 }
 
-// The grid of a calendar where days are chosen: its rows further apart from 650 px.
 @mixin picker-grid {
   @include grid;
 
@@ -132,7 +116,7 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// The weekdays over the days, as far from them as a row of days from the next.
+// As far from the days as `picker-grid` keeps a row of days from the next.
 @mixin weekdays-gap {
   margin-block-end: var(--q-space-3);
 
@@ -141,8 +125,7 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// For the component's `:host`: a day's side margins, wider from 650 px, where its height no
-// longer follows its width.
+// For the component's `:host`.
 @mixin day-margin {
   --day-margin: var(--q-space-1);
 
@@ -151,18 +134,15 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
-// A day's place in the grid: the place of a day that cannot be chosen takes the presses the day
-// does not.
 @mixin day-place {
   display: grid;
 
+  // A day that cannot be chosen takes no press (`day-button`): its place shows the cursor.
   &.off {
     cursor: not-allowed;
   }
 }
 
-// A day that can be chosen: a pill, empty while free, tinted under the mouse; a day that cannot
-// be chosen (disabled, or with the class `off` where it is no button) is pale and takes no press.
 @mixin day-button {
   @include day-cell;
 
@@ -180,6 +160,7 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
     background-color var(--q-duration-base) var(--q-ease),
     color var(--q-duration-base) var(--q-ease);
 
+  // `off`: a day that cannot be chosen where it is no button.
   &:disabled,
   &.off {
     color: var(--q-text-disabled);

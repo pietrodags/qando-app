@@ -1,8 +1,3 @@
-/**
- * Colour contrast helpers for the design-token tests (WCAG 2.2 relative luminance).
- * Only the test suite imports this file; it never reaches the app bundle.
- */
-
 export interface Rgba {
   r: number;
   g: number;

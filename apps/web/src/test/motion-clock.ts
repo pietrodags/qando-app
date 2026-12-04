@@ -1,10 +1,7 @@
 import { gsap } from 'gsap';
 
-/** The clock of the motion (GSAP's) in a test: still until the test moves it on. */
 export interface MotionClock {
-  /** Moves every motion on by `ms` milliseconds. */
   advance(ms: number): void;
-  /** Gives GSAP its own frames back, with no motion left from the test. */
   uninstall(): void;
 }
 

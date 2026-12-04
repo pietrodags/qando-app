@@ -1,10 +1,7 @@
 @use 'breakpoints' as bp;
 
-// The texts of a card that asks one thing in the middle of the page, centred: its heading, the
-// lead under it, a label, and the small lines that hint or say what went wrong. The steps that
-// ask for an email or a code have them (`sign-in-step`, with their field and buttons), and so
-// does the consent page, whose buttons are a dialog's answers: it takes the texts alone, since
-// the step's `.action` is another button than an answer's.
+// Apart from `sign-in-step` for the consent page, which takes the texts alone: its buttons are a
+// dialog's answers, and the step's `.action` is another button than an answer's.
 .title {
   margin: 0 0 var(--q-space-7);
   color: var(--q-text);

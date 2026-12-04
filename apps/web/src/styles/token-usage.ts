@@ -1,8 +1,7 @@
 /**
- * Finds values written by hand in a component stylesheet (colours, lengths, durations) that
- * should come from a design token. Only the test suite imports this file.
+ * The values written by hand in a stylesheet (colours, lengths, durations) where a design token
+ * should be.
  */
-
 export function literalValues(css: string): string[] {
   // Built here, not when the module loads: a value built at load time is a static mutant, which
   // mutation testing can only check by running every test.

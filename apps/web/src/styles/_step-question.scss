@@ -1,6 +1,3 @@
-// The question a wizard's step asks under its label ("¿Cuándo?", "¿A qué hora?", "¿Confirmas?"),
-// in place of instructions: centred, in the brand font of the labels and bold as they are, in the
-// text's grey, between the text's size and the first step's question.
 @mixin step-question {
   margin: 0;
   color: var(--q-text);

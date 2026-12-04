@@ -1,14 +1,12 @@
-/**
- * The screen a test runs on. jsdom answers no media query, so each test says which ones match
- * (`(min-width: 650px)`, `(pointer: coarse)`…); any other query does not. `window.matchMedia`
- * then returns real `MediaQueryList`s that read the current answer and hear its changes.
- */
 export interface TestScreen {
   /** Whether `query` matches from now on; its lists send `change` when the answer changes. */
   set(query: string, matches: boolean): void;
 }
 
-/** Replaces `window.matchMedia` with one answering `matching`, changed later by `set`. */
+/**
+ * Replaces `window.matchMedia`, as jsdom answers no media query: a query matches only where
+ * `matching`, or `set` later, says so, and its lists read the current answer.
+ */
 export function installTestScreen(matching: Readonly<Record<string, boolean>> = {}): TestScreen {
   const answers = new Map(Object.entries(matching));
   const lists = new Set<TestMediaQueryList>();

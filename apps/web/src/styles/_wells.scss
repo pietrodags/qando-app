@@ -1,8 +1,5 @@
 @use 'controls';
 
-// What the management page's lists of links and of emails share: inside their section, a help
-// line, then white wells, each with its name over a line and its actions beside them.
-
 :host {
   display: flex;
   flex-direction: column;

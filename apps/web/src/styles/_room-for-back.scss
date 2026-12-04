@@ -1,8 +1,8 @@
 @use 'breakpoints' as bp;
 
-// The room a card's title keeps at both sides when the arrow back stands before it
-// (`app-back-link`, at the card's left edge), so the title stays centred over the card: the
-// arrow's width and a gap, less the card's own padding at the sides on a phone and from a tablet.
+// For a card's title with the arrow back before it (`app-back-link`, at the card's left edge): the
+// same room at both sides, so the title stays centred over the card. `$padding` and
+// `$padding-tablet` are the card's own padding at its sides.
 @mixin room-for-back($padding, $padding-tablet) {
   &.with-back {
     padding-inline: calc(var(--q-space-11) + var(--q-space-4) - #{$padding});

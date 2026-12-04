@@ -1,8 +1,6 @@
 @use 'breakpoints' as bp;
 
-// The label in a card's top right corner, a coloured dot before its text: the wizard's steps and
-// the management and results pages. The same place, size and dot on every card, only the dot's
-// colour its own; the card is the label's containing block.
+// The card it labels is its containing block, so the card is positioned.
 @mixin corner-label($dot) {
   position: absolute;
   top: var(--q-space-7);
