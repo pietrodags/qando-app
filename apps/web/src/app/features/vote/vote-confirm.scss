@@ -1,7 +1,5 @@
 @use 'controls';
 
-// The confirmation: the card's own background over the whole card, a bubble with
-// the text and two buttons below it, fading in.
 .overlay {
   position: absolute;
   inset: 0;
@@ -54,7 +52,6 @@
   gap: var(--q-space-10);
 }
 
-// The step's round buttons; the check that sends glows green under the mouse.
 .button {
   @include controls.round-button;
 
@@ -63,7 +60,7 @@
     cursor: progress;
   }
 
-  // Held by a rate limit, as the other held buttons (owner, 2026-11-08).
+  // A rate limit lasts longer.
   &.waiting:disabled {
     box-shadow: none;
     color: var(--q-text-disabled);

@@ -1,17 +1,13 @@
 import type { Option } from '@qando/contracts';
 import { type Shape, shapeOf } from '../../shared/ui/day-shape';
 
-/**
- * What one tap answers: a date with every one of its times, or a range. Dates are calendar
- * values in the event's time zone, as `YYYY-MM-DD`.
- */
+/** What one tap answers: a date with every one of its times, or a range. Dates as `YYYY-MM-DD`. */
 export interface DateChoice {
   readonly optionIds: readonly string[];
   readonly start: string;
   readonly end: string;
 }
 
-/** One day of a month grid. */
 export interface CalendarDay extends Shape {
   readonly date: string;
   readonly day: number;
@@ -20,10 +16,7 @@ export interface CalendarDay extends Shape {
    * the day; none when it was not proposed or is in options that overlap.
    */
   readonly optionIds: readonly string[];
-  /**
-   * The choices on this day when it is in options that overlap: the day is only outlined, and
-   * each choice is answered by its chip. Empty otherwise.
-   */
+  /** The choices on this day when it is in options that overlap; empty otherwise. */
   readonly overlaps: readonly DateChoice[];
   /** The whole overlap the day is in, across rows and months; `null` outside one. */
   readonly overlap: Overlap | null;
@@ -53,16 +46,13 @@ export interface Overlap {
   readonly end: string;
 }
 
-/** What a proposed day is part of: one choice alone, or an overlap. */
 type Placement =
   | { readonly kind: 'choice'; readonly choice: DateChoice }
   | { readonly kind: 'overlap'; readonly overlap: Overlap };
 
 /**
- * The months the participant pages through: every month with at least one proposed day, in
- * order. A single date is a day of its own, even next to another one; only a range joins its
- * days, and is cut where it wraps to the next week row or month. Options that share a day are
- * drawn together as one outline and answered by their chips.
+ * Every month with a proposed day, in order. A single date is a day of its own, even next to
+ * another one: only a range or an overlap joins its days.
  */
 export function calendarMonths(options: readonly Option[]): CalendarMonth[] {
   const placements = new Map<string, Placement>();
@@ -80,8 +70,8 @@ export function calendarMonths(options: readonly Option[]): CalendarMonth[] {
 }
 
 /**
- * The shape of a choice inside a grid (a month or a strip), by date: how each of its days in the
- * grid joins the next, as a range is drawn. Days of the choice outside the grid are left out.
+ * The shape of a choice's days in a grid (a month or a strip), by date; its days outside the grid
+ * are left out.
  */
 export function shapeIn(grid: DayGrid, choice: DateChoice): ReadonlyMap<string, Shape> {
   const shape = new Map<string, Shape>();
@@ -93,10 +83,7 @@ export function shapeIn(grid: DayGrid, choice: DateChoice): ReadonlyMap<string, 
   return shape;
 }
 
-/**
- * The days of an overlap on their own, seven to a row from its first day and across months:
- * outlined as one shape, cut where it wraps a row, each with the choices that contain it.
- */
+/** The days of an overlap on their own, seven to a row from its first day and across months. */
 export function stripOf(overlap: Overlap): DayGrid {
   const dates = datesFrom(overlap.start, overlap.end);
   const grid = { leadingBlanks: 0, days: dates };
@@ -113,7 +100,6 @@ export function stripOf(overlap: Overlap): DayGrid {
   };
 }
 
-/** Each date with all of its times, and each range: by start date, a single date first. */
 function choicesOf(options: readonly Option[]): DateChoice[] {
   const singles = new Map<string, string[]>();
   const ranges: DateChoice[] = [];
@@ -131,8 +117,8 @@ function choicesOf(options: readonly Option[]): DateChoice[] {
 }
 
 /**
- * The choices grouped by the days they share. Sorted by start date, a choice overlaps the
- * group so far exactly when it starts before the group ends.
+ * `choices` must come sorted by start date: one then overlaps the group so far exactly when it
+ * starts no later than the group ends.
  */
 function overlapsOf(choices: readonly DateChoice[]): Overlap[] {
   const overlaps: { choices: DateChoice[]; start: string; end: string }[] = [];
@@ -208,7 +194,7 @@ function datesFrom(start: string, end: string): string[] {
   return dates;
 }
 
-/** 0 = Monday … 6 = Sunday. A date-only ISO string is read as UTC, as it is shown. */
+/** 0 = Monday … 6 = Sunday. A date-only ISO string is read as UTC. */
 function mondayFirstWeekday(date: string): number {
   return (new Date(Date.parse(date)).getUTCDay() + 6) % 7;
 }

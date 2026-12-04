@@ -33,7 +33,6 @@ describe('VoteDays', () => {
   let screen: TestScreen;
 
   beforeEach(() => {
-    // jsdom has neither pointer nor width: both are the test's choice.
     screen = installTestScreen({ [WIDE]: true });
     TestBed.configureTestingModule({ imports: [VoteDays], providers: [provideI18n()] });
   });

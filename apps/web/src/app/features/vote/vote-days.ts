@@ -34,9 +34,8 @@ import {
 } from './calendar-months';
 import { type HourPreview, hourPreview } from './hour-preview';
 
-/** Touch screens get the touch instructions; a mouse keeps the double-click ones. */
 const TOUCH_QUERY = '(pointer: coarse)';
-/** From the tablet breakpoint the chips are below the calendar; below it, in a modal. */
+/** The tablet breakpoint, `$tablet` of `_breakpoints.scss`. */
 const WIDE_QUERY = '(min-width: 650px)';
 
 const STATES: readonly VoteState[] = ['available', 'preferred', 'unavailable'];
@@ -45,37 +44,16 @@ const DAY_STATES: readonly VoteState[] = ['available', 'unavailable'];
 
 let nextHintId = 0;
 
-/** The options whose times are previewed, and the day or chip the preview points at. */
 interface Previewed {
   readonly anchor: HTMLElement;
   readonly optionIds: readonly string[];
 }
 
-/** An overlap open in the modal and its days: a new one each time the modal opens. */
 interface Opened {
   readonly overlap: Overlap;
   readonly strip: DayGrid;
 }
 
-/**
- * Step 2 of the voting page: a calendar, a month at a time, where the voter answers each
- * proposed day. A tap or click toggles available ↔ unavailable; the preferred day (one at most)
- * is chosen by a long-press on touch, a double-click with a mouse or Shift+Enter. A range is one
- * option: any of its days answers it. Back leaves through the first month, and the check on the
- * last month says the days are answered.
- *
- * In an event with times, a day stands for all of its times: it is unavailable when every one of
- * them is, a tap turns them all unavailable or all available again, and the preferred answer is
- * left to the times. The last month then goes on to them, unless no day is possible. Over a day
- * that is not unavailable, the mouse, or a finger resting on it, previews its times above it.
- *
- * Options that share days are drawn as one outline that answers nothing, and each one is answered
- * by a chip, with the same gestures as a day. From the tablet breakpoint the chips are below the
- * calendar: the mouse over a chip, or the keyboard focus on it, paint its days in its answer, and
- * the mouse over an outlined day lifts the chips that contain it. Below it, a tap on an outlined
- * day opens its overlap in a modal: its days as a strip and its chips, the last one answered
- * painted in the strip; the outline shows the answers once it closes.
- */
 @Component({
   selector: 'app-vote-days',
   imports: [DateChip, Dialog, LongPress, NgTemplateOutlet, StepPager, Tooltip, TranslocoPipe],
@@ -90,17 +68,11 @@ interface Opened {
   },
 })
 export class VoteDays {
-  /** The event's options, in chronological order. */
   readonly options = input.required<readonly Option[]>();
-  /** One answer per option, shared with the page. */
   readonly answers = model.required<Answers>();
-  /** The organizer replaced the options since the page loaded: a notice over the days says so. */
   readonly optionsChanged = input(false);
-  /** Back from the first month: to step 1. */
   readonly back = output();
-  /** The check on the last month: the days are answered. */
   readonly done = output();
-  /** The arrow on the last month of an event with times: on to choose the times. */
   readonly toTimes = output();
 
   private readonly locale = inject(TranslocoService).getActiveLang();
@@ -122,7 +94,6 @@ export class VoteDays {
   protected readonly keyboardHint = computed(() =>
     this.withTimes() ? 'vote.days.keyboardHintWithTimes' : 'vote.days.keyboardHint',
   );
-  /** The last month goes on to the times: the event has them and some day is possible. */
   protected readonly goesToTimes = computed(
     () => this.withTimes() && this.options().some(({ id }) => this.answers()[id] !== 'unavailable'),
   );
@@ -135,8 +106,7 @@ export class VoteDays {
   protected keyboardLast = false;
 
   protected readonly months = computed(() => calendarMonths(this.options()));
-  // The template only reads plain values of computed signals: a mutant that makes one return
-  // nothing must still compile.
+  // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly pageCount = computed<number>(() => this.months().length);
   /** On the first month when the options are replaced: the months are others. */
   protected readonly page: WritableSignal<number> = linkedSignal<readonly Option[], number>({
@@ -160,13 +130,12 @@ export class VoteDays {
   /** The chips of the outlined day under the mouse: they lift. */
   protected readonly liftedChips = signal<readonly DateChoice[]>([]);
   private readonly wide = signal(window.matchMedia(WIDE_QUERY).matches);
-  /** Below the tablet breakpoint: an overlap opens in a modal. */
   protected readonly phone = computed(() => !this.wide());
-  /** The overlap open in the modal; `null` while it is closed. */
   protected readonly opened = signal<Opened | null>(null);
   /**
-   * The modal of each opening: one opened again before the page removed the one just closed
-   * (back, then a tap at once) is a new dialog, and the old one's late `close` leaves it alone.
+   * A list of at most one, so that `@for` builds a new dialog for each opening: one opened again
+   * before the page removed the one just closed (back, then a tap at once) is left alone by the old
+   * one's late `close`.
    */
   protected readonly openings = computed<readonly Opened[]>(() => {
     const opened = this.opened();
@@ -206,33 +175,27 @@ export class VoteDays {
     return `${chipLabel(chip.start, chip.end, this.locale)}, ${dates}`;
   }
 
-  /**
-   * The outline of a day in options that overlap: preferred when one of them is, unavailable
-   * when all of them are.
-   */
   protected outlineState(overlaps: readonly DateChoice[]): VoteState {
     const states = overlaps.map(({ optionIds }) => this.stateOf(optionIds));
     if (states.includes('preferred')) return 'preferred';
     return states.every((state) => state === 'unavailable') ? 'unavailable' : 'available';
   }
 
-  /** Opens the overlap of an outlined day in the modal, with nothing painted yet. */
   protected open(day: CalendarDay): void {
     if (!day.overlap) return;
     this.opened.set({ overlap: day.overlap, strip: stripOf(day.overlap) });
     this.stripPainted.set(null);
   }
-  /** The modal of `opening` was closed: unless another overlap was opened since. */
+
   protected closed(opening: Opened): void {
     if (this.opened() === opening) this.close();
   }
-  /** Closing the modal hides what was open in it: its paint and a preview of times. */
+
   protected close(): void {
     this.opened.set(null);
     this.previewed.set(null);
   }
 
-  /** In the modal, the chip just answered paints its days in the strip. */
   private paintInStrip(chip: DateChoice): void {
     this.stripPainted.set(chip);
   }
@@ -252,7 +215,7 @@ export class VoteDays {
     this.paintInStrip(chip);
   }
 
-  /** The mouse over a chip paints its days, and previews its times as a day does. */
+  /** Only the mouse: a finger's tap enters and leaves too. */
   protected chipEntered(event: PointerEvent, chip: DateChoice): void {
     if (event.pointerType !== 'mouse') return;
     this.painted.set(chip);
@@ -264,21 +227,19 @@ export class VoteDays {
     this.pointerLeft(event);
   }
 
-  /** The keyboard on a chip paints its days; a tap or click focuses it too, but paints nothing. */
   protected chipFocused(chip: DateChoice): void {
     if (this.keyboardLast) this.painted.set(chip);
   }
 
-  /** Leaving a chip unpaints it, unless another chip is painted by now. */
   protected chipBlurred(chip: DateChoice): void {
     if (this.painted() === chip) this.painted.set(null);
   }
-  /** The mouse over an outlined day lifts its chips; a finger passing over it does not. */
+
   protected outlinedEntered(event: PointerEvent, overlaps: readonly DateChoice[]): void {
     if (event.pointerType === 'mouse') this.liftedChips.set(overlaps);
   }
 
-  /** The answer a day shows: its option's, or, with times, the one its times make. */
+  /** Without times a day or a chip has one option: the first. */
   protected stateOf(optionIds: readonly string[]): VoteState | undefined {
     const [first = ''] = optionIds;
     return this.withTimes() ? dayState(this.answers(), optionIds) : this.answers()[first];
@@ -292,7 +253,6 @@ export class VoteDays {
     );
   }
 
-  /** A long-press: the preferred day, or, with times, a look at the day's times. */
   protected pressed(anchor: HTMLElement, optionIds: readonly string[]): void {
     if (this.withTimes()) this.showPreview(anchor, optionIds);
     else this.prefer(optionIds);
@@ -303,7 +263,6 @@ export class VoteDays {
     if (!this.withTimes()) this.answers.update((answers) => withPreferred(answers, first));
   }
 
-  /** The mouse over a day previews its times; a tap passing over it does not. */
   protected pointerEntered(event: PointerEvent, optionIds: readonly string[]): void {
     if (event.pointerType === 'mouse' && event.currentTarget instanceof HTMLElement) {
       this.showPreview(event.currentTarget, optionIds);
@@ -311,9 +270,8 @@ export class VoteDays {
   }
 
   /**
-   * Leaving the day hides its preview, and leaving the preview too, unless the mouse goes from
-   * one to the other: it can rest on the preview to read it. A finger leaves as it lifts: its
-   * preview stays until the next touch.
+   * The mouse may go from the day to its preview and back, to rest on the preview and read it. A
+   * finger leaves as it lifts: its preview stays until the next touch.
    */
   protected pointerLeft(event: PointerEvent): void {
     if (event.pointerType !== 'mouse') return;
@@ -331,7 +289,6 @@ export class VoteDays {
     }
   }
 
-  /** The last month's arrow: on to the times, or the days are answered. */
   protected goOn(): void {
     if (this.goesToTimes()) this.toTimes.emit();
     else this.done.emit();

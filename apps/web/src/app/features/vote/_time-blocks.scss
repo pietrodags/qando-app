@@ -1,6 +1,4 @@
-// The boxes of times of a column, as the voting page and the wizard's summary draw them. Their
-// heights are the units a column folds by (`foldOf` in `time-pages.ts`): a time 1, a range of
-// times 2, the whole day 3.
+// The page that includes these rules colours `.block`.
 @mixin rules {
   .blocks {
     display: flex;
@@ -13,11 +11,10 @@
     box-shadow: var(--q-shadow-well);
   }
 
-  // A long column (ScrollFold) shows the times that fit and scrolls the rest, without a scrollbar:
-  // ︿ ﹀ and the finger move it.
   .blocks.folded {
     overflow-y: auto;
     overscroll-behavior: contain;
+    // No scrollbar: ︿ ﹀ and the finger move it.
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -53,7 +50,6 @@
     }
 
     @media (hover: hover) {
-      // Darker and larger, with no band behind: the arrow itself answers the mouse.
       &:hover:enabled {
         color: var(--q-text-heading);
         transform: scale(1.4);
@@ -61,10 +57,11 @@
     }
   }
 
-  // One option: a time, a range of times or the whole day, coloured by its page. A folded box
-  // scrolls its times instead of squeezing them.
+  // `foldOf` in `time-pages.ts` counts a block by its height: a time 1, a range of times 2, the
+  // whole day 3.
   .block {
     position: relative;
+    // A folded box scrolls its times instead of squeezing them.
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -88,9 +85,9 @@
     &.range {
       height: calc(var(--q-space-11) + var(--q-space-10) + var(--q-space-1));
 
-      // A drawing as large as the sign a desktop wrote there at the smallest size of text (0.68 of
-      // that size wide, 0.83 tall), in the room its line took: one and a half times that size, the
-      // sign nearer its end. So the two times are where they were.
+      // As large as the arrow a line of text at the smallest size would write (0.68 of that size
+      // wide, 0.83 tall), in the room of that line: one and a half times that size tall, the arrow
+      // nearer its end.
       .arrow {
         inline-size: calc(var(--q-fs-3xs) * 0.68);
         block-size: calc(var(--q-fs-3xs) * 1.5);

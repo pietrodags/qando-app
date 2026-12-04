@@ -1,8 +1,5 @@
 @use 'breakpoints' as bp;
 
-// What steps 2 and 3 of the voting page share: the instructions, the legend of the answers, the
-// keyboard hint and the navigation under the step.
-
 .instructions {
   margin: var(--q-space-6) 0 var(--q-space-7);
   font-size: var(--q-fs-sm);
@@ -50,8 +47,6 @@
   }
 }
 
-// The row of arrows under the step (StepPager) lays itself out: the step only sets the room over
-// it.
 .nav {
   margin-top: var(--q-space-8);
 }

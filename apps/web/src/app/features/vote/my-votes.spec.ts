@@ -10,7 +10,6 @@ const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const mine = '/api/public/events/k3Jd9/participations/mine';
 const forbidden = { status: 403, statusText: 'Forbidden' };
 
-/** Lets a settled request's promise chain reach the next request. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -37,7 +36,6 @@ describe('MyVotes', () => {
     return TestBed.runInInjectionContext(() => new MyVotes());
   }
 
-  /** Answers the pending send of the event and returns the token it carried. */
   async function answer(eventId: string, status = 201): Promise<string> {
     await settle();
     const request = httpTesting.expectOne(`/api/public/events/${eventId}/participations`);
@@ -149,7 +147,6 @@ describe('MyVotes', () => {
 
     beforeEach(() => {
       held = [];
-      // The browser's lock manager: records which lock is held while the token is read.
       const locks = {
         request: (name: string, callback: () => unknown) => {
           held.push(name);
@@ -472,7 +469,6 @@ describe('MyVotes', () => {
     describe('from a link copied in part, in a browser that holds a vote', () => {
       const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
-      /** Opens the partial link and answers the silent read of the browser's own vote. */
       async function openedPartialLink(own: object | null, status = 200): Promise<MyVotes> {
         localStorage.setItem('qando.voteToken.k3Jd9', BROWSER_TOKEN);
         const votes = myVotes();
@@ -572,7 +568,6 @@ describe('MyVotes', () => {
     describe('from a link of another event, in a browser that holds a vote', () => {
       const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
-      /** Opens the link: its token holds no vote here (403), so the browser's own is read, unshown. */
       async function openedForeignLink(own: object): Promise<MyVotes> {
         localStorage.setItem('qando.voteToken.k3Jd9', BROWSER_TOKEN);
         const votes = myVotes();
