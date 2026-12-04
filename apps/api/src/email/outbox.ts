@@ -1,6 +1,3 @@
-// The email outbox: the emails of an event to its organizer, queued in the `notifications` table
-// in the same transaction as the change that calls for them, and sent from it one at a time, each
-// failed attempt followed by a longer wait. The table is the queue: no queue library.
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
@@ -8,12 +5,10 @@ import { notifications, type notificationType } from '../db/schema.js';
 import { describeError } from '../http/error-boundary.js';
 import type { EmailContent, SendEmail } from './email.js';
 
-/** The emails an event sends its organizer: the summary, and "voting closed" at each closing. */
 export type EventEmailType = (typeof notificationType.enumValues)[number];
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-/** An event's email, to whom it goes and when it is due. */
 export interface ScheduledEmail {
   readonly eventId: string;
   readonly type: EventEmailType;
@@ -22,11 +17,10 @@ export interface ScheduledEmail {
 }
 
 /**
- * Queues an event's email in the caller's transaction, so it is undone with the change. There is
- * one per event and type, never a second: one already queued becomes due again as a new one
- * (pending, not tried yet, a new message to mail clients), also when it failed. "Voting closed"
- * does so also once sent, as it is sent once per closing; a sent summary stays sent, as it is
- * sent once per event.
+ * Queues an event's email in the caller's transaction, so it is undone with the change. One
+ * already queued becomes due again as a new one (pending, not tried yet, a new message to mail
+ * clients), also when it failed. "Voting closed" does so also once sent, as it is sent once per
+ * closing; a sent summary stays sent, as it is sent once per event.
  */
 export async function scheduleEmail(
   queries: Database | Transaction,
@@ -59,11 +53,6 @@ export async function scheduleEmail(
  */
 const votingClosedDelayMs = 60_000;
 
-/**
- * Queues the event's "voting closed" email, due a minute after voting closes at `closesAt`, in
- * the caller's transaction. As with `scheduleEmail`, one already queued is due again at the new
- * closing, also once sent.
- */
 export function scheduleVotingClosed(
   queries: Database | Transaction,
   {
@@ -77,9 +66,8 @@ export function scheduleVotingClosed(
 }
 
 /**
- * Drops the event's "voting closed" email unless it was sent, in the caller's transaction: once a
- * date is confirmed it would ask to choose one, so a pending one is never sent and a failed one
- * never retried. One being sent meanwhile is dropped only if that attempt fails.
+ * For when a date is confirmed: the email would ask to choose one, so a pending one is never sent
+ * and a failed one never retried. One being sent meanwhile is dropped only if that attempt fails.
  */
 export async function dropUnsentVotingClosed(
   queries: Database | Transaction,
@@ -97,9 +85,8 @@ export async function dropUnsentVotingClosed(
 }
 
 /**
- * Makes an event's failed email due again at `at`, for one more attempt, when its organizer asks:
- * its attempts keep counting, so with the automatic waits spent a new failure records it failed
- * at once, and the organizer learns within a minute that it did not go. Answers whether it had
+ * One more attempt for a failed email, when its organizer asks. Its attempts keep counting, so
+ * with the automatic waits spent a new failure records it failed at once. Answers whether it had
  * failed; one sent, still being tried or never queued is left as it is.
  */
 export async function retryFailedEmail(
@@ -147,19 +134,16 @@ export interface OutboxSettings {
   readonly db: Database;
   readonly sendEmail: SendEmail;
   readonly compose: ComposeEmail;
-  /** The clock emails are due by. */
   readonly now: () => Date;
   readonly log: (entry: OutboxLogEntry) => void;
 }
 
 export interface EmailOutbox {
   /**
-   * Sends every email due now, the one due longest first, until none is left: a sent email is
-   * recorded sent and never sent again; a failed one is tried again after the next wait, or
-   * recorded failed after the last. Once `stopping` is aborted, ends after the email in progress,
-   * leaving the rest due. With `to`, only the emails to those recipients: the acceptance tests'
-   * route, where each scenario sends its own emails at its own time. Rejects only when the
-   * database cannot be reached.
+   * Sends every email due now, the one due longest first, until none is left. Once `stopping` is
+   * aborted, ends after the email in progress, leaving the rest due. With `to`, only the emails to
+   * those recipients (the acceptance tests' route). Rejects only when the database cannot be
+   * reached.
    */
   sendDue(stopping?: AbortSignal, to?: readonly string[]): Promise<void>;
 }
@@ -168,14 +152,14 @@ export interface EmailOutbox {
 const waitsMs = [1, 5, 15, 60].map((minutes) => minutes * 60_000);
 
 /**
- * The emails queued in the database, sent through `sendEmail`. Each one is taken with a lock kept
- * while it is written, sent and recorded: another outbox skips it, and if the API stops in between
- * the lock goes and it is sent again at the next start, also when the email server had taken it.
- * Delivery is at least once, as a lost notice is worse than a rare copy; the copy, as each attempt
- * after a failure, carries the email's id, so mail clients can tell it is the same message.
+ * Each email is taken with a lock kept while it is written, sent and recorded: another outbox
+ * skips it, and if the API stops in between the lock goes and it is sent again at the next start,
+ * also when the email server had taken it. Delivery is at least once, as a lost notice is worse
+ * than a rare copy; every copy carries the email's id, so mail clients can tell it is the same
+ * message.
  */
 export function emailOutbox({ db, sendEmail, compose, now, log }: OutboxSettings): EmailOutbox {
-  /** Sends the email due longest (to one of `to`, if given), if there is one; answers whether there was. */
+  /** Answers whether an email was due, sent or not. */
   const sendNext = (to: readonly string[] | undefined) =>
     db.transaction(async (tx) => {
       const [due] = await tx
@@ -245,10 +229,7 @@ export function emailOutbox({ db, sendEmail, compose, now, log }: OutboxSettings
 /** A code that names a failure without quoting anything: Nodemailer's `EENVELOPE`, a SQLSTATE. */
 const plainCode = /^[A-Z0-9_]{1,32}$/;
 
-/**
- * What of a failure may be stored and logged: `describeError`'s, with the error's own code and
- * the email server's reply code (e.g. `EENVELOPE 550`) when it has them.
- */
+/** What of a failure may be stored and logged, e.g. the code `EENVELOPE 550`. */
 function failureOf(error: unknown): ReturnType<typeof describeError> {
   const described = describeError(error);
   const { code, responseCode } = (error ?? {}) as { code?: unknown; responseCode?: unknown };

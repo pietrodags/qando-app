@@ -3,20 +3,17 @@ import { dayLabel, shortOptionLabel, zoneCity } from './date-labels.js';
 import type { EmailContent } from './email.js';
 import { renderEmail, type EmailBlock } from './render-email.js';
 
-/** What the summary says about an event, read when it is sent. */
 export interface SummaryEmailData {
-  /** The organizer's name, as the event keeps it. */
   readonly organizerName: string;
   readonly title: string;
   readonly note: string | null;
   /** In the event's order. */
   readonly options: readonly ProposedOption[];
   readonly timeZone: string;
-  /** The last day to vote (`YYYY-MM-DD`), in the event's time zone. */
+  /** `YYYY-MM-DD`, in the event's time zone. */
   readonly deadline: string;
   /** The event's public id, in the address of its participation and management pages. */
   readonly participationId: string;
-  /** qando's public address (`https://qando.app`). */
   readonly siteUrl: string;
 }
 
@@ -24,10 +21,8 @@ export interface SummaryEmailData {
 const mostPills = 8;
 
 /**
- * The email an organizer receives once the event is created (owner, 2026-11-21): its options,
- * the link to share, until when the group can vote and the button to the management page. That
- * page is linked without its token, which is never stored: a browser without a session signs in
- * first, so a forwarded email never manages the event.
+ * The management page is linked without its token, which is never stored: a browser without a
+ * session signs in first, so a forwarded email never manages the event.
  */
 export function summaryEmail({
   organizerName,

@@ -7,7 +7,7 @@ import { renderEmail, type EmailBlock, type EmailParts } from './render-email.js
 
 const siteUrl = 'https://qando.app';
 
-/** The web's static files, served at the site's root (found by package, also from a copy of the API). */
+/** Found by package, so also from a copy of the API. */
 const webPublic = new URL(
   'public/',
   pathToFileURL(createRequire(import.meta.url).resolve('@qando/web/package.json')),
@@ -25,14 +25,12 @@ function email(parts: Partial<EmailParts>) {
   });
 }
 
-/** The address of the logo the email shows. */
 function logoUrlOf(html: string): URL {
   const src = /<img src="([^"]+)"/.exec(html)?.[1];
   expect(src).toBeDefined();
   return new URL(src!);
 }
 
-/** The HTML between the greeting and the footer: one block per line or more. */
 function bodyOf(html: string): string {
   const start = html.indexOf('</p>\n', html.indexOf('Hola')) + '</p>\n'.length;
   return html.slice(
@@ -67,8 +65,6 @@ describe('renderEmail', () => {
   });
 
   it('links a logo the site serves, named after its content, so a new image gets a new address', () => {
-    // Mail clients keep a copy of each image by its address (Gmail's and Apple Mail's proxies):
-    // an image changed in place would keep showing the old copy, in new emails too.
     const { pathname } = logoUrlOf(email({}).html);
     const image = readFileSync(new URL(`.${pathname}`, webPublic));
     const contentHash = createHash('sha256').update(image).digest('hex').slice(0, 8);
@@ -262,7 +258,6 @@ describe('renderEmail', () => {
       },
     ];
 
-    /** A bar's part: as wide as its share of the votes, its count in its colours. */
     const cell = (width: string, background: string, colour: string, count: number) =>
       `<td width="${width}" bgcolor="${background}" style="background:${background};color:${colour};font-size:14px;font-weight:700;text-align:center;padding:7px 0;">${count}</td>`;
     const bar = (label: string, cells: string) =>

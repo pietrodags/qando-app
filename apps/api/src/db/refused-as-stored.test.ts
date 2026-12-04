@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { refusedAsStored } from './refused-as-stored.js';
 
-/** An error of PostgreSQL's driver, which says what was refused by its code. */
 const refused = (code: string) => Object.assign(new Error('refused'), { code });
 
 describe('refusedAsStored', () => {

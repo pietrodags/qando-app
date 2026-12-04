@@ -7,10 +7,8 @@ import { summaryEmail } from './summary-email.js';
 import { votingClosedEmail } from './voting-closed-email.js';
 
 /**
- * Writes an event's email from the event as it is when the email is sent, read in the sending
- * transaction: an event changed after its email was queued is written as it now is, and "voting
- * closed" counts every vote stored by then. The pages are linked under `siteUrl`, qando's public
- * address.
+ * An event changed after its email was queued is written as it is when the email is sent, and
+ * "voting closed" counts every vote stored by then.
  */
 export function composeEventEmail(siteUrl: string): ComposeEmail {
   return async ({ eventId, type }, tx) => {

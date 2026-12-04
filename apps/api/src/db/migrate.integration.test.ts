@@ -66,7 +66,6 @@ describe('the migration that gives every event an owner', () => {
     await rm(earlier, { recursive: true, force: true });
   });
 
-  /** Inserts an event as it was stored before accounts existed. */
   async function eventBeforeAccounts(organizerName: string, organizerEmail: string) {
     const result = await pool.query<{ id: string }>(
       `INSERT INTO events (public_id, results_id, management_token_hash, organizer_name,
@@ -130,7 +129,6 @@ describe('the migration that queues "voting closed" for the events still open', 
     await rm(earlier, { recursive: true, force: true });
   });
 
-  /** Inserts an event in `state` whose voting closes `closing` (SQL) from now, with no email queued. */
   async function eventBefore(state: string, closing: string) {
     const result = await pool.query<{ id: string; closes_at: Date }>(
       `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,
@@ -197,7 +195,6 @@ describe('the migration that adds the tables of the applications allowed to act 
     await rm(earlier, { recursive: true, force: true });
   });
 
-  /** The tables of the signing keys and of the applications, by name. */
   async function applicationTables(): Promise<string[]> {
     const result = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
@@ -271,7 +268,6 @@ describe('the migration that keeps one consent per account and application', () 
     await rm(earlier, { recursive: true, force: true });
   });
 
-  /** Stores a consent as the account's answer of `answered` left it. */
   const consent = (
     id: string,
     userId: string,
@@ -308,10 +304,6 @@ describe('the migration that keeps one consent per account and application', () 
   });
 });
 
-/**
- * A copy of the migrations folder that stops before `tag`, to build the database as it was
- * before that migration ran.
- */
 async function migrationsBefore(tag: string): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), 'qando-migrations-'));
   await cp(migrationsFolder, copy, { recursive: true });

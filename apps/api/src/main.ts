@@ -31,7 +31,6 @@ import { deleteExpired } from './retention/delete-expired.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
-// Signs the session cookies; the public address of the pages, which sessions are trusted from.
 const authSecret = process.env.BETTER_AUTH_SECRET;
 const publicUrl = process.env.BETTER_AUTH_URL;
 
@@ -53,8 +52,7 @@ const checkDatabase = databaseUrl ? createDatabaseCheck(pool) : () => Promise.re
 
 const db = createDatabase(pool);
 
-// The SMTP server sign-in codes and the events' emails are sent through: Scaleway in production, a local sink in
-// development (`SMTP_SECURE=false`, no user). The password is never logged.
+// A local sink in development sets `SMTP_SECURE=false` and no user.
 const smtpHost = process.env.SMTP_HOST;
 const sendEmail: SendEmail = smtpHost
   ? smtpEmail({
@@ -75,17 +73,14 @@ const log = (entry: AuthLogEntry | PhraseEditLogEntry | OutboxLogEntry) => {
   console.error(JSON.stringify(entry));
 };
 
-// The model that copy-edits date phrases before they are read: Google's Gemini API, with a key
-// of the paid tier. Without a key every phrase is read as written.
 const geminiKey = process.env.GEMINI_API_KEY;
 
 if (!geminiKey) {
   console.warn('GEMINI_API_KEY is not set: date phrases are read as written, never copy-edited');
 }
 
-// Only the acceptance tests start the API with the example applications: the documents of
-// applications under `.example`, answered here, and no other. A deployed API never sets it, so
-// it reads each application's document at its own address.
+// Only the acceptance tests set `QANDO_TEST_APPLICATIONS`: the documents of applications under
+// `.example` are answered here, and no other. A deployed API never sets it.
 const auth = createAuth({
   db,
   secret: authSecret,
@@ -95,16 +90,13 @@ const auth = createAuth({
     fetchApplicationDocument: exampleApplications,
   }),
 });
-// What tokens are issued for is stored before any request is served, or the API does not start.
 await auth.started();
 
-// Only the acceptance tests start the API with the test clock: each request may then name the
-// time it reads. A deployed API never sets it, so its clock is always the real one.
+// Only the acceptance tests set it: each request may then name the time it reads. A deployed API
+// never sets it.
 const clock = process.env.QANDO_TEST_CLOCK === 'on' ? testClock(() => new Date()) : undefined;
 const now = clock?.now ?? (() => new Date());
 
-// The events' emails, queued in the database and sent from it by this process (no worker of its
-// own), linking the pages under the public address.
 const outbox = emailOutbox({ db, sendEmail, compose: composeEventEmail(publicUrl), now, log });
 
 const codes = emailCodesOf(auth, { sendEmail, log });
@@ -153,8 +145,6 @@ const server = (clock ? express().use(clock.readRequestClock, sendDueRoute, app)
   },
 );
 
-// The emails due, sent again 30 seconds after each run has ended: a queued email waits about
-// that long.
 const sending = clock
   ? undefined
   : runEvery(
@@ -171,9 +161,8 @@ const sending = clock
       },
     );
 
-// What qando no longer keeps, deleted once an hour, each run logged with what it deleted. Never
-// on the test clock: the acceptance tests' events are dated by the time each scenario names,
-// and the real time would delete them.
+// Never on the test clock: the acceptance tests' events are dated by the time each scenario
+// names, and the real time would delete them.
 const deleting = clock
   ? undefined
   : runEvery(
@@ -193,8 +182,6 @@ const deleting = clock
       },
     );
 
-// The database is closed once no request is left, the email being sent, if any, is sent, and
-// the deletion in progress, if any, has ended.
 process.on('SIGTERM', () => {
   const served = new Promise<void>((resolve) =>
     server.close(() => {

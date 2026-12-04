@@ -1,6 +1,6 @@
-// What the sign-in no longer keeps: Better Auth's tables are written only from this module, so
-// the scheduled deletion (`apps/api/src/retention`) deletes accounts, codes, sessions and what
-// applications were given here.
+// What the sign-in no longer keeps: Better Auth's tables belong to this module, so the scheduled
+// deletion (`apps/api/src/retention`) deletes accounts, codes, sessions and what applications were
+// given here.
 import { and, eq, inArray, isNotNull, lt, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import {

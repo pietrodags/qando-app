@@ -28,13 +28,11 @@ const cena: SummaryEmailData = {
   siteUrl,
 };
 
-/** Every day of July from the 1st, at nine in the evening. */
 const julyEvenings = (count: number) =>
   Array.from({ length: count }, (_, index) =>
     at(`2026-07-${String(index + 1).padStart(2, '0')}`, '21:00'),
   );
 
-/** The labels of the options' pills, in order. */
 const pillsOf = (html: string) =>
   [...html.matchAll(/white-space:nowrap;">([^<]*)<\/span>/g)].map(([, label]) => label);
 

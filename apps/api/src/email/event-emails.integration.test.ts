@@ -39,7 +39,6 @@ const cena: NewEvent = {
   ],
 };
 
-/** The summary of "Cena de verano" as its template writes it. */
 const summaryOfCena = (participationId: string) =>
   summaryEmail({
     organizerName: 'Ana',
@@ -69,7 +68,6 @@ describe('event emails against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** Creates "Cena de verano" for a new account; answers the account, the event and its link. */
   async function createCena() {
     const owner = await storeUser(db);
     const links = await createNewEvents(db, () => morning).create(
@@ -86,7 +84,6 @@ describe('event emails against PostgreSQL', () => {
     return { owner, eventId: stored.id, ...links };
   }
 
-  /** Stores a vote on the event: its answers to the options, in their order. */
   async function storeVote(eventId: string, name: string, ...states: VoteState[]) {
     const offered = await optionsOf(eventId);
     const [participation] = await db

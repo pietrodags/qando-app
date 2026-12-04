@@ -22,7 +22,6 @@ import {
 
 const minute = 60_000;
 
-/** What an email server answers when it refuses an address, quoting it. */
 function refusal(to: string): Error {
   return Object.assign(new Error(`Can't send mail - all recipients were rejected: 550 ${to}`), {
     code: 'EENVELOPE',
@@ -51,7 +50,6 @@ describe('email outbox against PostgreSQL', () => {
   let delivered: OutgoingEmail[];
   let tried: number;
   let logged: OutboxLogEntry[];
-  /** The email server: takes every email unless a test says otherwise. */
   let server: SendEmail;
 
   beforeEach(async () => {
@@ -71,7 +69,6 @@ describe('email outbox against PostgreSQL', () => {
     return server(email);
   };
 
-  /** A template that reads the event in the sending transaction, as the real ones do. */
   const compose: ComposeEmail = async ({ eventId, type }, tx) => {
     const [event] = await tx
       .select({ title: events.title })
@@ -336,7 +333,7 @@ describe('email outbox against PostgreSQL', () => {
       await outbox().sendDue();
       expect(tried).toBe(1);
 
-      // Each wait counts from the attempt that failed: 1, 5, 15 and 60 minutes.
+      // Each wait counts from the attempt that failed.
       for (const [attempts, wait] of [
         [2, 5],
         [3, 15],

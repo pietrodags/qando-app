@@ -1,8 +1,7 @@
 import { demoEvents, linksOf } from './seed/demo-events.js';
 import { openSeeder } from './seed/index.js';
 
-// `npm run db:seed`: stores the demo events in DATABASE_URL and prints their links, built on
-// QANDO_WEB_URL (the local web by default). Each run adds new events; none is ever replaced.
+// `npm run db:seed`. Each run adds new events; none is ever replaced.
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   console.error('DATABASE_URL is not set: nowhere to store the demo events');
