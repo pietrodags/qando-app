@@ -56,17 +56,14 @@ describe('CreatePage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** The step on screen, named by its label. */
   function card(fixture: ComponentFixture<CreatePage>): HTMLElement | null {
     return element(fixture).querySelector<HTMLElement>('.card');
   }
 
-  /** What the field `id` of the step on screen shows; `undefined` when the step has no such field. */
   function shown(fixture: ComponentFixture<CreatePage>, id: string): string | undefined {
     return card(fixture)?.querySelector<HTMLInputElement>(`#${id}`)?.value;
   }
 
-  /** The marked days of the calendar on screen, as screen readers name them. */
   function markedDays(fixture: ComponentFixture<CreatePage>): (string | null)[] {
     return Array.from(card(fixture)?.querySelectorAll('[aria-pressed="true"]') ?? []).map((day) =>
       day.getAttribute('aria-label'),
@@ -85,7 +82,6 @@ describe('CreatePage', () => {
     await fixture.whenStable();
   }
 
-  /** Step 1 done: the title written. */
   async function fillDetails(fixture: ComponentFixture<CreatePage>): Promise<void> {
     await type(fixture, 'event-title', 'Cena de verano');
   }
@@ -289,7 +285,6 @@ describe('CreatePage', () => {
       removeTestPage();
     });
 
-    /** On the dates, with Saturday 20 marked and the "Horario" switch on. */
     async function askForTimes(): Promise<ComponentFixture<CreatePage>> {
       const fixture = await render();
       await fillDetails(fixture);
@@ -317,7 +312,6 @@ describe('CreatePage', () => {
       expect(card(fixture)?.querySelector('app-wizard-times [role="group"]')).not.toBeNull();
     });
 
-    /** On the times of six dates from Saturday 20 June, two places further than the first. */
     async function onLastTimes(): Promise<ComponentFixture<CreatePage>> {
       const fixture = await askForTimes();
       for (const day of ['domingo, 21', 'lunes, 22', 'martes, 23', 'miércoles, 24', 'jueves, 25']) {
@@ -329,12 +323,10 @@ describe('CreatePage', () => {
       return fixture;
     }
 
-    /** The place among the columns, as the step's arrows show it ("3 / 3"). */
     function place(fixture: ComponentFixture<CreatePage>): string | undefined {
       return card(fixture)?.querySelector('app-step-pager .place')?.textContent.trim();
     }
 
-    /** The days of the summary's columns on screen: the ones off it are out of reach. */
     function summaryOnScreen(fixture: ComponentFixture<CreatePage>): (string | null)[] {
       return Array.from(
         card(fixture)?.querySelectorAll<HTMLElement>('app-wizard-summary .column') ?? [],
@@ -364,7 +356,8 @@ describe('CreatePage', () => {
 
     it('carries the row of the "+" button over the times\' arrows with them on a touch screen, as their summary comes', async () => {
       installTestScreen({ '(min-width: 650px)': true, '(hover: none), (pointer: coarse)': true });
-      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by
+      // default.
       TestBed.configureTestingModule({ animationsEnabled: true });
       // The steps' own leave animations, CSS ones, which jsdom does not play.
       Element.prototype.getAnimations = (): Animation[] => [];
@@ -404,9 +397,7 @@ describe('CreatePage', () => {
     });
 
     it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows and the counter over them carried with the card and their questions changed by cut', async () => {
-      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
       TestBed.configureTestingModule({ animationsEnabled: true });
-      // The steps' own leave animations, CSS ones, which jsdom does not play.
       Element.prototype.getAnimations = (): Animation[] => [];
       const clock = installMotionClock();
       onTestFinished(() => {
@@ -427,7 +418,6 @@ describe('CreatePage', () => {
         '0px 0px',
         '0px 0px',
       ]);
-      // The options counter over the arrows travels with them.
       const counter = (part: string): string | undefined =>
         card(fixture)?.querySelector<HTMLElement>(`${part} app-option-counter`)?.style.translate;
       expect([counter('app-wizard-times'), counter('app-wizard-summary')]).toEqual([
@@ -441,7 +431,6 @@ describe('CreatePage', () => {
       const question = (part: string): HTMLElement | null | undefined =>
         card(fixture)?.querySelector<HTMLElement>(`${part} .question`);
       expect(question('app-wizard-times')?.style.visibility).toBe('hidden');
-      // Neither hidden nor faded.
       expect(whole(question('app-wizard-summary'))).toEqual(['', '']);
       // Angular takes it off the page a task after it has faded.
       clock.advance(400);
@@ -539,13 +528,11 @@ describe('CreatePage', () => {
       expect(place(fixture)).toBe('1 / 3');
     });
 
-    /** From now on the steps' motions never end: a step that folds or fades keeps what it shows. */
     function endlessMotion(): void {
       const endless = { finished: new Promise<Animation>(() => undefined) } as Animation;
       Element.prototype.getAnimations = (): Animation[] => [endless];
     }
 
-    /** What step 3 shows while it folds into its tab or fades out: its part and its place. */
     function stepThree(fixture: ComponentFixture<CreatePage>): string[] {
       const three = element(fixture).querySelectorAll('section.step')[2];
       const part = three?.querySelector('app-wizard-summary, app-wizard-times')?.localName ?? '';
@@ -670,10 +657,7 @@ describe('CreatePage', () => {
       return new Promise((resolve) => setTimeout(resolve));
     }
 
-    /**
-     * On the last step, with Saturday 20 June marked, signed in as Ana, and "Ana" typed as the
-     * organizer's name (the name of her last event, asked for her, left unanswered).
-     */
+    /** The name of Ana's last event, asked for when she is signed in, is left unanswered. */
     async function toLastStep(
       account: typeof ana | null = ana,
     ): Promise<ComponentFixture<CreatePage>> {
@@ -697,7 +681,6 @@ describe('CreatePage', () => {
       return found;
     }
 
-    /** The note unfolded under its question, and `text` written in it. */
     async function writeNote(fixture: ComponentFixture<CreatePage>, text: string): Promise<void> {
       await press(fixture, /Añade un comentario, si quieres\./);
       note(fixture).value = text;
@@ -713,7 +696,6 @@ describe('CreatePage', () => {
       return found;
     }
 
-    /** The deadline as its three selects show it: "19 junio 2026". */
     function deadline(fixture: ComponentFixture<CreatePage>): string | undefined {
       return Array.from(
         card(fixture)?.querySelectorAll<HTMLSelectElement>('app-deadline-field select') ?? [],
@@ -722,12 +704,10 @@ describe('CreatePage', () => {
         .join(' ');
     }
 
-    /** The text box of the smart calendar, while it is open. */
     function phraseBox(fixture: ComponentFixture<CreatePage>): HTMLTextAreaElement | null {
       return card(fixture)?.querySelector<HTMLTextAreaElement>('app-phrase-box textarea') ?? null;
     }
 
-    /** The sparkles of the smart calendar pressed: it opens, or closes. */
     async function toggleSmartCalendar(fixture: ComponentFixture<CreatePage>): Promise<void> {
       const asker = card(fixture)?.querySelector<HTMLButtonElement>(
         'button[aria-label="Generar fechas con IA"]',
@@ -737,10 +717,6 @@ describe('CreatePage', () => {
       await fixture.whenStable();
     }
 
-    /**
-     * Presses "Crear", signed in as Ana, and answers that the event is created; the management
-     * token it sent.
-     */
     async function createEvent(fixture: ComponentFixture<CreatePage>): Promise<string | null> {
       for (const asked of TestBed.inject(HttpTestingController).match('/api/auth/session')) {
         asked.flush(ana);
@@ -758,7 +734,6 @@ describe('CreatePage', () => {
       return sent.request.headers.get('X-Management-Token');
     }
 
-    /** Presses "Crear" and loses the answer; the management token it sent. */
     async function failToCreate(fixture: ComponentFixture<CreatePage>): Promise<string | null> {
       await press(fixture, /^Crear$/);
       const sent = TestBed.inject(HttpTestingController).expectOne({
@@ -814,7 +789,6 @@ describe('CreatePage', () => {
       await settle();
     });
 
-    /** Without a session, "Crear" with Ana's email, its code sent. */
     async function waitForCode(fixture: ComponentFixture<CreatePage>): Promise<void> {
       const field = card(fixture)?.querySelector<HTMLInputElement>('input[type="email"]');
       if (!field) throw new Error('No email field');
@@ -905,7 +879,6 @@ describe('CreatePage', () => {
       expect(next).not.toBe(first);
     });
 
-    /** The page opened again in the same tab, as a reload leaves it. */
     async function reload(
       fixture: ComponentFixture<CreatePage>,
     ): Promise<ComponentFixture<CreatePage>> {
@@ -1080,7 +1053,6 @@ describe('CreatePage', () => {
     const bea = { name: 'Bea', email: 'bea@example.com' };
     const http = () => TestBed.inject(HttpTestingController);
 
-    /** Lets a settled request's promise chain run. */
     function settle(): Promise<void> {
       return new Promise((resolve) => setTimeout(resolve));
     }
@@ -1090,7 +1062,6 @@ describe('CreatePage', () => {
       await fixture.whenStable();
     }
 
-    /** From step 1 to the last step: the title written and Saturday 20 June marked. */
     async function walkToLastStep(fixture: ComponentFixture<CreatePage>): Promise<void> {
       await fillDetails(fixture);
       await press(fixture, /^Siguiente$/);
@@ -1098,10 +1069,6 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
     }
 
-    /**
-     * Signed in as Ana, on the last step with a title and Saturday 20 June: the name of her last
-     * event, "Ana G.", proposed in its field.
-     */
     async function proposed(): Promise<ComponentFixture<CreatePage>> {
       const fixture = await render();
       http().expectOne('/api/auth/session').flush(ana);
@@ -1112,10 +1079,6 @@ describe('CreatePage', () => {
       return fixture;
     }
 
-    /**
-     * The tab keeps a wizard left on `step` with "Ana G." as it was proposed for Ana, and Saturday
-     * 20 June without times: its last step is step 3.
-     */
     function keptWithAnaProposed(step: number): void {
       keepDraft({
         ...newDraft(),
@@ -1126,7 +1089,6 @@ describe('CreatePage', () => {
       });
     }
 
-    /** "Cerrar sesión", from the account menu or the last step. */
     async function signOut(fixture: ComponentFixture<CreatePage>): Promise<void> {
       const signingOut = TestBed.inject(Session).signOut();
       http().expectOne('/api/auth/sign-out').flush({ signedOut: true });
@@ -1134,7 +1096,6 @@ describe('CreatePage', () => {
       await answered(fixture);
     }
 
-    /** On the last step, Ana's session has ended when she presses "Crear". */
     async function sessionEndsAtCreate(fixture: ComponentFixture<CreatePage>): Promise<void> {
       await press(fixture, /^Crear$/);
       http()
@@ -1148,7 +1109,6 @@ describe('CreatePage', () => {
       await answered(fixture);
     }
 
-    /** After the code to her email, "Cambiar email", another email and "Crear". */
     async function codeToAnotherEmail(fixture: ComponentFixture<CreatePage>): Promise<void> {
       http()
         .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })

@@ -1,9 +1,3 @@
-// What the last step's pieces share, beside `WizardFinish`'s own styles and those of the fields it
-// holds (`OrganizerNameField`).
-
-// The look of the step's labels: bold, in the brand's typeface, in the labels' colour, at the
-// least size of the page's text, as "Voto anónimo" beside them. The deadline's question, the
-// note's question and the name's label have it.
 @mixin label {
   color: var(--q-text-label);
   font-family: var(--q-font-brand);

@@ -9,14 +9,10 @@ export interface DateRange {
 }
 
 /**
- * The dates the organizer has chosen on the wizard's calendar. Every date is a calendar value as
- * `YYYY-MM-DD`. No day is marked twice: not in two ranges, nor in a range and on its own. A saved
- * range is no longer marked: its days are free again, to be marked as other options, though not as
- * that same range again. Only a date of its own has times, and they go with it: unmarked, taken
- * into a range or cleared, it is left with none. Each date of its own, each range and each saved
- * range is one option of the event, and with times asked for a date of its own is one option per
- * different time, marked or saved. The event takes `MAX_OPTIONS` at most: a press or a drag never leaves more, nor two
- * options alike.
+ * Every date is a calendar value as `YYYY-MM-DD`. No day is marked twice: not in two ranges, nor in
+ * a range and on its own. Only a date of its own has times, and they go with it: unmarked, taken
+ * into a range or cleared, it is left with none. The event takes `MAX_OPTIONS` at most: a press or
+ * a drag never leaves more, nor two options alike.
  */
 export interface DateSelection {
   /** The days marked one by one, each an option of its own even next to another; in order. */
@@ -63,11 +59,6 @@ export const NO_DATES: DateSelection = {
   timed: false,
 };
 
-/**
- * A press on a day: a free day becomes a date of its own, a marked day is free again, and any day
- * of a range removes the whole range. With every option taken a free day stays free: the same
- * selection.
- */
 export function pressDay(selection: DateSelection, date: string): DateSelection {
   const range = rangeOn(selection, date);
   if (range) return { ...selection, ranges: selection.ranges.filter((other) => other !== range) };
@@ -81,14 +72,6 @@ export function pressDay(selection: DateSelection, date: string): DateSelection 
   return { ...selection, singles: [...selection.singles, date].sort() };
 }
 
-/**
- * A drag from the day pressed to another day (or back to itself), in either direction: its days
- * become one range, taking in the dates of their own on the way and stopping at the day next to
- * another range. A drag of one day is a date of its own. From the first or the last day of a
- * range the drag moves that end, the other end staying; from a day between them it does nothing
- * (`null`), as does a drag that would leave more options than an event takes. Over the days of a
- * saved range, from its first to its last, it changes nothing and says which range that is.
- */
 export function dragDays(selection: DateSelection, from: string, to: string): Drag | null {
   const held = rangeOn(selection, from);
   if (held && from !== held.start && from !== held.end) return null;
@@ -115,20 +98,16 @@ export function dragDays(selection: DateSelection, from: string, to: string): Dr
 
 /**
  * A day held as the first of a range whose last day is still to be chosen: the drag of that one
- * day, which left there is a date of its own. With every option taken a free day is held all the
- * same, for a range that takes in dates of their own, and left there it stays free: the same
- * selection. A day between the ends of a range holds nothing (`null`).
+ * day. `null` for a day between the ends of a range.
  */
 export function holdDay(selection: DateSelection, date: string): Drag | null {
   const drag = dragDays(selection, date, date);
   if (drag || rangeOn(selection, date)) return drag;
+  // With every option taken a free day is held all the same, for a range that takes in dates of
+  // their own; left there it stays free.
   return { anchor: date, first: date, last: date, alreadySaved: null, result: selection };
 }
 
-/**
- * A range of the calendar is saved: it is no longer marked and is one of the saved ranges. The
- * same selection when the range is not on the calendar.
- */
 export function saveRange(selection: DateSelection, range: DateRange): DateSelection {
   const ranges = selection.ranges.filter((other) => !alike(other, range));
   if (ranges.length === selection.ranges.length) return selection;
@@ -138,15 +117,10 @@ export function saveRange(selection: DateSelection, range: DateRange): DateSelec
   return { ...selection, ranges, saved };
 }
 
-/** The selection without a saved range; what is marked on its days stays. */
 export function removeSaved(selection: DateSelection, range: DateRange): DateSelection {
   return { ...selection, saved: selection.saved.filter((other) => !alike(other, range)) };
 }
 
-/**
- * The times of a date of its own are now `times`. The same selection for a day that is not a date
- * of its own, and while times are not asked for.
- */
 export function withTimes(selection: DateSelection, date: string, times: DayTimes): DateSelection {
   if (!selection.timed || !selection.singles.includes(date)) return selection;
   const others = Object.entries(selection.times).filter(([day]) => day !== date);
@@ -155,23 +129,17 @@ export function withTimes(selection: DateSelection, date: string, times: DayTime
 }
 
 /**
- * The organizer asks for times on the dates of their own, or no longer: the times marked are
- * then forgotten, so asking again starts from none and never brings back more options than the
- * event takes.
+ * Asked for no longer, the times are forgotten: asking again starts from none and never brings
+ * back more options than the event takes.
  */
 export function withTimesAsked(selection: DateSelection, asked: boolean): DateSelection {
   return asked ? { ...selection, timed: true } : { ...selection, timed: false, times: {} };
 }
 
-/** The selection with no date, range nor saved range; whether times were asked for is kept. */
 export function withoutDates(selection: DateSelection): DateSelection {
   return { ...NO_DATES, timed: selection.timed };
 }
 
-/**
- * The options the dates amount to, as they will be voted: each range and each saved range, and
- * each date of its own, which is an option per different time when it has times.
- */
 export function optionCount(selection: DateSelection): number {
   const days = selection.singles.reduce(
     (sum, date) => sum + optionsOf(selection.times[date] ?? NO_TIMES),
@@ -180,11 +148,6 @@ export function optionCount(selection: DateSelection): number {
   return days + selection.ranges.length + selection.saved.length;
 }
 
-/**
- * Every option the dates propose, as the event is created with them: each date of its own, in
- * order, as its whole day or, when it has times, as each of its times (marked and saved, in
- * `timesOf`'s order) and not its whole day; then each range and each saved range, as whole days.
- */
 export function proposedOptions(selection: DateSelection): ProposedOption[] {
   const days = selection.singles.flatMap((date): ProposedOption[] => {
     const dates = { kind: 'single', date } as const;
@@ -197,14 +160,6 @@ export function proposedOptions(selection: DateSelection): ProposedOption[] {
   return [...days, ...ranges];
 }
 
-/**
- * The dates and times that propose `options`, as the calendar marks them, each option taken in
- * the order given: a whole day is a date of its own and a range a range, unless they share a day:
- * then the range is saved, whichever came first, as is the later of two ranges that share one; a
- * range given twice is taken once. A time joins the times of its date (`withTimeRead`), and one
- * the hours of a day cannot hold is left out. Times are asked for when a date has one, or when
- * `timed` says so. `proposedOptions` makes the same options of it again.
- */
 export function selectionOf(options: readonly ProposedOption[], timed = false): DateSelection {
   const singles: string[] = [];
   let ranges: readonly DateRange[] = [];
@@ -241,28 +196,18 @@ export function selectionOf(options: readonly ProposedOption[], timed = false): 
   };
 }
 
-/** The event takes no more options: no new date, and no further time on a date that has one. */
 export function isFull(selection: DateSelection): boolean {
   return optionCount(selection) >= MAX_OPTIONS;
 }
 
-/**
- * The organizer is asked for times: they were asked for, and a date of its own is there to have
- * them.
- */
 export function asksForTimes(selection: DateSelection): boolean {
   return selection.timed && selection.singles.length > 0;
 }
 
-/** Some date is marked or some range saved: the event has at least one option. */
 export function hasDates(selection: DateSelection): boolean {
   return optionCount(selection) > 0;
 }
 
-/**
- * The selection without the dates before `day`: the days of their own before it, and every range
- * that starts before it, marked or saved, whole. The same selection when it has none.
- */
 export function withoutDatesBefore(selection: DateSelection, day: string): DateSelection {
   const singles = selection.singles.filter((single) => single >= day);
   const ranges = selection.ranges.filter((range) => range.start >= day);
@@ -274,18 +219,15 @@ export function withoutDatesBefore(selection: DateSelection, day: string): DateS
   return same ? selection : { ...withSingles(selection, singles), ranges, saved };
 }
 
-/** The first day marked, of its own or in a range; none while no day is marked. */
 export function firstMarked(selection: DateSelection): string | undefined {
   // A sort leaves what is not there last.
   return [selection.singles[0], selection.ranges[0]?.start].sort()[0];
 }
 
-/** The range a day is in, if any. */
 export function rangeOn(selection: DateSelection, date: string): DateRange | undefined {
   return selection.ranges.find((range) => range.start <= date && date <= range.end);
 }
 
-/** The selection with these dates of its own, and the times of those only. */
 function withSingles(selection: DateSelection, singles: readonly string[]): DateSelection {
   const times = Object.fromEntries(
     Object.entries(selection.times).filter(([date]) => singles.includes(date)),
@@ -301,10 +243,7 @@ function within(range: DateRange, date: string): boolean {
   return range.start <= date && date <= range.end;
 }
 
-/**
- * How far a drag from `anchor` gets towards `to`: to it, or to the day next to the first range in
- * its way. The anchor is in none of the ranges, which come in order.
- */
+/** `anchor` is in none of `ranges`, which come in order. */
 function reachedFrom(anchor: string, to: string, ranges: readonly DateRange[]): string {
   if (to < anchor) {
     const before = ranges.filter((range) => range.end < anchor).at(-1);

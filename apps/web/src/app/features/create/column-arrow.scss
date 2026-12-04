@@ -1,8 +1,7 @@
 @use 'controls';
 @use 'visually-hidden';
 
-// A chevron beside a step's columns, the same navigation arrow as beside the calendar's month: the
-// step places it and gives it its height, the chevron in the middle.
+// Sized and placed by the step (`_column-step.scss`).
 :host {
   display: flex;
   align-items: center;

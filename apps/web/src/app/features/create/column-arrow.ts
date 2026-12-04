@@ -5,14 +5,7 @@ import { HoldRepeat } from '../../shared/ui/hold-repeat';
 const CHEVRON_LEFT = 'M15.75 19.5 8.25 12l7.5-7.5';
 const CHEVRON_RIGHT = 'm8.25 4.5 7.5 7.5-7.5 7.5';
 
-/**
- * A chevron beside the columns of the wizard's times and their summary, at the side of its `way`:
- * it moves them a column that way (`place`, among `places`), as soon as it is pressed and on and
- * on while it is held (`HoldRepeat`). At the end of its way it stays, off and faded, and keeps the
- * focus; with every column on screen (a single place) it is not there. Only a mouse sees it: under
- * a finger the columns slide, and the chevron is kept for screen readers, shown to a keyboard that
- * reaches it.
- */
+/** At the end of its way it is `aria-disabled`, not `disabled`: it keeps the focus. */
 @Component({
   selector: 'app-column-arrow',
   imports: [HoldRepeat],
@@ -41,23 +34,19 @@ const CHEVRON_RIGHT = 'm8.25 4.5 7.5 7.5-7.5 7.5';
   `,
 })
 export class ColumnArrow {
-  /** The side it stands at, and the way it moves the columns. */
   readonly way = input.required<'back' | 'forward'>();
   /** The place of the first column on screen among them all, from 0. */
   readonly place = model.required<number>();
   /** How many places the first column on screen can take: 1 when every column fits. */
   readonly places = input.required<number>();
-  /** Its name: what it shows next. */
   readonly label = input.required<string>();
 
   protected readonly icon = computed<string>(() =>
     this.way() === 'back' ? CHEVRON_LEFT : CHEVRON_RIGHT,
   );
-  /** The columns can go no further its way. */
   protected readonly atEnd = computed<boolean>(() =>
     this.way() === 'back' ? this.place() <= 0 : this.place() >= this.places() - 1,
   );
-  /** Whether a press moves the columns, and so a hold goes on: asked as they move. */
   protected readonly moves: () => boolean = () => !this.atEnd();
 
   protected move(): void {

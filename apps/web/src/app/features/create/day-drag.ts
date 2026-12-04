@@ -1,12 +1,9 @@
 import { DOCUMENT, DestroyRef, Directive, ElementRef, inject, output } from '@angular/core';
 
-/** A mouse must move farther than this from where it was pressed for a drag to begin. */
 const START_PX = 8;
 
-/** How near a side of the element, or beyond it, the pointer counts as resting at that side. */
 const SIDE_PX = 10;
 
-/** How long the pointer rests at a side before `sideHeld` fires. */
 export const SIDE_HOLD_MS = 300;
 
 /** A drag between two days, as their `data-date`: the day pressed and the day the pointer is on. */
@@ -15,22 +12,15 @@ export interface DayDragSpan {
   readonly to: string;
 }
 
-/** A drag released: its two days, and whether the pointer was still over the last one. */
 export interface DayDrop extends DayDragSpan {
   /** The pointer was released over the day `to`, not off the days once it had left it. */
   readonly onDay: boolean;
 }
 
 /**
- * A drag over the days inside the element, each a descendant with a `data-date`. A mouse begins
- * it by pressing a day and moving away; a finger or a pen, which scroll the page when they move,
- * by resting on the day pressed: the element's user tells when with `rested(date)`. `dragging` fires
- * when the drag begins and each time the pointer gets to another day, and `dropped` when it is
- * released, wherever it is; the click the browser sends after it is swallowed. A press that
- * neither moves nor rests stays an ordinary click or tap. While the pointer rests off the days at
- * a side of the element, or beyond it, `sideHeld` fires once: the days can change under a drag
- * (another month) and it goes on. The page does not scroll under a finger's drag. A drag whose
- * release never arrives, or that the browser cancels, ends with `dragging` as `null`.
+ * A drag over the days inside the element, each a descendant with a `data-date`. The days can
+ * change under a drag (another month) and it goes on. The click the browser sends after a drag is
+ * swallowed.
  */
 @Directive({
   selector: '[appDayDrag]',
@@ -38,11 +28,17 @@ export interface DayDrop extends DayDragSpan {
   host: { '(pointerdown)': 'pressed($event)' },
 })
 export class DayDrag {
-  /** The drag as it goes on; `null` when it is given up without a release. */
+  /**
+   * Fires when the drag begins and each time the pointer gets to another day; `null` when it is
+   * given up without a release.
+   */
   readonly dragging = output<DayDragSpan | null>();
   /** The pointer is released: the drag ends on the last day it was on, wherever it is by then. */
   readonly dropped = output<DayDrop>();
-  /** During a drag the pointer rested at the element's start side (`-1`) or end side (`1`). */
+  /**
+   * During a drag the pointer rested off the days at the element's start side (`-1`) or end side
+   * (`1`), or beyond it: fires once each time it gets there.
+   */
   readonly sideHeld = output<-1 | 1>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -72,9 +68,10 @@ export class DayDrag {
   }
 
   /**
-   * The pointer pressed on the day `date` has rested on it long enough: its drag begins there,
-   * without moving. Nothing happens when the press followed is not on that day (none, or another
-   * finger's by now), or during a drag.
+   * The pointer pressed on the day `date` has rested on it long enough, as the element's user
+   * tells: its drag begins there, without moving. A finger or a pen, which scroll the page when
+   * they move, begin a drag no other way. Nothing happens when the press followed is not on that
+   * day (none, or another finger's by now), or during a drag.
    */
   rested(date: string): void {
     const press = this.press;
@@ -86,7 +83,6 @@ export class DayDrag {
   }
 
   protected pressed(event: PointerEvent): void {
-    // During a drag, another finger on the days is not followed.
     if (this.press?.dragging && event.pointerId !== this.press.pointerId) return;
     this.giveUp();
     const from = this.dayAt(event);
@@ -145,12 +141,10 @@ export class DayDrag {
     if (this.press?.pointerId === event.pointerId) this.giveUp();
   };
 
-  /** The page does not scroll under a drag. */
   private readonly keepStill = (event: Event): void => {
     if (this.press?.dragging) event.preventDefault();
   };
 
-  /** The drag begins, or gets to another day. */
   private reach(press: Press, to: string): void {
     press.dragging = true;
     press.to = to;
@@ -163,11 +157,8 @@ export class DayDrag {
     if (dragging) this.dragging.emit(null);
   }
 
-  /**
-   * The day under the pointer: its `data-date`, or `null` off the element's days. Not from the
-   * event's target, which for a finger stays the day it pressed.
-   */
   private dayAt(event: PointerEvent): string | null {
+    // Not the event's target, which for a finger stays the day it pressed.
     const day = this.document
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest('[data-date]');
@@ -180,7 +171,6 @@ export class DayDrag {
     return x >= right - SIDE_PX ? 1 : 0;
   }
 
-  /** The pointer is at a side (or at none): the side's wait starts when it gets there. */
   private restAt(side: -1 | 0 | 1): void {
     if (side === this.side) return;
     this.side = side;
@@ -202,11 +192,9 @@ export class DayDrag {
   }
 }
 
-/** A pointer down on a day, until it is released: a drag once it has moved away or rested. */
 interface Press {
   readonly pointerId: number;
   readonly mouse: boolean;
-  /** The element pressed: a touch's own events are its for as long as the touch lasts. */
   readonly target: EventTarget;
   readonly from: string;
   to: string;
