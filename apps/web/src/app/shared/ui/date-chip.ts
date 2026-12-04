@@ -3,10 +3,8 @@ import { calendarWords } from './calendar-words';
 import { TranslocoService } from '@jsverse/transloco';
 
 /**
- * A date or a range of dates as a pill, named the short way: "Mié 8", "Mar 7➔Vie 10" (no
- * month, no year). An `available`, `preferred` or `unavailable` class colours it as that answer.
- * It only shows: to press it, the page puts it in a button. Dates are calendar values, as
- * `YYYY-MM-DD`.
+ * A `preferred` or `unavailable` class on it colours it as that answer. It only shows: to press it,
+ * the page puts it in a button. Dates as `YYYY-MM-DD`.
  */
 @Component({
   selector: 'app-date-chip',
@@ -38,7 +36,6 @@ export function chipLabel(start: string, end: string, locale: string): string {
   return endLabels(start, end, locale).join(' – ');
 }
 
-/** Each end of a chip the short way: `2026-07-08` → "Mié 8", as a calendar writes a day. */
 function endLabels(start: string, end: string, locale: string): string[] {
   const words = calendarWords(locale);
   return (start === end ? [start] : [start, end]).map((date) => words.shortDay(date));

@@ -8,7 +8,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { BackLink, backTrail } from './back-link';
 import linkStyles from './back-link.scss' with { loader: 'text' };
 
-/** Any page of the app: its way back, its arrow when it has one. */
 @Component({
   imports: [BackLink],
   template: `
@@ -45,14 +44,12 @@ describe('backTrail', () => {
     return harness.routeDebugElement?.componentInstance as Page;
   }
 
-  /** Opens a page as a link of the app does, carrying what it is given. */
   async function open(url: string, state?: Readonly<Record<string, unknown>>): Promise<Page> {
     await router().navigateByUrl(url, state === undefined ? {} : { state });
     harness.fixture.detectChanges();
     return page();
   }
 
-  /** The page's arrow, when it shows one. */
   function arrow(): HTMLAnchorElement | null {
     return (harness.fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
   }
@@ -162,14 +159,12 @@ describe('backTrail', () => {
     const fromTheList = list.trail().onward;
     const shown = await open('/manage/a');
 
-    // The router keeps the page for another event of the same route.
     const kept = await open('/manage/b', fromTheList);
     expect(kept).toBe(shown);
     expect(arrow()?.getAttribute('href')).toBe('/my-events');
     expect(kept.trail().onward).toEqual({ backTrail: ['/manage/b', '/my-events'] });
 
     TestBed.inject(Location).back();
-    // The browser tells of the move in a later task.
     await new Promise((resolve) => setTimeout(resolve));
     await harness.fixture.whenStable();
     harness.fixture.detectChanges();
@@ -182,7 +177,6 @@ describe('backTrail', () => {
   it('follows the history to another entry of the same address, which the router does not open again', async () => {
     router().setUpLocationChangeListener();
     const location = TestBed.inject(Location);
-    /** The browser moves through its history, and tells of it in a later task. */
     const go = async (steps: number): Promise<void> => {
       location.historyGo(steps);
       await new Promise((resolve) => setTimeout(resolve));

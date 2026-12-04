@@ -23,7 +23,6 @@ describe('AssistantName', () => {
     return (found?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
-  /** The logos shown, by the assistant each draws. */
   function logos(host: HTMLElement): string[] {
     return [...host.querySelectorAll('svg')].map((logo) => logo.getAttribute('class') ?? '');
   }

@@ -1,20 +1,12 @@
 import { DestroyRef, Directive, inject, input, output } from '@angular/core';
 
-/** How long a pointer is held before the action begins to repeat. */
 export const REPEAT_DELAY_MS = 400;
 
-/** How often the action repeats from then on. */
 export const REPEAT_EVERY_MS = 200;
 
 /**
- * A button whose action repeats while it is held: `appHoldRepeat` fires as soon as a pointer
- * presses the element, again after `REPEAT_DELAY_MS` and then every `REPEAT_EVERY_MS` until the
- * pointer lifts, leaves the element or the window loses the focus. Pressed with the keyboard, or
- * by assistive technology, it fires once per press. The element needs no click handler of its own.
- *
- * While `repeatWhile` answers false the element is a plain button, which fires once when a press
- * ends on it: for an action that must not run before the pointer lifts, such as leaving the page.
- * A hold under way ends there, and its press does not fire again when it lifts.
+ * Fires on a pointer's press and while it is held, and once per press of the keyboard or of
+ * assistive technology: the element needs no click handler of its own.
  */
 @Directive({
   selector: '[appHoldRepeat]',
@@ -30,9 +22,10 @@ export const REPEAT_EVERY_MS = 200;
 export class HoldRepeat {
   readonly appHoldRepeat = output();
   /**
-   * Whether a press fires at once and repeats while held, or only when it ends. It is asked at
-   * each press and before each repeat, not read when the page is drawn: the action itself may
-   * change the answer, and a busy page is not drawn again between two repeats.
+   * While it answers false a press fires once, when it ends on the element: for an action that must
+   * not run before the pointer lifts, such as leaving the page. A function, asked at each press and
+   * before each repeat: the action itself may change the answer, and a busy page is not drawn again
+   * between two repeats.
    */
   readonly repeatWhile = input<() => boolean>(() => true);
 

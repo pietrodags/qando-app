@@ -2,9 +2,7 @@
 @use 'breakpoints' as bp;
 @use 'controls';
 
-// In a card, as the page it stands in for: words straight on the drawing behind the page would
-// fall on its waves on some screens, and its words and its button must be read. Its lines
-// centred in a column.
+// In a card: words straight on the drawing behind the page would fall on its waves on some screens.
 .error {
   display: flex;
   flex-direction: column;
@@ -45,7 +43,6 @@
   @include controls.raised-hover;
 }
 
-// While a rate limit counts down, as the voting page's disabled choices.
 .retry:disabled {
   color: var(--q-text-disabled);
   box-shadow: none;

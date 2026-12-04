@@ -10,22 +10,8 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 
 /**
- * A card over the whole screen, on a dark scrim, with what it is given and a round ✓ at the
- * bottom, within the thumb's reach: `<app-dialog [label]="name" (closed)="…">…</app-dialog>`. It
- * is open while it is in the page (the browser's modal `<dialog>`: the page behind cannot be
- * reached, the focus stays inside). The ✓, a tap on the scrim, Escape or back on a phone close
- * it, and `closed` asks the page to remove it; removing it says nothing.
- *
- * Given a `confirmLabel`, it asks a question instead: "Volver" and that action replace the ✓.
- * The action emits `confirmed`, then closes it like the rest; it is written in green, in red
- * when it cannot be undone, or in the darkest text (`tone`). Content that brings its own answers
- * (`ownAnswers`, a question in steps) gets neither, and closes it with `close()`; it styles them
- * with the `answers` partial. While `held`, nothing closes it, so work under way in it is not
- * left before its answer is known.
- *
- * Just opened, it waits a moment: its buttons, its own and its content's, and the scrim take no
- * tap, so the second tap of a double tap on what opened it lands where an answer, or the scrim,
- * now is and answers nothing. A swipe still scrolls what it holds; the keyboard is not held.
+ * Open while it is in the page (the browser's modal `<dialog>`): `closed` asks the page to remove
+ * it, and removing it says nothing.
  */
 @Component({
   selector: 'app-dialog',
@@ -41,22 +27,24 @@ export class Dialog {
   readonly label = input.required<string>();
   /** The action of a question, already translated; without it, the ✓ closes. */
   readonly confirmLabel = input<string>();
-  /** The action's colour: green, red when it cannot be undone, or the darkest text. */
   readonly tone = input<DialogTone>('action');
-  /** The content brings its own answers and closes it (`close()`): no ✓, no "Volver". */
+  /**
+   * The content brings its own answers, styled with the `answers` partial, and closes it
+   * (`close()`): no ✓, no "Volver".
+   */
   readonly ownAnswers = input(false);
   /** It stays open: neither the scrim, Escape, back on a phone nor its answers close it or act. */
   readonly held = input(false);
   /** The action of the question was chosen; `closed` follows. */
   readonly confirmed = output();
-  /** The voter closed it: the page removes it. */
   readonly closed = output();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   /**
-   * Just opened: the open `<dialog>` is marked `data-waiting`, which holds its buttons (the global
-   * styles), and the scrim takes no tap.
+   * Just opened, it takes no tap: the second tap of a double tap on what opened it would land on an
+   * answer or on the scrim. `data-waiting` on the open `<dialog>` holds its buttons and its
+   * content's (the global styles); a swipe still scrolls and the keyboard is not held.
    */
   protected readonly waiting = signal(true);
 
@@ -73,12 +61,11 @@ export class Dialog {
     });
   }
 
-  /** Closes it, as its own answers do, unless it is held: `closed` follows. */
+  /** Unless it is held; `closed` follows. */
   close(): void {
     if (!this.held()) this.dialog().nativeElement.close();
   }
 
-  /** The question's action, unless it is held: `confirmed`, then it closes. */
   protected confirm(): void {
     if (this.held()) return;
     this.confirmed.emit();
@@ -95,7 +82,7 @@ export class Dialog {
   }
 }
 
-/** How long a dialog just opened waits: longer than between the taps of a double tap. */
+/** Longer than between the taps of a double tap. */
 const WAIT_MS = 400;
 
 /**

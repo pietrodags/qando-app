@@ -1,6 +1,5 @@
 @use 'column-header-size' as header;
 
-// The box that heads a column of times, as wide as its column, its lines in the middle of it.
 :host {
   display: flex;
   align-items: center;

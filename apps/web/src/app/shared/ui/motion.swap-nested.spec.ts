@@ -5,7 +5,6 @@ import { type MotionClock, installMotionClock } from '../../../test/motion-clock
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Motion, Swap, SwapFoot } from './motion';
 
-/** A part inside a column of another part: the boxes of a day, or its hours. */
 @Component({
   selector: 'app-inner',
   hostDirectives: [Swap],
@@ -14,14 +13,9 @@ import { Motion, Swap, SwapFoot } from './motion';
 })
 class Inner {
   readonly height = input.required<number>();
-  /** How far down the page it is drawn. */
   readonly top = input(0);
 }
 
-/**
- * A part that holds columns, as the summary of the times does: each shows its boxes, or its hours
- * while it is open, under its header; its foot ends it.
- */
 @Component({
   selector: 'app-outer',
   imports: [Inner, SwapFoot],
@@ -88,7 +82,6 @@ describe('Swap, of parts inside another part', () => {
     vi.restoreAllMocks();
   });
 
-  /** The page as drawn, with no column open and the part around 300 px tall. */
   async function render({ drawn = true }: { drawn?: boolean } = {}): Promise<
     ComponentFixture<Host>
   > {
@@ -100,7 +93,6 @@ describe('Swap, of parts inside another part', () => {
     return fixture;
   }
 
-  /** Opens `column`, or closes the open one, the part around growing or shrinking to `height`. */
   async function open(
     fixture: ComponentFixture<Host>,
     column: string | null,
@@ -117,7 +109,6 @@ describe('Swap, of parts inside another part', () => {
     return found;
   }
 
-  /** The parts in a column, in no order: the one that goes stays out of the flow. */
   function parts(fixture: ComponentFixture<Host>, column: string): string[] {
     return Array.from(get(fixture, `.column.${column}`).querySelectorAll('app-inner'), (part) =>
       part.textContent.trim(),
@@ -213,7 +204,6 @@ describe('Swap, of parts inside another part', () => {
     const fixture = await render();
 
     await open(fixture, 'a', 400);
-    // The open column reaches 395 px down.
     get(fixture, '.column.a').dataset['height'] = '395';
 
     clock.advance(200);

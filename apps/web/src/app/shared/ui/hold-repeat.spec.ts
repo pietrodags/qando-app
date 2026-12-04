@@ -173,7 +173,6 @@ describe('HoldRepeat', () => {
   });
 
   describe('while it is not to repeat', () => {
-    /** The answer changes as the action itself would change it: the page is not drawn again. */
     function repeat(repeating: boolean): void {
       host.repeating = repeating;
     }

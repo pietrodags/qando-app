@@ -9,11 +9,8 @@ interface HeaderDay {
 }
 
 /**
- * The header of a column of times: a box that says whose day the column is, with its month, its
- * day and its weekday one over the other ("Jul", "6", "Lun"); a range of days shows both ends, a
- * little smaller and joined by "➔". It only shows: the page names the day for screen readers
- * where it is answered, and puts the header in a button to press it. Dates are calendar values,
- * as `YYYY-MM-DD`.
+ * It only shows: the page names the day for screen readers where it is answered, and puts the
+ * header in a button to press it.
  */
 @Component({
   selector: 'app-column-header',

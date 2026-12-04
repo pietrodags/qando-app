@@ -20,7 +20,6 @@ describe('FailureNotice', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** The text read out when it appears. */
   function alerted(fixture: ComponentFixture<FailureNotice>): string[] {
     return Array.from(element(fixture).querySelectorAll('[role="alert"]'), (alert) =>
       alert.textContent.trim().replace(/\s+/g, ' '),
@@ -43,7 +42,6 @@ describe('FailureNotice', () => {
     expect(alerted(fixture)).toEqual(['No se ha podido enviar tu voto. Inténtalo de nuevo.']);
   });
 
-  /** The count the page shows, hidden from screen readers. */
   function shownCount(fixture: ComponentFixture<FailureNotice>): string | undefined {
     return element(fixture).querySelector('[aria-hidden="true"]')?.textContent.trim();
   }
@@ -58,8 +56,6 @@ describe('FailureNotice', () => {
   });
 
   it('counts down where only the eye reads it: what screen readers hear never changes', async () => {
-    // A change inside an alert (or an alertdialog, as the bubble that sends the vote) is read
-    // again: a count that changes each second would be cut off and restarted each second.
     const fixture = await render({ kind: 'limited', seconds: 42 });
     fixture.componentRef.setInput('failure', { kind: 'limited', seconds: 41 });
     await fixture.whenStable();

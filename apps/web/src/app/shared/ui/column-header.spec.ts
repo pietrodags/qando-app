@@ -31,7 +31,6 @@ describe('ColumnHeader', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('app-column-header')!;
   }
 
-  /** The header's lines, read as flat text: "Jul 6 Lun", "Jul 11 Sáb ➔ Jul 12 Dom". */
   function lines(fixture: ComponentFixture<Host>): string {
     return Array.from(header(fixture).querySelectorAll('*'))
       .filter((part) => part.children.length === 0)

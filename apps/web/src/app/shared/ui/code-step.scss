@@ -6,7 +6,6 @@
   overflow-wrap: anywhere;
 }
 
-// The 6 digits, large and spaced apart; the indent centres them despite the last digit's space.
 .code {
   @extend .field;
 
@@ -14,6 +13,7 @@
   font-size: var(--q-fs-2xl);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--q-sign-in-code-tracking);
+  // The indent centres the digits despite the tracking after the last one.
   text-indent: var(--q-sign-in-code-tracking);
 }
 
@@ -49,7 +49,6 @@
   @extend .action;
 }
 
-// Its page's lines under it (what it projects, as "Cambiar email") take this type and spacing.
 .more {
   display: flex;
   flex-direction: column;
@@ -64,8 +63,6 @@
   }
 }
 
-// In a dialog: a smaller heading that does not grow on wider screens, and every line in the
-// dialog's text size and colour.
 :host(.dialog) {
   .title {
     color: var(--q-text-heading);
@@ -82,7 +79,6 @@
     font-size: var(--q-fs-md);
   }
 
-  // Still in the error's red, in bold, as the question's own failure line.
   .error {
     font-size: var(--q-fs-md);
   }
@@ -91,7 +87,6 @@
     font-size: var(--q-fs-md);
   }
 
-  // A notice with nothing to say takes no room: the card stays as tight as the question's.
   .error:empty {
     display: none;
   }

@@ -3,13 +3,8 @@ import { HOLD_MS } from './long-press';
 import { TopLayer } from './top-layer';
 
 /**
- * The ring of a finger resting on `anchor` for a long-press (`LongPress`), there while the finger
- * rests: nothing shows for the first half of the rest, a plain press being over by then, and then
- * a ring closes on the anchor from outside the finger, closed when the long-press fires; with
- * reduced motion it shows without the motion. It is drawn over the whole page, where nothing
- * around the anchor cuts it, as large as the anchor and where it is on screen when the ring
- * comes, also where the page keeps the room of its scrollbars, which moves in the corner from
- * where what is drawn over the page is placed; its corners are as round as `--hold-ring-radius` says, a little by default.
+ * The ring of a finger resting on `anchor` for a long-press: the page draws it while the finger
+ * rests (`LongPress.holding`). `--hold-ring-radius` rounds its corners.
  */
 @Component({
   selector: 'app-hold-ring',
@@ -26,7 +21,6 @@ import { TopLayer } from './top-layer';
   styleUrl: './hold-ring.scss',
 })
 export class HoldRing {
-  /** What the finger rests on. */
   readonly anchor = input.required<Element>();
 
   protected readonly duration = `${String(HOLD_MS)}ms`;
@@ -34,6 +28,8 @@ export class HoldRing {
     const anchor = this.anchor();
     const { left, top, width, height } = anchor.getBoundingClientRect();
     const page = anchor.ownerDocument.documentElement.getBoundingClientRect();
+    // From the page's left edge, not the window's: the room the page keeps for its scrollbars moves
+    // in the corner that what is drawn over the page is placed from.
     return new DOMRect(left - page.left, top, width, height);
   });
 }

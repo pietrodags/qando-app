@@ -17,7 +17,6 @@ class Host {
 
 describe('HoldRing', () => {
   let fixture: ComponentFixture<Host>;
-  /** The elements the browser was asked to draw in its top layer, in order. */
   let raised: Element[];
 
   function element(): HTMLElement {
@@ -29,7 +28,6 @@ describe('HoldRing', () => {
     return document.querySelector('app-hold-ring');
   }
 
-  /** The button `name`, placed on screen at `box`. */
   function place(name: string, box: Partial<DOMRect>): void {
     const button = [...element().querySelectorAll('button')].find(
       (each) => each.textContent.trim() === name,

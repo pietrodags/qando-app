@@ -6,10 +6,6 @@ import { Motion, Swap, SwapCut, SwapFoot } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
-/**
- * A part that takes another's place, as the times and their summary do: its question changes by
- * cut, and its foot ends it.
- */
 @Component({
   selector: 'app-part',
   imports: [SwapCut, SwapFoot],
@@ -94,7 +90,6 @@ describe('Swap', () => {
     return found;
   }
 
-  /** The parts in the box, in no order: the one that goes stays out of the flow. */
   function parts(fixture: ComponentFixture<Host>): string[] {
     return Array.from(get(fixture, '.box').children, (part) => part.textContent.trim()).sort();
   }
@@ -104,7 +99,6 @@ describe('Swap', () => {
     return [element.style.visibility, element.style.opacity];
   }
 
-  /** How seen `element` is: from 0, unseen, to 1, whole. */
   function seen(element: HTMLElement): number {
     return element.style.opacity === '' ? 1 : Number(element.style.opacity);
   }
@@ -121,7 +115,6 @@ describe('Swap', () => {
     return bottom === undefined ? null : parseFloat(bottom);
   }
 
-  /** Moves the motion on, and lets the page take away what has left. */
   async function advance(fixture: ComponentFixture<Host>, ms: number): Promise<void> {
     clock.advance(ms);
     await fixture.whenStable();
@@ -190,13 +183,11 @@ describe('Swap', () => {
 
     await swap(fixture);
 
-    // Neither hidden nor faded.
     expect(whole(get(fixture, '.second .question'))).toEqual(['', '']);
     expect(get(fixture, '.first .question').style.visibility).toBe('hidden');
     // What holds them is not faded: the question is whole from the start.
     expect(get(fixture, '.second').style.opacity).toBe('');
     clock.advance(100);
-    // Neither hidden nor faded.
     expect(whole(get(fixture, '.second .question'))).toEqual(['', '']);
     expect(get(fixture, '.first').style.opacity).toBe('');
   });
@@ -252,7 +243,6 @@ describe('Swap', () => {
     const fixture = await render();
 
     await swap(fixture);
-    // The text of the part that comes reaches 280 px down, the one that goes 250.
     get(fixture, '.second .text').dataset['height'] = '280';
     get(fixture, '.first .text').dataset['height'] = '250';
     expect(cutBelow(get(fixture, '.second .question'))).toBe(-300);
