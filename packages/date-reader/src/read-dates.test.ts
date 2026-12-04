@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readDates, type DatesRead, type ReadNotice, type ReadOption } from './index.js';
 
-// Every phrase is written on Monday 15 June 2026, in a browser of Spain unless the test says so.
-const today = '2026-06-15';
+const today = '2026-06-15'; // a Monday
 const read = (text: string, region = 'ES'): DatesRead => readDates(text, { today, region });
 
 const day = (date: string): ReadOption => ({ dates: { kind: 'single', date }, time: null });
 
-/** An answer with nothing to tell the organizer but its options. */
 const understood = (options: ReadOption[]): DatesRead => ({
   options,
   questions: [],
@@ -314,7 +312,6 @@ describe('readDates: any phrase', () => {
   });
 });
 
-/** An answer that marks nothing: only its notice. */
 const nothing = (notice: ReadNotice): DatesRead => ({
   options: [],
   questions: [],

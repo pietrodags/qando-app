@@ -1,6 +1,3 @@
-// The evaluation set: phrases an organizer may write, each with the day it is written on, the
-// region of the browser and the answer expected: the options, the questions and the notices
-// with their fragments and dates, all in the phrase's order. Every case must pass.
 import { readFileSync } from 'node:fs';
 import { MAX_OPTIONS, type ProposedOption, validateOptions, withinOneHour } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
@@ -31,9 +28,8 @@ function passes(item: EvaluationCase): boolean {
 }
 
 /**
- * The options of an answer that an event can take as they are: those whose time is still a
- * question are not options yet, and a time range that ends on the day after, or within the clock
- * hour it starts in, is one no event takes, which the wizard and the assistant leave out and tell.
+ * What the wizard and the assistant propose of an answer: a time still asked is no option yet, and
+ * no event takes a time range that ends on the day after or within the clock hour it starts in.
  */
 function optionsToPropose({ options }: DatesRead): ProposedOption[] {
   return options.flatMap(({ dates, time }): ProposedOption[] => {

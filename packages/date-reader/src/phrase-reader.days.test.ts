@@ -8,19 +8,16 @@ import {
 } from './index.js';
 import { read } from './phrase-reader.js';
 
-// Every phrase is written on Monday 15 June 2026, in a browser of Spain.
-const today = '2026-06-15';
+const today = '2026-06-15'; // a Monday
 
 const clock = (time: ClockTime): string =>
   time.kind === 'single' ? time.at : `${time.start}–${time.end}${time.nextDay ? '+1' : ''}`;
-/** An option as text: "2026-06-19", "2026-07-06→2026-07-10", "2026-06-19 20:00", "2026-06-19 08:00|20:00" (the two readings of a time that is asked). */
 const optionText = ({ dates, time }: ReadOption, questions: DatesRead['questions']): string => {
   const day = dates.kind === 'single' ? dates.date : `${dates.start}→${dates.end}`;
   if (time?.kind !== 'question') return time ? `${day} ${clock(time)}` : day;
   const { morning, afternoon } = questions[time.question]!;
   return `${day} ${clock(morning)}|${clock(afternoon)}`;
 };
-/** A notice as text: its kind, its fragment, its dates and how the day was written. */
 const noticeText = (notice: ReadNotice): string =>
   [
     notice.kind,
@@ -31,7 +28,6 @@ const noticeText = (notice: ReadNotice): string =>
     .flat()
     .join(' ');
 
-/** What the reader answers, with the options, the notices and the times it asks about as text. */
 interface Answer {
   options: string[];
   notices: string[];
@@ -45,9 +41,7 @@ const answer = (text: string): Answer => {
     asked: questions.map((question) => question.fragment),
   };
 };
-/** An answer with nothing to tell the organizer but its options. */
 const understood = (options: string[]): Answer => ({ options, notices: [], asked: [] });
-/** An answer that tells the organizer its notices and asks nothing. */
 const reported = (options: string[], notices: string[]): Answer => ({
   options,
   notices,

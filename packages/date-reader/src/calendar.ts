@@ -24,11 +24,10 @@ import type {
 const FAR_AWAY = 1000;
 /** A day and month this many days back (or fewer) is a past date, not next year's (R4). */
 const PAST_GRACE_DAYS = 30;
-/** A stretch of days, from the first to the last (a single day has both the same). */
+/** Both days included; a single day has both the same. */
 type Stretch = [from: string, to: string];
-/** Why an item gives no option. */
 type Why = 'unclear' | 'mismatch' | 'past' | 'horizon';
-/** Why an expression gives no option, when it is not plain "not understood". */
+/** Why an expression gives no option; null in its place is plain "not understood". */
 interface Failure {
   why: 'mismatch' | 'past';
 }
@@ -41,7 +40,7 @@ const dow = (day: string) => utc(day).getUTCDay();
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const monthOf = (day: string) => Number(day.slice(5, 7));
 const dateOf = (day: string) => Number(day.slice(8, 10));
-/** A calendar date, or null when it does not exist (31 June). */
+/** null when the date does not exist (31 June). */
 const ymd = (y: number, m: number, d: number): string | null => {
   const date = new Date(Date.UTC(y, m - 1, d));
   return m >= 1 && m <= 12 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
@@ -74,10 +73,9 @@ function counted(first: string, count: number, today: string, wanted: (day: stri
 /** First day on that weekday strictly after `day` (R5: never the same day). */
 const comingWeekday = (day: string, weekday: number) =>
   plus(day, ((weekday - dow(day) + 6) % 7) + 1);
-/** The year a month named without one belongs to: this year, or next if already past (R4). */
+/** "en marzo" said in May is next year's (R4). */
 const yearOfMonth = (month: number, after: string) =>
   month >= monthOf(after) ? yearOf(after) : yearOf(after) + 1;
-/** R4: a day and month named without a year that passed a few days ago. */
 const justPast = ({ day, month, year }: DayRef, today: string) =>
   day !== undefined &&
   month !== undefined &&
@@ -93,7 +91,7 @@ const impossible = ({ day, month, year }: DayRef, today: string) =>
   !(year !== undefined ? [year] : [yearOf(today), yearOf(today) + 1]).some(
     (y) => ymd(y, month, day) !== null,
   );
-/** R24: the weekday written next to a day number is not that date's weekday. */
+/** "el lunes 7 de julio" when the 7th is no Monday (R24). */
 const clashes = (ref: DayRef, day: string) =>
   ref.weekday !== undefined && ref.day !== undefined && dow(day) !== ref.weekday;
 
@@ -143,17 +141,14 @@ function underway(s: DayRef, e: DayRef, today: string): Stretch[] | Failure | nu
   return null;
 }
 
-/**
- * A month said at one end of a range of days is the month of both ends: "del 28 al 3 de enero", "entre el 1 y
- * el 15 de septiembre" (09-01…09-15), "del 28 de julio al 3" (R22). Fills `s` and `e` in place.
- */
+/** A month said at one end of a range of days is the month of both ends (R22). Fills `s` and `e` in place. */
 function shareMonth(s: DayRef, e: DayRef): void {
   if (s.month === undefined && s.day !== undefined && e.month !== undefined) {
-    s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month; // "del 28 al 3 de enero"
+    s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month; // "del 28 al 3 de enero": from December
     if (e.year !== undefined) s.year = s.month > e.month ? e.year - 1 : e.year;
   }
   if (e.month === undefined && e.day !== undefined && s.month !== undefined) {
-    e.month = s.day !== undefined && e.day < s.day ? (s.month % 12) + 1 : s.month;
+    e.month = s.day !== undefined && e.day < s.day ? (s.month % 12) + 1 : s.month; // "del 28 de julio al 3": to August
   }
 }
 
@@ -238,7 +233,6 @@ const weekdaysOfMonth = (y: number, m: number, weekday: number) =>
 /** The nth weekdays of a month, `nth` one ordinal or a list ("el primero y el último"); undefined where there is none (a fifth Monday). */
 const nthDays = (nth: Nth, weekday: number, y: number, m: number) =>
   [nth].flat().map((n) => nthOf(weekdaysOfMonth(y, m, weekday), n));
-/** The list when none of it is missing. */
 const whole = <T>(list: (T | null | undefined)[]): T[] | null =>
   list.every((entry): entry is T => Boolean(entry)) ? list : null;
 /** nth weekdays of a month named without a year: this year's while one of them is still to come. */
@@ -276,7 +270,6 @@ const thisSaturday = (today: string) => (dow(today) === 6 ? today : comingWeekda
 /** The day that names a week ("la semana del 15 de junio"): one earlier in this week is this week's, never next year's. */
 const dayOfWeekNamed = (ref: DayRef, today: string) => resolveDay(ref, monday(today));
 
-/** One item's date expression → its stretches, or a reason. */
 function expand(expr: Expr, today: string): Stretch[] | Failure | null {
   switch (expr.kind) {
     case 'day': {
@@ -441,18 +434,17 @@ interface HalfSaid {
   hours: readonly [number, number];
 }
 /**
- * R28 and R11: the minutes of the day a clock as written can mean. One value, or
- * two (morning, afternoon) when the hour is 1–11 and nothing says which half:
- * no mark ("de la tarde", "pm"), no leading zero ("09:00") and no meal word.
- * Minutes before the hour ("la una menos cuarto") are taken off once the hour has its half:
- * 00:45 or 12:45, and before 00:00 they stay in the day named ("a las 0 menos cuarto": 23:45).
+ * The minutes of the day a clock as written can mean (R11, R28): one value, or two (morning,
+ * afternoon) when nothing says the half of an hour from 1 to 11; null when it is no time. Minutes
+ * before the hour (`m` below 0: "la una menos cuarto") are taken off once the hour has its half:
+ * 00:45 or 12:45.
  */
 function meanings(
   { h, m, mark, zero }: Clock,
   half: HalfSaid | null,
 ): [number] | [number, number] | null {
   if (h > 24 || m > 59) return null;
-  // hour 24 stays past the day's end (R29); minutes before 00:00 are of the last hour of the day named
+  // hour 24 stays past the day's end (R29); minutes before 00:00 are of the last hour of the day named ("a las 0 menos cuarto": 23:45)
   const at = (hour: number) => {
     const minutes = (hour === 0 && m < 0 ? 24 : hour) * 60 + m;
     return minutes - (minutes % 15);
@@ -474,7 +466,6 @@ const range = ([start, end]: [number, number]): ClockTime => ({
   start: hhmm(start),
   end: hhmm(end),
 });
-/** A time whose half of the day was not said: both readings, for the organizer to pick from. */
 interface Pending {
   kind: 'pending';
   morning: ClockTime;
@@ -690,7 +681,6 @@ function sameDays(from: string, to: string, dates: number[]): boolean {
   return days.length === dates.length && days.every((day) => dates.includes(day));
 }
 
-/** Whether an expression writes its day as a date (a day of the month), not as a weekday or a word. */
 const writesDate = (expr: Expr): boolean =>
   expr.kind === 'days'
     ? writesDate(expr.of)
@@ -698,19 +688,14 @@ const writesDate = (expr: Expr): boolean =>
       ? expr.ref.day !== undefined
       : expr.kind === 'range' && expr.start.day !== undefined;
 
-/** What is told of a fragment: its notice without the words, which the fragment brings. */
 type Telling =
   | { kind: 'timeUnclear' | 'tooLate'; dates: string[] }
   | { kind: 'dayNotWritten'; dates: string[]; written: 'weekday' | 'date' }
   | { kind: Why | 'pastTime' };
-/**
- * The notices of an answer while it is built: one per fragment, kind and way of writing the
- * day, the dates it speaks of added as they are found; given back in the phrase's order.
- */
 function noticeBoard() {
   const told = new Map<string, { offset: number; notice: ReadNotice }>();
   return {
-    /** Tells a notice of a fragment; told again, its dates are added to the ones it has. */
+    /** Told again (the same fragment, kind and way of writing the day), a notice only adds its dates to the ones it has. */
     tell(telling: Telling, { text, offset }: Fragment): void {
       const key = JSON.stringify([
         offset,
@@ -724,14 +709,13 @@ function noticeBoard() {
         before.dates = [...new Set([...before.dates, ...telling.dates])];
       }
     },
-    /** Every notice told, in the phrase's order; those of one place, in the order told. */
+    /** In the phrase's order; those of one place, in the order told. */
     inOrder(): ReadNotice[] {
       return [...told.values()].sort((a, b) => a.offset - b.offset).map(({ notice }) => notice);
     },
   };
 }
 
-/** The question of a bare hour while the answer is built: where its words are, and its dates as they are found. */
 interface Asked extends TimeQuestion {
   offset: number;
 }
@@ -743,7 +727,6 @@ interface Found {
 const isAsked = (time: ClockTime | Asked | null): time is Asked =>
   time !== null && 'fragment' in time;
 const startOf = (time: ClockTime): string => (time.kind === 'single' ? time.at : time.start);
-/** An answer that marks nothing and gives one notice alone. */
 const alone = (notice: ReadNotice): DatesRead => ({
   options: [],
   questions: [],
@@ -764,7 +747,6 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
   inherit(reading.items, today);
   for (const fragment of reading.notUnderstood) board.tell({ kind: 'unclear' }, fragment);
   for (const fragment of reading.vague) board.tell({ kind: 'timeUnclear', dates: [] }, fragment);
-  // a meal word (R28)
   const said: HalfSaid | null = reading.half
     ? { is: reading.half, hours: reading.halfHours ?? [1, 11] }
     : null;

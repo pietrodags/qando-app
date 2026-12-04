@@ -2,14 +2,9 @@ import { known } from './known.js';
 import type { Term, TermType } from './vocabulary/term.js';
 import { chatShorthand, vocabulary, wordsThatAreNotTypos } from './vocabulary/vocabulary.js';
 
-/**
- * The kinds of token: those of the vocabulary, a date in figures (`DMY`), a clock time in figures
- * (`TIME`) and a pause (`COMMA`, `DASH`). A word no language lists is of the vocabulary's kind
- * `UNK`, a word nothing reads.
- */
+/** `DMY`: a date in figures; `TIME`: a clock time in figures; `COMMA`, `DASH`: a pause. */
 export type TokenType = TermType | 'DMY' | 'TIME' | 'COMMA' | 'DASH';
 
-/** A token of a phrase: a term, or a figure, with the place (`start`, `end`) it has in the phrase. */
 export interface Token extends Omit<Term, 't'> {
   readonly t: TokenType;
   readonly start: number;
@@ -21,7 +16,6 @@ export interface Token extends Omit<Term, 't'> {
   readonly m?: number;
   /** Figures written with a leading zero ("09:00", "08"). */
   readonly zero?: boolean;
-  /** The year of a date in figures, when written. */
   readonly year?: number | undefined;
   /** A pause written as a colon ("dic: los sábados 5, 12 y 19"). */
   readonly colon?: true;
@@ -48,7 +42,6 @@ export function nearlyEqual(a: string, b: string): boolean {
 }
 
 let typoTargets: (readonly [string, Term])[] | undefined;
-/** The words a typo may be of: one word of five letters or more that the grammar reads (no noise, no `UNK`), in the vocabulary's order. */
 function wordsToMistype(): readonly (readonly [string, Term])[] {
   typoTargets ??= [...vocabulary()].filter(
     ([key, term]) =>
@@ -64,7 +57,6 @@ const typoOf = (word: string): Omit<Token, 'start' | 'end'> | null => {
   return term ? { ...term, fuzzy: true } : null;
 };
 
-/** Regions whose dates in figures are month/day (R34): the browser's region, e.g. "US" of "en-US". */
 const MONTH_FIRST = new Set(['US']);
 /** "7/4": day/month, month/day in a month-first region; the other order when one cannot be a date (R34). */
 const figures = (a: number, b: number, region: string | undefined) => {
@@ -85,10 +77,9 @@ const nearYear = (year: number): number => Math.min(Math.max(year, FIRST_YEAR), 
 
 const oneOf = (type: TokenType | undefined, ...types: TokenType[]): boolean =>
   type !== undefined && types.includes(type);
-/** The value of a token whose kind has one (a weekday, a number, an ordinal). */
 const valueOf = (token: Token): number => known(token.v);
 
-/** The tokens of a phrase, in order. `region`: the organizer's browser region ("ES", "US"…), for dates in figures (R34). */
+/** `region`: the region of the organizer's browser ("ES", "US"…), which orders a date in figures (R34). */
 export function tokenize(text: string, region?: string): Token[] {
   const pieces = [...text.matchAll(PIECE)].map((m) => ({
     raw: m[0],
@@ -131,7 +122,7 @@ export function tokenize(text: string, region?: string): Token[] {
       continue;
     }
     if (raw === ':') {
-      push({ t: 'COMMA', colon: true }); // "dic: los sábados 5, 12 y 19"
+      push({ t: 'COMMA', colon: true });
       i++;
       continue;
     }
@@ -157,7 +148,7 @@ export function tokenize(text: string, region?: string): Token[] {
     }
     i += size;
   }
-  // "twenty-first", "thirty first": the tens and the ordinal after them are one ordinal
+  // "twenty-first", "thirty first": one ordinal
   const tens = (n: number) => {
     const token = tokens[n];
     return token?.t === 'NUM' && token.tens === true;
@@ -183,7 +174,7 @@ export function tokenize(text: string, region?: string): Token[] {
   );
 }
 
-/** What may follow "los dos" (both) said as an aside: the end, a pause, a time; never what it counts ("los dos primeros lunes"). */
+/** What may follow "los dos" said as an aside; never what it counts ("los dos primeros lunes"). */
 const ASIDE_AFTER = new Set<TokenType>([
   'END',
   'COMMA',
@@ -202,8 +193,8 @@ const ASIDE_AFTER = new Set<TokenType>([
   'UNK',
 ]);
 /**
- * "a la 1 al migdia", "al mediodía, a las 2": a bare hour from 1 to 4 right beside "al migdia", "al mediodía", which
- * then says its half of the day as a lunch word does; alone it is noon (R10, R28).
+ * A bare hour from 1 to 4 right beside the lunch word: before it ("a la 1 al migdia"; `step` -1, `k` the
+ * hour's place) or after it ("al mediodía, a las 2"; `step` 1, `k` the place after the word).
  */
 function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): boolean {
   const type = (n: number) => tokens[n]?.t;
@@ -219,12 +210,7 @@ function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): 
   return hour && (step > 0 ? !dated : oneOf(type(at - 1), 'AT', 'ABOUT'));
 }
 
-/**
- * Words that look like dates but are not: a chat "x" is "por"/"per" before "la tarde", "la nit"
- * ("aquest dissabte x la tarda") and nothing at the end of a message ("let me know x"), a Wednesday
- * elsewhere ("el x a las 20:00"); a game's number is its name ("5 a side", "5-a-side", "fútbol 7");
- * "anytime" says something only before "after" or "from" ("anytime after 8").
- */
+/** Words that are not what they look like alone, by the words beside them. */
 function chatAndGames(tokens: (Token | null)[]): Token[] {
   const noise = (k: number) => {
     const { start, end } = known(tokens[k]);
@@ -265,7 +251,7 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
     const before = tokens[k - 1];
     const dated = next?.t === 'MO' || (next?.t === 'DE' && afterNext?.t === 'MO');
     if (before?.game && !dated) noise(k);
-    // "el 3 o el 10 de julio, viernes los dos": "los dos", "els dos" (both) is an aside, never day 2 (R24)
+    // "viernes los dos": an aside, never day 2 (R24)
     const both =
       token.both &&
       before?.t === 'ARTPL' &&
@@ -280,9 +266,8 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
 }
 
 /**
- * "dm o dc", "del dl al dv", "dg a les 6", "dv 26", "dj de la setmana que ve": a Catalan two-letter weekday
- * is one where a weekday can stand, joined to another weekday or followed by its day, time or week; elsewhere
- * it is a word like any other ("música con dj el sábado", "DJ and drinks").
+ * "dm o dc", "dv 26": a Catalan two-letter weekday is one where a weekday can stand, joined to another weekday or
+ * followed by its day, time or week; elsewhere it is a word like any other ("música con dj el sábado").
  */
 function weekdayAbbreviations(tokens: readonly Token[]): Token[] {
   const type = (k: number) => tokens[k]?.t;
@@ -311,7 +296,7 @@ function weekdayAbbreviations(tokens: readonly Token[]): Token[] {
     oneOf(type(k), 'EXCEPT', 'EVERY', 'THIS', 'NEXT', 'FROM', 'UNTIL', 'BEFORE');
   return tokens.map((token, k): Token => {
     if (token.t !== 'WDABBR') return token;
-    // one that is also chat for another word ("dl" = "del"): that word before a range of days or after a week, a weekend or a day
+    // "dl" is "del" before a range of days or after a week, a weekend or a day
     const shortFor =
       (type(k + 1) === 'NUM' && oneOf(type(k + 2), 'AL', 'A', 'TO', 'DASH')) ||
       oneOf(type(k - 1), 'WEEK', 'WEEKEND', 'DAY', 'DAYS');

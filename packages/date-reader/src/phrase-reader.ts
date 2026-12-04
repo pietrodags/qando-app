@@ -104,10 +104,9 @@ const STRETCH = new Set<Expr['kind']>([
 const WORKWEEK = [1, 2, 3, 4, 5];
 
 /**
- * An item while the phrase is read: the item of the reading with the reader's own marks, which
- * are not part of the reading, and where its words end instead of the words themselves. An item
- * said again by the one after it ("mañana, que es miércoles") ends where that one does, so its
- * words are the phrase as written from its first piece to its last.
+ * An item while the phrase is read. It keeps where its words end, not the words: an item said
+ * again by the one after it ("mañana, que es miércoles") ends where that one does, so its words
+ * are the phrase as written from its first piece to its last.
  */
 interface Draft extends Omit<Item, 'text'> {
   /** The place in the phrase after the last character of its words. */
@@ -128,7 +127,6 @@ interface Draft extends Omit<Item, 'text'> {
   days?: true;
 }
 
-/** The item of the reading: the draft without the reader's own marks, with its words as the phrase has them. */
 function itemOf({ end, ...draft }: Draft, phrase: string): Item {
   const item = { ...draft, text: phrase.slice(draft.offset, end) };
   delete item.linked;
@@ -175,8 +173,8 @@ function framedByWeeks(items: Draft[]): Draft[] {
 
 /**
  * "el 7 de julio a las 21:30, que es martes", "el divendres 26 per la nit, o sea el viernes, a les 10": a bare
- * weekday after "que es", "o sea", "es decir", "és a dir", "i.e." names the day said just before it, never a new
- * one; the calendar gives the *mismatch* notice when it is not that day's weekday (R24).
+ * weekday after "que es", "o sea" names the day said just before it, never a new one; the calendar gives the
+ * *mismatch* notice when it is not that day's weekday (R24).
  */
 function restatedDays(items: Draft[]): Draft[] {
   return items.filter((item, n) => {
@@ -259,7 +257,7 @@ function confirmedDays(items: Draft[]): Draft[] {
  * notice when they are not (R2).
  */
 function restatedWeekends(items: Draft[]): Draft[] {
-  let named: Draft | null = null; // the weekend whose days are being said: "el primer finde de agosto, el 1 y el 2"
+  let named: Draft | null = null; // the weekend whose days are being said
   return items.filter((item, n) => {
     const before = items[n - 1];
     const again =
@@ -310,7 +308,6 @@ const datedExpr = (expr: Expr) =>
  * sábado" is the coming one (R5).
  */
 function followingWeekend(items: Draft[]): Draft[] {
-  /** The weekday of a Saturday or a Sunday joined by a word to what stands before it. */
   const weekendDay = (item: Draft | undefined) =>
     item?.expr.kind === 'weekday' &&
     [6, 0].includes(item.expr.weekday) &&
@@ -439,7 +436,6 @@ function sameHourAgain(items: readonly Draft[]): void {
   }
 }
 
-/** Takes out of a list, in place, the fragments said. */
 function removeFrom(list: Fragment[], said: ReadonlySet<string>): void {
   list.splice(0, list.length, ...list.filter((fragment) => !said.has(fragment.text)));
 }
@@ -465,7 +461,6 @@ interface PeriodAt {
   period: Period;
   next: number;
 }
-/** A year said after a date or a month. */
 interface YearSaid {
   year?: number | undefined;
   yearOffset?: number | undefined;
@@ -494,10 +489,6 @@ interface Run {
   content: boolean;
 }
 
-/**
- * Reads a phrase into its reading. `region`: the organizer's browser region ("ES", "US"…), for
- * dates in figures (R34).
- */
 export function read(text: string, region?: string): Reading {
   const toks = tokenize(text, region);
   if (corrects(toks)) {
@@ -523,12 +514,10 @@ export function read(text: string, region?: string): Reading {
     return i;
   };
   const frag = (from: number, to: number): string => text.slice(tok(from).start, tok(to - 1).end);
-  /** The words of the tokens from one up to another, with their place in the phrase. */
   const piece = (from: number, to: number): Fragment => ({
     text: frag(from, to),
     offset: tok(from).start,
   });
-  /** The value of a token whose kind has one. */
   const val = (i: number): number => known(tok(i).v);
   const num = (i: number, weak = false): number | null =>
     T(i) === 'NUM' && (weak || !tok(i).weak) ? val(i) : null;
@@ -560,13 +549,11 @@ export function read(text: string, region?: string): Reading {
     }
     return j;
   };
-  /** The year said once for several months is the year of each. */
   const inYear = (months: MonthRef[], { year, yearOffset }: YearSaid): void => {
     if (year) for (const month of months) month.year = year;
     if (yearOffset) for (const month of months) month.yearOffset = yearOffset;
   };
 
-  // ── the phrase ────────────────────────────────────────────────────────────
   const items: Draft[] = [];
   const notUnderstood: Fragment[] = [];
   const vague: Fragment[] = []; // vague times said of no date ("el viernes a las 8 y por la tarde"): reported as a time (R9)
@@ -574,7 +561,7 @@ export function read(text: string, region?: string): Reading {
   let numbers = false; // a number was left unread: the phrase talks about something that is not a date
   const counts: Fragment[] = []; // numbers that count things ("tres opciones"): ignored beside dates, reported when there are none (R30)
   let silent = false; // inside a condition unrelated to dates (R27): nothing is reported until the next date
-  let run: Run | null = null; // tokens between items that no rule read
+  let run: Run | null = null;
   let gap = false; // something not understood stood between the last item and here
   let addedAt = -1; // the token after ", y" that closed an exception: what follows is added to the phrase (R16)
   const ahead: Time[] = []; // times said before their date ("a las 18 o a las 20 el viernes"), or after a date that has its own
@@ -605,15 +592,13 @@ export function read(text: string, region?: string): Reading {
   };
   const framedMonths = (): MonthRef[] | null =>
     framing ? framing.map((month) => ({ ...month })) : null;
-  /** The framing months as the period of what is read up to `next`. */
   const framed = (next: number): PeriodAt | null => {
     const months = framedMonths();
     return months ? { period: { months }, next } : null;
   };
   /**
-   * "dic: los sábados 5, 12 y 19", "next January: Saturday the 9th", "el año que viene en enero el sábado 9",
-   * "en enero del año que viene el sábado 16": a month said before a colon, or with the coming year before a
-   * day, is the month of the days that follow (R4, R24).
+   * "dic: los sábados 5, 12 y 19", "el año que viene en enero el sábado 9": a month said before a colon, or
+   * with the coming year before a day, is the month of the days that follow (R4, R24).
    */
   function monthFrame(i: number): { months: MonthRef[]; next: number } | null {
     let j = skip(i, 'ART');
@@ -633,7 +618,6 @@ export function read(text: string, region?: string): Reading {
       : null;
   }
 
-  // ── day references ────────────────────────────────────────────────────────
   function dayRef(i: number, weekdayOnly = false): RefAt | null {
     let j = skip(i, 'ART');
     if (is(j, 'DMY')) {
@@ -664,7 +648,7 @@ export function read(text: string, region?: string): Reading {
       if (dayNum(k) !== null) j = k;
     }
     let day = dayNum(j);
-    if (day === null && (ordinalDay(j) || listedOrdinal(j))) day = val(j); // "el primero de julio", "from the sixth through the tenth of july"
+    if (day === null && (ordinalDay(j) || listedOrdinal(j))) day = val(j);
     if (day === null) return ref.weekday !== undefined && weekdayOnly ? { ref, next: j } : null;
     ref.day = day;
     j = skip(j + 1, 'ORDSUF');
@@ -684,7 +668,7 @@ export function read(text: string, region?: string): Reading {
     return dayRef(j, true) ?? (is(j, 'MO') ? { ref: { endOfMonth: val(j) }, next: j + 1 } : null);
   }
 
-  // ── periods ("de julio", "hasta finales de julio", "de la semana que viene") ─
+  // "de julio", "hasta finales de julio", "de la semana que viene"
   function period(i: number): PeriodAt | null {
     let j = i;
     if (is(j, 'FROMNOW', 'UNTIL')) {
@@ -759,7 +743,6 @@ export function read(text: string, region?: string): Reading {
     return null;
   }
 
-  // ── date expressions ──────────────────────────────────────────────────────
   const countAt = (k: number): boolean =>
     (num(k) !== null && is(k + 1, 'NEXT')) || (is(k, 'NEXT') && num(k + 1) !== null);
 
@@ -1314,7 +1297,6 @@ export function read(text: string, region?: string): Reading {
     weekdaySingle,
     alone,
   ];
-  /** The date the first rule that reads one finds at a token. */
   const dateAt = (i: number): Hit | null => {
     for (const rule of DATES) {
       const hit = rule(i);
@@ -1323,7 +1305,6 @@ export function read(text: string, region?: string): Reading {
     return null;
   };
 
-  // ── times ─────────────────────────────────────────────────────────────────
   const heard = new WeakMap<Clock, Half>(); // the half of the day said of noon or midnight, which keep no mark of their own
   function clock(i: number): ClockAt | null {
     let j = i;
@@ -1677,18 +1658,18 @@ export function read(text: string, region?: string): Reading {
         end: 0,
       };
       if ((is(i - 1, 'AND') && tok(i - 1).also) || i === addedAt) item.also = true; // "y también el sábado"; "menys dijous, i el dissabte" (R16)
-      if (is(i - 1, 'AND', 'OR', 'COMMA')) item.linked = true; // joined by a word, for framedByWeekends
+      if (is(i - 1, 'AND', 'OR', 'COMMA')) item.linked = true;
       if (is(i - 1, 'OR')) item.orElse = true; // "el viernes 26 o el sábado": a weekday after a dated day (R5)
-      if (is(i - 1, 'COMMA')) item.apposed = true; // set off by a comma, for framedByWeekends
-      if (hit.holiday) item.holiday = true; // a fixed holiday's own date, for holidaysAsNames
-      if (hit.whole) item.whole = true; // "tot el cap de setmana", for restatedWeekends
+      if (is(i - 1, 'COMMA')) item.apposed = true;
+      if (hit.holiday) item.holiday = true;
+      if (hit.whole) item.whole = true;
       if (
         hit.expr.kind === 'weekday' &&
         toks.slice(i, hit.next).some((token) => token.t === 'NEXT' && token.after)
       ) {
-        item.following = true; // "el siguiente sábado", for followingWeekend
+        item.following = true;
       }
-      if (is(T(i - 1) === 'ART' ? i - 2 : i - 1, 'NAMELY')) item.namely = true; // "que es martes", for restatedDays
+      if (is(T(i - 1) === 'ART' ? i - 2 : i - 1, 'NAMELY')) item.namely = true;
       let j = rejected ? skip(other + 1, 'WD', 'WEEK', 'WEEKEND') : hit.next;
       // The half of the day said in words (R28) is for the times next to it, never for another date's:
       // said before a time, it is for that time and the ones listed after it ("por la tarde a las 5

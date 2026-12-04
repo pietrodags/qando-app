@@ -8,7 +8,6 @@ import { vocabulary, wordsThatAreNotTypos } from './vocabulary.js';
 
 const languages = { es, ca, en, shared };
 
-/** Every phrase a language lists, with the term it gives it. */
 const entriesOf = (words: readonly (readonly [Term, string])[]): [string, Term][] =>
   words.flatMap(([term, phrases]) =>
     phrases.split('|').map((phrase): [string, Term] => [phrase, term]),
