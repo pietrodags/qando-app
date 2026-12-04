@@ -5,7 +5,6 @@ import { testClock } from './test-clock.js';
 
 const real = new Date('2026-11-06T09:00:00.000Z');
 
-/** An app behind the test clock whose only route answers the time it read, after a wait. */
 function setUp() {
   const clock = testClock(() => real);
   const app = express()

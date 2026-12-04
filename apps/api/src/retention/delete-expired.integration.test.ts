@@ -30,7 +30,6 @@ import { deleteExpired } from './delete-expired.js';
 
 const at = (instant: string) => new Date(instant);
 
-/** Ana's "Cena de verano", voting until 30 June 2026, before a date is confirmed. */
 const unconfirmedCena: EventSeed = {
   title: 'Cena de verano',
   options: ['2026-07-11', '2026-07-18'],
@@ -42,7 +41,7 @@ const unconfirmedCena: EventSeed = {
   emails: { summary: 'sent' },
 };
 
-/** The same, confirmed for Saturday 18 July 2026. */
+/** Confirmed for Saturday 18 July 2026. */
 const cena: EventSeed = { ...unconfirmedCena, outcome: { confirmed: 1 } };
 
 describe('deleting what qando no longer keeps, against PostgreSQL', () => {
@@ -288,7 +287,6 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
 
   describe('what applications were given', () => {
     const now = at('2026-11-23T12:00:00Z');
-    /** The application's ID and whether it is still stored. */
     async function application({
       readFromItsDocument = true,
       lastReadAt = '2026-11-01T12:00:00Z',

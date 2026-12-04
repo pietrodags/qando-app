@@ -1,5 +1,3 @@
-// Stores a whole event in one go, straight in the database: the demo events of `npm run db:seed`
-// and the events of the acceptance tests, until organizers create them through the API (HU03).
 import { randomUUID } from 'node:crypto';
 import { closingInstant, type VoteState } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../capability-token.js';
@@ -16,7 +14,7 @@ import {
 } from '../db/schema.js';
 import { scheduleVotingClosed } from '../email/outbox.js';
 
-/** An offered date: a whole day (`2026-07-06`), or a day or a range of days with its times. */
+/** A string is a whole day, as an ISO date. */
 export type OptionSeed =
   | string
   | {
@@ -26,14 +24,13 @@ export type OptionSeed =
       readonly endTime?: string;
     };
 
-/** One participant's answer: a state per option, in the order of the event's options. */
 export interface VoteSeed {
   /** Left out on anonymous events. */
   readonly name?: string;
+  /** One per option, in the order of the event's options. */
   readonly states: readonly VoteState[];
 }
 
-/** How the event ended up; open (or closed by its deadline) when left out. */
 export type Outcome = 'closed early' | { readonly confirmed: number } | 'cancelled';
 
 export interface EventSeed {
@@ -48,7 +45,7 @@ export interface EventSeed {
   readonly note?: string;
   readonly organizer?: { readonly name: string; readonly email: string };
   readonly votes?: readonly VoteSeed[];
-  /** `confirmed` is the position of the confirmed option. */
+  /** Open (or closed by its deadline) when left out; `confirmed` is its option's position. */
   readonly outcome?: Outcome;
   /**
    * The summary email to the organizer, as the outbox left it; none when left out. An open
@@ -56,36 +53,35 @@ export interface EventSeed {
    */
   readonly emails?: { readonly summary?: 'sent' | 'failed' };
   /**
-   * When the organizer created it, which its summary was queued at; the database's time when left
-   * out. The counts of an assistant's events and "the last event" are taken on it.
+   * The database's time when left out; the summary is queued at it. The counts of an assistant's
+   * events and "the last event" are taken on it.
    */
   readonly createdAt?: Date;
 }
 
-/** The attempts the outbox has made of an email in each state: a failed one gave up after five. */
+/** The attempts the outbox has made in each state: it gives up after the fifth. */
 const attemptsIn = { sent: 1, failed: 5 } as const;
 
-/** The stored event's links and tokens, as the pages are opened with them. */
 export interface SeededEvent {
   readonly title: string;
   readonly publicId: string;
   readonly resultsId: string;
-  /** The management link's token; only its hash is stored. */
+  /** Only its hash is stored. */
   readonly managementToken: string;
   /** In the order of the seed's options. */
   readonly optionIds: readonly string[];
-  /** Each vote's name (none on anonymous events) and edit-vote token, in the seed's order. */
+  /** In the seed's order; `token` is the edit-vote link's. */
   readonly votes: readonly { readonly name?: string; readonly token: string }[];
   /** Cancelled events keep only their participation and results links. */
   readonly cancelled: boolean;
-  /** The event's row, which the tables that hang from it point to; a cancelled event has none. */
+  /** Null for a cancelled event, which has no row. */
   readonly eventId: string | null;
 }
 
 /**
- * Stores the event, its options and votes, and how it ended, in one transaction: a seed that
- * breaks a rule of the database (two preferred options, a degenerate range) stores nothing.
- * A cancelled event is stored as what is left of a cancelled event: its title behind its links.
+ * In one transaction: a seed that breaks a rule of the database (two preferred options, a
+ * degenerate range) stores nothing. A cancelled event is stored as what is left of one: its title
+ * behind its links.
  */
 export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEvent> {
   const links = {
@@ -188,10 +184,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
   });
 }
 
-/**
- * The verified account of the organizer's email, created for the first event of that email, as
- * signing in with a code would; the email is compared as Better Auth stores it, lowercase.
- */
+/** The email is compared as Better Auth stores it, lowercase. */
 async function ownerOf(
   tx: Parameters<Parameters<Database['transaction']>[0]>[0],
   organizer: { readonly name: string; readonly email: string },

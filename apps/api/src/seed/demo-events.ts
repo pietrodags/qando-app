@@ -1,14 +1,15 @@
-// The demo events of `npm run db:seed`: one per state the voting, results and management pages
-// show, dated from the day the command runs so the open ones are still open.
 import type { EventSeed, SeededEvent } from './seed-event.js';
 
 export interface DemoEvent {
-  /** What the event shows, printed next to its links. */
+  /** Printed next to its links. */
   readonly state: string;
   readonly seed: EventSeed;
 }
 
-/** The demo events for `today`, an ISO date in Madrid. */
+/**
+ * One per state the voting, results and management pages show, dated from `today` (an ISO date in
+ * Madrid) so the open ones are still open.
+ */
 export function demoEvents(today: string): readonly DemoEvent[] {
   const day = (offset: number) => addDays(today, offset);
   return [
@@ -87,7 +88,6 @@ export function demoEvents(today: string): readonly DemoEvent[] {
   ];
 }
 
-/** The links a seeded event is opened with, labelled; a cancelled event keeps only two. */
 export function linksOf(
   webUrl: string,
   seeded: SeededEvent,

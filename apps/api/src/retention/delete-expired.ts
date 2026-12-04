@@ -1,33 +1,23 @@
-// What qando keeps for how long, the periods the privacy page states: events and accounts are
-// deleted 6 months after they are no longer of use, and what only served to sign in or to
-// connect an application once it can no longer be used, by the API itself, once an hour
-// (`main.ts`).
 import { and, inArray, lt, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, confirmations, events, options } from '../db/schema.js';
 import { deleteNoLongerKept } from '../modules/auth/no-longer-kept.js';
 
-/** How many of each were deleted. */
 export interface DeletedCounts {
   readonly events: number;
   readonly cancelledEvents: number;
   readonly accounts: number;
 }
 
-/** 6 months before the instant, by the calendar in UTC, whatever the database's time zone. */
+/** By the calendar in UTC, whatever the database's time zone. */
 const sixMonthsBefore = (now: Date) =>
   sql`(${now}::timestamptz at time zone 'UTC' - interval '6 months') at time zone 'UTC'`;
 
 /**
- * Deletes, in one transaction, by the clock given:
- * - the events whose date passed 6 months ago: the last day of the confirmed option, or the
- *   deadline when none was confirmed, counted in the event's time zone (confirmed for 18 July
- *   2026, deleted on 19 January 2027), with everything under them (options, participations,
- *   votes, confirmation, emails, queued or sent);
- * - what is left of the events cancelled 6 months ago;
- * - then the accounts that own no event and nobody used for 6 months, so an account goes in the
- *   same run as its last event, the sign-in codes and sessions expired, and what applications
- *   were given that can no longer be used (`deleteNoLongerKept`).
+ * The periods are the ones the privacy page states; the API runs it once an hour (`main.ts`). An
+ * event's 6 months are counted in its own time zone, from the last day of the confirmed option
+ * or, with none, from the deadline; everything under it goes with it (its keys cascade). The
+ * accounts go last, so that an account goes in the same run as its last event.
  *
  * Deleting again deletes nothing more, so two runs at once or a run cut off are harmless.
  */

@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 
-/** A database created empty for one test file and dropped afterwards. */
 export interface FreshDatabase {
   url: string;
   /**
@@ -13,10 +12,8 @@ export interface FreshDatabase {
   drop(): Promise<void>;
 }
 
-/** How long a drop waits for the database's connections to close before cutting them off. */
 const closingTime = 2000;
 
-/** The server the integration tests use; CI runs a PostgreSQL service for it. */
 export function testServerUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
@@ -46,7 +43,6 @@ export async function createFreshDatabase(): Promise<FreshDatabase> {
   };
 }
 
-/** Resolves once no connection to the database is left, or after `closingTime`. */
 async function connectionsClosed(admin: pg.Client, name: string): Promise<void> {
   const deadline = Date.now() + closingTime;
   for (;;) {

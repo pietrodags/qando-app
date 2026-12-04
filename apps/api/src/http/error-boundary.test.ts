@@ -169,7 +169,6 @@ describe('a malformed request', () => {
       const logged: unknown[] = [];
       const app = createApp({
         ...testDependencies(),
-        // Some rows reject with a value that is not an error, on purpose.
         publicEvents: {
           find: () => {
             throw failure;

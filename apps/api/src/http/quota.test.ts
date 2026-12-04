@@ -2,12 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { movingClock, type MovingClock } from '../test/moving-clock.js';
 import { quota, type QuotaAnswer } from './quota.js';
 
-/** The clock the quota reads: only the test moves it, and the system's clock says another time. */
 let clock: MovingClock;
 
 const codes = () => quota({ gapMs: 30_000, limit: 3, per: 'hour' }, clock.now);
 
-/** Releases a granted send; fails the test if it was refused. */
 function released(answer: QuotaAnswer): void {
   if (!answer.granted) throw new Error('The send was refused');
   answer.release();

@@ -6,13 +6,11 @@ import {
   type PhraseEditLogEntry,
 } from './phrase-editor.js';
 
-/** An editor with the model replaced: `copyEdit` stands in for it, `logged` is what was logged. */
 function editorWith(copyEdit: CopyEdit | undefined) {
   const logged: PhraseEditLogEntry[] = [];
   return { edit: phraseEditor(copyEdit, (entry) => logged.push(entry)), logged };
 }
 
-/** A model that answers each phrase with the edit listed for it. */
 const answering =
   (answers: Record<string, string>): CopyEdit =>
   (phrase) =>

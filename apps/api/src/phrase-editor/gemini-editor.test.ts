@@ -13,10 +13,8 @@ interface Asked {
   readonly body: unknown;
 }
 
-/** What the model's service answers: a status and a body, or nothing at all. */
 type Answer = { readonly status: number; readonly body: string } | 'never';
 
-/** The body Gemini answers an edited phrase with. */
 const edited = (phrase: unknown) => ({
   status: 200,
   body: JSON.stringify({
@@ -26,7 +24,6 @@ const edited = (phrase: unknown) => ({
 
 let server: Server | undefined;
 
-/** A local service in the place of Gemini's: it keeps what it is asked and answers `answer`. */
 async function serviceAnswering(answer: Answer) {
   const asked: Asked[] = [];
   const listening = createServer((request, response) => {

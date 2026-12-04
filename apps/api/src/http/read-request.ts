@@ -2,13 +2,10 @@ import type { Endpoint, FieldProblem, ValidationFailedBody } from '@qando/contra
 import type { Request } from 'express';
 import type { z } from 'zod';
 
-/** An endpoint whose request is read: its path parameters, headers and body, those it declares. */
 type ReadingEndpoint = Endpoint;
 
-/** The parsed part, or nothing for an endpoint that does not declare it. */
 type PartOf<Schema> = Schema extends z.ZodType ? z.output<Schema> : Record<string, never>;
 
-/** The parsed body, or `undefined` for an endpoint that takes none. */
 type BodyOf<E extends ReadingEndpoint> = E['body'] extends z.ZodType
   ? z.output<E['body']>
   : undefined;
@@ -28,9 +25,9 @@ const noBody = { success: true, data: undefined, error: undefined } as const;
 const nothingDeclared = { success: true, data: {}, error: undefined } as const;
 
 /**
- * Parses the path, headers and body of a request with the endpoint's schemas. Headers it does
- * not declare are left out, and so is the body of an endpoint that takes none. Problems name where each broken part travels and the path to it,
- * never the value, which may be a token or personal data.
+ * Headers the endpoint does not declare are left out, and so is the body of one that takes none.
+ * A problem names where its part travels and the path to it, never the value, which may be a
+ * token or personal data.
  */
 export function readRequest<E extends ReadingEndpoint>(endpoint: E, request: Request): Read<E> {
   // Zod types a generic schema's result loosely; each result is the output of its own schema.
@@ -67,7 +64,6 @@ function problemsOf(place: FieldProblem['in'], error: z.ZodError | undefined): F
   return [...paths.values()].map((path) => ({ code: 'INVALID_FIELD', in: place, path }));
 }
 
-/** The answer to a request that breaks the contract: each broken part, never its value. */
 export function contractBroken(problems: FieldProblem[]): ValidationFailedBody {
   return {
     error: {

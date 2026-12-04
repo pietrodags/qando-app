@@ -3,24 +3,18 @@ import type { Express } from 'express';
 import request, { type Response as Answer } from 'supertest';
 import type { AuthDependencies } from '../modules/auth/auth.js';
 
-/** An application (an AI assistant) as qando knows it: by the document it publishes. */
 export interface PublishedApplication {
   /** The address its document is published at, which is also how it names itself. */
   readonly address: string;
-  /** Where it asks the browser to be sent back to once the account has answered. */
   readonly redirectUri: string;
   /**
-   * Only an application that signs its requests has it: a proof of who it is, signed now with
-   * its key for the qando it was published to, good for a minute and for one request: one sent
-   * to the token route unless `presentedAt` says another.
+   * Only an application that signs its requests has it. Each call signs a new proof, good for a
+   * minute and for one request: one sent to the token route unless `presentedAt` says another.
    */
   readonly proof?: (presentedAt?: ProofAudience) => string;
 }
 
-/**
- * Where a proof says it is presented: the route tokens are given at, the one a refresh token is
- * handed back at, or the authorization server, which every route of it takes.
- */
+/** `server` is the authorization server itself, which every route of it takes. */
 export type ProofAudience = 'token' | 'revoke' | 'server';
 
 /** An application that signs its requests with a key of its own, as ChatGPT does. */
@@ -28,27 +22,16 @@ export interface SigningApplication extends PublishedApplication {
   readonly proof: (presentedAt?: ProofAudience) => string;
 }
 
-/**
- * The network between qando and the applications, in memory: the documents applications publish
- * about themselves, and the fetch that reads them, so nothing leaves the computer.
- */
+/** The network between qando and the applications, in memory: nothing leaves the computer. */
 export interface PublishedApplications {
-  /** Publishes a well-formed application with this name at an address of its own. */
   publish(name: string): PublishedApplication;
   /**
-   * Publishes an application that signs its token requests to the qando at `origin`: its
-   * document says so and where its public key is read, at an address beside it that the fetch
-   * answers too.
+   * Its proofs are signed for the qando at `origin`. Its public key is published beside its
+   * document.
    */
   publishSigning(name: string, origin: string): SigningApplication;
-  /** Publishes a document exactly as written: a broken one, or one shaped like a real assistant's. */
   publishDocument(address: string, document: unknown): void;
-  /**
-   * The fetch to give `createAuth`: answers the document published at an address (`200`, JSON)
-   * and `404` for any other.
-   */
   readonly fetch: NonNullable<AuthDependencies['fetchApplicationDocument']>;
-  /** Every address the fetch was asked for, in order. */
   readonly asked: readonly string[];
   /**
    * Holds the next fetch of the address until `release` is called: `reached` resolves once it
@@ -57,7 +40,6 @@ export interface PublishedApplications {
   hold(address: string): HeldFetch;
 }
 
-/** A fetch held on its way (`PublishedApplications.hold`). */
 export interface HeldFetch {
   readonly reached: Promise<void>;
   release(): void;
@@ -66,7 +48,6 @@ export interface HeldFetch {
 export function publishedApplications(): PublishedApplications {
   const documents = new Map<string, string>();
   const asked: string[] = [];
-  /** For each address held, what its next fetch waits for once it has started. */
   const held = new Map<string, { started: () => void; released: Promise<void> }>();
   return {
     publish: (name) => {
@@ -178,34 +159,24 @@ export function publishedApplications(): PublishedApplications {
   };
 }
 
-/** The permissions an application asks for when it connects: all of them, at once. */
 const everyPermission = 'events:read events:manage offline_access';
 
-/** A request to connect: who asks, for which qando, and as which browser. */
 export interface ConnectionRequest {
   readonly application: PublishedApplication;
   /** The public address of qando's pages and API. */
   readonly origin: string;
-  /** The session cookie of the browser the assistant opened; none when it is not signed in. */
+  /** The browser's session cookie; none when it is not signed in. */
   readonly cookie?: string;
-  /** Parameters of the request changed (`undefined` leaves one out), for a request to refuse. */
+  /** Parameters of the request changed; `undefined` leaves one out. */
   readonly query?: Readonly<Record<string, string | undefined>>;
 }
 
-/** What a request to connect answered, with what the application keeps to finish connecting. */
 export interface ConnectionAsked {
   readonly answer: Answer;
-  /** The secret the application proves itself with when it exchanges the code. */
   readonly verifier: string;
-  /** What the application expects to get back with the code. */
   readonly state: string;
 }
 
-/**
- * Sends the browser an assistant opened to the authorization server with the application's
- * request to connect: every permission, for the connector, with a challenge only the
- * application can answer.
- */
 export async function askToConnect(
   api: Express,
   { application, origin, cookie, query = {} }: ConnectionRequest,
@@ -228,18 +199,15 @@ export async function askToConnect(
   return { answer, verifier, state };
 }
 
-/** The account's answer on the consent page it was sent to. */
 export interface ConsentAnswer {
   /** The address of the consent page the browser was sent to, with its signed query. */
   readonly consentPage: string;
   readonly accept: boolean;
-  /** The session cookie of the browser that answers; none when it is no longer signed in. */
   readonly cookie?: string;
   /** The site whose page sends the answer: qando's own, unless a test says otherwise. */
   readonly origin: string;
 }
 
-/** Sends the account's answer as the consent page does: with the signed query it was opened with. */
 export async function answerConsent(
   api: Express,
   { consentPage, accept, cookie, origin }: ConsentAnswer,
@@ -251,25 +219,23 @@ export async function answerConsent(
   });
 }
 
-/** The code an application was sent back with, and the secret it asked with. */
 export interface CodeExchange {
   readonly application: PublishedApplication;
   readonly origin: string;
   readonly code: string;
   readonly verifier: string;
-  /** The proof an application that signs sends with it; one signed now when left out. */
+  /** One signed now when left out, for an application that signs. */
   readonly proof?: string;
-  /** The proof of a key the tokens are to be bound to (DPoP), sent in its header; none if left out. */
+  /** The proof of the key the tokens are to be bound to (`proofKey`). */
   readonly dpop?: string;
-  /** Fields of the form changed (`undefined` leaves one out). */
+  /** Fields of the form changed; `undefined` leaves one out. */
   readonly form?: Readonly<Record<string, string | undefined>>;
 }
 
 /**
- * A key an application holds to bind its tokens to (DPoP, RFC 9449): `proof` signs, for a
- * request posted to that address now, the proof that it holds the key, naming the access token
- * the request carries when it carries one; `thumbprint` is what a token bound to the key names
- * it by.
+ * A key an application binds its tokens to (DPoP, RFC 9449): `proof` signs one for a request
+ * posted to that address now, naming the access token it carries, if any; `thumbprint` is what a
+ * token bound to the key names it by.
  */
 export function proofKey() {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -297,10 +263,6 @@ export function proofKey() {
   };
 }
 
-/**
- * How a request says who sends it: the application's address, and with it the proof of an
- * application that signs (the one given, or one signed now for the token route).
- */
 function sentBy(application: PublishedApplication, proof = application.proof?.()) {
   return {
     client_id: application.address,
@@ -311,7 +273,6 @@ function sentBy(application: PublishedApplication, proof = application.proof?.()
   };
 }
 
-/** Exchanges the code for tokens, as the application's server does: with a form, no cookie. */
 export async function exchangeCode(
   api: Express,
   { application, origin, code, verifier, proof, dpop, form = {} }: CodeExchange,
@@ -331,7 +292,6 @@ export async function exchangeCode(
     });
 }
 
-/** What the token route answers an application it gives access to. */
 export interface ApplicationAccess {
   readonly access_token: string;
   readonly refresh_token: string;
@@ -342,10 +302,9 @@ export interface ApplicationAccess {
 }
 
 /**
- * Connects the application to the signed-in account, over HTTP, exactly as an assistant and the
- * consent page do: the request to connect, "allow" on the consent page (unless the account had
- * already allowed it), and the code exchanged for tokens. With `dpop`, the proof of a key for
- * the token route, the tokens are bound to that key.
+ * Over HTTP, as an assistant and the consent page do; the consent is answered unless the account
+ * had already allowed the application. With `dpop` (a proof of `proofKey` for the token route),
+ * the tokens are bound to its key.
  */
 export async function connectApplication(
   api: Express,
@@ -382,10 +341,6 @@ export async function connectApplication(
   return exchanged.body as ApplicationAccess;
 }
 
-/**
- * Renews the application's access with its refresh token, as its server does. An application
- * that signs sends `proof` with it, or one signed now when none is given.
- */
 export async function renewAccess(
   api: Express,
   application: PublishedApplication,
@@ -402,11 +357,6 @@ export async function renewAccess(
     });
 }
 
-/**
- * Hands a refresh token back, as the application's server does when it is disconnected there.
- * An application that signs sends `proof` with it, or one signed now for this route when none
- * is given. `saidToBe` is what the request says the token is, which it may leave unsaid.
- */
 export async function handBack(
   api: Express,
   application: PublishedApplication,
@@ -423,7 +373,6 @@ export async function handBack(
     });
 }
 
-/** Where a request sent the browser on. */
 function locationOf(answer: Answer, what: string): string {
   const location: unknown = answer.headers.location;
   if (answer.status !== 302 || typeof location !== 'string') {

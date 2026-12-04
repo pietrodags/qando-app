@@ -11,7 +11,6 @@ import { deleteParticipant } from './participant-deletion.js';
 
 const anyDate: unknown = expect.any(Date);
 
-/** Ana's "Cena de verano", confirmed for Saturday 18 July 2026, with three votes. */
 const cena: EventSeed = {
   title: 'Cena de verano',
   options: ['2026-07-11', '2026-07-18'],
@@ -24,7 +23,6 @@ const cena: EventSeed = {
   outcome: { confirmed: 1 },
 };
 
-/** An anonymous event: its votes have no name. */
 const cafe: EventSeed = {
   title: 'Café',
   options: ['2026-07-02'],

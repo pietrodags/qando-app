@@ -7,7 +7,6 @@ import { callTool, resultOf, type Revision } from './assistant.js';
 import { movingClock, type MovingClock } from './moving-clock.js';
 import { testDependencies, testSessionCookie, type TestManagedEvent } from './test-dependencies.js';
 
-/** The two whole days "Cena de verano" offers. */
 export const july6: Option = {
   id: '00000000-0000-4000-8000-000000000706',
   dates: { kind: 'single', date: '2026-07-06' },
@@ -19,7 +18,6 @@ export const july10: Option = {
   time: null,
 };
 
-/** "Cena de verano", Ana's, open until the end of 1 July in Madrid; Luis and Marta can come on 10 July. */
 export const cena: StoredManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -37,10 +35,6 @@ export const cena: StoredManagedEvent = {
   emails: [],
 };
 
-/**
- * Ana's "Cena de verano" (`k3Jd9`) as it is stored, with those changes; beside it Bea's
- * "Partido" (`Bp4Lk`) and Ana's "Cumpleaños" (`Xc7Tt`), cancelled.
- */
 export const anas = (
   event: Partial<StoredManagedEvent> = {},
 ): Record<string, TestManagedEvent> => ({
@@ -59,10 +53,7 @@ export const anas = (
   Xc7Tt: { status: 'cancelled', title: 'Cumpleaños' },
 });
 
-/**
- * The store, with 10 July confirmed by another request right before a change locks the event: a
- * confirmation from the web that comes first.
- */
+/** As if another request confirmed 10 July right before a change locks the event. */
 export const confirmedMeanwhile = (managedEvents: ManagedEvents): ManagedEvents => ({
   ...managedEvents,
   change: (work) =>
@@ -77,7 +68,6 @@ export const confirmedMeanwhile = (managedEvents: ManagedEvents): ManagedEvents 
     ),
 });
 
-/** The store, with the event cancelled by another request right before a change locks it. */
 export const cancelledMeanwhile = (managedEvents: ManagedEvents): ManagedEvents => ({
   ...managedEvents,
   change: (work) =>
@@ -92,19 +82,18 @@ export const cancelledMeanwhile = (managedEvents: ManagedEvents): ManagedEvents 
     ),
 });
 
-/** Monday 15 June 2026, at 10:00 in Madrid. */
+/** 10:00 in Madrid. */
 export const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
-/** The headers these tests name the account and the application of a call with, in the token's place. */
 export const as = (accountId: string, applicationId = 'claude') => ({
   'X-Account': accountId,
   'X-Application': applicationId,
 });
 
 /**
- * The API with the connector open, on a clock the test moves: every call acts for the account
- * and the application its headers name. `around` stands in for what happens to the stored
- * events meanwhile, given the store itself.
+ * Every call acts for the account and the application its headers name (`as`), in the token's
+ * place. `around` stands in for what happens to the stored events meanwhile
+ * (`confirmedMeanwhile`).
  */
 export function connector({
   events = anas(),
@@ -137,7 +126,6 @@ export interface Answer {
   isError?: boolean;
 }
 
-/** What the tool `name` answers for what the call gives it. */
 export async function calling(
   app: App,
   name: string,
@@ -157,20 +145,17 @@ export async function calling(
   };
 }
 
-/** The lines of an answer's words. */
 export const lines = ({ content }: Answer): string[] =>
   content
     .map(({ text }) => text)
     .join('\n')
     .split('\n');
 
-/** A tool's answer when what was asked was not done: words alone. */
 export const notDone = (text: string): Answer => ({
   content: [{ type: 'text', text }],
   isError: true,
 });
 
-/** The event as its management page reads it for Ana: its status and its body. */
 export async function managementPageOf(
   app: App,
   id = 'k3Jd9',

@@ -4,10 +4,8 @@ import { events, options, participations, votes } from '../db/schema.js';
 import type { VoteSeed } from './seed-event.js';
 
 /**
- * The votes stored for the event of a participation link, in the shape they are seeded: each
- * one's name (none on anonymous events) and its states in the order of the event's options,
- * oldest vote first (votes stored in one transaction share their time, so their order is not
- * defined). Lets the acceptance tests check what a vote stored.
+ * Oldest vote first; votes stored in one transaction share their time, so their order is not
+ * defined.
  */
 export async function storedVotes(db: Database, publicId: string): Promise<VoteSeed[]> {
   const rows = await db

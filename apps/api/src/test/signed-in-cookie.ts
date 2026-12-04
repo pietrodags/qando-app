@@ -1,8 +1,8 @@
 import type { Auth } from '../modules/auth/auth.js';
 
 /**
- * Signs the email in with a code, made straight by the sign-in library so no email is sent, and
- * answers the `Cookie` header its browser sends back.
+ * The `Cookie` header of a browser signed in as the email. The code is made straight by the
+ * sign-in library, so no email is sent.
  */
 export async function signedInCookie(auth: Auth, email: string): Promise<string> {
   const otp = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
