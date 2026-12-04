@@ -37,7 +37,6 @@ class Host {
   );
 }
 
-/** A step whose end is around it: the card it is in. */
 @Component({ template: `<div class="box long"></div>` })
 class HostInCard {
   readonly room = screenRoom(
@@ -47,7 +46,6 @@ class HostInCard {
   );
 }
 
-/** A step that takes another's place in the box of the card it is in: 300 px tall. */
 @Component({
   selector: 'app-coming',
   hostDirectives: [Swap],
@@ -62,7 +60,6 @@ class ComingStep {
   );
 }
 
-/** A card whose box glides from the part that goes, 100 px tall, to the step that comes. */
 @Component({
   imports: [ComingStep, Swap],
   template: `<div class="card">
@@ -79,7 +76,6 @@ class Swapping {
   readonly coming = signal(false);
 }
 
-/** A step with boxes under its boxes that are left out of the room: two, 40 and 25 px tall. */
 @Component({
   template: `
     <div class="box long"></div>
@@ -96,7 +92,6 @@ class HostWithAside {
   );
 }
 
-/** A step whose boxes are in the card of a stack, at its second step. */
 @Component({
   selector: 'app-boxes',
   template: `<div class="box long"></div>
@@ -175,7 +170,6 @@ describe('screenRoom', () => {
     return fixture.componentInstance.room();
   }
 
-  /** What the browser tells of a resize, and to whom: its observer is the test's. */
   function installResizeObserver(): {
     observed: Element[];
     disconnected: boolean;
@@ -430,7 +424,8 @@ describe('screenRoom', () => {
     let clock: MotionClock;
 
     beforeEach(() => {
-      // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by
+      // default.
       TestBed.configureTestingModule({ animationsEnabled: true });
       installTestScreen();
       clock = installMotionClock();

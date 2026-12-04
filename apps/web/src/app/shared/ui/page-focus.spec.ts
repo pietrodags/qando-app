@@ -4,11 +4,9 @@ import { Router, provideRouter } from '@angular/router';
 import { PageFocus, providePageFocus } from './page-focus';
 
 describe('PageFocus', () => {
-  // The header, which outlives every navigation: its logo, a link, and the account menu's button.
   let header: HTMLElement;
   let logo: HTMLAnchorElement;
   let menu: HTMLButtonElement;
-  // What a page shows as it arrives: a card that a change of step may focus, and its field.
   let card: HTMLElement;
   let field: HTMLInputElement;
 

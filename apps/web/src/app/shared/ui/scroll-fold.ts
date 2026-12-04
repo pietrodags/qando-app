@@ -11,30 +11,17 @@ import {
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-/** Half a pixel: smooth scrolling and zoom leave fractions behind. */
+/** Smooth scrolling and zoom leave fractions behind. */
 const TOLERANCE_PX = 0.5;
 
 /**
- * A box that shows only `fold` of its children, and no more than fit in `foldHeight` pixels
- * (`foldLeast` at least), and scrolls the rest, a child at a time: `back()` and `forward()` move
- * one child up or down (realigning one cut at the top first), each call one child further than
- * the one before while the box still moves, and `atStart`/`atEnd` say where it
- * stands, for the buttons that call them, and `nextHidden()` which child they would bring into
- * sight; `reveal(first, last)` brings those children into sight with the least scroll, for a page
- * that adds one or wants one seen. The box is exactly as tall as the children it shows
- * with its padding and border, so none is cut; when they all fit it grows to fit them, and it
- * measures itself again when a child joins or leaves, grows or shrinks, and when the box is shown
- * after being hidden: in the same render when something is drawn again (so it is never seen
- * measured as hidden), and else as soon as the browser sees the box or a child resize, as a
- * turned screen or a late font that wraps the children's words. While
- * folded it has the class `folded` and `folded()` is true, for its stylesheet to let it scroll
- * and hide the scrollbar and for the page to show its arrows; it has the class from the render in
- * which it folds, so it scrolls at once. `spare` says how much of `foldHeight` is left under it.
- * The first time it folds in sight it opens
- * with the child `foldStart` at its top, and stays from then on where the reader scrolls it;
- * `foldSight` names a child it keeps in sight, brought there with the least scroll as `reveal`
- * does: at once whenever the box is shown or folds, smoothly when it names another one.
- * Used as `<div [appScrollFold]="fold" [foldHeight]="limit" #box="appScrollFold">`.
+ * A box that shows only `fold` of its children, and no more than fit in `foldHeight` pixels, and
+ * scrolls the rest a child at a time, for the buttons that call `back()` and `forward()`. It is
+ * exactly as tall as the children it shows with its padding and border, so none is cut, and
+ * measures itself again when a child joins or leaves, grows or shrinks, and when it is shown after
+ * being hidden. While some children are out of sight `folded()` is true and it has the class
+ * `folded`, for its stylesheet to let it scroll and hide the scrollbar. Used as
+ * `<div [appScrollFold]="fold" [foldHeight]="limit" #box="appScrollFold">`.
  */
 @Directive({
   selector: '[appScrollFold]',
@@ -49,17 +36,20 @@ export class ScrollFold {
   readonly appScrollFold = input.required<number | null>();
   /** The most the box may measure, border included; `null` sets no limit. */
   readonly foldHeight = input<number | null>(null);
-  /** The child at the top of the box the first time it folds. */
+  /**
+   * The child at the top of the box the first time it folds in sight; from then on the box stays
+   * where the reader takes it.
+   */
   readonly foldStart = input(0);
   /** The fewest children `foldHeight` leaves in sight, however short it is. */
   readonly foldLeast = input(1);
   /**
-   * A child the box keeps in sight, as a choice the page has made for the reader; `null` keeps
-   * none.
+   * A child the box keeps in sight, as a choice the page has made for the reader: brought there
+   * with the least scroll, at once whenever the box is shown or folds and smoothly when it names
+   * another one; `null` keeps none.
    */
   readonly foldSight = input<number | null>(null);
 
-  /** Some children are out of sight: the box scrolls. */
   readonly folded = signal(false);
 
   /**
@@ -69,30 +59,19 @@ export class ScrollFold {
    */
   readonly spare = signal<number | null>(null);
 
-  /** At the top: there is nothing to go back to. */
   readonly atStart = signal(true);
-  /** At the bottom: there is nothing to go forward to. */
   readonly atEnd = signal(true);
 
   private readonly box = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /** How many children the box holds: with one more or one less it measures itself again. */
   private readonly held = signal(0);
-  /**
-   * How tall what the box holds is drawn, nothing while hidden: shown, or with a child grown or
-   * shrunk, the box measures itself again in that same render.
-   */
   private readonly tall = signal(0);
-  /** Bumped whenever the browser sees the box or a child resize, even with nothing drawn again. */
   private readonly resized = signal(0);
-  /** The children the browser watches, for those that leave to be let go. */
   private readonly watched = new Set<Element>();
-  /** How the box stood when it last measured itself, for when `foldSight` is brought into sight. */
   private last: { laidOut: boolean; folded: boolean; sight: number | null } = {
     laidOut: false,
     folded: false,
     sight: null,
   };
-  /** The box has folded once and stands where `foldStart` put it or the reader took it. */
   private opened = false;
   /**
    * Where the move under way will leave the box, for the next one to count from there: a press
@@ -200,7 +179,6 @@ export class ScrollFold {
     this.heading = null;
   }
 
-  /** `reveal`, smoothly or else `atOnce`, without motion. */
   private bring(first: number, last: number, atOnce: boolean): void {
     const children = Array.from(this.box.children);
     const within = (place: number): number => Math.min(Math.max(place, 0), children.length - 1);
@@ -222,10 +200,6 @@ export class ScrollFold {
     else this.scroll(wanted);
   }
 
-  /**
-   * Brings `foldSight` into sight: at once as the box is shown or folds, for it to appear there,
-   * and smoothly when it names another child; else the box stays where the reader took it.
-   */
   private keepInSight(laidOut: boolean, folded: boolean): void {
     const sight = this.foldSight();
     const appears = laidOut && (!this.last.laidOut || (folded && !this.last.folded));
@@ -236,7 +210,6 @@ export class ScrollFold {
     else if (named) this.bring(sight, sight, false);
   }
 
-  /** Has the browser watch each child the box holds now, and let go of those gone. */
   private watch(observer: ResizeObserver): void {
     const children = new Set(Array.from(this.box.children));
     for (const child of this.watched) {
@@ -251,12 +224,10 @@ export class ScrollFold {
     }
   }
 
-  /** Where the box is, or where the move under way will leave it. */
   private from(): number {
     return this.heading ?? this.box.scrollTop;
   }
 
-  /** How many children show: the fold, fewer if they pass the height, and `least` at least. */
   private shown(fold: number | null, maxHeight: number | null, least: number): number {
     let shown = Math.min(fold ?? Infinity, this.box.children.length);
     if (maxHeight === null) return shown;
@@ -289,7 +260,6 @@ export class ScrollFold {
     return Array.from(this.box.children, (child) => child.getBoundingClientRect().top - origin);
   }
 
-  /** How much of the box shows its children: its height inside the padding. */
   private sight(): number {
     const { paddingTop, paddingBottom } = getComputedStyle(this.box);
     return this.box.clientHeight - pixels(paddingTop) - pixels(paddingBottom);

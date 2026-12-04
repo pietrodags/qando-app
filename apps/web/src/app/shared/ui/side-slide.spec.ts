@@ -30,14 +30,12 @@ interface Finger {
   readonly id?: number;
 }
 
-/** Where the finger is put down in every test. */
 const DOWN: Finger = { x: 200, y: 300 };
 
 describe('SideSlide', () => {
   let fixture: ComponentFixture<Host>;
   let host: Host;
   let button: HTMLElement;
-  /** When the touch events happen, in milliseconds. */
   let now: number;
 
   beforeEach(() => {
@@ -54,7 +52,6 @@ describe('SideSlide', () => {
     return found;
   }
 
-  /** A touch event on the button, with the fingers on the screen after it; the event, as it ends. */
   function touch(type: string, ...fingers: Finger[]): Event {
     const touches = fingers.map(({ x, y, id = 1 }) => ({ identifier: id, clientX: x, clientY: y }));
     const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
@@ -64,10 +61,8 @@ describe('SideSlide', () => {
   }
 
   const putDown = (): Event => touch('touchstart', DOWN);
-  /** The finger moves to a place given from where it was put down. */
   const moveBy = (x: number, y = 0): Event => touch('touchmove', { x: DOWN.x + x, y: DOWN.y + y });
   const lift = (): Event => touch('touchend');
-  /** Time goes on, `ms` milliseconds. */
   const later = (ms: number): void => {
     now += ms;
   };
@@ -261,7 +256,6 @@ describe('SideSlide', () => {
     expect(find('.window').style.touchAction).toBe('pan-y pinch-zoom');
   });
   describe('a quick lift', () => {
-    /** The finger slides sideways from 0 to `to`, a move each 10 ms, and lifts 10 ms later. */
     function flick(...to: number[]): void {
       putDown();
       for (const x of to) {

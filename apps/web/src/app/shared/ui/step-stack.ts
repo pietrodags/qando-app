@@ -42,13 +42,11 @@ interface Motion {
   readonly content: boolean;
 }
 
-/** Where the stack is: the current step and the steps still moving. */
 interface Stack {
   readonly current: number;
   readonly motions: ReadonlyMap<number, Motion>;
 }
 
-/** A step on screen, as the template draws it. */
 interface StepView {
   readonly step: Step;
   readonly n: number;
@@ -91,24 +89,9 @@ function settled(stack: Stack, n: number, motion: Motion): Stack {
 
 /**
  * Steps shown as a stack of cards, one component for every page with steps so that their motion
- * cannot drift apart: the current step is a card with its label; the steps before it fold into
- * tabs above it, each one a little smaller the further back it is, and pressing a tab goes back
- * to that step; the steps after it are not shown. `current` counts from 1, as the labels do; a
- * page only sets it.
- *
- * The stack moves on its own: going forward, the card folds into its tab while the next card comes
- * in; going back, the tab grows back into the card while the steps after it fade out. A change
- * during a motion takes it from where it is. Every step keeps one element while it is on screen,
- * so the motion is CSS transitions between its places; a step leaves the screen, or a tab drops
- * its content, once its element has no animation left. Motion comes from the step tokens, which
- * reduced motion sets to zero, and then everything settles at once. When the step changes, the
- * page glides to its top with the cards, and the steps that go leave it only once it is there:
- * a page shorter under its scroll would be put back by the browser at once, everything on it
- * jumping. The focus moves to the new card, which its label names: the control that changed it
- * is gone. A page
- * asks for the same (`focusCard`) after a change inside the card that takes away the control
- * pressed. What measures the page from inside the card asks how much higher the card will be once
- * the steps above it have folded (`rise`): the card comes in while the step before it still folds.
+ * cannot drift apart. The motion is CSS transitions between a step's places (a tab, the card, or
+ * leaving), timed by the step tokens, which reduced motion sets to zero: everything then settles at
+ * once.
  */
 @Component({
   selector: 'app-step-stack',
@@ -117,6 +100,7 @@ function settled(stack: Stack, n: number, motion: Motion): Stack {
   styleUrl: './step-stack.scss',
 })
 export class StepStack {
+  /** From 1, as the labels do. */
   readonly current = model.required<number>();
   /** The current step cannot be left by its tabs (e.g. while what it holds is being sent). */
   readonly locked = input(false);
@@ -129,7 +113,6 @@ export class StepStack {
       previous ? moved(previous.value, to) : { current: to, motions: new Map() },
   });
 
-  /** Every step on screen, in order, with its place in the stack. */
   protected readonly shown = computed<readonly StepView[]>(() => {
     const stack = this.stack();
     const { current, motions } = stack;
@@ -155,7 +138,6 @@ export class StepStack {
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly folded = viewChild.required<ElementRef<HTMLElement>>('folded');
-  /** The page's glide to its top while it runs. */
   private glide: Glide | null = null;
 
   constructor() {
@@ -190,8 +172,9 @@ export class StepStack {
   }
 
   /**
-   * Moves the focus to the current card, which its label names: as on a change of step, for a
-   * change inside the card that takes away the control that made it.
+   * Moves the focus to the current card, which its label names. The stack does it on a change of
+   * step, whose control is gone; a page asks for it after a change inside the card that takes away
+   * the control pressed.
    */
   focusCard(): void {
     this.elements()[this.current() - 1]?.nativeElement.focus({ preventScroll: true });
@@ -246,6 +229,8 @@ export class StepStack {
     );
     const waits = [
       ...running.map((animation) => animation.finished),
+      // The steps that go leave the page only once it has glided to its top: a page shorter under
+      // its scroll would be put back by the browser at once, everything on it jumping.
       ...(this.glide ? [this.glide.done] : []),
     ];
     if (waits.length === 0) {

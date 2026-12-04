@@ -1,17 +1,15 @@
-/** A glide of the page to its top (`glideToTop`). */
 export interface Glide {
   /** Settles once the page is at its top or the glide has stopped; never rejects. */
   readonly done: Promise<void>;
-  /** Stops the glide where the page is. */
   stop(): void;
 }
 
 /**
- * Scrolls the page to its top frame by frame along `motion`'s progress, its easing applied, so that
- * the page moves with it and is at its top when it ends, also when the motion is cut short. A
- * touch, a press, the wheel or a key while it glides gives the page back to the person: it stops
- * where it is. `null` when nothing glides: the page is at its top, or goes there at once because
- * there is no motion to follow (none runs with reduced motion, nor without Web Animations).
+ * Scrolls the page to its top along `motion`'s progress, its easing applied, and leaves it there
+ * when the motion ends, also when it is cut short. Any input while it glides gives the page back to
+ * the person: it stops where it is. `null` when nothing glides: the page is at its top, or goes
+ * there at once because there is no motion to follow (none runs with reduced motion, nor without
+ * Web Animations).
  */
 export function glideToTop(motion: Animation | undefined): Glide | null {
   const from = window.scrollY;

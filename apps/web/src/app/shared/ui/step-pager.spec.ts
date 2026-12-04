@@ -280,7 +280,6 @@ describe('StepPager', () => {
       fixture.detectChanges();
     }
 
-    /** The pointer goes down on an arrow and stays for so many repeats. */
     function hold(index: number, repeats = 0): void {
       fire('pointerdown', index);
       for (let repeat = 0; repeat < repeats; repeat++) {

@@ -3,8 +3,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScrollFold } from './scroll-fold';
 import { installTestScreen, type TestScreen } from '../../../test/media-queries';
 
-// Blocks of 32 px, 8 px apart, inside 8 px of padding and a 1 px border: the second block
-// starts 40 px below the first.
 const BLOCK = 32;
 const GAP = 8;
 const PADDING = 8;
@@ -43,13 +41,8 @@ describe('ScrollFold', () => {
   let box: HTMLElement;
   let scrolls: ScrollToOptions[];
   let screen: TestScreen;
-  /** How tall each block is drawn: taller once a narrower box wraps its words. */
   let blockHeight: number;
 
-  /**
-   * The box lays its blocks out as a browser would, scrolled `box.scrollTop` down; hidden, it
-   * and its blocks take no room at all.
-   */
   function layOut(): void {
     const top = 100;
     blockHeight = BLOCK;
@@ -80,14 +73,12 @@ describe('ScrollFold', () => {
     return fixture.debugElement.children[0]!.references['scroller'] as ScrollFold;
   }
 
-  /** The box is scrolled to `top` and comes to rest there. */
   async function scrollTo(top: number): Promise<void> {
     passBy(top);
     box.dispatchEvent(new Event('scrollend'));
     await fixture.whenStable();
   }
 
-  /** The box is at `top` on its way somewhere else. */
   function passBy(top: number): void {
     box.scrollTop = top;
     box.dispatchEvent(new Event('scroll'));
@@ -97,7 +88,6 @@ describe('ScrollFold', () => {
     return scrolls.map((scroll) => scroll.top);
   }
 
-  /** Draws the box for the first time, with what `prepare` sets on its page beforehand. */
   async function draw(prepare: (host: Host) => void = () => undefined): Promise<void> {
     fixture = TestBed.createComponent(Host);
     prepare(fixture.componentInstance);
@@ -228,7 +218,7 @@ describe('ScrollFold', () => {
   });
 
   it('names the block forward or back would bring into sight, without moving', async () => {
-    // Blocks 0 and 1 show; then the box is scrolled half a block down.
+    // Blocks 0 and 1 show; then the box is scrolled a block and 10 px down.
     expect(scroller().nextHidden('forward')).toBe(2);
 
     await scrollTo(BLOCK + GAP + 10);
@@ -263,7 +253,6 @@ describe('ScrollFold', () => {
   });
 
   describe('asked to bring some blocks into sight', () => {
-    // Two blocks show, in 72 px between the paddings: 32 + 8 + 32.
     const STEP = BLOCK + GAP;
     const SIGHT = 2 * BLOCK + GAP;
 
@@ -454,7 +443,6 @@ describe('ScrollFold', () => {
     let disconnected: boolean;
     let resized: () => void;
 
-    /** What the observer watches now: what it was told to watch, less what it was told to stop. */
     function watched(): Element[] {
       return observed;
     }

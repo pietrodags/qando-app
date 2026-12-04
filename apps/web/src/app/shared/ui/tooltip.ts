@@ -1,17 +1,11 @@
 import { Component, ElementRef, afterRenderEffect, inject, input } from '@angular/core';
 
 /**
- * A small white box above an element, or (`placement`) below it or before it on its line (on its
- * left) where above would cover what the page needs seen, with a stem pointing at the element:
- * what it is given (`<app-tooltip [anchor]="day">09:00 • 18:15</app-tooltip>`). Above or below,
- * it centres itself on the anchor but stays, sideways, inside the part of its container shown
- * (the nearest positioned ancestor, which may scroll), and the stem follows the anchor when it
- * cannot be centred; before it, it is centred on the anchor's height, its stem in the middle of
- * its right edge. It places itself again when its container scrolls, and when its container, what
- * holds the anchor or its own text changes size (a phone turned, a window narrowed, a name beside
- * the anchor or its own typeface arriving late), which may move the anchor in it or move its edge
- * off it.
- * Showing and hiding it is the page's: it is shown while it is in the page.
+ * A box that shows what it is given, with a stem pointing at an element:
+ * `<app-tooltip [anchor]="day">09:00 • 18:15</app-tooltip>`. Above or below the anchor it centres
+ * itself on it but stays, sideways, inside the part shown of its container (the nearest positioned
+ * ancestor, which may scroll), and the stem follows the anchor. Showing and hiding it is the
+ * page's: it is shown while it is in the page.
  */
 @Component({
   selector: 'app-tooltip',
@@ -24,9 +18,11 @@ import { Component, ElementRef, afterRenderEffect, inject, input } from '@angula
   },
 })
 export class Tooltip {
-  /** The element it points at. */
   readonly anchor = input.required<HTMLElement>();
-  /** Which side of the element it sits on. */
+  /**
+   * Below it, or before it on its line (`start`, on its left), where above would cover what the
+   * page needs seen.
+   */
   readonly placement = input<'above' | 'below' | 'start'>('above');
 
   private readonly tooltip = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -59,7 +55,6 @@ export class Tooltip {
     });
   }
 
-  /** Places it on its side of the anchor, inside its container, as they are drawn now. */
   private placeOnAnchor(): void {
     const anchor = this.anchor().getBoundingClientRect();
     const container = this.container();

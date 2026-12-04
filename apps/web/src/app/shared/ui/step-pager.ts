@@ -16,7 +16,6 @@ export interface StepFinish {
   readonly busy: boolean;
 }
 
-/** How the arrows turn the pages of a step that turns them with its arrows. */
 export interface PageTurning {
   /** The name of the first arrow on any page after the first. */
   readonly previous: string;
@@ -24,25 +23,11 @@ export interface PageTurning {
   readonly next: string;
 }
 
-/** One of the two round arrows as it is now: its name and its drawing. */
 interface Arrow {
   readonly label: string;
   readonly icon: string;
 }
 
-/**
- * The two round arrows that end a step whose content comes in pages. Between them, with several
- * pages, the place among them ("2 / 3"), marked on the last. A step that turns its pages with
- * these arrows says how (`turning`): they turn the pages, and only from the first and the last
- * page do they leave the step, back or forward. A step whose pages something else turns leaves
- * it out: its arrows leave the step from any page. Each arrow is named and drawn after what it
- * does next: a chevron turns a page; an arrow, or a tick when the step is the last one, leaves
- * the step. The step holds the page, to show it, and gives the names.
- *
- * While what the second arrow set going where it leaves the step is under way (`busy`), neither arrow
- * acts: the first is off, and the second keeps its name and its focus with a spinner in place of
- * its drawing.
- */
 @Component({
   selector: 'app-step-pager',
   styleUrl: './step-pager.scss',
@@ -51,17 +36,18 @@ interface Arrow {
 export class StepPager {
   /** The page on screen, from 0. */
   readonly page = model.required<number>();
-  /** How many pages the step has. */
   readonly pages = input.required<number>();
   /** The name of the first arrow where it leaves the step. */
   readonly backLabel = input.required<string>();
-  /** How the arrows turn the pages; without it, something else turns them. */
+  /**
+   * With it the arrows turn the pages, and leave the step only from the first and the last page;
+   * without it something else turns them, and the arrows leave the step from any page.
+   */
   readonly turning = input<PageTurning | null>(null);
   /** The name of the second arrow where it leaves the step. */
   readonly forwardLabel = input.required<string>();
-  /** What the second arrow shows where it leaves the step: an arrow, or a tick when it ends the steps. */
   readonly forwardIcon = input<'arrow' | 'check'>('arrow');
-  /** What leaving the step forward set going is under way. */
+  /** What leaving the step forward set going is under way: neither arrow acts. */
   readonly busy = input(false);
   /** The first arrow was pressed where it leaves the step. */
   readonly back = output();
@@ -70,7 +56,7 @@ export class StepPager {
 
   protected readonly several = computed<boolean>(() => this.pages() > 1);
   protected readonly onLast = computed<boolean>(() => this.page() >= this.pages() - 1);
-  /** How the arrows turn the pages from the page on screen: each one's name, or `null` where it leaves the step. */
+  /** Each arrow's name where it turns a page; `null` where it leaves the step. */
   private readonly turns = computed<{
     readonly back: string | null;
     readonly forward: string | null;
@@ -104,6 +90,7 @@ export class StepPager {
   }
 
   protected goForward(): void {
+    // Not turned off while busy, as the first arrow is: it keeps the focus.
     if (this.busy()) return;
     if (this.turns().forward === null) this.forward.emit();
     else this.page.update((page) => page + 1);

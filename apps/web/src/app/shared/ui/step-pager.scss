@@ -1,6 +1,5 @@
 @use 'controls';
 
-// The row that ends a step: an arrow at each side and, between them, the place among the pages.
 // The step sets the room over it.
 :host {
   display: flex;
@@ -20,8 +19,7 @@
   }
 }
 
-// In place of the second arrow's drawing while leaving the step forward is under way: the same
-// as the round check of "Crear".
+// The same as the spinner of "Crear" (`wizard-finish.scss`).
 .spinner {
   width: var(--q-icon-size-sm);
   height: var(--q-icon-size-sm);

@@ -4,7 +4,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { Tooltip } from './tooltip';
 import tooltipStyles from './tooltip.scss' with { loader: 'text' };
 
-// A 300 px wide container at x = 50, its 1 px border inside; the tooltip is 100 × 30 px.
 const CONTAINER = { left: 50, top: 200, width: 300, border: 1 };
 const TIP = { width: 100, height: 30 };
 
@@ -52,14 +51,12 @@ class SwitchHost {
 describe('Tooltip', () => {
   let fixture: ComponentFixture<Host | PlainHost | GroupHost | SwitchHost>;
   let tooltip: HTMLElement;
-  // Where the anchor's centre is, from the page's left edge, and its top.
   const anchor = signal({ centre: 200, top: 300 });
 
   async function render(
     placement: 'above' | 'below' | 'start' | null = 'above',
     grouped = false,
   ): Promise<void> {
-    // `null`: the page names no placement; `grouped`: the anchor is held by an element of its own.
     const created = grouped
       ? TestBed.createComponent(GroupHost)
       : placement === null
@@ -237,7 +234,7 @@ describe('Tooltip', () => {
     });
 
     // The container scrolled 120 px down and 40 px right: the anchor, drawn that much higher and
-    // further left, is where it was among what the container holds. It answers the container.
+    // further left, is where it was among what the container holds.
     function scrolled(anchorCentre: number): HTMLElement {
       const root = fixture.nativeElement as HTMLElement;
       const container = root.querySelector<HTMLElement>('.container')!;
