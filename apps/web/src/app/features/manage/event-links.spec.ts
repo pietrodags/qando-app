@@ -33,7 +33,6 @@ describe('EventLinks', () => {
     return node?.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  /** The link `index` of the list: its well, then the block that shares it. */
   function link(index: number): HTMLElement {
     return element().querySelectorAll<HTMLElement>('.wells > li')[index]!;
   }

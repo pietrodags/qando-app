@@ -7,10 +7,6 @@ import { ShareLinks } from '../../shared/ui/share-links';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { ManageSection } from './manage-section';
 
-/**
- * One link of the event: its name's key, its path and whole address, the key of the words that
- * share it, and whether the page can open it.
- */
 interface EventLink {
   readonly name: string;
   readonly path: string;
@@ -19,14 +15,7 @@ interface EventLink {
   readonly opens: boolean;
 }
 
-/**
- * The links of an event, for its organizer to pass on, in a section closed as the page opens:
- * the participation link, to share with the group, and the results link, which also opens here
- * with a bar chart. Each is shown without its protocol in a white well, and shared in full by
- * the block under it, with words of its own and the event's title, the block named by the link
- * for a screen reader (both blocks' buttons have the same names). The management link is never
- * shown: it is the one the organizer is using.
- */
+/** Without the management link: it is the one the organizer is using. */
 @Component({
   selector: 'app-event-links',
   imports: [HoverTip, ManageSection, RouterLink, ShareLinks, Tooltip, TranslocoPipe],
@@ -36,7 +25,6 @@ interface EventLink {
 export class EventLinks {
   readonly participationId = input.required<string>();
   readonly resultsId = input.required<string>();
-  /** The event's title, which the links are shared with. */
   readonly title = input.required<string>();
   /** What opening the results here carries, for their arrow back to the page (`backTrail`). */
   readonly onward = input<CarriedState>({});

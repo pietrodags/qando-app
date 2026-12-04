@@ -1,9 +1,6 @@
 @use 'controls';
 @use 'question';
 
-// The deadline, centred in the page's column: the help line, the creation's three selects, the
-// amber warning when voting would close after the first date, then the buttons side by side, one
-// under the other when they do not fit (a phone).
 :host {
   display: flex;
   flex-direction: column;
@@ -69,7 +66,6 @@
       height: var(--q-icon-size-sm);
     }
 
-    // Nothing to save yet, or a request on its way: flat, the text greyed.
     &:disabled {
       box-shadow: none;
       color: var(--q-text-disabled);
@@ -82,7 +78,6 @@
     }
   }
 
-  // "Cambiar plazo" and "Reabrir votación": white with the action's dark green.
   .action {
     color: var(--q-text-action);
   }

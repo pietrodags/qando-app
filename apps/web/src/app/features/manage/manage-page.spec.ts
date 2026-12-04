@@ -53,7 +53,6 @@ function errorBody(code: string, extra: object = {}) {
   return { error: { code, message: code, details: [], ...extra } };
 }
 
-/** Lets a settled request's promise chain reach the next request. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -242,7 +241,6 @@ describe('ManagePage', () => {
     expectTextToForward('Se ha cancelado "Cena de verano".');
   });
 
-  /** The cancelled card's message for the group, with the share row that sends it alone. */
   function expectTextToForward(message: string): void {
     expect(text('app-vote-ended .lead')).toBe('Avisa al grupo con este mensaje:');
     expect(text('app-vote-ended .forward')).toBe(message);
@@ -602,7 +600,6 @@ describe('ManagePage', () => {
   });
 
   describe('without a stored management link or a live session', () => {
-    /** The management route of the event, its page. */
     @Component({ imports: [ManagePage], template: '<app-manage-page eventId="k3Jd9" />' })
     class ManageRoute {}
 
@@ -613,7 +610,6 @@ describe('ManagePage', () => {
       return TestBed.inject(Router);
     }
 
-    /** The event's management page, opened from "Mis eventos"; the API answers its read. */
     async function openFromMyEvents(
       answer: [body: object, init: { status: number; statusText: string }],
     ): Promise<void> {
@@ -665,7 +661,6 @@ describe('ManagePage', () => {
   });
 
   describe('opened from the options editor, which could not save them', () => {
-    /** The management route: the page, of the event the address names. */
     @Component({ imports: [ManagePage], template: '<app-manage-page [eventId]="eventId()" />' })
     class ManageRoute {
       readonly eventId = signal('k3Jd9');
@@ -687,10 +682,6 @@ describe('ManagePage', () => {
       ]);
     }
 
-    /**
-     * The editor sends the organizer back here, saying why the options were not saved; without a
-     * state, another page of the app opens it.
-     */
     async function arrive(state?: Record<string, unknown>): Promise<void> {
       routes();
       harness = await RouterTestingHarness.create('/editor');
@@ -786,7 +777,6 @@ describe('ManagePage', () => {
   });
 
   describe('its way back', () => {
-    /** The pages around the management page, with their way back. */
     @Component({ selector: 'app-around', template: '' })
     class Around {
       readonly trail = backTrail();
@@ -805,7 +795,6 @@ describe('ManagePage', () => {
       return harness.routeDebugElement?.componentInstance as Around;
     }
 
-    /** The event's management page, opened from the list of events or from somewhere else. */
     async function arrive(
       from: 'the list' | 'elsewhere',
       answer: [body: object, init?: { status: number; statusText: string }] = [cena],
@@ -845,7 +834,6 @@ describe('ManagePage', () => {
       expect(text('.heading > h1.title')).toBe('Cena de verano');
     });
 
-    /** The cards the page shows in place of the event, each with its title's row. */
     const otherCards = [
       [
         'the cancelled card',

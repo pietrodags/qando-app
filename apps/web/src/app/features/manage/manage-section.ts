@@ -3,11 +3,8 @@ import { Component, input, model } from '@angular/core';
 let nextBodyId = 0;
 
 /**
- * A section of the management page that folds: a thin line above it, then its heading, the
- * button that opens and closes it, with a chevron turned up while open. Closed, only the heading
- * shows; what the section holds stays in the page, hidden, so whatever the organizer chose in it
- * is still there when it opens again. Closed unless what holds it opens it (`open`), which also
- * hears when the organizer opens or closes it.
+ * Closed, what it holds stays in the page, hidden: whatever the organizer chose in it is still
+ * there when it opens again.
  */
 @Component({
   selector: 'app-manage-section',
@@ -38,7 +35,7 @@ let nextBodyId = 0;
   `,
 })
 export class ManageSection {
-  /** The section's name, as its heading reads. */
+  /** Already translated. */
   readonly heading = input.required<string>();
   readonly open = model(false);
 

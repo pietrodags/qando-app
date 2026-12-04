@@ -6,7 +6,6 @@
     <p class="help" [id]="helpId">
       {{ (closed ? 'manage.deadline.closedHelp' : 'manage.deadline.help') | transloco }}
     </p>
-    <!-- Off as a whole while a request is on its way. -->
     <fieldset class="fields" [disabled]="busy !== null">
       <app-deadline-field [labelledBy]="helpId" [timeZone]="shown.timeZone" [(value)]="chosen" />
 
@@ -89,9 +88,6 @@
   </app-manage-section>
 }
 
-<!-- One dialog per question: a question asked again before the page removed the one just
-     closed (Escape, then Enter at once) opens a new dialog, and the old one's late `close`
-     event leaves it alone. -->
 @for (question of questions(); track question) {
   @let heading = 'manage.deadline.closeTitle' | transloco: { title: shown.title };
   <app-dialog

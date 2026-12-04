@@ -30,7 +30,7 @@
                 />
               </svg>
             }
-            <!-- The catalogue's own markup around a date and a count, never the organizer's text. -->
+            <!-- Catalogue markup around a date and a count, never the organizer's text. -->
             <span [innerHTML]="line.voting"></span> · <span [innerHTML]="line.voters"></span>
           </p>
           <app-final-date
@@ -57,7 +57,6 @@
             [event]="shown.event"
             (changed)="view.set($event)"
           />
-          <!-- Under the thin line: cancelling at the start, the results at the end (owner, 2026-11-28). -->
           <footer class="foot">
             <app-cancel-event
               [eventId]="eventId()"

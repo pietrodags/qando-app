@@ -40,7 +40,6 @@ function errorBody(code: string, extra: object = {}) {
   return { error: { code, message: code, details: [], ...extra } };
 }
 
-/** Lets a settled request's promise chain reach the next request. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -351,7 +350,6 @@ describe('EventManagement', () => {
       await expect(retrying).resolves.toEqual({ kind: 'managed', event: withPendingSummary });
     });
 
-    // No session and no token: the organizer signs in; a credential that does not manage it: refused.
     it.each([
       [401, 'UNAUTHENTICATED', 'signIn'],
       [403, 'FORBIDDEN', 'refused'],
@@ -414,7 +412,6 @@ describe('EventManagement', () => {
       await expect(changing).resolves.toEqual({ kind: 'managed', event: confirmed });
     });
 
-    // No session and no token: the organizer signs in; a credential that does not manage it: refused.
     it.each([
       [401, 'UNAUTHENTICATED', 'signIn'],
       [403, 'FORBIDDEN', 'refused'],
@@ -478,7 +475,6 @@ describe('EventManagement', () => {
       await expect(closing).resolves.toEqual({ kind: 'managed', event: confirmed });
     });
 
-    // No session and no token: the organizer signs in; a credential that does not manage it: refused.
     it.each([
       [401, 'UNAUTHENTICATED', 'signIn'],
       [403, 'FORBIDDEN', 'refused'],
@@ -604,7 +600,6 @@ describe('EventManagement', () => {
       await expect(cancelling).resolves.toEqual({ kind: 'cancelled', title: 'Cena de verano' });
     });
 
-    // No session and no token: the organizer signs in; a credential that does not manage it: refused.
     it.each([
       [401, 'UNAUTHENTICATED', 'signIn'],
       [403, 'FORBIDDEN', 'refused'],

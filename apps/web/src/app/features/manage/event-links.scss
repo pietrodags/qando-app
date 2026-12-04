@@ -1,8 +1,5 @@
 @use 'wells';
 
-// Each link as a white well, the name over the address and the results' bar chart beside them,
-// and under it the block that shares it; a wider gap before the next link than under the well.
-
 .wells {
   gap: var(--q-space-8);
 }

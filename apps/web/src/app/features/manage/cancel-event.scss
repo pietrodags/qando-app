@@ -1,9 +1,6 @@
 @use 'controls';
 @use 'question';
 
-// "Cancelar evento", the trash alone at the foot's start (owner, 2026-11-28): the text's grey,
-// red and a little larger under the mouse, as every trash. Its room for a finger is larger than
-// it, round it, and reaches past the foot's edge so the icon lines up with the line above.
 :host {
   display: flex;
   flex-direction: column;
@@ -20,6 +17,7 @@
   justify-content: center;
   width: var(--q-touch-target);
   height: var(--q-touch-target);
+  // Past the foot's edge: the icon, not its room for a finger, lines up with the line above.
   margin-inline-start: calc((var(--q-icon-size) - var(--q-touch-target)) / 2);
 
   svg {
@@ -39,8 +37,7 @@
   }
 }
 
-// Its tip in red, as the account menu's trash (owner, 2026-11-28): the red of text, as the
-// trash's own is too light for words this small.
+// The red of text: the trash's own is too light for words this small.
 app-tooltip {
   color: var(--q-text-danger);
 }

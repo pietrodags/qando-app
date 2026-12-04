@@ -4,7 +4,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { ManageSection } from './manage-section';
 import sectionStyles from './manage-section.scss' with { loader: 'text' };
 
-/** Two sections as the page holds them: one whose holder opens it, one left to itself. */
 @Component({
   imports: [ManageSection],
   template: `
@@ -36,7 +35,6 @@ describe('ManageSection', () => {
     return section(index).querySelector<HTMLButtonElement>('h2 > button')!;
   }
 
-  /** What the heading's button controls. */
   function body(index: number): HTMLElement {
     const id = toggle(index).getAttribute('aria-controls') ?? '';
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[id="${id}"]`)!;

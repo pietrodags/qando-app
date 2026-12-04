@@ -16,7 +16,6 @@ const closing = '/api/events/k3Jd9/close';
 const dec5 = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
 const dec12 = '1c8d3a7f-4b63-4054-8e2f-7a1f3c0b2d22';
 
-/** Voting open until Tuesday 1 December; the first date is Saturday 5 December. */
 const cena: ManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -46,7 +45,6 @@ class Host {
   readonly event = signal<ManagedEvent>(cena);
   readonly changes: Management[] = [];
 
-  /** As the page does: it shows the event as it comes back. */
   take(change: Management): void {
     this.changes.push(change);
     if (change.kind === 'managed') this.event.set(change.event);
@@ -55,7 +53,6 @@ class Host {
 
 type Part = 'Día' | 'Mes' | 'Año';
 
-/** Lets a settled request's promise chain reach the page. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -92,9 +89,7 @@ describe('EventDeadline', () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
 
-  /** The section as the page shows it, opened by the organizer unless told not to. */
   async function render(event: ManagedEvent = cena, { open = true } = {}): Promise<void> {
-    // The management link this browser opened: its token goes with every request.
     TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.event.set(event);
@@ -127,14 +122,12 @@ describe('EventDeadline', () => {
     return found;
   }
 
-  /** The three selects as they read: "1 diciembre 2026". */
   function reading(): string {
     return (['Día', 'Mes', 'Año'] as const)
       .map((part) => text(select(part).selectedOptions[0]))
       .join(' ');
   }
 
-  /** An option chosen in a select, by its value, as the browser does it. */
   async function choose(part: Part, value: string): Promise<void> {
     const chosen = select(part);
     chosen.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -143,7 +136,6 @@ describe('EventDeadline', () => {
     await fixture.whenStable();
   }
 
-  /** The section's own buttons, by what they read, out of the question. */
   function buttons(): HTMLButtonElement[] {
     return [...element().querySelectorAll<HTMLButtonElement>('.actions button')];
   }
@@ -183,7 +175,6 @@ describe('EventDeadline', () => {
     return found;
   }
 
-  /** "Cerrar votación", then the question's own "Cerrar votación". */
   async function closeVoting(): Promise<void> {
     await press('Cerrar votación');
     answer('Cerrar votación').click();
@@ -614,7 +605,6 @@ describe('EventDeadline', () => {
     await press('Cambiar plazo');
     fixture.componentInstance.eventId.set('Other');
     await fixture.whenStable();
-    // The new event's own change, on its way.
     await press('Cambiar plazo');
     const own = httpTesting.expectOne('/api/events/Other/deadline');
 
@@ -631,7 +621,6 @@ describe('EventDeadline', () => {
     await choose('Día', '3');
     await press('Cambiar plazo');
 
-    // Another event, or another page: the section is removed.
     fixture.destroy();
     await answerWith(deadlineChange, { ...cena, deadline: '2026-12-03' });
 

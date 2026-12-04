@@ -1,8 +1,6 @@
 @use 'controls';
 @use 'question';
 
-// The choice of the final date, or the confirmed one, centred in a column as wide as it reads
-// well; the options are white wells, the chosen one ringed in green.
 :host {
   display: flex;
   flex-direction: column;
@@ -30,7 +28,6 @@ h2 {
   line-height: var(--q-lh-normal);
 }
 
-// Why the last confirmation was not made, between the help and the options.
 .notice app-notice-box {
   margin-bottom: var(--q-space-7);
 }
@@ -45,11 +42,9 @@ h2 {
   width: 100%;
   text-align: start;
 
-  // Past six options (ScrollFold) the box shows six and scrolls the rest, without a scrollbar:
-  // ︿ ﹀, the wheel, the finger and the keyboard move it. Its room for the ring leaves the
-  // options where they stand.
   &.folded {
     box-sizing: border-box;
+    // Wider by its room for the ring, which leaves the options where they stand.
     width: calc(100% + 2 * var(--ring-room));
     margin-inline: calc(-1 * var(--ring-room));
     padding: var(--ring-room);
@@ -57,6 +52,7 @@ h2 {
     // The browser's own scroll to a focused option leaves room for its ring too.
     scroll-padding-block: var(--ring-room);
     overscroll-behavior: contain;
+    // No scrollbar: ︿ ﹀, the wheel, the finger and the keyboard move it.
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -133,7 +129,6 @@ h2 {
   white-space: nowrap;
 }
 
-// "Hora de Madrid": under the dates it qualifies, quieter than them.
 .zone {
   margin: var(--q-space-4) 0 0;
   color: var(--q-text-subtle);
@@ -141,8 +136,6 @@ h2 {
   font-size: var(--q-fs-sm);
 }
 
-// "Confirmar fecha" and "Editar opciones", side by side, one under the other when they do not fit
-// (owner, 2026-11-23).
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -158,7 +151,6 @@ h2 {
   border-radius: var(--q-radius-pill);
   background: var(--q-button-bg);
   box-shadow: var(--q-shadow-raised);
-  // White with the action's dark green (owner, 2026-11-22).
   color: var(--q-text-action);
   font: inherit;
   font-size: var(--q-fs-base);
@@ -168,8 +160,6 @@ h2 {
 
   @include controls.raised-hover;
 
-  // On its way, or held by a rate limit, as the other held buttons: the text greyed (owner,
-  // 2026-11-08).
   &:disabled {
     color: var(--q-text-disabled);
     cursor: default;
@@ -180,11 +170,11 @@ h2 {
   }
 }
 
-// Neutral beside the green of confirming, with its pencil (owner, 2026-11-23).
 .edit {
   display: inline-flex;
   align-items: center;
   gap: var(--q-space-3);
+  // Neutral: confirming stays the main action.
   color: var(--q-text-emph);
   text-decoration: none;
 
@@ -195,7 +185,6 @@ h2 {
   }
 }
 
-// Why "Editar opciones" is off, under the buttons.
 .why {
   margin: var(--q-space-4) 0 0;
   color: var(--q-text-label);
@@ -226,7 +215,6 @@ h2 {
   font-size: var(--q-fs-md);
 }
 
-// The confirmed date: the thank-you green, as on the voting page.
 .confirmed {
   display: flex;
   margin-top: var(--q-space-10);

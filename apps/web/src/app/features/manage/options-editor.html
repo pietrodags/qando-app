@@ -1,7 +1,6 @@
 <main class="page">
   @if (view.hasValue()) {
     @if (view.value(); as draft) {
-      <!-- Under the arrows of every card; the failure only on the card whose tick saves. -->
       <ng-template #ending let-saves>
         @if (saves && failed()) {
           <div class="failure">
@@ -40,7 +39,6 @@
           </app-wizard-dates>
         </ng-template>
         @if (timesAsked()) {
-          <!-- The times, then their summary in their place, on the same columns. -->
           <ng-template [appStep]="'manage.editor.times' | transloco">
             @if (summary()) {
               <app-wizard-summary

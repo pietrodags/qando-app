@@ -4,9 +4,6 @@
 @use 'controls';
 @use 'room-for-back' as back;
 
-// One card, full width on a phone and up to the container width from a tablet: the "gestión"
-// label in its corner, the arrow back beside the title when there is one, then everything
-// centred in a column.
 .page {
   max-width: var(--q-container-max);
   margin: 0 auto;
@@ -40,14 +37,12 @@
   color: var(--q-text-subtle);
 }
 
-// The title's row, the arrow back at the top of it when there is one, so in the middle of the
-// title's first line (the arrow is one line high in the row's text): the event's title, at the
-// height of the results page's, or the refusal's.
 .heading {
   @include back.room-for-back(var(--q-space-6), var(--q-space-10));
 
   align-self: stretch;
   margin: var(--q-space-8) 0 var(--q-space-4);
+  // The row's font size, not the title's: the arrow back is one line of the row's text high.
   font-size: var(--q-fs-2xl);
   line-height: var(--q-lh-tight);
 
@@ -78,10 +73,6 @@
   vertical-align: text-bottom;
 }
 
-// Under the sections and a thin line: "Cancelar evento", the least frequent action, as a trash at
-// the start, and the results as a round raised link with a bar chart at the end (owner,
-// 2026-11-28). Both start at the row's top, the trash lower by half their difference, so their
-// middles are level and a failure said under the trash leaves the link where it is.
 .foot {
   display: flex;
   align-items: flex-start;
@@ -95,6 +86,8 @@
   border-top: var(--q-border-faint-divider);
 }
 
+// The foot's row is not centred: the trash stands lower by half the difference in height, so its
+// middle is level with the link's and a failure said under it leaves the link where it is.
 app-cancel-event {
   padding-top: calc((#{controls.$circle-link-size} - var(--q-touch-target)) / 2);
 }
@@ -105,8 +98,6 @@ app-cancel-event {
   flex: none;
 }
 
-// The refusal: the closed card's grey lock, its heading and what to do.
-// The refusal: a lock, then why, its heading at the size it always had.
 .refused {
   padding-top: var(--q-space-11);
 
@@ -134,6 +125,7 @@ app-cancel-event {
   }
 }
 
+// The same disc as the icon's of the voting's end (`.icon` in `vote-ended.scss`), kept so by hand.
 .icon {
   display: grid;
   place-items: center;
@@ -149,14 +141,14 @@ app-cancel-event {
   }
 }
 
-// A cancelled event's card: under it, the message for the group in a well, as the "¡Hecho!"
-// card shows its link, and the share row that sends it (owner, 2026-11-22).
 .lead {
   margin: var(--q-space-9) 0 0;
   color: var(--q-text-strong);
   font-size: var(--q-fs-base);
 }
 
+// The same well as the link's of the "¡Hecho!" card (`.link` in `create-done.scss`), kept so by
+// hand, but for its margin.
 .forward {
   max-width: var(--q-thanks-change-max);
   margin: var(--q-space-6) auto var(--q-space-9);
