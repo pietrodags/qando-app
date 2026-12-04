@@ -14,7 +14,6 @@ import { refusalOf } from './account-event.js';
 import { texts } from './texts.js';
 import { votingLinkOf, type Tool } from './tool.js';
 
-/** What a call gives: the identifier of the event, the one "Ver mis eventos" answers. */
 const askedSchema = z.object({
   id: z.string().min(1).meta({ description: texts.tools.readEvent.input.id }),
 });
@@ -23,11 +22,6 @@ const askedSchema = z.object({
 const describedAs = <Shape extends z.ZodType>(shape: Shape, contract: z.ZodType): Shape =>
   shape.meta({ description: contract.description });
 
-/*
- * The event as its voting page reads it and its results as the results page reads them, each
- * shape written out whole with the contract's descriptions: under the contract's names the
- * published shape would point to definitions an application has to follow.
- */
 const optionShape = describedAs(z.object(optionSchema.shape), optionSchema);
 const { names } = resultsOptionSchema.shape;
 const resultsOptionShape = describedAs(
@@ -60,16 +54,6 @@ const readSchema = z.object({
   ),
 });
 
-/**
- * "Ver un evento", the tool `read_event`: one of the account's events by the identifier of its
- * voting link (`readOrganizerEvent`), in words a line each: its title, state and voters as the
- * list says them, its voting link (never the results link nor the management link), its note,
- * whether voting is anonymous, its options, its confirmed date, and its results in the words of
- * the results page, each date with how many answered it each way and who. Nobody having voted,
- * the first line says it all. Another organizer's event is answered as one that does not exist;
- * a cancelled one, that it was cancelled. The data beside the words is the event and its results
- * as the web's own routes answer them.
- */
 export function readEventTool(
   managedEvents: ManagedEvents,
   eventResults: EventResults,
@@ -96,7 +80,6 @@ export function readEventTool(
   };
 }
 
-/** The event in words, a line each. */
 function eventSaid(event: PublicEvent, results: Results, votingLink: string): string {
   const say = texts.event;
   const { confirmedOption: confirmed } = event;
@@ -117,10 +100,6 @@ function eventSaid(event: PublicEvent, results: Results, votingLink: string): st
   ].join('\n');
 }
 
-/**
- * The results in the words of the results page: the count of the votes, the sentence of their
- * outcome, every date that wins and every alternative. None while nobody has voted.
- */
 function resultsSaid(results: Results): string[] {
   const { outcome, winners, alternatives, confirmedOption } = results;
   if (outcome === 'no-votes') return [];

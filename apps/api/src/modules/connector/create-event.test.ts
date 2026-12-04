@@ -6,7 +6,7 @@ import { callTool, resultOf, revisions, type Revision } from '../../test/assista
 import { testDependencies } from '../../test/test-dependencies.js';
 import type { NewEvents, OnceRules } from '../events/create-event.js';
 
-/** Monday 15 June 2026, at 10:00 in Madrid. */
+/** 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
 const links: EventCreated = { participationId: 'k3Jd9', resultsId: 'Qw7p2' };
@@ -31,7 +31,6 @@ const days = (start: string, end: string, time: ProposedOption['time'] = null): 
   time,
 });
 
-/** "Cena con el grupo", as an assistant sends it after reading "el viernes o el sábado a las 9 de la noche". */
 const cena = {
   title: 'Cena con el grupo',
   organizerName: 'Ana',
@@ -40,10 +39,6 @@ const cena = {
   timeZone: 'Europe/Madrid',
 };
 
-/**
- * Where the calls store their events: each call with the account, the event and the rules it was
- * stored under, answered with `answer`; `names` holds the name of each account's last event.
- */
 function store({
   answer = links,
   names = { ana: 'Ana G.' },
@@ -63,7 +58,6 @@ function store({
   return { stored, newEvents };
 }
 
-/** The API with the connector open to Ana's assistant, on a clock stopped on Monday morning. */
 function connector(newEvents: NewEvents) {
   return createApp({
     ...testDependencies({ now: mondayMorning }),
@@ -79,10 +73,7 @@ interface Answer {
   isError?: boolean;
 }
 
-/**
- * What "Crear un evento" answers Ana's assistant for what the call gives it: its words, its data
- * and whether it was not done, without what the current revision adds to every answer.
- */
+/** Without what the current revision adds to every answer. */
 async function creating(
   newEvents: NewEvents,
   args: Record<string, unknown>,
@@ -98,7 +89,6 @@ async function creating(
   };
 }
 
-/** The words of a creation refused: a first line, then each problem on its own. */
 const notCreated = (...problems: string[]) => ({
   content: [
     {
@@ -109,7 +99,6 @@ const notCreated = (...problems: string[]) => ({
   isError: true,
 });
 
-/** What a call that creates nothing answers; the store is left as it was. */
 async function refused(args: Record<string, unknown>): Promise<Answer> {
   const { stored, newEvents } = store();
   const answer = await creating(newEvents, args);

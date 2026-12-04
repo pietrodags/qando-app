@@ -14,15 +14,12 @@ import {
 } from '../../test/connector-events.js';
 import { movingClock } from '../../test/moving-clock.js';
 
-/** The first of the two calls, for that event. */
 const asking = (app: App, id = 'k3Jd9', headers = as('ana')) =>
   calling(app, 'cancel_event', { id }, { headers });
 
-/** The second call, with the code. */
 const cancellingWith = (app: App, code: string, id = 'k3Jd9', headers = as('ana')) =>
   calling(app, 'cancel_event', { id, code }, { headers });
 
-/** The code an answer gives, in its last line and the same in its data. */
 function codeOf(answer: Answer): string {
   const code = (answer.structuredContent as { code: string | null } | undefined)?.code ?? '';
   expect(lines(answer).at(-1)).toBe(
@@ -34,7 +31,6 @@ function codeOf(answer: Answer): string {
 const codeFor = async (app: App, headers = as('ana')) =>
   codeOf(await asking(app, 'k3Jd9', headers));
 
-/** What a first answer says after its first line, the code aside. */
 const warning = (title = 'Cena de verano') => [
   `¿Cancelar «${title}»?`,
   'Se borrarán las fechas propuestas y los votos, y no se enviará ningún email más.',
@@ -45,10 +41,8 @@ const warning = (title = 'Cena de verano') => [
 const codeVoid =
   'No se ha cancelado el evento: el código ha caducado o no es válido. Esto es lo que pasará ahora al cancelar:';
 
-/** Whether the event is still there, as its management page reads it. */
 const stillThere = async (app: App) => (await managementPageOf(app)).status === 200;
 
-/** That nothing was cancelled, and the answer warns again with a new code. */
 async function expectAskedAgain(app: App, answer: Answer, before: string): Promise<void> {
   const code = codeOf(answer);
   expect(lines(answer).slice(0, -1)).toEqual([codeVoid, ...warning()]);

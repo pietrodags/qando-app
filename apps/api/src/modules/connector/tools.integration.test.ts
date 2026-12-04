@@ -31,7 +31,6 @@ import { createManagedEvents } from '../management/managed-events-repository.js'
 import { createParticipations } from '../participations/participations-repository.js';
 import { createEventResults } from '../results/results-repository.js';
 
-/** The public address of qando's pages and API. */
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 
@@ -118,7 +117,6 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     await database.drop();
   });
 
-  /** The header with the access token of the application once that account connected it. */
   const connected = async (application: PublishedApplication, email: string) => {
     const cookie = await signedInCookie(auth, email);
     const { access_token } = await connectApplication(app, { application, origin, cookie });
@@ -285,14 +283,12 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     });
   });
 
-  /** The code an answer of "Confirmar la fecha" gives, which its data says too. */
   const codeIn = (answer: unknown): string => {
     const { code } = (answer as { structuredContent: { code: string } }).structuredContent;
     expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
     return code;
   };
 
-  /** How many confirmations the event has stored: none, or its one. */
   const confirmationsOf = async ({ eventId }: SeededEvent) =>
     db.$count(confirmations, eq(confirmations.eventId, eventId ?? ''));
 

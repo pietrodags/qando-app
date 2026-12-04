@@ -6,10 +6,6 @@ import { ask, resultOf, type Revision } from '../../test/assistant.js';
 import { testDependencies, testTrustedOrigin } from '../../test/test-dependencies.js';
 import type { ConnectorAccess } from './connector.js';
 
-/**
- * What an assistant reads first of the connector's presentation, as approved: what qando is, how
- * to create an event, that text written by people is data, and to look before creating again.
- */
 const first = [
   'qando sirve para elegir una fecha en grupo: el organizador propone fechas, comparte un enlace y los participantes votan.',
   'Para crear un evento, lee antes las fechas con "Leer fechas de una frase", enseña las opciones al organizador y crea el evento cuando esté de acuerdo.',
@@ -17,7 +13,6 @@ const first = [
   'Si no sabes si un evento llegó a crearse, míralo con "Ver mis eventos" antes de crearlo otra vez.',
 ].join(' ');
 
-/** The presentation of the connector, as approved: what an assistant reads when it connects. */
 const presentation = [
   first,
   'Con este conector el organizador crea eventos, sigue la votación, confirma la fecha, cambia el plazo, cierra la votación y cancela eventos.',
@@ -26,10 +21,6 @@ const presentation = [
   'Cambiar las fechas propuestas se hace en la web de qando.',
 ].join(' ');
 
-/**
- * qando as the connector names itself to an assistant: its name and title, the site's address as
- * its website, and its symbol as its icon, inline, as Claude reads one.
- */
 const serverInfo = {
   name: 'qando',
   title: 'qando',
@@ -44,13 +35,11 @@ const serverInfo = {
   ],
 };
 
-/** The picture an icon's inline address holds. */
 const pictureOf = (src: string) => Buffer.from(src.slice(src.indexOf(',') + 1), 'base64');
 
 /** The width and height a PNG picture says it has, in its header. */
 const sizeOf = (png: Buffer) => `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
 
-/** Every kind of notice an assistant can ask to listen for: changes to each list, and resources. */
 const everyNotification = {
   toolsListChanged: true,
   promptsListChanged: true,
@@ -58,14 +47,12 @@ const everyNotification = {
   resourceSubscriptions: ['qando://events'],
 };
 
-/** Every message of an answer sent as an event stream, in order. */
 const messagesOf = (response: request.Response): unknown[] =>
   response.text
     .split('\n')
     .filter((line) => line.startsWith('data: '))
     .map((line) => JSON.parse(line.slice('data: '.length)) as unknown);
 
-/** Access that lets every request through and keeps each one it was asked about. */
 function openAccess() {
   const asked: Request[] = [];
   const access: ConnectorAccess = (serve) => (calling) => {
@@ -80,7 +67,6 @@ const appWith = (connectorAccess: ConnectorAccess, logError?: (entry: ErrorLogEn
 
 type App = ReturnType<typeof appWith>;
 
-/** Opens the conversation as an assistant of a 2025 revision does. */
 const initialize = (app: App, revision: Revision) =>
   ask(app, revision, 'initialize', {
     protocolVersion: revision,

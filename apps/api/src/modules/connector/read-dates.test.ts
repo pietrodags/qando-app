@@ -3,15 +3,12 @@ import { createApp } from '../../app.js';
 import { callTool, resultOf, revisions, type Revision } from '../../test/assistant.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 
-/** Monday 15 June 2026, at 10:00 in Madrid. */
+/** 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
 const clarify = 'Antes de crear el evento, aclara las preguntas y los avisos con el organizador.';
 
-/**
- * The API with the connector open to Ana's assistant, on a clock stopped at `now`; `edited`
- * collects every phrase the text editor is asked to copy-edit.
- */
+/** `edited` collects every phrase the text editor is asked to copy-edit. */
 function connector({ now = mondayMorning, edited = [] as string[] } = {}) {
   return createApp({
     ...testDependencies({ now }),
@@ -32,7 +29,6 @@ interface Answer {
   isError?: boolean;
 }
 
-/** What "Leer fechas de una frase" answers for what the call gives it. */
 async function reading(
   args: Record<string, unknown>,
   { app = connector(), revision = '2026-07-28' }: { app?: App; revision?: Revision } = {},
@@ -42,7 +38,6 @@ async function reading(
   return resultOf(response) as Answer;
 }
 
-/** The words of the answer for a phrase read in Madrid. */
 async function words(phrase: string, app = connector()): Promise<string> {
   const answer = await reading({ phrase, timeZone: 'Europe/Madrid' }, { app });
   expect(answer.isError).toBeUndefined();
