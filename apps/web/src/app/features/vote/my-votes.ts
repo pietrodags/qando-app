@@ -44,7 +44,6 @@ export class MyVotes {
   private readonly api = inject(ApiClient);
   /** The token this page used for each event. */
   private readonly used = new Map<string, string>();
-  /** The events whose token held a vote before this page sent any. */
   private readonly existing = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,

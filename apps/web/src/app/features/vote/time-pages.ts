@@ -74,9 +74,8 @@ function lastDay(dates: Option['dates']): string {
 }
 
 /**
- * How many of a column's blocks show before it scrolls; `null` when they all do. A block counts as
- * tall as `_time-blocks.scss` draws it. A column one unit over that ends in a time still shows
- * whole: one more short block is better than an arrow to reach it.
+ * A block counts as tall as `_time-blocks.scss` draws it. A column one unit over that ends in a
+ * time still shows whole: one more short block is better than an arrow to reach it.
  */
 export function foldOf(times: readonly Option['time'][]): number | null {
   const sizes = times.map(unitsOf);

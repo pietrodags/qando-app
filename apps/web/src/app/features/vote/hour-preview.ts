@@ -8,7 +8,6 @@ export interface HourPreview {
    * language.
    */
   readonly items: readonly (string | null)[];
-  /** How many times `items` leaves out. */
   readonly more: number;
 }
 
