@@ -98,7 +98,10 @@ export const accounts = pgTable(
   (table) => [index('accounts_user_id_idx').on(table.userId)],
 );
 
-/** A pending sign-in code; `identifier` holds its email, which may have no account yet. */
+/**
+ * A pending sign-in code, for an email that may have no account yet: `identifier` is
+ * `sign-in-otp-<email>`, `value` the code's hash and its failed attempts.
+ */
 export const verifications = pgTable(
   'verifications',
   {
