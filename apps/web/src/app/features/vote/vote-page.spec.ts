@@ -633,7 +633,6 @@ describe('VotePage', () => {
       return found;
     }
 
-    /** Opens the page and answers the event and, once it is asked for, the stored vote. */
     async function opened(
       answerMine: (request: ReturnType<HttpTestingController['expectOne']>) => void,
     ): Promise<ComponentFixture<VotePage>> {
@@ -906,7 +905,6 @@ describe('VotePage', () => {
         },
       } as const;
 
-      /** The API refuses the send as voting closed; the event, read again, says why. */
       async function refused(
         fixture: ComponentFixture<VotePage>,
         send: TestRequest,
@@ -1199,7 +1197,7 @@ describe('VotePage', () => {
       );
     }
 
-    /** The alert that says the options changed; the send's failure is another one. */
+    /** The send's failure is an alert too. */
     function shownNotice(fixture: ComponentFixture<VotePage>): string | undefined {
       return Array.from(element(fixture).querySelectorAll('[role="alert"]'))
         .map((alert) => alert.textContent.trim())
@@ -1219,7 +1217,6 @@ describe('VotePage', () => {
       await fixture.whenStable();
     }
 
-    /** "Luis" answers he cannot come on the 6th and sends his days. */
     async function sentDays(): Promise<ComponentFixture<VotePage>> {
       const fixture = render();
       httpTesting.expectOne(eventUrl).flush(cenaDeVerano);
@@ -1251,7 +1248,6 @@ describe('VotePage', () => {
       return httpTesting.expectOne(castUrl);
     }
 
-    /** The API refuses the send: the options changed; the event, read again, has the new ones. */
     async function refused(
       fixture: ComponentFixture<VotePage>,
       readAgain: (request: TestRequest) => void = (request) => {

@@ -12,13 +12,6 @@ import { LinkCopier } from '../../shared/ui/link-copier';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { capitalised, longDate } from './display';
 
-/**
- * The thank-you card after voting (green, with a white check): the vote is registered (or
- * updated), when the
- * organizer will tell the date, and how to change the vote: the same link in this browser, or
- * the private edit link, opened or copied, from another one. Takes the focus to its heading, so
- * a screen reader follows the page's change.
- */
 @Component({
   selector: 'app-vote-thanks',
   imports: [TranslocoPipe],
@@ -27,11 +20,10 @@ import { capitalised, longDate } from './display';
 })
 export class VoteThanks {
   readonly organizerName = input.required<string>();
-  /** The event's deadline, ISO: the organizer tells the date from then on. */
+  /** As `YYYY-MM-DD`. */
   readonly deadline = input.required<string>();
   /** The private edit link, a path: `/vote/:id/my-vote#t=<token>`. */
   readonly editLink = input.required<string>();
-  /** The vote replaced one stored before: it was updated, not registered. */
   readonly updated = input(false);
 
   private readonly transloco = inject(TranslocoService);
@@ -50,7 +42,6 @@ export class VoteThanks {
   }
 
   protected copy(): Promise<void> {
-    // Refused by the browser, the link stays on the button.
     return this.copier.copy(`${location.origin}${this.editLink()}`);
   }
 }

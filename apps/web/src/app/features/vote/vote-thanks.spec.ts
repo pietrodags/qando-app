@@ -102,7 +102,6 @@ describe('VoteThanks', () => {
     );
   });
 
-  /** The app shell's toast, where the card's messages appear. */
   function toast(): () => string | undefined {
     const shell = TestBed.createComponent(Toast);
     return () => {

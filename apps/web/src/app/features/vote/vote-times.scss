@@ -3,12 +3,10 @@
 @use 'vote-step';
 @use 'time-blocks';
 
-// Inside the step card (StepStack). Columns of 94 px below 650 px and of 106 px from 650 px, as on
-// a computer, each narrower when the card leaves less room for a page of them: three fill a phone
-// 373 px wide (narrower, two). Its width is the one the columns are measured against.
 :host {
   display: block;
   container-type: inline-size;
+  // `THREE_COLUMNS_MIN_PX` in `vote-times.ts` counts three columns of this width and their gaps.
   --column-most: calc(var(--q-space-12) * 2 + var(--q-space-2));
   --column-gap: var(--q-space-5);
 
@@ -18,8 +16,6 @@
   }
 }
 
-// The event's clock, when the browser keeps another one: a line of its own over the columns, in
-// their middle.
 .zone {
   margin: 0 0 var(--q-space-3);
   color: var(--q-text-subtle);
@@ -27,15 +23,14 @@
   text-align: center;
 }
 
-// The columns start at the step's edges: an upright year keeps a gap from them.
 @include column-years.rules;
 
 .frame {
+  // The columns reach the step's edges: an upright year keeps this gap from them.
   --year-gap: var(--q-space-4);
 }
 
 .columns {
-  // A page of columns and their gaps fill the step's width at most.
   --column-width: min(
     var(--column-most),
     (100cqi - (var(--visible) - 1) * var(--column-gap)) / var(--visible)
@@ -54,8 +49,6 @@
   width: var(--column-width);
 }
 
-// On a phone, the header of a long column (ColumnHeader) opens its day in the modal: a button
-// that adds nothing of its own around it but a small expand icon in its corner, which says so.
 .expandable {
   position: relative;
   display: block;
@@ -80,7 +73,6 @@
 
 @include time-blocks.rules;
 
-// Each option answers a press.
 .block {
   cursor: pointer;
   user-select: none;
@@ -112,8 +104,7 @@
     }
   }
 
-  // While a finger rests on the time, a ring fills around it, as around a day in step 2; when
-  // it closes the time is preferred.
+  // The ring of `hold-ring` in `_calendar.scss`, written out without its radius.
   &.holding::after {
     content: '';
     position: absolute;
@@ -142,15 +133,12 @@
   }
 }
 
-// The "beat" that confirms the preferred time.
 @keyframes preferred-pulse {
   50% {
     transform: scale(1.08);
   }
 }
 
-// The modal (Dialog): the legend, the day's header and its whole column, 180 px wide; the column
-// is as tall as its times or the room left, and the finger scrolls it.
 .sheet {
   display: flex;
   flex-direction: column;

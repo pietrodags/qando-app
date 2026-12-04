@@ -1,8 +1,6 @@
 @use 'controls';
 @use 'breakpoints' as bp;
 
-// The thank-you card: the vote is registered, on the green card, then the block to change the
-// vote. Each part comes in after the one before; reduced motion shows them at once.
 :host {
   display: block;
   padding: var(--q-space-11) var(--q-space-8) var(--q-space-10);
@@ -95,7 +93,6 @@
   line-height: var(--q-lh-relaxed);
 }
 
-// Stacked below 650 px, side by side from there.
 .actions {
   display: flex;
   flex-direction: column;
@@ -142,7 +139,6 @@
   }
 }
 
-// The icon spins and grows into place.
 @keyframes celebrate {
   from {
     opacity: 0;
@@ -155,7 +151,6 @@
   }
 }
 
-// Each text grows into place.
 @keyframes rise {
   from {
     opacity: 0;

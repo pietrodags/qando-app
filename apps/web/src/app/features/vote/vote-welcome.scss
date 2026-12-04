@@ -1,9 +1,8 @@
 @use 'controls';
 @use 'breakpoints' as bp;
 
-// Inside the step card (StepStack). Below 650 px the choices stack; from 650 px they sit side by
-// side, each wide enough for two lines of text, and the name field spans both.
 :host {
+  // As wide as the two choices side by side with their gap.
   --row-width: calc(var(--q-choice-max) * 2 + var(--q-space-11));
 
   display: block;
@@ -52,7 +51,6 @@
   margin-top: var(--q-space-8);
 }
 
-// Under the deadline: a translucent well, amber when the private link holds no vote.
 .notice {
   max-width: var(--q-vote-notice-max);
   margin: var(--q-space-8) auto 0;
@@ -154,7 +152,6 @@
   font-weight: var(--q-fw-bold);
 }
 
-// "Privacidad y condiciones", small and centred under the choices.
 .privacy {
   margin: var(--q-space-8) 0 0;
   font-size: var(--q-fs-sm-plus);
