@@ -1,5 +1,3 @@
-// Checks the code guide against the code: that every folder has its section, and that each
-// section names the public pieces of its folder. It checks presence, not truth.
 import ts from 'typescript';
 
 /** Folders with no section: generated, local-only or tool data, wherever they are. */
@@ -22,7 +20,9 @@ const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
  * Every place where the guide and the code disagree, one line each (`✗ <folder>: …`), in the order
- * of the folders and of the code in each file; empty when the guide is up to date.
+ * of the folders and of the code in each file; empty when the guide is up to date. It checks that
+ * every folder has its section and every public piece is named there, not that what the guide says
+ * of them is true.
  *
  * @param guide the text of `docs/code-guide.md`.
  * @param paths every file of the repository, relative to its root with `/` separators.

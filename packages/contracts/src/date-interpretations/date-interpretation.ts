@@ -45,7 +45,6 @@ const clockRangeSchema = z.object({
  */
 const heldRange = z.strictObject({ kind: z.literal('range'), start: clockTime, end: clockTime });
 
-/** A clock time or a range of them, of one day. */
 const clockTimes = z.discriminatedUnion('kind', [single, heldRange]);
 
 const readOptionSchema = z.object({

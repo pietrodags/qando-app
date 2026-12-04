@@ -86,7 +86,6 @@ export default defineConfig(
     },
   },
 
-  // Node packages: API, domain, contracts, the date reader and the acceptance tests.
   {
     files: ['apps/api/**/*.ts', 'packages/**/*.ts', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
@@ -110,7 +109,6 @@ export default defineConfig(
     },
   },
 
-  // Angular web: components and templates.
   {
     files: ['apps/web/**/*.ts'],
     extends: [angular.configs.tsRecommended],
@@ -164,7 +162,6 @@ export default defineConfig(
     files: ['apps/web/**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
-      // Class and style bindings instead of ngClass / ngStyle; NgOptimizedImage for images.
       '@angular-eslint/template/prefer-class-binding': 'error',
       '@angular-eslint/template/prefer-style-binding': 'error',
       '@angular-eslint/template/prefer-ngsrc': 'error',

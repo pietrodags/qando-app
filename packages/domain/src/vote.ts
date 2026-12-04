@@ -1,5 +1,5 @@
-// What makes a vote valid. The API checks every vote it receives with it, and the voting page uses
-// the same rules, so both agree on, for example, whether "  A  " is a valid name.
+// The API checks every vote it receives with these rules and the voting page uses the same, so both
+// agree on, for example, whether "  A  " is a valid name.
 
 import { countCharacters } from './characters.js';
 
@@ -64,7 +64,7 @@ export function validateVote(event: VotingEvent, input: VoteInput): VoteValidati
     : { status: 'invalid', problems };
 }
 
-/** Whether a named event accepts this name: 2 to 30 characters once trimmed. */
+/** Whether a named event accepts this name, measured once trimmed. */
 export function isValidVoterName(name: string): boolean {
   return nameProblems(name.trim(), name).length === 0;
 }

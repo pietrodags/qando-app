@@ -8,7 +8,6 @@ import {
   validationFailedSchema,
 } from '../error.js';
 
-/** An email as an account is known by: trimmed and in lower case, at most 254 characters. */
 const accountEmailSchema = z
   .string()
   .trim()
@@ -129,7 +128,6 @@ export const tooManyAttemptsSchema = errorBodySchema('TOO_MANY_ATTEMPTS', {}).me
   description: 'The code was void after 5 wrong tries, even if this one is right.',
 });
 
-/** Why the browser was not signed in. */
 export const signInRefusedSchema = z.union([
   validationFailedSchema,
   wrongCodeSchema,

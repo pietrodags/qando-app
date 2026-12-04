@@ -63,7 +63,7 @@ const FEWEST_PEOPLE = 3;
 const MOST_PEOPLE = 30;
 /** A vote's token: 128 random bits, as the voting page makes it. */
 const TOKEN_BYTES = 16;
-/** How many times a request answered "too many requests" is sent again. */
+/** How many times a request told to wait, or a vote whose answer is lost, is sent again. */
 const MOST_WAITS = 3;
 /** When qando does not say how long to wait. */
 const DEFAULT_WAIT_SECONDS = 60;
@@ -295,7 +295,7 @@ interface Stop {
  * Sends one vote of `voter`: `undefined` once it is stored, or why the run stops there. A vote
  * whose answer is lost (the network failed, or qando or the proxies in front of it answered
  * 500 or above) may be stored: it is sent again with the same token, which stores nothing twice,
- * up to three times, and from then on may be stored whatever stops the run.
+ * up to `MOST_WAITS` times, and from then on may be stored whatever stops the run.
  */
 async function sent(
   url: string,
@@ -342,7 +342,7 @@ function whyStopped(answer: { status: number; body: unknown }, voter: string): s
 
 /**
  * Sends a request and answers its status and JSON body; a "too many requests" is sent again
- * after the wait qando asks for, up to three times, and answered as it is after that.
+ * after the wait qando asks for, up to `MOST_WAITS` times, and answered as it is after that.
  */
 async function send(
   url: string,

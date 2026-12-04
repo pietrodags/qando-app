@@ -3,7 +3,6 @@ import { endpoints } from './endpoints.js';
 
 type OpenApiDocument = ReturnType<typeof createDocument>;
 
-/** Builds the OpenAPI document of the API from the Zod schemas of its endpoints. */
 export function createOpenApiDocument(): OpenApiDocument {
   const paths: ZodOpenApiPathsObject = {};
   for (const endpoint of endpoints) {
