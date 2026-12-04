@@ -9,7 +9,6 @@ import {
 import { connectingApplicationSchema } from './connecting-application.js';
 import { crossSiteSessionSchema } from './sign-out.js';
 
-/** The address an assistant is given to connect to qando. */
 export const connectorPath = '/api/mcp';
 
 export const connectedApplicationSchema = z

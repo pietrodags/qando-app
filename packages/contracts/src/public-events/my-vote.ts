@@ -16,7 +16,6 @@ import {
 } from './cast-vote.js';
 import { eventCancelledSchema, eventNotFoundSchema } from './public-event.js';
 
-/** Express hands the headers in lower case; every other header is left out. */
 export const myVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
     description: 'The vote-edit token the voting page created for this vote.',
@@ -43,7 +42,6 @@ export const voteForbiddenSchema = errorBodySchema('FORBIDDEN', {}).meta({
   description: 'The token holds no vote of this event (none at all, or one of another event).',
 });
 
-/** Why an edit was not stored: the problems of a new vote, except a token already taken. */
 export const editVoteProblemSchema = z
   .discriminatedUnion('code', [...voteRuleProblemSchemas])
   .meta({ id: 'EditVoteProblem' });

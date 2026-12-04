@@ -2,8 +2,6 @@
 // Run with `npm run mutation` (all workspaces) or `npm run mutation --workspace <name>`.
 
 /**
- * The settings of a workspace's mutation testing.
- *
  * A workspace whose run is too long for one CI job gives `parts`: CI runs them in parallel
  * (`STRYKER_PART=1` … one more than the lists, `STRYKER_PARTS` how many it runs), each held to
  * the threshold on its own and with its own incremental report. Each list of patterns is a part,
@@ -21,7 +19,6 @@ export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = pr
     testRunner: 'vitest',
     plugins: ['@stryker-mutator/vitest-runner'],
     vitest: vitestConfig ? { configFile: vitestConfig } : {},
-    // Only changed code and its tests are mutated again; the rest is reused from the last run.
     incremental: true,
     ...partOf(mutate, parts, env),
     // The score that fails the run; `high` and `low` only colour the report.
@@ -29,7 +26,6 @@ export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = pr
     reporters: ['clear-text', 'progress', 'html', 'json'],
     htmlReporter: { fileName: 'reports/mutation/mutation.html' },
     jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-    // A workspace with no code to mutate yet passes instead of failing.
     allowEmpty: true,
     tempDirName: '.stryker-tmp',
     cleanTempDir: 'always',

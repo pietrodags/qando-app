@@ -18,14 +18,13 @@ import { isValidVoterName, sameVoterName } from '@qando/domain';
 import { planVotes, type VotePlan } from './plan.ts';
 import { optionLabel, texts } from './texts.ts';
 
-/** What the run reaches outside itself: the network, the terminal and the time. */
 export interface Edges {
   readonly fetch: (url: string, init?: RequestInit) => Promise<Response>;
   readonly print: (line: string) => void;
   readonly wait: (milliseconds: number) => Promise<void>;
 }
 
-/** The voters' names when none are given, as many as `--people` asks, in this order. */
+/** One per person up to `MOST_PEOPLE`, taken in this order. */
 const DEFAULT_NAMES = [
   'Lucía',
   'Marcos',
@@ -65,14 +64,12 @@ const MOST_PEOPLE = 30;
 const TOKEN_BYTES = 16;
 /** How many times a request told to wait, or a vote whose answer is lost, is sent again. */
 const MOST_WAITS = 3;
-/** When qando does not say how long to wait. */
 const DEFAULT_WAIT_SECONDS = 60;
 /**
  * From this status on a vote's answer is lost: qando failed, or a proxy in front of it answered
  * for it (Render's 502–504, Cloudflare's 52x), and the vote may still be stored.
  */
 const LOST_FROM = 500;
-/** The wait before a vote whose answer was lost is sent again. */
 const LOST_WAIT_SECONDS = 5;
 
 /** Why the run stops before sending a vote; `lines` say it. */
@@ -153,10 +150,7 @@ function readArguments(args: readonly string[]): Request {
   };
 }
 
-/**
- * The origin and the participation ID of a link `…/vote/<id>`, or `undefined`. A link without its
- * protocol, as the pages show it (`qando.app/vote/<id>`), is read as `https`.
- */
+/** A link without its protocol, as the pages show it (`qando.app/vote/<id>`), is read as https. */
 function votingLink(link: string): { origin: string; id: string } | undefined {
   const written = URL.canParse(link) ? link : `https://${link}`;
   if (!URL.canParse(written)) return undefined;
@@ -188,7 +182,6 @@ function peopleOf(value: string, refuse: (message: string) => Refusal): number {
   return people;
 }
 
-/** The number a value of digits writes; `NaN` for anything else. */
 function wholeNumber(value: string): number {
   return /^\d+$/.test(value) ? Number(value) : Number.NaN;
 }
@@ -220,7 +213,6 @@ async function readEvent(
   throw new Refusal([texts.unreadEvent(answer.status)]);
 }
 
-/** The event a 200 carries, or `undefined` when its body breaks the contract. */
 function readable(body: unknown): PublicEvent | undefined {
   const event = publicEventSchema.safeParse(body);
   return event.success ? event.data : undefined;
@@ -257,7 +249,6 @@ async function vote(event: PublicEvent, request: Request, edges: Edges): Promise
   return 0;
 }
 
-/** The option that wins: the one `--gana` names by its place in the event's order, or the second. */
 function winnerOf(event: PublicEvent, value: string | undefined): Option {
   const place = value === undefined ? Math.min(2, event.options.length) : wholeNumber(value);
   const winner = event.options[place - 1];
@@ -285,17 +276,16 @@ function printPlan(event: PublicEvent, plan: VotePlan<Option>, voters: number, e
   edges.print('');
 }
 
-/** Why the run stops at a vote, and whether that vote may be stored all the same. */
 interface Stop {
   readonly reason: string;
   readonly maybeStored: boolean;
 }
 
 /**
- * Sends one vote of `voter`: `undefined` once it is stored, or why the run stops there. A vote
- * whose answer is lost (the network failed, or qando or the proxies in front of it answered
- * 500 or above) may be stored: it is sent again with the same token, which stores nothing twice,
- * up to `MOST_WAITS` times, and from then on may be stored whatever stops the run.
+ * `undefined` once the vote is stored, or why the run stops there. A vote whose answer is lost
+ * (the network failed, or a status from `LOST_FROM` on) may be stored: it is sent again with the
+ * same token, which stores nothing twice, up to `MOST_WAITS` times, and from then on may be stored
+ * whatever stops the run.
  */
 async function sent(
   url: string,
@@ -329,7 +319,6 @@ async function sent(
   return { reason: lost, maybeStored: true };
 }
 
-/** Why a vote's answer stops the run: `undefined` once the vote is stored. */
 function whyStopped(answer: { status: number; body: unknown }, voter: string): string | undefined {
   if (answer.status === 201) return undefined;
   if (answer.status === 429) return texts.tooManyRequests;
@@ -340,10 +329,6 @@ function whyStopped(answer: { status: number; body: unknown }, voter: string): s
   return texts.rejected(voter, answer.status);
 }
 
-/**
- * Sends a request and answers its status and JSON body; a "too many requests" is sent again
- * after the wait qando asks for, up to `MOST_WAITS` times, and answered as it is after that.
- */
 async function send(
   url: string,
   edges: Edges,
@@ -364,8 +349,8 @@ async function send(
 }
 
 /**
- * Why a request did not reach qando: the network's own reason when it gives one, or its code
- * when the reason has no words (a refused connection to a local address).
+ * The network's own reason, or its code when the reason has no words (a refused connection to a
+ * local address).
  */
 function reasonOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error);

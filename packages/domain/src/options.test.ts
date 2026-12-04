@@ -37,15 +37,15 @@ describe('MAX_OPTIONS', () => {
   });
 });
 
-/** Monday 15 June 2026: the last day an event can propose is 15 June 2027. */
+/** The last day an event can propose is 15 June 2027. */
 const TODAY = '2026-06-15';
 
-/** One date, the whole day or with `time`: "18:15" is one time, "20:00-22:00" a time range. */
+/** `time`: "18:15" is one time, "20:00-22:00" a time range. */
 function on(date: string, time?: string): ProposedOption {
   return { dates: { kind: 'single', date }, time: time === undefined ? null : timeOf(time) };
 }
 
-/** A range of dates, both ends included; `time` only to build an option the rules refuse. */
+/** `time` only to build an option the rules refuse. */
 function from(start: string, end: string, time?: string): ProposedOption {
   return { dates: { kind: 'range', start, end }, time: time === undefined ? null : timeOf(time) };
 }
@@ -55,7 +55,6 @@ function timeOf(time: string): OptionTime {
   return end === undefined ? { kind: 'single', at: start } : { kind: 'range', start, end };
 }
 
-/** The days from 1 July 2026 on, one option each. */
 function julyDays(count: number): ProposedOption[] {
   return Array.from({ length: count }, (_, day) =>
     on(new Date(Date.UTC(2026, 6, 1 + day)).toISOString().slice(0, 10)),
@@ -370,7 +369,6 @@ describe('validateOptions', () => {
   });
 
   describe('the order of the options', () => {
-    /** The valid options in order, whatever the order they are given in. */
     function inOrder(options: readonly ProposedOption[]): readonly ProposedOption[] {
       const validation = validateOptions(options.toReversed(), TODAY);
       const again = validateOptions(options, TODAY);

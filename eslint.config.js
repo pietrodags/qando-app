@@ -6,8 +6,6 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-// Modules the shared packages (`packages/*`) must not import, as regular expressions on the module
-// specifier, each with the reason shown by lint.
 const sharedPackageBoundaries = [
   {
     regex: '^express(/.*)?$',
@@ -64,7 +62,6 @@ export default defineConfig(
     '**/playwright-report/',
   ]),
 
-  // Every TypeScript file: type-aware rules, so promises and `any` are checked.
   {
     files: ['**/*.ts'],
     extends: [
@@ -129,11 +126,7 @@ export default defineConfig(
         'error',
         { allowExplicitOnPush: false },
       ],
-      // Angular 22: root singletons use `@Service()`.
       '@angular-eslint/prefer-service-decorator': 'error',
-      // The Angular 22 best-practices guide, where a linter can check it (the rest is judged in
-      // code review): signal inputs, outputs, queries and model(); the host object instead of
-      // decorators; computed() that returns; signals called, not referenced.
       '@angular-eslint/prefer-signals': 'error',
       '@angular-eslint/prefer-signal-model': 'error',
       '@angular-eslint/prefer-output-emitter-ref': 'error',
@@ -141,7 +134,6 @@ export default defineConfig(
       '@angular-eslint/prefer-host-metadata-property': 'error',
       '@angular-eslint/computed-must-return': 'error',
       '@angular-eslint/no-uncalled-signals': 'error',
-      // Templates stay inline while short; longer ones go to a .html file beside the component.
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 30 }],
       '@angular-eslint/relative-url-prefix': 'error',
       'no-restricted-imports': [
@@ -179,13 +171,11 @@ export default defineConfig(
     },
   },
 
-  // Config files at the root are plain JavaScript.
   {
     files: ['**/*.js'],
     extends: [eslint.configs.recommended],
     languageOptions: { globals: globals.node },
   },
 
-  // Formatting belongs to Prettier.
   prettier,
 );

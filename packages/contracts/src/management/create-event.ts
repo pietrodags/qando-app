@@ -11,7 +11,6 @@ import {
 import { optionSchema } from '../public-events/public-event.js';
 import { managementTokenSchema } from './managed-event.js';
 
-/** An option as the organizer proposes it, without an ID yet. */
 export const proposedOptionSchema = z
   .strictObject({ dates: optionSchema.shape.dates, time: optionSchema.shape.time })
   .meta({
@@ -55,8 +54,7 @@ export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 /**
  * The page creates the event's management token (at least 128 random bits, base64url without
  * padding) before the first send, so a repeated send carries the same token and a lost answer
- * never leaves a second event behind. Express hands the headers in lower case; every other
- * header is left out.
+ * never leaves a second event behind.
  */
 export const createEventHeadersSchema = z.object({
   'x-management-token': managementTokenSchema.meta({
@@ -78,10 +76,6 @@ export const eventCreatedSchema = z
 
 export type EventCreated = z.infer<typeof eventCreatedSchema>;
 
-/**
- * A rule of the options proposed that a request breaks, wherever they are sent (a new event, or
- * the options that replace an event's): of the list, or of the option at `index` in it.
- */
 export const optionProblemSchemas = [
   z.object({ code: z.enum(['NO_OPTIONS', 'TOO_MANY_OPTIONS']) }),
   z.object({

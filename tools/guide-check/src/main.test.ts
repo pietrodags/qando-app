@@ -33,7 +33,6 @@ function check(env: Record<string, string> = {}) {
   return { status: result.status, output: result.stdout + result.stderr };
 }
 
-/** The environment without the variables that turn colours on or off, so each test decides. */
 function withoutColourSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(env).filter(([name]) => name !== 'NO_COLOR' && name !== 'FORCE_COLOR'),

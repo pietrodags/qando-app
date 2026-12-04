@@ -40,10 +40,6 @@ export const connectingApplicationSchema = z
 
 export type ConnectingApplication = z.infer<typeof connectingApplicationSchema>;
 
-/**
- * A request to connect the authorization server did not sign, or signed more than 10 minutes
- * ago: there is nothing to allow, and the person starts again from the application.
- */
 export const connectionRequestExpiredSchema = errorBodySchema(
   'CONNECTION_REQUEST_EXPIRED',
   {},

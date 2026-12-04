@@ -1,7 +1,3 @@
-// The management page and the assistant's chat ask the same question before confirming a date, and
-// a confirmation agreed to from facts no longer the event's is refused: all of them read the facts
-// and the notes from here.
-
 import { currentState, type EventState, type StoredEventState } from './event-state.js';
 import { resultsOf } from './results.js';
 import type { VoteState } from './vote.js';
@@ -10,11 +6,9 @@ import type { VoteState } from './vote.js';
 export interface DecisionFacts {
   readonly state: EventState;
   readonly voters: number;
-  /** The results' winners, in the event's order. */
   readonly recommendedOptionIds: readonly string[];
 }
 
-/** The facts of a decision, from the event's options in their order and its votes, at `at`. */
 export function decisionFacts(
   optionIds: readonly string[],
   votes: readonly Readonly<Record<string, VoteState>>[],
@@ -45,20 +39,15 @@ export function factsWritten(facts: DecisionFacts): string {
 }
 
 /**
- * A note of the question before confirming a date, which says what makes confirming it unusual:
- * - `no-votes`: nobody voted.
- * - `nobody-can-attend`: some voted, but nobody can attend any option.
- * - `not-recommended`: the date is not one the results recommend.
- * - `open`: voting is still open, and confirming closes it.
- * - `open-no-votes`: the same, when nobody voted yet.
+ * What makes confirming a date unusual, said by the question before it. `open`: voting is still
+ * open, and confirming closes it.
  */
 export type ConfirmationNote =
   'no-votes' | 'nobody-can-attend' | 'not-recommended' | 'open' | 'open-no-votes';
 
 /**
- * The notes that apply to confirming the option, in the order the question says them: at most
- * one of what the votes say, then whether voting is open. None is the usual case (voting closed,
- * a recommended date, votes in), confirmed without a question.
+ * In the order the question says them. None is the usual case (voting closed, a recommended date,
+ * votes in), confirmed without a question.
  */
 export function confirmationNotes(facts: DecisionFacts, optionId: string): ConfirmationNote[] {
   const { state, voters, recommendedOptionIds } = facts;

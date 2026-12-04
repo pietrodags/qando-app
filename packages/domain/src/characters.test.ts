@@ -21,7 +21,6 @@ describe('clipBefore', () => {
 
   it('drops what was just typed past the limit, the text before and after it untouched', () => {
     expect(full).toHaveLength(50);
-    // "X" typed at the start, in the middle and at the end of a full title.
     expect(clipBefore(`X${full}`, 50, 1)).toEqual({ text: full, caret: 0 });
     expect(clipBefore(`Cena X${full.slice(5)}`, 50, 6)).toEqual({ text: full, caret: 5 });
     expect(clipBefore('a'.repeat(31), 30, 31)).toEqual({ text: 'a'.repeat(30), caret: 30 });

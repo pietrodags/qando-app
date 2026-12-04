@@ -1,24 +1,19 @@
-// The API checks every vote it receives with these rules and the voting page uses the same, so both
-// agree on, for example, whether "  A  " is a valid name.
-
 import { countCharacters } from './characters.js';
 
 export type VoteState = 'available' | 'preferred' | 'unavailable';
 
-/** The parts of an event a vote is checked against. */
 export interface VotingEvent {
   readonly anonymous: boolean;
   readonly optionIds: readonly string[];
 }
 
-/** A vote as the participant sent it: the name (named events only) and one state per option. */
 export interface VoteInput {
   readonly name?: string | undefined;
   readonly votes: Readonly<Record<string, VoteState>>;
 }
 
-/** A vote ready to store: the name trimmed, or `null` on an anonymous event. */
 export interface ValidVote {
+  /** Trimmed; `null` on an anonymous event. */
   readonly name: string | null;
   readonly votes: Readonly<Record<string, VoteState>>;
 }
@@ -31,9 +26,8 @@ export type VoteProblem =
   | { readonly code: 'SEVERAL_PREFERRED'; readonly optionIds: readonly string[] };
 
 /**
- * A vote ready to store, why it cannot be stored, or that it was made for other options: it
- * answers one the event does not have, as when the organizer replaced the options since the page
- * loaded, so the voter has to answer the event's options as they are now.
+ * `other-options`: the vote answers an option the event does not have, as when the organizer
+ * replaced the options since the page loaded, so the voter has to answer them as they are now.
  */
 export type VoteValidation =
   | { readonly status: 'valid'; readonly vote: ValidVote }
@@ -44,10 +38,8 @@ export const VOTER_NAME_MIN_LENGTH = 2;
 export const VOTER_NAME_MAX_LENGTH = 30;
 
 /**
- * Checks a vote against its event. A vote that answers an option the event does not have was made
- * for other options, whatever else it breaks. Otherwise every problem is listed at once: the
- * name, then the options (each option of the event answered), then at most one preferred. A
- * missing option is a problem, never a default state.
+ * Every problem is listed at once; `other-options` comes before any of them. An option left
+ * unanswered is a problem, never a default state.
  */
 export function validateVote(event: VotingEvent, input: VoteInput): VoteValidation {
   const offered = new Set(event.optionIds);
@@ -70,11 +62,9 @@ export function isValidVoterName(name: string): boolean {
 }
 
 /**
- * Whether a typed name is the voter of a stored vote: the same letters and accents, whatever the
- * case and the spaces around or between the words. The API applies it only to a vote whose token
- * the client already holds: a name alone never identifies a voter there. A request to delete a
- * vote, run by hand, applies it to all of an event's votes and deletes one only when it alone
- * matches.
+ * Whether a typed name is the voter of a stored vote, whatever the case and the spaces. A name
+ * alone never identifies a voter: the caller holds the vote's token already, or acts only when
+ * one vote of the event matches (a request to delete a vote, run by hand).
  */
 export function sameVoterName(stored: string, typed: string): boolean {
   return comparable(stored) === comparable(typed);
@@ -105,11 +95,6 @@ function optionProblems(
   return problems;
 }
 
-/**
- * What a participant's answers amount to, told before the vote is sent: an option preferred,
- * some option available but none preferred (the participant may still want to choose one), or
- * no option possible.
- */
 export type VoteSummary = 'preferred' | 'noPreferred' | 'nonePossible';
 
 export function summaryOf(votes: Readonly<Record<string, VoteState>>): VoteSummary {

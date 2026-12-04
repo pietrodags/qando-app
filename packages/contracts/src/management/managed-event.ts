@@ -14,20 +14,16 @@ import {
   publicEventSchema,
 } from '../public-events/public-event.js';
 
-/** A management token, created by the page or by the API: at least 128 random bits in base64url. */
+/** At least 128 random bits in base64url, created by the page or by the API. */
 export const managementTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 
-/**
- * Express hands the headers in lower case; every other header is left out. The token may be
- * missing: the owner's session cookie is the other way to manage an event.
- */
+/** The token may be missing: the owner's session cookie is the other way to manage an event. */
 export const managementHeadersSchema = z.object({
   'x-management-token': managementTokenSchema.optional().meta({
     description: 'The token of the event’s management link, sent from the page, never in the URL.',
   }),
 });
 
-/** The emails an event sends its organizer, as the retry path names them. */
 export const emailTypeSchema = z.enum(['summary', 'voting-closed']).meta({
   id: 'EmailType',
   description:

@@ -8,7 +8,6 @@ import { strykerConfig } from './stryker.base.mjs';
 const mutate = ['src/**/*.ts', '!src/**/*.test.ts', '!src/main.ts'];
 const parts = [['src/a/**/*.ts'], ['src/b/**/*.ts', 'src/c.ts']];
 
-/** The settings of the given part, run as CI runs it (`STRYKER_PART`, `STRYKER_PARTS`). */
 function partSettings(part, running = '3') {
   return strykerConfig(
     { breakAt: 70, mutate, parts },

@@ -24,7 +24,6 @@ const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
  * every folder has its section and every public piece is named there, not that what the guide says
  * of them is true.
  *
- * @param guide the text of `docs/code-guide.md`.
  * @param paths every file of the repository, relative to its root with `/` separators.
  * @param read the contents of one of `paths`; only the TypeScript sources the guide must describe
  *   are read.
@@ -156,7 +155,6 @@ function isNamedExport(statement: ts.Statement): boolean {
   );
 }
 
-/** The properties of a class set to `input(…)`, `output(…)` or `model(…)`, `.required` included. */
 function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
   return declaration.members.flatMap((member) => {
     if (!ts.isPropertyDeclaration(member) || !ts.isIdentifier(member.name)) return [];
@@ -186,12 +184,10 @@ function isGenerated(path: string): boolean {
   );
 }
 
-/** Whether the guide must describe the exports of a file: TypeScript sources, not tests. */
 function isDescribed(path: string): boolean {
   return path.endsWith('.ts') && !/\.(test|spec|d)\.ts$/.test(path);
 }
 
-/** Every folder that holds a file, with the folders in between, sorted, root (`.`) first. */
 function foldersOf(files: readonly string[]): string[] {
   const folders = new Set<string>(['.']);
   for (const file of files) {

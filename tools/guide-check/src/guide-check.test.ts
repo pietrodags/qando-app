@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { guideProblems } from './guide-check.ts';
 
-/** A repository in memory: each path with its contents. */
 function repo(files: Record<string, string>) {
   return {
     paths: Object.keys(files),
@@ -14,7 +13,6 @@ function repo(files: Record<string, string>) {
   };
 }
 
-/** A guide whose Folders part has one section per entry, heading → body. */
 function guide(sections: Record<string, string>): string {
   const body = Object.entries(sections)
     .map(([folder, text]) => `### \`${folder}\`\n\n${text}\n`)

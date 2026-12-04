@@ -66,8 +66,6 @@ it.each(["import express from 'express';", "export const load = () => import('pg
   },
 );
 
-// The Angular 22 practices a linter can check, in the web's components and templates. Each case
-// breaks one practice; the written-out component follows all of them.
 describe('Angular practices in the web', () => {
   const componentFile = 'apps/web/src/app/features/vote/vote-page.ts';
   const templateFile = 'apps/web/src/app/features/vote/vote-days.html';
@@ -173,8 +171,6 @@ ${members}
   });
 });
 
-// Tests replace only the system's edges, by injection; and a type is either checked or parsed,
-// never invented by asserting through `unknown`. Checked in every workspace's tests and code.
 describe('honest tests and types', () => {
   const files = [
     'apps/web/src/app/features/vote/vote-page.spec.ts',

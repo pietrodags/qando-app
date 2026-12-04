@@ -15,7 +15,6 @@ import { eventCancelledSchema, eventNotFoundSchema, optionsChangedSchema } from 
  */
 export const voteTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 
-/** Express hands the headers in lower case; every other header is left out. */
 export const castVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
     description:
@@ -44,10 +43,7 @@ export const voteCastSchema = z
 
 export type VoteCast = z.infer<typeof voteCastSchema>;
 
-/**
- * What breaks the contract or a rule of the event, in a new vote or an edited one. An option that
- * is not the event's is no problem of the vote but a conflict (`OPTIONS_CHANGED`).
- */
+/** An option that is not the event's is no problem of the vote: a conflict (`OPTIONS_CHANGED`). */
 export const voteRuleProblemSchemas = [
   fieldProblemSchema,
   z.object({ code: z.literal('NAME_TOO_SHORT') }),
@@ -57,7 +53,6 @@ export const voteRuleProblemSchemas = [
   z.object({ code: z.literal('SEVERAL_PREFERRED'), optionIds: z.array(z.string()).readonly() }),
 ] as const;
 
-/** Why a vote was not stored; every problem is listed at once. */
 export const voteProblemSchema = z
   .discriminatedUnion('code', [
     ...voteRuleProblemSchemas,

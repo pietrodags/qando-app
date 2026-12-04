@@ -8,7 +8,6 @@ import {
   type VotingEvent,
 } from './vote.js';
 
-// "Cena de verano": 6, 10 and 11 July.
 const named: VotingEvent = { anonymous: false, optionIds: ['jul-06', 'jul-10', 'jul-11'] };
 const anonymous: VotingEvent = { ...named, anonymous: true };
 
