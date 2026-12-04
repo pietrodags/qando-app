@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { askedAgain } from './connection-request.js';
 
-/** The parameters of a query, in order, as a browser would send them. */
 const parametersOf = (query: string) => [...new URLSearchParams(query)];
 
 describe('a request to connect asked again after signing in', () => {

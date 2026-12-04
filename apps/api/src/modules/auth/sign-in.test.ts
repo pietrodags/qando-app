@@ -5,11 +5,9 @@ import { movingClock } from '../../test/moving-clock.js';
 import { testDependencies, testTrustedOrigin } from '../../test/test-dependencies.js';
 import type { CodeDelivery, SignInCodes, SignInOutcome } from './sign-in.js';
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number; details: unknown[] } }).error;
 
-/** Sign-in codes whose answers the test sets; they record every call. */
 function fakeCodes(delivery: CodeDelivery = 'sent', outcome?: SignInOutcome) {
   const sent: string[] = [];
   const tried: { email: string; code: string; name?: string; connectionRequest?: string }[] = [];
@@ -33,7 +31,6 @@ function fakeCodes(delivery: CodeDelivery = 'sent', outcome?: SignInOutcome) {
   return { codes, sent, tried };
 }
 
-/** The app with these codes; on the clock given, when the test moves it. */
 function appWith(codes: SignInCodes, now?: () => Date) {
   return createApp({ ...testDependencies(), signInCodes: codes, ...(now && { now }) });
 }
@@ -102,7 +99,6 @@ describe('POST /api/auth/sign-in-code', () => {
   it('counts a code delivered after the browser gave up waiting', async () => {
     let deliver: (() => void) | undefined;
     const codes: SignInCodes = {
-      // The first email takes long to deliver; any later one is delivered at once.
       send: () =>
         deliver
           ? Promise.resolve('sent')
@@ -128,7 +124,6 @@ describe('POST /api/auth/sign-in-code', () => {
   it('lets a code be asked for at once after a refused delivery, despite a retry refused meanwhile', async () => {
     let refuse: (() => void) | undefined;
     const codes: SignInCodes = {
-      // The first email waits and is then refused; any later one is delivered at once.
       send: () =>
         refuse
           ? Promise.resolve('sent')
@@ -157,7 +152,6 @@ describe('POST /api/auth/sign-in-code', () => {
     const clock = movingClock();
     let refuse: (() => void) | undefined;
     const codes: SignInCodes = {
-      // The first email waits and is then refused; any later one is delivered at once.
       send: () =>
         refuse
           ? Promise.resolve('sent')

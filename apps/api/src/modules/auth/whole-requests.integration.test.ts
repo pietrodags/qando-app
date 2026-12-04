@@ -15,12 +15,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
   let pool: pg.Pool;
   let db: Database;
   let whole: WholeRequests;
-  /**
-   * The sign-in library's adapter on qando's tables, as `createAuth` sets it up: what a request
-   * gives or takes is a code.
-   */
   let library: ReturnType<ReturnType<WholeRequests['adapter']>>;
-  /** The sign-in library's own adapter on qando's tables. */
   const onQandoTables = (queries: Queries) =>
     drizzleAdapter(queries, {
       provider: 'pg',
@@ -51,53 +46,45 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
     await database.drop();
   });
 
-  /** Stores an account under the name, as a request of the test writes it. */
   const store = (name: string) => (queries: Queries) =>
     queries.insert(users).values({ id: name, name, email: `${name}@example.com` });
 
-  /** The names stored, as any other request sees them: read through the pool. */
   const stored = async () =>
     (await db.select({ name: users.name }).from(users)).map(({ name }) => name).sort();
 
-  /** Stores an account under the name, as the sign-in library writes it. */
   const account = (name: string) => ({
     model: 'user',
     data: { id: name, name, email: `${name}@example.com`, emailVerified: true },
     forceAllowId: true,
   });
 
-  /** Reads a code, as a request does that is about to give or take something for it. */
   const readACode = () =>
     library.findOne({ model: 'verification', where: [{ field: 'identifier', value: 'a code' }] });
 
-  /** Stores a code with the value, as the sign-in library writes one. */
   const storeACode = (value: string) =>
     library.create({
       model: 'verification',
       data: { identifier: 'a code', value, expiresAt: new Date('2030-01-01') },
     });
 
-  /** The values of the codes stored, as any other request sees them. */
   const codesStored = async () =>
     (await pool.query<{ value: string }>('SELECT value FROM verifications')).rows.map(
       ({ value }) => value,
     );
 
-  /** Runs the work as a request that answers the status once it is done. */
   const asked = (status: number, work: () => Promise<unknown>) =>
     whole.asOne(async () => {
       await work();
       return new Response(null, { status });
     })(new Request('http://localhost/'));
 
-  /** Runs the work as a request that has read its code, so all it writes is whole. */
+  /** A request that has read its code, so all it writes is whole. */
   const request = (status: number, work: () => Promise<unknown>) =>
     asked(status, async () => {
       await readACode();
       await work();
     });
 
-  /** Makes the database refuse, when a transaction commits, the accounts it stored. */
   const refuseAtCommit = () =>
     pool.query(`
       CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS
@@ -105,7 +92,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       CREATE CONSTRAINT TRIGGER refused_at_commit AFTER INSERT ON users
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse()`);
 
-  /** Resolves once that many requests wait in the database for another one to be over. */
   const waitingInTheDatabase = (requests: number) =>
     vi.waitFor(
       async () => {
@@ -118,7 +104,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       { timeout: 5000, interval: 20 },
     );
 
-  /** Something a request waits at until the test opens it. */
   function gate() {
     let open = (): void => undefined;
     const opened = new Promise<void>((resolve) => {
@@ -139,7 +124,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       const answer = await asked(500, async () => {
         await whole.write(store('ana'));
         await library.create(account('bea'));
-        // Kept already, and the pool's only connection is free: the request holds none.
         seenMeanwhile = await stored();
       });
 
@@ -235,7 +219,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
   });
 
   describe('a request that answers a fault after a call of its own failed', () => {
-    /** A write the database refuses for a reason of its own: a division by zero. */
     const divideByZero = (queries: Queries) => queries.execute(sql`select 1/0`);
 
     it('fails as the call did, a call of the library too: the handler caught why, and nothing is kept', async () => {
@@ -342,7 +325,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
       await request(500, async () => {
         await whole.write(store('ana'));
-        // The pool's only connection answers: the request gave its own back before waiting.
         await whole.waiting(async () => {
           seenMeanwhile = await stored();
         });
@@ -414,7 +396,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
   });
 
   describe('what a request still does after its answer', () => {
-    /** A request that answers the status and, once it is over, writes an account. */
     async function writingLate(status: number): Promise<PromiseSettledResult<unknown>> {
       let answered = (): void => undefined;
       const over = new Promise<void>((resolve) => {
@@ -473,7 +454,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
           await library.count({ model: 'user' }),
           await library.findMany({ model: 'user' }),
           await library.findOne({ model: 'user', where: [{ field: 'id', value: 'ana' }] }),
-          // The pool's only connection is free: no read made the request hold one.
           await stored(),
         ];
         await readACode();
@@ -533,14 +513,9 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
   });
 
   describe('a row held back until its request is whole', () => {
-    /** What the caller makes a call fail with when its row is stored already. */
     const presentedTwice = new Error('presented twice');
-    /** What the caller answers a request whose row is stored already. */
     const refused = { status: 409, body: { refused: 'presented twice' } };
-    /**
-     * The library's adapter where what a request gives or takes is a code, and an account stands
-     * for what it presents on its way there (a proof of who sends it), stored once.
-     */
+    /** An account stands for what a request presents on its way to its code, stored once. */
     let proofs: ReturnType<ReturnType<WholeRequests['adapter']>>;
 
     beforeAll(() => {
@@ -551,21 +526,17 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       })({});
     });
 
-    /** Presents the row, as a request does on its way to its code. */
     const present = (name: string) => proofs.create(account(name));
 
-    /** Reads a code through this adapter: where a request becomes whole. */
     const reachTheCode = () =>
       proofs.findOne({ model: 'verification', where: [{ field: 'identifier', value: 'a code' }] });
 
-    /** What a call failed with, or `undefined` if it did not fail. */
     const failureOf = (call: Promise<unknown>) =>
       call.then(
         () => undefined,
         (error: unknown) => error,
       );
 
-    /** The status and the body a request was answered with. */
     const answered = async (answer: Response) => ({
       status: answer.status,
       body: await answer.json(),
@@ -577,7 +548,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
       await asked(200, async () => {
         await present('ana');
-        // Read through the pool's only connection: the request holds none.
         seenOnTheWay = await stored();
         await whole.waiting(() => Promise.resolve());
         seenAfterAWait = await stored();
@@ -871,10 +841,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
   describe('requests that take the same row', () => {
     let roomy: pg.Pool;
     let turns: WholeRequests;
-    /**
-     * The library's adapter where requests take in turns a code, asked for by its `identifier`,
-     * and an account, asked for by its `id`.
-     */
     let codes: ReturnType<ReturnType<WholeRequests['adapter']>>;
 
     beforeAll(() => {
@@ -890,31 +856,24 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       await roomy.end();
     });
 
-    /** Runs the work as a request that answers the status once it is done. */
     const asked = (status: number, work: () => Promise<unknown>) =>
       turns.asOne(async () => {
         await work();
         return new Response(null, { status });
       })(new Request('http://localhost/'));
 
-    /** Looks the code up, as a request does that is about to take it. */
     const take = (code: string) =>
       codes.findOne<{ value: string }>({
         model: 'verification',
         where: [{ field: 'identifier', value: code }],
       });
 
-    /** Stores under the code what a request leaves of it. */
     const leave = (code: string, value: string) =>
       codes.create({
         model: 'verification',
         data: { identifier: code, value, expiresAt: new Date(Date.now() + 60_000) },
       });
 
-    /**
-     * A request that has taken the code and goes on with `then` once the test calls `goOn`;
-     * `over` settles when the request does.
-     */
     async function holding(code: string, status: number, then: () => Promise<unknown>) {
       const taken = gate();
       const held = gate();
@@ -962,7 +921,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
     describe('and hold back the same row', () => {
       const presentedTwice = new Error('presented twice');
-      /** The library's adapter where codes are taken in turns and an account is held back. */
       let proofs: ReturnType<ReturnType<WholeRequests['adapter']>>;
 
       beforeAll(() => {
@@ -977,7 +935,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         )({});
       });
 
-      /** A request that presents the account and takes the code, then waits at `until`. */
       const presenting = (status: number, code: string, until?: Promise<void>, name = 'ana') => {
         const whole = gate();
         const over = asked(status, async () => {
@@ -1179,7 +1136,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
     describe('asked by two processes over the same database', () => {
       let pools: pg.Pool[];
-      /** Each process's own pool, as the database it reads. */
       let dbs: Database[];
       let processes: WholeRequests[];
 
@@ -1193,7 +1149,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         await Promise.all(pools.map((own) => own.end()));
       });
 
-      /** Work in the turn that stores the name and goes on once the test calls `goOn`. */
       async function holding(turn: string, name: string) {
         const stored = gate();
         const held = gate();
@@ -1206,7 +1161,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         return { goOn: held.open, over };
       }
 
-      /** The names stored, as the work reads them. */
       const names = async (queries: Queries) =>
         (await queries.select({ name: users.name }).from(users)).map(({ name }) => name);
 

@@ -22,21 +22,18 @@ import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-databa
 import { testDependencies } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf } from './auth.js';
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number } }).error;
 
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 
-/** An email the fake SMTP server took. */
 interface Received {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
 }
 
-/** An event of the organizer with this email, two people voted, its summary sent. */
 const eventOf = (email: string, title: string): EventSeed => ({
   title,
   options: ['2026-12-11', '2026-12-18'],
@@ -123,20 +120,18 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     await database.drop();
   });
 
-  /** The last email to this address. */
   const lastTo = (email: string) => {
     const last = inbox.at(-1);
     if (last?.to !== email) throw new Error(`No email reached ${email}`);
     return last;
   };
 
-  /** Moves the system's clock, which the send limits and the codes read, past the 30 seconds. */
+  /** Past the 30 seconds between two codes. */
   const later = () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 31_000);
   };
 
-  /** Signs the email in with a code and answers the session cookie. */
   async function signedIn(email: string): Promise<string> {
     await request(app).post('/api/auth/sign-in-code').set('Origin', origin).send({ email });
     const code = /^(\d{6}) es tu código de qando$/.exec(lastTo(email).subject)?.[1];
@@ -148,7 +143,6 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     return cookie!.split(';')[0]!;
   }
 
-  /** Asks for a deletion code with the session and answers the code the email carries. */
   async function deletionCode(cookie: string, email: string): Promise<string> {
     const response = await request(app)
       .post('/api/me/deletion-code')
@@ -178,7 +172,6 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
       ({ title }) => title,
     );
 
-  /** Cancels a stored event as its organizer does, with its management link. */
   const cancel = async ({ publicId, managementToken }: SeededEvent) => {
     const managedEvents = createManagedEvents(db);
     const access = await actingOrganizer(managedEvents, publicId, { managementToken });

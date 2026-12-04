@@ -1,13 +1,6 @@
-// Better Auth stores an account's answer on the consent page by looking for the account's
-// consent to the application and creating one when it finds none. Two answers sent at once
-// (the consent page open in two tabs, "Permitir" pressed in both) both find none, and the
-// database keeps one consent per account and application, so it refuses the second. That answer
-// is still an allowance: here it is written over the consent the first answer stored a moment
-// before, as Better Auth writes an answer over a consent it finds, and both answers go on.
 import type { BetterAuthOptions } from 'better-auth';
 import { refusedAsStored } from '../../db/refused-as-stored.js';
 
-/** What is read here of Better Auth's database: how it creates a row and how it updates one. */
 interface Writes {
   create(asked: { model: string; data: Record<string, unknown> }): Promise<unknown>;
   update(asked: {
@@ -22,9 +15,15 @@ const consentModel = 'oauthConsent';
 
 /**
  * Better Auth's database made by `factory`, in which creating an account's consent to an
- * application that the account has a consent to already writes the new answer over it (its
- * permissions, what it was given for and when it was answered) and answers the consent as it
- * is then stored. Every other call, and any other failure, is the database's own.
+ * application that the account has a consent to already writes the new answer over it and
+ * answers the consent as it is then stored. Every other call, and any other failure, is the
+ * database's own.
+ *
+ * Better Auth stores an answer of the consent page by looking for the account's consent to the
+ * application and creating one when it finds none: two answers sent at once (the page open in
+ * two tabs, "Permitir" pressed in both) both find none, and the database, which keeps one
+ * consent per account and application, refuses the second. That answer is still an allowance,
+ * so it is written as Better Auth writes an answer over a consent it finds.
  */
 export function consentsWrittenOver<Adapter extends Writes>(
   factory: (options: BetterAuthOptions) => Adapter,

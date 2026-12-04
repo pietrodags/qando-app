@@ -5,11 +5,9 @@ import type { Queries } from './whole-requests.js';
 
 /**
  * Deletes, in one transaction (part of the one `queries` is in, if any), the account with
- * everything it owns: its events with everything under them (their keys cascade), what is left
- * of the events it cancelled, its sessions and what it allowed applications to do (its consents
- * and the tokens given for it), and the stored code under `codeIdentifier`, used up. What is not
- * deleted by name goes by the cascade of its key to the account. Answers how many of its events it deleted; an account already gone
- * deletes nothing.
+ * everything it owns, and the stored code under `codeIdentifier`, used up. What is not deleted
+ * by name goes by the cascade of its key to the account. Answers how many of its events it
+ * deleted; an account already gone deletes nothing.
  */
 export async function deleteAccount(
   queries: Queries,

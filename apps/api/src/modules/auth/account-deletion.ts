@@ -16,7 +16,6 @@ import { quota } from '../../http/quota.js';
 import { signedInAccountId, signedInOnly, type Sessions } from '../../http/session.js';
 import { codeRefusalBody, type CodeDelivery, type CodeRefusal } from './sign-in.js';
 
-/** What trying a deletion code did. */
 export type DeletionOutcome =
   | {
       readonly status: 'deleted';
@@ -41,7 +40,7 @@ export interface AccountDeletion {
   delete(accountId: string, code: string): Promise<DeletionOutcome>;
 }
 
-/** As for signing in: a new code after 30 seconds, at most 5 an hour (owner, 2026-10-26). */
+/** The limits of signing in (`sign-in.ts`). */
 const resendAfterSeconds = 30;
 const codesPerHour = 5;
 const sendsPerAddressPerHour = 20;
@@ -51,12 +50,6 @@ const hourMs = 60 * 60_000;
 /** A code is far below this, so nothing larger is read. */
 const bodyLimit = '1kb';
 
-/**
- * Serves `POST /api/me/deletion-code` and `POST /api/me/deletion`, only to a session (`401`)
- * sent from qando's own pages (`403`). Codes are limited per account (`quota`, on the clock
- * given) and per address, tries per address besides the 5 each code allows. Every answer is
- * `no-store`.
- */
 export function accountDeletionRouter(
   deletion: AccountDeletion,
   sessions: Sessions,

@@ -26,12 +26,6 @@ export interface ConnectedApplications {
   disconnect(accountId: string, connectionId: string): Promise<boolean>;
 }
 
-/**
- * Serves "Apps conectadas": `GET /api/me/connected-apps`, the applications of the session's
- * account, and `DELETE /api/me/connected-apps/{id}`, which disconnects one of them, `404` for a
- * connection the account does not have. Only to a session (`401`); disconnecting only from
- * qando's own pages (`403`, the session's origin check). Every answer is `no-store`.
- */
 export function connectedApplicationsRouter(
   applications: ConnectedApplications,
   sessions: Sessions,

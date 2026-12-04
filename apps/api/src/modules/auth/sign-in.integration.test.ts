@@ -14,14 +14,12 @@ import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-databa
 import { testDependencies } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from './auth.js';
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number; details: unknown[] } }).error;
 
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 
-/** An email the fake SMTP server took: its recipient and what it says. */
 interface Received {
   readonly to: string;
   readonly from: string;
@@ -37,7 +35,6 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
   let smtp: SMTPServer;
   let app: ReturnType<typeof createApp>;
   const inbox: Received[] = [];
-  /** Whether the SMTP server refuses the next emails. */
   let refusing = false;
   /** While set, the SMTP server takes each email and answers only once this settles. */
   let stalled: { readonly until: Promise<void>; received: number } | undefined;
@@ -129,7 +126,6 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
   const signIn = (email: string, code: string) =>
     request(app).post('/api/auth/sign-in').set('Origin', origin).send({ email, code });
 
-  /** Asks for a code and answers the one the email carries. */
   async function codeFor(email: string): Promise<string> {
     const response = await sendCode(email);
     expect(response.status).toBe(200);
@@ -138,7 +134,6 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
     return /^(\d{6}) es tu código de qando$/.exec(last.subject)?.[1] ?? '';
   }
 
-  /** A 6-digit code other than this one. */
   const otherThan = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 
   it('emails a new address a 6-digit code, greeting without a name', async () => {
@@ -300,7 +295,6 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
     expect((await signIn('nora@example.com', code)).status).toBe(200);
   });
 
-  /** Asks for a code the SMTP server refuses to take. */
   async function failToDeliverTo(email: string): Promise<void> {
     refusing = true;
     expect((await sendCode(email)).status).toBe(502);
