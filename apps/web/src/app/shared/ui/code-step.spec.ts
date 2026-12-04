@@ -6,7 +6,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { type CodeActions, CodeStep } from './code-step';
 import stepStyles from './code-step.scss' with { loader: 'text' };
 
-/** A promise its test settles when it chooses. */
 interface Pending<T> {
   readonly promise: Promise<T>;
   readonly resolve: (value: T) => void;
@@ -23,7 +22,6 @@ function pending<T>(): Pending<T> {
   return { promise, resolve, reject };
 }
 
-/** The API's answer `status` with an error body of `code`. */
 function apiAnswer(status: number, code: string, extra: Record<string, unknown> = {}) {
   return new HttpErrorResponse({
     status,
@@ -32,7 +30,6 @@ function apiAnswer(status: number, code: string, extra: Record<string, unknown> 
   });
 }
 
-/** What the step asked of its page: each code it used, each new code it asked for. */
 let uses: { readonly code: string; readonly answer: Pending<undefined> }[];
 let sends: Pending<number>[];
 
@@ -49,7 +46,6 @@ const actions: CodeActions = {
   },
 };
 
-/** A page that adds a line under the step. */
 @Component({
   imports: [CodeStep],
   template: `
@@ -82,14 +78,12 @@ describe('CodeStep', () => {
     vi.useRealTimers();
   });
 
-  /** Lets time pass, then the answers, effects and rendering that follow. */
   async function pass(ms = 0): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
   }
 
-  /** The step for ana@example.com, whose code was just sent, with the inputs given. */
   async function render(inputs: Partial<Record<string, unknown>> = {}): Promise<void> {
     fixture = TestBed.createComponent(CodeStep);
     const all: Record<string, unknown> = {
@@ -135,7 +129,6 @@ describe('CodeStep', () => {
     await pass();
   }
 
-  /** Types 482915 and its use fails with `error`. */
   async function refuse(error: unknown): Promise<void> {
     await type('482915');
     uses[0]?.answer.reject(error);

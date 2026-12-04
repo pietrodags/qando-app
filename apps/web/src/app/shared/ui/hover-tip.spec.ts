@@ -51,7 +51,7 @@ describe('HoverTip', () => {
     return element().querySelector('.elsewhere')!;
   }
 
-  /** The pointer leaves `from` for `to` (`null`: out of the window), as the browser tells it. */
+  /** `to` is null when the pointer leaves the window. */
   function out(from: Element, to: Element | null, pointerType = 'mouse'): void {
     const event = new MouseEvent('pointerout', { bubbles: true, relatedTarget: to });
     Object.defineProperty(event, 'pointerType', { value: pointerType });
@@ -59,7 +59,6 @@ describe('HoverTip', () => {
     fixture.detectChanges();
   }
 
-  /** The pointer comes over `target`, bubbling up as the browser tells it. */
   function over(target: Element): void {
     const event = new MouseEvent('pointerover', { bubbles: true });
     Object.defineProperty(event, 'pointerType', { value: 'mouse' });

@@ -45,10 +45,9 @@ class QuestionHost {
   readonly events: string[] = [];
 }
 
-/** How long a dialog just opened takes no tap on its scrim: 0.4 s. */
+/** The dialog's own `WAIT_MS`, which it does not export. */
 const WAIT = 400;
 
-/** Lets `ms` pass on the test's clock, then the rendering that follows. */
 async function pass(fixture: ComponentFixture<unknown>, ms = 0): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
   TestBed.inject(ApplicationRef).tick();
@@ -328,7 +327,6 @@ describe('Dialog whose content brings its own answers', () => {
     expect(fixture.componentInstance.closings).toBe(1);
   });
 
-  /** Escape, or back on a phone: the browser asks first, and closes it unless told not to. */
   function escape(): boolean {
     const asked = new Event('cancel', { cancelable: true });
     dialog()!.dispatchEvent(asked);

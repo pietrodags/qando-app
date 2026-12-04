@@ -26,7 +26,6 @@ describe('CharacterLimit', () => {
     input = found;
   }
 
-  /** What the browser leaves in the field after a keystroke or a paste, the cursor at `caret`. */
   async function edit(value: string, caret = value.length, composing = false): Promise<void> {
     input.value = value;
     input.setSelectionRange(caret, caret);

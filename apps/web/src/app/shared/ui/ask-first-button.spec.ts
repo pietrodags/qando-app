@@ -16,10 +16,6 @@ describe('AskFirstButton', () => {
     document.querySelector('.elsewhere')?.remove();
   });
 
-  /**
-   * The button as the page names it and has it ask: the calendar's trash, unless told otherwise;
-   * with `words`, a button that shows them.
-   */
   async function render(
     label = 'Limpiar selección',
     question = '¿Borrar todo?',
@@ -44,7 +40,6 @@ describe('AskFirstButton', () => {
     return host().querySelector<HTMLButtonElement>('button.trash');
   }
 
-  /** The buttons on screen, as screen readers name them. */
   function buttons(): string[] {
     return [...host().querySelectorAll('button')].map(
       (each) => each.getAttribute('aria-label') ?? each.textContent.trim(),
@@ -70,7 +65,6 @@ describe('AskFirstButton', () => {
     await fixture.whenStable();
   }
 
-  /** Something else of the page, to press or to hold the focus. */
   function elsewhere(): HTMLButtonElement {
     const other = document.createElement('button');
     other.className = 'elsewhere';
@@ -96,7 +90,6 @@ describe('AskFirstButton', () => {
     expect(buttons()).toEqual(['Sí', 'No']);
     expect(host().classList.contains('asking')).toBe(true);
     expect(document.activeElement).toBe(answer('No'));
-    // The two answers are heard with their question, which is heard once: as their group's name.
     const group = host().querySelector('[role="group"]');
     expect(group?.getAttribute('aria-label')).toBe('¿Borrar todo?');
     expect(host().querySelector('.question')?.textContent.trim()).toBe('¿Borrar todo?');

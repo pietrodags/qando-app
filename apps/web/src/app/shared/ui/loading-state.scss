@@ -1,12 +1,10 @@
 @use 'arrival';
 @use 'breakpoints' as bp;
 
-// Straight on the drawing behind the page, where the page's card will be (owner, 2026-11-29): only
-// the spinner is seen, as words on the drawing's waves would not read; they are for screen
-// readers. As far down as the card's first line will be.
 .loading {
   display: flex;
   justify-content: center;
+  // As far down as the first line of the page's card will be.
   padding-block: var(--q-space-11);
   @include arrival.waiting;
 
@@ -24,8 +22,8 @@
   animation: spin var(--q-duration-spin) linear infinite;
 
   // With reduced motion it does not turn, and with no words a still ring would look stopped: its
-  // arc fades into its ring and back, light and not motion (owner, 2026-11-29). The one animation
-  // kept then, over the rule that stops every other (`_base.scss`).
+  // arc fades into its ring and back, light and not motion. The one animation kept then, over the
+  // rule that stops every other (`_base.scss`).
   @media (prefers-reduced-motion: reduce) {
     animation: pulse var(--q-loading-pulse-duration) ease-in-out infinite !important;
   }

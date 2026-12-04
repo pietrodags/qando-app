@@ -55,7 +55,6 @@ describe('Unfold', () => {
     return found;
   }
 
-  /** What the motion has written on the element, property by property. */
   function written(element: HTMLElement): Record<string, string> {
     const style = element.style;
     return Object.fromEntries(

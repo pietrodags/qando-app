@@ -1,8 +1,6 @@
-// A Monday, to name the weekdays from Monday on.
 const A_MONDAY = Date.UTC(2024, 0, 1);
 const DAY_MS = 86_400_000;
 
-/** The words of a month calendar in one language. */
 export interface CalendarWords {
   /** The weekdays' initials, from Monday on: "L", "M", "X"… */
   readonly weekdays: readonly string[];
@@ -27,8 +25,8 @@ export interface CalendarWords {
 }
 
 /**
- * The words a month calendar shows and reads out, in the language of `locale`. Dates are calendar
- * values: a date-only ISO string is read as UTC, as it is shown.
+ * Dates are calendar values: a date-only ISO string is read as UTC, so every format writes it in
+ * UTC.
  */
 export function calendarWords(locale: string): CalendarWords {
   const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' });
@@ -60,7 +58,6 @@ export function calendarWords(locale: string): CalendarWords {
   });
   const longWeekdayFormat = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
 
-  // A date of another year than today's says its year.
   const ofAnotherYear = (date: string, today: string | undefined): boolean =>
     today !== undefined && date.slice(0, 4) !== today.slice(0, 4);
 

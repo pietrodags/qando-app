@@ -17,9 +17,9 @@ export interface DayRows {
 }
 
 /**
- * The shape of the day at `index` of a grid, in a band of days from `start` to `end` (dates as
- * `YYYY-MM-DD`): the grid's rows of seven start after its blanks, and the grid ends with its last
- * day. A band of one day joins nothing.
+ * The shape of the day at `index` of a grid, in a band from `start` to `end` (dates as
+ * `YYYY-MM-DD`). The grid's first and last days end their rows: a band that goes on in another
+ * month is cut there.
  */
 export function shapeOf(
   index: number,

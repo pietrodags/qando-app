@@ -21,7 +21,6 @@ export interface BackStep {
   readonly state: CarriedState;
 }
 
-/** The way back of a page, read from the navigation that opened it. */
 export interface BackTrail {
   /** Where the page's back arrow goes; null when it was not opened from the page it would go to. */
   readonly back: BackStep | null;
@@ -30,15 +29,11 @@ export interface BackTrail {
 }
 
 /**
- * The way back of the page being built. A page below another (an event's management under the
- * list of events, its results under its management) shows its back arrow only when a link of
- * that page opened it, carrying `onward`. The trail travels in the history's state, so the arrow
- * stays after a reload and when the browser goes back or forward to the page, and the arrow
- * carries the rest of it, so the page it goes back to keeps its own. A page the router keeps
- * through later navigations (another event of its route, as when the history jumps from one to
- * another, or the same event opened again by its pasted link) takes the trail of each, and of
- * each entry of the history it is moved to. Called while the page is built, while its navigation
- * is still on.
+ * The way back of the page being built: call it while the page is built, its navigation still on. A
+ * page below another shows its back arrow only when a link of that page opened it, carrying
+ * `onward`. The trail travels in the history's state, so the arrow stays after a reload and when
+ * the browser goes back or forward to the page. A signal: a page the router keeps through later
+ * navigations (another event of its route) takes the trail of each.
  */
 export function backTrail(): Signal<BackTrail> {
   const router = inject(Router);
@@ -64,7 +59,6 @@ export function backTrail(): Signal<BackTrail> {
   );
 }
 
-/** The way back the navigation on, or the last one, carries. */
 function trailOf(router: Router): BackTrail {
   const navigation = router.currentNavigation();
   const trail = trailIn(navigation?.extras.state);
@@ -79,7 +73,6 @@ function trailOf(router: Router): BackTrail {
   };
 }
 
-/** The trail a navigation carries: addresses of the app only, or none at all. */
 function trailIn(state: CarriedState | undefined): string[] {
   const trail: unknown = state?.[TRAIL];
   return Array.isArray(trail) && trail.every(isAppAddress) ? trail : [];
@@ -90,10 +83,8 @@ function isAppAddress(value: unknown): value is string {
 }
 
 /**
- * The back arrow, a `<` that goes back to the page above, carrying the rest of its trail. Put
- * just before a title, it stands at the left edge of the card it is in (the card its containing
- * block), one line high in the title's text, so its arrow is in the middle of the title's first
- * line, with a finger's room to press it; the title keeps the room for it (`room-for-back`).
+ * Put just before a title, in a card that is its containing block; the title keeps the room for it
+ * (`room-for-back`).
  */
 @Component({
   selector: 'app-back-link',
@@ -115,7 +106,6 @@ function isAppAddress(value: unknown): value is string {
   `,
 })
 export class BackLink {
-  /** Where it goes. */
   readonly to = input.required<BackStep>();
   /** What it says to a screen reader: the page it goes back to. */
   readonly label = input.required<string>();

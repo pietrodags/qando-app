@@ -1,6 +1,3 @@
-// While a finger rests on its anchor the ring closes on it from outside the finger; when it has
-// closed the anchor is held. Nothing shows for the first half of the rest: a plain press, even a
-// firm one, is over by then. It is drawn over the whole page, whole beyond any box around it.
 :host {
   position: fixed;
   display: block;
@@ -13,6 +10,7 @@
   border-radius: var(--hold-ring-radius, var(--q-radius-2xs));
   outline: calc(var(--q-focus-width) * 1.5) solid var(--q-on-available);
   pointer-events: none;
+  // Nothing shows for the first half of the rest: a plain press, even a firm one, is over by then.
   animation: ring-closing calc(var(--hold-duration) * 0.52) cubic-bezier(0.5, 0, 1, 1)
     calc(var(--hold-duration) * 0.48) both;
 

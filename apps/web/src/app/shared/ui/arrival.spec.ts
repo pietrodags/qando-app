@@ -31,7 +31,6 @@ describe('Arrival', () => {
     return found;
   }
 
-  /** The card's own animations still playing, as the browser would tell them. */
   function playing(card: HTMLElement, animations: number): void {
     Object.defineProperty(card, 'getAnimations', {
       configurable: true,
@@ -39,7 +38,6 @@ describe('Arrival', () => {
     });
   }
 
-  /** One of the card's animations, or one of `from`'s inside it, has ended. */
   function animationEnded(from: Element): void {
     from.dispatchEvent(new Event('animationend', { bubbles: true }));
     fixture.detectChanges();

@@ -1,21 +1,15 @@
 import { DestroyRef, Directive, ElementRef, inject, output, signal } from '@angular/core';
 
-/** How long a finger rests on the element before the long-press fires. */
 export const HOLD_MS = 500;
 
-/** A short buzz confirms the long-press where the browser can vibrate (not on iPhone). */
 const VIBRATION_MS = 30;
 
-/** A finger that moves farther than this is scrolling, not pressing. */
 const MOVE_TOLERANCE_PX = 10;
 
 /**
- * A long-press for touch screens (finger or pen; the mouse has the double-click): `longPress`
- * fires once the finger has rested `HOLD_MS` on the element, with a short vibration, and the click
- * the browser sends when the finger lifts is swallowed (a key's click never is). Lifting earlier
- * is an ordinary tap; moving the finger (scrolling) cancels. While the finger rests, the element has the class
- * `holding` and `--hold-duration`, so its stylesheet can draw progress, and `holding()` says so
- * to who draws it elsewhere; the browser's own long-touch menu is kept away.
+ * For touch screens (finger or pen; the mouse has the double-click). The click the browser sends
+ * when the finger lifts after a long-press is swallowed. While the finger rests, the element has
+ * the class `holding` and `--hold-duration`, for its stylesheet to draw progress.
  */
 @Directive({
   selector: '[appLongPress]',

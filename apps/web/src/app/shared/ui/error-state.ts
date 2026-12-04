@@ -3,11 +3,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { Arrival } from './arrival';
 
-/**
- * A message when a page could not get its data, with "Reintentar" when trying again can help.
- * Given the error, a rate limit says so and counts its seconds down on the button, disabled
- * until it reaches 0.
- */
 @Component({
   selector: 'app-error-state',
   imports: [Arrival, TranslocoPipe],
@@ -34,7 +29,7 @@ import { Arrival } from './arrival';
   `,
 })
 export class ErrorState {
-  /** Already translated; "No se ha podido cargar" when not given. */
+  /** Already translated. */
   readonly message = input<string>();
   readonly retryable = input(true);
   /** The error the page failed with, when it may be a rate limit. */

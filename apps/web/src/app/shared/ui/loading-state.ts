@@ -3,8 +3,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { Arrival } from './arrival';
 
 /**
- * A spinner while a page waits for its data, straight on the drawing behind the page; the message
- * is for screen readers only.
+ * Straight on the drawing behind the page, where words on its waves would not read: only the
+ * spinner is seen.
  */
 @Component({
   selector: 'app-loading-state',
@@ -18,6 +18,6 @@ import { Arrival } from './arrival';
   `,
 })
 export class LoadingState {
-  /** Already translated; "Cargando…" when not given. */
+  /** Already translated; for screen readers only. */
   readonly message = input<string>();
 }

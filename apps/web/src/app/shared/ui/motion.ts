@@ -25,8 +25,8 @@ type Engine = typeof gsap;
 type Tween = ReturnType<Engine['to']>;
 
 /**
- * The curves the motion can follow, one for the whole app: smooth (no overshoot), subtle (about
- * 2.5 % past its end before settling) and bouncy (about 7 %).
+ * One for the whole app: smooth has no overshoot, subtle goes about 2.5 % past its end before
+ * settling, bouncy about 7 %.
  */
 export type MotionCurve = 'smooth' | 'subtle' | 'bouncy';
 
@@ -41,14 +41,11 @@ const EASES: Readonly<Record<MotionCurve, string>> = {
   subtle: 'back.out(0.83)',
   bouncy: 'back.out(1.39)',
 };
-/** How long a block takes to unfold or fold, and a box to glide to another height, in seconds. */
 const MOTION_SECONDS = 0.4;
-/** How long a part takes to fade in or out when another takes its place, in seconds. */
 const FADE_SECONDS = 0.2;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-/** What a block unfolds from: no height, no room around it, unseen. */
 const FOLDED = {
   height: 0,
   opacity: 0,
@@ -57,11 +54,9 @@ const FOLDED = {
   paddingTop: 0,
   paddingBottom: 0,
 };
-/** What the motion writes on a block, taken away once it has unfolded. */
+/** Every property the unfolding writes on a block: taken away once it has unfolded. */
 const UNFOLD_WRITES = 'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,overflowY';
-/** What the motion writes on a box while it glides. */
 const GLIDE_WRITES = ['height', 'clip-path'];
-/** What the motion writes on the box two parts share while one fades in over the other. */
 const CROSSFADE_WRITES = ['position', 'isolation'];
 /**
  * What a gliding box clips: only what reaches below its bottom edge and the room its card leaves
@@ -70,7 +65,6 @@ const CROSSFADE_WRITES = ['position', 'isolation'];
  */
 const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)';
 
-/** What a part (`Swap`) marks in its own template. */
 interface Marks {
   /** Where its foot starts (`SwapFoot`). */
   foot: HTMLElement | null;
@@ -85,13 +79,10 @@ interface Marks {
 export interface Unfolding {
   /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
   unfold(): void;
-  /** Folds the block to nothing. */
   fold(): void;
-  /** Stops it where it is. */
   stop(): void;
 }
 
-/** What of `part` is not its `foot`: its children that neither are in the foot nor hold some of it. */
 function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] {
   return [...part.children].filter(
     (child): child is HTMLElement =>
@@ -104,7 +95,6 @@ function heightOf(element: HTMLElement): number {
   return element.getBoundingClientRect().height;
 }
 
-/** A box gliding from the height it had to that of what fills it. */
 interface Glide {
   /** What fills the box: the part that came, or the part around the parts that changed. */
   readonly fills: HTMLElement;
@@ -117,7 +107,6 @@ interface Glide {
   readonly cut: ReadonlySet<HTMLElement>;
 }
 
-/** A part fading in over the one whose place it takes, in the box they share. */
 interface Crossfade {
   readonly fadeIn: Tween;
   /** Takes the part that went away at once, if it is still fading out. */
@@ -125,24 +114,17 @@ interface Crossfade {
 }
 
 /**
- * The app's motion, one for every piece that moves with it (`Unfold`, `Swap`): the curve it
- * follows, and the engine that plays it, loaded once the page has first shown (`load`). Until it
- * has loaded, and with reduced motion, nothing moves: what comes or goes does so at once. What
- * measures the page while a box glides asks how much taller what holds it will be once still
- * (`growth`).
+ * Until its engine has loaded, and with reduced motion, nothing moves: what comes or goes does so
+ * at once.
  */
 @Service()
 export class Motion {
-  /** The curve every motion follows: smooth unless another is chosen. */
   readonly curve = signal<MotionCurve>('smooth');
   private engine: Engine | null = null;
-  /** The parts on the page that may take each other's place (`Swap`). */
   private readonly parts = new Set<HTMLElement>();
   /** What each part marks in itself, kept after it has left the page's parts. */
   private readonly marks = new WeakMap<HTMLElement, Marks>();
-  /** Every box gliding, by its element. */
   private readonly glides = new Map<HTMLElement, Glide>();
-  /** Every box where a part fades in over another, by its element. */
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   /** How tall each part on the page was last drawn, as the browser tells it. */
   private readonly drawn = new WeakMap<Element, number>();
@@ -168,16 +150,15 @@ export class Motion {
     });
   }
 
-  /** Loads the engine that plays the motion; until then nothing moves. */
   async load(): Promise<void> {
     const { gsap } = await import('gsap');
     this.engine = gsap;
   }
 
   /**
-   * An unfolding of `block`, which is on the page with its content drawn, between nothing
-   * (`FOLDED`) and its own height, opacity and room as they are now: `null` while nothing moves.
-   * It starts `from` one end, written on the block at once; `ends` are told when it reaches one.
+   * An unfolding of `block`, which must be on the page with its content drawn: `null` while nothing
+   * moves. It starts `from` one end, written on the block at once; `ends` are told when it reaches
+   * one.
    */
   unfolding(
     block: HTMLElement,
@@ -236,8 +217,8 @@ export class Motion {
   }
 
   /**
-   * `part`, on the page, may take another's place (`Swap`); `marks` tells where its foot starts
-   * and what in it changes by cut, as they are when it does. The returned function ends it.
+   * `part`, on the page, may take another's place (`Swap`); `marks` is read as it is when it does.
+   * The returned function ends it.
    */
   present(part: HTMLElement, marks: Marks): () => void {
     this.parts.add(part);
@@ -251,17 +232,11 @@ export class Motion {
   }
 
   /**
-   * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did:
-   * it stays where it was, out of reach and under the part that came, which fades in over it;
-   * then it fades out under it. What they mark to change by cut (`SwapCut`) does so at once,
-   * whole in the part that came and gone from the other. The box glides from the height it had to
-   * the new part's, following it as it changes, its bottom edge carrying each part's foot
-   * (`SwapFoot`); below it only the feet show, what reaches further down clipped (`GLIDE_CLIP`),
-   * the rest of the parts ending at the edge. Parts inside another part (a column of the summary,
-   * its boxes or its hours) glide the box of the part around them instead, from how tall it was
-   * last drawn, carrying its foot: the card glides once as a whole, also when several of them
-   * change at once. `gone` takes the part off the page: once it has faded, at
-   * once when nothing came or nothing moves.
+   * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
+   * `gone` takes it off the page: once it has faded, at once when nothing came or nothing moves.
+   * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
+   * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
+   * also when several of them change at once.
    */
   giveWay(going: HTMLElement, gone: () => void): void {
     const box = going.parentElement;
@@ -283,9 +258,8 @@ export class Motion {
   }
 
   /**
-   * In `box`, the part that comes fades in over the one that goes, which stays where it was, out
-   * of reach, and then fades out under it; `gone` takes it off the page once it has faded. A
-   * crossfade under way in the box ends at once.
+   * The part that comes fades in over the one that goes, which then fades out under it; a crossfade
+   * under way in the box ends at once.
    */
   private crossfade(
     engine: Engine,
@@ -347,9 +321,8 @@ export class Motion {
   }
 
   /**
-   * `box` glides from `from` to the height of what `fills` it, following it as it changes, its
-   * bottom edge carrying the foot of each part in `feet`, and of those it carried already if it
-   * was gliding: then it glides on from where it is.
+   * A box already gliding glides on from where it is, not from `from`, and carries the feet it
+   * carried already too.
    */
   private glide(
     engine: Engine,
@@ -391,8 +364,6 @@ export class Motion {
       box.style.height = `${String(height)}px`;
       for (const { foot, by, rest } of drawn) {
         for (const element of foot) element.style.translate = by;
-        // Below the bottom edge only the feet show, down to the room the card leaves for their
-        // shadows: the rest of the part ends at the edge.
         for (const { element, below } of rest) {
           element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
           cut.add(element);
@@ -418,7 +389,6 @@ export class Motion {
     this.glides.set(box, { fills, feet: carried, glide, follow, cut });
   }
 
-  /** The outermost part that holds `box`, if a part does: `box` itself when it is one. */
   private around(box: HTMLElement): HTMLElement | null {
     let around: HTMLElement | null = null;
     for (let element: HTMLElement | null = box; element !== null; element = element.parentElement) {
@@ -427,12 +397,10 @@ export class Motion {
     return around;
   }
 
-  /** What `part` marks in itself (`Swap`): nothing when it is no part. */
   private marked(part: HTMLElement): Marks {
     return this.marks.get(part) ?? { foot: null, cuts: [] };
   }
 
-  /** The elements of `part` that fade as it comes or goes: all but those that change by cut. */
   private fading(part: HTMLElement): HTMLElement[] {
     const { cuts } = this.marked(part);
     return [...part.children].filter(
@@ -440,7 +408,6 @@ export class Motion {
     );
   }
 
-  /** The foot of `part` (`SwapFoot`): the element that starts it and those after it in the part. */
   private foot(part: HTMLElement): HTMLElement[] {
     const foot: HTMLElement[] = [];
     let element: Element | null = this.marked(part).foot;
@@ -451,17 +418,12 @@ export class Motion {
     return foot;
   }
 
-  /** The engine, when it has loaded and motion is not reduced. */
   private playing(): Engine | null {
     if (this.engine === null) return null;
     return window.matchMedia(REDUCED_MOTION_QUERY).matches ? null : this.engine;
   }
 }
 
-/**
- * Sets the app moving: its motion's engine loads once the page has first shown (`Motion.load`),
- * so that it never delays it. If it cannot load, the app goes on without moving.
- */
 export function provideMotion(): EnvironmentProviders {
   return provideEnvironmentInitializer(() => {
     const motion = inject(Motion);
@@ -474,11 +436,9 @@ export function provideMotion(): EnvironmentProviders {
 }
 
 /**
- * `*appUnfold="open"` on an element, in place of `@if (open)`: the element is on the page while
- * `open` is true, unfolding as it comes (from no height to its own, fading in) and folding before
- * it goes, while what is under it follows. A change while it moves turns it round from where it
- * is: the same element stays on the page until it has folded. Shown at once when the page first
- * draws it.
+ * `*appUnfold="open"` on one element, in place of `@if (open)`: it unfolds as it comes and folds
+ * before it goes; a change while it moves turns it round, the same element staying on the page.
+ * Shown at once when the page first draws it.
  */
 @Directive({ selector: '[appUnfold]' })
 export class Unfold {
@@ -489,7 +449,6 @@ export class Unfold {
   private readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
   private view: EmbeddedViewRef<unknown> | null = null;
-  /** The unfolding or folding under way, if any. */
   private moving: Unfolding | null = null;
 
   constructor() {
@@ -557,12 +516,9 @@ export class Unfold {
 }
 
 /**
- * On each of the parts that take each other's place in one box, the branches of an `@if` and its
- * `@else` that hold nothing else: the part that comes fades in over the part that goes, which
- * stays whole under it and then fades out where it was, but for what they mark to change by cut
- * (`SwapCut`); the box glides from the old part's height to the new one's, carrying each part's
- * foot (`SwapFoot`) with its bottom edge. A part that goes with none coming, as when what holds
- * the box goes, leaves at once.
+ * On each of the parts that take each other's place in one box: the branches of an `@if` and its
+ * `@else` that hold nothing else. A part that goes with none coming, as when what holds the box
+ * goes, leaves at once.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
@@ -574,12 +530,10 @@ export class Swap {
     inject(DestroyRef).onDestroy(this.motion.present(this.host, this.marks));
   }
 
-  /** `element`, in the part, starts its foot (`SwapFoot`). */
   markFoot(element: HTMLElement): void {
     this.marks.foot = element;
   }
 
-  /** `element`, in the part, changes by cut (`SwapCut`). */
   markCut(element: HTMLElement): void {
     this.marks.cuts.push(element);
   }
@@ -592,10 +546,9 @@ export class Swap {
 }
 
 /**
- * On the element that starts the foot of a part (`Swap`), at the top of the part's own template
- * (a step's row over its arrows): it and what follows it in the part, the step's arrows and what
- * is under them, travel with the bottom edge of the box while it glides, so that they end the
- * card all along, and only they show below that edge.
+ * On the element that starts the foot of a part (`Swap`), at the top of the part's own template: it
+ * and what follows it in the part travel with the bottom edge of the box while it glides, and only
+ * they show below that edge.
  */
 @Directive({ selector: '[appSwapFoot]' })
 export class SwapFoot {
@@ -605,9 +558,9 @@ export class SwapFoot {
 }
 
 /**
- * On an element of a part (`Swap`) that changes by cut, one of the part's own in its template (a
- * step's question): whole at once in the part that comes, gone at once from the part that goes,
- * while the rest fades.
+ * On an element of a part (`Swap`) at the top of the part's own template, such as a step's
+ * question: whole at once in the part that comes and gone at once from the part that goes, while
+ * the rest fades.
  */
 @Directive({ selector: '[appSwapCut]' })
 export class SwapCut {

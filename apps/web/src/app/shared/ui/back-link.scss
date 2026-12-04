@@ -1,14 +1,13 @@
 @use 'controls';
 
-// One line high in the text around it, so that standing at the top of a title it is in the middle
-// of the title's first line; the link reaches a finger's height over and under that line. It
-// stands as far from the left edge of its card (its containing block) as the corner label from
-// the right one, its drawing at 20 px, at the height it would have in the flow.
 :host {
   position: absolute;
+  // No `top`: it stays at the height it would have in the flow.
   left: var(--q-space-2);
   display: block;
   width: var(--q-space-11);
+  // One line of the text around it: at the top of a title, its arrow is in the middle of the
+  // title's first line.
   height: 1lh;
 }
 
