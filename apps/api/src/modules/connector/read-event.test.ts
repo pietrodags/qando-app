@@ -7,12 +7,11 @@ import { testDependencies, type TestManagedEvent } from '../../test/test-depende
 import type { ManagedEvents } from '../management/managed-events.js';
 import type { EventResults, StoredOrganizerEvent } from '../results/read-results.js';
 
-/** Monday 15 June 2026, at 10:00 in Madrid. */
+/** 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
 let nextOption = 0;
 
-/** An option of a test event, with an ID of its own. */
 function option(dates: Option['dates'], time: Option['time'] = null): Option {
   nextOption += 1;
   return { id: `00000000-0000-4000-8000-${String(nextOption).padStart(12, '0')}`, dates, time };
@@ -23,7 +22,6 @@ const day = (date: string, time: Option['time'] = null) => option({ kind: 'singl
 const july6 = day('2026-07-06');
 const july10 = day('2026-07-10');
 
-/** "Cena de verano", Ana's: Luis prefers 10 July, Marta can come on either day. */
 const cena: StoredOrganizerEvent = {
   title: 'Cena de verano',
   organizerName: 'Ana',
@@ -44,7 +42,6 @@ const cena: StoredOrganizerEvent = {
 const saturday = day('2026-06-20', { kind: 'single', at: '18:00' });
 const sunday = day('2026-06-21', { kind: 'range', start: '10:00', end: '12:00' });
 
-/** "Partido", Bea's: anonymous, two prefer Saturday, and Sunday is confirmed. */
 const partido: StoredOrganizerEvent = {
   title: 'Partido',
   organizerName: 'Bea',
@@ -63,7 +60,6 @@ const partido: StoredOrganizerEvent = {
   ],
 };
 
-/** An event of the account `ownerId`, as the connector reads it and as its access is checked. */
 function owned(ownerId: string, participationId: string, event: StoredOrganizerEvent) {
   const managed: TestManagedEvent = {
     status: 'found',
@@ -89,9 +85,8 @@ const stored: Stored = {
 };
 
 /**
- * The API with the connector open, on a clock stopped on Monday morning: every call acts for
- * `accountId`. `reading` stands in for the read of an event once its access is checked, given
- * the store of events it is checked against.
+ * `reading` stands in for the read of an event once its access is checked, given the store of
+ * events it is checked against.
  */
 function connector({
   accountId,
@@ -130,7 +125,6 @@ interface Answer {
   isError?: boolean;
 }
 
-/** What "Ver un evento" answers the account for what the call gives it. */
 async function reading(
   accountId: string,
   args: Record<string, unknown>,
@@ -156,20 +150,17 @@ async function reading(
   };
 }
 
-/** The words "Ver un evento" answers the account about the event of that identifier. */
 async function words(accountId: string, id: string, events: Stored = stored): Promise<string> {
   const answer = await reading(accountId, { id }, { events });
   expect(answer.isError).toBeUndefined();
   return answer.content.map(({ text }) => text).join('\n');
 }
 
-/** The lines of the results, from the count of the votes on. */
 const resultLines = (text: string) => {
   const lines = text.split('\n');
   return lines.slice(lines.findIndex((line) => line.startsWith('Este es el cómputo')));
 };
 
-/** One of Ana's events, anonymous, with those options and votes (states by option). */
 function anas(
   options: Option[],
   votes: Record<string, VoteState>[],

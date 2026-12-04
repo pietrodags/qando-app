@@ -10,7 +10,6 @@ import type { Caller, Refused, Said, Tool } from './tool.js';
 
 const described = texts.tools.changeDeadline.input;
 
-/** What a call gives: the event, and its new last day to vote. */
 const askedSchema = z.object({
   id: z.string().min(1).meta({ description: described.id }),
   deadline: changeDeadlineBodySchema.shape.deadline.meta({ description: described.deadline }),
@@ -19,15 +18,7 @@ const askedSchema = z.object({
 type Asked = z.infer<typeof askedSchema>;
 type Voting = z.infer<typeof votingSchema>;
 
-/**
- * "Cambiar el plazo", the tool `change_deadline`: the last day to vote on one of the account's
- * events, as on the management page (`changeDeadline`), in one call, as it can be changed again:
- * any day from today to 12 months ahead in the event's time zone, earlier than the current one
- * too. Voting closed reopens until the end of that day, and the answer says it reopened. A day
- * that cannot be chosen is refused in words that say why; an event whose date is confirmed is
- * answered with that date, also when it is confirmed while the deadline changes; another
- * organizer's event as one that does not exist, a cancelled one as cancelled.
- */
+/** In one call, without a code: the deadline can be changed again. */
 export function changeDeadlineTool(
   managedEvents: ManagedEvents,
   now: () => Date,
@@ -62,7 +53,6 @@ export function changeDeadlineTool(
   };
 }
 
-/** Why the day asked cannot be the deadline, in words. */
 function refusalSaid({ code }: DeadlineProblem, deadline: string): string {
   return code === 'DEADLINE_PAST' ? texts.deadline.past(deadline) : texts.deadline.tooFar;
 }

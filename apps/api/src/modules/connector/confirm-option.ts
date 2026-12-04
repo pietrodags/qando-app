@@ -10,20 +10,14 @@ import type { Caller, Refused, Said, Tool } from './tool.js';
 
 const described = texts.tools.confirmOption.input;
 
-/**
- * A date as a call names it, and as the data gives it back: its days and its time, the shape
- * "Crear un evento" proposes options in, written out whole.
- */
 const dateShape = z.object(proposedOptionSchema.shape);
 
-/** What a call gives: the event, the date, and the code of the first call once the organizer said yes. */
 const askedSchema = z.object({
   id: z.string().min(1).meta({ description: described.id }),
   option: dateShape.meta({ description: described.option }),
   code: z.string().optional().meta({ description: described.code }),
 });
 
-/** The date asked, and whether it is now confirmed or waits for the code given with it. */
 const confirmingSchema = z.object({
   id: z.string(),
   option: dateShape,
@@ -34,30 +28,12 @@ const confirmingSchema = z.object({
 type Asked = z.infer<typeof askedSchema>;
 type Answered = Said<z.infer<typeof confirmingSchema>> | Refused;
 
-/**
- * "Confirmar la fecha", the tool `confirm_option`: the final date of one of the account's events,
- * always in two calls, as no assistant can be counted on to ask the organizer first. Called
- * without a code it changes nothing: it answers what confirming would do, with the notes of the
- * web's question before confirming that apply (nobody voted, nobody can attend, not the date
- * the results recommend, voting still open) and always that it is final, and a code. Called
- * again with that code it confirms the date, as the management page does (`confirmAsAsked`).
- *
- * The code holds for 10 minutes, for the account, the application, the event and the date it
- * was given for, while the facts its notes were said from are still the event's: read again
- * with the event locked, so a vote that arrives at the last moment counts too. A code that does
- * not hold, whatever the reason, confirms nothing and is answered as a new first answer, which
- * opens by saying so, with a new code.
- *
- * The date is named by its days and time, matched against the event's options; one that is no
- * option is said to be none. A date confirmed already is answered with that date; another
- * organizer's event as one that does not exist, a cancelled one as cancelled.
- */
 export function confirmOptionTool(
   managedEvents: ManagedEvents,
   codes: ConfirmationCodes,
   now: () => Date,
 ): Tool<Asked, z.infer<typeof confirmingSchema>> {
-  /** The answer to a call, from the event as it is now; `retried`, the code sent did not hold. */
+  /** `retried`: the code held, but the event had changed once locked; nothing is tried twice. */
   async function answer(caller: Caller, asked: Asked, retried: boolean): Promise<Answered> {
     const { accountId } = caller;
     const event = await undecidedEvent(managedEvents, accountId, asked.id, now);
@@ -115,11 +91,6 @@ export function confirmOptionTool(
   };
 }
 
-/**
- * The notes of the web's question before confirming that apply to the option, from the same
- * facts and in the same order, in the connector's words: not a date the results recommend says
- * those it recommends, in the event's order.
- */
 function notesOf(event: ManagedEvent, option: Option): string[] {
   const say = texts.confirm;
   return confirmationNotes(event, option.id).map((note) => {

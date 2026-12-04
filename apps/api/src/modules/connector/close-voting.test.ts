@@ -15,13 +15,12 @@ import { movingClock } from '../../test/moving-clock.js';
 
 const closing = (app: App, id = 'k3Jd9') => calling(app, 'close_voting', { id });
 
-/** The event's voting as its management page reads it. */
 async function votingOf(app: App): Promise<{ state: unknown; deadline: unknown }> {
   const { state, deadline } = (await managementPageOf(app)).body;
   return { state, deadline };
 }
 
-/** The day after the last day to vote, at 10:00 in Madrid: voting closed at the end of 1 July. */
+/** 10:00 in Madrid, the day after voting closed at the end of 1 July. */
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
 const confirmed = notDone(

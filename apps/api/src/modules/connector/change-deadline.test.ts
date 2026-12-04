@@ -17,19 +17,17 @@ import { movingClock } from '../../test/moving-clock.js';
 const changing = (app: App, deadline: string, id = 'k3Jd9') =>
   calling(app, 'change_deadline', { id, deadline });
 
-/** The event's voting as its management page reads it. */
 async function votingOf(app: App): Promise<{ state: unknown; deadline: unknown }> {
   const { state, deadline } = (await managementPageOf(app)).body;
   return { state, deadline };
 }
 
-/** A change done: its words, and the voting as it is now beside them. */
 const done = (text: string, deadline: string): Answer => ({
   content: [{ type: 'text', text }],
   structuredContent: { id: 'k3Jd9', state: 'open', deadline },
 });
 
-/** The day after the last day to vote, at 10:00 in Madrid: voting closed at the end of 1 July. */
+/** 10:00 in Madrid, the day after voting closed at the end of 1 July. */
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
 const confirmed = notDone(

@@ -13,7 +13,6 @@ const july10: Option = {
   time: null,
 };
 
-// "Cena de verano" closes at the end of 1 July in Madrid.
 const cena: StoredManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -67,12 +66,11 @@ const stored: Record<string, TestManagedEvent> = {
 const beforeDeadline = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
-/** The header these tests name the account of a call with, in the access token's place. */
 const as = (accountId: string) => ({ 'X-Account': accountId });
 
 /**
- * The API with the connector open: every call acts for the account its `X-Account` names. The
- * access check that reads a real token has its own tests.
+ * Every call acts for the account its `X-Account` names; the access check that reads a real token
+ * has its own tests.
  */
 function connector({
   managedEvents = stored,
@@ -82,7 +80,6 @@ function connector({
 }: {
   managedEvents?: Record<string, TestManagedEvent>;
   clock?: MovingClock;
-  /** What reading the account's events answers, in the store's place. */
   reading?: ManagedEvents['ownedBy'];
   logged?: ErrorLogEntry[];
 } = {}) {
@@ -102,11 +99,9 @@ function connector({
 
 type App = ReturnType<typeof connector>;
 
-/** What "Ver mis eventos" answers the account, to an assistant of the current revision. */
 const listed = async (app: App, accountId: string) =>
   resultOf(await callTool(app, '2026-07-28', 'list_my_events', as(accountId)));
 
-/** A tool's answer in words alone: what was asked was not done. */
 const notDone = (text: string) => ({ content: [{ type: 'text', text }], isError: true });
 
 const tooManyCalls = (wait: string) =>
@@ -172,7 +167,6 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Crear un evento',
               description:
                 'Crea un evento en la cuenta del organizador con las fechas y horas propuestas, para que los participantes voten. Usa las opciones de "Leer fechas de una frase" o fechas y horas concretas que ya tengas. Devuelve el enlace para votar, que el organizador comparte con el grupo; el enlace para gestionar el evento llega solo por email, con el resumen.',
-              // It adds an event and changes nothing already there.
               annotations: { readOnlyHint: false, destructiveHint: false },
               inputSchema: {
                 type: 'object',
@@ -616,7 +610,6 @@ describe('the tools of the connector (/api/mcp)', () => {
   });
 
   describe('60 calls a minute per account', () => {
-    /** Calls "Ver mis eventos" that many times for the account, half a second apart. */
     async function calls(app: App, clock: MovingClock, accountId: string, times: number) {
       const answers: unknown[] = [];
       for (let call = 0; call < times; call += 1) {
@@ -632,7 +625,6 @@ describe('the tools of the connector (/api/mcp)', () => {
       const app = connector({ clock });
 
       const answered = await calls(app, clock, 'ana', 60);
-      // Half a minute after the first call.
       const next = await listed(app, 'ana');
       clock.advance(29_999);
       const almost = await listed(app, 'ana');

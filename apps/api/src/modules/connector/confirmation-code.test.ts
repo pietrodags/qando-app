@@ -3,7 +3,6 @@ import { confirmationCodes, type Cancelling, type Confirming } from './confirmat
 
 const codes = confirmationCodes('the secret of these tests');
 
-/** Ana's "Cena de verano", 10 July asked by Claude, with voting open and Luis and Marta in. */
 const asked: Confirming = {
   action: 'confirm',
   accountId: 'ana',
@@ -13,7 +12,6 @@ const asked: Confirming = {
   facts: { state: 'open', voters: 2, recommendedOptionIds: ['option-10-july'] },
 };
 
-/** The same event, asked to be cancelled by the same account and application. */
 const cancelling: Cancelling = {
   action: 'cancel',
   accountId: 'ana',
@@ -23,7 +21,6 @@ const cancelling: Cancelling = {
 
 const given = new Date('2026-06-15T08:00:00.250Z');
 
-/** `seconds` after the code was given. */
 const after = (seconds: number) => new Date(given.getTime() + seconds * 1000);
 
 describe('a confirmation code', () => {

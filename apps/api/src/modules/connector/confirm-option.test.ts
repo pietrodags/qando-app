@@ -18,7 +18,6 @@ import {
 
 let nextOption = 0;
 
-/** An option of a test event, with an ID of its own. */
 function option(dates: Option['dates'], time: Option['time'] = null): Option {
   nextOption += 1;
   return { id: `00000000-0000-4000-8000-${String(nextOption).padStart(12, '0')}`, dates, time };
@@ -30,7 +29,6 @@ const july6 = day('2026-07-06');
 const july10 = day('2026-07-10');
 const july11 = day('2026-07-11');
 
-/** How a call names an option: its days and its time, as "Ver un evento" gives them. */
 const named = ({ dates, time }: Option) => ({ dates, time });
 
 /** Luis and Marta can come only on 10 July: it is the one recommended date. */
@@ -39,7 +37,6 @@ const luisAndMarta: Record<string, VoteState>[] = [
   { [july6.id]: 'unavailable', [july10.id]: 'available' },
 ];
 
-/** "Cena de verano", Ana's, open until the end of 1 July in Madrid. */
 const cena: StoredManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -54,7 +51,6 @@ const cena: StoredManagedEvent = {
   emails: [],
 };
 
-/** Ana's "Cena de verano" as it is stored, with those changes. */
 const anas = (event: Partial<StoredManagedEvent> = {}): Record<string, TestManagedEvent> => ({
   k3Jd9: {
     status: 'found',
@@ -71,20 +67,19 @@ const anas = (event: Partial<StoredManagedEvent> = {}): Record<string, TestManag
   Xc7Tt: { status: 'cancelled', title: 'Cumpleaños' },
 });
 
-/** Monday 15 June 2026, at 10:00 in Madrid; and the day after the deadline. */
+/** Both at 10:00 in Madrid; voting closes at the end of 1 July. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
-/** The headers these tests name the account and the application of a call with, in the token's place. */
 const as = (accountId: string, applicationId = 'claude') => ({
   'X-Account': accountId,
   'X-Application': applicationId,
 });
 
 /**
- * The API with the connector open, on a clock the test moves: every call acts for the account
- * and the application its headers name. `around` stands in for what happens to the stored
- * events meanwhile (while a confirmation holds the event locked), given the store itself.
+ * Every call acts for the account and the application its headers name. `around` stands in for
+ * what happens to the stored events while a confirmation holds the event locked, given the
+ * store itself.
  */
 function connector({
   events = anas(),
@@ -117,7 +112,6 @@ interface Answer {
   isError?: boolean;
 }
 
-/** What "Confirmar la fecha" answers for what the call gives it. */
 async function confirming(
   app: App,
   args: Record<string, unknown>,
@@ -143,7 +137,6 @@ const lines = ({ content }: Answer) =>
     .join('\n')
     .split('\n');
 
-/** The code an answer gives, in its words and the same in its data. */
 function codeOf(answer: Answer): string {
   const code = (answer.structuredContent as { code: string | null } | undefined)?.code ?? '';
   expect(lines(answer).at(-1)).toBe(
@@ -152,19 +145,15 @@ function codeOf(answer: Answer): string {
   return code;
 }
 
-/** The first of the two calls, for that option of Ana's "Cena de verano". */
 const asking = (app: App, asked: Option, headers = as('ana')) =>
   confirming(app, { id: 'k3Jd9', option: named(asked) }, { headers });
 
-/** The code the first call gives for that option. */
 const codeFor = async (app: App, asked: Option, headers = as('ana')) =>
   codeOf(await asking(app, asked, headers));
 
-/** The second call, with the code. */
 const confirmingWith = (app: App, asked: Option, code: string, headers = as('ana')) =>
   confirming(app, { id: 'k3Jd9', option: named(asked), code }, { headers });
 
-/** The date confirmed of the event, as its management page reads it. */
 async function confirmedOf(app: App, id = 'k3Jd9'): Promise<unknown> {
   const response = await request(app)
     .get(`/api/events/${id}`)
@@ -344,10 +333,6 @@ describe('"Confirmar la fecha" (confirm_option)', () => {
       expect(await confirmedOf(app)).toEqual(july10);
     });
 
-    /**
-     * Expects the answer to confirm nothing and to be a new first answer: that the code does not
-     * hold, then what confirming would do now, with a code of its own.
-     */
     async function expectAskedAgain(app: App, answer: Answer, given: string, notes: string[]) {
       const code = codeOf(answer);
       expect(lines(answer)).toEqual([
@@ -689,7 +674,6 @@ describe('"Confirmar la fecha" (confirm_option)', () => {
   });
 });
 
-/** The organizer of Ana's "Cena de verano", as the store resolves it. */
 async function organizerOf(managedEvents: ManagedEvents) {
   const access = await actingOrganizer(managedEvents, 'k3Jd9', { accountId: 'ana' });
   if (access.status !== 'granted') throw new Error('Ana manages "Cena de verano"');
