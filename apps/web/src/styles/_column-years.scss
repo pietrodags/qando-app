@@ -1,26 +1,19 @@
 @use 'column-header-size' as header;
 
-// The years beside the days of a step of columns, as the voting page's times draw them: the
-// columns in the middle of the step, and at each side what is left of the step's width, the year
-// of the first day on screen at the start and the year the last one reaches into at the end (the
-// arrows under them). An upright year keeps `--year-gap` from the columns.
 @mixin rules {
   .frame {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
 
-  // A side of the columns, measured to see whether its year lies in it.
+  // Measured to see whether its year fits lying in it.
   .side {
     position: relative;
     container-type: inline-size;
     font-size: var(--q-fs-sm);
   }
 
-  // The year, level with the month of the days (its line's middle on the middle of theirs): at the
-  // step's edge, as the arrow under it; where the side is narrower than the year and 8 px from the
-  // columns (a phone's three columns leave none), written upright, reading upwards, in the card's
-  // margin beside the columns. It takes no room of the step's.
+  // Level with the days' month: its line's middle on the middle of theirs.
   .year {
     position: absolute;
     top: calc(header.$month-middle - var(--q-fs-sm) * var(--q-lh-tight) / 2);

@@ -1,14 +1,9 @@
-/**
- * The page's scroll as a test has it: jsdom scrolls nothing, so `window.scrollTo` moves `scrollY`
- * here; and a CSS transition the test moves along its curve, which jsdom never runs.
- */
 import { vi } from 'vitest';
 import { restoreWindow, setWindow } from './window-values';
 
 export interface ScrollingPage {
-  /** How far down the page is, in px. */
   y(): number;
-  /** The person scrolls the page `to` px down. */
+  /** The person scrolls the page `to` px down: not counted in `scrolls`. */
   scroll(to: number): void;
   /** How many times the page was scrolled by `window.scrollTo`. */
   scrolls(): number;
@@ -16,7 +11,7 @@ export interface ScrollingPage {
   instant(): boolean;
 }
 
-/** The page `scrollY` px down. Remove it after each test (`removeScrollingPage`). */
+/** Remove it after each test (`removeScrollingPage`). */
 export function installScrollingPage(scrollY: number): ScrollingPage {
   let y = scrollY;
   let scrolls = 0;
@@ -37,16 +32,11 @@ export function installScrollingPage(scrollY: number): ScrollingPage {
   };
 }
 
-/** The page as before `installScrollingPage`; restore the spies (`vi.restoreAllMocks`) too. */
+/** The caller restores the spies too (`vi.restoreAllMocks`). */
 export function removeScrollingPage(): void {
   restoreWindow();
 }
 
-/**
- * A CSS transition as a test moves it, which jsdom never runs: by default a step's fold
- * (`grid-template-rows`), the motion the page glides with. `at` places it along its curve; `finish` ends it and `cancel`
- * cuts it short, as the browser does.
- */
 export class TestTransition extends EventTarget implements Animation {
   readonly effect: AnimationEffect;
   readonly finished: Promise<Animation>;
@@ -80,7 +70,7 @@ export class TestTransition extends EventTarget implements Animation {
         else resolve(this);
       };
     });
-    // A test that never ends it leaves it pending, not unhandled.
+    // Cut short with nobody waiting for it, it is not an unhandled rejection.
     this.finished.catch(() => undefined);
   }
 

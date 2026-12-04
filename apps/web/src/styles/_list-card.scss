@@ -1,9 +1,6 @@
 @use 'arrival';
 @use 'breakpoints' as bp;
 
-// The card of a page that lists the account's things ("Mis eventos", "Apps conectadas"), as the
-// management page's: its heading centred, then a row per thing between thin lines, each with its
-// title over its state line, or a sentence where there is none (owner, 2026-11-21 and 2026-11-24).
 .page {
   max-width: var(--q-container-max);
   margin: 0 auto;

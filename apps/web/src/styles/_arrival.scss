@@ -1,27 +1,20 @@
-// How a page's card arrives, the same on every page (owner, 2026-11-29): it fades in rising a
-// little, and its pieces fade in one after another where they stay, at most six in turn and the
-// rest with the sixth. Only the card moves: a piece that moved would be, while it moves, the box
-// what is placed against its edges is placed in (the arrow back beside a title), and would grow
-// the room of a box that scrolls on its own (a list). It plays while the card has the class `arriving`, which the directive `appArrival` on the
-// card gives it as it is made and takes away once the card's own animations have ended: what
-// changes in the card afterwards does not arrive again. Only where they start from is
-// written, and only while they play (`backwards`): before and after, the card and its pieces are
-// as their own styles draw them. With reduced motion the tokens are zero: everything is there at
-// once, but a page loading's spinner, which waits as long (`waiting`).
-
 @use 'sass:selector';
 
 /** How many pieces come in turn; those after them come with the last. */
 $in-turn: 6;
 
-/** The card while it arrives: the rule it is included in, or the component's host (`$host`). */
+/**
+ * The directive `appArrival` gives the card the class `arriving` as it is made and takes it away
+ * once the card's own animations have ended: what changes in the card afterwards does not arrive
+ * again.
+ */
 @function arriving($host) {
   @return if($host, ':host(.arriving)', selector.append(&, '.arriving'));
 }
 
 /**
- * The card arrives; `$pieces`, selectors inside it, are what comes in turn: its children unless
- * given (a list's rows, for a card that lists things). `$host`: the card is the component itself,
+ * `$pieces`: selectors inside the card of what comes in turn, its children unless given (a list's
+ * rows, for a card that lists things). `$host`: the card is the component itself, and this is
  * included in its `:host`.
  */
 @mixin card($pieces: ('> *'), $host: false) {
@@ -49,6 +42,8 @@ $in-turn: 6;
     }
   }
 
+  // Only where they start from is written, and only while they play (`backwards`): before and
+  // after, the card and its pieces are as their own styles draw them.
   @keyframes arrive {
     from {
       opacity: 0;
@@ -56,6 +51,9 @@ $in-turn: 6;
     }
   }
 
+  // A piece only fades: one that moved would be, while it moves, the containing block of what it
+  // holds that is placed against the card's edges (the arrow back beside a title), and would grow
+  // the room of a box that scrolls on its own (a list).
   @keyframes arrive-piece {
     from {
       opacity: 0;
@@ -71,11 +69,6 @@ $in-turn: 6;
   }
 }
 
-/**
- * A page loading (`LoadingState`'s spinner): it fades in once the wait has lasted a second, never
- * for a quick answer; with reduced motion it waits as long, as a wait is not motion, and shows
- * whole.
- */
 @mixin waiting {
   @at-root #{arriving(false)} {
     animation: arrive-late var(--q-arrive-duration) var(--q-arrive-easing)

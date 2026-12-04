@@ -1,4 +1,3 @@
-// Base element styles, built only from tokens.
 @use 'visually-hidden';
 
 *,
@@ -42,7 +41,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-// Inputs use the interface typeface from the first character.
 input,
 button,
 select,
@@ -51,14 +49,12 @@ textarea {
   color: inherit;
 }
 
-// A visible focus ring for keyboard users on every interactive element (WCAG 2.2 AA).
 :focus-visible {
   outline: var(--q-focus-width) solid var(--q-focus-color);
   outline-offset: var(--q-focus-offset);
 }
 
-// Text fields, where a person types: what they type reads apart from the labels from the first
-// character (the interface typeface, semibold, a lighter grey).
+// What a person types reads apart from the labels around it.
 input:not([type]),
 input:is(
   [type='text'],
@@ -110,15 +106,12 @@ dialog[data-waiting] button {
   pointer-events: none;
 }
 
-// The catalogue's own markup, set with [innerHTML], is outside every component's styles: inside an
-// element marked `data-strong-text`, its bold parts read in the text colour, darker than a line in
-// a lighter grey around them ("Votación abierta hasta el **1 de julio de 2026**").
+// The catalogue's own markup, set with [innerHTML], is outside every component's styles, so its
+// bold parts and its links are styled here, inside an element the template marks.
 [data-strong-text] strong {
   color: var(--q-text);
 }
 
-// Its links (a contact address, another site), inside an element marked `data-text-links`: in the
-// colour of the text around them, underlined, not the browser's blue.
 [data-text-links] a {
   color: inherit;
   text-decoration: underline;

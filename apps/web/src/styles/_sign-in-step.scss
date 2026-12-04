@@ -1,9 +1,6 @@
 @use 'controls';
 @use 'sign-in-texts';
 
-// What the steps that ask for an email or a code share (the sign-in page's email step, and the
-// code step in a page's card or a dialog): its texts (`sign-in-texts`), the field and the buttons,
-// the one that sends and those that read as links.
 :host {
   display: flex;
   flex-direction: column;

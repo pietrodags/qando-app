@@ -1,5 +1,5 @@
-// Unseen, but read by screen readers: what the class `.visually-hidden` does (`_base.scss`), for a
-// component whose element is only unseen at times.
+// What the class `.visually-hidden` does (`_base.scss`), for a component whose element is unseen
+// only at times.
 @mixin visually-hidden {
   position: absolute;
   width: var(--q-radius-hair);

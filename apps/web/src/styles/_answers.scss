@@ -1,8 +1,5 @@
 @use 'controls';
 
-// A dialog's answers (the `Dialog` question's, or its content's own), and those of a page's card
-// that asks one question (the consent page): going back, then the action, side by side while
-// they fit, at the card's foot.
 .answers {
   flex-shrink: 0;
   display: flex;
@@ -27,8 +24,6 @@
 
   @include controls.raised-hover;
 
-  // White as "Volver", told apart by its colour: green, red when it cannot be undone, or the
-  // darkest text (owner, 2026-11-22).
   &.action {
     color: var(--q-text-action);
   }
@@ -41,7 +36,7 @@
     color: var(--q-text-strong);
   }
 
-  // Off while its work is on its way ("Enviando…"): grey, whatever its tone.
+  // Every tone listed, so that the grey wins over its colour.
   &:disabled,
   &.action:disabled,
   &.action.danger:disabled,

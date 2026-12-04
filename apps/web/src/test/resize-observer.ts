@@ -1,11 +1,9 @@
-/** The browser's `ResizeObserver` in a test, which jsdom has not. */
 export interface TestResizeObserver {
   /**
    * Tells every observer how tall what it observes is drawn now (its `getBoundingClientRect`), as
    * the browser does before it paints a frame.
    */
   draw(): void;
-  /** Takes it away again. */
   uninstall(): void;
 }
 

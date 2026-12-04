@@ -16,32 +16,22 @@ function token(name: string): string {
   return value;
 }
 
-/** Colour stops of a gradient token, so text over it is checked against each stop. */
 function stops(name: string): string[] {
   const value = token(name);
   const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)/gi);
   return colours ?? [value];
 }
 
-/** Surfaces text is drawn on. Gradients are expanded into their stops. */
 const neutralSurfaces = ['--q-page-bg', '--q-surface', '--q-card-bg', '--q-button-bg'];
 
-/**
- * The same but the page's own background, the drawing's paper: for text only ever drawn inside a
- * card, a menu or a field.
- */
+/** For text only ever drawn inside a card, a menu or a field: not the page's own background. */
 const cardSurfaces = neutralSurfaces.filter((surface) => surface !== '--q-page-bg');
 
-/** Surfaces of the thank-you card: its green background and the buttons on it. */
 const successSurfaces = ['--q-success-bg', '--q-button-bg'];
 
-/** The cancelled event's card: its title, heading and message, and the management page's lead. */
 const cancelledSurfaces = ['--q-ended-cancelled-bg'];
 
-/**
- * Every text colour token with the surfaces it is drawn on. WCAG 2.2 AA (1.4.3): at least 4.5:1.
- * Disabled and inactive text is exempt and is not listed.
- */
+/** Each text colour with the surfaces the stylesheets draw it on (WCAG 1.4.3). */
 const textPairs: Record<string, string[]> = {
   '--q-text': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
   '--q-text-strong': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
@@ -59,9 +49,7 @@ const textPairs: Record<string, string[]> = {
   '--q-on-unavailable': ['--q-unavailable-bg'],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
-  // Quiet text on the green cards ("Hora de Madrid" under a confirmed date).
   '--q-on-success-subtle': ['--q-success-bg'],
-  // The action of a page or a question, and one that cannot be undone, on their white buttons.
   '--q-text-action': ['--q-button-bg'],
   '--q-text-danger': ['--q-button-bg'],
   '--q-on-notice-info': ['--q-notice-info-bg'],
@@ -69,8 +57,8 @@ const textPairs: Record<string, string[]> = {
 };
 
 /**
- * Text deliberately below 4.5:1, by product decision, with the surface it is drawn on.
- * Each one must still be below 4.5:1, so an exception that is no longer needed is removed.
+ * Text below 4.5:1 on purpose. Each must still be below it, so an exception no longer needed is
+ * removed.
  */
 const contrastExceptions: Record<string, { surface: string; reason: string }> = {
   '--q-on-range-middle': {
@@ -83,7 +71,7 @@ const contrastExceptions: Record<string, { surface: string; reason: string }> = 
   },
 };
 
-/** Non-text indicators that must stay visible (WCAG 1.4.11): at least 3:1. */
+/** Non-text indicators, with the surfaces they are drawn on (WCAG 1.4.11). */
 const indicatorPairs: Record<string, string[]> = {
   '--q-focus-color': [...neutralSurfaces, '--q-available-bg', '--q-unavailable-bg'],
   '--q-danger': neutralSurfaces,
@@ -93,15 +81,11 @@ const indicatorPairs: Record<string, string[]> = {
   '--q-success-check': ['--q-success-icon'],
   // The cancelled card's icon: the white crossed-out calendar on its coral circle.
   '--q-white': ['--q-ended-cancelled-icon'],
-  // The ring round the chosen date, on its white well, and round "Enviar" under the mouse.
   '--q-ring-confirm': ['--q-surface', '--q-button-bg'],
-  // The app's one trash, a line icon alone on the cards and the menu.
   '--q-trash': cardSurfaces,
-  // The page's scrollbar, where it takes room: its thumb on its track, the grey that frames the page.
   '--q-scrollbar-thumb': ['--q-scrollbar-room'],
 };
 
-/** One case per text and surface; a gradient surface's stops are checked inside the test. */
 function cases(pairs: Record<string, string[]>) {
   return Object.entries(pairs).flatMap(([text, surfaces]) =>
     surfaces.map((surface) => ({ text, surface })),
