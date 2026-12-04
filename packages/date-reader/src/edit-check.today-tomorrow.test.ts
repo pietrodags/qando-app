@@ -11,7 +11,7 @@ const breaks = (original: string, edited: string) => {
 };
 
 describe('keepsWhen: today, tomorrow and the day after', () => {
-  it('an edit names no "today", "tomorrow" or "day after tomorrow" the original does not (owner, 2026-11-15)', () => {
+  it('an edit names no "today", "tomorrow" or "day after tomorrow" the original does not', () => {
     breaks('tomorrow at 8', 'today at 8');
     breaks('hoy a las 8', 'mañana a las 8');
     breaks('mañana a las 8', 'pasado mañana a las 8');

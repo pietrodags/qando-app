@@ -11,7 +11,7 @@ const breaks = (original: string, edited: string) => {
 };
 
 describe('keepsWhen: the half of the day the edit settles', () => {
-  it('an edit settles no half of the day the original does not (owner, 2026-11-14)', () => {
+  it('an edit settles no half of the day the original does not', () => {
     breaks('Friday at 8am', 'Friday at 8pm');
     breaks('Friday at 8', 'Friday at 8pm');
     breaks('el viernes a las 8', 'el viernes a las 8 de la tarde');
@@ -27,7 +27,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     keeps('viernes 8pm', 'el viernes a las 8 de la tarde');
   });
 
-  it('reads a half word of the original written with a typo, as a person does (owner, 2026-11-15)', () => {
+  it('reads a half word of the original written with a typo, as a person does', () => {
     keeps('el sabdo 20 a las 9 de la noxe', 'el sábado 20 a las 9 de la noche');
     keeps(
       'el sabdo 20 por la mañna, a las 10 y meida en el parqe',
@@ -49,7 +49,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('el viernes a las 8 con Tad', 'el viernes a las 8 de la tarde');
   });
 
-  it('reads a half word of the original in its short form (owner, 2026-11-15)', () => {
+  it('reads a half word of the original in its short form', () => {
     keeps('pasado mñn x la mñn', 'pasado mañana por la mañana');
     keeps('mñn o psado mñn x la mñn', 'mañana o pasado mañana por la mañana');
     keeps(
@@ -67,7 +67,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('drinks tmrw eve at 8', 'drinks tomorrow at 8 in the morning');
   });
 
-  it('reads a half word of the original glued to other words, or split in two (owner, 2026-11-15)', () => {
+  it('reads a half word of the original glued to other words, or split in two', () => {
     keeps('lunes22omartes23porlatarde', 'lunes 22 o martes 23 por la tarde');
     keeps('elsábado27 alasdiezdelanoche', 'el sábado 27 a las diez de la noche');
     keeps('el viernes a las 8 tardeya', 'el viernes a las 8 de la tarde');
@@ -88,7 +88,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('mañana por favor a las 8', 'mañana a las 8 de la mañana');
   });
 
-  it('"mañana" alone is tomorrow, never the morning (owner, 2026-11-15)', () => {
+  it('"mañana" alone is tomorrow, never the morning', () => {
     breaks('mañana a las 8', 'mañana a las 8 de la mañana');
     breaks('el sábado mañana', 'el sábado por la mañana'); // accepted cost: it is read well as written
     // a "mñn" the edit keeps as tomorrow is not its morning too
@@ -99,7 +99,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('Christmas Eve at 8', 'Christmas Eve at 8pm');
   });
 
-  it('a word that only looks like a half word is none (owner, 2026-11-15)', () => {
+  it('a word that only looks like a half word is none', () => {
     // short forms are listed, never worked out: "ver" is not "vespre", nor "Toni" "tonight"
     breaks('quedamos el viernes a las 8 para ver la peli', 'el viernes a las 8 de la tarde');
     breaks('el viernes a las 8 con Toni', 'el viernes a las 8 de la noche');
@@ -108,7 +108,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('a las once el viernes', 'el viernes a las once de la noche');
   });
 
-  it('"nite", "tonite" and "2nite" are read as "night" and "tonight" (owner, 2026-11-15)', () => {
+  it('"nite", "tonite" and "2nite" are read as "night" and "tonight"', () => {
     keeps('tonite or tmrw nite? 9ish', 'tonight or tomorrow night? 9ish');
     keeps('2nite 7 or 8, ur call', 'tonight at 7 or 8, your call');
     // the "2" of "2nite" is no number of the phrase
@@ -116,7 +116,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     keeps('2nite at 2 or 3', 'tonight at 2 or 3');
   });
 
-  it('an edit says a half of the day of no more hours than the times the original settles it (owner, 2026-11-15)', () => {
+  it('an edit says a half of the day of no more hours than the times the original settles it', () => {
     breaks(
       'el viernes por la tarde y el sábado a las 8',
       'el viernes por la tarde y el sábado a las 8 de la tarde',
@@ -155,7 +155,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     keeps('el viernes a las 8 de la tarde noche', 'el viernes a las 8 de la tarde-noche');
   });
 
-  it('an hour said beside its half of the day takes no other half (owner, 2026-11-15)', () => {
+  it('an hour said beside its half of the day takes no other half', () => {
     breaks('Friday at 8am or Saturday at 9pm', 'Friday at 8pm or Saturday at 9am');
     breaks(
       'el viernes a las 8 de la mañana o el sábado a las 9 de la noche',

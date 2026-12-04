@@ -76,14 +76,14 @@ describe('keepsWhen', () => {
     breaks('the twenty seventh', 'the 20th');
   });
 
-  it('a number hidden behind a typo in the original is read as a person would (owner, 2026-11-12)', () => {
+  it('a number hidden behind a typo in the original is read as a person would', () => {
     keeps('pasdo mañana a las 5 y meida', 'pasado mañana a las 5 y media');
     keeps('el sabado a las sies', 'el sábado a las 6');
     breaks('el sabado a las sies', 'el sábado a las 7');
     breaks('pasdo mañana a las 5 y meida', 'pasado mañana a las 5 y cuarto');
   });
 
-  it('a number glued to another word or split in two is still that number (owner, 2026-11-12)', () => {
+  it('a number glued to another word or split in two is still that number', () => {
     keeps('dema o dema passat alesvuit', 'demà o demà passat a les vuit');
     keeps('dema o dema passat alesvuit', 'demà o demà passat a les 8');
     keeps('quarterto nine on thursday', 'quarter to nine on thursday');
@@ -95,12 +95,12 @@ describe('keepsWhen', () => {
     breaks('dema alesvuit', 'demà a les 9');
   });
 
-  it('a Catalan "u" after "el"/"del" is 1; elsewhere it is "or" (owner, 2026-11-12)', () => {
+  it('a Catalan "u" after "el"/"del" is 1; elsewhere it is "or"', () => {
     keeps('del u al cinc dagost menys el dimecres', "del 1 al 5 d'agost menys el dimecres");
     breaks('el viernes a las siete u ocho', 'el viernes 1 a las 7 u 8');
   });
 
-  it('"a esa misma hora" lets the edit write that hour again, never a new one (owner, 2026-11-12)', () => {
+  it('"a esa misma hora" lets the edit write that hour again, never a new one', () => {
     keeps(
       'el sábado a las 3... bueno, a las 3 hace un calor horrible, mejor a las 7 de la tarde, o el domingo a esa misma hora',
       'el sábado a las 7 de la tarde, o el domingo a las 7 de la tarde',
@@ -118,7 +118,7 @@ describe('keepsWhen', () => {
     breaks('ostres, doncs potser a quarts de deu el dv?? 😂', 'a dos quarts de deu el divendres?');
   });
 
-  it('an edit keeps the order of the weekdays the original names (owner, 2026-11-12)', () => {
+  it('an edit keeps the order of the weekdays the original names', () => {
     breaks('el sábado o el viernes 26', 'el viernes 26 o el sábado');
     breaks('saturday or friday the 26th', 'Friday the 26th or Saturday');
     keeps('el sabado o el vienres 26', 'el sábado o el viernes 26');
@@ -131,7 +131,7 @@ describe('keepsWhen', () => {
     breaks('finde que viene', 'el sábado o el domingo de la semana que viene'); // a weekend never split
   });
 
-  it('an edit that names a weekday the original does not name is discarded (owner, 2026-11-12)', () => {
+  it('an edit that names a weekday the original does not name is discarded', () => {
     breaks(
       'dm o dc de la setmana q ve, de 18 a 20h',
       'dilluns o dimecres de la setmana que ve, de 18:00 a 20:00',
@@ -180,7 +180,7 @@ describe('keepsWhen', () => {
     keeps('next weekend works best for me, either day honestly', 'Saturday or Sunday next weekend');
   });
 
-  it('an edit that drops a number used as a day of the month or an hour is discarded (owner, 2026-11-12)', () => {
+  it('an edit that drops a number used as a day of the month or an hour is discarded', () => {
     breaks('el divendres 26 per la nit, o sea el viernes, a les 10', 'el viernes a las 10');
     breaks('el sábado 27 a las 10', 'el sábado a las 10');
     breaks('el viernes a las 8', 'el viernes');
@@ -205,7 +205,7 @@ describe('keepsWhen', () => {
     );
   });
 
-  it('an edit that drops the only month the original names is discarded (owner, 2026-11-13)', () => {
+  it('an edit that drops the only month the original names is discarded', () => {
     breaks(
       'dic: ls sab 5, 12 y 19 pa la cena d navidad',
       'los sábados 5, 12 y 19 para la cena de navidad',
@@ -222,7 +222,7 @@ describe('keepsWhen', () => {
     keeps('como la mayoría trabajáis de mañana, el lunes por la tarde', 'el lunes por la tarde');
   });
 
-  it('the original\'s tens split by "y", numbers glued in a run and British "half seven" are read as a person would (owner, 2026-11-13)', () => {
+  it('the original\'s tens split by "y", numbers glued in a run and British "half seven" are read as a person would', () => {
     keeps('elsábado27 alasdiezdelanoche', 'el sábado 27 a las 10 de la noche');
     keeps('el viernes diez y siete por la tarde', 'el viernes 17 por la tarde');
     keeps(
@@ -235,7 +235,7 @@ describe('keepsWhen', () => {
     breaks('alasdiezdelanoche', 'a las 11 de la noche');
   });
 
-  it('an edit that drops a date negation is discarded (owner, 2026-11-13)', () => {
+  it('an edit that drops a date negation is discarded', () => {
     breaks(
       'este finde no puedo vale así que el siguiente sábado o domingo',
       'el sábado o el domingo del siguiente fin de semana',
@@ -261,7 +261,7 @@ describe('keepsWhen', () => {
     keeps('bueno xq no el lunes 22 a las 7', 'el lunes 22 a las 7');
   });
 
-  it('an edit that drops a week or month reference is discarded (owner, 2026-11-13)', () => {
+  it('an edit that drops a week or month reference is discarded', () => {
     breaks(
       'todas las tardes de esta semana pero dejamos fuera el viernes, así que de lunes a jueves de 6 a 8',
       'de lunes a jueves de 6 a 8',
@@ -277,7 +277,7 @@ describe('keepsWhen', () => {
     keeps('el mes q viene el dia 3', 'el día 3 del mes que viene');
   });
 
-  it('an edit may drop a negation together with the date it rules out (owner, 2026-11-13)', () => {
+  it('an edit may drop a negation together with the date it rules out', () => {
     keeps(
       'mañana no puedo, pasado mañana tampoco porque tengo turno doble, así que el jueves o el viernes, eso sí, a partir de las 6 de la tarde',
       'el jueves o el viernes a partir de las 6 de la tarde',
@@ -311,7 +311,7 @@ describe('keepsWhen', () => {
     breaks('el veinticuatro no que es festivo, el veinticinco', 'el 24 o el 25');
   });
 
-  it('an edit may drop a week word when every day left has its day number (owner, 2026-11-13)', () => {
+  it('an edit may drop a week word when every day left has its day number', () => {
     keeps(
       'Para la cena de empresa de verano he mirado restaurantes y tienen hueco el jueves 2 de julio, el viernes 10 o el jueves 16, en todos a las 9 de la noche. Decidme cuál os viene mejor que tengo que reservar esta semana',
       'cena de empresa el jueves 2 de julio, el viernes 10 o el jueves 16 a las 9 de la noche',
@@ -323,7 +323,7 @@ describe('keepsWhen', () => {
     breaks('el mes que viene, el día 3', 'el día 3'); // a month reference is still kept
   });
 
-  it('an edit still settles a half of the day when the original settles one (owner, 2026-11-13)', () => {
+  it('an edit still settles a half of the day when the original settles one', () => {
     // a half said of an excuse or a corrected part may go, as long as one stays
     keeps(
       'como el viernes trabajo hasta tarde y el sábado por la mañana tengo a los niños, mejor el sábado por la tarde o el domingo a mediodía, lo que os vaya mejor',
