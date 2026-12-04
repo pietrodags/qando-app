@@ -28,20 +28,6 @@ import { optionsLock, type OptionsLock } from './event-management';
 import { ManageSection } from './manage-section';
 import type { CarriedState } from '../../shared/ui/back-link';
 
-/**
- * The final date of an event on its management page. Until one is confirmed, a section closed as
- * the page opens, as every section: the options to choose from, the recommended ones marked "Más votada" (the only one already chosen) and the
- * button that confirms the choice. Past six options, the box shows six and scrolls the rest,
- * under ︿ and ﹀. The choice is confirmed at once when it is the usual case
- * (voting closed, a recommended option, votes in); otherwise a question first says what makes
- * it unusual: nobody voted, nobody can attend any option, it is not the recommended option,
- * voting will close. Once a date is
- * confirmed: the green card with it in full, always in sight. The page sends the confirmation and says how it
- * went through `sending` and `failure`; a confirmation refused because the options were replaced
- * meanwhile, or options the editor could not save, through `notice`, told in an amber box under
- * the help, which opens the section. Beside the button, "Editar opciones" leads to the editor of
- * the options while they can change; once someone voted or voting closed, it is off, with why.
- */
 @Component({
   selector: 'app-final-date',
   imports: [
@@ -58,21 +44,14 @@ import type { CarriedState } from '../../shared/ui/back-link';
   templateUrl: './final-date.html',
 })
 export class FinalDate {
-  /** The options in sight at once; past them the box scrolls. */
   protected readonly shownOptions = 6;
   readonly event = input.required<ManagedEvent>();
-  /** A confirmation is on its way: nothing else can be confirmed. */
   readonly sending = input(false);
-  /** Why the last confirmation did not get through; while a rate limit lasts, it waits. */
   readonly failure = input<RequestFailure | null>(null);
-  /**
-   * Why the last confirmation, or the options just saved in the editor, did not get through,
-   * told until the organizer closes it or the page takes it away.
-   */
   readonly notice = input<FinalDateNotice | null>(null);
   /** What its links to the pages under the management page carry, for their arrow back. */
   readonly onward = input<CarriedState>({});
-  /** The option to confirm, chosen and, when it was asked, accepted. */
+  /** The ID of the option to confirm. */
   readonly confirm = output<string>();
 
   private readonly transloco = inject(TranslocoService);
@@ -80,10 +59,9 @@ export class FinalDate {
   protected readonly labels = inject(OptionLabels);
 
   /**
-   * The chosen option's ID: the only recommended one at first, none (`''`, as radios hold text)
-   * with a tie or no votes. When the event is read again (a vote, its emails), once the
-   * organizer has chosen, the option stays chosen while it is still one of the event's; an
-   * untouched choice follows the event.
+   * An option's ID, or `''` for none: radios hold text. A new read of the event (a vote, its
+   * emails) keeps the organizer's choice while its option is still the event's; an untouched one
+   * follows the event.
    */
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly chosen: WritableSignal<string> = linkedSignal<ManagedEvent, string>({
@@ -96,20 +74,17 @@ export class FinalDate {
     },
   });
   /**
-   * Where the chosen option stands among the options, for the box to keep it in sight: past six,
-   * the only recommended one may be below them, and confirming it unseen would surprise.
+   * For the box to keep the chosen option in sight: the only recommended one may be below the
+   * options shown, and confirming it unseen would surprise.
    */
   protected readonly chosenPlace = computed<number | null>(() => {
     const place = this.event().options.findIndex(({ id }) => id === this.chosen());
     return place === -1 ? null : place;
   });
-  /** The organizer has chosen an option: a new read of the event keeps it. */
   protected chosenByHand = false;
-  /** The radios over `chosen`: one group, off while a confirmation is on its way. */
   protected readonly choice = form(this.chosen, (path) => {
     disabled(path, { when: () => this.sending() });
   });
-  /** The notice while the organizer has not closed it with its cross. */
   protected readonly shownNotice: WritableSignal<FinalDateNotice | null> = linkedSignal(() =>
     this.notice(),
   );
@@ -124,23 +99,20 @@ export class FinalDate {
       },
     ];
   });
-  /** Why "Editar opciones" is off, or null while the options can change. */
   protected readonly editLock = computed<OptionsLock | null>(() => optionsLock(this.event()));
-  /**
-   * Whether the section is open: closed as the page opens, opened by a notice, else as the
-   * organizer leaves it.
-   */
   protected readonly open: WritableSignal<boolean> = linkedSignal<FinalDateNotice | null, boolean>({
     source: () => this.notice(),
     computation: (notice, previous) => notice !== null || (previous?.value ?? false),
   });
-  /** The question shown before confirming the chosen option; null when none is open. */
   protected readonly asking = signal<Question | null>(null);
-  /** The seconds a rate limit still holds the button; 0 without one. */
   protected readonly waitSeconds = computed<number>(() => {
     const failure = this.failure();
     return failure?.kind === 'limited' ? failure.seconds : 0;
   });
+  /**
+   * One dialog per question: asked again before the page removed the one just closed (Escape, then
+   * Enter at once), it opens a new dialog, and the old one's late `close` event leaves it alone.
+   */
   protected readonly questions = computed<readonly Question[]>(() => {
     const question = this.asking();
     return question === null ? [] : [question];
@@ -173,19 +145,15 @@ export class FinalDate {
     });
   }
 
-  /** "viernes 10 de julio de 2026, 20:00 a 22:00": the confirmed date in full. */
   protected inFull(option: Option): string {
     return optionInFull(option, this.locale, (key, params) =>
       this.transloco.translate(key, params),
     );
   }
 
-  /**
-   * The cross closed the notice: the focus, gone with it, goes to the options, to choose again:
-   * to the chosen one, or the first.
-   */
   protected closeNotice(): void {
     this.shownNotice.set(null);
+    // The focus went with the notice's cross: on to the options, to choose again.
     const options = this.choices()?.nativeElement;
     const option =
       options?.querySelector<HTMLInputElement>('input:checked') ??
@@ -201,7 +169,6 @@ export class FinalDate {
     else this.asking.set(question);
   }
 
-  /** The question was closed: unless another one was asked since. */
   protected dismiss(question: Question): void {
     this.asking.update((current) => (current === question ? null : current));
   }
@@ -210,7 +177,6 @@ export class FinalDate {
     this.confirm.emit(question.optionId);
   }
 
-  /** What makes confirming the option unusual, or null in the usual case. */
   private questionFor(optionId: string): Question | null {
     const event = this.event();
     const notes = confirmationNotes(event, optionId).map((note) => this.noteSaid(note, event));
@@ -220,7 +186,6 @@ export class FinalDate {
     return { optionId, title: this.translate('manage.dialog.title', { date }), notes };
   }
 
-  /** A note of the question in the catalogue's words: not recommended lists the dates that are. */
   private noteSaid(note: ConfirmationNote, { options }: ManagedEvent): string {
     switch (note) {
       case 'no-votes':
@@ -258,13 +223,11 @@ export class FinalDate {
 }
 
 /**
- * Why a change the organizer made did not happen: a confirmation, as the options were replaced
- * since the page read them (`optionsChanged`); options saved in the editor, as someone voted or
- * the options were replaced since the editor read them.
+ * `optionsChanged`: a confirmation was not made, as the options were replaced since the page read
+ * them; the other two: the options saved in the editor were not (`OptionsSave`).
  */
 export type FinalDateNotice = 'optionsChanged' | 'votedMeanwhile' | 'optionsOutdated';
 
-/** The question before an unusual confirmation: its title and why it is unusual. */
 interface Question {
   readonly optionId: string;
   readonly title: string;
@@ -272,7 +235,6 @@ interface Question {
   readonly notes: readonly string[];
 }
 
-/** The option chosen before the organizer chooses: the only recommended one, or none. */
 function firstChoice({ recommendedOptionIds }: ManagedEvent): string {
   return recommendedOptionIds.length === 1 ? (recommendedOptionIds[0] ?? '') : '';
 }

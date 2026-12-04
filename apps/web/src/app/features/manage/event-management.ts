@@ -19,10 +19,9 @@ import { apiError } from '../../core/api/api-resource';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 
 /**
- * What the management page can show of an event: the event to manage; sign in, as this browser
- * holds no management link of the event and no live session (the session ended), after which the
- * session may manage it; refused (another event's link, another account's session, a malformed
- * link); or cancelled, with only its kept title.
+ * What the management page shows of an event. `signIn`: the request carried no credential, neither
+ * a management link's token nor a live session; `refused`: its credential does not manage the
+ * event.
  */
 export type Management =
   | { readonly kind: 'managed'; readonly event: ManagedEvent }
@@ -31,48 +30,36 @@ export type Management =
   | { readonly kind: 'cancelled'; readonly title: string };
 
 /**
- * What a confirmation answers: the event as the API leaves it, or as it is now that its options
- * were replaced (from another tab or device) since the page read them, which the page tells.
+ * `optionsChanged`: nothing was confirmed, as the options were replaced (from another tab or
+ * device) since the page read them; `event` holds the new ones.
  */
 export type ConfirmAnswer =
   Management | { readonly kind: 'optionsChanged'; readonly event: ManagedEvent };
 
 /**
- * What saving the options answers: saved; or not, because someone voted or the options were
- * replaced (from another tab or device) since the editor opened, or because the event no longer
- * takes new options or this browser no longer manages it (`refused`): confirmed, closed,
- * cancelled, its access lost, which its management page shows.
+ * `refused`: the event no longer takes new options (confirmed, closed, cancelled) or this browser
+ * no longer manages it; its management page shows which.
  */
 export type OptionsSave = 'saved' | 'votedMeanwhile' | 'optionsOutdated' | 'refused';
 
-/** Why an event's options can no longer change: someone voted, or voting is over. */
 export type OptionsLock = 'voted' | 'closed';
 
 /**
- * Why the event's options can no longer change, or null while they can (voting open, nobody
- * voted yet): votes first, as they hold whatever the deadline does; a closed or confirmed event
- * is over. The API refuses new options for the same reasons.
+ * Null while the options can change. Votes come first: they hold the options whatever the state.
+ * The API refuses new options for the same reasons.
  */
 export function optionsLock({ state, voters }: ManagedEvent): OptionsLock | null {
   if (voters > 0) return 'voted';
   return state === 'open' ? null : 'closed';
 }
 
-/** What a retry answers: the email as the API now holds it, or else the event as it is. */
 export type RetryAnswer = { readonly kind: 'retried'; readonly email: EmailState } | Management;
 
 /**
- * The organizer's access to the events this browser manages. The management link hands its token
- * to the browser (`claim`), which keeps it per event (`ManagementTokens`) until the organizer
- * signs out, and sends it in `X-Management-Token`, never in an address. Every answer the
- * page can show is a `Management`; only a request that did not get through (network, server,
- * rate limit) rejects, for the page to offer trying again. A confirmation the API turns down
- * because the event changed meanwhile (another option confirmed, the options replaced) answers
- * the event as it now is, saying when its options were replaced; so does retrying an email that was no longer failed (retried meanwhile
- * from another tab). Saving new options answers whether they were saved or why not (`OptionsSave`).
- * Changing the deadline or closing voting answers the event as the API leaves
- * it, or as it is when a date was confirmed meanwhile. Cancelling answers the event cancelled,
- * also when it already was.
+ * An `eventId` is the participation ID of the event's link. A management link's token is sent in
+ * `X-Management-Token`, never in an address. A request the API turns down because the event changed
+ * meanwhile (another tab, another device) answers the event as it now is; only one that did not get
+ * through (network, server, rate limit) rejects, for the page to offer trying again.
  */
 @Service()
 export class EventManagement {
@@ -85,14 +72,13 @@ export class EventManagement {
    */
   readonly claims = this.claimCount.asReadonly();
 
-  /** Takes the token of a management link just opened; one cut short is ignored. */
+  /** A malformed token (a link cut short) is ignored. */
   claim(eventId: string, token: string): void {
     if (!managementTokenSchema.safeParse(token).success) return;
     this.tokens.keep(eventId, token);
     this.claimCount.update((count) => count + 1);
   }
 
-  /** The event as its organizer manages it. */
   async read(eventId: string): Promise<Management> {
     try {
       return await this.answer(
@@ -105,7 +91,6 @@ export class EventManagement {
     }
   }
 
-  /** Confirms the option as the event's date. */
   async confirm(eventId: string, optionId: string): Promise<ConfirmAnswer> {
     try {
       return await this.answer(
@@ -127,7 +112,6 @@ export class EventManagement {
     }
   }
 
-  /** Tries a failed email once more: answers its new state, being sent. */
   async retry(eventId: string, type: EmailType): Promise<RetryAnswer> {
     try {
       const email = await this.api.send(retryEmailEndpoint, {
@@ -143,8 +127,8 @@ export class EventManagement {
   }
 
   /**
-   * Moves the deadline to `deadline` (`YYYY-MM-DD`), reopening voting if it had closed. A day
-   * the API no longer allows (it became yesterday at midnight) rejects, as a failure.
+   * `deadline` is `YYYY-MM-DD`; moving it reopens voting if it had closed. A day the API no longer
+   * allows (it became yesterday at midnight) rejects, as a failure.
    */
   async changeDeadline(eventId: string, deadline: string): Promise<Management> {
     try {
@@ -161,7 +145,7 @@ export class EventManagement {
     }
   }
 
-  /** Closes voting now; on an event already closed nothing changes. */
+  /** On an event already closed nothing changes. */
   async closeVoting(eventId: string): Promise<Management> {
     try {
       return await this.answer(
@@ -175,10 +159,9 @@ export class EventManagement {
   }
 
   /**
-   * Replaces every option of the event by `options`, made from those the editor started from
-   * (`replacing`, their IDs): unless those are still the event's, nothing changes. Only a request
-   * that did not get through, or options the API turned down, rejects: nothing was saved, and
-   * trying again may.
+   * `replacing` holds the IDs of the options the editor started from: unless those are still the
+   * event's, nothing changes. Options the API turns down reject too, as a request that did not get
+   * through.
    */
   async replaceOptions(
     eventId: string,
@@ -206,10 +189,6 @@ export class EventManagement {
     }
   }
 
-  /**
-   * Cancels the event, which keeps only its title: answers it cancelled, also when another tab
-   * or a request whose answer was lost cancelled it first.
-   */
   async cancel(eventId: string): Promise<Management> {
     try {
       const { title } = await this.api.send(cancelEventEndpoint, {
@@ -230,10 +209,6 @@ export class EventManagement {
     }
   }
 
-  /**
-   * What a refusal shows: the event cancelled, signing in (no credential at all) or no access;
-   * anything else rejects.
-   */
   private refusal(error: unknown): Management {
     const refusal = apiError(managedEventEndpoint, error);
     if (refusal?.status === 410) return { kind: 'cancelled', title: refusal.body.error.title };

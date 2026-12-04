@@ -1,7 +1,5 @@
 @use 'controls';
 
-// A section of the management page: a thin line above it, its heading the toggle, and what it
-// holds centred in a column under it.
 :host {
   display: flex;
   flex-direction: column;
@@ -19,7 +17,6 @@ h2 {
   font-weight: var(--q-fw-bold);
 }
 
-// The heading's text with the results page's chevron, turned up while open.
 .toggle {
   @include controls.disclosure-toggle;
 

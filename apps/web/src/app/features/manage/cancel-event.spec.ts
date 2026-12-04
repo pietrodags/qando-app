@@ -24,7 +24,6 @@ class Host {
   readonly changes: Management[] = [];
 }
 
-/** Lets a settled request's promise chain reach the page. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -58,7 +57,6 @@ describe('CancelEvent', () => {
   });
 
   async function render(): Promise<void> {
-    // The management link this browser opened: its token goes with every request.
     TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
@@ -72,19 +70,16 @@ describe('CancelEvent', () => {
     return node?.textContent.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  /** The page's trash, "Cancelar evento", out of the question. */
   function cancelButton(): HTMLButtonElement {
     const button = element().querySelector<HTMLButtonElement>('button.cancel');
     if (button === null) throw new Error('No "Cancelar evento" on the page');
     return button;
   }
 
-  /** What is said over the trash; `null` while nothing is. */
   function tip(): string | null {
     return element().querySelector('app-tooltip')?.textContent.trim() ?? null;
   }
 
-  /** The pointer, a mouse unless said, as the browser tells it. */
   function fire(target: Element, type: string, pointerType = 'mouse'): void {
     const event = new MouseEvent(type, { bubbles: true });
     Object.defineProperty(event, 'pointerType', { value: pointerType });

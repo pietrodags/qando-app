@@ -6,8 +6,8 @@
   padding: var(--q-space-8) var(--q-page-gutter);
 }
 
-// A save that did not get through, under the arrows: what happened at its start, "Reintentar"
-// at its end, as on "Crear".
+// The same as the failed "Crear" (`.failure` and `.retry` in `wizard-finish.scss`), kept so by
+// hand.
 .failure {
   display: flex;
   flex-wrap: wrap;
@@ -43,7 +43,6 @@
   @include controls.raised-hover;
 }
 
-// "Volver sin guardar": centred under the arrows of every card.
 .leave {
   display: block;
   width: fit-content;

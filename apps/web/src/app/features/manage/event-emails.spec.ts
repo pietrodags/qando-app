@@ -43,12 +43,10 @@ function withEmails(...emails: EmailState[]): ManagedEvent {
 const managed = `/api/events/${cena.participationId}`;
 const summaryRetry = `${managed}/emails/summary/retry`;
 
-/** Lets a settled request's promise chain reach the next request. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
 
-/** The management page's part: it shows each event the section hands it. */
 @Component({
   imports: [EventEmails],
   template: `@if (shown()) {
@@ -98,7 +96,6 @@ describe('EventEmails', () => {
     fixture.detectChanges();
   }
 
-  /** Each email's well: its name, its state and its button, if any. */
   function rows(): { name: string; state: string; button: string | null }[] {
     const element = fixture.nativeElement as HTMLElement;
     return [...element.querySelectorAll('li')].map((row) => ({
@@ -205,7 +202,6 @@ describe('EventEmails', () => {
   });
 
   describe('read out', () => {
-    /** The region a screen reader hears: one line per email, its name and its state. */
     function spoken(): HTMLElement {
       const region = section().querySelector<HTMLElement>('.visually-hidden[aria-live="polite"]');
       if (!region) throw new Error('No region read out');
@@ -225,7 +221,6 @@ describe('EventEmails', () => {
         'Votación cerrada: Se enviará al cerrar la votación',
       ]);
 
-      // Read again with the section closed: the email failed meanwhile.
       fixture.componentInstance.event.set(withEmails(failedSummary, waitingClosing));
       fixture.detectChanges();
 

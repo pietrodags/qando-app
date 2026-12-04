@@ -21,7 +21,6 @@ const OPTIONS = '/api/events/k3Jd9/options';
 const SAVED = 'Opciones guardadas: el enlace para votar ya muestra las nuevas.';
 const FAILED = 'No se han podido guardar las opciones. Inténtalo de nuevo.';
 
-/** The pages around the editor, with their way back. */
 @Component({ selector: 'app-manage-stub', template: '' })
 class ManageStub {
   readonly trail = backTrail();
@@ -71,7 +70,6 @@ const cena: ManagedEvent = {
   emails: [],
 };
 
-/** The same event with times: two evenings at 21:00 and a weekend. */
 const timed: ManagedEvent = {
   ...cena,
   options: [single('2026-11-27', 4, '21:00'), single('2026-11-28', 5, '21:00'), dec5],
@@ -81,7 +79,6 @@ function errorBody(code: string) {
   return { error: { code, message: code, details: [] } };
 }
 
-/** Lets a settled request's promise chain reach the next request. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -127,14 +124,12 @@ describe('OptionsEditor', () => {
     await fixture.whenStable();
   }
 
-  /** The management page, then the editor of its options, its event not read yet. */
   async function render(): Promise<void> {
     harness = await RouterTestingHarness.create('/manage/k3Jd9');
     fixture = harness.fixture;
     await harness.navigateByUrl('/manage/k3Jd9/options');
   }
 
-  /** The editor opened on this event. */
   async function opened(event: ManagedEvent): Promise<void> {
     await render();
     const read = httpTesting.expectOne(MANAGED);
@@ -143,7 +138,6 @@ describe('OptionsEditor', () => {
     await update();
   }
 
-  /** Where the editor has gone, whether in its place, and what it told the page it opened. */
   function at(): { url: string; replaced: boolean | undefined; state: unknown } {
     const router = TestBed.inject(Router);
     const extras = router.lastSuccessfulNavigation()?.extras;
@@ -158,21 +152,18 @@ describe('OptionsEditor', () => {
     return element().querySelector('app-options-editor');
   }
 
-  /** The card on screen. */
   function card(): HTMLElement {
     const found = element().querySelector<HTMLElement>('.step.card');
     if (!found) throw new Error('No card');
     return found;
   }
 
-  /** The names of the steps, as their tabs and the card show them. */
   function steps(): string[] {
     return [...element().querySelectorAll('section.step')].map(
       (each) => each.querySelector('.tab, .step-label')?.textContent.trim() ?? '',
     );
   }
 
-  /** The arrows of the card: the step's own, or its pager's. */
   function arrows(): HTMLButtonElement[] {
     return [...card().querySelectorAll<HTMLButtonElement>('.nav button, app-step-pager button')];
   }
@@ -183,14 +174,12 @@ describe('OptionsEditor', () => {
     return found;
   }
 
-  /** A press, and what follows it short of the answer of a request it makes. */
   async function click(target: HTMLElement): Promise<void> {
     target.click();
     await settle();
     TestBed.tick();
   }
 
-  /** What the amber box above the calendar tells, each of its lines. */
   function told(): string[] {
     return [...card().querySelectorAll('.told app-notice-box p')].map((each) =>
       each.textContent.replace(/\s+/g, ' ').trim(),
@@ -234,7 +223,6 @@ describe('OptionsEditor', () => {
   });
 
   describe('opened from a management page that goes back to the list of events', () => {
-    /** The list, its event's management page from it, then the editor from there. */
     async function openedFromTheList(): Promise<void> {
       harness = await RouterTestingHarness.create('/my-events');
       fixture = harness.fixture;
@@ -422,7 +410,6 @@ describe('OptionsEditor', () => {
   });
 
   describe('saving', () => {
-    /** The options the editor sent, and the options it said it replaces. */
     function sent(): { options: unknown; replacesOptionIds: unknown } {
       const request = httpTesting.expectOne(OPTIONS);
       expect(request.request.method).toBe('PUT');
@@ -546,7 +533,6 @@ describe('OptionsEditor', () => {
   });
 
   describe('with times', () => {
-    /** From the dates to the times, then to their summary. */
     async function toSummary(): Promise<void> {
       await click(forward());
       await click(forward());

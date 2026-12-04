@@ -22,7 +22,6 @@
     {{ 'manage.resultsLink' | transloco }}
   </a>
 } @else {
-  <!-- Closed as the page opens, as every section. -->
   @let title = 'manage.choose.title' | transloco;
   <app-manage-section [heading]="title" [(open)]="open">
     <p class="help">{{ 'manage.choose.help' | transloco }}</p>
@@ -34,7 +33,7 @@
     </div>
     @if (scroller.folded()) {
       <div class="fold-row">
-        <!-- For the mouse and the finger; the keyboard moves through the options, and the box follows. -->
+        <!-- Not for the keyboard, which moves through the options: the box follows. -->
         <button
           type="button"
           class="fold-arrow"
@@ -90,13 +89,11 @@
     @if (zone(); as city) {
       <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
     }
-    <!-- A rate limit is told above the button, which counts its seconds down; a failure, under it. -->
     @if (waitSeconds() > 0) {
       <p class="wait">
         <span role="alert">{{ 'common.rateLimited.message' | transloco }}</span>
       </p>
     }
-    <!-- Side by side, one under the other when they do not fit; confirming stays the main action. -->
     <div class="actions">
       <button
         type="button"
@@ -156,9 +153,6 @@
   </app-manage-section>
 }
 
-<!-- One dialog per question: a question asked again before the page removed the one just
-     closed (Escape, then Enter at once) opens a new dialog, and the old one's late `close`
-     event leaves it alone. -->
 @for (question of questions(); track question) {
   <app-dialog
     [label]="question.title"

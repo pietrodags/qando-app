@@ -21,7 +21,7 @@ const july6 = day('2026-07-06', 1);
 const july10 = day('2026-07-10', 2);
 const july11 = day('2026-07-11', 3);
 
-/** After the deadline, 2 votes, July 10 recommended: confirming it asks nothing. */
+/** The usual case: confirming July 10, the recommended option, asks nothing. */
 const cena: ManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -485,7 +485,6 @@ describe('FinalDate', () => {
   });
 
   describe('"Editar opciones"', () => {
-    /** Voting open, nobody voted: the options can still change. */
     const fresh: ManagedEvent = { ...cena, state: 'open', voters: 0, recommendedOptionIds: [] };
 
     function edit(): HTMLElement | null {
@@ -723,7 +722,6 @@ describe('FinalDate', () => {
       expect(arrows().map((arrow) => arrow.textContent.trim())).toEqual(['︿', '﹀']);
       expect(arrows().map((arrow) => arrow.disabled)).toEqual([true, false]);
       expect(arrows().map((arrow) => arrow.classList.contains('spent'))).toEqual([true, false]);
-      // For the mouse and the finger: the keyboard moves through the options, and the box follows.
       expect(arrows().map((arrow) => [arrow.tabIndex, arrow.getAttribute('aria-hidden')])).toEqual([
         [-1, 'true'],
         [-1, 'true'],
@@ -738,7 +736,6 @@ describe('FinalDate', () => {
       expect(arrows()).toEqual([]);
     });
 
-    /** The option the box keeps in sight. */
     function kept(): number | null {
       return fixture.debugElement
         .query(By.directive(ScrollFold))

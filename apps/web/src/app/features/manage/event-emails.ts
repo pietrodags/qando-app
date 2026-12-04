@@ -18,13 +18,10 @@ import { clockAt, longDate } from '../vote/display';
 import { EventManagement, type Management, type RetryAnswer } from './event-management';
 import { ManageSection } from './manage-section';
 
-/** How long the page waits before reading again an event whose email is being sent. */
 const READ_AGAIN_MS = 10_000;
 
-/** Where an email stands for its organizer. */
 type Stage = 'sent' | 'sending' | 'scheduled' | 'failed';
 
-/** An email as the section shows it: its name, its state's catalogue key and values. */
 interface ShownEmail {
   readonly type: EmailType;
   readonly name: string;
@@ -37,25 +34,15 @@ const names: Record<EmailType, string> = {
   'voting-closed': 'manage.emails.votingClosed',
 };
 
-/** As the API says: pending is "being sent", scheduled waits for voting to close. */
 function stageOf(email: EmailState): Stage {
   return email.status === 'pending' ? 'sending' : email.status;
 }
 
-/** The event with one email in its new state. */
 function withEmail(event: ManagedEvent, changed: EmailState): Management {
   const emails = event.emails.map((email) => (email.type === changed.type ? changed : email));
   return { kind: 'managed', event: { ...event, emails } };
 }
 
-/**
- * The emails an event sends its organizer, in a section closed as the page opens unless one has
- * failed, each with its state: when a sent one went (in the
- * event's time zone), being sent, waiting for the closing, or failed with "Reintentar". Retrying
- * asks for the email again and hands the page (`changed`) the event with the email being sent;
- * while one is being sent, the event is read again every 10 seconds and handed on, also when it
- * is refused or cancelled. Hidden when the event has no email.
- */
 @Component({
   selector: 'app-event-emails',
   imports: [ManageSection, TranslocoPipe],
@@ -64,10 +51,8 @@ function withEmail(event: ManagedEvent, changed: EmailState): Management {
   host: { '[hidden]': 'event().emails.length === 0' },
 })
 export class EventEmails {
-  /** The event's ID, as the page manages it. */
   readonly eventId = input.required<string>();
   readonly event = input.required<ManagedEvent>();
-  /** The event read again, after a retry or while an email is being sent. */
   readonly changed = output<Management>();
 
   private readonly management = inject(EventManagement);
@@ -77,21 +62,16 @@ export class EventEmails {
   private readonly pageFocus = inject(PageFocus);
 
   /**
-   * Whether the section is open: by itself whenever an email has failed, as the page opens or
-   * when one fails while it is shown; otherwise as the organizer leaves it, also once the failed
-   * email is sent again.
+   * Opens by itself when an email fails, as the page opens or later, so its "Reintentar" is in
+   * sight; otherwise it stays as the organizer left it, also while the same email stays failed.
    */
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly open: WritableSignal<boolean> = linkedSignal<boolean, boolean>({
     source: () => this.event().emails.some((email) => email.status === 'failed'),
-    // Read again with every read of the event: opens only when an email fails, and otherwise
-    // stays as it was, also while the same email stays failed.
     computation: (failed, previous) =>
       previous === undefined ? failed : (failed && !previous.source) || previous.value,
   });
-  /** The email whose retry is on its way: every "Reintentar" waits for it. */
   protected readonly retrying: WritableSignal<EmailType | null> = signal(null);
-  /** The last retry did not get through. */
   protected readonly retryFailed: WritableSignal<boolean> = signal(false);
 
   protected readonly shown = computed<readonly ShownEmail[]>(() => {
@@ -130,7 +110,6 @@ export class EventEmails {
               if (!stopped) this.changed.emit(answer);
             },
             () => {
-              // Did not get through: the next try, as long as the event is still shown.
               if (!stopped) readLater();
             },
           );
