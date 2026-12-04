@@ -1,6 +1,3 @@
-// Sign-in by email code, so nobody has a password to set or recover, through Better Auth on our
-// own database, so accounts and sessions are tables of ours. This module is the only one that
-// knows Better Auth: the rest of the API reads accounts and sessions through it.
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
@@ -60,10 +57,6 @@ export interface AuthDependencies {
    * under it, and Better Auth takes no other, so `createAuth` throws.
    */
   readonly baseURL: string;
-  /**
-   * Writes what Better Auth reports with an error: never its messages, only what `describeError`
-   * keeps of the error. A report without one is not written (`createAuth`).
-   */
   readonly log: (entry: AuthLogEntry) => void;
   /**
    * Reads the document an application publishes about itself at its own address. Left out, it
@@ -77,7 +70,6 @@ export interface AuthDependencies {
 
 type ApplicationDocumentFetch = Parameters<typeof cimd>[0]['fetchClientMetadataResource'];
 
-/** Fetches of applications' documents with no limit but the server's: for a reader in memory. */
 const unlimitedFetches = {
   maximumConcurrentFetches: Number.MAX_SAFE_INTEGER,
   maximumConcurrentFetchesPerOrigin: Number.MAX_SAFE_INTEGER,
@@ -86,41 +78,31 @@ const unlimitedFetches = {
 } as const;
 
 /**
- * What the API logs of a warning or failure inside Better Auth: the level and what of the error
- * may be logged. Never Better Auth's message or its arguments: a failed query quotes its
- * parameters, among them a session token or an email, and logs hold neither.
+ * Never the error's message or its arguments: a failed query quotes its parameters, among them
+ * a session token or an email, and a failed delivery may quote the address.
  */
 export type AuthLogEntry = {
   readonly level: 'error' | 'warn';
   readonly message: 'Authentication problem' | 'Sign-in code not delivered';
 } & Partial<Pick<ErrorLogEntry, 'error' | 'cause' | 'code' | 'stack'>>;
 
-/** Names the cookies `qando.*` (`__Secure-qando.*` over HTTPS) instead of `better-auth.*`. */
 const cookiePrefix = 'qando';
 
 /** Wrong tries a code allows; the next try, even with the right code, finds it void. */
 const allowedAttempts = 5;
 
-/**
- * A session lasts 90 days from its last use, so an organizer who comes back now and then stays
- * signed in; it is renewed at most once a day.
- */
+/** From a session's last use, which renews it at most once a day. */
 const sessionDays = 90;
 const day = 24 * 60 * 60;
 
-/** Where Better Auth's own routes hang from, and so the path of the authorization server. */
 const basePath = '/api/auth';
 
-/** Where an application's request to connect is taken. */
 const connectPath = `${basePath}/oauth2/authorize`;
 
-/** qando's page that asks the account whether it allows an application. */
 const consentPage = '/connect';
 
-/** Where an application exchanges its code for tokens, and renews them. */
 const tokenPath = `${basePath}/oauth2/token`;
 
-/** Where an application hands back a refresh token it no longer needs. */
 const handBackPath = `${basePath}/oauth2/revoke`;
 
 /** What Better Auth refuses a proof with that was presented before, in its words. */
@@ -138,16 +120,15 @@ const noTokenFound = JSON.stringify({
 type Handler = (request: Request) => Promise<Response>;
 
 /**
- * The routes whose requests name an application: the request to connect, the token route and
- * the hand-back route. The consent page's answer names one too, within the request to connect
- * it answers, signed 10 minutes before at most.
+ * Not the consent page's answer: it names an application within the request to connect it
+ * answers, signed 10 minutes before at most.
  */
 const namingAnApplication = new Set([connectPath, tokenPath, handBackPath]);
 
 /**
- * Every application a request names: each `client_id` in its address and in its form, and the
- * subject of each statement it signed (read unchecked: they are only dated). Better Auth takes
- * one of them, by its own order; dating them all leaves no way for the two to differ.
+ * Every application the request names, as Better Auth takes one of them by its own order:
+ * dating them all leaves no way for the two to differ. The subject of a signed statement is
+ * read unchecked: it is only dated.
  */
 async function applicationsNamedBy(request: Request): Promise<string[]> {
   const named: (string | undefined)[] = new URL(request.url).searchParams.getAll('client_id');
@@ -158,10 +139,6 @@ async function applicationsNamedBy(request: Request): Promise<string[]> {
   return named.filter((name): name is string => name !== undefined && name !== '');
 }
 
-/**
- * Who a signed statement (a JSON Web Token) is from: its subject. Better Auth refuses one whose
- * subject is not the application it is from.
- */
 function subjectOf(statement: string): string | undefined {
   try {
     const { sub } = JSON.parse(
@@ -174,13 +151,11 @@ function subjectOf(statement: string): string | undefined {
 }
 
 /**
- * The route a token is handed back at, answered as its rules ask (RFC 7009) where Better Auth
- * alone does not. The token is looked for as every kind the server knows, whatever the request
- * says it is: what it says is left out, and Better Auth then tries each kind. And a token it
- * finds nothing to hand back of (one the server does not know, one handed back already) is
- * answered as done: the application wanted it gone, and it is. Only that answer of Better
- * Auth's, compared as it is sent: any other refusal, or that one worded otherwise after an
- * upgrade, stays a refusal.
+ * Answers a hand-back as its rules ask (RFC 7009) where Better Auth alone does not. What the
+ * request says its token is is left out, so that Better Auth looks for it as every kind it
+ * knows. And a token there is nothing to hand back of (one the server does not know, one
+ * handed back already) is answered as done. Only that answer of Better Auth's, compared as it
+ * is sent: any other refusal, or that one worded otherwise after an upgrade, stays a refusal.
  */
 const handingBack =
   (handler: Handler): Handler =>
@@ -194,59 +169,17 @@ const handingBack =
   };
 
 /**
- * What an account may allow an application: to read its events, to create and manage them, and
- * to keep its access while the organizer is away (without `offline_access` no refresh token is
- * issued). No `openid`: qando is not an identity provider.
+ * Without `offline_access` no refresh token is issued. No `openid`: qando is not an identity
+ * provider.
  */
 const applicationScopes = ['events:read', 'events:manage', 'offline_access'];
 
 /**
- * Better Auth on qando's tables: codes of 6 digits, stored hashed, valid for 10 minutes and for
- * 5 wrong tries; a new code replaces the last one. The first code an email signs in with creates
- * its account, already verified. Only sign-in codes are sent: qando has no passwords to reset.
- * A session is an HttpOnly, SameSite=Lax cookie (Secure over HTTPS) that lasts 90 days from its
- * last use. Its OAuth provider is installed too, with which an account allows an application
- * (an AI assistant) to act for it: when it starts it stores what tokens are issued for, and
- * nothing else until a route asks. Which of its routes are served, `authorizationServerOf` says.
- *
- * A token request is whole (`wholeRequests`) from the moment it reads its code or its refresh
- * token: the refresh token it uses up, the one it gives and the use of the account are kept
- * together or not at all, so one that fails midway can be sent again. Better Auth writes them
- * one by one, and left alone a failure between two would use the refresh token (or the code) up
- * with nothing in its place. Renewals of the same refresh token take turns, so two sent at once
- * (two workers of an assistant that find the access expired) are both answered with the same
- * tokens: left alone both read the refresh token as unused, and the one that loses is refused
- * as if the connection were gone. An application that signs its requests presents a proof with
- * each, taken once: Better Auth records it as used while it identifies the application, before
- * the request is whole, so left alone the proof of a request that failed midway stays used and
- * the same request, sent again, is refused. Here it is held back and recorded as the request
- * reads its code or its refresh token, with what the request gives: one presented twice is
- * refused there, and a request answered before it gets there records its proof as it ends,
- * unless it is undone.
- *
- * A request that hands a refresh token back is whole in the same way, from the moment it reads
- * that token: the token marked as handed back and the proof of a request that signs are kept
- * together or not at all, so one that fails midway can be sent again too, and it takes its turn
- * with a renewal of the same token. Better Auth catches a failure of the database on that route
- * and answers a bare fault: the request then fails as the database did (`wholeRequests`), and
- * the API answers and logs it as any other. Only these two routes: theirs are the writes that
- * cost an application its connection, or leave it one it gave up, and every wait of theirs for
- * another server goes through `fetchApplicationDocument`, before which the request gives its
- * connection back.
- *
- * A proof presented a second time refuses its request wherever it is found recorded, as the
- * request reads its code or its refresh token or as it ends without reading one, and whatever
- * Better Auth makes of it: on the hand-back route Better Auth would answer it as a token it
- * does not find. That route answers as its rules ask (`handingBack`): a token there is nothing
- * to hand back of is answered as done, and one said to be of another kind is handed back all
- * the same. What it still refuses: an application that is not identified, a request that names
- * no token, and an access token, which is signed and of which nothing is stored to take back.
- *
- * What Better Auth stores once and remembers in memory as stored is never part of a whole
- * request, where a failure would undo it and leave the memory wrong. An application's document
- * is stored before the request reads its code or its refresh token, so at once. What tokens are
- * issued for is stored as Better Auth starts, and `started` fails if it is not: Better Auth
- * would otherwise store it inside the first request that looks for it.
+ * Which of Better Auth's routes are served, `authorizationServerOf` says. Of them, a token
+ * request and one that hands a refresh token back are whole (`WholeRequests`): theirs are the
+ * writes that cost an application its connection, or leave it one it gave up, and every wait of
+ * theirs for another server goes through `fetchApplicationDocument`, before which the request
+ * gives its connection back.
  */
 export function createAuth({
   db,
@@ -256,31 +189,27 @@ export function createAuth({
   fetchApplicationDocument,
 }: AuthDependencies) {
   const whole = wholeRequests(db);
-  /** The address assistants will call, which access tokens are issued for. */
   const issuedFor = `${baseURL}${connectorPath}`;
+  /** A use of the account, the date the scheduled deletion reads (`deleteNoLongerKept`). */
   const recordUse = async ({ userId, updatedAt }: { userId: string; updatedAt: Date }) => {
     await whole.write((queries) =>
       queries.update(users).set({ lastSeenAt: updatedAt }).where(eq(users.id, userId)),
     );
   };
-  // No request deletes the expired codes of others: the scheduled deletion (`deleteNoLongerKept`,
-  // once an hour) does. Better Auth would delete every expired code of every sign-in in whichever
-  // request reads a code, and hold them there until it is over, after the account's row in a code
-  // exchange and before it in a sign-in, so two such requests could each wait for the other. A
-  // request still deletes its own: the code it uses up, or finds expired. Every reader of a code
-  // refuses it once expired, deleted or not. Typed as Better Auth's own setting: a plugin declares
-  // only the part of it that it reads.
+  // The scheduled deletion (`deleteNoLongerKept`) deletes the expired codes, never a request:
+  // Better Auth would delete every expired code of every sign-in in whichever request reads a
+  // code, and hold them there until it is over, after the account's row in a code exchange and
+  // before it in a sign-in, so two such requests could each wait for the other. A request still
+  // deletes its own code, and every reader of a code refuses it once expired, deleted or not.
+  // Typed as Better Auth's own setting: a plugin declares only the part of it that it reads.
   const verification: BetterAuthOptions['verification'] = { disableCleanup: true };
   const auth = betterAuth({
     secret,
     baseURL,
     basePath,
-    // What Better Auth reports with an error is logged, at its level. A line without one is a
-    // notice, whose message is all it says and is never logged: mostly a request it refuses,
-    // which anyone can send (a page of another site, an address of another site to return to),
-    // so logged it would stop meaning that something is broken. Better Auth answers a failure of
-    // the database on the hand-back route without its error: that request fails as the database
-    // did (`wholeRequests`), and the API logs it.
+    // A line without an error is a notice, mostly a request Better Auth refuses, which anyone
+    // can send (a page of another site, an address of another site to return to): logged, a
+    // line would stop meaning that something is broken.
     logger: {
       level: 'warn',
       log: (level, _message, ...args: unknown[]) => {
@@ -295,19 +224,16 @@ export function createAuth({
     },
     session: { expiresIn: sessionDays * day, updateAge: day },
     verification,
-    // A failure inside one of Better Auth's routes is thrown to the API, which answers and logs
-    // it as any other: left to Better Auth it is printed whole, with the query that failed and
-    // its values, and answered with an empty body. A request to connect that is refused and
-    // cannot return to its application (a return address its document does not list, something
-    // asked that qando has not) sends the browser to the consent page with the reason and no
-    // request: nothing to allow, and the page says to start again from the application. A path
-    // alone, as the sign-in page's and the consent page's: the browser stays on the site it
-    // asked. Better Auth's own address for it is a page of its own, which is not served.
+    // Thrown to the API, which answers and logs a failure as any other: Better Auth would print
+    // it whole, with the query that failed and its values, and answer an empty body. A request
+    // to connect that is refused and cannot return to its application (a return address its
+    // document does not list, something asked that qando has not) sends the browser to the
+    // consent page with the reason and no request, where the page says to start again from the
+    // application: Better Auth's own page for it is not served. A path alone, so the browser
+    // stays on the site it asked.
     onAPIError: { throw: true, errorURL: consentPage },
-    // Better Auth's own limit per address, which it turns on in production alone, stays off: it
-    // reads no client address behind the hosting's proxies, so it would count every caller as
-    // one. The routes of Better Auth that are served are limited by the API's own count
-    // (`authorizationServerOf`), which reads the address as every other limit does.
+    // Better Auth's own limit reads no client address behind the hosting's proxies, so it would
+    // count every caller as one: `authorizationServerOf` limits the routes that are served.
     rateLimit: { enabled: false },
     advanced: {
       cookiePrefix,
@@ -316,10 +242,7 @@ export function createAuth({
       disableOriginCheck: false,
     },
     // Better Auth copies the IP address and the browser of the request that signs in into the
-    // session; qando never reads them and promises not to keep them, whatever route signs in.
-    // A session created or renewed (at most once a day) is a use of its account, the date the
-    // scheduled deletion reads (`deleteNoLongerKept`). So is a token given to an application
-    // or renewed by it, recorded where the provider is set up below.
+    // session: qando promises not to keep them.
     databaseHooks: {
       session: {
         create: {
@@ -329,10 +252,6 @@ export function createAuth({
         update: { after: recordUse },
       },
     },
-    // Two answers of the consent page sent at once both create the account's consent: the
-    // second is written over the first's, as the database keeps one per application.
-    // A refresh token is found and given only while the account allows its application
-    // (`onlyWhileConnected`): "Desconectar" leaves none behind.
     database: consentsWrittenOver(
       whole.adapter(
         (queries) =>
@@ -340,8 +259,9 @@ export function createAuth({
             queries,
             drizzleAdapter(queries, {
               provider: 'pg',
-              // Every table of every plugin, each under its model's name in the plural (`jwkss` for the
-              // signing keys' `jwks`): with one missing, Better Auth fails whatever it is asked.
+              // Every table of every plugin, each under its model's name in the plural (`jwkss`
+              // for the signing keys' `jwks`): with one missing, Better Auth fails whatever it
+              // is asked.
               schema: {
                 users,
                 sessions,
@@ -360,16 +280,18 @@ export function createAuth({
               transaction: true,
             }),
           ),
-        // What a request takes, by Better Auth's names: its code, or its refresh token, which
-        // it asks for by its `token` to renew its access or to hand the token back. Requests for
-        // the same refresh token take turns: each asks for its one turn before it writes, so none
-        // waits for a request that waits for it.
+        // By Better Auth's names: a request's code, and its refresh token, which it asks for by
+        // its `token` to renew its access or to hand the token back. In turns, so that of two
+        // renewals sent at once (two workers of an assistant that find the access expired) the
+        // second reads what the first left: left alone both read the token as unused, and the
+        // one that loses is refused as if the connection were gone.
         [{ model: 'verification' }, { model: 'oauthRefreshToken', inTurnsBy: 'token' }],
-        // The proof an application that signs its requests presents, recorded so that it is
-        // taken once. Better Auth records it while it identifies the application, before the
-        // request reads its code or its refresh token: held back until then, it is recorded with
-        // what the request gives, and one presented twice is refused as Better Auth refuses it:
-        // the call that finds it fails as Better Auth's would, and the request is answered so.
+        // The proof an application that signs its requests presents with each, taken once.
+        // Better Auth records it as used while it identifies the application, before the
+        // request is whole: left alone, the proof of a request that failed midway stays used
+        // and the same request, sent again, is refused. One presented twice is refused in
+        // Better Auth's words whatever Better Auth makes of the failed call: on the hand-back
+        // route it would answer it as a token it does not find.
         {
           model: 'oauthClientAssertion',
           storedAlready: () => new APIError('BAD_REQUEST', presentedTwice),
@@ -388,9 +310,6 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
-      // What an account allows an application (an AI assistant) to act for it with: Better
-      // Auth's OAuth provider, its signed access tokens, and applications that say who they are
-      // with a document at an address of their own instead of registering, which stays off.
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -400,10 +319,8 @@ export function createAuth({
         scopes: applicationScopes,
         // An application connects for an account and renews its access; none acts on its own.
         grantTypes: ['authorization_code', 'refresh_token'],
-        // An access token lasts an hour, and the application renews it without the organizer.
         accessTokenExpiresIn: 60 * 60,
-        // A refresh token lasts 30 days from its last use: each renewal replaces it and starts
-        // the 30 days again, so an application unused for that long must connect again.
+        // From its last use: each renewal replaces it and starts the 30 days again.
         refreshTokenExpiresIn: 30 * day,
         // Better Auth's only call each time a token is given or renewed, with the account at
         // hand: using qando through an assistant is a use of the account too. It adds nothing
@@ -413,12 +330,12 @@ export function createAuth({
           return {};
         },
       }),
+      // An application says who it is with a document at its own address; registering stays off.
       cimd({
         fetchClientMetadataResource: (...asked) =>
           whole.waiting(async () =>
             (fetchApplicationDocument ?? fetchClientMetadataResource)(...asked),
           ),
-        // A document answered from memory costs no network: none of the library's limits.
         ...(fetchApplicationDocument !== undefined && { metadataFetchPolicy: unlimitedFetches }),
         // The rules assistants' connectors follow: a document must say the application's name
         // and where it returns to, or the application is refused.
@@ -446,9 +363,8 @@ export function createAuth({
   // A request to connect or for tokens that names nothing it asks access to (`resource`, an
   // empty one names nothing) asks for the connector, all qando gives access to: the rules leave
   // that default to the server (RFC 8707). Better Auth would give it a token for no address,
-  // which the connector refuses, and store it, where it signs one for the connector and stores
-  // none. On the token route too, so that a refresh token given for no address (before this
-  // default) renews into the connector's tokens, and from then on is the connector's.
+  // which the connector refuses. On the token route too, so that a refresh token given for no
+  // address renews into the connector's tokens, and from then on is the connector's.
   const forTheConnector = async (request: Request): Promise<Request> => {
     const address = new URL(request.url);
     if (address.pathname === connectPath) {
@@ -464,7 +380,6 @@ export function createAuth({
     headers.delete('content-length');
     return new Request(request, { headers, body: form.toString() });
   };
-  /** Names the connector in `asked` if it names nothing. */
   const askForTheConnector = (asked: URLSearchParams): void => {
     if (asked.getAll('resource').some((named) => named !== '')) return;
     asked.set('resource', issuedFor);
@@ -480,8 +395,11 @@ export function createAuth({
       return auth.handler(request);
     },
     /**
-     * Resolves once Better Auth has started with what tokens are issued for stored, and fails if
-     * it is not stored: the API waits for it before it serves any request.
+     * Fails if what tokens are issued for is not stored once Better Auth has started; the API
+     * waits for it before it serves any request. Better Auth would otherwise store it inside
+     * the first request that looks for it, and what it stores once and remembers in memory as
+     * stored must never be part of a whole request, where a failure would undo it and leave the
+     * memory wrong.
      */
     started: async (): Promise<void> => {
       await auth.$context;
@@ -491,11 +409,6 @@ export function createAuth({
         .where(eq(oauthResources.identifier, issuedFor));
       if (stored.length === 0) throw new Error('What tokens are issued for is not stored');
     },
-    /**
-     * Runs work of ours in the turn named `turn`, shared by every process of the API over this
-     * database (`WholeRequests.inTurn`): one transaction, in which every call the work makes on
-     * Better Auth is made, kept when the work answers and undone when it fails.
-     */
     inTurn: whole.inTurn,
   };
 }
@@ -503,10 +416,8 @@ export function createAuth({
 export type Auth = ReturnType<typeof createAuth>;
 
 /**
- * The sessions as the API reads and ends them (the `Sessions` port): the cookie Better Auth
- * signed, its account, the cookie renewed while reading it (which Better Auth's own routes send
- * back but a read from our routes only returns), and signing out. None of Better Auth's own
- * session routes is served: qando's routes call it, behind their own Origin check.
+ * None of Better Auth's own session routes is served: qando's routes call it, behind their own
+ * Origin check. Its routes send a renewed cookie back, but a read from ours only returns it.
  */
 export function sessionsOf(auth: Auth): Sessions {
   return {
@@ -545,14 +456,10 @@ export function sessionsOf(auth: Auth): Sessions {
 }
 
 /**
- * The requests to connect an application as the consent page asks about them (the
- * `ConnectionRequests` port): Better Auth signed the request the page was opened with, and only
- * that signature, no older than 10 minutes, makes it one. The application is then the one the
- * request names, as Better Auth stored it from the document it publishes when it took the
- * request: its name, and the host of the address that document was read at, which is how the
- * request names it. The row is read from the database: asked for an application, Better Auth
- * may read its document again, a wait for another server that can fail, to learn what the
- * request it signed already settled. An application no longer stored is none to allow.
+ * A request to connect is one only by Better Auth's signature on it, no older than 10 minutes.
+ * Its application is read from the database: asked for it, Better Auth may read the
+ * application's document again, a wait for another server that can fail, to learn what the
+ * request it signed already settled.
  */
 export function connectionRequestsOf(auth: Auth, db: Database): ConnectionRequests {
   return {
@@ -571,28 +478,14 @@ export function connectionRequestsOf(auth: Auth, db: Database): ConnectionReques
 }
 
 /**
- * Who may call the connector (the `ConnectorAccess` port): a request that carries an access
- * token issued for the connector, not expired, whose application is still connected to its
- * account. Any other is answered `401` with where to ask for access: the address of the
- * connector's metadata and every permission, which is all an assistant asks for when it sends
- * the organizer to connect.
- *
- * A token bound to a key (DPoP) is taken only with the proof of that key for this call, made
- * for the connector's public address: the token is checked against that address, whatever
- * address the hosting handed the request to the API at. The keys that signed the tokens are
- * read in this process, not over HTTP from the route that publishes them. A token that names
- * none of them is an invalid token like any other, also when several keys have signed tokens.
- *
- * A token is signed and stored nowhere, so checking it reads nothing about its account or its
- * application: it would go on working for the rest of its hour after the account disconnected
- * the application, or was deleted. So each call also looks for what the account allowed that
- * application, and it must be there since before the token was issued: a token from before a
- * disconnection stays refused when the same application is connected again.
+ * A token is checked against the connector's public address, whatever address the hosting
+ * handed the request to the API at: one bound to a key (DPoP) is taken only with the proof of
+ * that key for this call, made for that address. A refusal asks for every permission, which is
+ * all an assistant asks for when it sends the organizer to connect.
  */
 export function connectorAccessOf(auth: Auth, db: Database): ConnectorAccess {
   const connector = `${auth.options.baseURL}${connectorPath}`;
   const asking = { resource: connector, challengeScopes: applicationScopes };
-  /** What the sign-in library answers to a token it refuses, for that reason. */
   const refused = (asked: Request, reason: string): Response => {
     const refusal = new APIError('UNAUTHORIZED', {
       message: reason,
@@ -610,7 +503,14 @@ export function connectorAccessOf(auth: Auth, db: Database): ConnectorAccess {
       { status: challenge.statusCode, headers: challenge.headers as Record<string, string> },
     );
   };
-  /** Whether the account allows the application, and did when the token was issued (`iat`, in seconds). */
+  /**
+   * A token is signed and stored nowhere, so checking it reads nothing about its account or its
+   * application: it would go on working for the rest of its hour after the account
+   * disconnected the application, or was deleted. So each call also looks for what the account
+   * allowed that application, there since before the token was issued (`iat`, in seconds): a
+   * token from before a disconnection stays refused when the same application is connected
+   * again.
+   */
   const connected = async (accountId: string, applicationId: string, issuedAt: unknown) => {
     // Stryker disable next-line all: every access token this server signs names the second it
     // was issued; the check only gives it its type.
@@ -641,19 +541,12 @@ export function connectorAccessOf(auth: Auth, db: Database): ConnectorAccess {
 }
 
 /**
- * The authorization server an application (an AI assistant) is allowed to act for an account
- * through, as the API serves it. Only the routes listed here, by method and exact path, are
- * handed to Better Auth: any other request goes on, so none of its other routes is served, nor
- * one an upgrade adds. The server's metadata is a document of ours: Better Auth's always
- * announces an address to introspect tokens, which is not served, and never qando's policy and
- * terms, which are the privacy page. A client address may send these routes 60 requests a
- * minute, counted together and refused past them with `429 RATE_LIMITED` like every limit of the
- * API, whose count this is: Better Auth's own is off (`createAuth`). Mounted before any body is
- * read: the token route takes a form, which Better Auth reads itself.
+ * Only `metadataRoute` and `servedRoutes`, by method and exact path, are served: any other
+ * request goes on, so none of Better Auth's other routes is served, nor one an upgrade adds.
+ * Mounted before any body is read: the token route takes a form, which Better Auth reads itself.
  *
- * A `HEAD` is the `GET` it stands for, as HTTP has it: served where the `GET` is, counted with
- * it, and answered with its status and headers. Better Auth routes no `HEAD`, so it is asked the
- * `GET`; Node sends no body to a `HEAD`, whatever the answer carries.
+ * Better Auth routes no `HEAD`, so it is asked the `GET` the `HEAD` stands for and counted with
+ * it; Node sends no body to a `HEAD`, whatever the answer carries.
  */
 export function authorizationServerOf(auth: Auth): RequestHandler {
   const privacyPage = `${auth.options.baseURL}/privacy`;
@@ -687,23 +580,20 @@ export function authorizationServerOf(auth: Auth): RequestHandler {
 }
 
 /**
- * Requests one client address may send to the authorization server in a minute, counted together
- * over its routes, as on the endpoints a link or token opens. An assistant calls the token route
- * from its own servers, so the organizers who use one assistant share its addresses' counts.
+ * Per client address, counted together over the served routes. An assistant calls the token
+ * route from its own servers, so the organizers who use one assistant share its addresses'
+ * counts.
  */
 const requestsPerMinute = 60;
 
-/**
- * The metadata of the authorization server, where an application looks for it when the server's
- * address has a path: the path goes after the well-known one.
- */
+/** The path of the server's address goes after the well-known one (RFC 8414). */
 const metadataRoute = `GET /.well-known/oauth-authorization-server${basePath}`;
 
 /**
- * What the server's metadata takes of Better Auth's, by name: what qando does. Left out, what it
- * does not do (an address to introspect tokens, which is not served; a logout an application is
- * told of, which qando has not), and whatever an upgrade adds, until it is looked at. DPoP is
- * announced: the token route binds the tokens to the key of an application that proves one.
+ * What the server's metadata takes of Better Auth's, by name. Left out: what qando does not do
+ * (an address to introspect tokens, which Better Auth always announces; a logout an application
+ * is told of) and whatever an upgrade adds, until it is looked at. DPoP is announced: the token
+ * route binds the tokens to the key of an application that proves one.
  */
 const announced = new Set([
   'issuer',
@@ -724,24 +614,18 @@ const announced = new Set([
 ]);
 
 /**
- * The ways an application says who it is, to ask for tokens and to hand one back: by its address
- * alone (`none`, an assistant's public application) or with a proof signed by a key its document
- * names. An application is only one that publishes a document, which may not hold a shared
- * secret: Better Auth's lists name two ways with one, and leave out `none` for handing a token
- * back, which its route takes.
+ * By its address alone (`none`, an assistant's public application) or with a proof signed by a
+ * key its document names. An application is only one that publishes a document, which may not
+ * hold a shared secret: Better Auth's lists name two ways with one, and leave out `none` for
+ * handing a token back, which its route takes.
  */
 const identifiedBy = ['none', 'private_key_jwt'];
 
-/** The routes of Better Auth that are served. */
 const servedRoutes = new Set([
-  // Connecting: the request to connect, the account's answer on the consent page, and the code
-  // exchanged for tokens, which is also where they are renewed.
   `GET ${basePath}/oauth2/authorize`,
   `POST ${basePath}/oauth2/consent`,
   `POST ${tokenPath}`,
-  // An application hands back a refresh token it no longer needs.
   `POST ${handBackPath}`,
-  // The public keys access tokens are signed with.
   `GET ${basePath}/jwks`,
   // The connector's metadata, where an application looks for it: with the connector's path
   // after the well-known one, or without it.
@@ -749,44 +633,31 @@ const servedRoutes = new Set([
   `GET /.well-known/oauth-protected-resource${connectorPath}`,
 ]);
 
-/** What the email codes need besides Better Auth. */
 export interface EmailCodeDependencies {
   readonly sendEmail: SendEmail;
-  /** Writes a failed delivery: never its message, which may quote the address. */
   readonly log: (entry: AuthLogEntry) => void;
 }
 
-/** The ports that take a code sent to an account's email. */
 export interface EmailCodes {
   readonly signInCodes: SignInCodes;
   readonly accountDeletion: AccountDeletion;
 }
 
 /**
- * Codes sent by email as the API offers them, to sign in (the `SignInCodes` port) and to delete
- * an account (the `AccountDeletion` port): Better Auth creates, stores (hashed) and checks the
- * codes; qando delivers them with its own emails, greeting the account by its stored name, and
- * tells a wrong code with the tries left, which Better Auth keeps but does not answer. An email
- * has one stored code, whatever it was sent for, and only a delivered code replaces the last
- * one: until the new one is delivered, and after a delivery that failed, the code the person
- * already holds is the one accepted, with its own tries and expiry.
+ * An email has one stored code, whatever it was sent for, and only a delivered code replaces
+ * the last one: until the new one is delivered, and after a delivery that failed, the code the
+ * person already holds is the one accepted, with its own tries and expiry.
  */
 export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependencies): EmailCodes {
-  /**
-   * Runs `steps` in the email's turn: a swap of its stored code or a try of it, which never
-   * meets another, whatever process of the API makes either.
-   */
   const inTurn = <T>(email: string, steps: (queries: Queries) => Promise<T>) =>
     auth.inTurn(storedCodeOf(email), steps);
 
-  /** Creates a code for the email and delivers it in the email `write` makes of it. */
   const deliver = async (
     email: string,
     write: (data: SignInCodeEmailData) => EmailContent,
   ): Promise<CodeDelivery> => {
     const { internalAdapter } = await auth.$context;
     const stored = storedCodeOf(email);
-    /** Leaves this as the email's one stored code, exactly as it was read. */
     const store = async (code: { readonly value: string; readonly expiresAt: Date } | null) => {
       await internalAdapter.deleteVerificationByIdentifier(stored);
       if (code) {
@@ -831,9 +702,8 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
   };
 
   /**
-   * Runs `attempt`, which tries the email's code, in the email's turn (a try never meets a
-   * stored code half swapped), and answers why a code was not taken. A refusal is an answer:
-   * the wrong try it counted is kept.
+   * Why a code was not taken is answered from inside the email's turn: a refusal thrown out of
+   * it would undo the wrong try it counted.
    */
   const tryCode = <T>(
     email: string,
@@ -873,7 +743,6 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
       : consentPage;
   };
 
-  /** The email of the account; none once it is gone. */
   const emailOf = async (accountId: string) =>
     (await (await auth.$context).internalAdapter.findUserById(accountId))?.email;
 
@@ -926,9 +795,8 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
 const storedCodeOf = (email: string) => `sign-in-otp-${email}`;
 
 /**
- * After a wrong code, the tries left: Better Auth keeps them with the stored code and answers
- * only that the code is wrong (owner, 2026-11-09). A wrong code with none stored means there is
- * no valid code.
+ * After a wrong code, the tries left: Better Auth keeps them with the stored code and answers only
+ * that the code is wrong. A wrong code with none stored means there is no valid code.
  */
 async function triesLeft(auth: Auth, email: string): Promise<CodeRefusal> {
   const { internalAdapter } = await auth.$context;

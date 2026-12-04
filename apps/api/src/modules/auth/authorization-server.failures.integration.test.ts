@@ -20,7 +20,6 @@ import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import { authorizationServerOf, createAuth, sessionsOf, type Auth } from './auth.js';
 
-/** The public address of qando's pages and API. */
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 const second = 1000;
@@ -34,13 +33,9 @@ describe('the authorization server when an application’s request fails midway,
   let pool: pg.Pool;
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
-  /** The applications that publish who they are, read without leaving the computer. */
   const applications = publishedApplications();
-  /** What a read of an application's document waits for before it is answered. */
   let beforeADocumentIsRead: () => Promise<void> = () => Promise.resolve();
-  /** Lets the database take again every write a test made it refuse. */
   const allowed: (() => Promise<unknown>)[] = [];
 
   beforeAll(async () => {
@@ -88,9 +83,9 @@ describe('the authorization server when an application’s request fails midway,
   }
 
   /**
-   * Makes the database refuse the write, as a full disk or a lost connection would, where it
-   * happens: every `INSERT` into (or `UPDATE` of) the table, or only the rows `when` describes.
-   * Answers how to let it through again, which the end of the test does otherwise.
+   * Refuses the write as a full disk or a lost connection would: of every row, or of those
+   * `when` describes. Answers how to let it through again, which the end of the test does
+   * otherwise.
    */
   async function refusing(
     write: 'INSERT' | 'UPDATE',
@@ -112,7 +107,6 @@ describe('the authorization server when an application’s request fails midway,
     return allow;
   }
 
-  /** Asks to connect and allows it: the code the application is sent back with, not yet exchanged. */
   async function codeFor(application: PublishedApplication, cookie: string) {
     const { answer, verifier } = await askToConnect(app, { application, origin, cookie });
     const consent = await answerConsent(app, {
@@ -147,7 +141,6 @@ describe('the authorization server when an application’s request fails midway,
     };
   }
 
-  /** The API's answer to a failure of its own, as every route gives it. */
   const fault = {
     status: 500,
     body: { error: { code: 'INTERNAL_ERROR', message: 'The request failed', details: [] } },
@@ -252,7 +245,6 @@ describe('the authorization server when an application’s request fails midway,
 
       const renewing = renewAccess(app, claude, first.refresh_token);
       await read.asked;
-      // The pool's only connection is free: the database answers while the read is on its way.
       const meanwhile = await pool.query('SELECT 1 AS answered');
       read.answer();
       const renewed = await renewing;
@@ -267,7 +259,7 @@ describe('the authorization server when an application’s request fails midway,
       const claude = applications.publish('Claude');
       const cookie = await signedInCookie(auth, 'gala@example.com');
       const first = await connectApplication(app, { application: claude, origin, cookie });
-      // An hour later the document is read again, and by then the application has another name.
+      // An hour later the document is read again.
       at(connected + 61 * minute);
       applications.publishDocument(claude.address, {
         client_id: claude.address,
@@ -310,8 +302,6 @@ describe('the authorization server when an application’s request fails midway,
     });
   });
 
-  // Each of its token requests carries a proof of who sends it, signed with its key and taken
-  // once: the proof is used up with what the request gives, or not at all.
   describe('an application that signs its token requests', () => {
     it('renews with the very same request once it failed midway: its proof was not used up', async () => {
       const chatgpt = applications.publishSigning('ChatGPT', origin);
@@ -424,7 +414,6 @@ describe('the authorization server when an application’s request fails midway,
 
       const renewing = renewAccess(app, chatgpt, first.refresh_token);
       await read.asked;
-      // The pool's only connection is free: the database answers while the read is on its way.
       const meanwhile = await pool.query('SELECT 1 AS answered');
       read.answer();
       const renewed = await renewing;
@@ -436,9 +425,7 @@ describe('the authorization server when an application’s request fails midway,
   });
 
   describe('handing a refresh token back', () => {
-    /** What the token route answers a renewal with a refresh token that is no longer good. */
     const noLongerGood = { status: 400, body: { error: 'invalid_grant' } };
-    /** What a proof presented a second time is answered. */
     const presentedTwice = {
       status: 400,
       body: {
@@ -595,11 +582,9 @@ describe('the authorization server as it starts, against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** The API's sign-in and authorization server, starting at a public address. */
   const starting = (baseURL: string) =>
     createAuth({ db: createDatabase(pool), secret, baseURL, log: () => undefined });
 
-  /** The addresses tokens are issued for, as stored. */
   const issuedFor = async () =>
     (await pool.query('SELECT identifier FROM oauth_resources')).rows as unknown[];
 

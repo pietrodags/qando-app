@@ -18,7 +18,6 @@ vi.hoisted(() => {
   vi.stubEnv('NODE_ENV', 'production');
 });
 
-/** Requests one address may send in a minute, over every route of the authorization server. */
 const limit = 60;
 
 // The chain the hosting forwards through the web's `/api/*` rewrite (CDN, rewrite proxy, CDN),
@@ -30,9 +29,7 @@ describe('the authorization server with the sign-in library loaded as in product
   let database: FreshDatabase;
   let pool: pg.Pool;
   let app: ReturnType<typeof createApp>;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
-  /** The applications that publish who they are, read without leaving the computer. */
   const applications = publishedApplications();
 
   beforeAll(async () => {
@@ -66,7 +63,6 @@ describe('the authorization server with the sign-in library loaded as in product
   it('counts each address on its own behind the hosting’s proxies: one that used up its minute asking for tokens does not stop another', async () => {
     const claude = applications.publish('Claude');
     const tokenRefused = { status: 400, error: 'invalid_grant' };
-    /** Asks for tokens with a refresh token nobody was given, as an application's server does. */
     const askFrom = async (client: string) => {
       const answer = await request(app)
         .post('/api/auth/oauth2/token')
