@@ -14,7 +14,6 @@ import { HoverTip } from '../../shared/ui/hover-tip';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { EventManagement, type Management } from './event-management';
 
-/** Told apart by identity: asked again, it is a new one. */
 type Question = object;
 
 @Component({

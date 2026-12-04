@@ -26,7 +26,6 @@ import { ManageSection } from './manage-section';
 
 type Action = 'save' | 'reopen' | 'close';
 
-/** Told apart by identity: asked again, it is a new one. */
 type Question = object;
 
 let nextHelpId = 0;

@@ -58,8 +58,8 @@ export type RetryAnswer = { readonly kind: 'retried'; readonly email: EmailState
 /**
  * An `eventId` is the participation ID of the event's link. A management link's token is sent in
  * `X-Management-Token`, never in an address. A request the API turns down because the event changed
- * meanwhile (another tab, another device) answers the event as it now is; only one that did not get
- * through (network, server, rate limit) rejects, for the page to offer trying again.
+ * meanwhile (another tab, another device) answers the event as it now is; any other failure
+ * rejects, for the page to offer trying again.
  */
 @Service()
 export class EventManagement {

@@ -84,7 +84,6 @@ export class OptionsEditor {
   private readonly labels = inject(OptionLabels);
   private present = true;
 
-  /** `null` while the organizer is sent back to the event's page. */
   protected readonly view = resource<Draft | null, string>({
     params: () => this.eventId(),
     loader: async ({ params: eventId }) => {
@@ -146,7 +145,6 @@ export class OptionsEditor {
 
   protected showSummary(shown: boolean): void {
     this.summary.set(shown);
-    // The control pressed went with its part: the focus goes to the card, as on a change of step.
     this.stack().focusCard();
   }
 

@@ -44,7 +44,6 @@ h2 {
 
   &.folded {
     box-sizing: border-box;
-    // Wider by its room for the ring, which leaves the options where they stand.
     width: calc(100% + 2 * var(--ring-room));
     margin-inline: calc(-1 * var(--ring-room));
     padding: var(--ring-room);

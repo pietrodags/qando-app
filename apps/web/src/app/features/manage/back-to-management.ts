@@ -5,11 +5,7 @@ import type { OptionsSave } from './event-management';
 
 export type OptionsNotSaved = Extract<OptionsSave, 'votedMeanwhile' | 'optionsOutdated'>;
 
-/**
- * Replaces the page on screen in the history. `notSaved` reaches the page through
- * `notSavedOnArrival`; `carried` is what the editor's way back holds, for the page to keep its own
- * arrow.
- */
+/** `carried` is what the editor's way back holds, for the page to keep its own arrow. */
 export function backToManagement(
   router: Router,
   eventId: string,
