@@ -33,9 +33,7 @@ class OtherPage {}
 describe('ConnectPage', () => {
   let fixture: ComponentFixture<unknown>;
   let httpTesting: HttpTestingController;
-  /** The addresses the browser was sent to with a whole navigation, leaving the app. */
   let left: string[];
-  /** The errors the app was told of: a page that works reports none. */
   let reported: unknown[];
 
   beforeEach(() => {
@@ -67,17 +65,12 @@ describe('ConnectPage', () => {
     expect(reported).toEqual([]);
   });
 
-  /** Lets time pass, then the answers, effects and rendering that follow. */
   async function pass(ms = 0): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
   }
 
-  /**
-   * Opens the consent page at an address with `query`, in an app that asked for the session when
-   * it started and was answered `account`; not answered yet when `account` is `'unanswered'`.
-   */
   async function renderAt(
     query: string,
     account: SignedInAccount | null | 'unanswered' = ana,
@@ -91,14 +84,12 @@ describe('ConnectPage', () => {
     await pass();
   }
 
-  /** Opens the page with a request the API says `application` made. */
   async function renderAsked(application = claude): Promise<void> {
     await renderAt(asked);
     httpTesting.expectOne(which).flush(application);
     await pass();
   }
 
-  /** The address the router is at, and whether it got there in place of the page before. */
   function at(): { path: string; query: unknown; replaced: boolean | undefined } {
     const router = TestBed.inject(Router);
     const { queryParams } = router.parseUrl(router.url);
@@ -129,7 +120,6 @@ describe('ConnectPage', () => {
     return buttons().find((found) => text(found) === name)!;
   }
 
-  /** The logos shown in what `selector` finds, by the assistant each draws. */
   function logos(selector: string): string[] {
     return [...element().querySelectorAll(`${selector} svg`)].map(
       (logo) => logo.getAttribute('class') ?? '',

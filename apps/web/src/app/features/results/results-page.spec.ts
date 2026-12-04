@@ -459,7 +459,6 @@ describe('ResultsPage', () => {
   });
 
   describe('its way back', () => {
-    /** The page the results may be opened from, with its way back. */
     @Component({ selector: 'app-around', template: '' })
     class Around {
       readonly trail = backTrail();
@@ -470,7 +469,6 @@ describe('ResultsPage', () => {
 
     let harness: RouterTestingHarness;
 
-    /** The results, opened from the event's management page or from somewhere else. */
     async function arrive(
       from: 'management' | 'elsewhere',
       answer: [body: object, init?: { status: number; statusText: string }] = [oneWinner],
@@ -548,7 +546,6 @@ describe('ResultsPage', () => {
       vi.useRealTimers();
     });
 
-    /** Lets 5 seconds go by, and answers the read again they bring with `results`. */
     async function readAgain(
       fixture: ComponentFixture<ResultsPage>,
       results: Results,
@@ -560,12 +557,10 @@ describe('ResultsPage', () => {
       fixture.detectChanges();
     }
 
-    /** What the page says to screen readers as its results change. */
     function said(fixture: ComponentFixture<ResultsPage>): string | undefined {
       return textOf(fixture, 'main > [aria-live="polite"]');
     }
 
-    /** The open results page, as `opened` gives it, with fake timers running. */
     async function openedNow(results: Results): Promise<ComponentFixture<ResultsPage>> {
       const fixture = render();
       httpTesting.expectOne('/api/results/Qw7p2').flush(results);
@@ -618,7 +613,6 @@ describe('ResultsPage', () => {
       expect(textOf(fixture, '.winner-names')).toContain('Teresa');
     });
 
-    /** The button of the line under the counters, that pauses the updates or goes on. */
     function liveButton(fixture: ComponentFixture<ResultsPage>): HTMLButtonElement | null {
       return element(fixture).querySelector<HTMLButtonElement>('.counters + .live button');
     }

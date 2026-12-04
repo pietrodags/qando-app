@@ -1,9 +1,5 @@
 @use 'list-card';
 
-// "Apps conectadas" in the card of "Mis eventos" (owner, 2026-11-24): the line that says what
-// the applications can do, then a row per application with "Desconectar" at its end, under its
-// texts where they leave it no room.
-
 // Focused once a row has gone, as the place where the list starts again; no ring around it.
 .heading:focus {
   outline: none;

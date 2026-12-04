@@ -1,9 +1,5 @@
 @use 'list-card';
 
-// "Mis eventos": each row a link to its event's management page, with an arrow (owner,
-// 2026-11-21).
-
-// Past about seven rows the list scrolls inside the card; while rows wait below, its foot fades.
 .list {
   max-height: var(--q-my-events-list-max);
   overflow-y: auto;
@@ -36,8 +32,6 @@
   color: var(--q-text-subtle);
 }
 
-// The round "+" at the card's foot, centred under the list or the empty list's sentence (owner,
-// 2026-11-24).
 .create {
   margin: var(--q-space-9) auto 0;
 }

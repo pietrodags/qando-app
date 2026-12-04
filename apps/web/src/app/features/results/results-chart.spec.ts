@@ -7,7 +7,6 @@ import chartStyles from './results-chart.scss' with { loader: 'text' };
 
 function day(date: string): Option {
   return {
-    // One ID per date: "2026-07-10" is 6f1c2a0e-0000-4000-8000-000020260710.
     id: `6f1c2a0e-0000-4000-8000-0000${date.replaceAll('-', '')}`,
     dates: { kind: 'single', date },
     time: null,
@@ -147,7 +146,6 @@ describe('ResultsChart', () => {
       listed('2026-07-06'),
     ];
 
-    /** Opens the attendee list under the bar titled `title` ("Sáb 11 Jul"). */
     function openListOf(fixture: ComponentFixture<ResultsChart>, title: string): void {
       const option = Array.from(element(fixture).querySelectorAll('section.option')).find(
         (found) => found.querySelector('.option-title')?.textContent.trim() === title,
@@ -156,7 +154,6 @@ describe('ResultsChart', () => {
       fixture.detectChanges();
     }
 
-    /** The titles of the bars whose attendee list is open. */
     function openLists(fixture: ComponentFixture<ResultsChart>): string[] {
       return Array.from(element(fixture).querySelectorAll('section.option'))
         .filter((option) => option.querySelector('[aria-expanded="true"]') !== null)
@@ -173,7 +170,6 @@ describe('ResultsChart', () => {
       await fixture.whenStable();
     }
 
-    /** The segments marked new, which grow in: their texts. */
     function entering(fixture: ComponentFixture<ResultsChart>): string[] {
       return textsOf(fixture, '.segment.entering');
     }

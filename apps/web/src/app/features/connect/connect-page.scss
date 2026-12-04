@@ -7,8 +7,8 @@
   display: block;
 }
 
-// The sign-in page's card, its texts centred in a column: the consent is asked where signing in
-// was. While the page loads, or could not, the shared state stands where the card will.
+// The same card as the sign-in page's (`sign-in-page.scss`), kept so by hand: the consent is asked
+// where signing in was.
 .page {
   display: flex;
   justify-content: center;
@@ -54,7 +54,6 @@ app-error-state {
   overflow-wrap: anywhere;
 }
 
-// What the application will do: a block centred in the card, its lines from the start.
 .can {
   width: fit-content;
   max-width: var(--q-sign-in-text-max);
@@ -85,12 +84,10 @@ app-error-state {
   margin-block-start: var(--q-space-9);
 }
 
-// "Ir a Mis eventos" is a link that looks like the answer it stands where.
 a.answer {
   text-decoration: none;
 }
 
-// The notice under the buttons takes no room until it says something.
 app-failure-notice:empty {
   display: none;
 }

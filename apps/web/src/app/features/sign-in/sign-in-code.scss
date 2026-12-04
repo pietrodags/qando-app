@@ -1,11 +1,10 @@
 @use 'controls';
 
-// The look is the code step's; this styles only the line it adds under the step, which takes
-// the step's type and spacing there.
 :host {
   display: block;
 }
 
+// The code step's own rule for its lines does not reach a projected one.
 p {
   margin: 0;
 }

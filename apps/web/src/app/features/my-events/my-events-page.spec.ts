@@ -14,7 +14,6 @@ import pageStyles from './my-events-page.scss' with { loader: 'text' };
 @Component({ template: '' })
 class Elsewhere {}
 
-/** An event's management page, with its way back. */
 @Component({ template: '' })
 class Management {
   readonly trail = backTrail();
@@ -174,13 +173,11 @@ describe('MyEventsPage', () => {
     expect(title?.querySelector('b')).toBeNull();
   });
 
-  /** The round "+" at the card's foot, last in it. */
   function plus(fixture: ComponentFixture<MyEventsPage>): Element | null {
     const last = (fixture.nativeElement as HTMLElement).querySelector('section')?.lastElementChild;
     return last?.tagName === 'APP-NEW-EVENT-BUTTON' ? last : null;
   }
 
-  /** The "+"'s button: an icon alone, named for screen readers. */
   function createLink(fixture: ComponentFixture<MyEventsPage>): HTMLButtonElement | null {
     const button = plus(fixture)?.firstElementChild;
     return button instanceof HTMLButtonElement ? button : null;
@@ -268,7 +265,6 @@ describe('MyEventsPage', () => {
   });
 
   describe('with more events than the card shows at once', () => {
-    /** Lays the list out as a browser would: `shown` px of `total` px, scrolled to `top`. */
     function layOut(list: HTMLElement, total: number, shown: number, top: number): void {
       Object.defineProperty(list, 'scrollHeight', { configurable: true, value: total });
       Object.defineProperty(list, 'clientHeight', { configurable: true, value: shown });
