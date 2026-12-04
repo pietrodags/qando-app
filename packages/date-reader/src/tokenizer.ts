@@ -1,6 +1,3 @@
-// The tokenizer: cuts a phrase into the tokens the grammar reads. A token is a figure (a date, a
-// clock time, a number), a pause, or a word or run of words of the vocabulary; each keeps its
-// place in the phrase. A word of no vocabulary one letter away from one is read as that one.
 import { known } from './known.js';
 import type { Term, TermType } from './vocabulary/term.js';
 import { chatShorthand, vocabulary, wordsThatAreNotTypos } from './vocabulary/vocabulary.js';
@@ -82,7 +79,7 @@ const [FIRST_YEAR, LAST_YEAR] = [2000, 2100];
 export const isYear = (year: number): boolean => year >= FIRST_YEAR && year <= LAST_YEAR;
 /**
  * The year of a date in figures: one outside those years is read as the nearest of them ("20/7/1999",
- * "31/12/9998"), which is past, or beyond the twelve months, all the same.
+ * "31/12/9998"), which is past, or beyond the latest option date, all the same.
  */
 const nearYear = (year: number): number => Math.min(Math.max(year, FIRST_YEAR), LAST_YEAR);
 
@@ -134,7 +131,7 @@ export function tokenize(text: string, region?: string): Token[] {
       continue;
     }
     if (raw === ':') {
-      push({ t: 'COMMA', colon: true }); // "dic: los sábados 5, 12 y 19" (owner, 2026-11-13)
+      push({ t: 'COMMA', colon: true }); // "dic: los sábados 5, 12 y 19"
       i++;
       continue;
     }
@@ -206,7 +203,7 @@ const ASIDE_AFTER = new Set<TokenType>([
 ]);
 /**
  * "a la 1 al migdia", "al mediodía, a las 2": a bare hour from 1 to 4 right beside "al migdia", "al mediodía", which
- * then says its half of the day as a lunch word does; alone it is noon (R10, R28; owner, 2026-11-13).
+ * then says its half of the day as a lunch word does; alone it is noon (R10, R28).
  */
 function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): boolean {
   const type = (n: number) => tokens[n]?.t;
@@ -223,10 +220,10 @@ function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): 
 }
 
 /**
- * Words that look like dates but are not (owner, 2026-11-13): a chat "x" is "por"/"per" before "la tarde",
- * "la nit" ("aquest dissabte x la tarda") and nothing at the end of a message ("let me know x"), a Wednesday
- * elsewhere ("el x a las 20:00"); a game's number is its name ("5 a side", "5-a-side", "fútbol 7"); "anytime" says
- * something only before "after" or "from" ("anytime after 8").
+ * Words that look like dates but are not: a chat "x" is "por"/"per" before "la tarde", "la nit"
+ * ("aquest dissabte x la tarda") and nothing at the end of a message ("let me know x"), a Wednesday
+ * elsewhere ("el x a las 20:00"); a game's number is its name ("5 a side", "5-a-side", "fútbol 7");
+ * "anytime" says something only before "after" or "from" ("anytime after 8").
  */
 function chatAndGames(tokens: (Token | null)[]): Token[] {
   const noise = (k: number) => {
@@ -254,7 +251,7 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
       token.lunch &&
       (lunchHour(tokens, k - 1, -1) || lunchHour(tokens, k + 1, 1))
     ) {
-      // "a la 1 al migdia": 13:00 (R28; owner, 2026-11-13)
+      // "a la 1 al migdia": 13:00 (R28)
       tokens[k] = { t: 'VAGUE', meal: 'PM', hours: [1, 4], start: token.start, end: token.end };
     }
     if (token.t !== 'NUM' || token.weak) return;
@@ -268,7 +265,7 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
     const before = tokens[k - 1];
     const dated = next?.t === 'MO' || (next?.t === 'DE' && afterNext?.t === 'MO');
     if (before?.game && !dated) noise(k);
-    // "el 3 o el 10 de julio, viernes los dos": "los dos", "els dos" (both) is an aside, never day 2 (R24; owner, 2026-11-13)
+    // "el 3 o el 10 de julio, viernes los dos": "los dos", "els dos" (both) is an aside, never day 2 (R24)
     const both =
       token.both &&
       before?.t === 'ARTPL' &&
@@ -285,7 +282,7 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
 /**
  * "dm o dc", "del dl al dv", "dg a les 6", "dv 26", "dj de la setmana que ve": a Catalan two-letter weekday
  * is one where a weekday can stand, joined to another weekday or followed by its day, time or week; elsewhere
- * it is a word like any other ("música con dj el sábado", "DJ and drinks"). Owner, 2026-11-12.
+ * it is a word like any other ("música con dj el sábado", "DJ and drinks").
  */
 function weekdayAbbreviations(tokens: readonly Token[]): Token[] {
   const type = (k: number) => tokens[k]?.t;

@@ -1,5 +1,3 @@
-// The shape of the answer: options in the phrase's order, one question per distinct bare hour
-// with its dates, one notice per fragment with the dates it speaks of.
 import { describe, expect, it } from 'vitest';
 import { readDates, type ClockTime, type ReadNotice, type ReadOption } from './index.js';
 

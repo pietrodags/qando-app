@@ -1,5 +1,4 @@
-// The English words of the date reader, as data. Adding a synonym or an abbreviation is adding
-// it to a row here and a case to the evaluation set; the grammar never names a word.
+// Adding a synonym or an abbreviation is adding it to a row here and a case to the evaluation set.
 import type { Language } from './term.js';
 
 export const en: Language = {
@@ -25,7 +24,6 @@ export const en: Language = {
     [{ t: 'MO', v: 2 }, 'february|feb'],
     [{ t: 'MO', v: 3 }, 'march'],
     [{ t: 'MO', v: 4 }, 'april|apr'],
-    // "we may meet": alone it is the month only with a capital
     [{ t: 'MO', v: 5, capital: true }, 'may'],
     [{ t: 'MO', v: 6 }, 'june|jun'],
     [{ t: 'MO', v: 7 }, 'july|jul'],
@@ -55,11 +53,9 @@ export const en: Language = {
     [{ t: 'NUM', v: 17 }, 'seventeen'],
     [{ t: 'NUM', v: 18 }, 'eighteen'],
     [{ t: 'NUM', v: 19 }, 'nineteen'],
-    // "twenty-first": the tens of an ordinal said after them
     [{ t: 'NUM', v: 20, tens: true }, 'twenty'],
     [{ t: 'NUM', v: 30, tens: true }, 'thirty'],
-    // "an evening": a number only where the grammar expects one. "A" is not listed: it is the
-    // Spanish and Catalan "a" ("de 5 a 7").
+    // "a" is not listed: it is the Spanish and Catalan "a" ("de 5 a 7")
     [{ t: 'NUM', v: 1, weak: true }, 'an'],
 
     // Ordinals (v: -1 = last).
@@ -91,7 +87,6 @@ export const en: Language = {
     [{ t: 'ART' }, 'the|on'],
     [{ t: 'DE' }, 'of'],
     [{ t: 'IN' }, 'in'],
-    // glued to a number it ends a Spanish ordinal ("4to")
     [{ t: 'TO', ordinal: true }, 'to'],
     [{ t: 'TO' }, 'till|til|through|thru'],
     [{ t: 'UNTIL' }, 'until'],
@@ -107,26 +102,23 @@ export const en: Language = {
     [{ t: 'NEG' }, 'no'],
     [{ t: 'NEXTONE' }, 'the one after|one after|the following one|the next one|the one after that'],
     [{ t: 'AND' }, 'and'],
-    // "except Thursday, and also Saturday": a day added, never one more left out (R16)
     [{ t: 'AND', also: true }, 'also|as well as|and also'],
     [{ t: 'OR' }, 'or|or else|otherwise|or failing that|failing that|or maybe'],
     [{ t: 'EVERY' }, 'every|each|all'],
     [{ t: 'ANY' }, 'any'],
     [{ t: 'NEXT' }, 'next|coming|upcoming'],
-    // "the following Saturday": alone the coming one; after a named weekend, its day of the weekend after (R25; owner, 2026-11-13)
     [{ t: 'NEXT', after: true }, 'following'],
     [{ t: 'THIS' }, 'this'],
     [{ t: 'PAST' }, 'ago'],
     [{ t: 'WEEK' }, 'week'],
     [{ t: 'WEEKS' }, 'weeks'],
     [{ t: 'WEEKEND' }, 'weekend|wknd'],
-    // "the whole weekend": a weekend said whole; after a weekend already named it is that one (R2; owner, 2026-11-13)
     [{ t: 'WEEKEND', whole: true }, 'the whole weekend|all weekend|all weekend long'],
-    // Monday to Friday of the days said: "weekday" (R9; owner, 2026-11-13)
+    // Monday to Friday of the days said: "weekday" (R9)
     [{ t: 'WORKDAYS' }, 'weekday|weekdays|working day|working days'],
-    // "a fortnight on Saturday": that weekday two weeks after its coming one (R21; owner, 2026-11-13)
+    // "a fortnight on Saturday": that weekday two weeks after its coming one (R21)
     [{ t: 'FORTNIGHT' }, 'fortnight|a fortnight'],
-    // The coming year: "Saturday 9 January next year" (R4; owner, 2026-11-13)
+    // The coming year: "Saturday 9 January next year" (R4)
     [{ t: 'NEXTYEAR' }, 'next year'],
     [{ t: 'WEEKENDPL' }, 'weekends'],
     [{ t: 'MONTH' }, 'month'],
@@ -146,11 +138,11 @@ export const en: Language = {
     // "8ish", "11 or so": the hour as said (R10)
     [{ t: 'ABOUT' }, 'ish|or so|approximately|roughly'],
     [{ t: 'ATFROM' }, 'after'],
-    // "anytime after 8": the hour after it, as "after 8" (R10; owner, 2026-11-13)
+    // "anytime after 8": the hour after it, as "after 8" (R10)
     [{ t: 'ANYTIME' }, 'anytime|any time|at any time'],
-    // "same time": the last hour said (R13; owner, 2026-11-13)
+    // "same time": the last hour said (R13)
     [{ t: 'SAMEHOUR' }, 'same time|the same time|at the same time'],
-    // "1pm both days": the time is each day's (R13; owner, 2026-11-13)
+    // "1pm both days": the time is each day's (R13)
     [{ t: 'EACH' }, 'both days|either day|on both days|on either day|both'],
     [{ t: 'NOON' }, 'noon|midday'],
     [{ t: 'MIDNIGHT' }, 'midnight'],
@@ -165,9 +157,7 @@ export const en: Language = {
     // Today named by a part of the day: today, with the part reported as vague unless a clock time follows.
     [{ t: 'TODAYPART', half: 'PM' }, 'tonight|tonite|2nite|this evening|this afternoon'],
     [{ t: 'TODAYPART', half: 'AM' }, 'this morning'],
-    // also a vague part of a month ("late July")
     [{ t: 'VAGUE', part: true }, 'early|late'],
-    // The half of the day said after the hour ("10 at night"): next to a number they are its mark, not vague
     [{ t: 'VAGUE', half: 'PM', clock: true }, 'in the evening'],
     [{ t: 'VAGUE', half: 'AM', clock: true, twelve: 12 }, 'in the morning'],
     [{ t: 'VAGUE', half: 'PM', clock: true, twelve: 12 }, 'in the afternoon'],
@@ -178,7 +168,7 @@ export const en: Language = {
     [{ t: 'VAGUE', half: 'PM' }, 'evenings'],
     [{ t: 'VAGUE', half: 'AM' }, 'mornings'],
     [{ t: 'VAGUE', half: 'PM' }, 'afternoons'],
-    // after work settles pm for a bare hour (R28; owner, 2026-11-13)
+    // after work settles pm for a bare hour (R28)
     [{ t: 'VAGUE', half: 'PM' }, 'after work'],
     [{ t: 'VAGUE' }, 'after lunch|after dinner'],
     [{ t: 'VAGUE', half: 'PM' }, 'night|nite|nights'],
@@ -188,7 +178,7 @@ export const en: Language = {
       'lunchtime|lunch time|around lunchtime|at lunchtime',
     ],
 
-    // ── holidays (fixed date) and movable ones (not understood for now, R17) ──
+    // ── holidays (fixed date) and movable ones (not understood, R17) ──────
     [{ t: 'HOLIDAY', month: 12, day: 25 }, 'christmas|christmas day|xmas'],
     [{ t: 'HOLIDAY', month: 12, day: 24 }, 'christmas eve'],
     [{ t: 'HOLIDAY', month: 12, day: 31 }, 'new year s eve|new years eve'],
@@ -198,7 +188,7 @@ export const en: Language = {
     [{ t: 'HOLIDAY', month: 10, day: 31 }, 'halloween'],
     // "Christmas, which is a Friday": the date that follows names the holiday's day (R17)
     [{ t: 'NAMELY' }, 'which is|which will be|that is|that will be'],
-    // "i.e. Tuesday": the day already said, said again (R24; owner, 2026-11-13)
+    // "i.e. Tuesday": the day already said, said again (R24)
     [{ t: 'NAMELY' }, 'i e|namely'],
     [{ t: 'MOVABLE' }, 'easter|good friday|thanksgiving|black friday|easter monday'],
 
@@ -210,10 +200,8 @@ export const en: Language = {
       { t: 'FILLER' },
       'let s|lets|let|us|meet|meeting|brunch|drinks|how|what|maybe|perhaps|we|could',
     ],
-    // glued to a number it ends a Spanish ordinal ("2do")
     [{ t: 'FILLER', ordinal: true }, 'do'],
     [{ t: 'FILLER' }, 'can|please'],
-    // what follows names what the plan is for ("for the quiz"; R27)
     [{ t: 'FILLER', purpose: true }, 'for'],
     [
       { t: 'FILLER' },
@@ -225,7 +213,6 @@ export const en: Language = {
       { t: 'FILLER' },
       'your call|you decide|up to you|as usual|whichever suits|whichever suits you|whichever works',
     ],
-    // the number of a game is its name, never a day ("football 7", "5 a side"); the game itself is a word nothing reads
     [{ t: 'UNK', game: true }, 'football|futsal'],
     [{ t: 'UNK', side: true }, 'side'],
 

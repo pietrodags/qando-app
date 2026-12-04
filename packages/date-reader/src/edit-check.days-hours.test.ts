@@ -1,6 +1,3 @@
-// More cases of the check of an edit: the numbers used as a day of the month or an hour, and the
-// week and month references. Each is a phrase as written and the edit judged: kept (`keeps`) or
-// discarded (`breaks`).
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

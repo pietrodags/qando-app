@@ -1,7 +1,5 @@
-// The phrase reader: turns the organizer's phrase into a *reading* (the parts the phrase names,
-// see `reading.ts` for its shape), with no calendar arithmetic. The calendar (`calendar.ts`)
-// turns a reading into options. The grammar reads tokens and never names a word: the words are
-// in the vocabulary.
+// The grammar reads tokens and never names a word (the words are in the vocabulary), and does no
+// calendar arithmetic (the calendar does).
 import { known } from './known.js';
 import type {
   Clock,
@@ -25,7 +23,7 @@ import type {
 import { isYear, plain, tokenize, type Token, type TokenType } from './tokenizer.js';
 
 // Words that speak of dates: inside a condition unrelated to dates (R27) they are still read or reported,
-// never ignored ("mañana a las 9 y si no pasado"; owner, 2026-11-12).
+// never ignored ("mañana a las 9 y si no pasado").
 const SAYS_WHEN = new Set<TokenType>([
   'WD',
   'PAST',
@@ -70,7 +68,7 @@ const NOISE = new Set<TokenType>([
   'ALLDAY',
 ]);
 
-/** "el sábado a las 10, no, a las 11": a phrase that corrects itself (R30; owner, 2026-11-12). */
+/** "el sábado a las 10, no, a las 11": a phrase that corrects itself (R30). */
 const corrects = (toks: readonly Token[]) =>
   toks.some(
     (token, k) => token.t === 'NEG' && k > 0 && toks[k + 1]?.t === 'COMMA' && k + 2 < toks.length,
@@ -103,7 +101,6 @@ const STRETCH = new Set<Expr['kind']>([
   'weekends',
   'days',
 ]);
-/** Monday to Friday. */
 const WORKWEEK = [1, 2, 3, 4, 5];
 
 /**
@@ -146,7 +143,7 @@ function itemOf({ end, ...draft }: Draft, phrase: string): Item {
 
 /**
  * "next week, Wednesday or Thursday at 8 pm", "la semana que viene el martes": a week said right before
- * weekdays is the week they belong to, never an option of its own (R5; owner, 2026-11-13). A weekday
+ * weekdays is the week they belong to, never an option of its own (R5). A weekday
  * joined to the week by "y" or "o" is not framed ("la semana que viene y el sábado").
  */
 function framedByWeeks(items: Draft[]): Draft[] {
@@ -179,7 +176,7 @@ function framedByWeeks(items: Draft[]): Draft[] {
 /**
  * "el 7 de julio a las 21:30, que es martes", "el divendres 26 per la nit, o sea el viernes, a les 10": a bare
  * weekday after "que es", "o sea", "es decir", "és a dir", "i.e." names the day said just before it, never a new
- * one; the calendar gives the *mismatch* notice when it is not that day's weekday (R24; owner, 2026-11-13).
+ * one; the calendar gives the *mismatch* notice when it is not that day's weekday (R24).
  */
 function restatedDays(items: Draft[]): Draft[] {
   return items.filter((item, n) => {
@@ -218,7 +215,7 @@ const bareWeekday = (expr: Expr): number | undefined =>
 /**
  * "el 3 o el 10 de julio, viernes los dos", "the 3rd or the 10th of July, both Fridays", "el 3 de julio, viernes":
  * a bare weekday set right after dated days that name no weekday says which weekday they are, never a new day;
- * the calendar gives the *mismatch* notice when one is not (R24; owner, 2026-11-13). A weekday joined to them by
+ * the calendar gives the *mismatch* notice when one is not (R24). A weekday joined to them by
  * "y" or "o", or listed with another weekday, is an option of its own ("el 3 de julio o el viernes").
  */
 function confirmedDays(items: Draft[]): Draft[] {
@@ -259,7 +256,7 @@ function confirmedDays(items: Draft[]): Draft[] {
  * "el cap de setmana del 18 i 19 de juliol, quedem tot el cap de setmana": a weekend said whole right after
  * a weekend already named is that one, said again; "el primer finde de agosto, el 1 y el 2": day numbers set
  * after a named weekend and listed with "y" are its days, said again, and the calendar gives the *mismatch*
- * notice when they are not (R2; owner, 2026-11-13).
+ * notice when they are not (R2).
  */
 function restatedWeekends(items: Draft[]): Draft[] {
   let named: Draft | null = null; // the weekend whose days are being said: "el primer finde de agosto, el 1 y el 2"
@@ -309,7 +306,7 @@ const datedExpr = (expr: Expr) =>
 /**
  * "este finde, o si no el siguiente sábado o domingo", "this weekend or the following Saturday or Sunday": a
  * Saturday or a Sunday said "siguiente", "following" as an option after a named weekend, and the weekend days
- * listed with it, are the days of the weekend after that one (R25; owner, 2026-11-13). Alone, "el siguiente
+ * listed with it, are the days of the weekend after that one (R25). Alone, "el siguiente
  * sábado" is the coming one (R5).
  */
 function followingWeekend(items: Draft[]): Draft[] {
@@ -349,7 +346,6 @@ function followingWeekend(items: Draft[]): Draft[] {
  */
 function framedByWeekends(items: Draft[]): Draft[] {
   const dropped = new Set<Draft>();
-  /** The weekday of a Saturday or a Sunday. */
   const weekendDay = (other: Draft | undefined) =>
     other?.expr.kind === 'weekday' && [6, 0].includes(other.expr.weekday)
       ? other.expr.weekday
@@ -398,7 +394,7 @@ function framedByWeekends(items: Draft[]): Draft[] {
 /**
  * A holiday adds its date only when the phrase gives no date of its own; beside one it names the plan
  * ("los sábados 5, 12 y 19 de diciembre para la cena de navidad" adds no 25 December), unless it is
- * listed with the dates by "y", "o" or a comma ("Nochebuena o el 26"). R17, owner, 2026-11-12.
+ * listed with the dates by "y", "o" or a comma ("Nochebuena o el 26"). R17.
  */
 function holidaysAsNames(items: Draft[]): Draft[] {
   const dated = items.some(
@@ -427,7 +423,7 @@ function holidaysAsNames(items: Draft[]): Draft[] {
 
 /**
  * The same hour said again with "también" takes the half of the day said for it once ("hoy a las 10 de
- * la noche o mañana a las 10 también": 22:00 both days; R13, owner, 2026-11-12).
+ * la noche o mañana a las 10 también": 22:00 both days; R13).
  */
 function sameHourAgain(items: readonly Draft[]): void {
   const clocks = items.flatMap((item) => item.times.flatMap((time) => (time.at ? [time.at] : [])));
@@ -559,7 +555,7 @@ export function read(text: string, region?: string): Reading {
       return k + 1;
     }
     if (is(k, 'NEXTYEAR')) {
-      ref.yearOffset = 1; // "del año que viene" (R4; owner, 2026-11-13)
+      ref.yearOffset = 1; // "del año que viene" (R4)
       return k + 1;
     }
     return j;
@@ -583,11 +579,11 @@ export function read(text: string, region?: string): Reading {
   let addedAt = -1; // the token after ", y" that closed an exception: what follows is added to the phrase (R16)
   const ahead: Time[] = []; // times said before their date ("a las 18 o a las 20 el viernes"), or after a date that has its own
   let noHour = -1; // the token of a number listed as one more hour that is none ("a las 8 o 30"): reported, never read as a day
-  /** The months said before a colon or with the coming year frame what follows (owner, 2026-11-13). */
+  /** The months said before a colon or with the coming year frame what follows. */
   let framing: MonthRef[] | null = null;
   let framedFrom = -1;
 
-  /** "the twenty first of august or the twenty second": an ordinal listed after a day of the month is a day too (R16; owner, 2026-11-13). */
+  /** "the twenty first of august or the twenty second": an ordinal listed after a day of the month is a day too (R16). */
   const listedOrdinal = (k: number): boolean => {
     if (
       !is(k, 'ORD') ||
@@ -617,7 +613,7 @@ export function read(text: string, region?: string): Reading {
   /**
    * "dic: los sábados 5, 12 y 19", "next January: Saturday the 9th", "el año que viene en enero el sábado 9",
    * "en enero del año que viene el sábado 16": a month said before a colon, or with the coming year before a
-   * day, is the month of the days that follow (R4, R24; owner, 2026-11-13).
+   * day, is the month of the days that follow (R4, R24).
    */
   function monthFrame(i: number): { months: MonthRef[]; next: number } | null {
     let j = skip(i, 'ART');
@@ -770,8 +766,8 @@ export function read(text: string, region?: string): Reading {
   function holiday(i: number): Hit | null {
     let j = skip(i, 'ART');
     // "el próximo San Juan", "esta Navidad", "el San Juan que viene", "next Christmas": a fixed holiday is
-    // already the coming one, so the word adds nothing, except said on the holiday itself, where "next"
-    // means next year's (owner, 2026-11-13)
+    // already the coming one, so the word adds nothing, except said on the holiday itself, where
+    // "next" means next year's
     const fixed = (k: number) =>
       is(k, 'HOLIDAY') ||
       (is(k, 'DAY') && is(k + 1, 'DE', 'DEL') && is(skip(k + 2, 'ART'), 'HOLIDAY'));
@@ -801,7 +797,7 @@ export function read(text: string, region?: string): Reading {
     }
     // A movable holiday is never guessed (R17), nor what is named by it: "Easter weekend",
     // "el puente de mayo", "el finde de Semana Santa", "Easter Sunday".
-    // Beside a date of the phrase's own it names the plan, as a fixed one does (holidaysAsNames; owner, 2026-11-13).
+    // Beside a date of the phrase's own it names the plan, as a fixed one does (holidaysAsNames).
     if (is(j, 'MOVABLE')) {
       if (is(j + 1, 'WEEKEND', 'WEEK', 'WD', 'DAY')) {
         return { expr: { kind: 'unknown' }, next: j + 2, holiday: true };
@@ -820,7 +816,7 @@ export function read(text: string, region?: string): Reading {
   function relative(i: number): Hit | null {
     const j = skip(i, 'ART');
     const fixed = is(j, 'TODAY') ? 0 : is(j, 'TOMORROW') ? 1 : is(j, 'DAYAFTER') ? 2 : undefined;
-    const on = skip(j + 1, 'ART'); // "a fortnight on Saturday": that weekday two weeks after its coming one (R21; owner, 2026-11-13)
+    const on = skip(j + 1, 'ART'); // "a fortnight on Saturday": that weekday two weeks after its coming one (R21)
     if (is(j, 'FORTNIGHT') && is(on, 'WD')) {
       return { expr: { kind: 'weekday', weekday: val(on), weeks: 2 }, next: on + 1 };
     }
@@ -829,8 +825,8 @@ export function read(text: string, region?: string): Reading {
       return { expr: { kind: 'offset', days: 0 }, next: j + 1, half: tok(j).half }; // "esta tarde"
     }
     if (is(j, 'YESTERDAY')) return { expr: { kind: 'past' }, next: j + 1 };
-    // "mañana o pasado", "mañana a las 9 y si no pasado": a bare "pasado" after "mañana" is the day after
-    // tomorrow, said short (owner, 2026-11-12); never the "pasado" of a weekday, a week or a month
+    // "mañana o pasado", "mañana a las 9 y si no pasado": a bare "pasado" after "mañana" is the day
+    // after tomorrow, said short; never the "pasado" of a weekday, a week or a month
     if (
       j === i &&
       is(j, 'PAST') &&
@@ -1000,7 +996,7 @@ export function read(text: string, region?: string): Reading {
   }
   function weekend(i: number): Hit | null {
     let j = skip(i, 'ART', 'EVERY', 'ARTPL');
-    const any = is(j, 'ANY'); // "any weekend in September", "cualquier fin de semana de septiembre": each of them (R2; owner, 2026-11-13)
+    const any = is(j, 'ANY'); // "any weekend in September", "cualquier fin de semana de septiembre": each of them (R2)
     if (any) j++;
     let nth: Nth | null = null;
     let count: number | null = null;
@@ -1075,8 +1071,8 @@ export function read(text: string, region?: string): Reading {
         };
       }
       if (r) return { expr: { kind: 'weekend', containing: r.ref }, next: r.next };
-      // "el finde de la semana que viene", "… de la semana del 6 de julio": the weekend of the week named,
-      // never that whole week too (owner, 2026-11-25)
+      // "el finde de la semana que viene", "… de la semana del 6 de julio": the weekend of the week
+      // named, never that whole week too
       const named = period(j);
       const offset = named?.period.weekOffset;
       if (named && offset !== undefined) {
@@ -1273,7 +1269,7 @@ export function read(text: string, region?: string): Reading {
   /**
    * "cualquier tarde de la semana que viene", "any evening from July 6 to July 9": every day, the time vague (R9, R16).
    * "Entre semana", "laborable", "weekday" after "cualquier", "any" keep Monday to Friday of them: "any weekday evening
-   * in the week of 20 July", "cualquier día laborable de la semana del 6 al 10 de julio" (R9; owner, 2026-11-13).
+   * in the week of 20 July", "cualquier día laborable de la semana del 6 al 10 de julio" (R9).
    */
   function anyPart(i: number): Hit | null {
     if (!is(i, 'ANY')) return null;
@@ -1416,7 +1412,7 @@ export function read(text: string, region?: string): Reading {
       next,
     });
     if (is(j, 'SAMEHOUR')) {
-      // "o el viernes a la misma hora", "or Saturday same time": the last hour said (R13; owner, 2026-11-13)
+      // "o el viernes a la misma hora", "or Saturday same time": the last hour said (R13)
       const last = [...items.flatMap((item) => item.times), ...ahead]
         .filter((time): time is TimeAt | TimeRange => Boolean(time.at ?? time.start))
         .at(-1);
@@ -1427,7 +1423,7 @@ export function read(text: string, region?: string): Reading {
       );
     }
     if (is(j, 'ANYTIME') && is(j + 1, 'ATFROM', 'FROM')) {
-      // "anytime after 8" is "after 8" (R10; owner, 2026-11-13)
+      // "anytime after 8" is "after 8" (R10)
       const after = timeQual(j + 1, afterDate);
       return after && { ...after, time: { ...after.time, ...piece(i, after.next) } };
     }
@@ -1600,7 +1596,7 @@ export function read(text: string, region?: string): Reading {
     while (from < to && NOISE.has(tok(from).t)) from++;
     while (to > from && NOISE.has(tok(to - 1).t)) to--;
     const leading = items.length === 0;
-    // "para el vermut", "for the camping trip": the words after "para", "per", "for" with no date word name the plan (R27; owner, 2026-11-13)
+    // "para el vermut", "for the camping trip": the words after "para", "per", "for" with no date word name the plan (R27)
     let p = from - 1; // the word may close a time read before ("de 12:00 a 15:00 para el vermut")
     while (p >= 0 && NOISE.has(tok(p).t) && !tok(p).purpose) p--;
     const plan =
@@ -1705,7 +1701,7 @@ export function read(text: string, region?: string): Reading {
       let allDay = false; // "todo el día" said: the phrase has its time
       const hourOf = (time: Time): number | undefined => (time.at ?? time.start)?.h;
       const give = (time: Time, word: { half: Half | null; used?: boolean }): void => {
-        // "las mañanas de 10 a 1": a morning that ends at an earlier hour than it starts runs past noon (10:00–13:00; R28, owner, 2026-11-13)
+        // "las mañanas de 10 a 1": a morning that ends at an earlier hour than it starts runs past noon (10:00–13:00; R28)
         const pastNoon =
           word.half === 'AM' &&
           time.start !== undefined &&
@@ -1826,7 +1822,7 @@ export function read(text: string, region?: string): Reading {
           j = k + 1;
           continue;
         }
-        // "siempre por la tarde", "1pm both days", "todos por la tarde": the time is each day's (R13; owner, 2026-11-13)
+        // "siempre por la tarde", "1pm both days", "todos por la tarde": the time is each day's (R13)
         if (
           is(k, 'EACH') ||
           (is(k, 'EVERY') && (is(k + 1, 'VAGUE') || timeQual(k + 1, true) !== null))
@@ -1957,7 +1953,7 @@ export function read(text: string, region?: string): Reading {
   }
   const [only] = halves;
   const said = halves.size === 1 && only ? only : null;
-  // "comida": 12 to 4 only
+  // a lunch word speaks only for the hours its row lists ("comida")
   const hours =
     said && saying.every((token) => token.hours !== undefined) ? saying[0]?.hours : undefined;
   const halfHours = hours === true ? undefined : hours;

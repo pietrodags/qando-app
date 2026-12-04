@@ -1,7 +1,5 @@
-// The shape of the vocabulary: what a phrase means to the grammar, and the words of a language.
 import type { Half } from '../reading.js';
 
-/** The kinds of words the grammar reads. */
 export type TermType =
   | 'WD'
   | 'WDABBR'
@@ -99,21 +97,21 @@ export interface Term {
    * hours: the bare hours a meal word says the half of the day of, from the first to the last.
    */
   readonly hours?: true | readonly [number, number];
-  /** "También": what follows is added to what was said. */
+  /** "También": what follows is a day added, never one more left out ("excepto el jueves, y también el sábado"; R16). */
   readonly also?: true;
-  /** "Si no": "or else" before a date, a condition elsewhere. */
+  /** "Si no": "or else" before a date ("si no el martes"), a condition elsewhere ("si no llueve"; R27). */
   readonly cond?: true;
-  /** "Siguiente": after a named weekend, its day of the weekend after. */
+  /** "Siguiente": alone the coming one ("el siguiente sábado"); after a named weekend, its day of the weekend after (R25). */
   readonly after?: true;
-  /** A weekend said whole ("todo el fin de semana"). */
+  /** A weekend said whole ("todo el fin de semana"); after a weekend already named it is that one (R2). */
   readonly whole?: true;
-  /** "Mañana": right after a weekday it is the morning. */
+  /** "Mañana": right after a weekday it is the morning ("sábado mañana"). */
   readonly morning?: true;
-  /** "Al mediodía": beside a bare hour from 1 to 4, a lunch word. */
+  /** "Al mediodía": noon alone; beside a bare hour from 1 to 4, a lunch word that settles its half (R28). */
   readonly lunch?: true;
-  /** "Y cuarto": also the end of a list of ordinals. */
+  /** "Y cuarto": also the end of a list of ordinals ("el segundo y cuarto sábado"). */
   readonly fourth?: true;
-  /** What "12" means with this word: noon (12) or midnight (24). */
+  /** What "12" means with this word: noon (12: "las 12 de la mañana") or midnight (24: "las 12 de la noche"; R29). */
   readonly twelve?: 12 | 24;
   /** A vague time that is also a vague part of a month ("late July"). */
   readonly part?: true;
@@ -127,11 +125,11 @@ export interface Term {
   readonly chat?: true;
   /** "Dos": after "los", "els", said as an aside, both of the options ("viernes los dos"). */
   readonly both?: true;
-  /** A game the number after it belongs to ("fútbol 7"). */
+  /** A game the number after it belongs to: its name, never a day ("fútbol 7"). */
   readonly game?: true;
   /** "Side": after a number and "a", the name of a game ("5 a side"). */
   readonly side?: true;
-  /** A word that says what a plan is for ("para el vermut", "for the quiz"). */
+  /** A word that says what a plan is for ("para el vermut", "for the quiz"; R27). */
   readonly purpose?: true;
   /** A month that is also another word ("we may meet"): alone it is the month only with a capital ("May"). */
   readonly capital?: true;
@@ -193,6 +191,5 @@ export interface Language {
   readonly notTypos: readonly string[];
   /** The short forms of chat, each with the word it is read as ("xa" = "para"). */
   readonly shorthand: readonly (readonly [string, string])[];
-  /** The words of the check of an edit this language has. */
   readonly edits: Partial<EditWords>;
 }

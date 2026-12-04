@@ -1,5 +1,3 @@
-// The cases of the check of an edit about the half of the day the edit settles: each a phrase as
-// written and the edit judged, kept (`keeps`) or discarded (`breaks`).
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 
@@ -19,7 +17,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     breaks('el viernes a las 8', 'el viernes a las 8 de la tarde');
     breaks('dissabte a les 10 del matí', 'dissabte a les 10 del vespre');
     breaks('el sábado por la mañana a las 10', 'el sábado por la mañana a las 10 o por la tarde');
-    // "en la tarde", "en la mañana" are "por la tarde", "por la mañana" (owner, 2026-11-15)
+    // "en la tarde", "en la mañana" are "por la tarde", "por la mañana"
     keeps(
       'quedamos en el sábado 20 a las 6 en la tarde o si no en el domingo en la mañana, como os cuadre',
       'el sábado 20 a las 6 de la tarde o el domingo por la mañana',

@@ -1,9 +1,5 @@
-// The calendar: turns a reading (see `reading.ts` for its shape) into the options the organizer
-// reviews. All calendar arithmetic and all the owner's reading rules that need "today" live here
-// (R3–R7, R11–R13, R16, R18–R20, R22, R24, R26, R28), so every reader shares them. Dates are
-// calendar values (YYYY-MM-DD), no zones. The answer carries every notice the organizer sees,
-// each with its fragment and the dates it speaks of, and, for a time whose half of the day was
-// not said, what to ask and of which dates (see `dates-read.ts`).
+// All calendar arithmetic and every reading rule that needs "today" live here: the phrase
+// reader is given no "today". Dates are calendar values (YYYY-MM-DD), no zones.
 import { MAX_OPTIONS, latestOptionDate } from '@qando/domain';
 import type { ClockTime, DatesRead, ReadDates, ReadNotice, TimeQuestion } from './dates-read.js';
 import { known } from './known.js';
@@ -24,9 +20,9 @@ import type {
   Time,
 } from './reading.js';
 
-/** A day this many days away is beyond the twelve months, as is any day further ("dentro de 4294967296 días"). */
+/** A day this many days away is beyond the latest option date, as is any day further ("dentro de 4294967296 días"). */
 const FAR_AWAY = 1000;
-/** A day and month this many days back (or fewer) is a past date, not next year's (R4; owner, 2026-11-11). */
+/** A day and month this many days back (or fewer) is a past date, not next year's (R4). */
 const PAST_GRACE_DAYS = 30;
 /** A stretch of days, from the first to the last (a single day has both the same). */
 type Stretch = [from: string, to: string];
@@ -64,8 +60,8 @@ const daysBetween = (from: string, to: string) => {
 };
 /**
  * The first `count` days from `first` on that pass `wanted`, whatever the number written ("los
- * próximos 4294967296 lunes"): they stop a week past the twelve months, where one day beyond them
- * is enough for the notice (R19).
+ * próximos 4294967296 lunes"): they stop a week past the latest option date, where one day
+ * beyond it is enough for the notice (R19).
  */
 function counted(first: string, count: number, today: string, wanted: (day: string) => boolean) {
   const last = plus(latestOptionDate(today), 7);
@@ -149,7 +145,7 @@ function underway(s: DayRef, e: DayRef, today: string): Stretch[] | Failure | nu
 
 /**
  * A month said at one end of a range of days is the month of both ends: "del 28 al 3 de enero", "entre el 1 y
- * el 15 de septiembre" (09-01…09-15), "del 28 de julio al 3" (R22; owner, 2026-11-13). Fills `s` and `e` in place.
+ * el 15 de septiembre" (09-01…09-15), "del 28 de julio al 3" (R22). Fills `s` and `e` in place.
  */
 function shareMonth(s: DayRef, e: DayRef): void {
   if (s.month === undefined && s.day !== undefined && e.month !== undefined) {
@@ -225,7 +221,7 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
 }
 /**
  * "De julio a septiembre" said alone: one range, from the first day of one month to the last of the
- * other (owner, 2026-11-12); one already started gives what is left of it (R31).
+ * other; one already started gives what is left of it (R31).
  */
 function throughMonths(months: MonthRef[], today: string, whole = false): Stretch[] {
   const [first, last] = [known(months[0]), known(months.at(-1))];
@@ -276,12 +272,11 @@ function nthWeekdays(
 const one = (day: string | null): Stretch[] | null => (day ? [[day, day]] : null);
 const eachDay = (days: string[]): Stretch[] => days.map((day) => [day, day]);
 const weekendOf = (saturday: string): Stretch => [saturday, plus(saturday, 1)];
-/** This weekend's Saturday, today when it is one, or the coming one. */
 const thisSaturday = (today: string) => (dow(today) === 6 ? today : comingWeekday(today, 6));
 /** The day that names a week ("la semana del 15 de junio"): one earlier in this week is this week's, never next year's. */
 const dayOfWeekNamed = (ref: DayRef, today: string) => resolveDay(ref, monday(today));
 
-/** One item's date expression → stretches [from, to] (a single day has from = to), or a reason. */
+/** One item's date expression → its stretches, or a reason. */
 function expand(expr: Expr, today: string): Stretch[] | Failure | null {
   switch (expr.kind) {
     case 'day': {
@@ -332,7 +327,7 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
         return nthWeekdays(expr.nth, expr, 6, today)?.map(weekendOf) ?? null;
       }
       if (expr.containing || expr.week !== undefined) {
-        // the weekend of a day's week or of a week named; said on its Sunday, what is left of it (owner, 2026-11-26)
+        // the weekend of a day's week or of a week named; said on its Sunday, what is left of it
         const day = expr.containing
           ? dayOfWeekNamed(expr.containing, today)
           : plus(monday(today), 7 * known(expr.week));
@@ -380,7 +375,7 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       return days ? eachDay(days) : null;
     }
     case 'days': {
-      // one option per day (R9, R16); only Monday to Friday for "entre semana", "weekday" (owner, 2026-11-13)
+      // one option per day (R9, R16); only Monday to Friday for "entre semana", "weekday"
       const { weekdays } = expr;
       const all = expand(expr.of, today);
       return Array.isArray(all)
@@ -564,8 +559,9 @@ function timeOf(time: Time, half: HalfSaid | null): ClockTime | Pending | typeof
 }
 
 /**
- * R24 (owner, 2026-11-12): a day given the month of a later one ("el lunes 29 o el miércoles 1 de julio") whose
- * weekday does not fit that month but fits the month before is in the month before: a pair across a month change.
+ * R24: a day given the month of a later one ("el lunes 29 o el miércoles 1 de julio") whose weekday
+ * does not fit that month but fits the month before is in the month before: a pair across a month
+ * change.
  */
 function monthBefore(target: DayRef, source: DayRef, today: string): void {
   if (target.weekday === undefined || source.day === undefined) return;
@@ -636,9 +632,9 @@ function inherit(items: Item[], today: string): void {
 }
 
 /**
- * R5 (owner, 2026-11-12): a bare weekday added with "y también" to a week, or to a stretch inside
- * one week, is that week's ("la semana que viene … y también el sábado"); null when it is not, or when
- * that day is today or already past (then it is the first coming one).
+ * R5: a bare weekday added with "y también" to a week, or to a stretch inside one week, is that
+ * week's ("la semana que viene … y también el sábado"); null when it is not, or when that day is
+ * today or already past (then it is the first coming one).
  */
 function sameWeek(item: Item, before: Stretch[] | null, today: string): Stretch[] | null {
   if (!item.also || item.expr.kind !== 'weekday' || !before?.length) return null;
@@ -648,7 +644,8 @@ function sameWeek(item: Item, before: Stretch[] | null, today: string): Stretch[
   return day > today ? [[day, day]] : null;
 }
 
-/** R5 (owner, 2026-11-12): "el viernes 26 o el sábado": a bare weekday joined by "o" right after a dated day is the first one after it. */
+/** R5: "el viernes 26 o el sábado": a bare weekday joined by "o" right after a dated day is the
+ * first one after it. */
 function afterDated(
   item: Item,
   previous: Item | undefined,
@@ -668,7 +665,8 @@ function afterDated(
 
 const isRecord = (node: unknown): node is Record<string, unknown> =>
   typeof node === 'object' && node !== null;
-/** "del año que viene" (owner, 2026-11-13): a reference to the coming year, wherever the expression holds one, is today's year plus one (R4). */
+/** "del año que viene": a reference to the coming year, wherever the expression holds one, is
+ * today's year plus one (R4). */
 function yearsOf(node: unknown, today: string): void {
   if (!isRecord(node)) return;
   if (typeof node.yearOffset === 'number') {
@@ -678,13 +676,14 @@ function yearsOf(node: unknown, today: string): void {
   for (const value of Object.values(node)) yearsOf(value, today);
 }
 
-/** R24 (owner, 2026-11-13): "el 7 de julio, que es martes": the weekday said again must be that day's, or nothing fits; R2 the same for a weekend's days. */
+/** R24: "el 7 de julio, que es martes": the weekday said again must be that day's, or nothing fits;
+ * R2 the same for a weekend's days. */
 const restates = ({ restated, dates }: Item, expanded: Stretch[] | Failure | null) =>
   !Array.isArray(expanded) ||
   ((restated === undefined ||
     expanded.every(([from, to]) => from === to && dow(from) === restated)) &&
     (dates === undefined || expanded.every(([from, to]) => sameDays(from, to, dates))));
-/** "el primer finde de agosto, el 1 y el 2" (R2; owner, 2026-11-13): the days said again are exactly the stretch's days. */
+/** "el primer finde de agosto, el 1 y el 2" (R2): the days said again are exactly the stretch's days. */
 function sameDays(from: string, to: string, dates: number[]): boolean {
   const days: number[] = [];
   for (let day = from; day <= to; day = plus(day, 1)) days.push(dateOf(day));
@@ -854,8 +853,8 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
       ),
     ];
     // R9: the date is kept and the time is reported. When the date keeps no option, nothing says
-    // "the day is marked": beyond the twelve months its notice quotes it whole; with every time
-    // understood already past, the other times are plainly not understood.
+    // "the day is marked": beyond the latest option date its notice quotes it whole; with every
+    // time understood already past, the other times are plainly not understood.
     const left = [
       ...item.vague.map((fragment) => ({ fragment, kind: 'timeUnclear' as const })),
       ...unread.map(({ said: fragment, kind }) => ({ fragment, kind })),
@@ -864,7 +863,7 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
       if (dates.length) board.tell({ kind, dates }, fragment);
       else if (!beyond) board.tell({ kind: 'unclear' }, fragment);
     }
-    // the part within the twelve months is kept, and the notice says there was more (R19)
+    // the part up to the latest option date is kept, and the notice says there was more (R19)
     if (beyond) board.tell({ kind: 'horizon' }, item);
     for (const option of found) {
       // an asked time is told apart by its readings: two of them may share their words
@@ -883,7 +882,7 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
   if (kept.length > MAX_OPTIONS) return alone({ kind: 'tooMany' }); // R20
   const notices = board.inOrder();
   if (!kept.length) {
-    // what does not fit, is past or lies beyond the twelve months is told fragment by fragment
+    // what does not fit, is past or lies beyond the latest option date is told fragment by fragment
     const saysWhy = ({ kind }: ReadNotice) =>
       kind === 'mismatch' || kind === 'past' || kind === 'pastTime' || kind === 'horizon';
     if (notices.some(saysWhy)) return { options: [], questions: [], notices };

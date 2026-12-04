@@ -1,6 +1,3 @@
-// More cases of the check of an edit: the month the original names, the weekdays a person reads
-// in it and the meaning of its meal words. Each is a phrase as written and the edit judged: kept
-// (`keeps`) or discarded (`breaks`).
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

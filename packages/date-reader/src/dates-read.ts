@@ -1,9 +1,6 @@
-// What the reader answers for a phrase: the options to mark, the questions to ask first about
-// a time whose half of the day was not said, and every notice the organizer sees. Options,
-// questions and notices follow the order of the phrase. Dates are calendar values (YYYY-MM-DD)
-// and times clock values (HH:MM), with no zone; a fragment is the words of the phrase quoted.
+// Dates are calendar values (YYYY-MM-DD) and times clock values (HH:MM), with no zone; a
+// fragment is the words of the phrase quoted.
 
-/** The day of an option, or its first and last day. */
 export type ReadDates =
   { kind: 'single'; date: string } | { kind: 'range'; start: string; end: string };
 
@@ -34,7 +31,6 @@ export interface TimeQuestion {
   afternoon: ClockTime;
 }
 
-/** What a notice tells; see `ReadNotice`. */
 export type NoticeKind = ReadNotice['kind'];
 
 /**
@@ -43,7 +39,8 @@ export type NoticeKind = ReadNotice['kind'];
  * About days that are marked (`dates`: the first day of each option the fragment speaks of;
  * none when a vague time was said of no day):
  * - `timeUnclear`: the time was not understood, the day is kept;
- * - `tooLate`: the time range ends after 06:00 of the next day, the day is kept with no time;
+ * - `tooLate`: the time range ends too far into the next day (`LATEST_END` in `calendar.ts`),
+ *   the day is kept with no time;
  * - `dayNotWritten`: midnight said of a day is 00:00 of the next one, the day marked;
  *   `written` says whether the phrase wrote a date ("el 20 de junio") or not (a weekday,
  *   "mañana"), for the words the notice names the day with.
@@ -53,8 +50,8 @@ export type NoticeKind = ReadNotice['kind'];
  * - `mismatch`: something does not fit, a date that does not exist;
  * - `past`: a date already past;
  * - `pastTime`: a time of today already past;
- * - `horizon`: beyond 12 months; a range that crosses them is kept up to them;
- * - `tooMany`: above 60 options; nothing is marked.
+ * - `horizon`: beyond the domain's `latestOptionDate`; a range that crosses it is kept up to it;
+ * - `tooMany`: above the domain's `MAX_OPTIONS`; nothing is marked.
  */
 export type ReadNotice =
   | { kind: 'timeUnclear' | 'tooLate'; fragment: string; dates: string[] }

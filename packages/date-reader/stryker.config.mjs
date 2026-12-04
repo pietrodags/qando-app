@@ -6,21 +6,19 @@ const files = ['src/**/*.ts'];
 // The vocabulary files are data (the words of each language), not logic.
 const notMutated = ['!src/**/*.test.ts', '!src/vocabulary/{es,ca,en,shared}.ts'];
 
-// CI runs the package's mutation testing in five parallel parts (`STRYKER_PART=1` … `5`), each
-// held to the threshold on its own; without `STRYKER_PART` every file is mutated, as locally.
-// The phrase reader holds half of the package's mutants, nearly all of them inside `read`,
-// so it is split in two by lines: part 1 takes it up to the declaration below, part 2 from that
-// declaration to the end of the file. The line is looked up at each run, so the two halves
-// follow the file as it grows. StrykerJS mutates only what lies wholly inside a range: the
-// declaration must be a function declared directly in `read`, so that only the body of `read`
-// as a whole spans both halves; the one mutant that empties it, which any test kills, belongs
-// to no part. Of the other files, the tokenizer and the calendar run against nearly every test
-// of the package (every phrase is tokenized and its days counted), so they take a part each, 3
-// and 4, and part 5 takes every other file, new files included. To rebalance when a part's job
-// nears 20 minutes of the 30 it is held to (the same run has taken half as long again on a
-// slower runner), name another such function here or give a file a part of its own; CI starts
-// each part's incremental report afresh whenever this file changes, and refuses to run when its
-// parts are not as many as the ones here.
+// CI runs the package's mutation testing in `parts` parallel parts (`STRYKER_PART`), each held to
+// the threshold on its own; without `STRYKER_PART` every file is mutated, as locally. The phrase
+// reader holds half of the package's mutants, nearly all of them inside `read`, so it is split in
+// two by lines at the declaration below; the line is looked up at each run, so the halves follow
+// the file as it grows. StrykerJS mutates only what lies wholly inside a range: the declaration
+// must be a function declared directly in `read`, so that only the body of `read` as a whole
+// spans both halves; the one mutant that empties it, which any test kills, belongs to no part.
+// The tokenizer and the calendar run against nearly every test of the package (every phrase is
+// tokenized and its days counted), so they take a part each; the last part takes every other
+// file, new files included. To rebalance when a part's job nears 20 minutes (CI stops it at its
+// `timeout-minutes`; the same run has taken half as long again on a slower runner), name another
+// such function here or give a file a part of its own; CI starts each part's incremental report
+// afresh whenever this file changes, and refuses to run when its parts are not as many as `parts`.
 const parts = 5;
 const reader = 'src/phrase-reader.ts';
 const secondHalfStarts = '  function pattern(';

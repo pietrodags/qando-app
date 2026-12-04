@@ -1,16 +1,12 @@
-// The vocabulary of the date reader: the words of every language merged into the one lookup the
-// grammar uses. Every entry maps a phrase (lower case, no accents, words separated by one space)
-// to a term the grammar reads. The grammar never names a word: adding a synonym, an abbreviation
-// or a language is adding rows to the language files and a case to the evaluation set.
+// The grammar never names a word: adding a synonym, an abbreviation or a language is adding rows
+// to the language files and a case to the evaluation set.
 import { ca } from './ca.js';
 import { en } from './en.js';
 import { es } from './es.js';
 import { shared } from './shared.js';
 import type { EditWords, Language, Term } from './term.js';
 
-/**
- * The languages. A phrase listed in more than one means the same in each.
- */
+/** A phrase listed in more than one language means the same in each. */
 const LANGUAGES: readonly Language[] = [es, en, ca, shared];
 
 let terms: ReadonlyMap<string, Term> | undefined;
@@ -38,19 +34,16 @@ export function vocabulary(): ReadonlyMap<string, Term> {
   return terms;
 }
 
-/** Words that look like a typo of a vocabulary word but are not (kept out of the fuzzy match). */
 export function wordsThatAreNotTypos(): ReadonlySet<string> {
   notTypos ??= new Set(LANGUAGES.flatMap((language) => language.notTypos));
   return notTypos;
 }
 
-/** The short forms of chat of every language, each with the word it is read as ("xa" = "para"). */
 export function chatShorthand(): ReadonlyMap<string, string> {
   shorthand ??= new Map(LANGUAGES.flatMap((language) => language.shorthand));
   return shorthand;
 }
 
-/** The words of the check of an edit, those of every language together. */
 export function editWords(): EditWords {
   const all = <K extends keyof EditWords>(list: K): EditWords[K][number][] =>
     LANGUAGES.flatMap((language): EditWords[K][number][] => [...(language.edits[list] ?? [])]);
