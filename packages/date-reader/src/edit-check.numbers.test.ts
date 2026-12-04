@@ -1,5 +1,3 @@
-// The cases of the numbers of an edit: how the number words of the original are read (typos,
-// words glued or split, tens and units, minutes) and which numbers the edit may then write.
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

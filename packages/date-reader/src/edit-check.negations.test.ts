@@ -1,5 +1,3 @@
-// More cases of the check of an edit: the order of the weekdays and the date negations ("menos",
-// "except", a "no" right after a date, "can't"), each a phrase as written and the edit judged.
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

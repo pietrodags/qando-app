@@ -1,5 +1,3 @@
-// The cases of the check of an edit, each a phrase as written and the edit judged: kept (`keeps`)
-// or discarded (`breaks`).
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 
@@ -130,7 +128,7 @@ describe('keepsWhen', () => {
       'el sábado a las 10 y el domingo también a las 10 de la mañana',
       'el sábado a las 10 de la mañana y el domingo a las 10 de la mañana',
     );
-    breaks('finde que viene', 'el sábado o el domingo de la semana que viene'); // a weekend never split (owner, 2026-11-13)
+    breaks('finde que viene', 'el sábado o el domingo de la semana que viene'); // a weekend never split
   });
 
   it('an edit that names a weekday the original does not name is discarded (owner, 2026-11-12)', () => {
@@ -164,8 +162,8 @@ describe('keepsWhen', () => {
     );
     keeps('ds o dg x la tarde', 'el dissabte o el diumenge a la tarda');
     breaks('este finde', 'el viernes o el sábado');
-    // a weekend said alone is never split into its two days (owner, 2026-11-13): R2 reads "el sábado o el domingo
-    // de cualquier fin de semana" as single days, the weekend as one range
+    // a weekend said alone is never split into its two days: R2 reads "el sábado o el domingo de
+    // cualquier fin de semana" as single days, the weekend as one range
     breaks(
       'Podemos ir cualquier fin de semana de septiembre.',
       'Podemos ir el sábado o el domingo de cualquier fin de semana de septiembre.',
@@ -297,7 +295,7 @@ describe('keepsWhen', () => {
       'de lunes a viernes de la semana que viene a las dos, para comer',
     );
     keeps('el sábado no me va, el domingo a las 8', 'el domingo a las 8');
-    // discarded before 2026-11-13: the negation goes with its date, as in "mañana no que tengo reunión, pasado mañana…"
+    // the negation goes with its date, as in "mañana no que tengo reunión, pasado mañana…"
     keeps('el viernes no me va, el sábado a las 8', 'el sábado a las 8');
     keeps('dissabte no puc, diumenge a les 6', 'diumenge a les 6');
     // … but a span in the edit that still covers the day left out keeps the negation needed

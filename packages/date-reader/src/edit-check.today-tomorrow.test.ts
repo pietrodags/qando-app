@@ -1,6 +1,3 @@
-// More cases of the check of an edit: the days counted from today ("hoy", "mañana", "pasado
-// mañana") the edit may name. Each is a phrase as written and the edit judged: kept (`keeps`)
-// or discarded (`breaks`).
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

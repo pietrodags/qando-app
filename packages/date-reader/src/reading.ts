@@ -1,6 +1,5 @@
-// The reading of a phrase: the parts the phrase names, as said, before any calendar arithmetic.
-// The phrase reader writes it and the calendar turns it into options; any other reader must
-// write the same shape.
+// The parts a phrase names, as said, before any calendar arithmetic: the phrase reader writes
+// them and the calendar turns them into options.
 
 /**
  * Words of the phrase as written, and where they start in it (the place of their first
@@ -11,7 +10,6 @@ export interface Fragment {
   offset: number;
 }
 
-/** The half of the day. */
 export type Half = 'AM' | 'PM';
 
 /**
@@ -158,14 +156,12 @@ export interface Clock {
   zero: boolean;
 }
 
-/** One clock time said of an item, with the words of the phrase that say it. */
 export interface TimeAt extends Fragment {
   at: Clock;
   start?: never;
   end?: never;
   unreadable?: never;
 }
-/** A range of clock times said of an item. */
 export interface TimeRange extends Fragment {
   start: Clock;
   end: Clock;
@@ -179,7 +175,6 @@ export interface TimeUnreadable extends Fragment {
   start?: never;
   end?: never;
 }
-/** A time said of an item. */
 export type Time = TimeAt | TimeRange | TimeUnreadable;
 
 /** Days left out of an item: the nth stretch, a weekday, a day (of a month), a whole month. */
@@ -189,10 +184,7 @@ export type Except =
   | { day: number; month?: number; nth?: never; weekday?: never }
   | { month: number; nth?: never; weekday?: never; day?: never };
 
-/**
- * One thing the phrase names: a date expression with its times and exceptions, and the words of
- * the phrase that say it.
- */
+/** One thing the phrase names. */
 export interface Item extends Fragment {
   expr: Expr;
   times: Time[];

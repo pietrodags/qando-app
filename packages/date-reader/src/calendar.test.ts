@@ -333,7 +333,7 @@ describe('calendar: weekends (R2, R6, R26)', () => {
     ['el sábado del finde de la semana que viene', monday, ['2026-06-27']],
     ['el finde de esta semana', '2026-06-20', ['2026-06-20→2026-06-21']],
     ['el finde de la semana que viene', '2026-06-21', ['2026-06-27→2026-06-28']],
-    // said on its Sunday: what is left of it, as "esta semana" said on a Sunday (owner, 2026-11-26)
+    // said on its Sunday: what is left of it, as "esta semana" said on a Sunday
     ['el finde de esta semana', '2026-06-21', ['2026-06-21']],
     ['el finde de esta semana o el siguiente sábado', '2026-06-21', ['2026-06-21', '2026-06-27']],
     ['el finde de la semana después de la que viene', monday, ['2026-07-04→2026-07-05']],

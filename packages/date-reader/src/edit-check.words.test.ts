@@ -1,4 +1,3 @@
-// The words the check of an edit takes from each language file, beyond the reader's own.
 import { describe, expect, it } from 'vitest';
 import { keepsWhen } from './edit-check.js';
 

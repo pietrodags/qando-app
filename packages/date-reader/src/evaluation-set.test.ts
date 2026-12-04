@@ -1,7 +1,6 @@
 // The evaluation set: phrases an organizer may write, each with the day it is written on, the
-// region of the browser and the answer the owner expects: the options, the questions and the
-// notices with their fragments and dates, all in the phrase's order. The agreed score is 100 %:
-// a case that stops passing fails the tests.
+// region of the browser and the answer expected: the options, the questions and the notices
+// with their fragments and dates, all in the phrase's order. Every case must pass.
 import { readFileSync } from 'node:fs';
 import { MAX_OPTIONS, type ProposedOption, validateOptions, withinOneHour } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
