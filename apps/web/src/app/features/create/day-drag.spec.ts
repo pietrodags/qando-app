@@ -42,7 +42,6 @@ interface Pointer {
 describe('DayDrag', () => {
   let fixture: ComponentFixture<Host>;
   let host: Host;
-  /** The element under the pointer, as the last pointer event left it. */
   let under: Element | null;
   /** The pointers kept for an element: jsdom has no pointer capture, nor `elementFromPoint`. */
   let captured: [Element, number][];
@@ -58,7 +57,6 @@ describe('DayDrag', () => {
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     host = fixture.componentInstance;
-    // The element is 300 px wide, from 100 to 400.
     find('.grid').getBoundingClientRect = () => new DOMRect(100, 0, 300, 200);
   });
 
@@ -90,14 +88,12 @@ describe('DayDrag', () => {
     target.dispatchEvent(event);
   }
 
-  /** A touch moves on `target`: whether the page may scroll with it. */
   function scrolls(target: Element): boolean {
     const event = new Event('touchmove', { bubbles: true, cancelable: true });
     target.dispatchEvent(event);
     return !event.defaultPrevented;
   }
 
-  /** The mouse is pressed on the 16th, at 200 × 50. */
   function pressOn16(init: Pointer = {}): void {
     fire(day(16), 'pointerdown', init);
   }
@@ -298,7 +294,6 @@ describe('DayDrag', () => {
   describe('a finger or a pen', () => {
     const finger = { pointerType: 'touch', pointerId: 7 };
 
-    /** The finger is pressed on the 16th and has rested on it. */
     function restOn16(): void {
       pressOn16(finger);
       host.directive().rested('2026-06-16');
@@ -309,7 +304,6 @@ describe('DayDrag', () => {
       fire(day(16), 'pointermove', { ...finger, x, over });
     }
 
-    /** The finger lifts where it is. */
     function lift(): void {
       fire(day(16), 'pointerup', { ...finger, buttons: 0, over: under });
     }

@@ -1,9 +1,7 @@
 @use 'controls';
 @use 'breakpoints' as bp;
 
-// "¡Hecho!", the event created: the green card of the voting page's thanks, the link to share in
-// a white well and the ways to share it, when the results come, then the way to the management page and to another
-// event. Each part comes in after the one before; reduced motion shows them at once.
+// The green card of the voting page's thanks (`vote-thanks.scss`).
 :host {
   display: block;
   padding: var(--q-space-11) var(--q-space-8) var(--q-space-10);
@@ -65,7 +63,6 @@
   font-size: var(--q-fs-base);
 }
 
-// The link to vote, whole: a press selects all of it, to copy.
 .link {
   max-width: var(--q-thanks-change-max);
   margin: var(--q-space-7) auto 0;
@@ -79,7 +76,6 @@
   user-select: all;
 }
 
-// The row of share icons, under the link.
 .share {
   margin-top: var(--q-space-10);
 }
@@ -145,7 +141,6 @@
   }
 }
 
-// The icon spins and grows into place.
 @keyframes celebrate {
   from {
     opacity: 0;
@@ -158,7 +153,6 @@
   }
 }
 
-// Each text grows into place.
 @keyframes rise {
   from {
     opacity: 0;

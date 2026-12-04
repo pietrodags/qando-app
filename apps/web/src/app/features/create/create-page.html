@@ -16,7 +16,6 @@
         />
       </ng-template>
       @if (timesAsked()) {
-        <!-- The times, then their summary in their place, on the same columns. -->
         <ng-template [appStep]="'create.step' | transloco: { step: 3 }">
           @if (summary()) {
             <app-wizard-summary

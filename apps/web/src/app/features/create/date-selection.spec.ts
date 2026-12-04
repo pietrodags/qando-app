@@ -103,7 +103,6 @@ describe('the dates of the wizard', () => {
   });
 });
 
-/** The selection a drag leaves, starting from the days dragged before it. */
 function dragged(drags: readonly (readonly [string, string])[]): DateSelection {
   return drags.reduce<DateSelection>((selection, [from, to]) => {
     const drag = dragDays(selection, from, to);
@@ -707,7 +706,6 @@ describe('a day held as the first of a range', () => {
 describe('the 60 options of an event', () => {
   const range = { start: '2026-09-01', end: '2026-09-03' };
   const saved = { start: '2026-09-10', end: '2026-09-12' };
-  /** A range, a saved range and as many dates of their own in a row, from 1 July 2026. */
   function withSingles(count: number): DateSelection {
     const singles = Array.from({ length: count }, (_, place) => daysFrom('2026-07-01', place));
     return { singles, ranges: [range], saved: [saved], times: {}, timed: false };
