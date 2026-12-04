@@ -104,7 +104,7 @@ describe('keepsWhen: months and weekdays', () => {
     keeps('match, sunday at 11am', 'match, Sunday at 11am');
   });
 
-  it('an edit names no month the original does not (owner, 2026-11-15)', () => {
+  it('an edit names no month the original does not', () => {
     breaks('julio o agosto', 'junio o agosto');
     breaks('el 3 de julio o el 4 de agosto', 'el 3 de julio o el 4 de septiembre');
     breaks('el 8 a las 8', 'el 8 de julio a las 8');

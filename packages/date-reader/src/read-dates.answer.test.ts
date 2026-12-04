@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readDates, type ClockTime, type ReadNotice, type ReadOption } from './index.js';
 
-// Every phrase is written on Monday 15 June 2026, in a browser of Spain.
-const today = '2026-06-15';
+const today = '2026-06-15'; // a Monday
 
 const clock = (time: ClockTime): string =>
   time.kind === 'single' ? time.at : `${time.start}–${time.end}${time.nextDay ? '+1' : ''}`;
-/** An option as text: "2026-06-19", "2026-07-06→2026-07-10", "2026-06-19 20:00", "2026-06-19 ?0" (the time is asked by the first question). */
 const optionText = ({ dates, time }: ReadOption): string =>
   (dates.kind === 'single' ? dates.date : `${dates.start}→${dates.end}`) +
   (time ? ` ${time.kind === 'question' ? `?${time.question}` : clock(time)}` : '');
-/** A notice as text: its kind, its fragment, its dates and how the day was written. */
 const noticeText = (notice: ReadNotice): string =>
   [
     notice.kind,
@@ -23,7 +20,6 @@ const noticeText = (notice: ReadNotice): string =>
 
 interface Answer {
   options: string[];
-  /** Each question as "«fragment» dates: morning|afternoon". */
   asked: string[];
   notices: string[];
 }
