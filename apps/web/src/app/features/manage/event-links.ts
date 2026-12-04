@@ -15,7 +15,6 @@ interface EventLink {
   readonly opens: boolean;
 }
 
-/** Without the management link: it is the one the organizer is using. */
 @Component({
   selector: 'app-event-links',
   imports: [HoverTip, ManageSection, RouterLink, ShareLinks, Tooltip, TranslocoPipe],

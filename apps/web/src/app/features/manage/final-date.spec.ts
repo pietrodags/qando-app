@@ -21,7 +21,6 @@ const july6 = day('2026-07-06', 1);
 const july10 = day('2026-07-10', 2);
 const july11 = day('2026-07-11', 3);
 
-/** The usual case: confirming July 10, the recommended option, asks nothing. */
 const cena: ManagedEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',

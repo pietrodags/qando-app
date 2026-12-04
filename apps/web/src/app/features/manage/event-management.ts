@@ -56,10 +56,9 @@ export function optionsLock({ state, voters }: ManagedEvent): OptionsLock | null
 export type RetryAnswer = { readonly kind: 'retried'; readonly email: EmailState } | Management;
 
 /**
- * An `eventId` is the participation ID of the event's link. A management link's token is sent in
- * `X-Management-Token`, never in an address. A request the API turns down because the event changed
- * meanwhile (another tab, another device) answers the event as it now is; only one that did not get
- * through (network, server, rate limit) rejects, for the page to offer trying again.
+ * An `eventId` is the participation ID of the event's link. A request the API turns down because
+ * the event changed meanwhile (another tab, another device) is not a failure: its method answers
+ * the event as it now is (`replaceOptions`, a word of `OptionsSave`).
  */
 @Service()
 export class EventManagement {
