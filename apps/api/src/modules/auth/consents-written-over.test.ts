@@ -2,10 +2,8 @@ import type { BetterAuthOptions } from 'better-auth';
 import { describe, expect, it, vi } from 'vitest';
 import { consentsWrittenOver } from './consents-written-over.js';
 
-/** An error of PostgreSQL's driver, which says what was refused by its code. */
 const refused = (code: string) => Object.assign(new Error('refused'), { code });
 
-/** The consent Better Auth creates when an account answers "Permitir" and it found none. */
 const answer = {
   clientId: 'https://claude.ai/oauth/claude-code-client-metadata',
   userId: 'ana',
@@ -17,16 +15,13 @@ const answer = {
   referenceId: undefined,
 };
 
-/** A row Better Auth asks its database to create. */
 type Create = (asked: { model: string; data: Record<string, unknown> }) => Promise<unknown>;
-/** Rows Better Auth asks its database to update. */
 type Update = (asked: {
   model: string;
   where: { field: string; value: unknown }[];
   update: Record<string, unknown>;
 }) => Promise<unknown>;
 
-/** Better Auth's database as far as it is read here, whose create answers or fails as told. */
 function database(create: () => Promise<unknown>) {
   return {
     create: vi.fn<Create>(create),

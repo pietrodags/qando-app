@@ -12,7 +12,6 @@ import { signOutRouter } from './sign-out.js';
 
 const cleared = ['qando.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax'];
 
-/** The fake sessions, recording the cookies of each session ended; `fail` makes ending reject. */
 function endingSessions(fail = false): Sessions & { ended: (string | undefined)[] } {
   const ended: (string | undefined)[] = [];
   return {

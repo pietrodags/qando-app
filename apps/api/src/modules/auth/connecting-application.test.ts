@@ -9,14 +9,12 @@ import {
 } from '../../test/test-dependencies.js';
 import type { ConnectionRequests } from './connecting-application.js';
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; details: unknown[] } }).error;
 
 /** The request to connect the tests send: any text, as the fake requests judge none. */
 const asked = 'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fclient.json&exp=1&sig=abc';
 
-/** Requests to connect that all name `application`, or all expired without one; every call recorded. */
 function fakeRequests(application?: ConnectingApplication) {
   const read: string[] = [];
   const requests: ConnectionRequests = {

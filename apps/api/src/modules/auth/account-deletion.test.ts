@@ -12,11 +12,9 @@ import {
 import type { AccountDeletion, DeletionOutcome } from './account-deletion.js';
 import type { CodeDelivery } from './sign-in.js';
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number } }).error;
 
-/** An account deletion whose answers the test sets; it records every call. */
 function fakeDeletion(delivery: CodeDelivery = 'sent', outcome?: DeletionOutcome) {
   const sentTo: string[] = [];
   const tried: { accountId: string; code: string }[] = [];

@@ -1,6 +1,3 @@
-// What the sign-in no longer keeps: Better Auth's tables belong to this module, so the scheduled
-// deletion (`apps/api/src/retention`) deletes accounts, codes, sessions and what applications were
-// given here.
 import { and, eq, inArray, isNotNull, lt, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import {
@@ -27,13 +24,10 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 const applicationKeptFor = 24 * 60 * 60 * 1000;
 
 /**
- * Deletes, in the caller's transaction, the accounts that own no event and were last used more
- * than 6 months before `now` (a session created or renewed, or a token given to an application
- * or renewed by it), their sessions, what they allowed applications to do (consents and tokens,
- * whose keys to the account cascade) and what is left of the events they cancelled with them;
- * the sign-in codes and sessions expired by `now`, as a code holds the email it was asked for;
- * and what applications were given that can no longer be used (`deleteUsedUpAccess`). Answers
- * how many accounts it deleted.
+ * Deletes what the sign-in no longer keeps, in the caller's transaction (the scheduled
+ * deletion's, `apps/api/src/retention`). An account's sessions, consents and tokens go with it
+ * by the cascade of their keys; an expired code goes as it holds the email it was asked for.
+ * Answers how many accounts it deleted.
  */
 export async function deleteNoLongerKept(
   queries: Database | Transaction,

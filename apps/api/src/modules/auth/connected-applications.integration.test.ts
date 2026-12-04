@@ -43,7 +43,6 @@ import {
 import { connectedApplicationsOf } from './account-connections.js';
 import { deleteAccount } from './delete-account.js';
 
-/** The public address of qando's pages and API, which every address below hangs from. */
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 const minute = 60 * 1000;
@@ -54,11 +53,8 @@ describe('"Apps conectadas", against PostgreSQL', () => {
   let db: Database;
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
-  /** What the sign-in library reported as a problem. */
   const reported: AuthLogEntry[] = [];
-  /** The applications that publish who they are, read without leaving the computer. */
   const applications = publishedApplications();
 
   beforeAll(async () => {
@@ -98,7 +94,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** The system's clock, which the sign-in library reads, set to a time of the test's. */
   function at(time: string): void {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(time));
@@ -107,11 +102,9 @@ describe('"Apps conectadas", against PostgreSQL', () => {
   const accountOf = async (email: string) =>
     (await db.select().from(users).where(eq(users.email, email)))[0]!;
 
-  /** Connects the application to the account of that email, signed in for it, with every step. */
   const connected = async (application: PublishedApplication, email: string) =>
     connectApplication(app, { application, origin, cookie: await signedInCookie(auth, email) });
 
-  /** "Apps conectadas" as the account's page asks for it. */
   async function listOf(email: string) {
     const response = await request(app)
       .get('/api/me/connected-apps')
@@ -120,7 +113,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     return response.body as { id: string; name: string; host: string; connectedAt: string }[];
   }
 
-  /** The connection of the application in the account's list. */
   async function connectionOf(application: PublishedApplication, email: string) {
     const host = new URL(application.address).host;
     const listed = (await listOf(email)).find((connection) => connection.host === host);
@@ -128,18 +120,15 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     return listed.id;
   }
 
-  /** "Desconectar", pressed on the account's page. */
   const disconnect = async (id: string, email: string) =>
     request(app)
       .delete(`/api/me/connected-apps/${encodeURIComponent(id)}`)
       .set('Cookie', await signedInCookie(auth, email))
       .set('Origin', origin);
 
-  /** Asks the connector who it is, as an assistant does, with the application's access token. */
   const callWith = ({ access_token }: ApplicationAccess) =>
     ask(app, '2026-07-28', 'server/discover', {}, { Authorization: `Bearer ${access_token}` });
 
-  /** What the account allowed the application, and what it renews its access with. */
   async function rowsOf(application: PublishedApplication, email: string) {
     const { id } = await accountOf(email);
     const [consents, refreshTokens] = await Promise.all([
@@ -158,7 +147,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     return { consents, refreshTokens };
   }
 
-  /** A renewal the authorization server refused: the application must connect again. */
   function refusedAsInvalidGrant(answer: request.Response): void {
     expect({ status: answer.status, error: (answer.body as { error?: unknown }).error }).toEqual({
       status: 400,
@@ -166,7 +154,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     });
   }
 
-  /** Resolves once that many requests wait in the database for another one to be over. */
   const waitingInTheDatabase = (requests: number) =>
     vi.waitFor(
       async () => {

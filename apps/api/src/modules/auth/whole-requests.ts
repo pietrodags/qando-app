@@ -1,9 +1,3 @@
-// Better Auth writes what a request changes one statement at a time, each kept as soon as it is
-// made: a request that fails midway leaves the first half done (a refresh token used up and no
-// new one in its place), and two requests that take the same thing at once both find it there to
-// take. Here its database is one where what a request gives and takes is kept whole or not at
-// all, by one request at a time, without holding a connection while the request waits for
-// another server.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DBAdapter } from '@better-auth/core/db/adapter';
 import type { BetterAuthOptions } from 'better-auth';
@@ -13,7 +7,6 @@ import { refusedAsStored } from '../../db/refused-as-stored.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-/** The database as a query is sent to it: the pool, or a request's transaction. */
 export type Queries = Database | Transaction;
 
 type Adapter = DBAdapter;
@@ -22,14 +15,19 @@ type Handler = (request: Request) => Promise<Response>;
 
 /**
  * A database for Better Auth in which a request is whole from the moment it reaches what it
- * gives or takes (its code, its refresh token). Until then it is as any other request, each
- * write kept as soon as it is made: Better Auth remembers in memory what it stored on the way
- * there (an application's document) and never stores it again, so it must stay stored whatever
- * becomes of the request. From then on, starting at that call, a read too, all the request does
- * in the database is one transaction on one connection, one call at a time, committed before the
- * request is answered: what it reads of what it gives or takes, and a lock taken with that read,
- * is held until it is over. A write that fails undoes only itself, as it would on its own, so
- * code that catches a refused write and goes on behaves the same.
+ * gives or takes (its code, its refresh token), and holds no connection while it waits for
+ * another server. Better Auth alone keeps each write as soon as it is made: a request that fails
+ * midway leaves the first half done (a refresh token used up and no new one in its place), and
+ * two requests that take the same thing at once both find it there to take.
+ *
+ * Before that moment a request is as any other, each write kept as soon as it is made: Better
+ * Auth remembers in memory what it stored on the way there (an application's document) and
+ * never stores it again, so it must stay stored whatever becomes of the request. From then on,
+ * starting at that call, a read too, all the request does in the database is one transaction on
+ * one connection, one call at a time, committed before the request is answered: what it reads
+ * of what it gives or takes, and a lock taken with that read, is held until it is over. A write
+ * that fails undoes only itself, as it would on its own, so code that catches a refused write
+ * and goes on behaves the same.
  *
  * Where a model's rows are taken in turns, two requests that ask for the same row are whole one
  * after the other: the second waits, before it reads the row, until the first is over, and so
@@ -41,11 +39,10 @@ export interface WholeRequests {
   /**
    * What Better Auth is given as its `database`: `over` makes its adapter on the pool or on a
    * request's transaction, and `taken` names the models a request gives or takes: its first
-   * call on one of them, a read or a write, is where it becomes whole. Its reads are `findOne`,
-   * `findMany` and `count`; anything else writes. A model with `inTurnsBy` names the field its
-   * rows are asked for by: a request's call that names a value for that field takes its turn
-   * on that row first, its transaction open from then on, and keeps the turn until the request
-   * is over or waits for another server.
+   * call on one of them, a read or a write, is where it becomes whole. A model with `inTurnsBy`
+   * names the field its rows are asked for by: a request's call that names a value for that
+   * field takes its turn on that row first, its transaction open from then on, and keeps the
+   * turn until the request is over or waits for another server.
    *
    * `heldBack` names a model whose rows a request stores on its way there, each of them once
    * (the proof of who sends it, which no request may present again). A row the request creates
@@ -107,11 +104,9 @@ export interface WholeRequests {
   readonly inTurn: <T>(turn: string, work: (queries: Queries) => Promise<T>) => Promise<T>;
 }
 
-/** What a row held back comes to when the database refuses it as stored already. */
+/** What a row held back comes to when the database refuses it as stored already (`adapter`). */
 interface StoredAlready {
-  /** Makes what the call that would store the row fails with. */
   readonly storedAlready: () => unknown;
-  /** Makes what the row's request is answered. */
   readonly refusal: () => Response;
 }
 
@@ -150,7 +145,6 @@ interface RequestWrites {
   end(keep: boolean): Promise<void>;
 }
 
-/** Where a call is made: in which request, and inside which of its writes if in one. */
 interface Place {
   readonly request: RequestWrites;
   readonly inside?: { readonly transaction: Open; readonly savepoint: Transaction };
@@ -166,24 +160,20 @@ interface Asked {
   readonly data?: unknown;
 }
 
-/** A row held back: the call that stores it, and what it comes to when it is stored already. */
 interface Held extends StoredAlready {
   readonly store: (queries: Queries) => Promise<unknown>;
 }
 
-/** A call on the database, and what decides where it runs. */
 interface Call<T> {
-  /** Makes it, on the pool or on its request's connection. */
   readonly make: (queries: Queries) => Promise<T>;
-  /** Whether it only reads. */
   readonly reads: boolean;
   /** Whether it is on what its request gives or takes, which makes the request whole. */
   readonly reaches?: boolean;
   /** The turn it takes first. */
   readonly turn?: string | undefined;
   /**
-   * Of a row to hold back until its request is whole: the row, which the call answers
-   * meanwhile, and what it comes to when it is stored already.
+   * Set for the call that creates a row to hold back until its request is whole; `row` is what
+   * the call answers meanwhile.
    */
   readonly held?: StoredAlready & { readonly row: T };
 }
@@ -256,7 +246,6 @@ export function wholeRequests(db: Database): WholeRequests {
           ? step(db)
           : inOrder(async () => step(open === undefined ? db : (await open).tx)),
       write: (step) => {
-        // After its end: through the pool once what it wrote is kept, and refused if undone.
         if (ended !== undefined) {
           return ended.then((kept) =>
             kept ? step(db) : Promise.reject(new Error('A write of a request that was undone')),
@@ -289,7 +278,6 @@ export function wholeRequests(db: Database): WholeRequests {
     return request;
   };
 
-  /** Runs a request's call; one that `reaches` what the request gives or takes makes it whole. */
   const within = <T>(
     place: Place,
     { make, reads, reaches = false, turn, held }: Call<T>,
@@ -330,7 +318,6 @@ export function wholeRequests(db: Database): WholeRequests {
     });
   };
 
-  /** Runs a call where it belongs, and leaves with its request what it failed with. */
   const route = <T>(call: Call<T>): Promise<T> => {
     const place = places.getStore();
     if (place === undefined) return call.make(db);
@@ -345,11 +332,9 @@ export function wholeRequests(db: Database): WholeRequests {
       const pooled = over(db)(options);
       // An adapter for each place a call runs in: making one costs less than the call.
       const on = (queries: Queries) => (queries === db ? pooled : over(queries)(options));
-      /** The models a request gives or takes, each with the field its rows are taken in turns by. */
       const models: ReadonlyMap<unknown, string | undefined> = new Map(
         taken.map(({ model, inTurnsBy }) => [model, inTurnsBy]),
       );
-      /** The turn a call waits for: that of the row it asks for by the field its model names. */
       const turnOf = ({ model, where }: Asked): string | undefined => {
         const by = models.get(model);
         const row = where?.find(({ field }) => field === by);
@@ -359,7 +344,6 @@ export function wholeRequests(db: Database): WholeRequests {
         get: (_, member: keyof Adapter) => {
           if (typeof pooled[member] !== 'function') return pooled[member];
           return (...asked: unknown[]) => {
-            // A call names its model first, and the rows it is about by their fields.
             const first = asked[0] as Asked;
             const make = (queries: Queries) =>
               (on(queries)[member] as (...asked: unknown[]) => Promise<unknown>)(...asked);
@@ -408,9 +392,8 @@ export function wholeRequests(db: Database): WholeRequests {
       await place?.request.settle();
       return wait();
     },
-    // One write of a request of its own, whole from its start: every call made inside a write
-    // joins it, a wait for another server inside one throws, and what the work still writes
-    // once it is over is refused if it was undone, as for any request that was whole.
+    // One write of a request of its own, so every call made in it joins it (`within`) and a
+    // wait for another server throws (`waiting`).
     inTurn: async (turn, work) => {
       const request = requestWrites();
       request.whole = true;

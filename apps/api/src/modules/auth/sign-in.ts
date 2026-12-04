@@ -17,10 +17,8 @@ import { routePath } from '../../http/route-path.js';
 import { quota } from '../../http/quota.js';
 import { ownPagesOnly, type Sessions } from '../../http/session.js';
 
-/** Whether the email server took the code email. */
 export type CodeDelivery = 'sent' | 'not-delivered';
 
-/** Why a code was not taken. */
 export type CodeRefusal =
   | { readonly status: 'wrong-code'; readonly attemptsLeft: number }
   /** No valid code: it expired, was used, or was never sent. */
@@ -28,7 +26,6 @@ export type CodeRefusal =
   /** Void after 5 wrong tries, even if this one is right. */
   | { readonly status: 'too-many-attempts' };
 
-/** What trying a code did. */
 export type SignInOutcome =
   | {
       readonly status: 'signed-in';
@@ -67,7 +64,6 @@ export interface SignInCodes {
   ): Promise<SignInOutcome>;
 }
 
-/** A new code for the same email after 30 seconds, at most 5 an hour (owner, 2026-10-26). */
 const resendAfterSeconds = 30;
 const codesPerHour = 5;
 /** From one address, whatever the email: an office sharing an address still fits. */
@@ -87,15 +83,6 @@ const bodyLimit = '1kb';
  */
 const signInBodyLimit = '32kb';
 
-/**
- * Serves `POST /api/auth/sign-in-code` and `POST /api/auth/sign-in`, only to qando's own pages
- * (`403` otherwise). Sending is limited per email by the codes themselves (`quota`, on the
- * clock given: one delivered after the browser left counts; one the email server refused does
- * not, so it can be retried at once) and per address; trying codes per address, besides the
- * 5 tries each code allows. A sign-in that carries the request to connect an application its
- * page was opened with is answered where the browser goes on (`SignInCodes.signIn`). Every
- * answer is `no-store`.
- */
 export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => Date): Router {
   const router = Router();
   const fromOwnPages = ownPagesOnly(sessions);

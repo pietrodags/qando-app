@@ -1,18 +1,6 @@
 // An application (an AI assistant) is connected to an account while the account's consent to it
-// is stored: the row Better Auth writes when the account presses "Permitir". The connector takes
-// an access token only while that row is there (`connectorAccessOf`), and here the same row is
-// what "Apps conectadas" lists and what "Desconectar" withdraws, with the refresh tokens the
-// application renews its access with.
-//
-// Better Auth itself never looks at the consent again once it has given a code: neither when the
-// code is exchanged for tokens nor when a refresh token is renewed. So a renewal on its way while
-// the account disconnects would store a new refresh token the disconnection does not see, and a
-// code given before the disconnection would be exchanged after it, or after the same application
-// was connected again: tokens of a connection that was withdrawn, which would work again the day
-// the account connects the same application again. Here Better Auth's database finds a refresh
-// token only while the consent is there, and a code only while the consent is there since the
-// code was given, and holds the consent while the request goes on; the disconnection deletes the
-// consent first, so it waits for a request that holds it, and one that arrives later finds none.
+// is stored, the row Better Auth writes when the account presses "Permitir": the connector takes
+// an access token only while that row is there (`connectorAccessOf`).
 import type { ConnectedApplication } from '@qando/contracts';
 import type { BetterAuthOptions } from 'better-auth';
 import { and, desc, eq, inArray, lt, type SQL } from 'drizzle-orm';
@@ -43,9 +31,9 @@ const refreshTokenModel = 'oauthRefreshToken';
 const codeModel = 'verification';
 
 /**
- * A code given to an application, as Better Auth keeps it in a verification's `value` (1.7.27):
- * JSON with the account it was given for, the session it was given in and the request it
- * answers, which names the application. Any other verification (a sign-in code) is none.
+ * A code given to an application, as Better Auth keeps it in a verification's `value` (1.7.27);
+ * `query` is the request it answers, which names the application. Any other verification (a
+ * sign-in code) is none.
  */
 const givenCode = z.object({
   type: z.literal('authorization_code'),
@@ -54,10 +42,8 @@ const givenCode = z.object({
   query: z.object({ client_id: z.string() }),
 });
 
-/** A verification as Better Auth's database answers it, as far as it is read here. */
 const verification = z.object({ value: z.string(), createdAt: z.date() });
 
-/** The code a verification's `value` keeps, if it keeps one. */
 function codeIn(value: string): z.infer<typeof givenCode> | undefined {
   let parsed: unknown;
   try {
@@ -90,6 +76,12 @@ export function consentsOf(account: string, application: string, given?: Date): 
  * a code it does not find as one it never gave (`invalid_grant`). Every other call is the
  * database's own.
  *
+ * Better Auth itself never looks at the consent again once it has given a code. Left alone, a
+ * renewal on its way while the account disconnects would store a new refresh token the
+ * disconnection does not see, and a code given before the disconnection would be exchanged
+ * after it, or after the same application was connected again: tokens of a connection that was
+ * withdrawn, which would work again the day the account connects the same application again.
+ *
  * Finding one holds the account's row, then a share of the consent's, and then a share of the
  * session it names until the transaction of `queries` ends: the request's, in which
  * `wholeRequests` makes every call on a code or a refresh token, so none of them can be deleted
@@ -103,16 +95,12 @@ export function consentsOf(account: string, application: string, given?: Date): 
  * before its sessions and consents go, a disconnection deletes the consent before any token, and
  * a sign-out (or the scheduled deletion of an expired session) deletes the session before the
  * refresh tokens that name it are set to name none, and before any code. None of them waits for
- * a request that waits for it. A refresh token is read again once its session is held: a
- * sign-out over since it was read left it naming none, and Better Auth gives the new token the
- * session the one it replaces names. A code that names a session no longer there is refused by
- * Better Auth.
+ * a request that waits for it.
  */
 export function onlyWhileConnected<Adapter extends Calls>(
   queries: Queries,
   factory: (options: BetterAuthOptions) => Adapter,
 ): (options: BetterAuthOptions) => Adapter {
-  /** Whether the account allows the application, and did when `since` was given. */
   const connected = async (account: string, application: string, since?: Date) => {
     await queries.select().from(users).where(eq(users.id, account)).for('no key update');
     const consents = await queries
@@ -122,7 +110,6 @@ export function onlyWhileConnected<Adapter extends Calls>(
       .for('key share');
     return consents.length > 0;
   };
-  /** Holds a share of the session `which` names, if it is still there. */
   const hold = async (which: SQL) => {
     await queries.select({}).from(sessions).where(which).for('key share');
   };
@@ -142,16 +129,16 @@ export function onlyWhileConnected<Adapter extends Calls>(
             .where(eq(oauthRefreshTokens.id, id)),
         ),
       );
-      // The token as it is with its session held: a sign-out since it was read names none.
+      // Read again with its session held: a sign-out over since the first read left the token
+      // naming none, and Better Auth gives the new token the session the one it replaces names.
       return adapter.findOne(asked);
     };
-    /** Whether a verification is kept: any but a code whose connection is not the one it was given in. */
     const kept = async (row: unknown) => {
       const { value, createdAt } = verification.parse(row);
       const code = codeIn(value);
       if (code === undefined) return true;
       if (!(await connected(code.userId, code.query.client_id, createdAt))) return false;
-      // A code that names no session holds none.
+      // A code that names no session holds none; one whose session is gone, Better Auth refuses.
       await hold(eq(sessions.id, code.sessionId ?? ''));
       return true;
     };
@@ -205,9 +192,8 @@ export async function withdrawConnections(
 }
 
 /**
- * The account's connections as the database holds them. A consent with no date is none: no
- * token is ever taken with it (`connectorAccessOf` compares the two dates). Disconnecting one
- * withdraws it (`withdrawConnections`).
+ * A consent with no date is no connection: no token is ever taken with it (`connectorAccessOf`
+ * compares the two dates).
  */
 export function connectedApplicationsOf(db: Database): ConnectedApplications {
   return {

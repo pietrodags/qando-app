@@ -3,19 +3,16 @@ import { renderEmail } from '../../email/render-email.js';
 
 export interface SignInCodeEmailData {
   readonly code: string;
-  /** The account's name; none for an email without an account yet, which is greeted without. */
+  /**
+   * The account's stored name, never one a browser sent, which could put any text in an email
+   * qando signs and sends to someone else. None for an email without an account yet.
+   */
   readonly name: string | undefined;
   /** qando's public address, which serves the logo (`https://qando.app`). */
   readonly siteUrl: string;
 }
 
-/**
- * The email that carries a sign-in code (owner, 2026-11-09), in the emails' shared frame
- * (2026-11-21): the code in the subject, readable in a phone notification, and in the body with
- * its expiry; the account's name when it has one. Only a stored name is written: a name sent by a
- * browser could put any text in an email qando signs and sends to someone else. Spanish only until
- * the en catalogue exists.
- */
+/** The code goes in the subject, readable in a phone notification. */
 export function signInCodeEmail({ code, name, siteUrl }: SignInCodeEmailData): EmailContent {
   return renderEmail({
     subject: `${code} es tu código de qando`,
@@ -32,9 +29,8 @@ export function signInCodeEmail({ code, name, siteUrl }: SignInCodeEmailData): E
 }
 
 /**
- * The email that carries the code that deletes an account (owner, 2026-11-24), in the same
- * frame: what the code deletes, the code and its expiry. The subject leaves the code out: it
- * names what the email is for, so a notification is never taken for a sign-in.
+ * The subject leaves the code out: it names what the email is for, so a notification is never
+ * taken for a sign-in.
  */
 export function deletionCodeEmail({ code, name, siteUrl }: SignInCodeEmailData): EmailContent {
   return renderEmail({

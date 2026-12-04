@@ -8,7 +8,6 @@ import { sessionRouter } from './session.js';
 
 const renewed = ['qando.session_token=later; Max-Age=7776000; Path=/; HttpOnly; SameSite=Lax'];
 
-/** The fake sessions, with Ana's session renewed while it is read and the reads counted. */
 function readSessions(fail = false): Sessions & { reads: number } {
   const sessions: Sessions & { reads: number } = {
     ...testSessions,

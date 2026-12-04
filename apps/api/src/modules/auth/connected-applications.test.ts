@@ -24,7 +24,6 @@ const chatgpt: ConnectedApplication = {
   connectedAt: '2026-11-20T09:00:00.000Z',
 };
 
-/** The connections of each account, in memory, with the disconnections asked of them. */
 function inMemory(byAccount: Record<string, ConnectedApplication[]>) {
   const asked: { accountId: string; id: string }[] = [];
   const applications: ConnectedApplications = {
@@ -47,7 +46,6 @@ const appWith = (applications: ConnectedApplications, logError?: (entry: ErrorLo
     ...(logError && { logError }),
   });
 
-/** The cookie of a session signed in as the account (`testSessions`). */
 const sessionOf = (accountId: string) => `${testSessionCookie}=${accountId}`;
 
 describe('GET /api/me/connected-apps', () => {

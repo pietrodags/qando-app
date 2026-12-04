@@ -27,12 +27,9 @@ const requestsPerMinute = 60;
 const bodyLimit = '32kb';
 
 /**
- * Serves `POST /api/auth/connecting-application`, which the consent page asks to know what to
- * show: the application its request names, only to qando's own pages (`403`, before the request
- * is counted: a page of another site, open in the same browser, spends none of the address's
- * requests) and to a session (`401`), and `410` for a request that expired or that the
- * authorization server did not sign. The page sends whatever it was opened with: only the
- * signature says what a request is. Every answer is `no-store`.
+ * Only qando's own pages are answered (`403`), before the request is counted: a page of another
+ * site, open in the same browser, spends none of the address's requests. The consent page
+ * sends whatever it was opened with: only the signature says what a request is.
  */
 export function connectingApplicationRouter(
   requests: ConnectionRequests,
