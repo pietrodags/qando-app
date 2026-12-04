@@ -11,15 +11,10 @@ import type { NewEvents } from './create-event.js';
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
- * The stored events behind `NewEvents`. The account is locked first, so two events it creates at
- * once wait for each other: the first names it once, and a repeat of the same token, or of the
- * same event from an assistant, finds the event the first stored. The event's email is the
- * account's, as Better Auth stores it. Only the management token's hash is stored, unique: an
- * insert that meets it stores nothing, and the event that holds it is answered (another
- * account's, once the insert has waited for it, is `taken`). Each event is stamped with the
- * clock's time (`now`), read once, which the counts of an assistant's events are taken on. Its
- * emails are queued to the account's email in the same transaction: the summary, due at that
- * time, and "voting closed", due once voting closes.
+ * The account is locked first, so two events it creates at once wait for each other: the first
+ * names it once, and a repeat of the same token, or of the same event from an assistant, finds
+ * the event the first stored. Each event is stamped with the clock's time (`now`), read once,
+ * which the counts of an assistant's events are taken on.
  */
 export function createNewEvents(db: Database, now: () => Date): NewEvents {
   return {
@@ -62,10 +57,8 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
   };
 }
 
-/** The moment `ms` before `at`. */
 const since = (at: Date, ms: number) => new Date(at.getTime() - ms);
 
-/** The account's name and email, its row locked until the transaction ends. */
 async function lockedAccount(tx: Transaction, ownerId: string): Promise<Account> {
   const [account] = await tx
     .select({ name: users.name, email: users.email })
@@ -81,10 +74,7 @@ interface Account {
   readonly email: string;
 }
 
-/**
- * Stores the event behind two new links, with its options and its emails, and names an account
- * without a name after its organizer; nothing when the token's hash is held already.
- */
+/** Nothing when the token's hash is held already. */
 async function store(
   tx: Transaction,
   {
@@ -141,11 +131,7 @@ async function store(
   return links;
 }
 
-/**
- * The links of the account's latest event created after `after` that is the event in everything
- * it holds: title, deadline, time zone, voting with or without names, note, organizer name and
- * options (in their order, which the domain makes chronological), if there is one.
- */
+/** The options are compared in their order, which the domain makes chronological. */
 async function sameEvent(
   tx: Transaction,
   ownerId: string,
@@ -189,7 +175,6 @@ async function sameEvent(
   return undefined;
 }
 
-/** The links of the event that holds the token's hash, if the account owns it; else `taken`. */
 async function eventHolding(
   tx: Transaction,
   tokenHash: string,

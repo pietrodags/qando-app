@@ -6,7 +6,6 @@ import { phraseInterpreter } from './interpret-phrase.js';
 /** Monday 15 June 2026, at 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
-/** An editor that records what it is asked and answers every phrase with the same one. */
 function editorAnswering(edited: string) {
   const asked: string[] = [];
   const editPhrase: EditPhrase = (phrase) => {

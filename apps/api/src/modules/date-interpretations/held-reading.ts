@@ -10,16 +10,8 @@ type HeldTime = DateInterpretation['questions'][number]['morning'];
 type QuestionNotAsked = DateInterpretation['questionsNotAsked'][number];
 
 /**
- * What an event can hold of a reading, for every client that reads a phrase: the wizard marks it
- * and the assistant is told it, so neither decides it on its own. A time range an event cannot
- * hold (`unheld`) is left out of its day, which is marked as a whole day unless another option
- * gives it a time, and told once with its days (`timesLeftOut`). Of a time said without its half
- * of the day, a question is asked when an event can hold one reading at least, saying the one it
- * cannot (`leftOut`), which the organizer may still mean; when it can hold neither, nothing is
- * asked and the question is told as read (`questionsNotAsked`). The questions still asked are
- * numbered again. The reader ends both readings of a question on the same day, so a question
- * asked has none that ends on the next. A day is either a whole day or its times, and marked once as a whole day; a
- * range of days has no time in a reading. The notices are kept as read.
+ * What an event can hold of a reading, decided here for every client that reads a phrase: the
+ * wizard marks it and the assistant is told it.
  */
 export function heldReading(reading: DatesRead): DateInterpretation {
   const timesLeftOut = new Map<string, { time: RangeRead; dates: string[] }>();
@@ -40,6 +32,9 @@ export function heldReading(reading: DatesRead): DateInterpretation {
       continue;
     }
     places.set(question, questions.length);
+    // Asked while an event can hold one reading at least: the other is said (`leftOut`), as the
+    // organizer may still mean it. The reader ends both readings of a question on the same day,
+    // so one asked has none that ends on the next.
     questions.push({
       ...question,
       morning: held(morning),
@@ -50,6 +45,7 @@ export function heldReading(reading: DatesRead): DateInterpretation {
   }
 
   const options = reading.options.map(({ dates, time }): Option => {
+    // A range of days has no time in a reading.
     if (dates.kind === 'range' || time === null) return { dates, time: null };
     if (time.kind !== 'question') {
       if (!unheld(time)) return { dates, time: held(time) };
@@ -65,6 +61,7 @@ export function heldReading(reading: DatesRead): DateInterpretation {
     return { dates, time: place === undefined ? null : { kind: 'question', question: place } };
   });
 
+  // A day is either a whole day or its times, and a whole day once.
   const timed = new Set(
     options.flatMap(({ dates, time }) => (dates.kind === 'single' && time ? [dates.date] : [])),
   );
@@ -85,15 +82,11 @@ export function heldReading(reading: DatesRead): DateInterpretation {
   };
 }
 
-/**
- * Whether an event's options cannot hold a time: a range within a single clock hour, which the
- * hours of a day are not drawn small enough to show, or one that ends on the next day.
- */
+/** Within one hour: the hours of a day are not drawn small enough to show such a range. */
 function unheld(time: TimeRead): time is RangeRead {
   return time.kind === 'range' && (time.nextDay === true || withinOneHour(time));
 }
 
-/** A time as an option or a question asked has it: a range ends on its own day. */
 function held(time: TimeRead): HeldTime {
   return time.kind === 'single' ? time : { kind: 'range', start: time.start, end: time.end };
 }

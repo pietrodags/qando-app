@@ -8,13 +8,8 @@ import { currentState, type StoredEventState } from '@qando/domain';
 import { Router, type Response } from 'express';
 import { routePath } from '../../http/route-path.js';
 
-/**
- * An event as stored, in the shape participants see, except that its state depends on the time:
- * the stored state and the closing instant, from which the answer computes the current one.
- */
 export type StoredPublicEvent = Omit<PublicEvent, 'state'> & StoredEventState;
 
-/** What a participation link leads to. */
 export type PublicEventLookup =
   | { readonly status: 'found'; readonly event: StoredPublicEvent }
   | { readonly status: 'cancelled'; readonly title: string }
@@ -27,7 +22,6 @@ export interface PublicEvents {
 
 type Answer = Response<PublicEvent | ErrorResponse<typeof publicEventEndpoint>['body']>;
 
-/** Serves the voting page's read of an event: `GET /api/public/events/:id`. */
 export function publicEventsRouter(publicEvents: PublicEvents, now: () => Date): Router {
   const router = Router();
 

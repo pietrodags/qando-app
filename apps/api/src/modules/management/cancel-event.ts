@@ -5,18 +5,10 @@ import {
   type ManagementRefusal,
 } from './managed-events.js';
 
-/**
- * What cancelling an event amounts to: its title, once it is deleted, or why nothing was
- * cancelled; an event cancelled before (a repeat) is the refusal of every management request.
- */
 export type EventCancellation =
   { readonly status: 'deleted'; readonly title: string } | ManagementRefusal;
 
-/**
- * The use case behind "Cancelar evento", free of HTTP like `readManagedEvent`: allowed in any
- * state, it deletes the event and everything under it, keeping only its title behind its links.
- * The page writes the text to forward from the title.
- */
+/** An event is cancelled in any state. */
 export async function cancelEvent(
   managedEvents: ManagedEvents,
   participationId: string,

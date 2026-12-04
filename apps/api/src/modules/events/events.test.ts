@@ -20,7 +20,6 @@ const links: EventCreated = {
   resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
 };
 
-/** The management token the page created for the event. */
 const token = 'Zx81aB2cD4eF6gH8iJ0kLm';
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
@@ -34,7 +33,6 @@ const cena = {
   options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
 };
 
-/** The events the app asked to store, by owner and token, answering `answer` for each. */
 function recordingNewEvents(answer: EventCreated | 'taken' = links) {
   const created: { ownerId: string; managementToken: string; event: NewEvent }[] = [];
   const newEvents: NewEvents = {
@@ -54,7 +52,6 @@ function appWith(newEvents: NewEvents, logError = testDependencies().logError) {
 
 const sessionOf = (accountId: string) => `${testSessionCookie}=${accountId}`;
 
-/** A request as qando's page sends it: signed in as `ana`, from qando's origin, with the token. */
 const create = (newEvents: NewEvents, body: unknown) =>
   request(appWith(newEvents))
     .post('/api/events')
@@ -300,7 +297,6 @@ describe('POST /api/events', () => {
   });
 });
 
-/** The names of each account's last event; records the accounts it was asked about. */
 function namedNewEvents(names: Record<string, string>) {
   const asked: string[] = [];
   const newEvents: NewEvents = {

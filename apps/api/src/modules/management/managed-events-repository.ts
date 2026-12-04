@@ -21,7 +21,6 @@ import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.j
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-/** Each email's type as the contract names it, by the name it is stored with, and back. */
 const shownType = {
   summary: 'summary',
   voting_closed: 'voting-closed',
@@ -31,7 +30,6 @@ const storedType = {
   'voting-closed': 'voting_closed',
 } as const satisfies Record<EmailType, EventEmailType>;
 
-/** A stored email as the management page reads it: only a sent one says when. */
 function storedEmailOf(row: {
   type: EventEmailType;
   status: 'pending' | 'sent' | 'failed';
@@ -45,14 +43,10 @@ function storedEmailOf(row: {
   return { type, status, sentAt };
 }
 
-/**
- * The stored events behind `ManagedEvents`. The token is matched by its hash in the query, and
- * the session by the event's owner, so a wrong credential and an unknown link read the same; only a refusal costs the read that tells a
- * cancelled event apart.
- */
 export function createManagedEvents(db: Database): ManagedEvents {
   return {
     async access(participationId, { tokenHash, ownerId }) {
+      // Matched in the query, so a wrong credential and an unknown link read the same.
       const [event] = await db
         .select({ id: events.id })
         .from(events)
@@ -90,7 +84,7 @@ export function createManagedEvents(db: Database): ManagedEvents {
         })
         .from(events)
         .where(eq(events.ownerId, accountId))
-        // Two events never share an instant in practice; the ID keeps the order fixed if they do.
+        // The ID keeps the order fixed if two events share an instant.
         .orderBy(desc(events.createdAt), desc(events.id)),
 
     async event({ eventId }) {
@@ -161,15 +155,13 @@ export function createManagedEvents(db: Database): ManagedEvents {
   };
 }
 
-/** A participant's states by option ID, from its stored votes. */
 const statesOf = ({ votes }: { votes: readonly { optionId: string; state: VoteState }[] }) =>
   Object.fromEntries(votes.map(({ optionId, state }): [string, VoteState] => [optionId, state]));
 
 function changeIn(tx: Transaction): EventChange {
   return {
     async lock({ eventId }) {
-      // FOR UPDATE: waits for the votes being stored (they hold the row FOR SHARE), and makes
-      // votes and other changes sent meanwhile wait until this transaction ends.
+      // Waits for the votes being stored: they hold the row FOR SHARE.
       const [event] = await tx
         .select({ timeZone: events.timeZone, state: events.state, closesAt: events.closesAt })
         .from(events)
@@ -227,8 +219,6 @@ function changeIn(tx: Transaction): EventChange {
     },
 
     async replaceOptions({ eventId }, replacing) {
-      // The votes of the options deleted would go with them (cascade): the caller checked, with
-      // the event locked, that nobody has voted.
       await tx.delete(options).where(eq(options.eventId, eventId));
       await tx
         .insert(options)

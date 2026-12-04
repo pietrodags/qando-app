@@ -4,7 +4,7 @@ import { optionFromRow } from '../../db/option-row.js';
 import { cancelledEvents, events, options } from '../../db/schema.js';
 import type { PublicEventLookup, PublicEvents } from './public-events.js';
 
-/** The stored events behind `PublicEvents`; it reads only the columns participants may see. */
+/** Reads only the columns participants may see. */
 export function createPublicEvents(db: Database): PublicEvents {
   return {
     async find(publicId: string): Promise<PublicEventLookup> {

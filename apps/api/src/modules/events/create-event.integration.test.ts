@@ -30,7 +30,6 @@ interface SentOption {
 }
 
 const wholeDay = (date: string): SentOption => ({ dates: { kind: 'single', date }, time: null });
-/** Each day from 1 July on, as many as asked. */
 const daysFromJuly = (count: number): SentOption[] =>
   Array.from({ length: count }, (_, index) =>
     wholeDay(new Date(Date.UTC(2026, 6, 1 + index)).toISOString().slice(0, 10)),
@@ -73,7 +72,7 @@ describe('POST /api/events against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** A verified account, named or not yet, as signing in with a code leaves it. */
+  /** As signing in with a code leaves it: verified, named `''` until its first event. */
   async function storeAccount(name = ''): Promise<string> {
     const id = randomUUID();
     await db.insert(users).values({ id, name, email: `${id}@example.com`, emailVerified: true });
@@ -88,7 +87,6 @@ describe('POST /api/events against PostgreSQL', () => {
       managedEvents: createManagedEvents(db),
     });
 
-  /** A request as qando's page sends it, with a management token new unless one is given. */
   const createAs = (accountId: string, body: unknown, token = newCapabilityToken()) =>
     request(app())
       .post('/api/events')
@@ -100,7 +98,6 @@ describe('POST /api/events against PostgreSQL', () => {
   const eventsOf = (accountId: string) =>
     db.select().from(events).where(eq(events.ownerId, accountId));
 
-  /** The emails queued for the account's events. */
   const emailsOf = (accountId: string) =>
     db
       .select({
@@ -342,14 +339,12 @@ describe('POST /api/events against PostgreSQL', () => {
     const rules = { sameWithinMs: 10 * 60_000, atMost: { count: 10, withinMs: 60 * 60_000 } };
     const minute = 60_000;
 
-    /** The event as the domain checked it, with what is said changed. */
     const checked = (changes: Partial<typeof cena> = {}): NewEvent => {
       const validation = validateNewEvent({ ...cena, ...changes }, morning);
       if (!validation.ok) throw new Error('The event of the test breaks a rule');
       return validation.event;
     };
 
-    /** The repository on a clock of its own, from 10:00 in Madrid on 15 June 2026. */
     const onAClock = () => {
       const clock = movingClock(morning);
       return { clock, newEvents: createNewEvents(db, clock.now) };

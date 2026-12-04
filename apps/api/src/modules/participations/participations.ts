@@ -20,7 +20,6 @@ import { hashCapabilityToken } from '../../capability-token.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
 
-/** What a vote is checked against: the event's options and naming, and its lifecycle. */
 export type StoredVotingEvent = VotingEvent & StoredEventState & { readonly id: string };
 
 export type VotingEventLookup =
@@ -28,14 +27,12 @@ export type VotingEventLookup =
   | { readonly status: 'cancelled'; readonly title: string }
   | { readonly status: 'missing' };
 
-/** A stored participation: whose event it is and what it answered. */
 export interface StoredParticipation {
   readonly id: string;
   readonly eventId: string;
   readonly vote: ValidVote;
 }
 
-/** The reads and writes of one vote, all inside one transaction. */
 export interface Ballot {
   /**
    * The event of a participation link, locked until the transaction ends so the organizer cannot
@@ -50,8 +47,8 @@ export interface Ballot {
    */
   add(eventId: string, tokenHash: string, vote: ValidVote): Promise<StoredParticipation>;
   /**
-   * Replaces the name and every state of a participation of this event. Edits of the same
-   * participation running at the same time are applied one after the other: the last one wins.
+   * Edits of the same participation running at the same time are applied one after the other:
+   * the last one wins.
    */
   replace(eventId: string, participationId: string, vote: ValidVote): Promise<void>;
 }
@@ -61,7 +58,6 @@ export interface Participations {
   transaction<T>(work: (ballot: Ballot) => Promise<T>): Promise<T>;
 }
 
-/** Why a request about a vote got no vote; each one has its own error answer. */
 type Refusal =
   | { readonly status: 'rejected'; readonly problems: readonly VoteProblemDetail[] }
   | { readonly status: 'closed' }
@@ -69,7 +65,9 @@ type Refusal =
   | { readonly status: 'forbidden' }
   | Exclude<VotingEventLookup, { status: 'found' }>;
 
-/** Whether a vote may be stored in the event now, and in which form. */
+/**
+ * `now` is read once the event is locked: the request may have waited past the deadline for it.
+ */
 function accept(
   event: StoredVotingEvent,
   now: Date,
@@ -83,9 +81,9 @@ function accept(
 }
 
 /**
- * Stores a vote once per token. A repeated send (double click, retry after a lost answer) gets
- * the first vote's answer whatever its body or the event's state now: the voter already holds
- * the token, so the vote is theirs to edit, not to cast again.
+ * A repeated send (double click, retry after a lost answer) gets the first vote's answer,
+ * whatever its body or the event's state now: the voter already holds the token, so the vote is
+ * theirs to edit, not to cast again.
  */
 async function castVote(
   participations: Participations,
@@ -103,14 +101,12 @@ async function castVote(
     const earlier = await ballot.participation(tokenHash);
     if (earlier) return answerFor(earlier, event);
 
-    // Read the clock only now: the request may have waited past the deadline for the lock.
     const accepted = accept(event, now(), input);
     if (accepted.status !== 'valid') return accepted;
     return answerFor(await ballot.add(event.id, tokenHash, accepted.vote), event);
   });
 }
 
-/** A token holds one vote: of this event it is the answer, of another the token is taken. */
 function answerFor(participation: StoredParticipation, event: StoredVotingEvent) {
   return participation.eventId === event.id
     ? ({ status: 'cast', participationId: participation.id } as const)
@@ -118,8 +114,8 @@ function answerFor(participation: StoredParticipation, event: StoredVotingEvent)
 }
 
 /**
- * The event of the link and the vote the token holds in it. A token without a vote there (none
- * at all, or one of another event) is refused the same way, so it learns nothing about either.
+ * A token without a vote in the event (none at all, or one of another event) is refused the same
+ * way, so it learns nothing about either.
  */
 async function yourVote(ballot: Ballot, publicId: string, token: string) {
   const lookup = await ballot.event(publicId);
@@ -129,7 +125,7 @@ async function yourVote(ballot: Ballot, publicId: string, token: string) {
   return { status: 'yours', event: lookup.event, participation } as const;
 }
 
-/** Reads the vote of a token, whatever the event's state: closing voting hides no one's answer. */
+/** Whatever the event's state: closing voting hides no one's answer. */
 async function readVote(
   participations: Participations,
   publicId: string,
@@ -142,7 +138,6 @@ async function readVote(
   });
 }
 
-/** Replaces the vote of a token with the same rules as a new vote, while voting is open. */
 async function editVote(
   participations: Participations,
   now: () => Date,
@@ -154,7 +149,6 @@ async function editVote(
     const access = await yourVote(ballot, publicId, token);
     if (access.status !== 'yours') return access;
 
-    // Read the clock only now: the request may have waited past the deadline for the lock.
     const accepted = accept(access.event, now(), input);
     if (accepted.status !== 'valid') return accepted;
     await ballot.replace(access.event.id, access.participation.id, accepted.vote);
@@ -162,7 +156,6 @@ async function editVote(
   });
 }
 
-/** A vote as the contract answers it: the name only on named events. */
 function myVote({ name, votes }: ValidVote): MyVote {
   return name === null ? { votes } : { name, votes };
 }
@@ -241,10 +234,6 @@ function refusalAnswer(refusal: Refusal): RefusalAnswer {
 /** A vote is a name and at most sixty states: far below this, so nothing larger is read. */
 const bodyLimit = '16kb';
 
-/**
- * Serves the voting page's sends and reads, under `/api/public/events/:id/participations`: cast
- * a vote (`POST`), and read or replace the vote of the token (`GET` and `PUT` `…/mine`).
- */
 export function participationsRouter(participations: Participations, now: () => Date): Router {
   const router = Router();
   // Every answer depends on stored state that changes: never reuse one.
