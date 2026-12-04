@@ -39,7 +39,6 @@ describe('createAuth against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** Creates a sign-in code as qando's route does, without delivering it. */
   const sendCode = (email: string): Promise<string> =>
     auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
 
@@ -109,7 +108,6 @@ describe('createAuth against PostgreSQL', () => {
 
   const signIn = (email: string, otp: string) => auth.api.signInEmailOTP({ body: { email, otp } });
 
-  /** A six-digit code other than `code`. */
   const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 
   const refusal = (code: string) => ({ body: { code } });
@@ -167,11 +165,9 @@ describe('createAuth against PostgreSQL', () => {
   });
 
   describe('applications allowed to act for an account', () => {
-    /** The address assistants will call, which access tokens are issued for. */
     const assistantsAddress = 'http://localhost:3000/api/mcp';
     const redirectUri = 'https://assistant.example/callback';
 
-    /** Signs the email in and answers the headers a request of its browser carries. */
     async function signedIn(email: string): Promise<Headers> {
       const { headers } = await auth.api.signInEmailOTP({
         body: { email, otp: await sendCode(email) },

@@ -20,13 +20,10 @@ describe('email codes served by two processes over one database', () => {
   let pool: pg.Pool;
   const pools: pg.Pool[] = [];
 
-  /** What the email server does with the next email: takes it, refuses it, or holds it. */
   let takes: 'at-once' | 'refusing' | 'holding' = 'at-once';
   /** The codes of the emails the email server took, in the order it took them. */
   const delivered: string[] = [];
-  /** The email held on its way, until the test lets it arrive. */
   let held: { readonly arrive: () => void } | undefined;
-  /** A stored code held by the test, until it lets go. */
   let holder: pg.PoolClient | undefined;
 
   const sendEmail: SendEmail = ({ text }) => {
@@ -46,7 +43,6 @@ describe('email codes served by two processes over one database', () => {
     });
   };
 
-  /** A process of the API, with a pool of that many connections. */
   async function processWith(connections: number): Promise<EmailCodes> {
     const own = new pg.Pool({ connectionString: database.url, max: connections });
     pools.push(own);
@@ -57,10 +53,8 @@ describe('email codes served by two processes over one database', () => {
     return emailCodesOf(auth, { sendEmail, log });
   }
 
-  /** The last code the email server took. */
   const lastDelivered = () => delivered.at(-1) ?? '';
 
-  /** Holds the email's stored code, as a request writing it would, until `letGo`. */
   async function holdStoredCode(email: string): Promise<void> {
     holder = await pool.connect();
     await holder.query('BEGIN');
@@ -76,7 +70,6 @@ describe('email codes served by two processes over one database', () => {
     holding?.release();
   }
 
-  /** Resolves once that many requests wait in the database for another one to be over. */
   const waitingInTheDatabase = (requests: number) =>
     vi.waitFor(
       async () => {
@@ -89,7 +82,6 @@ describe('email codes served by two processes over one database', () => {
       { timeout: 5000, interval: 20 },
     );
 
-  /** Resolves once an email is held on its way. */
   const heldOnItsWay = () =>
     vi.waitFor(
       () => {
@@ -104,7 +96,6 @@ describe('email codes served by two processes over one database', () => {
     await runMigrations(pool);
   });
 
-  // Whatever a test left waiting is let go, so that nothing it started is left running.
   afterEach(async () => {
     takes = 'at-once';
     held?.arrive();

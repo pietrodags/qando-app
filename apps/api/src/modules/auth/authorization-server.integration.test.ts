@@ -53,14 +53,10 @@ import {
 } from './auth.js';
 import { deleteNoLongerKept } from './no-longer-kept.js';
 
-/** The public address of qando's pages and API, which every address below hangs from. */
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
-/** Who issues the tokens: the authorization server's own address. */
 const issuer = `${origin}/api/auth`;
-/** The address assistants call, which access tokens are issued for. */
 const connector = `${origin}/api/mcp`;
-/** Every permission an application asks for, as the token route answers them. */
 const everyPermission = 'events:read events:manage offline_access';
 const minute = 60 * 1000;
 const day = 24 * 60 * minute;
@@ -71,11 +67,8 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   let db: Database;
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
-  /** What the sign-in library reported as a problem. */
   const reported: AuthLogEntry[] = [];
-  /** The applications that publish who they are, read without leaving the computer. */
   const applications = publishedApplications();
 
   beforeAll(async () => {
@@ -103,7 +96,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       sessions: sessionsOf(auth),
       authorizationServer: authorizationServerOf(auth),
       connectionRequests: connectionRequestsOf(auth, db),
-      // The codes are made here straight by the sign-in library: no email is sent.
       signInCodes: emailCodesOf(auth, {
         sendEmail: () => Promise.reject(new Error('No email is sent in these tests')),
         log: (entry) => reported.push(entry),
@@ -134,7 +126,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   const accountOf = async (email: string) =>
     (await db.select().from(users).where(eq(users.email, email)))[0]!;
 
-  /** Resolves once that many requests wait in the database for another one to be over. */
   const waitingInTheDatabase = (requests: number) =>
     vi.waitFor(
       async () => {
@@ -147,10 +138,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       { timeout: 5000, interval: 20 },
     );
 
-  /**
-   * Sends `first`, and `second` once `first` waits in the database for the account's sessions,
-   * held as deleting one holds it; lets both go on once `second` waits too: what each answered.
-   */
+  /** The account's sessions are held as deleting one holds them, until both requests wait. */
   async function whileTheSessionsAreHeld<First, Second>(
     account: string,
     first: () => Promise<First>,
@@ -172,11 +160,9 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     }
   }
 
-  /** The consents the application was given, whatever the account. */
   const consentsTo = (application: PublishedApplication) =>
     db.select().from(oauthConsents).where(eq(oauthConsents.clientId, application.address));
 
-  /** How many applications are stored under the address: one, once its document was taken. */
   const stored = (address: string) => db.$count(oauthClients, eq(oauthClients.clientId, address));
 
   /** The system's clock, which the sign-in library reads, set to a time of the test's. */
@@ -185,7 +171,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     vi.setSystemTime(time);
   }
 
-  /** What an access token says: it is a signed JSON token, read here without checking it. */
   interface AccessClaims {
     readonly iss: string;
     readonly aud: string;
@@ -197,14 +182,8 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   const partOf = (token: string, part: 0 | 1): unknown =>
     JSON.parse(Buffer.from(token.split('.')[part]!, 'base64url').toString());
   const claimsOf = (token: string) => partOf(token, 1) as AccessClaims;
-  /** The key the token names as the one that signed it. */
   const signerOf = (token: string) => (partOf(token, 0) as { kid: string }).kid;
 
-  /**
-   * Asks to connect as the signed-in account, with the request's parameters changed by `query`
-   * if given, and answers the consent page, up to where the application is sent back to with a
-   * code or a refusal.
-   */
   async function answered(
     application: PublishedApplication,
     cookie: string,
@@ -228,11 +207,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     return { returned, verifier, state };
   }
 
-  /**
-   * Why a request that cannot return to its application was refused, once checked that the
-   * browser was sent to the consent page with that reason and no request: the page then has
-   * nothing to allow, and says to start again from the application.
-   */
   function nothingToAllow(answer: { status: number; headers: Record<string, string> }) {
     // A path alone: the browser stays on the site it asked, which is qando's.
     expect(answer.headers.location).toMatch(/^\/connect\?/);
@@ -241,10 +215,8 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     return page.searchParams.get('error');
   }
 
-  /** A JSON document as a request answered it. */
   type Document = Record<string, unknown>;
 
-  /** The authorization server's metadata, read where assistants look for it. */
   async function serverMetadata(): Promise<Document> {
     const response = await request(app).get('/.well-known/oauth-authorization-server/api/auth');
     expect(response.status).toBe(200);
@@ -252,7 +224,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     return response.body as Document;
   }
 
-  /** Where an answer sent the browser on. */
   function sentTo(answer: { status: number; headers: Record<string, string> }): URL {
     expect(answer.status).toBe(302);
     return new URL(answer.headers.location!, origin);
@@ -596,7 +567,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     });
 
     describe('the application the consent page names', () => {
-      /** Asks which application a request to connect names, as the consent page does. */
       const applicationAsking = (connectionRequest: string, cookie: string) =>
         request(app)
           .post('/api/auth/connecting-application')
@@ -604,7 +574,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
           .set('Origin', origin)
           .send({ connectionRequest });
 
-      /** The request to connect the browser was sent to the consent page with: its query. */
       async function requestFor(application: PublishedApplication, cookie: string) {
         const { answer } = await askToConnect(app, { application, origin, cookie });
         expect(answer.headers.location).toMatch(/^\/connect\?/);
@@ -1013,11 +982,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   });
 
   describe('signing in on the way to connecting', () => {
-    /**
-     * Signs the email in as the sign-in page does when a request to connect opened it: with the
-     * email's code (one just made, unless given) and the query of the page's own address.
-     * Answers what the route answered and the `Cookie` header the browser sends from then on.
-     */
     async function signedInOn(signInPage: string, email: string, code?: string) {
       const sent =
         code ?? (await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } }));
@@ -1029,13 +993,11 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       return { answer, cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; ') };
     }
 
-    /** The query of the sign-in page a request to connect sent the browser to. */
     const signInPageOf = (asked: { status: number; headers: Record<string, string> }) => {
       expect(asked.headers.location).toMatch(/^\/sign-in\?/);
       return sentTo(asked).search.slice(1);
     };
 
-    /** Where the sign-in said the browser goes on. */
     const continuedAt = (answer: { status: number; body: unknown }) => {
       expect(answer.status).toBe(200);
       return (answer.body as { continueTo: string }).continueTo;
@@ -1068,7 +1030,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
           resource: connector,
         }).sort(),
       );
-      // The browser opens it with its new session: the consent page, then the application.
       const opened = await request(app).get(continueTo).set('Cookie', cookie);
       expect(opened.headers.location).toMatch(/^\/connect\?/);
       const allowed = await answerConsent(app, {
@@ -1390,7 +1351,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   });
 
   describe('handing a token back', () => {
-    /** What the token route answers a renewal with a refresh token that is no longer good. */
     const noLongerGood = { status: 400, body: { error: 'invalid_grant' } };
     /** What a request may say the token it hands back is, or leave unsaid. */
     const said: [string, string | null][] = [
@@ -1511,7 +1471,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   });
 
   describe('what the scheduled deletion leaves', () => {
-    /** The refresh tokens stored for the account, used or not. */
     const refreshTokensOf = async (email: string) =>
       db.$count(oauthRefreshTokens, eq(oauthRefreshTokens.userId, (await accountOf(email)).id));
 
@@ -1603,9 +1562,9 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     });
     describe('an application asked for while its row would be deleted', () => {
       /**
-       * Stores the application as asking to connect leaves it, then, a day later, sends `send`
-       * with its document held on its way and deletes what is no longer kept meanwhile: Better
-       * Auth has read the application's row before it reads the document again.
+       * Deletes what is no longer kept while the application's document, read again a day after
+       * it asked to connect, is on its way: Better Auth has read the application's row before.
+       * `send` awaits its request, which is only sent once awaited.
        */
       async function deletedWhileItsDocumentIsRead<T>(
         application: PublishedApplication,
@@ -1672,7 +1631,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       it('dates the application named after an empty `client_id`, which Better Auth passes over', async () => {
         const claude = applications.publish('Claude');
 
-        // Sent at once, as a request is only sent once awaited.
         const handedBack = await deletedWhileItsDocumentIsRead(
           claude,
           async () =>
@@ -1691,7 +1649,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         const claude = applications.publish('Claude');
         const another = applications.publish('Another');
 
-        // Sent at once, as a request is only sent once awaited.
         const handedBack = await deletedWhileItsDocumentIsRead(
           claude,
           async () =>
@@ -1717,7 +1674,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         async (_sent, named) => {
           const chatgpt = applications.publishSigning('ChatGPT', origin);
 
-          // Sent at once, as a request is only sent once awaited.
           const handedBack = await deletedWhileItsDocumentIsRead(
             chatgpt,
             async () =>
@@ -1951,7 +1907,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     });
 
     describe('an address to return to that a browser would run, not open', () => {
-      /** Publishes an application whose document lists those addresses to return to. */
       function publishedWith(redirectUris: readonly string[]): string {
         const address = `https://${randomUUID()}.example/client.json`;
         applications.publishDocument(address, {
@@ -2047,7 +2002,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   });
 
   describe('its routes', () => {
-    /** The routes of the sign-in library that are served, under `/api/auth`. */
     const served = [
       'GET /oauth2/authorize',
       'POST /oauth2/token',
@@ -2059,7 +2013,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     /** Routes of qando's own at an address the library also has: signing out is ours. */
     const ours = ['POST /sign-out'];
 
-    /** How a route is asked for: its method and its path under `/api/auth`. */
     const ask = {
       GET: (path: string) => request(app).get(path),
       POST: (path: string) => request(app).post(path).set('Origin', origin).send({}),
@@ -2178,7 +2131,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   });
 
   describe('its limit per address', () => {
-    /** Requests one address may send in a minute, over every route of the authorization server. */
     const limit = 60;
 
     // The chains the hosting forwards, as measured in production: through the web's `/api/*`
@@ -2187,13 +2139,11 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       `${client}, 162.158.42.8, 162.158.42.8,74.220.48.253, 162.158.111.185`;
     const straight = (client: string) => `${client}, 162.158.95.213`;
 
-    /** Reads the server's metadata as the client at this address, behind the hosting's proxies. */
     const readMetadataFrom = (client: string) =>
       request(app)
         .get('/.well-known/oauth-authorization-server/api/auth')
         .set('X-Forwarded-For', throughTheWeb(client));
 
-    /** Asks for tokens with a refresh token nobody was given, as an application's server does. */
     const askForTokens = (application: PublishedApplication, forwardedFor: string) =>
       request(app)
         .post('/api/auth/oauth2/token')

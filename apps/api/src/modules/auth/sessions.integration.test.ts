@@ -32,7 +32,6 @@ describe('sessions against PostgreSQL', () => {
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
   let cena: SeededEvent;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
 
   beforeAll(async () => {
@@ -61,14 +60,12 @@ describe('sessions against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** Signs the email in with a code, as the sign-in page will, and answers its `Set-Cookie`. */
   async function signIn(email: string, on = auth): Promise<string[]> {
     const otp = await on.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
     const { headers } = await on.api.signInEmailOTP({ body: { email, otp }, returnHeaders: true });
     return headers.getSetCookie();
   }
 
-  /** The `Cookie` header a browser sends back for these `Set-Cookie` values. */
   const cookieOf = (setCookies: readonly string[]) =>
     setCookies.map((cookie) => cookie.split(';')[0]).join('; ');
 
@@ -161,7 +158,6 @@ describe('sessions against PostgreSQL', () => {
 
   it('keeps the cookie and answers 500 when the session cannot be deleted; a retry signs out', async () => {
     const cookie = await sessionOf('ana@example.com');
-    // Any deletion of a session fails, as during a database outage.
     await pool.query(`
       CREATE FUNCTION refuse_deletion() RETURNS trigger LANGUAGE plpgsql AS
         $$ BEGIN RAISE EXCEPTION 'sessions cannot be deleted now'; END $$;
@@ -246,7 +242,6 @@ describe('sessions against PostgreSQL', () => {
     expect(renewed!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 89 * day);
   });
 
-  /** When the account of the email was last used, as the scheduled deletion reads it. */
   const lastSeenOf = async (email: string) => {
     const [user] = await db
       .select({ lastSeenAt: users.lastSeenAt })

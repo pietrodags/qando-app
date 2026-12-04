@@ -42,14 +42,10 @@ import {
   type AuthLogEntry,
 } from './auth.js';
 
-/** The public address of qando's pages and API, which every address below hangs from. */
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
-/** The address assistants call, which access tokens are issued for. */
 const connector = `${origin}/api/mcp`;
-/** Where the connector's metadata is, which says who gives access to it. */
 const metadata = `${origin}/.well-known/oauth-protected-resource/api/mcp`;
-/** Every permission an application asks for. */
 const everyPermission = 'events:read events:manage offline_access';
 const minute = 60 * 1000;
 
@@ -59,11 +55,8 @@ describe('who may call the connector, against PostgreSQL', () => {
   let db: Database;
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
-  /** What the app logged of requests that failed. */
   const failures: ErrorLogEntry[] = [];
-  /** What the sign-in library reported as a problem. */
   const reported: AuthLogEntry[] = [];
-  /** The applications that publish who they are, read without leaving the computer. */
   const applications = publishedApplications();
 
   beforeAll(async () => {
@@ -90,7 +83,6 @@ describe('who may call the connector, against PostgreSQL', () => {
       authorizationServer: authorizationServerOf(auth),
       connectionRequests: connectionRequestsOf(auth, db),
       connectorAccess: connectorAccessOf(auth, db),
-      // The codes are made here straight by the sign-in library: no email is sent.
       signInCodes: emailCodesOf(auth, {
         sendEmail: () => Promise.reject(new Error('No email is sent in these tests')),
         log: (entry) => reported.push(entry),
@@ -127,11 +119,9 @@ describe('who may call the connector, against PostgreSQL', () => {
   const accountOf = async (email: string) =>
     (await db.select().from(users).where(eq(users.email, email)))[0]!;
 
-  /** Connects the application to the account of that email, signed in for it, with every step. */
   const connected = async (application: PublishedApplication, email: string) =>
     connectApplication(app, { application, origin, cookie: await signedInCookie(auth, email) });
 
-  /** "Desconectar", pressed for the application on the account's "Apps conectadas". */
   async function disconnect(application: PublishedApplication, email: string): Promise<void> {
     const { id } = await accountOf(email);
     const [consent] = await db
@@ -141,16 +131,13 @@ describe('who may call the connector, against PostgreSQL', () => {
     expect(await connectedApplicationsOf(db).disconnect(id, consent!.id)).toBe(true);
   }
 
-  /** Asks the connector who it is, as an assistant does when it connects, with those headers. */
   const call = (headers: Record<string, string> = {}) =>
     ask(app, '2026-07-28', 'server/discover', {}, headers);
 
-  /** The header an application sends its access token in. */
   const carrying = ({ access_token }: ApplicationAccess) => ({
     Authorization: `Bearer ${access_token}`,
   });
 
-  /** The connector's own answer: it served the call. */
   function served(response: request.Response): void {
     expect({ status: response.status, body: response.body as unknown }).toMatchObject({
       status: 200,
@@ -158,7 +145,6 @@ describe('who may call the connector, against PostgreSQL', () => {
     });
   }
 
-  /** The `401` of a token that is not good, or no longer: where to ask for access again. */
   function refusedAsInvalid(response: request.Response): void {
     expect(response.status).toBe(401);
     const challenge = response.headers['www-authenticate']!;
@@ -281,7 +267,6 @@ describe('who may call the connector, against PostgreSQL', () => {
   });
 
   describe('a token bound to a key the application holds (DPoP)', () => {
-    /** Connects the application with its tokens bound to a new key. */
     async function boundTo(application: PublishedApplication, email: string) {
       const key = proofKey();
       const access = await connectApplication(app, {
@@ -294,7 +279,6 @@ describe('who may call the connector, against PostgreSQL', () => {
       return { key, token: access.access_token };
     }
 
-    /** The headers of a call with a bound token and that proof. */
     const proving = (token: string, proof: string) => ({
       Authorization: `DPoP ${token}`,
       DPoP: proof,
