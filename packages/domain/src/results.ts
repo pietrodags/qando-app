@@ -1,6 +1,5 @@
-// What the votes of an event amount to: how many answered each option each way, which options
-// win, and how the results page says it. The API computes it for the results page and the emails,
-// so every reader sees the same winner.
+// The results page, the emails and the question before confirming a date all take the results from
+// here, so every reader sees the same winner.
 
 import type { VoteState } from './vote.js';
 

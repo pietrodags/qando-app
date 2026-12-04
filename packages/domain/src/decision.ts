@@ -1,19 +1,16 @@
-// What confirming an event's final date is decided from: the facts the question before
-// confirming is asked from, and the notes of that question that apply. The management page and
-// the assistant's chat ask it alike, and a confirmation agreed to from facts no longer the
-// event's is refused, so all of them read the facts and the notes from here.
+// The management page and the assistant's chat ask the same question before confirming a date, and
+// a confirmation agreed to from facts no longer the event's is refused: all of them read the facts
+// and the notes from here.
 
 import { currentState, type EventState, type StoredEventState } from './event-state.js';
 import { resultsOf } from './results.js';
 import type { VoteState } from './vote.js';
 
-/**
- * What the question before confirming a date is asked from: whether voting is open, how many
- * voted and the dates the results recommend (their winners, in the event's order).
- */
+/** What the question before confirming a date is asked from. */
 export interface DecisionFacts {
   readonly state: EventState;
   readonly voters: number;
+  /** The results' winners, in the event's order. */
   readonly recommendedOptionIds: readonly string[];
 }
 

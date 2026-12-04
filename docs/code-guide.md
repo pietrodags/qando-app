@@ -6,12 +6,21 @@ A map of the code of qando: where each part lives, the words it uses, what the m
 
 The guide is one file with a strict shape, so that a person or a tool can split it into one `README.md` per folder (a mirror of the repository) and find what they need without reading the whole of it.
 
-- **Top-level sections.** _Index_, _Glossary_ and _Flows_ describe the whole project; they become the mirror's root `README.md`, `GLOSSARY.md` and `FLOWS.md`.
+- **Top-level sections.** _Index_, _Glossary_ and _Flows_ describe the whole project; they become the mirror's root `README.md`, `GLOSSARY.md` and `FLOWS.md`. _How the code is commented_ is the rule every comment in the code follows.
 - **One section per folder.** Under _Folders_, each folder of the repository has a section whose heading is its exact path (`` ### `apps/web/src/app/features/vote` ``); the section becomes that folder's `README.md`. Generated or local-only folders (`node_modules`, `dist`, `reports`, `test-results`, `.angular`, `e2e/.features-gen`, `apps/api/drizzle/meta`) have none.
 - **Every folder section has the same parts, in this order**: **Summary** (one line, the one the index shows), **Purpose**, then whichever of **Contents** (sub-folders and files), **Components**, **Exports** apply, then **Depends on** and **Used by** (paths of other folders).
 - **Each section stands alone.** It never says "see above"; another piece is named by its path.
 - **Only the public interface.** A folder lists what other folders use (exported functions, classes, types, components with their inputs and outputs); private helpers are left to the code. An Angular component is one entry, whatever files (`.ts`, `.html`, `.scss`, `.spec.ts`) it has.
 - **Kept current.** The pull request that adds, removes or changes a public piece updates its section here. `npm run check` (and so CI) fails when a folder has no section, a section names a folder that no longer exists, a section does not name an export of its folder, or a component's row does not name one of its inputs, outputs or models (`tools/guide-check`). It checks that each piece is named, not that what the guide says of it is true.
+
+## How the code is commented
+
+A comment says only what the code does not: it gives whoever opens a file without knowing its past the context the code cannot give.
+
+- **It stays** for what a public piece promises when its name and type are not enough (what it does in an edge case, which errors it gives, what the caller must do), for why the code is this way when the obvious version would differ (above all when "simplifying" it would break something), and for a dependency that cannot be seen from there ("if this changes, that must change too").
+- **It goes** when it repeats the name, the type or the line below, and when it tells history ("it used to…") or plans for later: git and the issues hold them.
+- **Plain technical English, as short as it can be**: one line when it fits.
+- **Always true.** A comment that no longer matches the code is a defect, fixed in the pull request that changes the code.
 
 ## Index
 

@@ -39,7 +39,6 @@ export const replaceOptionsBodySchema = z
 
 export type ReplaceOptionsBody = z.infer<typeof replaceOptionsBodySchema>;
 
-/** Why the options were not replaced: the request breaks the contract, or an option a rule. */
 const optionsProblemSchema = z
   .union([fieldProblemSchema, ...optionProblemSchemas])
   .meta({ id: 'OptionsProblem' });
@@ -57,7 +56,6 @@ export const votesExistSchema = errorBodySchema('VOTES_EXIST', {}).meta({
   description: 'Someone has voted: the options can no longer change.',
 });
 
-/** Why the options were not replaced although the request keeps the contract. */
 export const optionsConflictSchema = z
   .union([alreadyConfirmedSchema, votingClosedSchema, votesExistSchema, optionsChangedSchema])
   .meta({

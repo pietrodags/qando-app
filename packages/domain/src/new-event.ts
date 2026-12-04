@@ -1,6 +1,5 @@
-// An event as its organizer sends it to be created, checked whole: its name and its title, its
-// options, then its deadline and its note. The API refuses what the wizard would not let through,
-// and stores the event in the form this check answers.
+// The API refuses a new event the wizard would not let through, and stores it in the form
+// `validateNewEvent` answers.
 import { countCharacters } from './characters.js';
 import { detailsProblems, type DetailsProblem } from './event-details.js';
 import { deadlineProblem, type DeadlineProblem } from './deadline.js';
@@ -11,7 +10,6 @@ import { validateOptions, type OptionProblem, type ProposedOption } from './opti
 /** The longest note, in characters as people see them, once trimmed. */
 export const NOTE_MAX_LENGTH = 150;
 
-/** A new event as its organizer sends it. */
 export interface NewEventInput {
   readonly organizerName: string;
   readonly title: string;
@@ -50,8 +48,7 @@ export type NewEventValidation =
 /**
  * Checks a new event sent at `now` and lists every problem at once, always in this order: the
  * name's and the title's, the options', the deadline's, the note's. Today is taken in the
- * event's time zone, for the options as for the deadline: a deadline of today closes at its end,
- * and one can be as far ahead as an option.
+ * event's time zone, for the options as for the deadline.
  */
 export function validateNewEvent(input: NewEventInput, now: Date): NewEventValidation {
   const today = localDate(now, input.timeZone);

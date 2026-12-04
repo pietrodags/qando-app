@@ -56,7 +56,6 @@ export const accountDeletedSchema = z
 
 export type AccountDeleted = z.infer<typeof accountDeletedSchema>;
 
-/** Why the account was not deleted. */
 export const accountDeletionRefusedSchema = z.union([
   validationFailedSchema,
   wrongCodeSchema,

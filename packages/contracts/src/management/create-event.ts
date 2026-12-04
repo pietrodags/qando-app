@@ -11,7 +11,7 @@ import {
 import { optionSchema } from '../public-events/public-event.js';
 import { managementTokenSchema } from './managed-event.js';
 
-/** An option as the organizer proposes it: an option's dates and time, without an ID yet. */
+/** An option as the organizer proposes it, without an ID yet. */
 export const proposedOptionSchema = z
   .strictObject({ dates: optionSchema.shape.dates, time: optionSchema.shape.time })
   .meta({
@@ -102,7 +102,6 @@ export const optionProblemSchemas = [
   }),
 ] as const;
 
-/** A rule of the event that its organizer's request breaks, or a broken part of the request. */
 const eventProblemSchema = z
   .union([
     fieldProblemSchema,

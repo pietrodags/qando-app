@@ -14,7 +14,7 @@ import {
   publicEventSchema,
 } from '../public-events/public-event.js';
 
-/** A management token as the API creates it: at least 128 random bits in base64url. */
+/** A management token, created by the page or by the API: at least 128 random bits in base64url. */
 export const managementTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 
 /**

@@ -80,7 +80,6 @@ export const votingClosedSchema = errorBodySchema('VOTING_CLOSED', {}).meta({
   description: 'The deadline has passed, the organizer closed voting or confirmed a date.',
 });
 
-/** Why a vote, new or edited, was not stored although it keeps every rule of the event. */
 export const voteConflictSchema = z.union([votingClosedSchema, optionsChangedSchema]).meta({
   id: 'VoteConflict',
   description:

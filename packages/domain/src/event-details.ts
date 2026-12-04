@@ -1,5 +1,5 @@
-// What the organizer tells of an event besides its dates: their name and its title. The wizard
-// and the API check them with the same rules, so both agree on, for example, " A ".
+// The wizard and the API check the organizer's name and the event's title with these rules, so both
+// agree on, for example, " A ".
 import { countCharacters } from './characters.js';
 
 export const ORGANIZER_NAME_MIN_LENGTH = 2;
@@ -31,8 +31,8 @@ export function detailsProblems(details: EventDetails): readonly DetailsProblem[
 }
 
 /**
- * The problem of an organizer's name, by the rules of `detailsProblems`; none when an event can be
- * created with it. Also the rule of the name a new account takes from the wizard.
+ * The name's problem by the rules of `detailsProblems`, if any. Also the rule of the name a new
+ * account takes from the wizard.
  */
 export function organizerNameProblem(
   organizerName: string,
@@ -45,8 +45,8 @@ export function organizerNameProblem(
 }
 
 /**
- * The problem of an event's title, by the rules of `detailsProblems`; none when an event can be
- * created with it. Also the rule of the wizard's first step, which asks the title alone.
+ * The title's problem by the rules of `detailsProblems`, if any. Also the rule of the wizard's
+ * first step, which asks the title alone.
  */
 export function titleProblem(
   title: string,

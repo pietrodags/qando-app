@@ -28,7 +28,6 @@ export const changeDeadlineBodySchema = z
 
 export type ChangeDeadlineBody = z.infer<typeof changeDeadlineBodySchema>;
 
-/** Why the deadline was not changed: the request breaks the contract, or the day is not allowed. */
 const deadlineProblemSchema = z
   .union([fieldProblemSchema, z.object({ code: z.enum(['DEADLINE_PAST', 'DEADLINE_TOO_FAR']) })])
   .meta({ id: 'DeadlineProblem' });

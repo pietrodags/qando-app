@@ -24,17 +24,14 @@ export interface VotePlan<O extends Planned> {
 }
 
 /**
- * The votes of `voters` people (3 to 30) that make `winner`, one of `options` (the event's options
- * in its order, each answered by its ID), the only winner, with the two options nearest it as its alternatives (one
- * with two options, none with one).
+ * The votes of `voters` people (3 to 30) that make `winner` the only winner of `options` (the
+ * event's options in its order, each answered by its ID), with the two options nearest it as its
+ * alternatives (one with two options, none with one).
  *
- * One voter in ten, at least one, cannot attend the winner, and as many each alternative: the last
- * voters the winner, the first the first alternative, the next the second, never one voter two of
- * them, so the three are equally attended. At most one of the three is each voter's preferred:
- * about half the voters prefer the winner, a third the first alternative and a sixth the second,
- * so the winner leads and, from four voters on, each alternative has a preferred of its own. Every
- * other option is attended by fewer than the three and by at least one voter, fewer the further it
- * comes in the event's order, starting again once one voter is left.
+ * The three are equally attended: one voter in `NOT_ATTENDING_ONE_IN`, at least one, cannot attend
+ * each of them, never one voter two of them. The winner leads on preferred and, from four voters
+ * on, each alternative has a preferred of its own. Every other option is attended by fewer than
+ * the three and by at least one voter.
  *
  * A vote that follows the same rule (any of the three, the winner preferred or none, every other
  * option unavailable) changes neither the winner nor the alternatives, whenever it is cast.

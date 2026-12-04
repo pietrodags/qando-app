@@ -31,7 +31,6 @@ export const alreadyConfirmedSchema = errorBodySchema('ALREADY_CONFIRMED', {}).m
   description: 'Another option is already confirmed: a confirmation is final.',
 });
 
-/** Why nothing was confirmed although the request keeps the contract. */
 export const confirmationConflictSchema = z
   .union([alreadyConfirmedSchema, optionsChangedSchema])
   .meta({

@@ -1,11 +1,9 @@
-// The state of an event as people see it. Voting closes at `closesAt` (the deadline's last instant
-// in the event's time zone) whether or not anything updated the stored state, so every reader and
-// every vote check goes through `currentState` instead of the stored value.
+// Voting closes at `closesAt` whether or not anything updated the stored state, so every reader and
+// every vote check goes through `currentState`, never the stored value.
 import { localDate } from './local-date.js';
 
 export type EventState = 'open' | 'closed' | 'confirmed';
 
-/** What is stored about an event's lifecycle. */
 export interface StoredEventState {
   readonly state: EventState;
   readonly closesAt: Date;

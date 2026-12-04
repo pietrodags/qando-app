@@ -1,4 +1,4 @@
-// Splits text into graphemes, the segmenter's default granularity.
+// Graphemes are the segmenter's default granularity.
 const graphemes = new Intl.Segmenter();
 
 /** Characters as people see them: "Á" with a combining accent or "👨‍👩‍👧" count as one. */
@@ -17,8 +17,7 @@ function trimmedCount(parts: readonly string[]): number {
 /**
  * `text` after an edit that ends at `caret`, cut to at most `limit` characters as people see them
  * once trimmed, by dropping the characters just before the caret (what was just typed or pasted),
- * never one cut in two; the text after the caret is kept. Also gives where the caret goes. The text
- * is split into characters once, so a whole document pasted by mistake is cut at once.
+ * never one cut in two; the text after the caret is kept. Also gives where the caret goes.
  */
 export function clipBefore(
   text: string,
@@ -31,7 +30,8 @@ export function clipBefore(
   const after = parts.slice(before.length).map(({ segment }) => segment);
   const fits = (kept: number) => trimmedCount([...before.slice(0, kept), ...after]) <= limit;
   if (fits(before.length)) return { text, caret };
-  // The most characters before the caret that still fit: keeping fewer never adds characters.
+  // The most characters before the caret that still fit, found by halves so that a whole document
+  // pasted by mistake is cut at once: keeping fewer never adds characters.
   let low = 0;
   let high = before.length;
   while (low < high) {

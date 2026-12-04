@@ -1,18 +1,14 @@
-// The deadline of an event: a calendar date from today to twelve months ahead, today being read
-// in the event's time zone. Choosing one (on creation or later) and closing voting now both give
-// the event a new closing: the deadline people read and the instant voting closes.
 import { closingInstant, currentState, type StoredEventState } from './event-state.js';
 import { localDate } from './local-date.js';
 import { latestOptionDate } from './options.js';
 
-/** Why a deadline cannot be chosen. */
 export type DeadlineProblem =
   /** A day before today in the event's time zone. */
   | { readonly code: 'DEADLINE_PAST' }
   /** A day beyond the last one an event can propose (`latestOptionDate`). */
   | { readonly code: 'DEADLINE_TOO_FAR' };
 
-/** When voting on an event closes, as it is stored: open until then, or closed already. */
+/** When voting on an event closes, as it is stored. */
 export interface Closing {
   readonly state: 'open' | 'closed';
   /** Calendar date, `YYYY-MM-DD`: what the pages say voting closes or closed on. */

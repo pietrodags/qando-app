@@ -1,6 +1,4 @@
-// The options of an event, the dates and times its organizer proposes: what one is, which lists
-// of them an event can have and the order they are shown in. The wizard stops at the same limits
-// and the API refuses what goes beyond them, so the two agree.
+// The wizard stops at these limits and the API refuses what goes beyond them, so the two agree.
 
 /** The most options an event can have; each date, range of dates or time proposed is one. */
 export const MAX_OPTIONS = 60;
