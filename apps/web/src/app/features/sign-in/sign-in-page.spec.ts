@@ -25,7 +25,6 @@ class OtherPage {}
 describe('SignInPage', () => {
   let fixture: ComponentFixture<unknown>;
   let httpTesting: HttpTestingController;
-  /** The addresses the browser was sent to with a whole navigation, leaving the app. */
   let left: string[];
 
   beforeEach(() => {
@@ -56,19 +55,16 @@ describe('SignInPage', () => {
     vi.useRealTimers();
   });
 
-  /** Lets time pass, then the answers, effects and rendering that follow. */
   async function pass(ms = 0): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
   }
 
-  /** Opens the sign-in page, asked to come back to `returnTo` when given. */
   async function render(returnTo?: string): Promise<void> {
     await renderAt(returnTo === undefined ? '' : `returnTo=${encodeURIComponent(returnTo)}`);
   }
 
-  /** Opens the sign-in page at an address with `query`. */
   async function renderAt(query: string): Promise<void> {
     // The app asked for the session when it started: there was none.
     TestBed.inject(Session);
@@ -80,7 +76,6 @@ describe('SignInPage', () => {
     await pass();
   }
 
-  /** The address the router is at, and whether it got there in place of the page before. */
   function at(): { url: string; replaced: boolean | undefined } {
     const router = TestBed.inject(Router);
     return { url: router.url, replaced: router.lastSuccessfulNavigation()?.extras.replaceUrl };
@@ -123,7 +118,6 @@ describe('SignInPage', () => {
     return event;
   }
 
-  /** Asks for a code for `email`, which the API sends. */
   async function reachCodeStep(email = 'ana@example.com'): Promise<void> {
     await typeEmail(email);
     await submit();
@@ -382,7 +376,6 @@ describe('SignInPage', () => {
       'response_type=code&client_id=https%3A%2F%2Fclaude.example%2Fapp.json&scope=events%3Aread+offline_access&ba_param=client_id&ba_param=scope&exp=1780000600&sig=a%2Bb%2Fc%3D';
     const parametersOf = (query: string) => [...new URLSearchParams(query)];
 
-    /** Types the code, which the API takes; answers the sign-in sent, still to be answered. */
     async function sendCodeTyped() {
       await reachCodeStep();
       const field = codeField()!;

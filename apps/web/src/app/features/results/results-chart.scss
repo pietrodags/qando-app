@@ -1,8 +1,6 @@
 @use 'breakpoints' as bp;
 
-// The chart's white well: the legend, then one centred block per option, each a short label
-// over its bar. A bar is --q-results-bar-max wide for all the voters; each answer takes its
-// share of it, never narrower than its count.
+// The same white well as the results page's (`.well` in `results-page.scss`), kept so by hand.
 :host {
   display: block;
   padding: var(--q-space-8) var(--q-space-7);
@@ -75,15 +73,12 @@
   line-height: var(--q-results-bar-height);
 }
 
-// An answer a bar shows for the first time, as the results change on screen, grows in from
-// nothing (its count's width, at least), not at once.
 .segment.entering {
   @starting-style {
     flex-basis: 0;
   }
 }
 
-// The two answers that can come touch, rounded only at their outer ends.
 .preferred,
 .available {
   border-radius: var(--q-radius-results-bar);

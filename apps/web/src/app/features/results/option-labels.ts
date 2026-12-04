@@ -12,12 +12,6 @@ export interface LabelPart {
 /** The catalogue marks the connecting words of a long label as `<m>…</m>`. */
 const MINOR = /<m>(.*?)<\/m>/;
 
-/**
- * Names an option the two ways the results show it: the long label of the winning dates
- * ("sábado 11 de julio, a las 9:30", its connecting words apart so they can be drawn smaller)
- * and the short label of the chart ("Sáb 11 Jul · 9:30"). Dates are calendar values, named in the
- * active language; the catalogue holds each shape.
- */
 @Service()
 export class OptionLabels {
   private readonly transloco = inject(TranslocoService);
@@ -94,8 +88,8 @@ export class OptionLabels {
     });
   }
 
-  /** A name of the date's weekday or month: a date-only ISO string is read as UTC. */
   private format(options: Intl.DateTimeFormatOptions): (date: string) => string {
+    // `Date.parse` reads a date-only ISO string as UTC.
     const format = new Intl.DateTimeFormat(this.locale, { ...options, timeZone: 'UTC' });
     return (date) => format.format(Date.parse(date)).replace(/\.$/, '');
   }

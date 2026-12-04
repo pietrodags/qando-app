@@ -21,7 +21,6 @@ describe('OptionLabels', () => {
     labels = TestBed.inject(OptionLabels);
   });
 
-  /** The long label with its connecting words in brackets: "sábado 11 [de] julio". */
   function marked(option: Option): string {
     return labels
       .long(option)

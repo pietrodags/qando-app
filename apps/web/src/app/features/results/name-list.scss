@@ -1,6 +1,5 @@
 @use 'controls';
 
-// The toggle, small and centred, and the names as chips that wrap, centred under it.
 :host {
   display: flex;
   flex-direction: column;
@@ -45,7 +44,6 @@ li {
   font-weight: var(--q-fw-bold);
 }
 
-// Struck through by a thin diagonal line, in the "No puede" colour.
 .unavailable {
   background: var(--q-names-strike);
   box-shadow: none;
@@ -53,7 +51,6 @@ li {
   font-size: var(--q-fs-xs-plus);
 }
 
-// Under the winning date: italic toggle, larger chips on white.
 :host(.winner) {
   .toggle {
     color: var(--q-text);

@@ -22,7 +22,6 @@ describe('SignInCode', () => {
   let fixture: ComponentFixture<SignInCode>;
   let httpTesting: HttpTestingController;
   let signedIn: number;
-  /** Where each sign-in told its page to go on. */
   let wentOn: (string | undefined)[];
   let changeEmail: number;
   let codesSent: number[];
@@ -45,24 +44,17 @@ describe('SignInCode', () => {
     vi.useRealTimers();
   });
 
-  /** Lets time pass, then the answers, effects and rendering that follow. */
   async function pass(ms = 0): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
   }
 
-  /** The session's account is asked again once a code signed in: the API answers Ana's. */
   async function sessionReadAgain(): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
     httpTesting.expectOne(session).flush({ name: '', email: 'ana@example.com' });
   }
 
-  /**
-   * The code step for ana@example.com, whose code was sent `resendAfterSeconds` ago at most; on
-   * the sign-in page unless placed elsewhere, with no name and no request to connect unless
-   * given one.
-   */
   async function render(
     resendAfterSeconds = 30,
     {
@@ -118,14 +110,12 @@ describe('SignInCode', () => {
     pressed?.click();
   }
 
-  /** The field's content becomes `value`, as typing, pasting or the device's suggestion leave it. */
   async function type(value: string): Promise<void> {
     field().value = value;
     field().dispatchEvent(new Event('input'));
     await pass();
   }
 
-  /** Types 482915 and answers its check with a refusal. */
   async function refuse(code: string, extra: Record<string, unknown> = {}): Promise<void> {
     await type('482915');
     httpTesting.expectOne(signIn).flush(errorBody(code, extra), badRequest);

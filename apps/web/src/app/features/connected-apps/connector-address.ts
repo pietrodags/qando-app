@@ -3,10 +3,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { connectorPath } from '@qando/contracts';
 import { LinkCopier } from '../../shared/ui/link-copier';
 
-/**
- * How to connect an assistant: the sentence, then the connector's address in full in a white
- * well, with "Copiar".
- */
 @Component({
   selector: 'app-connector-address',
   imports: [TranslocoPipe],

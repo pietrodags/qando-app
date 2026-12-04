@@ -6,7 +6,6 @@ import { ConnectionConsent } from './connection-consent';
 const which = { method: 'POST', url: '/api/auth/connecting-application' };
 const consent = { method: 'POST', url: '/api/auth/oauth2/consent' };
 
-/** A request to connect, as the consent page's address carries it. */
 const asked = 'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fmcp.json&sig=a%2Bb%3D';
 
 function errorBody(code: string) {

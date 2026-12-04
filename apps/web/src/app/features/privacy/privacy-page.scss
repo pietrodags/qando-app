@@ -1,8 +1,6 @@
 @use 'arrival';
 @use 'breakpoints' as bp;
 
-// One card, as "Mis eventos": the title centred with the date of its last change under it, then
-// the two parts, privacy and terms, each after a thin line (owner, 2026-11-24).
 .page {
   max-width: var(--q-container-max);
   margin: 0 auto;

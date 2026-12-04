@@ -28,7 +28,6 @@ const chatgpt: ConnectedApplication = {
   connectedAt: '2026-11-20T12:00:00.000Z',
 };
 
-/** Lets a settled request's promise chain reach the page. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -41,7 +40,6 @@ const unauthenticated = {
 describe('ConnectedAppsPage', () => {
   let httpTesting: HttpTestingController;
   let fixture: ComponentFixture<ConnectedAppsPage>;
-  /** What the tests put in the page, taken away after each. */
   let appended: HTMLElement[];
 
   beforeEach(() => {
@@ -115,7 +113,6 @@ describe('ConnectedAppsPage', () => {
     await fixture.whenStable();
   }
 
-  /** "Desconectar" on the row of `name`, then "Sí": the page asks the API. */
   async function disconnect(name: string): Promise<void> {
     await press(button(row(name), 'Desconectar'));
     await press(button(row(name), 'Sí'));
@@ -247,7 +244,8 @@ describe('ConnectedAppsPage', () => {
   });
 
   it('takes the row away when the account no longer has that connection, and reads the list again', async () => {
-    // Disconnected and connected again in another tab: the same application, under a new connection.
+    // Disconnected and connected again in another tab: the same application, under a new
+    // connection.
     const reconnected: ConnectedApplication = {
       ...claude,
       id: 'Zz9y8Xw7Vv6Uu5Tt4Ss3Rr2Qq1Pp0Oo9',
