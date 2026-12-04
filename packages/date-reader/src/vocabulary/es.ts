@@ -1,9 +1,7 @@
-// Adding a synonym or an abbreviation is adding it to a row here and a case to the evaluation set.
 import type { Language } from './term.js';
 
 export const es: Language = {
   words: [
-    // ── weekdays (v: 0 = Sunday … 6 = Saturday) ───────────────────────────────
     [{ t: 'WD', v: 0 }, 'domingo|dom'],
     [{ t: 'WD', v: 1 }, 'lunes|lun'],
     [{ t: 'WD', v: 2 }, 'martes|mar'],
@@ -15,7 +13,6 @@ export const es: Language = {
     [{ t: 'WD', v: 0, plural: true }, 'domingos'],
     [{ t: 'WD', v: 6, plural: true }, 'sabados'],
 
-    // ── months (v: 1–12) ──────────────────────────────────────────────────────
     [{ t: 'MO', v: 1 }, 'enero|ene'],
     [{ t: 'MO', v: 2 }, 'febrero|feb'],
     [{ t: 'MO', v: 3 }, 'marzo'],
@@ -29,7 +26,6 @@ export const es: Language = {
     [{ t: 'MO', v: 11 }, 'noviembre|nov'],
     [{ t: 'MO', v: 12 }, 'diciembre|dic'],
 
-    // ── numbers ───────────────────────────────────────────────────────────────
     [{ t: 'NUM', v: 1 }, 'uno'],
     [{ t: 'NUM', v: 2, both: true }, 'dos'],
     [{ t: 'NUM', v: 3 }, 'tres'],
@@ -63,7 +59,6 @@ export const es: Language = {
     [{ t: 'NUM', v: 31 }, 'treinta y uno'],
     [{ t: 'NUM', v: 1, weak: true }, 'un|una'],
 
-    // Ordinals (v: -1 = last).
     [{ t: 'ORD', v: 1 }, 'primer|primero|primera'],
     [{ t: 'ORD', v: 2 }, 'segundo|segunda'],
     [{ t: 'ORD', v: 3 }, 'tercer|tercero|tercera'],
@@ -75,7 +70,6 @@ export const es: Language = {
     [{ t: 'ORDSUF' }, 'º|ª|er'],
     [{ t: 'UNK', ordinal: true }, 'ro'],
 
-    // ── grammar words ─────────────────────────────────────────────────────────
     [{ t: 'ART' }, 'el|la|lo|en'],
     [{ t: 'ARTPL' }, 'los'],
     [{ t: 'ARTPL', hours: true }, 'las'],
@@ -88,14 +82,11 @@ export const es: Language = {
     [{ t: 'BETWEEN' }, 'entre'],
     [{ t: 'FROMNOW' }, 'de aqui al|de aqui a|de hoy al|de hoy a|desde hoy hasta'],
     [{ t: 'END' }, 'finales|final|fin|fines|ultimos de'],
-    // A vague part of a month or a week ("a mediados de julio"): never guessed (R23).
     [{ t: 'PART' }, 'principios|principio|comienzos|inicios|mediados|mitad'],
-    // The occurrence after the coming one (R25).
     [
       { t: 'AFTERNEXT' },
       'siguiente al que viene|siguiente a la que viene|siguiente al proximo|siguiente a la proxima|despues del que viene|despues de la que viene|despues del proximo|despues de la proxima',
     ],
-    // "Este viernes no, el siguiente": one occurrence rejected for the one after it, not understood by decision.
     [{ t: 'NEG' }, 'no'],
     [{ t: 'AND' }, 'y|e|ni'],
     [{ t: 'AND', also: true }, 'tambien|y tambien'],
@@ -115,9 +106,7 @@ export const es: Language = {
       { t: 'WEEKEND', whole: true },
       'todo el fin de semana|todo el finde|el fin de semana entero|el finde entero',
     ],
-    // Monday to Friday of the days said: "entre semana", "laborable" (R9)
     [{ t: 'WORKDAYS' }, 'entre semana|laborable|laborables|dia laborable|dias laborables'],
-    // The coming year: "el sábado 9 de enero del año que viene" (R4)
     [{ t: 'NEXTYEAR' }, 'ano que viene|el ano que viene|el proximo ano|proximo ano'],
     [{ t: 'WEEKENDPL' }, 'findes|fines de semana'],
     [{ t: 'MONTH' }, 'mes'],
@@ -136,22 +125,15 @@ export const es: Language = {
       'menos|salvo|excepto|sin|quitando|pero no|a excepcion de|a excepcion del|sin contar',
     ],
 
-    // ── times ─────────────────────────────────────────────────────────────────
     [
       { t: 'AT' },
       'a las|a la|sobre las|sobre la|hacia las|a eso de las|como a las|como a la|como sobre las',
     ],
-    // "a las 11 o así": the hour as said (R10)
     [{ t: 'ABOUT' }, 'o asi|aproximadamente|aprox|y algo|y pico'],
     [{ t: 'ATFROM' }, 'a partir de las|a partir de la|desde las|desde la'],
-    // "a cualquier hora a partir de las 6": the hour after it, as "a partir de las 6" (R10)
     [{ t: 'ANYTIME' }, 'a cualquier hora|cualquier hora'],
-    // "a la misma hora": the last hour said (R13)
     [{ t: 'SAMEHOUR' }, 'a la misma hora|a esa misma hora|a la misma|misma hora'],
-    // "siempre por la tarde": the time is each day's (R13)
     [{ t: 'EACH' }, 'siempre'],
-    // "viernes los dos": both of the options said; "los dos" alone is read in context (the
-    // tokenizer)
     [{ t: 'EACH' }, 'ambos|ambas|los dos dias'],
     [{ t: 'NOON' }, 'mediodia|medio dia'],
     [{ t: 'NOON', lunch: true }, 'al mediodia|al medio dia'],
@@ -160,23 +142,20 @@ export const es: Language = {
     [{ t: 'MIN', v: 30 }, 'y media'],
     [{ t: 'MIN', v: 15, fourth: true }, 'y cuarto'],
     [{ t: 'MIN', v: -15 }, 'menos cuarto'],
-    // "todo el día": the whole day, no time (R9)
     [{ t: 'ALLDAY' }, 'todo el dia|todo el dia entero|el dia entero'],
     [{ t: 'PM' }, 'de la tarde|de tarde'],
     [{ t: 'PM', twelve: 24 }, 'de la noche|de noche'],
     [{ t: 'AM' }, 'de la madrugada'],
     [{ t: 'PM', twelve: 12 }, 'del mediodia'],
     [{ t: 'AM', twelve: 12 }, 'de la manana'],
-    // Today named by a part of the day: today, with the part reported as vague unless a clock time follows.
     [{ t: 'TODAYPART', half: 'PM' }, 'esta tarde|esta noche'],
     [{ t: 'TODAYPART', half: 'AM' }, 'esta manana'],
-    // Vague words that still say the half of the day: with a clock time they settle it (R28) and are not reported.
     [
       { t: 'VAGUE', half: 'PM' },
       'por la tarde|en la tarde|por la noche|en la noche|por las tardes|por las noches|a la tarde|a la noche|tarde|noche|tardes|noches|tarde noche|por la tarde noche',
     ],
     [{ t: 'VAGUE', half: 'AM' }, 'por la manana|en la manana|por las mananas'],
-    // a chat "x" before "la tarde", "la noche" is "por" ("el vie x la noche")
+    // chat: "x" is "por"
     [
       { t: 'VAGUE', half: 'PM' },
       'x la tarde|x la noche|x las tardes|x las noches|x la tarde noche',
@@ -186,25 +165,21 @@ export const es: Language = {
       { t: 'VAGUE' },
       'a mediatarde|a media tarde|a media manana|a primera hora|a ultima hora|temprano|a la hora de cenar|despues de comer|despues de cenar',
     ],
-    // Lunch words: alone a vague time (R9); with a bare hour they say afternoon, as "comida" does (R28)
     [{ t: 'VAGUE', meal: 'PM', hours: [1, 4] }, 'a la hora de comer|a la hora de la comida'],
-    // after work settles pm for a bare hour (R28)
     [
       { t: 'VAGUE', half: 'PM' },
       'despues del trabajo|despues de currar|despues del curro|despues de trabajar',
     ],
-    // plural "las mañanas": the part of the day, never tomorrow (R9)
+    // "mañanas": the part of the day, never tomorrow
     [{ t: 'VAGUE', half: 'AM' }, 'las mananas|mananas|las madrugadas|madrugadas'],
 
-    // ── holidays (fixed date) and movable ones (not understood, R17) ──────
     [{ t: 'HOLIDAY', month: 12, day: 25 }, 'navidad|navidades'],
     [{ t: 'HOLIDAY', month: 12, day: 24 }, 'nochebuena'],
     [{ t: 'HOLIDAY', month: 12, day: 31 }, 'nochevieja|fin de ano'],
     [{ t: 'HOLIDAY', month: 1, day: 1 }, 'ano nuevo'],
     [{ t: 'HOLIDAY', month: 1, day: 6 }, 'reyes|los reyes|reyes magos|dia de reyes'],
     [{ t: 'HOLIDAY', month: 6, day: 24 }, 'san juan'],
-    // The eve of San Juan is the night of 23 June; said "noche de", it also settles pm for a bare
-    // hour (R28)
+    // the eve of San Juan: the night of 23 June
     [{ t: 'HOLIDAY', month: 6, day: 23 }, 'verbena de san juan|la verbena de san juan'],
     [
       { t: 'HOLIDAY', month: 6, day: 23, meal: 'PM' },
@@ -219,19 +194,15 @@ export const es: Language = {
     [{ t: 'HOLIDAY', month: 11, day: 1 }, 'todos los santos'],
     [{ t: 'HOLIDAY', month: 12, day: 6 }, 'dia de la constitucion'],
     [{ t: 'HOLIDAY', month: 12, day: 8 }, 'la inmaculada|la purisima'],
-    // "San Juan, que es martes 23": the date that follows names the holiday's day (R17)
     [{ t: 'NAMELY' }, 'que es|que sera'],
-    // "o sea el viernes": the day already said, said again (R24)
     [{ t: 'NAMELY' }, 'o sea|es decir'],
     [
       { t: 'MOVABLE' },
       'semana santa|pascua|puente|carnaval|carnavales|viernes santo|jueves santo|pentecostes|lunes de pascua|corpus',
     ],
 
-    // A condition that has nothing to do with dates ("si arreglan el coche"): ignored up to the next date (R27).
     [{ t: 'COND' }, 'si|siempre que|a menos que|salvo que|a no ser que'],
 
-    // ── noise: words around the dates, never reported as not understood ───────
     [
       { t: 'FILLER' },
       'quedamos|quedar|quedada|quedamos para|almuerzo|reunion|fiesta|cumple|cumpleanos|barbacoa|excursion|viaje|escapada|partido|cafe|canas|birras',
@@ -243,17 +214,13 @@ export const es: Language = {
       'por|que|nos|vemos|vernos|podemos|podriamos|podria|puede|pueden|ser|seria|sea|mejor|os|va|bien|viene|crea|crear|un evento|evento|plan|hacemos|hacer|hagamos|tal|vez|quiza|quizas|pues|creo|como|opcion|opciones|propongo|proponer|fechas|fecha|tipo|sobre|mas o menos|igual|me|te|se|nos va|yo|puedo|a ver|pongamos|pon|ponme|digamos|estaria|genial|gracias|porfa|por favor|hola|buenas|tambien vale|vale|venga|oye|mira|chicos|gente|familia|equipo|en punto',
     ],
     [{ t: 'FILLER' }, 'por ejemplo'],
-    // a game's name
     [{ t: 'FILLER' }, 'futbol sala'],
     [{ t: 'UNK', game: true }, 'futbol|futbito|futsal'],
 
-    // Words that speak of when without saying it: alone they make a phrase *unclear*, not *does not fit* (R30).
     [{ t: 'WHEN' }, 'cuando|pronto|luego|despues|antes|algun dia|un dia|otro dia'],
-    // A meal word says the half of the day of a bare hour (R28): "cena a las 9" is 21:00.
     [{ t: 'FILLER', half: 'AM' }, 'desayuno|desayunar|desayunamos'],
     [{ t: 'FILLER', half: 'PM' }, 'cena|cenar|cenita|cenamos'],
-    // Lunch and "merienda" words say afternoon only for the hours such a meal can start at (R28);
-    // "almuerzo" (mid-morning in some places, lunch in others) and any other word say nothing.
+    // "almuerzo" is mid-morning in some places and lunch in others: it says no half
     [{ t: 'FILLER', half: 'PM', hours: [1, 4] }, 'comida|comer|comemos'],
     [{ t: 'FILLER', half: 'PM', hours: [4, 8] }, 'merienda|merendar|merendamos'],
   ],

@@ -12,10 +12,8 @@ const once = <T>(build: () => T): (() => T) => {
 const isOneOf = (type: TokenType | undefined, types: readonly TokenType[]): boolean =>
   type !== undefined && types.includes(type);
 
-/** The words of a phrase as the vocabulary writes them, figures and signs left out. */
 const wordsOf = (text: string): string[] => plain(text).match(/[a-z]+/g) ?? [];
 
-/** The number a term says: a number said in full or an ordinal that counts from the start. */
 const numberOf = (term: Term | undefined): number | undefined => {
   if (term?.t === 'NUM' && !term.weak) return term.v;
   if (term?.t === 'ORD' && known(term.v) > 0) return term.v;
@@ -23,15 +21,13 @@ const numberOf = (term: Term | undefined): number | undefined => {
 };
 
 const minutes = once(() => new Map(editWords().minutes));
-/** The number a word or run of words says, minutes included ("y media"). */
 const numberSaid = (phrase: string): number | undefined =>
   minutes().get(phrase) ?? numberOf(vocabulary().get(phrase));
 
-/** The last word of each way of saying minutes ("media"), which alone says no number. */
+/** "media" of "y media": alone it says no number. */
 const minuteWords = once(
   () => new Set([...minutes().keys()].map((phrase) => known(phrase.split(' ').at(-1)))),
 );
-/** Single words that say a number or minutes, which the original may mistype or glue. */
 const numberWords = once(() =>
   [...new Set([...vocabulary().keys(), ...minuteWords()])].filter(
     (word) => !word.includes(' ') && (numberSaid(word) !== undefined || minuteWords().has(word)),
@@ -42,10 +38,9 @@ const readAsNumbers = once(() => new Map(editWords().readAsNumbers));
 const longestFirst = (a: string, b: string): number => b.length - a.length;
 
 /**
- * The original's words as a person reads them: a number word with one typo ("meida", "sies"), glued
- * to another word ("alesvuit", "quarterto"), inside a run of glued words ("alasdiezdelanoche"),
- * split ("veinti cinco") or the Catalan "u" after an article is that number, so the editor's right
- * fix does not look like a new number. A number stands for a word read as one where it stands.
+ * The original's words with the number words a person reads in them put right (mistyped, glued,
+ * split), so the editor's right fix does not look like a new number. A number in the result is a
+ * word read as one where it stands (`readAsNumbers`).
  */
 function asPersonReads(words: readonly string[]): (string | number)[] {
   return words.flatMap((word, at): (string | number)[] => {
@@ -78,19 +73,13 @@ function asPersonReads(words: readonly string[]): (string | number)[] {
   });
 }
 
-/**
- * The numbers a phrase writes, in figures or in words ("ocho" is 8, "y media" 30), each with how
- * many times; a zero ("00" minutes) is no number. `asPersonReadsIt`: the phrase is the original,
- * read as a person would: besides its typos and glued words, tens split by "y" are one number or
- * two ("diez y ocho" is 18, and also 10 and 8).
- */
+/** The numbers a phrase writes, in figures or in words, each with how many times. */
 function numbersOf(text: string, asPersonReadsIt = false): Map<number, number> {
   // the "2" of "2nite" is part of a word of the vocabulary, no number
   const found = [...plain(text).matchAll(/(\d+)[a-z]*/g)]
     .filter(([figure]) => !vocabulary().has(figure))
     .map(([, digits]) => Number(digits));
   const words = asPersonReadsIt ? asPersonReads(wordsOf(text)) : wordsOf(text);
-  /** Numbers in words, each with the place of the word after it, so "twenty seventh" joins into 27. */
   const spoken: { value: number; end: number; minutes: boolean }[] = [];
   for (let at = 0; at < words.length;) {
     let taken = 1;
@@ -126,26 +115,22 @@ function numbersOf(text: string, asPersonReadsIt = false): Map<number, number> {
   }
   const counts = new Map<number, number>();
   for (const value of [...found, ...spoken.map((number) => number.value)]) {
+    // "00" minutes are no number
     if (value !== 0) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
 }
 
-/** The meal words a phrase writes, also inside a longer phrase ("después de cenar"). */
+/** Word by word: a meal word counts inside a longer phrase too ("después de cenar"). */
 const mealWords = (text: string): Term[] =>
   wordsOf(text)
     .map((word) => vocabulary().get(word))
     .filter((term) => term !== undefined)
     .filter((term) => term.t === 'FILLER' && term.half !== undefined);
 
-/** The meanings of the meal words a phrase writes: the half of the day and the hours it is said of. */
 const mealsOf = (text: string): Set<string> =>
   new Set(mealWords(text).map((term) => `${String(term.half)}:${String(term.hours ?? '')}`));
 
-/**
- * The months a phrase names as written (1–12): month words, and the month of a date in figures.
- * A month that is also another word counts only with a capital ("we may meet").
- */
 function monthsOf(text: string): Set<number> {
   const named = text.split(/[^\p{L}]+/u).flatMap((word) => {
     const term = vocabulary().get(plain(word));
@@ -167,26 +152,15 @@ const termsOf = (type: TokenType, shortest: number) =>
 const monthWords = termsOf('MO', 1);
 const weekdayWords = termsOf('WD', 3);
 
-/**
- * Every word the vocabulary uses, alone or inside a phrase ("media" of "y media"): none of them
- * is a typo of another word.
- */
+/** No word the vocabulary uses, alone or inside a phrase, is read as a typo of another. */
 const vocabularyWords = once(
   () => new Set([...vocabulary().keys()].flatMap((phrase) => phrase.split(' '))),
 );
 
-/** What a month said alone stands between: the ends of the phrase, a comma, "o", "y". */
 const besideMonthAlone = (type: TokenType | undefined): boolean =>
   type === undefined || isOneOf(type, ['COMMA', 'OR', 'AND']);
 
-/**
- * The months the original uses as a month: a month word of four letters or more wherever it stands
- * ("July evenings"); a shorter one beside a day, "de", "en", "next", a year or a colon ("dic: ls
- * sab 5", "3 jul", "in May") or said alone ("Dec", "jul o ago"); one glued to "d", "de" or "del"
- * ("doct", "dagost"); or a date in figures. A short word that only looks like one is none ("jo dic
- * dimarts 23", Catalan for "I say"; "we may meet"), nor is a word the reader takes for a month with
- * a typo, unless a day or "de" stands beside it.
- */
+/** The months the original uses as a month: a word that only looks like one names none. */
 function monthsRead(original: string): Set<number> {
   const tokens = tokenize(original);
   const type = (k: number) => tokens[k]?.t;
@@ -199,6 +173,8 @@ function monthsRead(original: string): Set<number> {
       tokens[k + 1]?.colon === true;
     const written = plain(original.slice(token.start, token.end));
     const alone = besideMonthAlone(type(k - 1)) && besideMonthAlone(type(k + 1));
+    // a month word under four letters may be another word ("jo dic dimarts 23", Catalan for "I
+    // say"), and so may one the tokenizer reads as a month by a typo
     const itself = vocabulary().get(written)?.t === 'MO' && (written.length >= 4 || alone);
     if (token.t === 'MO' && (itself || used)) named.add(known(token.v));
   });
@@ -212,21 +188,14 @@ function monthsRead(original: string): Set<number> {
   return named;
 }
 
-/**
- * The edit keeps the only month the original names ("dic: ls sab 5, 12 y 19" → "los sábados 5,
- * 12 y 19" is discarded); of two months or more one may go, as a day or a correction may.
- */
+/** Of two months or more one may go, as a day or a correction may. */
 function keepsOnlyMonth(original: string, edited: string): boolean {
   const [only, ...others] = monthsRead(original);
   return only === undefined || others.length > 0 || monthsOf(edited).has(only);
 }
 
-/**
- * A person reads the month in the original without the original naming it: a month word with a
- * typo that the vocabulary does not use ("junee"; "julio" is no "junio"), or the month of a
- * feast ("San Juan" is in June).
- */
 function readsMonth(original: string, month: number): boolean {
+  // a feast has its month ("San Juan" is in June)
   if (tokenize(original).some((token) => token.month === month)) return true;
   const names = monthWords()
     .filter(([, term]) => term.v === month)
@@ -236,16 +205,11 @@ function readsMonth(original: string, month: number): boolean {
   );
 }
 
-/**
- * The edit names no month the original does not ("julio o agosto" → "junio o agosto" is discarded):
- * each month of the edit is one the original names or uses, or one a person reads in it.
- */
 function namesNoNewMonth(original: string, edited: string): boolean {
   const named = new Set([...monthsOf(original), ...monthsRead(original)]);
   return [...monthsOf(edited)].every((month) => named.has(month) || readsMonth(original, month));
 }
 
-/** The weekdays a phrase names, in the order it names them (0 = Sunday); "dm", "dc" are named too. */
 const weekdaysOf = (text: string): number[] =>
   wordsOf(text).flatMap((word) => {
     const term = vocabulary().get(word);
@@ -274,17 +238,15 @@ function typos(a: string, b: string): number {
   return at(a.length, b.length);
 }
 
-/** A word is another one, or that one with a typo: a letter apart, two in a long word. */
 const nearly = (word: string, other: string): boolean =>
   word.length >= 4 &&
   other.length >= 4 &&
   typos(word, other) <= (word.length >= 5 && other.length >= 6 ? 2 : 1);
 
-/** A word is another one glued to more words, before or after it ("eljueves", "porlatarde"). */
 const gluedTo = (word: string, other: string): boolean =>
   word.length > other.length && (word.startsWith(other) || word.endsWith(other));
 
-/** "dmg" in "domingo", "dsbte" in "dissabte": the word's letters, in order, from the weekday's first one. */
+/** "dmg" for "domingo", "dsbte" for "dissabte". */
 function shortFor(word: string, weekday: string): boolean {
   if (!weekday.startsWith(word.charAt(0))) return false;
   let at = 0;
@@ -295,15 +257,9 @@ function shortFor(word: string, weekday: string): boolean {
   return true;
 }
 
-/**
- * A person reads the weekday in the original without the original naming it outright: written with
- * a typo ("dissbate", "wendsday"), glued to another word ("eljueves", "satorsun"), shortened
- * ("dmg") or split ("sá bado"). A weekend word alone names no weekday; with its days said one by
- * one ("el finde que viene, cualquiera de los dos días", "next weekend, either day") it names
- * Saturday and Sunday.
- */
 function readsWeekday(original: string, day: number): boolean {
   const words = wordsOf(original);
+  // "sá bado"
   const splitInTwo = words.slice(1).map((word, at) => `${known(words[at])}${word}`);
   // a weekday rightly written is that weekday, no typo of another ("Monday" is no "Sunday")
   const misspelt = words.filter((word) => vocabulary().get(word)?.t !== 'WD');
@@ -317,6 +273,7 @@ function readsWeekday(original: string, day: number): boolean {
     }),
   );
   if (written) return true;
+  // a weekend names its two days only with them said one by one ("next weekend, either day")
   const tokens = tokenize(original);
   return (
     (day === 6 || day === 0) &&
@@ -325,17 +282,11 @@ function readsWeekday(original: string, day: number): boolean {
   );
 }
 
-/**
- * The edit names no weekday the original does not ("dm o dc" → "dilluns o dimecres" is
- * discarded): each weekday of the edit is one the original names, abbreviations included
- * ("dm", "sab"), or one a person reads in it.
- */
 function namesNoNewWeekday(original: string, edited: string): boolean {
   const named = new Set(weekdaysOf(original));
   return weekdaysOf(edited).every((day) => named.has(day) || readsWeekday(original, day));
 }
 
-/** The days a phrase counts from today: "hoy", "mañana", "pasado mañana". */
 const daysFromToday = (tokens: readonly Token[]): Set<TokenType> =>
   new Set(
     tokens
@@ -343,13 +294,7 @@ const daysFromToday = (tokens: readonly Token[]): Set<TokenType> =>
       .filter((type) => isOneOf(type, ['TODAY', 'TOMORROW', 'DAYAFTER'])),
   );
 
-/**
- * The original with its day words written out as a person reads them: a listed short form
- * ("mñn"), a typo ("pasao mañna") or a word glued to others ("pasadomañana", "lunchtmrw"). A
- * word the vocabulary uses is left as it is. A short form is looked for first, then the nearest
- * day word by typos ("pasat" is "passat", not "pasado"), then the longest form of four letters
- * or more the word starts or ends with; a tie goes to the first listed.
- */
+/** The original with the day words a person reads in it written out ("mñn", "pasadomañana"). */
 const dayWordsWrittenOut = (original: string): string =>
   original.replace(/[\p{L}\p{M}]+/gu, (written) => {
     const word = plain(written);
@@ -357,6 +302,7 @@ const dayWordsWrittenOut = (original: string): string =>
     const days = editWords().dayWords;
     const short = days.find(([, ...forms]) => forms.includes(word));
     if (short) return short[0];
+    // the nearest by typos: "pasat" is "passat", not "pasado"
     const [nearest] = days
       .map(([day]) => ({ day, apart: typos(word, day) }))
       .filter(({ day }) => nearly(word, day))
@@ -372,17 +318,13 @@ const dayWordsWrittenOut = (original: string): string =>
       : `${word.slice(0, -glued.form.length)} ${glued.day}`;
   });
 
-/**
- * The days counted from today a person reads in the original: the ones it says once its day
- * words are written out, and the day after for a "pasado" or a "passat" said alone after
- * tomorrow ("mañana a las 9 y si no pasado"), not the one of "el viernes pasado".
- */
 function readsDaysFromToday(original: string): Set<TokenType> {
   const text = dayWordsWrittenOut(original);
   const tokens = tokenize(text);
   const named = daysFromToday(tokens);
   const tomorrow = tokens.findIndex((token) => token.t === 'TOMORROW');
   if (tomorrow < 0) return named;
+  // not the "pasado" of "el viernes pasado"
   const afterAlone = tokens
     .slice(tomorrow)
     .some(
@@ -393,20 +335,13 @@ function readsDaysFromToday(original: string): Set<TokenType> {
   return afterAlone ? named.add('DAYAFTER') : named;
 }
 
-/**
- * The edit names no "today", "tomorrow" or "day after tomorrow" the original does not ("tomorrow at
- * 8" → "today at 8" is discarded), the original read as a person reads it ("mñn a las 8" → "mañana
- * a las 8").
- */
 function namesNoNewDayFromToday(original: string, edited: string): boolean {
   const named = readsDaysFromToday(original);
   return [...daysFromToday(tokenize(edited))].every((day) => named.has(day));
 }
 
-/** The words that follow the number of an hour ("10h", "8pm", "las 2 y media", "8 de la tarde"). */
 const HOUR_TAIL = ['H', 'PM', 'AM', 'MIN', 'ABOUT', 'QUARTS'] as const;
 
-/** Whether the tokens beside a number make it an hour ("a les 10", "las 22", "10h", "8pm"). */
 const hourAt = (tokens: readonly Token[], k: number): boolean =>
   isOneOf(tokens[k - 1]?.t, ['AT', 'ATFROM']) ||
   isOneOf(tokens[k + 1]?.t, HOUR_TAIL) ||
@@ -414,11 +349,7 @@ const hourAt = (tokens: readonly Token[], k: number): boolean =>
 
 type Role = 'day' | 'hour';
 
-/**
- * The numbers a phrase uses as a day of the month ("el 26", "divendres 26", "del 13 al 31",
- * "26 de julio", "July 26") or an hour. A number in the noise ("el portal 3", "mesa para 4")
- * is neither. "El primer sábado" counts as a day said, of number 0.
- */
+/** The numbers a phrase says as a day of the month or an hour; one in the noise is neither. */
 function datedNumbers(text: string): { value: number; role: Role }[] {
   const tokens = tokenize(text);
   const type = (k: number) => tokens[k]?.t;
@@ -464,7 +395,7 @@ function datedNumbers(text: string): { value: number; role: Role }[] {
     const value = token.t === 'TIME' ? token.h : token.t === 'DMY' ? token.day : token.v;
     return role ? [{ value: known(value), role }] : [];
   });
-  // "el primer sábado de julio"
+  // "el primer sábado de julio" says a day, of number 0
   const nth = tokens.some(
     (token, k) => token.t === 'ORD' && isOneOf(type(k + 1), ['WD', 'WEEKEND']),
   );
@@ -472,10 +403,8 @@ function datedNumbers(text: string): { value: number; role: Role }[] {
 }
 
 /**
- * An edit that drops a day of the month or an hour must still say one of that kind, as a correction
- * or a restatement does ("el miércoles 17, digo el 18" → "el jueves 18"); one that says none any
- * more is discarded ("el divendres 26 per la nit, o sea el viernes, a les 10" → "el viernes a las
- * 10").
+ * An edit that drops a day of the month or an hour still says one of that kind, as a correction
+ * does ("el miércoles 17, digo el 18" → "el jueves 18").
  */
 function keepsDatedNumbers(original: string, edited: string): boolean {
   const written = numbersOf(edited);
@@ -487,10 +416,7 @@ function keepsDatedNumbers(original: string, edited: string): boolean {
     .every(({ role }) => after.has(role));
 }
 
-/**
- * The weekdays of the edit that the original names too come in the original's order: "el sábado o
- * el viernes 26" is not "el viernes 26 o el sábado". The edit may drop some.
- */
+/** Order is meaning: "el sábado o el viernes 26" is not "el viernes 26 o el sábado". */
 function keepsOrder(original: string, edited: string): boolean {
   const before = weekdaysOf(original);
   let at = 0;
@@ -502,7 +428,6 @@ function keepsOrder(original: string, edited: string): boolean {
   return true;
 }
 
-/** Tokens that say a date, right after which "no" denies it ("este finde no puedo", "mañana no"). */
 const saysDate = (type: TokenType | undefined): boolean =>
   isOneOf(type, [
     'WD',
@@ -524,25 +449,15 @@ const saysDate = (type: TokenType | undefined): boolean =>
     'HOLIDAY',
     'VAGUE',
   ]);
-/** Date words too wide to tell one date from another ("el día", "la semana", "por la tarde"). */
+/** Too wide to tell one date from another ("el día", "la semana", "por la tarde"). */
 const wideDate = (type: TokenType | undefined): boolean =>
   isOneOf(type, ['DAY', 'DAYS', 'WEEK', 'WEEKS', 'MONTH', 'VAGUE']);
 
-/** Words that open a range ("desde el lunes", "hasta el 7", "between monday and wednesday"). */
 const OPENS_RANGE = ['FROM', 'UNTIL', 'BETWEEN'] as const;
-/** Words that join the two ends of a range ("del lunes al viernes", "mon-fri"). */
 const JOINS_RANGE = ['A', 'AL', 'TO', 'DASH'] as const;
-/**
- * The mark of a date that is a range: its days are the ones between its ends too, so a list
- * of its ends is another date.
- */
+/** Marks a date as a range: a list of its ends is another date. */
 const RANGE = 'RANGE';
 
-/**
- * Words around a date that say no date of their own ("el", "de", "a las", "este", the "rd" of
- * "3rd", the "pm" of "8pm"), and the ones that make a range of it ("del lunes al viernes",
- * "mon-fri", "between the 3rd and the 7th").
- */
 const aroundDate = (type: TokenType | undefined): boolean =>
   isOneOf(type, [
     ...['ART', 'ARTPL', 'DE', 'DEL', 'AT', 'ATFROM', 'THIS', 'ORDSUF'],
@@ -551,17 +466,14 @@ const aroundDate = (type: TokenType | undefined): boolean =>
     ...HOUR_TAIL,
   ] as const);
 
-/**
- * How a date token is told apart ("WD:5", "N:24", "TOMORROW:undefined"; "3/7" says its day and its month,
- * as the two words of "3 de julio" do), and whether that tells one date apart from another: an
- * hour and a wide word ("el día", "la semana", "por la tarde") do not.
- */
+/** A date token's marks ("WD:5", "N:24") and whether they tell one date `apart` from another. */
 function dateMark(tokens: readonly Token[], k: number): { marks: string[]; apart: boolean } {
   const token = known(tokens[k]);
   switch (token.t) {
     case 'TIME':
       return { marks: [`N:${String(token.h)}`], apart: false };
     case 'DMY':
+      // as the two words of "3 de julio"
       return { marks: [`N:${String(token.day)}`, `MO:${String(token.month)}`], apart: true };
     case 'NUM':
       return { marks: [`N:${String(token.v)}`], apart: !hourAt(tokens, k) };
@@ -576,15 +488,12 @@ function dateMark(tokens: readonly Token[], k: number): { marks: string[]; apart
   }
 }
 
-/**
- * Whether some tokens say a range: a word opens one before a date of theirs, or joins two of
- * them. A wide word is no end of a range ("el viernes al mediodía" is one day).
- */
 function saysRange(tokens: readonly Token[], places: readonly number[]): boolean {
   const type = (k: number) => (places.includes(k) ? known(tokens[k]).t : undefined);
   const end = (k: number, step: 1 | -1): boolean => {
     let j = k + step;
     while (aroundDate(type(j))) j += step;
+    // a wide word is no end: "el viernes al mediodía" is one day
     return saysDate(type(j)) && !wideDate(type(j));
   };
   return places.some(
@@ -594,10 +503,6 @@ function saysRange(tokens: readonly Token[], places: readonly number[]): boolean
   );
 }
 
-/**
- * The marks of the date some tokens say: its days, or its hours and wide words when it names
- * no day; and `RANGE` when they say a range.
- */
 function dateOf(tokens: readonly Token[], places: readonly number[]): string[] {
   const marks = places.filter((k) => saysDate(known(tokens[k]).t)).map((k) => dateMark(tokens, k));
   const days = marks.filter((found) => found.apart);
@@ -607,13 +512,7 @@ function dateOf(tokens: readonly Token[], places: readonly number[]): string[] {
 
 const cannot = once(() => new RegExp(`\\b(?:${editWords().cannot.join('|')})\\b`, 'g'));
 
-/**
- * The date negations of a phrase, each with the date it rules out: "menos", "except", "but not"
- * (the date after it); a "no" or "tampoco" said right after a date ("este finde no puedo", "pasado
- * mañana tampoco": the date before it); "can't" (the dates of its clause). A "no," that corrects
- * the phrase, "no wait", and a "no" said of no date ("si alguien no puede", "xq no el lunes") deny
- * no date.
- */
+/** The date negations of a phrase, each as the marks of the date it rules out. */
 function negationsOf(text: string): string[][] {
   const tokens = tokenize(text);
   const type = (k: number) => tokens[k]?.t;
@@ -653,6 +552,7 @@ function negationsOf(text: string): string[][] {
       found.push(dateOf(tokens, before(k)));
     }
   });
+  // "can't" denies the dates of its clause, from comma to comma
   const commas = tokens.flatMap((token, k) => (token.t === 'COMMA' ? [k] : []));
   for (const match of text.toLowerCase().replace(/['’]/g, ' ').matchAll(cannot())) {
     const next = tokens.findIndex((token) => token.start >= match.index);
@@ -669,7 +569,6 @@ function negationsOf(text: string): string[][] {
   return found;
 }
 
-/** The date marks a phrase says anywhere ("WD:5", "N:24"…), its numbers in words included. */
 function datesSaid(text: string): Set<string> {
   const tokens = tokenize(text);
   const places = [...tokens.keys()].filter((k) => saysDate(known(tokens[k]).t));
@@ -679,26 +578,18 @@ function datesSaid(text: string): Set<string> {
   ]);
 }
 
-/** Whether a phrase says a span that covers any day left out of it ("cualquier día", "todo julio", "every"). */
 const saysSpan = (text: string): boolean =>
   tokenize(text).some((token) => isOneOf(token.t, ['ANY', 'EVERY'])) ||
   wordsOf(text).some((word) => editWords().spans.includes(word));
 
 const isMonth = (mark: string): boolean => mark.startsWith('MO:');
 
-/** The marks of a date but the one that makes a range of it: its ends. */
 const endsOf = (date: readonly string[]): string[] => date.filter((mark) => mark !== RANGE);
 
 /**
- * The edit keeps each date negation, or drops it together with the date it rules out ("mañana no
- * puedo, … el jueves" → "el jueves"). One whose date stays ("mañana no puedo" → "mañana"), or whose
- * day a span of the edit still covers ("… menos el miércoles" → "cualquier día de la semana que
- * viene"), must stay, and with its own date: one negation of the edit holds every mark of its date
- * the edit still says, or every mark of its date under a span ("el viernes no puedo, el sábado sí"
- * → "el viernes sí, el sábado no puedo" and "cualquier día menos el lunes o el martes" → "cualquier
- * día menos el lunes" are discarded). A range stays a range while one of its ends is said, and a
- * list is no range ("del lunes al viernes no puedo" → "el lunes o el viernes no puedo" is
- * discarded, and the other way round).
+ * A date negation may go only with the date it rules out ("mañana no puedo, … el jueves" → "el
+ * jueves"). While the edit says that date, or covers it with a span, one negation of the edit
+ * holds every mark of it that stays, a range still a range.
  */
 function keepsNegations(original: string, edited: string): boolean {
   const said = datesSaid(edited);
@@ -718,10 +609,6 @@ function keepsNegations(original: string, edited: string): boolean {
   });
 }
 
-/**
- * The weeks and months a phrase places its days in: "esta semana", "la semana que viene", "this
- * week", "el mes que viene", each as the kind and how far it is.
- */
 function periodsOf(text: string): Set<string> {
   const tokens = tokenize(text);
   const offset = (token: Token | undefined): number | undefined => {
@@ -750,11 +637,6 @@ function periodsOf(text: string): Set<string> {
   );
 }
 
-/**
- * Whether every day the phrase says has its day number ("el jueves 2 de julio, el viernes 10",
- * "Thursday the 2nd"), and it says one at least: a week word can no longer frame them. A weekend,
- * "entre semana", "cualquier día" and "todos" have no number.
- */
 function daysAllNumbered(text: string): boolean {
   const tokens = tokenize(text);
   const type = (k: number) => tokens[k]?.t;
@@ -772,11 +654,7 @@ function daysAllNumbered(text: string): boolean {
   );
 }
 
-/**
- * Whether the edit keeps the original's week and month references. A week reference may go
- * when every day left in the edit has its day number ("… el viernes 10 o el jueves 16 … esta
- * semana" → "el viernes 10 o el jueves 16").
- */
+/** A week reference may go when every day left has its number: it no longer frames any. */
 function keepsPeriods(original: string, edited: string): boolean {
   const periods = periodsOf(edited);
   const lost = [...periodsOf(original)].filter((period) => !periods.has(period));
@@ -786,15 +664,9 @@ function keepsPeriods(original: string, edited: string): boolean {
   );
 }
 
-/** The half of the day a token settles, if any: "8pm", "de la tarde", "tonight", a lunch hour. */
 const halfOf = (token: Token): Half | undefined =>
   token.t === 'AM' || token.t === 'PM' ? token.t : (token.half ?? token.meal);
 
-/**
- * The halves of the day a phrase settles: "de la tarde", "por la noche", "8pm", "tonight",
- * "madrugada", "noche de San Juan", a meal word (also inside a longer phrase: "después de
- * cenar").
- */
 const halvesOf = (text: string): Set<Half> =>
   new Set(
     [...tokenize(text).map(halfOf), ...mealWords(text).map((term) => term.half)].filter(
@@ -802,51 +674,31 @@ const halvesOf = (text: string): Set<Half> =>
     ),
   );
 
-/**
- * How many times a phrase says a half word, or a short form of it, outside what settles that
- * half: "mañana" as tomorrow, the "eve" of "Christmas Eve".
- */
+/** A half word said as something else: "mañana" as tomorrow, the "eve" of "Christmas Eve". */
 const saidOtherwise = (text: string, half: Half, forms: readonly string[]): number =>
   tokenize(text)
     .filter((token) => halfOf(token) !== half)
     .flatMap((token) => wordsOf(text.slice(token.start, token.end)))
     .filter((word) => forms.includes(word)).length;
 
-/**
- * A person reads the half of the day in the original without the tokenizer finding it: once a
- * number glued to it is taken apart ("sixpm"), in a half word or a short form of it ("dissabte
- * matí", "mñn", "noxe", "eve"), in a word that looks like one and the vocabulary does not use
- * ("mañna", "porlatarde"; "media" is half past, no "migdia"), or in two words that join into one
- * ("medio dia"). Two limits on those words:
- * - A word the vocabulary reads alone as something else is that: "mañana" is tomorrow, so the
- *   original must write the half word more times than that.
- * - A word of the original stands for one word of the edit: the "mñn" the edit keeps as
- *   tomorrow is not its morning too ("mñn a las 8" → "mañana a las 8 de la mañana" is
- *   discarded), so the original must write the half word more times than the edit says it
- *   outside that half.
- */
 function readsHalf(original: string, edited: string, half: Half): boolean {
   if (halvesOf(numbersApart(original)).has(half)) return true;
   const words = wordsOf(original);
   return halfWordsOf(half).some((forms) => timesRead(words, edited, half, forms) > 0);
 }
 
-/** A phrase with every number glued to a word taken apart, as a person reads it ("sixpm"). */
+/** "sixpm" is "six pm". */
 const numbersApart = (text: string): string =>
   text.replace(/\p{L}+/gu, (word) => asPersonReads([plain(word)]).join(' '));
 
-/** The half words of one half of the day, each with its short forms ("noche", "noxe"). */
 const halfWordsOf = (half: Half): [string, ...string[]][] =>
   editWords()
     .halfWords.filter(([itsHalf]) => itsHalf === half)
     .map(([, ...forms]) => forms);
 
 /**
- * How many times some words of the original say one half word as a person reads them: the word
- * or a listed short form, a typo of it or the word glued to others (never a word the vocabulary
- * uses, nor one at a place another half word has `taken`), two words that join into it. None
- * when the vocabulary reads each of them as something else ("mañana" is tomorrow), and a word
- * stands for one word of the edit: the times the edit says it as something else are left out.
+ * How many times the original's words say a half word as a person reads them ("noxe", "mañna",
+ * "porlatarde", "medio dia"). `taken`: the places the lookalikes of another half word hold.
  */
 function timesRead(
   words: readonly string[],
@@ -870,11 +722,14 @@ function timesRead(
   const asSomethingElse = words.filter(
     (word) => forms.includes(word) && vocabulary().has(word),
   ).length;
+  // a word the vocabulary reads alone as something else is that ("mañana" is tomorrow): the
+  // original must write the half word more times than that
   if (written <= asSomethingElse) return 0;
+  // a word of the original stands for one word of the edit: the "mñn" the edit keeps as tomorrow
+  // is not its morning too ("mñn a las 8" → "mañana a las 8 de la mañana" is discarded)
   return Math.max(0, written - saidOtherwise(edited, half, forms));
 }
 
-/** Tokens after which a half of the day is said of no hour before them. */
 const startsPart = (type: TokenType): boolean =>
   isOneOf(type, [
     ...['AND', 'OR', 'COMMA', 'WD', 'WDABBR', 'TODAY', 'TOMORROW', 'DAYAFTER'],
@@ -882,9 +737,8 @@ const startsPart = (type: TokenType): boolean =>
   ] as const);
 
 /**
- * What a phrase says a half of the day of: each hour it follows ("a las 8 de la tarde", "8pm":
- * "8") and "" when it stands with no hour ("por la tarde", "tonight"). A meal word is left out:
- * it speaks for every hour of the phrase.
+ * The hours a phrase says a half of the day of ("8pm": "8"), and "" when it says it of no hour
+ * ("por la tarde"). A meal word is left out: it speaks for every hour of the phrase.
  */
 function saidOf(phrase: string, half: Half): Set<string> {
   const tokens = tokenize(phrase);
@@ -899,17 +753,13 @@ function saidOf(phrase: string, half: Half): Set<string> {
   return found;
 }
 
-/**
- * How many times the original settles a half of the day, read as a person reads it: what the
- * tokenizer reads (numbers glued to words taken apart), and the half words it does not, counted
- * outside what it reads ("trde" is read by the rules: one time). A meal word settles it for
- * every hour ("cena el viernes a las 9 o el sábado a las 10").
- */
 function timesSettled(original: string, edited: string, half: Half): number {
   const tokens = tokenize(original);
+  // a meal word settles it for every hour ("cena el viernes a las 9 o el sábado a las 10")
   if (mealWords(original).some((term) => term.half === half)) return Infinity;
   if (tokens.some((token) => token.meal === half)) return Infinity;
   const settles = (token: Token) => token.t === half || token.half === half;
+  // blanked: a word the tokenizer reads is not counted again as a lookalike ("trde")
   const outside = wordsOf(
     tokens
       .filter(settles)
@@ -928,34 +778,25 @@ function timesSettled(original: string, edited: string, half: Half): number {
   return Math.max(tokens.filter(settles).length, apart) + read;
 }
 
-/**
- * If the original settles a half of the day, the edit still settles one, in any form ("noche
- * de san juan … el 23 desde las 10" → "el 23 desde las 10" is discarded). A half said of an
- * excuse or a corrected part may go ("por la mañana, digo por la tarde, … a las 5" → "por la
- * tarde a las 5"). And the edit settles no half the original does not ("Friday at 8" → "Friday
- * at 8pm" is discarded, so the reader asks which half), the original read as a person reads it
- * where the tokenizer finds no such half. And it says a half of no more hours than the times the
- * original settles it: the same hour may say its half again ("Friday at 7pm or Saturday same
- * time" → "… Saturday at 7pm"), another hour may not take it ("el viernes por la tarde y el
- * sábado a las 8" → "… el sábado a las 8 de la tarde" is discarded).
- */
 function keepsHalves(original: string, edited: string): boolean {
   const before = halvesOf(original);
   const after = halvesOf(edited);
+  // a half may go with a corrected part, but one must stay, in any form
   if (before.size > 0 && after.size === 0) return false;
+  // "Friday at 8" → "Friday at 8pm" is discarded, so the reader asks which half
   if (![...after].every((half) => before.has(half) || readsHalf(original, edited, half))) {
     return false;
   }
+  // the same hour may say its half again; another hour may not take it ("el viernes por la tarde
+  // y el sábado a las 8" → "… el sábado a las 8 de la tarde" is discarded)
   return (['AM', 'PM'] as const).every(
     (half) => saidOf(edited, half).size <= timesSettled(original, edited, half),
   );
 }
 
 /**
- * An hour the original says beside a half of the day takes no other half in the edit ("Friday at
- * 8am or Saturday at 9pm" → "Friday at 8pm or Saturday at 9am" is discarded), unless the original
- * also says that other half with no hour of its own ("a las 8 de la mañana, digo de la tarde" → "a
- * las 8 de la tarde").
+ * An hour the original says a half of takes no other in the edit, unless the original also says
+ * that other half of no hour ("a las 8 de la mañana, digo de la tarde" → "a las 8 de la tarde").
  */
 function keepsHourHalves(original: string, edited: string): boolean {
   return (['AM', 'PM'] as const).every((half) => {
@@ -967,12 +808,9 @@ function keepsHourHalves(original: string, edited: string): boolean {
   });
 }
 
-/**
- * The edit writes no number the original did not, counted as many times as written there; "a
- * esa misma hora", "same time" let it write once more each number the original has.
- */
 function addsNoNumber(original: string, edited: string): boolean {
   const before = numbersOf(original, true);
+  // "a esa misma hora", "same time": each number of the original may be written once more
   const saidAgain = tokenize(original).filter((token) => token.t === 'SAMEHOUR').length;
   return [...numbersOf(edited)].every(([value, times]) => {
     const written = before.get(value) ?? 0;
@@ -980,19 +818,15 @@ function addsNoNumber(original: string, edited: string): boolean {
   });
 }
 
-/** Every meal word of the original keeps a word of the same meaning ("cenita" → "cena"). */
 function keepsMeals(original: string, edited: string): boolean {
   const meals = mealsOf(edited);
   return [...mealsOf(original)].every((meal) => meals.has(meal));
 }
 
 /**
- * Whether a copy-edited phrase still says when as the original does. `false` means the edit
- * may read as other dates or times than the phrase the organizer wrote, and must be discarded.
- * It judges how the two phrases are written, never the dates they give: it needs no "today".
- *
- * @param original the phrase as the organizer wrote it.
- * @param edited the same phrase after a copy edit, in the same language.
+ * Whether a copy-edited phrase still says when as the original does; if not, the edit may read as
+ * other dates or times and must be discarded. It judges how the two phrases are written, never
+ * the dates they give: it needs no "today".
  */
 export function keepsWhen(original: string, edited: string): boolean {
   return (

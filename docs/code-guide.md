@@ -17,8 +17,9 @@ The guide is one file with a strict shape, so that a person or a tool can split 
 
 A comment says only what the code does not: it gives whoever opens a file without knowing its past the context the code cannot give.
 
+- **The test.** A comment stays only if it says what cannot be deduced from the code **and** whoever is about to change that code would work worse without it. That it repeats nothing is not enough.
 - **It stays** for what a public piece promises when its name and type are not enough (what it does in an edge case, which errors it gives, what the caller must do), for why the code is this way when the obvious version would differ (above all when "simplifying" it would break something), and for a dependency that cannot be seen from there ("if this changes, that must change too").
-- **It goes** when it repeats the name, the type, the line below or another comment (a flag or a field is explained once, where it is defined), and when it tells history ("it used to…", who decided it and when) or plans for later: git and the issues hold them.
+- **It goes** when it repeats the name, the type, the line below or another comment (a flag or a field is explained once, where it is defined); when it describes a private helper that reads well alone, lists the examples the tests already hold (one example beside its branch is enough) or only labels a block; and when it tells history ("it used to…", who decided it and when) or plans for later: git and the issues hold them.
 - **Plain technical English, as short as it can be**: one line when it fits.
 - **Always true.** A comment that no longer matches the code is a defect, fixed in the pull request that changes the code.
 

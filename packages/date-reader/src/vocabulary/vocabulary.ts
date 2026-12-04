@@ -1,5 +1,4 @@
-// The grammar never names a word: adding a synonym, an abbreviation or a language is adding rows
-// to the language files and a case to the evaluation set.
+// The grammar never names a word: a synonym, an abbreviation or a language is rows of data.
 import { ca } from './ca.js';
 import { en } from './en.js';
 import { es } from './es.js';
@@ -15,10 +14,9 @@ let shorthand: ReadonlyMap<string, string> | undefined;
 let edits: EditWords | undefined;
 
 /**
- * Every phrase of the vocabulary with the term it means, built on first use. The phrases are kept
- * by kind of term, the kinds in the order the languages first list them; inside a kind, language
- * by language, each as written. The order matters to a mistyped word one letter away from several
- * words: it is read as the first of them.
+ * Every phrase with its term, by kind of term (the kinds in the order the languages first list
+ * them) and, inside a kind, language by language. The order is behaviour: a mistyped word one
+ * letter away from several words is read as the first of them.
  */
 export function vocabulary(): ReadonlyMap<string, Term> {
   terms ??= new Map(

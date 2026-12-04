@@ -71,12 +71,14 @@ export type TermType =
   | 'NAMELY'
   | 'MOVABLE'
   | 'COND'
+  // noise around the dates: never reported as not understood
   | 'FILLER'
+  // speaks of when without saying it ("pronto"): noise, but the phrase is about when (R30)
   | 'WHEN'
   // a word nothing reads, listed for what it says of the words beside it ("fútbol 7", "5 a side")
   | 'UNK';
 
-/** What a phrase of the vocabulary means to the grammar: its kind and what that kind needs. */
+/** What a phrase of the vocabulary means to the grammar. */
 export interface Term {
   readonly t: TermType;
   /**
@@ -115,9 +117,15 @@ export interface Term {
   readonly twelve?: 12 | 24;
   /** A vague time that is also a vague part of a month ("late July"). */
   readonly part?: true;
-  /** The half of the day the word says. */
+  /**
+   * The half of the day the word says. It settles a bare hour's (R28): a `VAGUE` word is then not
+   * reported; a `FILLER` with it is a meal word ("cena a las 9" is 21:00).
+   */
   readonly half?: Half;
-  /** A lunch word: the half of the day it says for the bare hours of `hours`. */
+  /**
+   * The half of the day a word says for bare hours as a meal word does: a lunch word (for those of
+   * `hours`), "noche de San Juan".
+   */
   readonly meal?: 'PM';
   /** A half of the day said after the hour ("10 at night"): next to a number, its mark. */
   readonly clock?: true;
@@ -180,11 +188,11 @@ export interface EditWords {
   readonly dayAfterAlone: readonly string[];
 }
 
-/** The words of one language, as data. */
 export interface Language {
   /**
    * One row per meaning: the term and the phrases that mean it, separated by `|`. A phrase is
-   * written in lower case, without accents, its words separated by one space.
+   * written in lower case, without accents, its words separated by one space. A new phrase comes
+   * with a case in `evaluation-set.json`.
    */
   readonly words: readonly (readonly [Term, string])[];
   /** Words that look like a typo of a vocabulary word but are not (kept out of the fuzzy match). */
