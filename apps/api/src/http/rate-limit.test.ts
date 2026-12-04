@@ -6,7 +6,6 @@ import { testDependencies } from '../test/test-dependencies.js';
 const token = 'kQ7vZ2xT9bLm4Np0Rs8wYA';
 const limit = 60;
 
-/** An app whose participations count how many transactions the requests opened. */
 function setUp() {
   const dependencies = testDependencies();
   let transactions = 0;

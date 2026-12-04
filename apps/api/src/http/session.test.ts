@@ -44,7 +44,6 @@ function fakeSessions(renewed: readonly string[] = []): Sessions & { reads: numb
   return sessions;
 }
 
-/** An app that answers, on every method, which account the request is signed in as. */
 function appWith(sessions: Sessions) {
   const app = express();
   app.use(...sessionReader(sessions));
@@ -261,7 +260,6 @@ describe('signedInAccount', () => {
 });
 
 describe('signedInOnly', () => {
-  /** An app whose one route only a session opens, answering the account it is signed in as. */
   function appOnlySignedIn(sessions: Sessions) {
     const app = express();
     app.get('/mine', ...signedInOnly(sessions), (req, res) => {

@@ -3,21 +3,18 @@ import type { RequestHandler, Response } from 'express';
 import { ipKeyGenerator, rateLimit, type AugmentedRequest } from 'express-rate-limit';
 import { quota } from './quota.js';
 
-/** Requests one address may send to the capability endpoints in a window (owner, 2026-11-05). */
 const capabilityLimit = 60;
 const minute = 60_000;
 
-/** How many requests one client address may send in a window. */
 export interface RequestLimit {
   readonly limit: number;
   readonly windowMs: number;
 }
 
 /**
- * Refuses the requests past the limit from one client address with `429 RATE_LIMITED` and
- * `Retry-After`, before they reach the route, so a refusal costs no database work. IPv6
- * addresses are counted per /56 network, so one client cannot rotate them. Each window starts
- * with the first request it counts. The count lives in memory: the API runs as one instance.
+ * Refuses before the route, so a refusal costs no database work. IPv6 addresses are counted per
+ * /56 network, so one client cannot rotate them. Each window starts with the first request it
+ * counts. The count lives in memory: the API runs as one instance.
  */
 export function requestLimit({ limit, windowMs }: RequestLimit): RequestHandler {
   return rateLimit({
@@ -32,11 +29,9 @@ export function requestLimit({ limit, windowMs }: RequestLimit): RequestHandler 
 }
 
 /**
- * Refuses the requests of one client address past `perHour` in any hour with `429 RATE_LIMITED`
- * and `Retry-After`, before they reach the route. The hour slides: each request stops counting
- * when it is an hour old, and a refused one counts nothing. IPv6 addresses are counted per /56
- * network. Counted on the system's clock, like every limit per address here. The count lives in
- * memory: the API runs as one instance.
+ * Unlike `requestLimit`'s window, the hour slides: each request stops counting when it is an hour
+ * old, and a refused one counts nothing. Counted on the system's clock, like every limit per
+ * address here.
  */
 export function rollingHourLimit(perHour: number): RequestHandler {
   const perAddress = quota({ gapMs: 0, limit: perHour, per: 'hour' }, () => new Date());
@@ -50,7 +45,6 @@ export function rollingHourLimit(perHour: number): RequestHandler {
   };
 }
 
-/** Answers `429 RATE_LIMITED`, never cached, telling how many seconds to wait. */
 export function answerRateLimited(
   response: Response<RateLimitedBody>,
   retryAfterSeconds: number,
@@ -63,17 +57,16 @@ export function answerRateLimited(
 }
 
 /**
- * Limits each client address to 60 requests a minute, counted together over every route it is
- * mounted on: whoever guesses capability links or tokens gets nothing from changing the event
- * or the endpoint.
+ * One instance counts together every route it is mounted on: whoever guesses capability links or
+ * tokens gets nothing from changing the event or the endpoint.
  */
 export function capabilityRateLimit(): RequestHandler {
   return requestLimit({ limit: capabilityLimit, windowMs: minute });
 }
 
 /**
- * Whole seconds until the window ends, at least one: an answer of 0 would invite a retry now.
- * The memory store always knows when the window ends; without it the answer is one second.
+ * At least one: an answer of 0 would invite a retry now. The memory store always knows when the
+ * window ends; without it the answer is one second.
  */
 function secondsUntil(resetTime: Date | undefined): number {
   const left = (resetTime?.getTime() ?? 0) - Date.now();

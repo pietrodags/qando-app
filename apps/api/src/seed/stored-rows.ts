@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { confirmations, notifications, options, participations, votes } from '../db/schema.js';
 
-/** How many rows of each kind the database holds for an event. */
 export interface StoredRows {
   readonly options: number;
   readonly participations: number;
@@ -12,9 +11,8 @@ export interface StoredRows {
 }
 
 /**
- * The rows an event's ID still has in each table that hangs from it: lets the tests check that
- * cancelling leaves nothing of the event but its title behind its links, and that the scheduled
- * deletion leaves nothing at all.
+ * Every table that hangs from an event: the tests of cancelling and of the scheduled deletion
+ * check with it that nothing is left behind.
  */
 export async function storedRows(db: Database, eventId: string): Promise<StoredRows> {
   const [optionRows, participationRows, voteRows, confirmationRows, emailRows] = await Promise.all([

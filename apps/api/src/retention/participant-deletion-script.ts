@@ -1,8 +1,5 @@
-// What `npm run db:delete-participant` reads and says (`src/delete-participant.ts` runs it): the
-// links as a participant pastes them into an email, and an answer for each outcome.
 import type { IdentifiedVote, ParticipantDeletion, VoterRequest } from './participant-deletion.js';
 
-/** The script's arguments read: the request and whether to delete, or what is wrong with them. */
 export type ScriptArguments =
   { readonly request: VoterRequest; readonly confirmed: boolean } | { readonly problem: string };
 
@@ -14,9 +11,8 @@ export const usage = [
 ].join('\n');
 
 /**
- * Reads a link, then the voter's name, its words in as many arguments as the shell split them
- * into, and `--yes` anywhere. A link is read on any host and without its scheme; a name given
- * after an edit link is not needed and is left out.
+ * The name's words come in as many arguments as the shell split them into. A link is read as a
+ * participant pastes it into an email: on any host, with or without its scheme.
  */
 export function readScriptArguments(args: readonly string[]): ScriptArguments {
   const options = args.filter((arg) => arg.startsWith('--'));
@@ -51,7 +47,7 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
   return { request: { publicId: read.publicId, name }, confirmed };
 }
 
-/** The event's ID of a link to vote, and the token of an edit link (empty when it lacks one). */
+/** `token` is empty when an edit link lacks it, and left out for a link to vote. */
 function readLink(link: string): { publicId: string; token?: string } | null {
   const url = URL.parse(link) ?? URL.parse(`https://${link}`);
   if (url === null) return null;
@@ -62,7 +58,6 @@ function readLink(link: string): { publicId: string; token?: string } | null {
   return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') ?? '' };
 }
 
-/** What the script says of a request's outcome. */
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
   switch (deletion.outcome) {
     case 'no event':

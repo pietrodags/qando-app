@@ -11,45 +11,37 @@ import type { ManagedEvents, StoredManagedEvent } from '../modules/management/ma
 import type { PublicEventLookup } from '../modules/public-events/public-events.js';
 import type { ResultsLookup, StoredOrganizerEvent } from '../modules/results/read-results.js';
 
-/** A stored vote; `eventId` is the participation ID of its event's link. */
 export interface TestParticipation {
   readonly id: string;
+  /** The participation ID of its event's link. */
   readonly eventId: string;
   readonly name: string | null;
   readonly tokenHash: string;
   readonly votes: Readonly<Record<string, VoteState>>;
 }
 
-/** A stored event with the hash of its management token, or what is left of a cancelled one. */
 export type TestManagedEvent =
   | {
       readonly status: 'found';
       readonly managementTokenHash: string;
-      /** The account that owns it; none when left out. */
       readonly ownerId?: string;
-      /** When it was created; the account's list puts the newest first. */
       readonly createdAt?: Date;
       readonly event: StoredManagedEvent;
     }
   | { readonly status: 'cancelled'; readonly title: string };
 
+/**
+ * Events are keyed by the participation ID of their link, which the fakes also use as the event's
+ * own ID, and `results` by the results ID; any other ID is missing.
+ */
 export interface TestState {
-  /** Answer of the database check. */
   databaseUp?: boolean;
-  /** Stored events by the participation ID of their link; any other ID is missing. */
   publicEvents?: Readonly<Record<string, PublicEventLookup>>;
-  /** What each results ID leads to; any other ID is missing. */
   results?: Readonly<Record<string, ResultsLookup>>;
-  /** The events organizers manage, by the participation ID of their link; any other is missing. */
   managedEvents?: Readonly<Record<string, TestManagedEvent>>;
-  /**
-   * The events as their organizers read them with their results, by the participation ID of
-   * their link, which is the organizer's event ID in `managedEvents`; any other is missing.
-   */
   organizerEvents?: Readonly<Record<string, StoredOrganizerEvent>>;
-  /** Stored votes; the app adds the ones it stores, so a test can read them. */
+  /** The app adds the votes it stores to this same list, so a test can read them. */
   participations?: TestParticipation[];
-  /** The fixed time the app reads. */
   now?: Date;
 }
 
@@ -59,15 +51,8 @@ export const testSessionCookie = 'test-session';
 /** The account ID whose fake session has ended (expired or signed out). */
 export const endedSession = 'ended';
 
-/** The origin of qando's pages for the fake sessions. */
 export const testTrustedOrigin = 'https://qando.test';
 
-/**
- * Sessions without Better Auth: the cookie `test-session=<account ID>` signs that account in,
- * without a name and with the email `<account ID>@example.com`, except `ended`, a session that
- * expired or was signed out. Nothing is ever renewed; ending a
- * session only clears its cookie.
- */
 export const testSessions: Sessions = {
   carried: (headers) => Promise.resolve(sessionAccountIn(headers.cookie) !== undefined),
   trusts: (origin) => Promise.resolve(origin === testTrustedOrigin),
@@ -91,7 +76,7 @@ function sessionAccountIn(cookie: string | undefined): string | undefined {
     ?.slice(testSessionCookie.length + 1);
 }
 
-/** The app's edges (database, sessions and clock) replaced by fixed answers, for unit tests. */
+/** The edges that have tests of their own refuse here, or pass through. */
 export function testDependencies({
   databaseUp = true,
   publicEvents = {},
@@ -114,7 +99,6 @@ export function testDependencies({
     },
     managedEvents: inMemoryManagedEvents(managedEvents),
     sessions: testSessions,
-    // Sign-in by code has its own tests, each with the codes it needs.
     signInCodes: {
       send: () => Promise.reject(new Error('No sign-in code is sent in this test')),
       signIn: () => Promise.reject(new Error('No sign-in code is tried in this test')),
@@ -123,30 +107,24 @@ export function testDependencies({
       sendCode: () => Promise.reject(new Error('No deletion code is sent in this test')),
       delete: () => Promise.reject(new Error('No account is deleted in this test')),
     },
-    // No application is allowed to act for an account: the authorization server has its own tests.
     authorizationServer: (_request, _response, next) => {
       next();
     },
-    // No request to connect is read: the consent page's question has its own tests.
     connectionRequests: {
       applicationOf: () => Promise.reject(new Error('No request to connect is read in this test')),
     },
-    // No assistant calls the connector: it has its own tests, each with the access it needs.
     connectorAccess: () => () =>
       Promise.reject(new Error('The connector is not called in this test')),
     confirmationSecret: 'the secret of the unit tests',
-    // No account's applications are read: "Apps conectadas" has its own tests.
     connectedApplications: {
       of: () => Promise.reject(new Error('No connected application is read in this test')),
       disconnect: () => Promise.reject(new Error('No application is disconnected in this test')),
     },
-    // Creating events has its own tests, each with the store it needs.
     newEvents: {
       create: () => Promise.reject(new Error('No event is created in this test')),
       createOnce: () => Promise.reject(new Error('No event is created in this test')),
       lastOrganizerName: () => Promise.reject(new Error('No event is created in this test')),
     },
-    // No phrase is edited: the editor has its own tests.
     editPhrase: (phrase) => Promise.resolve(phrase),
     now: () => now,
     // The pages are where sessions are trusted from.
@@ -158,7 +136,6 @@ export function testDependencies({
   };
 }
 
-/** Participations in a list; an event's ID is the participation ID of its link. */
 function inMemoryParticipations(
   events: ReadonlyMap<string, PublicEventLookup>,
   list: TestParticipation[],
@@ -209,7 +186,6 @@ function inMemoryParticipations(
   return { transaction: (work) => work(ballot) };
 }
 
-/** Managed events in a record; an event's own ID is the participation ID of its link. */
 function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>>): ManagedEvents {
   const stored = new Map(Object.entries(events));
   return {

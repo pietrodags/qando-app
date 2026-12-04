@@ -2,9 +2,8 @@ import type { InternalErrorBody, ValidationFailedBody } from '@qando/contracts';
 import type { ErrorRequestHandler, Response } from 'express';
 
 /**
- * What the API logs about a failed request. Never the message, the URL or the request data,
- * because logs hold no personal data and no tokens: database errors quote the query's
- * parameters, and paths carry capability links.
+ * Never the message, the URL or the request data, because logs hold no personal data and no
+ * tokens: database errors quote the query's parameters, and paths carry capability links.
  */
 export interface ErrorLogEntry {
   readonly level: 'error';
@@ -23,17 +22,13 @@ export interface ErrorLogEntry {
 
 export type ErrorLog = (entry: ErrorLogEntry) => void;
 
-/** Structured JSON on standard error, one line per failure. */
 export const logToStandardError: ErrorLog = (entry) => {
   console.error(JSON.stringify(entry));
 };
 
 /**
- * The last middleware: answers every failure in the shared error body. A request Express could
- * not read (e.g. a path with broken percent-encoding, a body too large) is the client's error:
- * 400, not logged. Any
- * other failure is unexpected: 500, logged without anything that could carry a link, a token or
- * personal data.
+ * The last middleware. A request Express could not read (e.g. a path with broken
+ * percent-encoding, a body too large) is the client's error and is not logged.
  */
 export function errorBoundary(log: ErrorLog): ErrorRequestHandler {
   return (
@@ -80,11 +75,7 @@ function isMalformedRequest(error: unknown): boolean {
   return status === 400 || expose === true;
 }
 
-/**
- * What of an error may be logged: its name, its cause's name and code (e.g. PostgreSQL's SQLSTATE)
- * and its stack frames. Never its message, which may quote a query's parameters (a token, an
- * email).
- */
+/** Never the error's message, which may quote a query's parameters (a token, an email). */
 export function describeError(
   error: unknown,
 ): Pick<ErrorLogEntry, 'error' | 'cause' | 'code' | 'stack'> {
@@ -100,9 +91,9 @@ export function describeError(
 }
 
 /**
- * Only the `at …` lines after the message. The message is cut off whole first: it may quote
- * request data over several lines, one of which could look like a frame. A stack that does not
- * start with the message (rewritten by someone) is not trusted at all.
+ * The message is cut off whole first: it may quote request data over several lines, one of which
+ * could look like a frame. A stack that does not start with the message (rewritten by someone) is
+ * not trusted at all.
  */
 function frames(error: Error): string[] {
   const header = String(error);

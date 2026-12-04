@@ -1,6 +1,3 @@
-// A participant's request to have their vote deleted, sent by email and run by hand with
-// `npm run db:delete-participant`: qando keeps no participant's email, so the request names the
-// vote by what the participant holds.
 import { sameVoterName } from '@qando/domain';
 import { and, eq } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
@@ -8,24 +5,19 @@ import type { Database } from '../db/database.js';
 import { cancelledEvents, events, participations } from '../db/schema.js';
 
 /**
- * Whose vote a request asks to delete: by the voter's edit link (the event's ID and the token),
- * or by the event's link and the voter's name.
+ * qando keeps no participant's email, so a request names the vote by what the participant holds:
+ * their edit link (the event's ID and the token), or the event's link and their name.
  */
 export type VoterRequest =
   | { readonly publicId: string; readonly token: string }
   | { readonly publicId: string; readonly name: string };
 
-/** The vote a request identifies; `name` is null on an anonymous event. */
 export interface IdentifiedVote {
+  /** Null on an anonymous event. */
   readonly name: string | null;
   readonly castAt: Date;
 }
 
-/**
- * What became of a request: the vote it identifies (`found`, or `deleted` once confirmed), or why
- * it identifies none: no event has the link, the event was cancelled, a name was given for an
- * anonymous event, no vote matches, or several votes have the name.
- */
 export type ParticipantDeletion =
   | { readonly outcome: 'no event' }
   | { readonly outcome: 'cancelled' | 'anonymous' | 'no vote'; readonly title: string }
@@ -37,10 +29,8 @@ export type ParticipantDeletion =
     };
 
 /**
- * Finds the one vote the request identifies and, when `confirmed`, deletes it with its answers;
- * the event and its other votes stay as they are. An edit link identifies its own vote only; a
- * name identifies a vote only when it is the event's one vote with that name (the voting page's
- * own comparison), and none on an anonymous event. Deleting again finds no vote.
+ * Deletes only when `confirmed`; without it, it answers the vote it would delete (`found`). A name
+ * identifies a vote only when it is the event's one vote with that name.
  */
 export function deleteParticipant(
   db: Database,

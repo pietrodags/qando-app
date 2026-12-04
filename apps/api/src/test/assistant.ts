@@ -1,12 +1,11 @@
 import type { Express } from 'express';
 import request from 'supertest';
 
-/** The revisions of the protocol the connector answers: the current one and the 2025 ones. */
+/** Every revision of the protocol the connector answers. */
 export const revisions = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] as const;
 
 export type Revision = (typeof revisions)[number];
 
-/** What an assistant of the 2026-07-28 revision says of itself inside each request. */
 const said = {
   'io.modelcontextprotocol/protocolVersion': '2026-07-28',
   'io.modelcontextprotocol/clientInfo': { name: 'an assistant', version: '1' },
@@ -14,10 +13,8 @@ const said = {
 };
 
 /**
- * Sends the connector one request of the protocol as an assistant of that revision does: the
- * 2026-07-28 revision names the revision, the method and the tool in headers and says who it is
- * inside the request; the 2025 ones name only the revision. `headers` are the test's own: the
- * access token, an `Origin`.
+ * As an assistant of that revision does: the 2026-07-28 revision also names the method and the
+ * tool in headers and says who it is inside the request; the 2025 ones name only the revision.
  */
 export function ask(
   app: Express,
@@ -44,7 +41,6 @@ export function ask(
     });
 }
 
-/** Calls a tool of the connector with those arguments (none by default), as an assistant of that revision does. */
 export function callTool(
   app: Express,
   revision: Revision,
@@ -56,9 +52,8 @@ export function callTool(
 }
 
 /**
- * The result the connector answered a request with, whichever way it was sent: as one JSON
- * document (the 2026-07-28 revision) or as an event stream of one message (the 2025 ones).
- * Undefined when the answer is not a result.
+ * The connector answers one JSON document (the 2026-07-28 revision) or an event stream of one
+ * message (the 2025 ones). Undefined when the answer is not a result.
  */
 export function resultOf(response: request.Response): unknown {
   if (response.type !== 'text/event-stream') return (response.body as { result?: unknown }).result;

@@ -3,7 +3,6 @@ import pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFreshDatabase, testServerUrl } from './fresh-database.js';
 
-/** Whether the server still has a database by that URL's name. */
 async function exists(url: string): Promise<boolean> {
   const admin = new pg.Client({ connectionString: testServerUrl() });
   await admin.connect();
@@ -28,7 +27,6 @@ describe('a fresh database', () => {
     clients.length = 0;
   });
 
-  /** A connection to the database, with the errors the server sends it. */
   async function connectionTo(url: string): Promise<{ client: pg.Client; errors: Error[] }> {
     const client = new pg.Client({ connectionString: url });
     const errors: Error[] = [];

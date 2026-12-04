@@ -1,12 +1,12 @@
 /**
- * The proxies between a client and the API, as measured in production (2026-11-05): the
- * hosting's private network in front of the process, its CDN (Cloudflare) in front of every
- * public URL, and the hosting's rewrite proxy that forwards the web's `/api/*` to the API (Render,
- * 74.220.48.0/20). Each appends the address it received the request from to `X-Forwarded-For`,
- * so the client is the first address from the right that is none of these: through the web it
- * is the fifth, straight to the API's own URL the second, and whatever a client writes further
- * left is ignored. The CDN's `CF-Connecting-IP` is not used: through the rewrite it names the
- * rewrite proxy, which would put every visitor in one count.
+ * The proxies between a client and the API, as measured in production: the hosting's private
+ * network in front of the process, its CDN (Cloudflare) in front of every public URL, and the
+ * hosting's rewrite proxy that forwards the web's `/api/*` to the API (Render). Each appends the
+ * address it received the request from to `X-Forwarded-For`, so the client is the first address
+ * from the right that is none of these: through the web it is the fifth, straight to the API's
+ * own URL the second, and whatever a client writes further left is ignored. The CDN's
+ * `CF-Connecting-IP` is not used: through the rewrite it names the rewrite proxy, which would put
+ * every visitor in one count.
  *
  * Cloudflare publishes its ranges at https://www.cloudflare.com/ips/; if the hosting's proxies
  * change, a client may be read as one of them, and then everyone shares one count.

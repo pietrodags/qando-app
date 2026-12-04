@@ -308,7 +308,6 @@ describe('seedEvent against PostgreSQL', () => {
     expect(await storedVotes(db, 'no-such-link')).toEqual([]);
   });
 
-  /** The emails stored for the event, as the outbox would read them. */
   const emailsOf = (publicId: string) =>
     db
       .select({

@@ -12,25 +12,18 @@ import { storedVotes } from './stored-votes.js';
 export type { EventSeed, OptionSeed, Outcome, SeededEvent, VoteSeed } from './seed-event.js';
 export type { StoredRows } from './stored-rows.js';
 
-/** A connection that stores whole events (`seedEvent`) and reads their votes back, until closed. */
 export interface Seeder {
   seed(seed: EventSeed): Promise<SeededEvent>;
-  /** The votes stored for the event of a participation link (`storedVotes`). */
   votesOf(publicId: string): Promise<VoteSeed[]>;
-  /** The rows an event's ID still has in each table that hangs from it (`storedRows`). */
   rowsOf(eventId: string): Promise<StoredRows>;
   /**
    * Gives the verified account of an email this name, creating the account if it has none yet,
    * as if it had already created an event: signing in with a code then opens its session.
    */
   nameAccount(email: string, name: string): Promise<void>;
-  /** How many events the account of an email owns; none without an account. */
   eventsOwnedBy(email: string): Promise<number>;
-  /** The name of the account of an email; `null` when the email has no account. */
   accountName(email: string): Promise<string | null>;
-  /** The ID of the account of an email, as an access token names it; `null` without an account. */
   accountId(email: string): Promise<string | null>;
-  /** Ends every session of the account of an email, as if each had expired. */
   endSessionsOf(email: string): Promise<void>;
   close(): Promise<void>;
 }
