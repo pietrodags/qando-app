@@ -2,16 +2,6 @@ import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LinkCopier } from './link-copier';
 
-/**
- * Shares a link from a row of round icons on one line: WhatsApp, Discord and Telegram in a new tab,
- * the device's share sheet in the middle (only on a device that has one), an email, and a copy of
- * the link (the toast confirms). Discord has no address that opens it with a message written, so
- * its icon copies the message, for the person to paste, as it opens Discord (the toast says so).
- * Every channel carries the same title, text and link, as given. Given no link, it shares the
- * text alone, a message with nothing to open, and its copy button copies the message. `small`
- * draws it smaller, for a block under a list's item; a row with no room for its icons shrinks as
- * a whole instead of wrapping.
- */
 @Component({
   selector: 'app-share-links',
   imports: [TranslocoPipe],
@@ -25,11 +15,10 @@ export class ShareLinks {
   readonly text = input.required<string>();
   /** The absolute link to share; without one, the text goes alone. */
   readonly url = input<string>();
-  /** Smaller icons, for a block under each item of a list. */
   readonly small = input<boolean>(false);
 
   private readonly copier = inject(LinkCopier);
-  /** Whether the device has a share sheet: a browser without one (Firefox on a computer) has none to offer. */
+  /** Firefox on a computer has no share sheet. */
   protected readonly sheet = 'share' in navigator;
 
   private readonly message = computed(() => {
@@ -46,7 +35,6 @@ export class ShareLinks {
       ? `https://t.me/share/url?url=${encodeURIComponent(this.text())}`
       : `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(this.text())}`;
   });
-  /** What the copy button copies, the link or else the message: its name, in the catalogue. */
   protected readonly copyName = computed<string>(() =>
     this.url() === undefined ? 'common.share.copyText' : 'common.share.copyLink',
   );
@@ -69,9 +57,10 @@ export class ShareLinks {
   }
 
   /**
-   * Copies the message and opens Discord in a new tab, from the same press: the person pastes it
-   * there. A button and not a link, so that no way of opening it (a middle click, "open in a new
-   * tab") opens Discord without the copy. The copy starts first, while the page has the focus.
+   * Discord has no address that opens it with a message written: the press copies the message, for
+   * the person to paste there, and opens Discord in a new tab. A button and not a link, so that no
+   * way of opening it (a middle click, "open in a new tab") opens Discord without the copy. The
+   * copy starts first, while the page has the focus.
    */
   protected copyForDiscord(): Promise<void> {
     const copied = this.copier.copy(this.message(), 'common.toast.discordCopied');

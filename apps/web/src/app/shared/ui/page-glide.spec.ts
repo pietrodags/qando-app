@@ -37,7 +37,6 @@ describe('glideToTop', () => {
     return glided;
   }
 
-  /** Whether `done` has settled once the promises waiting now have run. */
   async function settled(done: Promise<void>): Promise<boolean> {
     let over = false;
     void done.then(() => {

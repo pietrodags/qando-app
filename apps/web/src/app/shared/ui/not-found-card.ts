@@ -4,11 +4,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { Arrival } from './arrival';
 import { PageFocus } from './page-focus';
 
-/**
- * The card for an address that leads nowhere (no page of the app, or a link of no event): says
- * so, why that may be, and links to the home page with a round button showing a house. Takes the focus to its heading, so a screen
- * reader follows the page when a refused vote turns it into this card.
- */
 @Component({
   selector: 'app-not-found-card',
   imports: [RouterLink, TranslocoPipe],
@@ -40,6 +35,7 @@ export class NotFoundCard {
   private readonly pageFocus = inject(PageFocus);
 
   constructor() {
+    // So that a screen reader follows the page when a refused vote turns it into this card.
     afterNextRender(() => {
       this.pageFocus.moveTo(this.heading().nativeElement);
     });

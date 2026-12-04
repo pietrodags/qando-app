@@ -6,12 +6,8 @@
   flex-direction: column;
 }
 
-// Every step on screen is one element that moves between three places, with CSS transitions:
-// the current card, a tab folded above it, or leaving (fading out after it). Below 650 px the card
-// spans the page (the page gutter); from 650 px it gets the desktop padding.
 .step {
   position: relative;
-  // The room under what the step holds, down to the card's bottom edge.
   --step-foot-room: var(--q-space-10);
   // The top leaves room under the step's label, which stands in it.
   padding: calc(var(--q-space-11) + var(--q-space-7)) var(--q-space-8) var(--step-foot-room);
@@ -67,7 +63,6 @@
   z-index: var(--q-z-cell-raised);
 }
 
-// What the step holds: its rows fold to nothing when it is not the card.
 .body {
   display: grid;
   grid-template-rows: 1fr;
@@ -76,13 +71,13 @@
     opacity var(--q-step-duration) var(--q-step-easing);
 }
 
-// Never wider than the card either: what the step holds lays itself out in the card's width, and
-// a piece too wide for it cannot widen the whole step, its text and its arrows past the card.
 .content {
   // At its own height, never squeezed to the row as it folds, which clips it anyway: an iPhone's
   // WebKit (iOS 18.7) kept the height it had been squeezed to as the height of what it holds, and
   // a step growing back from its tab stayed shut.
   align-self: start;
+  // What the step holds lays itself out in the card's width: a piece too wide for it cannot widen
+  // the whole step, its text and its arrows past the card.
   min-width: 0;
   min-height: 0;
   // While its parts take each other's place (`Swap`), what they hold shows down to the card's
@@ -99,16 +94,15 @@
   clip-path: inset(-100vh -100vw 0 -100vw);
 }
 
-// An earlier step folded into its label: a strip of the tab height shows, the card below covers
-// the rest (its rounded top), and each tab is narrower the further back it is (`--tab-depth`: 1
-// for the step just before).
 .folded {
+  // A strip of the tab height shows: the card below covers the rest, with its rounded top.
   margin-bottom: calc(var(--q-radius-card) * -1);
   padding-top: calc(var(--q-step-tab-height) + var(--q-radius-card));
   padding-bottom: 0;
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;
   color: var(--q-text-subtle);
+  // `--tab-depth`: 1 for the step just before the card.
   transform: scaleX(calc(1 - var(--tab-depth) * var(--q-step-tab-scale)));
 
   @include bp.from-tablet {
@@ -129,15 +123,12 @@
   }
 }
 
-// The folded step the stack measures, out of the flow and never seen.
 .measure {
   position: absolute;
   visibility: hidden;
   pointer-events: none;
 }
 
-// A step after the current one, on its way out, in the shape it had (a tab or a card): it fades
-// and drops a little, pushed down by the card growing above it.
 .leaving {
   opacity: 0;
   transform: translateY(var(--q-step-enter-offset));
@@ -148,21 +139,18 @@
   opacity: 0;
 }
 
-// A tab growing back into the card, or a fading step asked for again: the gentler return curve.
 .returning,
 .returning .body {
   transition-duration: var(--q-step-return-duration);
   transition-timing-function: var(--q-step-return-easing);
 }
 
-// Readable text with the same coloured dot beside it for every step.
 .step-label {
   @include corner-label.corner-label(var(--q-step-dot));
 
   z-index: var(--q-z-cell);
 }
 
-// The folded step's strip is its button: pressing it goes back to the step.
 .tab {
   position: absolute;
   z-index: var(--q-z-cell);

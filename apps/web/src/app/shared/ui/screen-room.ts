@@ -9,14 +9,19 @@ import {
 import { Motion } from './motion';
 import { StepStack } from './step-stack';
 
-/** The parts of a step that its room is measured with: CSS selectors. */
+/** CSS selectors of the parts of a step that its room is measured with. */
 interface Parts {
+  /** Inside `host`; they start at the same height. */
   readonly boxes: string;
+  /** What ends the step, below the boxes: inside `host` or around it (the card the step is in). */
   readonly end: string;
+  /**
+   * Boxes under the boxes whose height, the tallest one's, is left out of what goes below them, as
+   * if they were not there, for the page to show them only where the room has some to spare.
+   */
   readonly aside?: string;
 }
 
-/** Room left under what ends the step. */
 const BOTTOM_ROOM_PX = 10;
 
 /**
@@ -26,23 +31,16 @@ const BOTTOM_ROOM_PX = 10;
 const NOISE_PX = 0.01;
 
 /**
- * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons)
- * to end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`,
- * the steps above it folded into their tabs, and every box gliding in what ends the step still
+ * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons) to
+ * end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`, the
+ * steps above it folded into their tabs, and every box gliding in what ends the step still
  * (`Motion`): a card that comes in while the step before it still folds, or while the box it is in
  * glides from the part that was there, gets at once the room it keeps. `null` while `active()` is
  * false or until the parts are first on the page; then kept while they are off it, as for a step
  * moving out of its stack's card, which is what ends it, so that what it holds keeps its shape as
- * it goes. `parts` are CSS selectors: the boxes, inside `host`, which start at the same height,
- * and what ends the step below them, inside `host` or around it (the card the step is in); and,
- * if given, `aside`: boxes under the boxes whose height is left out of what goes below them, the
- * tallest one's, as if they were not there, for the page to show them only where the room has
- * some to spare. Measured at the end of a render in which a signal read by `active` changed, once
- * what that render moves on the page is in place (the room then given before the page is shown), when
- * the window changes height and when the host, anything it is in or the page changes size: the
- * rows above the boxes, a late font, a step that folds above this one (which, in a stack, leaves
- * the room as it was). The boxes' own height never changes the room they have, so the measure
- * settles. Must be called in an injection context.
+ * it goes. Measured again when a signal read by `active` changes and when the window, the host,
+ * anything it is in or the page changes size; the boxes' own height never changes the room they
+ * have, so the measure settles. Must be called in an injection context.
  */
 export function screenRoom(
   host: HTMLElement,
@@ -66,7 +64,9 @@ export function screenRoom(
           layoutChanges.update((count) => count + 1);
         })
       : undefined;
-  // Once on the page: only then is the host inside what holds it.
+  // Once on the page: only then is the host inside what holds it. All of it is watched: a late font
+  // or a step that folds above this one moves the boxes and changes the size of something there,
+  // not always the host's.
   afterNextRender(() => {
     for (let at: Element | null = host; at; at = at.parentElement) observer?.observe(at);
   });

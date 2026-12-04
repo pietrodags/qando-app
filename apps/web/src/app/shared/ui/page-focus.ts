@@ -21,39 +21,34 @@ import { NavigationStart, Router } from '@angular/router';
 @Service()
 export class PageFocus {
   private readonly document = inject(DOCUMENT);
-  /** What had the focus as the person last asked for something, until the focus moves. */
   private askedFrom: Element | null = null;
 
   constructor() {
-    // Captured, so an element that stops its focus event cannot hide the move from here. The
-    // browser tells of the focus again on the element that keeps it as its window comes back:
-    // that is no move. The router lives and ends with this service: its events need no
-    // unsubscribing.
     const listening = new AbortController();
     this.document.addEventListener(
       'focusin',
       ({ target }) => {
+        // The browser tells of the focus again on the element that keeps it as its window comes
+        // back: that is no move.
         if (target !== this.askedFrom) this.askedFrom = null;
       },
+      // Captured, so an element that stops its focus event cannot hide the move from here.
       { capture: true, signal: listening.signal },
     );
     inject(DestroyRef).onDestroy(() => {
       listening.abort();
     });
+    // The router lives and ends with this service: its events need no unsubscribing.
     inject(Router).events.subscribe((event) => {
       if (event instanceof NavigationStart) this.asked();
     });
   }
 
-  /** The person asks, from where the focus is, for something that the page shows once it arrives. */
+  /** The person asks, from where the focus is, for something the page shows once it arrives. */
   asked(): void {
     this.askedFrom = this.document.activeElement;
   }
 
-  /**
-   * Focuses `element` while the focus is free; nothing without one, as when what was to take the
-   * focus is not on the page.
-   */
   moveTo(element: HTMLElement | null | undefined): void {
     if (!element) return;
     const focused = this.document.activeElement;

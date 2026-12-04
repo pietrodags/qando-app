@@ -83,7 +83,6 @@ describe('Toast', () => {
       Reflect.deleteProperty(document, 'visibilityState');
     });
 
-    /** The page goes out of sight or comes back. */
     function sight(state: DocumentVisibilityState): void {
       Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -135,7 +134,6 @@ describe('Toast', () => {
       return toaster.offer(REPLACED, { label: 'Deshacer', run: () => (undone += 1) });
     }
 
-    /** The words of the message on screen, apart from its button. */
     function words(): string | undefined {
       TestBed.tick();
       return element.querySelector('.toast .words')?.textContent.trim();
@@ -146,7 +144,6 @@ describe('Toast', () => {
       return element.querySelector<HTMLButtonElement>('.toast button');
     }
 
-    /** The message on screen. */
     function toast(): HTMLElement {
       TestBed.tick();
       const found = element.querySelector<HTMLElement>('.toast');

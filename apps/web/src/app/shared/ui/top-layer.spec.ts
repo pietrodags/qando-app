@@ -16,12 +16,9 @@ class Host {
 
 describe('TopLayer', () => {
   let fixture: ComponentFixture<Host>;
-  /** The elements the browser was asked to draw in its top layer, in order. */
   let raised: Element[];
-  /** What each of them was a child of when the browser was asked. */
   let raisedFrom: (Element | null)[];
 
-  /** The element, wherever it is in the page. */
   function ring(): HTMLElement | null {
     return document.querySelector('.ring');
   }

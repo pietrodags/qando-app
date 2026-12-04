@@ -21,7 +21,6 @@ describe('ShareLinks', () => {
     }
   });
 
-  /** The row sharing `text` and the link, or the text alone when given none. */
   async function render(link: string | null = url): Promise<ComponentFixture<ShareLinks>> {
     const fixture = TestBed.createComponent(ShareLinks);
     fixture.componentRef.setInput('title', "L'Antic");
@@ -49,7 +48,6 @@ describe('ShareLinks', () => {
     return found;
   }
 
-  /** The names of the row's buttons and links, in their order. */
   function channels(fixture: ComponentFixture<ShareLinks>): string[] {
     return Array.from(element(fixture).querySelectorAll('.row > *')).map(
       (channel) => channel.getAttribute('title') ?? '',
@@ -60,7 +58,6 @@ describe('ShareLinks', () => {
     return TestBed.inject(Toaster).message();
   }
 
-  /** Presses Discord's icon: answers how the browser was asked to open a tab. */
   async function pressDiscord(fixture: ComponentFixture<ShareLinks>) {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     button(fixture, DISCORD).click();

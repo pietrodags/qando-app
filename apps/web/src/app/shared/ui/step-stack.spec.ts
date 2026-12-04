@@ -39,10 +39,6 @@ class BareHost {
   readonly current = signal(1);
 }
 
-/**
- * Stands in for the browser's transitions, which jsdom does not run: while it is running, every
- * element reports one animation, which ends (or is cut short) when the test says so.
- */
 class Motion {
   constructor(private readonly stable: () => Promise<void>) {}
 
@@ -151,7 +147,6 @@ describe('StepStack', () => {
     return Array.from(element().querySelectorAll<HTMLButtonElement>('button.tab'));
   }
 
-  /** Every step on screen, in order: tabs, the current card and the steps fading out after it. */
   function steps(): HTMLElement[] {
     return Array.from(element().querySelectorAll<HTMLElement>('section.step'));
   }
@@ -444,10 +439,6 @@ describe('StepStack', () => {
     });
 
     describe('gliding', () => {
-      /**
-       * The fold of step `n` (its body's `grid-template-rows` transition), from now on and while it
-       * runs, beside the motion every element reports: the motion the page glides with.
-       */
       function foldOf(n: number, ...others: TestTransition[]): TestTransition {
         const fold = new TestTransition();
         const body = steps()[n - 1]?.querySelector('.body');

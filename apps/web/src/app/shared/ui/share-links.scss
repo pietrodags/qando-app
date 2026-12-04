@@ -1,6 +1,3 @@
-// The row of round channel icons, on one line in the middle of the block. Every part is drawn
-// from the icon's size, so where the block has no room for the row at that size the whole row
-// shrinks to fit, never wrapping (six icons at 50 px need 375 px; a 375 px phone's card gives 283).
 :host {
   display: block;
   // The block takes its parent's width, which the row measures (a container's own width cannot
@@ -10,9 +7,11 @@
 }
 
 .row {
-  // Five icons, or six with the device's share sheet; the row spans them and their gaps.
+  // Five icons, or six with the device's share sheet.
   --icons: 5;
   --span: calc(var(--icons) + (var(--icons) - 1) * var(--q-share-gap-ratio));
+  // Every part is drawn from the icon's size: a row with no room for its icons at that size shrinks
+  // whole and never wraps (six icons at 50 px need 375 px; a 375 px phone's card gives 283).
   --channel: min(var(--q-share-channel-size), 100cqi / var(--span));
 
   display: flex;
