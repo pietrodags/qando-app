@@ -10,10 +10,9 @@ export interface DateRange {
 
 /**
  * Every date is a calendar value as `YYYY-MM-DD`. No day is marked twice: not in two ranges, nor in
- * a range and on its own. A saved range is no longer marked: its days are free again, to be marked
- * as other options, though not as that same range again. Only a date of its own has times, and they
- * go with it: unmarked, taken into a range or cleared, it is left with none. The event takes
- * `MAX_OPTIONS` at most: a press or a drag never leaves more, nor two options alike.
+ * a range and on its own. Only a date of its own has times, and they go with it: unmarked, taken
+ * into a range or cleared, it is left with none. The event takes `MAX_OPTIONS` at most: a press or
+ * a drag never leaves more, nor two options alike.
  */
 export interface DateSelection {
   /** The days marked one by one, each an option of its own even next to another; in order. */
@@ -130,8 +129,8 @@ export function withTimes(selection: DateSelection, date: string, times: DayTime
 }
 
 /**
- * Asked for no longer, the times marked are forgotten: asking again starts from none and never
- * brings back more options than the event takes.
+ * Asked for no longer, the times are forgotten: asking again starts from none and never brings
+ * back more options than the event takes.
  */
 export function withTimesAsked(selection: DateSelection, asked: boolean): DateSelection {
   return asked ? { ...selection, timed: true } : { ...selection, timed: false, times: {} };

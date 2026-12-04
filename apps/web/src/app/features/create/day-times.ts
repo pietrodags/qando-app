@@ -96,7 +96,6 @@ export function shiftQuarter(day: DayTimes, hour: number, by: -1 | 1, full: bool
   return within(day, { ...day, marked }, full);
 }
 
-/** The same times when `time` is not one of `day.marked`, the object itself. */
 export function saveTime(day: DayTimes, time: DayTime): DayTimes {
   const marked = day.marked.filter((other) => other !== time);
   if (marked.length === day.marked.length) return day;

@@ -1079,7 +1079,6 @@ describe('CreatePage', () => {
       return fixture;
     }
 
-    /** Without times, the wizard's last step is step 3. */
     function keptWithAnaProposed(step: number): void {
       keepDraft({
         ...newDraft(),

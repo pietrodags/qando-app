@@ -8,7 +8,6 @@
 
 :host {
   display: block;
-  // `.window` measures its columns against the step (`100cqi`).
   container-type: inline-size;
   // The columns' most width and their gap, at both sizes, are the voting page's
   // (`vote-times.scss`).
