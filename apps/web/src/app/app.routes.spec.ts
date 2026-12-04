@@ -60,7 +60,6 @@ describe('appRoutes', () => {
     await harness.navigateByUrl('/vote/k3Jd9/my-vote#t=gnBC8IUdhskzM84pbChyLw', VotePage);
 
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
-    // The page reads the vote of the link's token.
     const read = TestBed.inject(HttpTestingController).expectOne(
       '/api/public/events/k3Jd9/participations/mine',
     );
@@ -122,13 +121,11 @@ describe('appRoutes', () => {
     await harness.navigateByUrl('/vote/k3Jd9/my-vote', VotePage);
 
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
-    // A private link that lost its token was copied in part: the page warns about it.
     await expect(TestBed.inject(MyVotes).stored('k3Jd9')).resolves.toEqual({
       kind: 'unknownLink',
     });
   });
 
-  // Every view of the sitemap; each one is a placeholder until its story is built.
   it.each([
     ['/sign-in', 'Entrar'],
     ['/privacy', 'Privacidad y condiciones'],
@@ -154,7 +151,6 @@ describe('appRoutes', () => {
   });
 
   describe('the private pages', () => {
-    /** Opens the address in a browser whose session the API answers with `account`. */
     async function open(url: string, account: { name: string; email: string } | null) {
       const opened = harness.navigateByUrl(url);
       // The guard asks once the navigation has started.

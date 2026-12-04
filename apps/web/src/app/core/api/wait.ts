@@ -1,14 +1,12 @@
 import { computed, effect, signal, type Signal } from '@angular/core';
 
 /**
- * The whole seconds left until a clock time, in milliseconds (null: nothing to wait for), for a
- * wait the API asked for. Counted down each second from the clock, so a tab whose timers were
- * held back still shows the time left; 0 once the time has come, and without one. A new time
- * starts again. Must run in an injection context, whose end stops the count.
+ * The whole seconds left until a clock time in milliseconds (null: nothing to wait for); 0 once it
+ * has come, and without one. Read from the clock each second, so a tab whose timers were held back
+ * still shows the time left. Must run in an injection context, whose end stops the count.
  */
 export function secondsUntil(until: () => number | null): Signal<number> {
   const end = computed(until);
-  /** Changes each second while a time is waited for: the clock is then read again. */
   const beat = signal(0);
 
   effect((onCleanup) => {

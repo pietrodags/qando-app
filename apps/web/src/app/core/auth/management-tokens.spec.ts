@@ -100,7 +100,6 @@ describe('ManagementTokens', () => {
     const page = tokens();
     page.keep('k3Jd9', 'token-of-cena');
     page.keep('Re0YV', 'token-of-cafe');
-    // Refused once: the calls after it remove as always.
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
       throw new DOMException('blocked', 'SecurityError');
     });

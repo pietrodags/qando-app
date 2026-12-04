@@ -7,19 +7,15 @@ import { WavesBackground } from './waves-background';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-// The button's box on the screen: 32 px square, its lower left corner 20 px from the screen's.
 const BUTTON = { left: 8, top: 860, right: 40, bottom: 892 };
 
-/** A part of the screen, as a test lays a card over it. */
 type Region = (x: number, y: number) => boolean;
 
 describe('WavesBackground, the button’s room', () => {
   let screen: TestScreen;
   let fixture: ComponentFixture<WavesBackground>;
   let card: HTMLElement;
-  // Where a card is drawn on the screen.
   let cardAt: Region;
-  // The points of the screen the page looked at, as `document.elementsFromPoint` was asked.
   let looked: [number, number][];
   let observer: { observed: Element[]; disconnected: boolean; resized: () => void };
 
@@ -44,7 +40,6 @@ describe('WavesBackground, the button’s room', () => {
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
-  /** The frame after a change comes, and what it changed is drawn. */
   async function nextFrame(): Promise<void> {
     vi.advanceTimersToNextFrame();
     await fixture.whenStable();
@@ -283,7 +278,6 @@ describe('WavesBackground, the button’s room', () => {
     await nextFrame();
 
     const near = (a: number, b: number): boolean => Math.abs(a - b) < 1;
-    /** The lengths between the points looked at along an edge, from its start to its end. */
     const gaps = (
       onEdge: (point: [number, number]) => boolean,
       place: (point: [number, number]) => number,
@@ -328,7 +322,6 @@ describe('WavesBackground, the button’s room', () => {
     ];
 
     expect(Math.max(...all)).toBeLessThanOrEqual(4);
-    // Only inside its box.
     for (const [x, y] of looked) {
       expect(x > BUTTON.left && x < BUTTON.right && y > BUTTON.top && y < BUTTON.bottom).toBe(true);
     }

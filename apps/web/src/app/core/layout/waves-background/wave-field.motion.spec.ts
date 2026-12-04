@@ -50,7 +50,6 @@ const composition: WaveComposition = {
   ],
 };
 
-/** A ribbon's top and bottom curves as drawn at one moment. */
 type Curves = readonly [top: readonly Point[], bottom: readonly Point[]];
 
 // The points were computed from the motion the owner approved, before it was ported: the pointer
@@ -171,7 +170,6 @@ const afterFrame45: readonly Curves[] = [
   ],
 ];
 
-/** Every ribbon of the composition drawn through these curves, one pair per ribbon. */
 function drawnThrough(curves: readonly Curves[]): LayerShape[] {
   return composition.layers.map(({ fill, pad, lines }, layer) => {
     const [top, bottom] = curves[layer] ?? [[], []];

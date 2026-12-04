@@ -4,10 +4,9 @@ import { Session } from './session';
 import { signInFrom } from './sign-in-return';
 
 /**
- * Called in a private page's constructor: once `ended` says the session ended while the page was
- * open (the API answered 401), the header learns that the session has gone and the page goes to
- * the sign-in page, which comes back to `from`. Unless the user went elsewhere meanwhile (the
- * logo, "Cerrar sesión"): their choice stands.
+ * Called in a private page's constructor. Once `ended` (the API answered 401), the session is asked
+ * again, so the header learns it has gone, and the page goes to sign in and come back to `from`;
+ * unless the user went elsewhere meanwhile (the logo, "Cerrar sesión"): their choice stands.
  */
 export function signInAgainOnceEnded(ended: () => boolean, from: string): void {
   const session = inject(Session);

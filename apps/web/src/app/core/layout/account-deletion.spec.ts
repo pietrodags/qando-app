@@ -59,14 +59,12 @@ describe('AccountDeletion', () => {
     localStorage.clear();
   });
 
-  /** Lets time pass, then the answers, effects and rendering that follow. */
   async function pass(ms = 0): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.inject(ApplicationRef).tick();
     fixture.detectChanges();
   }
 
-  /** The dialog Ana opened from "Mis eventos", signed in since the app started. */
   async function render(): Promise<void> {
     TestBed.inject(Session);
     httpTesting.expectOne('/api/auth/session').flush(ana);
@@ -100,7 +98,6 @@ describe('AccountDeletion', () => {
     );
   }
 
-  /** "Enviar código", answered with the code sent and a wait of `resendAfterSeconds`. */
   async function codeSent(resendAfterSeconds = 30): Promise<void> {
     button('Enviar código').click();
     await pass();
@@ -265,8 +262,8 @@ describe('AccountDeletion', () => {
     await codeSent();
 
     await type('482914');
-    // Once the wait of a dialog just opened is over (0.4 s), a tap on the scrim, and Escape (the
-    // browser asks first and closes unless told not to).
+    // Once the wait of a dialog just opened is over, a tap on the scrim, and Escape (the browser
+    // asks first and closes unless told not to).
     await pass(400);
     dialog().click();
     const escape = new Event('cancel', { cancelable: true });
@@ -309,7 +306,6 @@ describe('AccountDeletion', () => {
     expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  /** The API's answer to a request without a session. */
   function signedOut(request: TestRequest): void {
     request.flush(
       { error: { code: 'UNAUTHENTICATED', message: 'No session', details: [] } },
@@ -317,7 +313,6 @@ describe('AccountDeletion', () => {
     );
   }
 
-  /** What Ana sees once the server knew no session any more: signed out, at home, told how to check. */
   function expectSignedOutAtHome(): void {
     expect(TestBed.inject(Session).account()).toBeNull();
     expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBeNull();

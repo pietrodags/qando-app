@@ -5,11 +5,6 @@ import { provideScrollbarRoom } from './scrollbar-room';
 describe('provideScrollbarRoom', () => {
   const root = document.documentElement;
 
-  /**
-   * The width of the page's box, between its scrollbars' rooms, as the browser would lay it out.
-   * Not `clientWidth`: Chromium reports the window's whole width there while its scrollbars are
-   * hidden, though it keeps their room.
-   */
   function layOutPage(width: number): void {
     Object.defineProperty(root, 'offsetWidth', { configurable: true, value: width });
   }

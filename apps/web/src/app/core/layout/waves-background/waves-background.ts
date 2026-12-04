@@ -17,7 +17,6 @@ import { type LayerShape, WaveField } from './wave-field';
 import { toScene } from './wave-geometry';
 
 const SVG = 'http://www.w3.org/2000/svg';
-// Where this device remembers that its person started the waves.
 const PLAYING_KEY = 'qando.backgroundPlaying';
 // The most between two points of the button's edge looked at for a card under them: less than
 // the inside of a card's rounded corner, which crosses the edge, could hide in.
@@ -32,22 +31,9 @@ interface DrawnLayer {
 }
 
 /**
- * The drawing behind every page: cream and green ribbons with contour lines on a paper grain, one
- * wide drawing on every screen, scaled to cover it and cropped at the sides that overflow, so it
- * follows a resized or turned screen smoothly. It stays still until the mouse or a finger moves
- * over the bare page; the waves then ripple around it and settle about a second and a half after
- * it stops. Over a card, a dialog or anything else that paints its own background they do not
- * react. With a mouse they start paused: a button in the corner starts them, rippling the waves
- * around it at once, and pauses them again, remembered on the device. The button is not shown
- * while it would touch a card, or anything else that paints its own background (a narrow window,
- * a scrolled page), and is back once it has room: looked at again once a frame at most after the
- * page is drawn (a toast or a dialog that goes) and when the window changes size, anything
- * scrolls, the page changes size or a transition or an animation ends. A touch screen has no
- * button, as its waves move only under a finger; a device that asks for reduced motion keeps them
- * still.
- *
- * Frames are drawn only while something moves, and only the ribbons that changed; nothing here
- * runs change detection but the button's going or coming back.
+ * A touch screen has no button, as its waves move only under a finger. Frames are drawn only while
+ * something moves, and only the ribbons that changed; nothing here runs change detection but the
+ * button's going or coming back.
  */
 @Component({
   selector: 'app-waves-background',
@@ -64,7 +50,6 @@ export class WavesBackground {
 
   protected readonly playing = signal(remembered());
   protected readonly hasButton = computed(() => !this.touch() && !this.reducedMotion());
-  /** The button would touch a card: it is not shown. */
   protected readonly crowded = signal(false);
   protected readonly viewBox = `0 0 ${wideWaves.width} ${wideWaves.height}`;
   private readonly moving = computed(
@@ -74,11 +59,10 @@ export class WavesBackground {
   private readonly field = new WaveField(wideWaves);
   private layers: readonly DrawnLayer[] = [];
   private frame: number | null = null;
-  // The frame in which the button's room is looked at, once asked for; 0 while none is.
+  // 0 while no frame is asked for.
   private roomCheck = 0;
   private lastFrame: number | null = null;
   private screen: DOMRect | null = null;
-  // The element last under the pointer and whether it paints its own background.
   private lastTarget: EventTarget | null = null;
   private overSurface = false;
 
@@ -127,7 +111,6 @@ export class WavesBackground {
     document.addEventListener('scroll', onLayout, { ...options, capture: true });
     document.addEventListener('transitionend', onLayout, options);
     document.addEventListener('animationend', onLayout, options);
-    // Older browsers without it look again on the other changes only.
     const pageSize = 'ResizeObserver' in window ? new ResizeObserver(onLayout) : undefined;
     pageSize?.observe(document.body);
     inject(DestroyRef).onDestroy(() => {
@@ -138,7 +121,6 @@ export class WavesBackground {
     });
   }
 
-  /** Starts the waves, rippling them around the button at once, or pauses them. */
   protected toggle(button: HTMLElement): void {
     const playing = !this.playing();
     this.playing.set(playing);
@@ -149,7 +131,6 @@ export class WavesBackground {
     this.wake();
   }
 
-  /** In the next frame, unless asked already: whether the button would touch a card. */
   private lookForRoom(): void {
     if (this.roomCheck !== 0) return;
     this.roomCheck = requestAnimationFrame(() => {
@@ -159,7 +140,6 @@ export class WavesBackground {
     });
   }
 
-  /** Creates the drawing's paths and draws them at rest. */
   private drawAtRest(): void {
     const groups: SVGGElement[] = [];
     this.layers = wideWaves.layers.map((layer) => {
@@ -185,13 +165,11 @@ export class WavesBackground {
     this.wake();
   }
 
-  /** Where a point of the screen falls in the drawing. */
   private inDrawing(x: number, y: number): { x: number; y: number } {
     this.screen ??= this.drawing().nativeElement.getBoundingClientRect();
     return toScene({ x, y }, this.screen, wideWaves);
   }
 
-  /** Runs the frames while the waves move. */
   private wake(): void {
     if (!this.field.still && this.frame === null) this.frame = requestAnimationFrame(this.onFrame);
   }
@@ -214,7 +192,6 @@ export class WavesBackground {
     lines.forEach((line, index) => drawn?.lines[index]?.setAttribute('d', line));
   }
 
-  /** Whether the element under the pointer, or one around it, paints its own background. */
   private paintsUnder(target: EventTarget | null): boolean {
     if (target === this.lastTarget) return this.overSurface;
     this.lastTarget = target;
@@ -231,10 +208,6 @@ export class WavesBackground {
   }
 }
 
-/**
- * Whether anything that paints its own background, but the button, what is in it and the page
- * itself, is under some point of the button's edge.
- */
 function touchesSurface(button: HTMLElement): boolean {
   return edgePoints(button.getBoundingClientRect()).some(([x, y]) =>
     document
@@ -249,10 +222,6 @@ function touchesSurface(button: HTMLElement): boolean {
   );
 }
 
-/**
- * Points along the edge of `box`, just inside it, at most `EDGE_STEP_PX` apart: once around it,
- * each edge from its corner to the next one, which the next edge starts from.
- */
 function edgePoints(box: DOMRect): [number, number][] {
   const left = box.left + EDGE_INSET_PX;
   const top = box.top + EDGE_INSET_PX;

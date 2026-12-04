@@ -14,12 +14,10 @@ const signOutUrl = '/api/auth/sign-out';
 const deletionUrl = '/api/me/deletion';
 const deletionCodeUrl = '/api/me/deletion-code';
 
-/** Lets a settled request's promise chain run. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
 
-/** The API's answer to a request without a session. */
 function signedOut(request: TestRequest): void {
   request.flush(
     { error: { code: 'UNAUTHENTICATED', message: 'No session', details: [] } },
@@ -43,7 +41,6 @@ describe('Session', () => {
     localStorage.clear();
   });
 
-  /** The session of a page whose first question the API answered with `answer`. */
   async function sessionAnswered(answer: typeof ana | null): Promise<Session> {
     const session = TestBed.inject(Session);
     httpTesting.expectOne(sessionUrl).flush(answer);

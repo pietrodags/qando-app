@@ -1,24 +1,21 @@
 /** A point of the drawing, in the composition's own units. */
 export type Point = readonly [x: number, y: number];
 
-/** One ribbon of the drawing: a band between two curves, crossed by contour lines. */
 export interface WaveLayer {
   /** The id of its gradient in the template's <defs>, or null for a ribbon of lines only. */
   readonly fill: string | null;
-  /** How far below its bottom curve the filled band reaches. */
+  /** How far below its bottom curve the fill reaches, under the ribbon in front: no gap shows. */
   readonly pad: number;
-  /** How many contour lines run between its two curves. */
   readonly lines: number;
-  /** The contour lines' colour, always `var(--q-waves-…)`, and their width. */
+  /** Always `var(--q-waves-…)`. */
   readonly lineColour: string;
   readonly lineWidth: number;
-  /** The upper curve, left to right. */
+  /** Both curves run left to right. */
   readonly top: readonly Point[];
-  /** The lower curve, left to right. */
   readonly bottom: readonly Point[];
 }
 
-/** A whole drawing, ribbons listed from back to front. */
+/** Ribbons listed from back to front. */
 export interface WaveComposition {
   readonly width: number;
   readonly height: number;
@@ -28,9 +25,8 @@ export interface WaveComposition {
 }
 
 /**
- * The drawing behind every page, whatever the screen's shape: scaled to cover the screen and
- * cropped at the sides that overflow, so it follows a resized window smoothly. An upright phone
- * shows its central strip.
+ * One drawing for every screen, scaled to cover it and cropped at the sides that overflow: an
+ * upright phone shows its central strip.
  */
 export const wideWaves: WaveComposition = {
   width: 1600,

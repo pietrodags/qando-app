@@ -1,12 +1,10 @@
 @use 'controls';
 
-// The menu hangs from the button: its right edge under the button's.
 :host {
   position: relative;
   display: inline-flex;
 }
 
-// A bare line circle on the page background, where the "Entrar" icon is without a session.
 .account {
   display: inline-flex;
   padding: var(--q-space-2);
@@ -18,7 +16,6 @@
   @include controls.line-icon-hover;
 }
 
-// The letter over the ring, both centred in the icon's square.
 .initial {
   display: inline-grid;
   place-items: center;
@@ -50,7 +47,6 @@
   z-index: var(--q-z-popover);
   box-sizing: border-box;
   min-width: var(--q-account-menu-min-width);
-  // Within a narrow phone's screen, whatever the email's length: a long one is cut.
   max-width: var(--q-account-menu-max-width);
   padding: var(--q-space-3) 0;
   border-radius: var(--q-radius-sm);
@@ -62,8 +58,6 @@
   animation: menu-in var(--q-duration-fast) var(--q-ease);
 }
 
-// The email, then the trash at the row's end: an email too long for the widest menu is cut
-// with "…" before the trash, never under it.
 .email-row {
   display: flex;
   align-items: center;
@@ -84,9 +78,6 @@
   white-space: nowrap;
 }
 
-// The wizard's trash (owner, 2026-11-24); with a mouse, shown only while it is over the row or the
-// trash has the focus, though it always holds its place so the email never moves. On a phone,
-// always.
 .trash {
   @include controls.trash-button;
 
@@ -97,6 +88,7 @@
   height: var(--q-account-menu-trash-size);
 
   @media (hover: hover) {
+    // Not `display`: it holds its place, so the email never moves.
     opacity: 0;
 
     .email-row:hover &,
@@ -106,8 +98,7 @@
   }
 }
 
-// The trash's tooltip in red, as the trash under the mouse (owner, 2026-11-24): the red of text,
-// as the trash's own is too light for words this small.
+// The red of text: the trash's own is too light for words this small.
 app-tooltip {
   color: var(--q-text-danger);
 }

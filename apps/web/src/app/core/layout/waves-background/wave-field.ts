@@ -1,7 +1,7 @@
 import type { Point, WaveComposition, WaveLayer } from './wave-compositions';
 import { contourPath, ribbonPath } from './wave-geometry';
 
-/** One ribbon as it is drawn now: its filled outline (none for lines only) and its contour lines. */
+/** `ribbon` and `lines` are SVG paths; no ribbon for a layer of lines only. */
 export interface LayerShape {
   readonly layer: number;
   readonly ribbon: string | null;
@@ -34,9 +34,7 @@ const STEP = 1000 / 60;
 // A late frame (a hidden tab) moves the waves on by this much at most, never by the whole gap.
 const LONGEST_FRAME = 100;
 
-// The approved motion, per step: the pointer's speed builds an energy that fades, the waves around
-// the pointer follow a travelling sine pushed along the pointer's vertical drift, and each point
-// springs towards its target.
+// The approved motion, per step.
 const ENERGY_PER_UNIT = 0.0075;
 const ENERGY_FADE = 0.94;
 const DRIFT_KEPT = 0.6;
@@ -58,16 +56,14 @@ const FAINTEST_PULL = 0.01;
 // A ripple with no pointer stirs the waves as a pass of the pointer this long would.
 const RIPPLE_TRAVEL = 100;
 
-// Below these the waves are at rest: they are put back exactly and the motion stops.
 const RESTING_ENERGY = 0.002;
 const RESTING_MOTION = 0.02;
 // Half the paths' precision: a smaller change draws the same path.
 const VISIBLE_CHANGE = 0.05;
 
 /**
- * The waves' motion for one drawing: where the pointer is, how each ribbon's curves ripple around
- * it, and the paths to draw. Pure state, no screen: the caller tells it where the pointer is, in
- * the drawing's own units, and how much time went by; it answers only the ribbons that changed.
+ * Pure state, no screen: the caller tells it where the pointer is, in the drawing's own units, and
+ * how much time went by.
  */
 export class WaveField {
   private readonly ribbons: readonly Ribbon[];
@@ -87,17 +83,15 @@ export class WaveField {
     this.pullWidth = 2 * composition.reach * composition.reach;
   }
 
-  /** Whether nothing moves until the pointer does. */
   get still(): boolean {
     return this.resting;
   }
 
-  /** Every ribbon as it is now. */
   shapes(): readonly LayerShape[] {
     return this.ribbons.map((ribbon, index) => this.shape(ribbon, index));
   }
 
-  /** The pointer is at this point of the drawing. Only a move from where it was seen stirs the waves. */
+  /** Only a move from where it was last seen stirs the waves, not its first sighting. */
   pointerAt({ x, y }: Position): void {
     const pointer = this.pointer;
     if (pointer.here) {
@@ -111,11 +105,7 @@ export class WaveField {
     pointer.here = true;
   }
 
-  /**
-   * Ripples the waves around this point of the drawing at once, as a quick pass of the pointer
-   * there would, with no pointer moving. The pointer is then seen afresh, so where it was before
-   * is not read as a jump.
-   */
+  /** The pointer is then seen afresh, so where it was before is not read as a jump. */
   ripple({ x, y }: Position): void {
     const pointer = this.pointer;
     pointer.energy = Math.min(1, pointer.energy + RIPPLE_TRAVEL * ENERGY_PER_UNIT);
@@ -125,12 +115,11 @@ export class WaveField {
     this.resting = false;
   }
 
-  /** The pointer has gone (out of the window, over a card, a lifted finger): the waves settle. */
   pointerGone(): void {
     this.pointer.here = false;
   }
 
-  /** Moves the waves on by `ms` of time and answers the ribbons whose shape changed. */
+  /** Answers only the ribbons whose shape changed. */
   advance(ms: number): readonly LayerShape[] {
     if (this.resting) return [];
     this.pending += Math.min(ms, LONGEST_FRAME);
@@ -148,7 +137,7 @@ export class WaveField {
     return this.changed(VISIBLE_CHANGE);
   }
 
-  /** One step of the motion; answers how far or fast the most moving point goes. */
+  /** Answers how far or fast the most moving point goes. */
   private step(): number {
     const pointer = this.pointer;
     this.seconds += STEP / 1000;
@@ -194,7 +183,6 @@ export class WaveField {
     this.resting = true;
   }
 
-  /** The ribbons drawn more than `margin` off where they are now, drawn again. */
   private changed(margin: number): readonly LayerShape[] {
     const shapes: LayerShape[] = [];
     this.ribbons.forEach((ribbon, index) => {

@@ -18,7 +18,6 @@ describe('provideDevTools', () => {
     localStorage.clear();
   });
 
-  /** The app's first page, with the tools once it has shown. */
   async function render(): Promise<void> {
     const fixture = TestBed.createComponent(Page);
     await fixture.whenStable();

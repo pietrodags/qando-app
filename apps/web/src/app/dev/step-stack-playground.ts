@@ -1,7 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { Step, StepStack } from '../shared/ui/step-stack';
 
-/** The step tokens slowed down by the slow-motion switch. */
 const motionTokens = [
   '--q-step-duration',
   '--q-step-collapse-duration',
@@ -13,11 +12,6 @@ const motionTokens = [
 const burst = [2, 3, 1];
 const burstGap = 120;
 
-/**
- * Development-only page where the step motion is reviewed: a four-step stack with steps of
- * different heights, buttons for every change (forward, back, jumps, a burst of quick clicks) and
- * a slow-motion switch. Not part of the production build.
- */
 @Component({
   selector: 'app-step-stack-playground',
   imports: [Step, StepStack],

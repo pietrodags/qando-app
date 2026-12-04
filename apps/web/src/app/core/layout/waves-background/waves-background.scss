@@ -1,13 +1,11 @@
 @use 'controls';
 
-// The host takes no room: the drawing and the button place themselves on the screen.
 :host {
   display: contents;
 }
 
-// One fixed layer behind the content, as tall as the largest viewport: it stays still while the
-// page scrolls and does not jump when a phone's toolbar shows or hides. Until it is drawn, and
-// past the page's ends when a phone bounces, the paper's colour shows.
+// As tall as the largest viewport, so it does not jump when a phone's toolbar shows or hides. Until
+// it is drawn, and past the page's ends when a phone bounces, the paper's colour shows.
 .drawing {
   position: fixed;
   inset-block-start: 0;
@@ -27,7 +25,6 @@
   height: 100%;
 }
 
-// The paper's grain, a fine noise multiplied over the drawing.
 .grain {
   position: absolute;
   inset: 0;
@@ -38,8 +35,6 @@
   background-repeat: repeat;
 }
 
-// Pauses and resumes the waves, in the screen's lower left corner, above the page's content: a
-// bare line icon like the header's sign-in one, a little lighter under the mouse (owner, 2026-11-22).
 .motion {
   position: fixed;
   inset-block-end: var(--q-waves-toggle-margin);

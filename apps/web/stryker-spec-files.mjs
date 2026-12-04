@@ -1,20 +1,14 @@
-// The test runner of the web's mutation testing: StrykerJS's Vitest runner, with every test
-// reported in the spec file it was written in instead of the compiled file Vitest runs.
-//
 // StrykerJS cannot drive `ng test`, so Vitest runs the specs `ng test --dump-virtual-files`
-// compiles (see `vitest-stryker.config.mts`). An incremental run tells a test from the last run's
-// by its file, its place in that file and its name, and diffs that file's code to find the tests
-// that changed. The compiled files exist only in StrykerJS's working copy, so the report kept no
-// code for them and the next run took every test for a new one: nearly every mutant ran again on
-// every run. In its spec file, a test is new or changed only when that spec is.
+// compiles (`vitest-stryker.config.mts`). An incremental run tells a test from the last run's by
+// its file, its place in that file and its name, and diffs that file's code to find the tests that
+// changed; the compiled files exist only in StrykerJS's working copy, so left in them every test is
+// taken for a new one and nearly every mutant runs again. Reported in its spec file, a test is new
+// or changed only when that spec is.
 //
-// A test has no place in its spec (Vitest records none through the compiled file's source map),
-// so it spans the whole file: any edit to a spec, its shared setup included, runs again every
-// mutant its tests killed. Placing each test where it is written would rerun fewer, but an edit
-// to the setup above a spec's first test, as most of the web's specs have, would change no test
-// and the old results of their mutants would be reused. As in every workspace, an edit to the
-// code a test runs (a template, a test helper, another component) runs again only the mutants of
-// that file.
+// Without a place (Vitest records none through the compiled file's source map) a test spans its
+// whole file: any edit to a spec, its shared setup included, runs again every mutant its tests
+// killed. Placing each test where it is written would rerun fewer, but an edit to the setup above a
+// spec's first test would change no test and the old results of their mutants would be reused.
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,10 +24,8 @@ import { strykerPlugins as vitestPlugins } from '@stryker-mutator/vitest-runner'
 /** @typedef {import('@stryker-mutator/api/test-runner').TestResult} TestResult */
 
 /**
- * Points each test at the spec file its compiled file was built from, without a place. The
- * compiled file's map (`<file>.map`) names that spec: its one `.spec.ts` source, relative to
- * `folder` as the Angular CLI writes it. A test is left as it was when its compiled file has no
- * map, the map names no single spec, or that spec is not in `folder`.
+ * A compiled file's map (`<file>.map`) names its spec: its one `.spec.ts` source, relative to
+ * `folder` as the Angular CLI writes it. A test whose spec is not found that way is left as it was.
  * @param {TestResult[]} tests
  * @param {string} folder the web's folder
  * @returns {TestResult[]}

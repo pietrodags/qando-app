@@ -1,7 +1,6 @@
 @use 'breakpoints' as bp;
 @use 'controls';
 
-// Full width: the logo at the left edge of the screen, the sign-in icon at the right.
 .header {
   display: flex;
   align-items: center;
@@ -25,7 +24,6 @@
   height: var(--q-logo-height);
 }
 
-// A bare line icon on the page background; the link name is "Entrar".
 .sign-in {
   display: inline-flex;
   padding: var(--q-space-2);

@@ -33,7 +33,6 @@ const composition: WaveComposition = {
   layers: [ribbon(100, 'near'), ribbon(5000, null)],
 };
 
-/** The pointer seen at one point and then moved across the near ribbon. */
 function rippled(): WaveField {
   const field = new WaveField(composition);
   field.pointerAt({ x: 170, y: 150 });
@@ -47,7 +46,6 @@ function frames(field: WaveField, count: number, length = FRAME): readonly Layer
   return changed;
 }
 
-/** How far the most moved point of the drawing is from where it rests. */
 function largestShift(field: WaveField): number {
   const numbers = (shapes: readonly LayerShape[]): number[] =>
     shapes

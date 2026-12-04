@@ -32,7 +32,6 @@ describe('signedInOnly', () => {
     httpTesting.verify();
   });
 
-  /** Opens the address in a browser whose session the API answers with `account`. */
   async function open(url: string, account: { name: string; email: string } | null) {
     const opened = router.navigateByUrl(url);
     // The guard asks once the navigation has started.
