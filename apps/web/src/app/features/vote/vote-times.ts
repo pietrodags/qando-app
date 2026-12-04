@@ -94,7 +94,6 @@ export class VoteTimes {
   protected lastPointer = '';
 
   private readonly wide = screenMatches(WIDE_QUERY);
-  /** 0 until the step is laid out. */
   private readonly stepWidth = signal(0);
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly perPage = computed<number>(() => {
@@ -172,7 +171,6 @@ export class VoteTimes {
         this.stepWidth.set(width);
       },
     });
-    // Older browsers without it keep the first width.
     const laidOut =
       'ResizeObserver' in window
         ? new ResizeObserver(() => {
