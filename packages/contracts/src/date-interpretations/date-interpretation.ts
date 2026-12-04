@@ -28,7 +28,6 @@ export const dateInterpretationBodySchema = z
 export type DateInterpretationBody = z.infer<typeof dateInterpretationBodySchema>;
 
 const single = z.object({ kind: z.literal('single'), at: clockTime });
-/** A clock time range of a reading; `nextDay` when it ends on the day after it starts. */
 const clockRangeSchema = z.object({
   kind: z.literal('range'),
   start: clockTime,
@@ -39,10 +38,7 @@ const clockRangeSchema = z.object({
     .meta({ description: 'Present when the range ends on the day after it starts.' }),
 });
 
-/**
- * A clock time range of one day: it ends on the day it starts. Strict, so that a range that ends
- * on the next day is refused, not read as one of the same day.
- */
+/** Strict: a range that ends on the next day is refused, not read as one of the same day. */
 const heldRange = z.strictObject({ kind: z.literal('range'), start: clockTime, end: clockTime });
 
 const clockTimes = z.discriminatedUnion('kind', [single, heldRange]);
@@ -79,10 +75,6 @@ const timeQuestionSchema = z.object({
   }),
 });
 
-/**
- * A time said without its half of the day neither of whose readings an event can hold: it is not
- * asked about, and its days are marked as whole days.
- */
 const questionNotAskedSchema = z.object({
   fragment: z.string().meta({ description: 'The words of the phrase that said the time.' }),
   dates: z.array(calendarDate).meta({ description: 'Every date the time was said of.' }),
@@ -90,7 +82,6 @@ const questionNotAskedSchema = z.object({
   afternoon: clockRangeSchema,
 });
 
-/** A time range an event cannot hold, and the days it was said of. */
 const timeLeftOutSchema = z.object({
   time: clockRangeSchema,
   dates: z.array(calendarDate).meta({ description: 'Every date the range was said of.' }),

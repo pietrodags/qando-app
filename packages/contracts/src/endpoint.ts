@@ -20,7 +20,6 @@ export interface Endpoint {
   readonly params?: z.ZodObject;
   /** The request headers it reads, named in lower case as Express hands them. */
   readonly headers?: z.ZodObject;
-  /** The JSON request body. */
   readonly body?: z.ZodType;
   readonly responses: Readonly<Record<number, EndpointResponse>>;
 }
@@ -44,10 +43,8 @@ type BodyOf<E extends Endpoint, S extends StatusOf<E>> = E['responses'][S] exten
   ? z.output<Schema>
   : never;
 
-/** The body of any 2xx answer the endpoint documents. */
 export type SuccessBody<E extends Endpoint> = BodyOf<E, SuccessStatusOf<E>>;
 
-/** A documented error answer: its status narrows the type of its body. */
 export type ErrorResponse<E extends Endpoint> = {
   [S in ErrorStatusOf<E>]: { status: S; body: BodyOf<E, S> };
 }[ErrorStatusOf<E>];
@@ -56,22 +53,18 @@ export function isSuccessStatus(status: number): boolean {
   return status >= 200 && status <= 299;
 }
 
-/** The path parameters of an endpoint, by name; none when its path has no placeholders. */
 export type ParamsOf<E extends Endpoint> = E['params'] extends z.ZodObject
   ? z.input<E['params']>
   : Record<string, never>;
 
-/** The request headers an endpoint reads, by name; none when it reads none. */
 export type HeadersOf<E extends Endpoint> = E['headers'] extends z.ZodObject
   ? z.input<E['headers']>
   : Record<string, never>;
 
-/** The JSON body a request to the endpoint carries; never when it takes none. */
 export type RequestBodyOf<E extends Endpoint> = E['body'] extends z.ZodType
   ? z.input<E['body']>
   : never;
 
-/** The endpoint's path with each `{placeholder}` replaced by its parameter, URL-encoded. */
 export function urlOf<E extends Endpoint>(endpoint: E, params: ParamsOf<E>): string {
   const values: Readonly<Record<string, unknown>> = params;
   return endpoint.path.replace(/\{(\w+)\}/g, (_, name: string) =>

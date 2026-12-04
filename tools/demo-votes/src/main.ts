@@ -1,6 +1,5 @@
 // `npm run demo:votes -- <voting link> [--names "…"] [--people N] [--gana N]`: fills an event with
-// the demonstration's votes. Only hands the run the command line, the network, the terminal and
-// the time.
+// the demonstration's votes.
 import { demoVotes } from './demo-votes.ts';
 
 process.exitCode = await demoVotes(process.argv.slice(2), {

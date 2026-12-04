@@ -1,5 +1,3 @@
-// The API refuses a new event the wizard would not let through, and stores it in the form
-// `validateNewEvent` answers.
 import { countCharacters } from './characters.js';
 import { detailsProblems, type DetailsProblem } from './event-details.js';
 import { deadlineProblem, type DeadlineProblem } from './deadline.js';
@@ -13,7 +11,7 @@ export const NOTE_MAX_LENGTH = 150;
 export interface NewEventInput {
   readonly organizerName: string;
   readonly title: string;
-  /** Optional: left out, empty or only spaces is no note. */
+  /** Left out, empty or only spaces is no note. */
   readonly note?: string | undefined;
   /** IANA name the runtime knows, e.g. `Europe/Madrid`: today and the deadline are read in it. */
   readonly timeZone: string;
@@ -23,7 +21,6 @@ export interface NewEventInput {
   readonly options: readonly ProposedOption[];
 }
 
-/** A new event that can be stored as it is. */
 export interface NewEvent {
   /** Trimmed, like the title and the note. */
   readonly organizerName: string;
@@ -31,7 +28,6 @@ export interface NewEvent {
   readonly note: string | null;
   readonly timeZone: string;
   readonly deadline: string;
-  /** When voting closes: the deadline's last instant in `timeZone` (`closingInstant`). */
   readonly closesAt: Date;
   readonly anonymous: boolean;
   /** In the order every page and email shows them (`validateOptions`). */
@@ -47,8 +43,7 @@ export type NewEventValidation =
 
 /**
  * Checks a new event sent at `now` and lists every problem at once, always in this order: the
- * name's and the title's, the options', the deadline's, the note's. Today is taken in the
- * event's time zone, for the options as for the deadline.
+ * name's and the title's, the options', the deadline's, the note's.
  */
 export function validateNewEvent(input: NewEventInput, now: Date): NewEventValidation {
   const today = localDate(now, input.timeZone);
@@ -76,13 +71,11 @@ export function validateNewEvent(input: NewEventInput, now: Date): NewEventValid
   };
 }
 
-/** The days a suggested deadline leaves to vote, when the options are far enough. */
 const VOTING_DAYS = 7;
 
 /**
- * The deadline the wizard suggests on `today` for `options`: a week ahead, but the day before
- * the first day proposed when that comes sooner, so voting ends before any option begins;
- * never before today.
+ * The deadline the wizard suggests on `today`: a week ahead, or sooner so that voting ends before
+ * the first option begins; never before today.
  */
 export function suggestedDeadline(options: readonly ProposedOption[], today: string): string {
   const inAWeek = addDays(today, VOTING_DAYS);
@@ -93,8 +86,8 @@ export function suggestedDeadline(options: readonly ProposedOption[], today: str
 }
 
 /**
- * Whether voting, closing at the end of `deadline`, would still be open once the first option
- * has begun: the deadline is that option's first day or later. The wizard warns, and lets it be.
+ * Whether voting, which closes at the end of `deadline`, would still be open once the first option
+ * has begun. The wizard warns, and lets it be.
  */
 export function closesAfterFirstOption(
   deadline: string,
@@ -104,16 +97,11 @@ export function closesAfterFirstOption(
   return first !== null && deadline >= first;
 }
 
-/**
- * The earliest day of any option, in any order: a date, or the first day of a range; null
- * without options. The day the warning of `closesAfterFirstOption` speaks of.
- */
 export function firstOptionDay(options: readonly ProposedOption[]): string | null {
   const days = options.map(({ dates }) => (dates.kind === 'single' ? dates.date : dates.start));
   return days.length === 0 ? null : days.reduce((a, b) => (b < a ? b : a));
 }
 
-/** The calendar date `days` after `date` (before it when negative), both as `YYYY-MM-DD`. */
 function addDays(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { planVotes as planOf } from './plan.ts';
 
-/** A plan as these tests read it: the options by their IDs. */
 interface VotePlan {
   readonly winner: string;
   readonly alternatives: readonly string[];
@@ -19,7 +18,6 @@ function planVotes(optionIds: readonly string[], voters: number, winner: string)
   return { ...plan, winner: plan.winner.id, alternatives: plan.alternatives.map(({ id }) => id) };
 }
 
-/** Option IDs as the event's order lists them: `o1`, `o2`… */
 function options(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `o${String(index + 1)}`);
 }
@@ -47,7 +45,6 @@ function liveVote(
   );
 }
 
-/** Every plan the tool can make: 1 to 20 options, 3 to 30 voters, every winner. */
 function everyPlan(): { optionIds: string[]; voters: number; winner: string }[] {
   const cases = [];
   for (let count = 1; count <= 20; count += 1) {

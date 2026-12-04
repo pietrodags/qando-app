@@ -1,12 +1,6 @@
-// The wizard stops at these limits and the API refuses what goes beyond them, so the two agree.
-
-/** The most options an event can have; each date, range of dates or time proposed is one. */
 export const MAX_OPTIONS = 60;
 
-/**
- * The last day an event created on `today` can propose: the same day twelve months later (a
- * 29 February gives the 28th). Both are calendar dates as `YYYY-MM-DD`.
- */
+/** The last day an event created on `today` can propose; both as `YYYY-MM-DD`. */
 export function latestOptionDate(today: string): string {
   const nextYear = String(Number(today.slice(0, 4)) + 1);
   const monthAndDay = today.slice(4);
@@ -14,47 +8,34 @@ export function latestOptionDate(today: string): string {
   return `${nextYear}${monthAndDay === '-02-29' ? '-02-28' : monthAndDay}`;
 }
 
-/**
- * The days of an option: one date, or a range of dates with both ends included. Calendar dates as
- * `YYYY-MM-DD`, read in the event's time zone.
- */
+/** Calendar dates as `YYYY-MM-DD`, in the event's time zone; a range includes both ends. */
 export type OptionDates =
   | { readonly kind: 'single'; readonly date: string }
   | { readonly kind: 'range'; readonly start: string; readonly end: string };
 
-/** The time of an option: one time or a time range of the same day. Clock times as `HH:MM`. */
+/** Clock times as `HH:MM`; a range stays within the day. */
 export type OptionTime =
   | { readonly kind: 'single'; readonly at: string }
   | { readonly kind: 'range'; readonly start: string; readonly end: string };
 
-/** An option as the organizer proposes it; without a time it is the whole day, or days. */
 export interface ProposedOption {
   readonly dates: OptionDates;
+  /** Null for the whole day, or days. */
   readonly time: OptionTime | null;
 }
 
-/** What can be wrong with one option of a list. */
 type OptionFault =
-  /** It starts before today. */
   | 'DATE_PAST'
-  /** It ends after the last day an event can propose (`latestOptionDate`). */
   | 'DATE_TOO_FAR'
-  /** A range of dates of fewer than two days. */
   | 'DATE_RANGE_DEGENERATE'
-  /** Only one date can have a time. */
   | 'TIME_ON_DATE_RANGE'
-  /** Minutes other than 00, 15, 30 and 45. */
   | 'TIME_OFF_QUARTER'
-  /** A time range that does not end after it starts. */
   | 'TIME_RANGE_DEGENERATE'
-  /** A time range that ends after it starts, but in the same clock hour (`withinOneHour`). */
   | 'TIME_RANGE_WITHIN_ONE_HOUR'
   /** The whole day of a date that another option gives a time: a date is one or the other. */
   | 'WHOLE_DAY_WITH_TIMES'
-  /** An option before it in the list says the same. */
   | 'DUPLICATE';
 
-/** A problem of the list as a whole, or of the option at `index` in it. */
 export type OptionProblem =
   | { readonly code: 'NO_OPTIONS' }
   | { readonly code: 'TOO_MANY_OPTIONS' }
@@ -67,11 +48,9 @@ export type OptionsValidation =
 /**
  * Checks the options proposed for an event on `today` (a calendar date in the event's time zone)
  * and lists every problem at once: those of the list, then each option's in the list's order.
- * Options may overlap; two that say the same may not. Dates and times must be well formed.
+ * Options may overlap. Dates and times must be well formed.
  *
- * Valid options are given back in the order every page and email shows them: by first day, then
- * by when they start, an option without a time counting from 0:00; a day or a time before a
- * range that starts with it; ranges of days by their last day, then time ranges by their end.
+ * Valid options are given back in the order every page and email shows them (`keyOf`).
  */
 export function validateOptions(
   options: readonly ProposedOption[],
@@ -124,19 +103,15 @@ function timeFaults(dates: OptionDates, time: OptionTime | null): OptionFault[] 
   return faults;
 }
 
-/**
- * Whether a clock time (`HH:MM`) is on a quarter of its hour: :00, :15, :30 or :45, the only
- * minutes an option's time can have.
- */
+/** Whether a clock time (`HH:MM`) is on a quarter of its hour, as an option's time must be. */
 export function onQuarter(time: string): boolean {
   return Number(time.slice(3)) % 15 === 0;
 }
 
 /**
- * Whether a time is a range that starts and ends within the same clock hour (20:00–20:30,
- * 20:15–20:45): the hours a day is shown in cannot hold one, as a range is drawn from the hour it
- * starts in to a later one, so no option has one (`validateOptions`) and a reading leaves it out.
- * 20:30–21:00 ends in a later hour. One time is never such a range.
+ * Whether a time range starts and ends within the same clock hour (20:15–20:45, not 20:30–21:00):
+ * the hours a day is shown in cannot hold one, as a range is drawn from the hour it starts in to a
+ * later one, so no option has one (`validateOptions`) and a reading leaves it out.
  */
 export function withinOneHour(time: OptionTime): boolean {
   return time.kind === 'range' && time.start.slice(0, 2) === time.end.slice(0, 2);
@@ -144,8 +119,7 @@ export function withinOneHour(time: OptionTime): boolean {
 
 /**
  * Whether two options are on the same days at the same time, whatever else they carry (a stored
- * option's ID) and the order their fields come in: a day and a range of days starting on it, or
- * one time and a time range starting at it, are not.
+ * option's ID).
  */
 export function sameOption(a: ProposedOption, b: ProposedOption): boolean {
   return keyOf(a) === keyOf(b);
@@ -153,8 +127,9 @@ export function sameOption(a: ProposedOption, b: ProposedOption): boolean {
 
 /**
  * What an option says, as a text of its own: two options with the same key are alike, and the
- * keys in alphabetical order put the options in theirs. Each part is as long in every key. After
- * the first day and the start come a day or a time (0), a range of days (1) and a time range (2).
+ * keys in alphabetical order put the options in theirs, as each part is as long in every key. By
+ * first day, then by start (0:00 without a time), then a day or a time (0), a range of days (1)
+ * and a time range (2), then by end.
  */
 function keyOf({ dates, time }: ProposedOption): string {
   const start = !time ? '00:00' : time.kind === 'single' ? time.at : time.start;

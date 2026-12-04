@@ -9,7 +9,6 @@ export interface StoredEventState {
   readonly closesAt: Date;
 }
 
-/** The event's state at `now`: an open event whose closing instant has come is closed. */
 export function currentState(event: StoredEventState, now: Date): EventState {
   if (event.state === 'open' && now.getTime() >= event.closesAt.getTime()) return 'closed';
   return event.state;

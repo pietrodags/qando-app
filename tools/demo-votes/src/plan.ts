@@ -7,12 +7,10 @@ import type { VoteState } from '@qando/domain';
 /** One voter in this many, at least one, cannot attend the winner, and as many each alternative. */
 const NOT_ATTENDING_ONE_IN = 10;
 
-/** An option of the event, known by its ID. */
 interface Planned {
   readonly id: string;
 }
 
-/** The votes to send and the results they make. */
 export interface VotePlan<O extends Planned> {
   readonly winner: O;
   /** The options as well attended as the winner, as the results list them: the earlier first. */
@@ -28,10 +26,9 @@ export interface VotePlan<O extends Planned> {
  * event's options in its order, each answered by its ID), with the two options nearest it as its
  * alternatives (one with two options, none with one).
  *
- * The three are equally attended: one voter in `NOT_ATTENDING_ONE_IN`, at least one, cannot attend
- * each of them, never one voter two of them. The winner leads on preferred and, from four voters
- * on, each alternative has a preferred of its own. Every other option is attended by fewer than
- * the three and by at least one voter.
+ * The three are equally attended (`NOT_ATTENDING_ONE_IN`), never one voter missing two of them.
+ * The winner leads on preferred and, from four voters on, each alternative has a preferred of its
+ * own. Every other option is attended by fewer than the three and by at least one voter.
  *
  * A vote that follows the same rule (any of the three, the winner preferred or none, every other
  * option unavailable) changes neither the winner nor the alternatives, whenever it is cast.

@@ -3,7 +3,6 @@
 // pointer away: the identifier of a bug, a decision or a requirement (a known upper-case prefix, a
 // hyphen and two or three digits) and a decision record named by its four-digit number.
 
-/** A text file of the repository: its path from the root and its whole text. */
 export interface TextFile {
   readonly path: string;
   readonly text: string;

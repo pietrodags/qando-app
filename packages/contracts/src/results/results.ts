@@ -14,7 +14,7 @@ import {
 
 const count = z.int().min(0);
 
-/** Who answered an option each way, each list in Spanish alphabetical order. */
+/** Each list in Spanish alphabetical order. */
 const namesSchema = z
   .object({
     preferred: z.array(z.string()),

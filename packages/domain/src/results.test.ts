@@ -8,7 +8,6 @@ const U = 'unavailable';
 
 type Answers = Readonly<Record<string, VoteState>>;
 
-/** A vote as the voting page sends it: every option answered, unavailable unless said otherwise. */
 function vote(options: readonly string[], answers: Answers = {}): Answers {
   return Object.fromEntries(options.map((option) => [option, answers[option] ?? U]));
 }
@@ -28,7 +27,6 @@ interface ReferenceCase {
   readonly expected: Results;
 }
 
-// Five dates, none consecutive.
 const FIVE = ['2026-07-06', '2026-07-08', '2026-07-10', '2026-07-13', '2026-07-15'];
 const [JUL06 = '', JUL08 = '', JUL10 = '', JUL13 = '', JUL15 = ''] = FIVE;
 const allAvailable = (options: readonly string[]): Answers =>

@@ -15,8 +15,8 @@ const paths = execFileSync(
 )
   .split('\0')
   .filter((path) => path !== '');
-// A file deleted but not yet staged is still listed by git: it no longer counts.
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
+// A file deleted but not yet staged is still listed by git: it no longer counts.
 const present = paths.filter((path) => existsSync(join(root, path)));
 
 const problems = guideProblems(read('docs/code-guide.md'), present, read);

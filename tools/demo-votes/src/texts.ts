@@ -36,7 +36,6 @@ export function optionLabel({ dates, time }: Option): string {
   return `${days} ${time.kind === 'single' ? time.at : `${time.start}–${time.end}`}`;
 }
 
-/** `1`, `1 y 2`, `1, 2 y 3`. */
 const list = (items: readonly string[]) => new Intl.ListFormat('es-ES').format(items);
 
 function countOf(count: number, one: string, many: string): string {
@@ -98,14 +97,11 @@ export const texts = {
   rejected: (voter: string, status: number) =>
     `qando ha rechazado el voto de «${voter}» (${String(status)}).`,
   answered: (status: number) => `qando ha respondido ${String(status)}.`,
-  /** Why the run stopped, and how many votes it sent; `maybe`, a voter whose vote may be stored. */
+  /** `maybe`: a voter whose vote may be stored. */
   stopped: (reason: string, sent: number, total: number, maybe: string | undefined) =>
     `${reason} Enviados ${String(sent)} de ${String(total)} votos${maybe === undefined ? '' : `, y quizá también el de «${maybe}»`}: el resultado ya no será el previsto, mejor en otro evento.`,
 
-  /**
-   * The result of `sent` votes; `notAttending` of them cannot attend the winner, and as many each
-   * alternative.
-   */
+  /** `notAttending` voters cannot attend the winner, and as many each alternative. */
   outcome: (
     sent: number,
     winner: Placed & { readonly preferred: number },

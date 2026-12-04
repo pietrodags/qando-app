@@ -13,7 +13,6 @@ const P = 'preferred';
 const A = 'available';
 const U = 'unavailable';
 
-/** Three options in the event's order. */
 const OPTIONS = ['july-6', 'july-8', 'july-10'];
 const [JULY6 = '', JULY8 = '', JULY10 = ''] = OPTIONS;
 

@@ -36,12 +36,10 @@ function event(changes: Partial<PublicEvent> = {}): PublicEvent {
   };
 }
 
-/** An error answer of qando's API: its code, a message for people and the code's own fields. */
 function failure(code: string, fields: Record<string, unknown> = {}): unknown {
   return { error: { code, message: 'No.', details: [], ...fields } };
 }
 
-/** The option at this place of the event's order (1 the first). */
 function optionAt(place: number): Option {
   const option = api.event.options[place - 1];
   if (option === undefined) throw new Error(`The event has no option ${String(place)}`);
@@ -57,10 +55,7 @@ interface Sent {
 
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> } | Error;
 
-/**
- * qando's public API as the tool sees it: the event answers the voting link, each vote is stored.
- * `answers` replace the next answers, one each, in turn.
- */
+/** A stand-in for qando's public API. `answers` replace the next answers, one each, in turn. */
 let api: { event: PublicEvent; answers: Answer[]; sent: Sent[] };
 let printed: string[];
 let waits: number[];

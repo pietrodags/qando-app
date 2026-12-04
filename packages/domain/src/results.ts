@@ -1,9 +1,5 @@
-// The results page, the emails and the question before confirming a date all take the results from
-// here, so every reader sees the same winner.
-
 import type { VoteState } from './vote.js';
 
-/** One option's answers. Its attendance is `preferred + available`. */
 export interface OptionTally {
   readonly optionId: string;
   readonly preferred: number;
@@ -11,14 +7,7 @@ export interface OptionTally {
   readonly unavailable: number;
 }
 
-/**
- * What the results say, which picks the page's sentence:
- * - `no-votes`, `nobody-can-attend` (nobody is available on any option): no winner.
- * - `one`: a single winner.
- * - `two`, `three`: that many winners, and other options left out.
- * - `several`: four or more winners, and other options left out.
- * - `all`: every option of the event wins (two or more).
- */
+/** What the results say: each has its own sentence on the page. */
 export type ResultsOutcome =
   'no-votes' | 'nobody-can-attend' | 'one' | 'two' | 'three' | 'several' | 'all';
 
@@ -28,9 +17,8 @@ export interface Results {
   /** Voters who can attend a winner; all winners share the number. 0 with no winner. */
   readonly attending: number;
   readonly notAttending: number;
-  /** Whether the page lists the winners under its sentence: one to three winners. */
   readonly winnersListed: boolean;
-  /** In the event's order. Empty with no winner. */
+  /** In the event's order. */
   readonly winners: readonly OptionTally[];
   /**
    * The options as well attended as the winners that lost on preferred, most preferred first,
@@ -39,14 +27,12 @@ export interface Results {
   readonly alternatives: readonly OptionTally[];
 }
 
-/** Up to this many winners are listed under the results sentence. */
 const MOST_WINNERS_LISTED = 3;
 
 /**
- * The results of an event's votes. `optionIds` are the event's options in its order (the
- * chronological order every page shows); each vote answers them by ID. The best attended options
- * win; among them, the most preferred. An option a vote leaves unanswered counts as unavailable,
- * and answers to other options are ignored, so any list of votes has results.
+ * The best attended options win; among them, the most preferred. `optionIds` are the event's
+ * options in its order. An option a vote leaves unanswered counts as unavailable, and answers to
+ * other options are ignored, so any list of votes has results.
  */
 export function resultsOf(
   optionIds: readonly string[],
@@ -77,8 +63,7 @@ export function resultsOf(
     notAttending: voters - bestAttendance,
     winnersListed: winners.length <= MOST_WINNERS_LISTED,
     winners,
-    // `filter` returns a new array, sorted in place; the sort is stable, so options with as many
-    // preferred keep the event's order.
+    // The sort is stable: options with as many preferred keep the event's order.
     alternatives: tied
       .filter(({ preferred }) => preferred < mostPreferred)
       .sort((a, b) => b.preferred - a.preferred),

@@ -3,12 +3,8 @@ import { localDate } from './local-date.js';
 import { latestOptionDate } from './options.js';
 
 export type DeadlineProblem =
-  /** A day before today in the event's time zone. */
-  | { readonly code: 'DEADLINE_PAST' }
-  /** A day beyond the last one an event can propose (`latestOptionDate`). */
-  | { readonly code: 'DEADLINE_TOO_FAR' };
+  { readonly code: 'DEADLINE_PAST' } | { readonly code: 'DEADLINE_TOO_FAR' };
 
-/** When voting on an event closes, as it is stored. */
 export interface Closing {
   readonly state: 'open' | 'closed';
   /** Calendar date, `YYYY-MM-DD`: what the pages say voting closes or closed on. */
@@ -16,10 +12,7 @@ export interface Closing {
   readonly closesAt: Date;
 }
 
-/**
- * Why a deadline chosen on `today` cannot be (both `YYYY-MM-DD`), or undefined: a deadline of
- * today closes at its end, and one can be as far ahead as an option.
- */
+/** Both as `YYYY-MM-DD`. A deadline of today is valid: voting closes at its end. */
 export function deadlineProblem(deadline: string, today: string): DeadlineProblem | undefined {
   if (deadline < today) return { code: 'DEADLINE_PAST' };
   if (deadline > latestOptionDate(today)) return { code: 'DEADLINE_TOO_FAR' };
@@ -27,9 +20,8 @@ export function deadlineProblem(deadline: string, today: string): DeadlineProble
 }
 
 /**
- * The closing of a deadline its organizer chooses at `now` for an event in `timeZone`: voting
- * is open until the end of that day there, whether it had closed already (it reopens) or not
- * (earlier or later than before).
+ * The closing of a deadline its organizer chooses at `now`: voting is open until the end of that
+ * day in `timeZone`, also when it had closed already (it reopens).
  */
 export function deadlineClosing(
   deadline: string,
@@ -47,9 +39,8 @@ export function deadlineClosing(
 }
 
 /**
- * The closing of voting closed by its organizer at `now`: the deadline becomes today in the
- * event's time zone, the original one is not kept. Undefined once voting has closed (by the
- * deadline, an earlier close or a confirmation): the closing stays the real one.
+ * The closing of voting closed by its organizer at `now`: the deadline becomes today, the original
+ * one is not kept. Undefined once voting has closed: that closing stays.
  */
 export function closingNow(
   event: StoredEventState & { readonly timeZone: string },

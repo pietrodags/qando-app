@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { foreignReferences } from './foreign-references.ts';
 
-/** The identifiers found in one file `a.ts` with this text, as `line: identifier`. */
 function found(text: string): string[] {
   return foreignReferences([{ path: 'a.ts', text }]).map((message) => {
     const match = /^a\.ts:(\d+): `([^`]+)` /.exec(message);
