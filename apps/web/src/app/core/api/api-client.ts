@@ -11,7 +11,6 @@ import {
 } from '@qando/contracts';
 import { firstValueFrom, timeout } from 'rxjs';
 
-/** What a request to the endpoint carries: its path parameters, headers and body, as typed. */
 export interface ApiRequest<E extends Endpoint> {
   readonly params: ParamsOf<E>;
   readonly headers?: HeadersOf<E>;
@@ -21,10 +20,8 @@ export interface ApiRequest<E extends Endpoint> {
 }
 
 /**
- * Sends a request to an endpoint of the contract, for the actions a page takes (reads that follow
- * the page go through `apiResource`). Resolves with the success body checked against the
- * endpoint's schema; rejects with the HTTP error, whose documented answer `apiError` reads, or
- * with a timeout once the time the request was given has passed, the request given up.
+ * For the actions a page takes; the reads a page shows go through `apiResource`. Rejects with the
+ * HTTP error, whose documented answer `apiError` reads, or with a timeout once `within` has passed.
  */
 @Service()
 export class ApiClient {

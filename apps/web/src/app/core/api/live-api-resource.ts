@@ -12,12 +12,9 @@ import { catchError, map, of, tap, throwError, timeout } from 'rxjs';
 
 type GetEndpoint = Endpoint & { readonly method: 'get' };
 
-/** A read again unanswered for this long is given up, as a failure on the way. */
 const GIVE_UP_AFTER_MS = 10_000;
 
-/** How a `liveApiResource` reads again. */
 export interface LiveReading {
-  /** The time between two reads while the page is in sight. */
   readonly everyMs: number;
   /**
    * While true nothing is read again, and an answer already on its way changes nothing; as it
@@ -27,19 +24,17 @@ export interface LiveReading {
 }
 
 /**
- * Reads a GET endpoint of the contract as `apiResource` does, and reads it again on its own every
- * `everyMs` while the page is in sight and it is not paused, and at once as the page comes back
- * into sight or it goes on again.
+ * Reads a GET endpoint of the contract as `apiResource` does, and again every `everyMs` while the
+ * page is in sight and it is not paused, and at once as the page comes back into sight.
  *
- * Only a value on screen is read again: while the first read of its parameters is on its way or
- * has failed, nothing is (the page offers to retry). A read again that fails on the way (no
- * answer, none within 10 seconds, a server error, an answer outside the contract, too many
- * requests) keeps the value on screen, and the next read waits the time the answer asked
- * (`Retry-After`, in seconds or as a date), if it asked. A
- * refusal of the request (any other 4xx answer, as a cancelled event's) becomes the resource's
- * error, as on arrival. An answer equal to the value on screen changes nothing.
+ * Only a value on screen is read again: while the first read of its parameters is on its way or has
+ * failed, nothing is (the page offers to retry). A read again that fails on the way (no answer,
+ * none within `GIVE_UP_AFTER_MS`, a server error, an answer outside the contract, too many
+ * requests) keeps the value on screen, and the next read waits the time the answer asked, if it
+ * asked. A refusal of the request (any other 4xx answer, as a cancelled event's) becomes the
+ * resource's error, as on arrival.
  *
- * Must run in an injection context; it stops reading when that context is destroyed.
+ * Must run in an injection context.
  */
 export function liveApiResource<E extends GetEndpoint>(
   endpoint: E,
@@ -48,16 +43,12 @@ export function liveApiResource<E extends GetEndpoint>(
 ): ResourceRef<SuccessBody<E> | undefined> {
   const http = inject(HttpClient);
   const document = inject(DOCUMENT);
-  /** The value on screen and the address it was read from. */
   let shown: { readonly url: string; readonly value: SuccessBody<E> } | undefined;
-  /** When the API may be asked again, after it asked to wait. */
   let restUntil = 0;
 
   const live = rxResource({
     params: () => urlOf(endpoint, params()),
     stream: ({ params: url }) => {
-      // Another link's value, or one shown before another link was opened, is never kept, nor
-      // the wait another link's answer asked.
       if (shown?.url !== url) {
         shown = undefined;
         restUntil = 0;
@@ -124,9 +115,8 @@ function refused(error: unknown): boolean {
 }
 
 /**
- * The milliseconds an answer asks to wait before the next request (`Retry-After`, in seconds or
- * as a date): none when it asks nothing, not a number when it cannot be read, which waits
- * nothing either.
+ * `Retry-After` in seconds or as a date; not a number when it cannot be read, which waits nothing
+ * either.
  */
 function waitAskedMs(error: unknown): number {
   if (!(error instanceof HttpErrorResponse)) return 0;

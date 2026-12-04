@@ -3,18 +3,13 @@ import { computed, type Signal } from '@angular/core';
 import { rateLimitedSchema } from '@qando/contracts';
 import { secondsUntil } from './wait';
 
-/**
- * How a request failed, as a page tells it: `failed` when trying again may work now; `limited`
- * when the API refused too many requests from this address, with the seconds still to wait.
- */
 export type RequestFailure =
   { readonly kind: 'failed' } | { readonly kind: 'limited'; readonly seconds: number };
 
 /**
- * Follows the error a request rejected or a resource failed with (null or undefined: none) as
- * the failure a page shows. A rate limit counts its `Retry-After` seconds down each second, from
- * the clock, so a tab whose timers were held back still shows the time left, and stays at 0;
- * a new error starts again. Must run in an injection context, whose end stops the count.
+ * The failure a page shows for the error a request rejected or a resource failed with (null or
+ * undefined: none). A rate limit counts its `Retry-After` seconds down and stays `limited` at 0; a
+ * new error starts again. Must run in an injection context, whose end stops the count.
  */
 export function requestFailure(error: () => unknown): Signal<RequestFailure | null> {
   const reported = computed<Reported | null>(() => {
@@ -39,12 +34,10 @@ export function requestFailure(error: () => unknown): Signal<RequestFailure | nu
 /** A failure as reported: a limit by the clock time it ends at, in milliseconds. */
 type Reported = { readonly kind: 'failed' } | { readonly kind: 'limited'; readonly until: number };
 
-/** A rate limit with seconds left: sending again now would be refused. */
 export function waiting(failure: RequestFailure | null): boolean {
   return failure?.kind === 'limited' && failure.seconds > 0;
 }
 
-/** The whole seconds a `429 RATE_LIMITED` asks to wait; null for any other error. */
 function retryAfter(error: unknown): number | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 429) return null;
   if (!rateLimitedSchema.safeParse(error.error).success) return null;

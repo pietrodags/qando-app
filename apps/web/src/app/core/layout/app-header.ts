@@ -9,10 +9,8 @@ import { signInFrom } from '../auth/sign-in-return';
 import { AccountMenu } from './account-menu';
 
 /**
- * Header of every page: the logo back to the home page and, at the other end, the account signed
- * in with its menu, or the "Entrar" icon, which asks the sign-in page to come back to the page
- * it is pressed on. Until it is known whether there is a session that end stays empty, so
- * "Entrar" never shows for a moment to someone signed in.
+ * Until it is known whether there is a session, the account's end stays empty: "Entrar" never shows
+ * for a moment to someone signed in.
  */
 @Component({
   selector: 'app-header',
@@ -24,7 +22,6 @@ export class AppHeader {
   private readonly router = inject(Router);
   protected readonly session = inject(Session);
 
-  /** The address of the page shown, after each navigation. */
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),

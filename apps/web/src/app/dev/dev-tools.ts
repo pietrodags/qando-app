@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { MOTION_CURVES, Motion, type MotionCurve } from '../shared/ui/motion';
 
-/** Where the curve chosen is kept between visits. */
 const STORED_CURVE = 'qando.dev.motionCurve';
 
 const CURVE_NAMES: Readonly<Record<MotionCurve, string>> = {
@@ -20,7 +19,6 @@ const CURVE_NAMES: Readonly<Record<MotionCurve, string>> = {
   bouncy: 'Con rebote',
 };
 
-/** The motion's curves, to try them on the real pages: the one chosen is kept in the browser. */
 @Component({
   selector: 'app-curve-picker',
   styleUrl: './curve-picker.scss',
@@ -56,9 +54,8 @@ export class CurvePicker {
 }
 
 /**
- * Tools for development only, over every page once the first has shown: the motion's curve
- * (`CurvePicker`). None for a browser driven by automation (the end-to-end tests), where they
- * would cover the page. The production build replaces this file with one that provides nothing.
+ * None for a browser driven by automation (the end-to-end tests), where they would cover the page.
+ * The production build replaces this file with one that provides nothing.
  */
 export function provideDevTools(): EnvironmentProviders {
   return provideEnvironmentInitializer(() => {

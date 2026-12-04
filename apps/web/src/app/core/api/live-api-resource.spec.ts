@@ -16,7 +16,6 @@ import { liveApiResource } from './live-api-resource';
 
 const EVERY = 5_000;
 
-/** Results of an event with `voters` voters and nothing else to show. */
 function results(voters: number): Results {
   return {
     title: 'Cena de verano',
@@ -69,31 +68,26 @@ describe('liveApiResource', () => {
     return live;
   }
 
-  /** Lets the answers given reach the resource. */
   async function settle(): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
     TestBed.tick();
   }
 
-  /** The one read of the results link `resultsId` sent and still unanswered. */
   function read(resultsId = 'Qw7p2'): TestRequest {
     return httpTesting.expectOne(`/api/results/${resultsId}`);
   }
 
-  /** Lets `ms` go by, and the reads they bring reach the testing backend. */
   async function wait(ms: number): Promise<void> {
     await vi.advanceTimersByTimeAsync(ms);
     TestBed.tick();
   }
 
-  /** The page goes out of sight or comes back. */
   function sight(state: DocumentVisibilityState): void {
     Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     TestBed.tick();
   }
 
-  /** Opens the results, shown with one voter. */
   async function shown(paused = signal(false)) {
     const live = readResults(signal('Qw7p2'), paused);
     read().flush(results(1));
@@ -184,7 +178,6 @@ describe('liveApiResource', () => {
     read().flush(results(2));
   });
 
-  /** Answers `request` with an error of `status`, with the headers given. */
   function failWith(request: TestRequest, status: number, headers = {}): void {
     request.flush(null, { status, statusText: 'Error', headers: new HttpHeaders(headers) });
   }

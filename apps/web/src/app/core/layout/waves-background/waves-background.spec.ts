@@ -10,9 +10,7 @@ import styles from './waves-background.scss' with { loader: 'text' };
 
 const UPRIGHT = '(orientation: portrait)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-// Where a device remembers that its person started the waves.
 const PLAYING_KEY = 'qando.backgroundPlaying';
-// The fake frames come every 16 ms.
 const FAKE_FRAME = 16;
 
 describe('WavesBackground', () => {
@@ -38,7 +36,6 @@ describe('WavesBackground', () => {
     coverScreen(1600, 900);
   }
 
-  /** Starts on a device whose person started the waves on an earlier visit. */
   async function startMoving(matching: Record<string, boolean> = {}): Promise<void> {
     localStorage.setItem(PLAYING_KEY, 'true');
     await start(matching);
@@ -89,7 +86,6 @@ describe('WavesBackground', () => {
     on.dispatchEvent(event);
   }
 
-  /** The mouse seen at one point and moved twice across the waves near the top. */
   function stir(on: EventTarget = document.body): void {
     pointer('pointermove', 700, 250, on);
     pointer('pointermove', 800, 260, on);
@@ -100,10 +96,7 @@ describe('WavesBackground', () => {
     for (let frame = 0; frame < count; frame++) vi.advanceTimersToNextFrame();
   }
 
-  /**
-   * What the page shows after `count` frames of a field moved as the page moves its own: the
-   * first frame of a motion moves nothing, and each frame draws the ribbons it changed.
-   */
+  /** As the page moves its own field: the first frame of a motion moves nothing. */
   function shownAfter(field: WaveField, count: number): string[] {
     const shown = [...field.shapes()];
     for (let frame = 0; frame < count; frame++) {

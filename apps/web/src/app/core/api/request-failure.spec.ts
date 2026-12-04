@@ -39,7 +39,6 @@ describe('requestFailure', () => {
     return { error, failure };
   }
 
-  /** Lets the timers run and the effects that follow them. */
   function pass(ms: number): void {
     vi.advanceTimersByTime(ms);
     TestBed.inject(ApplicationRef).tick();

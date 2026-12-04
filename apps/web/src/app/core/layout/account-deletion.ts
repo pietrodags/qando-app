@@ -8,15 +8,6 @@ import { Toaster } from '../../shared/ui/toast';
 import { requestFailure, waiting } from '../api/request-failure';
 import { Session } from '../auth/session';
 
-/**
- * Deleting the signed-in account, in a dialog of two steps. First the question: what goes with
- * the account (all its events) and that a code will be sent to its email; "Enviar código" sends
- * it, saying so on its button and again under it when it could not. Then the code, as when
- * signing in: the last digit deletes the account, and the home page opens, signed out, saying
- * what went with it. "Volver" closes it from either step; while the code is checked nothing
- * closes it. When the server knows no session any more (it ended, or a deletion whose answer
- * was lost went through), the home page opens, signed out, saying how to check.
- */
 @Component({
   selector: 'app-account-deletion',
   imports: [CodeStep, Dialog, FailureNotice, TranslocoPipe],
@@ -24,7 +15,6 @@ import { Session } from '../auth/session';
   templateUrl: './account-deletion.html',
 })
 export class AccountDeletion {
-  /** The account's email, where the code goes. */
   readonly email = input.required<string>();
   /** It was closed: the page removes it. */
   readonly closed = output();
@@ -36,7 +26,6 @@ export class AccountDeletion {
   private readonly dialog = viewChild.required(Dialog);
   private readonly step = viewChild(CodeStep);
 
-  /** The code is being checked: the dialog is not left before the answer is known. */
   protected readonly checking = computed<boolean>(() => this.step()?.checking() ?? false);
 
   /** The seconds to wait before a new code, once the first was sent; null on the question. */
@@ -44,14 +33,13 @@ export class AccountDeletion {
   protected readonly sending = signal(false);
   private readonly sendError = signal<unknown>(null);
   protected readonly sendFailure = requestFailure(this.sendError);
-  /** The code can be sent now: not while it is on its way, nor while a limit lasts. */
   protected readonly canSend = computed<boolean>(
     () => !this.sending() && !waiting(this.sendFailure()),
   );
 
   /**
-   * The code deletes the account; what follows does not need this dialog, which goes with the
-   * account's menu once the session is forgotten.
+   * Nothing closes this dialog after the deletion: it goes with the account's menu once the session
+   * is forgotten.
    */
   protected readonly actions: CodeActions = {
     use: async (code) => {
@@ -65,7 +53,6 @@ export class AccountDeletion {
     send: () => this.sendCode(),
   };
 
-  /** Sends the first code; the code step follows once it is delivered. */
   protected async sendFirst(): Promise<void> {
     if (!this.canSend()) return;
     this.sending.set(true);
@@ -84,9 +71,8 @@ export class AccountDeletion {
   }
 
   /**
-   * Sends a code to the account's email: the seconds until another may be asked. When the server
-   * knew no session any more it leaves instead, and never settles: the dialog goes with the
-   * session's menu.
+   * When the server knew no session any more it leaves and never settles: the dialog goes with the
+   * account's menu.
    */
   private async sendCode(): Promise<number> {
     const resendAfterSeconds = await this.session.sendDeletionCode();
@@ -95,7 +81,6 @@ export class AccountDeletion {
     return new Promise<never>(() => undefined);
   }
 
-  /** Opens the home page, signed out, and says `message` there. */
   private async leave(message: string): Promise<void> {
     await this.router.navigateByUrl('/');
     this.toaster.show(message);

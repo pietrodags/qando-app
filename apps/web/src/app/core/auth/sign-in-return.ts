@@ -1,15 +1,13 @@
 import { DefaultUrlSerializer, type Params } from '@angular/router';
 
-/** Where signing in leads when no page asked for it: "Mis eventos". */
 const DEFAULT_TARGET = '/my-events';
 
 const SIGN_IN_PATH = '/sign-in';
 
 /**
- * The query of a link to the sign-in page from the page at `url` (path and query), so that
- * signing in comes back to it: nothing from the home page, and from the sign-in page its own
- * query, whole: what it was already asked, a page to come back to or an application's request
- * to connect.
+ * The query of a link to the sign-in page from the page at `url` (path and query), so that signing
+ * in comes back to it. From the sign-in page, its own query whole: what it was already asked, a
+ * page to come back to or an application's request to connect.
  */
 export function signInFrom(url: string): Params {
   const { pathname } = new URL(url, 'http://qando');
@@ -19,11 +17,7 @@ export function signInFrom(url: string): Params {
     : { returnTo: url };
 }
 
-/**
- * The page to open after signing in, from the sign-in page's `returnTo`: that page when it is
- * one of qando's other than the home and the sign-in pages, "Mis eventos" otherwise (an address
- * of another site is never followed).
- */
+/** `returnTo` comes from the sign-in page's address: one of another site is never followed. */
 export function returnTarget(returnTo: string | undefined): string {
   // A path of this site: one slash, then anything but a second slash or a backslash.
   if (returnTo === undefined || !/^\/(?![/\\])/.test(returnTo)) return DEFAULT_TARGET;

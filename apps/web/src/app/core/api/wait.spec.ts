@@ -19,7 +19,6 @@ describe('secondsUntil', () => {
     return { until, seconds };
   }
 
-  /** Lets the timers run and the effects that follow them. */
   function pass(ms: number): void {
     vi.advanceTimersByTime(ms);
     TestBed.inject(ApplicationRef).tick();

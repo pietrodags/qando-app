@@ -15,10 +15,6 @@ class Blank {}
 describe('AppHeader', () => {
   type Answer = { name: string; email: string } | null;
 
-  /**
-   * The header in a browser whose session the API answers with `answer`: the account signed in,
-   * `null` without a session, or nothing yet (`'unanswered'`).
-   */
   async function render(answer: Answer | 'unanswered' = null): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [AppHeader],

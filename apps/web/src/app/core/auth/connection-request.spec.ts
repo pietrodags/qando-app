@@ -1,7 +1,6 @@
 import { convertToParamMap } from '@angular/router';
 import { connectionRequestOf } from './connection-request';
 
-/** The parameters of a query, in order. */
 const parametersOf = (query: string | undefined) => [...new URLSearchParams(query)];
 
 describe('connectionRequestOf', () => {

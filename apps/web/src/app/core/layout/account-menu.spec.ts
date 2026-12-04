@@ -18,7 +18,6 @@ class Blank {}
 const ana = { name: 'Ana', email: 'ana@example.com' };
 const signOutRequest = { method: 'POST', url: '/api/auth/sign-out' };
 
-/** Lets a settled request's promise chain run. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -51,7 +50,6 @@ describe('AccountMenu', () => {
     localStorage.clear();
   });
 
-  /** The menu of the account the app found signed in when it started, on "Mis eventos". */
   async function render(account = ana): Promise<void> {
     TestBed.inject(Session);
     httpTesting.expectOne('/api/auth/session').flush(account);
