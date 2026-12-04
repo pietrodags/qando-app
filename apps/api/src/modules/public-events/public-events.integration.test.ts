@@ -40,7 +40,7 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
       createApp({ ...testDependencies(), publicEvents: createPublicEvents(db), now: () => now }),
     ).get(`/api/public/events/${publicId}`);
 
-  /** Stores "Cena de verano" with 11, 6 (21:00) and 10 July (whole day), out of order. */
+  /** Its options are stored out of order. */
   async function storeCena(values: Partial<typeof events.$inferInsert> = {}) {
     const [event] = await db
       .insert(events)

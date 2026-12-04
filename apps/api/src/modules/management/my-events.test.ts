@@ -73,7 +73,6 @@ const myEvents = (cookie: string | undefined, now = beforeDeadline) => {
   return cookie === undefined ? sent : sent.set('Cookie', cookie);
 };
 
-/** The cookie of a session signed in as the account (`testSessions`). */
 const sessionOf = (accountId: string) => `${testSessionCookie}=${accountId}`;
 
 describe('GET /api/me/events', () => {

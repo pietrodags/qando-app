@@ -1,7 +1,6 @@
 import type { HealthResponse } from '@qando/contracts';
 import { Router, type Response } from 'express';
 
-/** Resolves to true when the database answers. */
 export type DatabaseCheck = () => Promise<boolean>;
 
 export function healthRouter(checkDatabase: DatabaseCheck): Router {

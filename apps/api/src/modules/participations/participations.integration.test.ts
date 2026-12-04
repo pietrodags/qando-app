@@ -51,7 +51,6 @@ describe('participations against PostgreSQL', () => {
       .set('X-Vote-Token', voteToken)
       .send(body as object);
 
-  /** Stores "Cena de verano" with 6 and 10 July. */
   async function storeCena(values: Partial<typeof events.$inferInsert> = {}) {
     const [event] = await db
       .insert(events)
@@ -270,7 +269,6 @@ describe('participations against PostgreSQL', () => {
         .set('X-Vote-Token', voteToken)
         .send(body as object);
 
-    /** "Cena de verano" with Luis available on 6 July and preferring 10 July. */
     async function withLuisVote(values: Partial<typeof events.$inferInsert> = {}) {
       const cena = await storeCena(values);
       const luis = token();

@@ -5,7 +5,6 @@ import { readResults, type EventResults } from './read-results.js';
 
 type Answer = Response<Results | ErrorResponse<typeof resultsEndpoint>['body']>;
 
-/** Serves the results page: `GET /api/results/:resultsId`, the HTTP side of `readResults`. */
 export function resultsRouter(eventResults: EventResults, now: () => Date): Router {
   const router = Router();
 

@@ -19,7 +19,6 @@ const day = (date: string, time: Option['time'] = null): Option => ({
 });
 const asked = (question: number) => ({ kind: 'question', question }) as const;
 
-/** A reading of these options and questions, without notices. */
 const reading = (options: Option[], questions: Question[] = []): DatesRead => ({
   options,
   questions,

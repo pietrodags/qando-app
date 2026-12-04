@@ -52,7 +52,6 @@ const managed = (event: Partial<StoredManagedEvent> = {}): TestManagedEvent => (
   event: { ...cena, ...event },
 });
 
-/** The cookie of a session signed in as the account (`testSessions`). */
 const sessionOf = (accountId: string) => `${testSessionCookie}=${accountId}`;
 
 function appWith(events: Record<string, TestManagedEvent>, now = beforeDeadline) {
@@ -67,12 +66,6 @@ const manage = (app: ReturnType<typeof appWith>, id: string, managementToken?: s
 const manageCena = (event: Partial<StoredManagedEvent> = {}, now = beforeDeadline) =>
   manage(appWith({ k3Jd9: managed(event) }, now), 'k3Jd9', token);
 
-/**
- * An app whose event is cancelled by another request (a second tab) after the check of who is
- * acting: while the change it asks for waits for the event's lock (`change`, by default), just
- * before the event is read (`event`) or before a failed email is made due again
- * (`retryFailedEmail`).
- */
 function cancelledSinceTheCheck({
   before = 'change',
   event = managed(),
@@ -106,7 +99,6 @@ function cancelledSinceTheCheck({
   return createApp({ ...dependencies, managedEvents: overtaken });
 }
 
-/** An app whose event is gone between the check of who is acting and the change it asks for. */
 function goneSinceTheCheck() {
   const dependencies = testDependencies({ managedEvents: { k3Jd9: managed() } });
   const managedEvents: ManagedEvents = {
@@ -397,7 +389,6 @@ describe('POST /api/events/:id/confirmation', () => {
   const confirm = (
     app: ReturnType<typeof appWith>,
     body: object | string,
-    // `null` sends no token at all.
     { managementToken = token }: { managementToken?: string | null } = {},
   ) => {
     const sent = request(app)
@@ -828,7 +819,6 @@ describe('DELETE /api/events/:id', () => {
     return origin === undefined ? sent : sent.set('Origin', origin);
   };
 
-  /** What the management link answers afterwards: the event, or 410 once it is cancelled. */
   const statusAfter = async (app: ReturnType<typeof appWith>) =>
     (await manage(app, 'k3Jd9', token)).status;
 
@@ -982,7 +972,6 @@ describe('PATCH /api/events/:id/deadline', () => {
   const changeDeadline = (
     app: ReturnType<typeof appWith>,
     body: object | string,
-    // `null` sends no token at all.
     { managementToken = token }: { managementToken?: string | null } = {},
   ) => {
     const sent = request(app)
@@ -1192,7 +1181,6 @@ describe('PATCH /api/events/:id/deadline', () => {
 describe('POST /api/events/:id/close', () => {
   const close = (
     app: ReturnType<typeof appWith>,
-    // `null` sends no token at all.
     { managementToken = token }: { managementToken?: string | null } = {},
   ) => {
     const sent = request(app).post('/api/events/k3Jd9/close');
@@ -1337,7 +1325,6 @@ describe('PUT /api/events/:id/options', () => {
   const replaceOptions = (
     app: ReturnType<typeof appWith>,
     body: object | string,
-    // `null` sends no token at all.
     { managementToken = token }: { managementToken?: string | null } = {},
   ) => {
     const sent = request(app)
@@ -1350,7 +1337,6 @@ describe('PUT /api/events/:id/options', () => {
   const optionsIn = async (app: ReturnType<typeof appWith>) =>
     ((await manage(app, 'k3Jd9', token)).body as ManagedEvent).options;
 
-  /** What the options say, without their IDs. */
   const saying = (options: readonly Option[]) =>
     options.map(({ dates, time }) => ({ dates, time }));
 

@@ -9,26 +9,16 @@ import type {
 } from './managed-events.js';
 import type { ManagedEventReading } from './read-managed-event.js';
 
-/**
- * What confirming an option amounts to: the event as it is now, or why nothing was confirmed;
- * besides the refusals of every management request, another option is confirmed already, or the
- * option is not one of the event's now (the page that sent it shows options replaced since).
- */
 export type Confirmation =
   | ManagedEventReading
   | { readonly status: 'already-confirmed' }
   | { readonly status: 'options-changed' };
 
-/** What confirming as asked amounts to: also, the facts it was asked from are no longer the event's. */
 export type ConfirmationAsAsked = Confirmation | { readonly status: 'facts-changed' };
 
 /**
- * The use case behind confirming the final option, free of HTTP like `readManagedEvent`. Allowed
- * before or after the deadline; a confirmation is final, but the confirmed option sent again (a
- * retry after a lost answer) answers the event as the first time and changes nothing. Checked
- * and stored with the event locked, so two confirmations at once cannot both win and no vote is
- * stored after voting closed. Removing the pending "voting closed" email joins this transaction
- * when emails exist.
+ * Allowed before or after the deadline. The confirmed option sent again (a retry after a lost
+ * answer) answers the event as the first time.
  */
 export function confirmOption(
   managedEvents: ManagedEvents,
@@ -41,9 +31,8 @@ export function confirmOption(
 }
 
 /**
- * Confirming as `confirmOption` does, once the organizer said yes to a question asked from
- * `asked` (the assistant's first answer): only while the event's facts are still those, read
- * with the event locked, so no vote stored meanwhile slips in between the check and the change.
+ * As `confirmOption`, once the organizer said yes to a question asked from `asked` (the
+ * assistant's first answer): only while the event's facts are still those.
  */
 export function confirmAsAsked(
   managedEvents: ManagedEvents,
@@ -66,7 +55,6 @@ export function confirmAsAsked(
   );
 }
 
-/** The confirmation of both, with what else, if anything, it is checked against once the option is one to confirm. */
 function confirming<Refusal>(
   managedEvents: ManagedEvents,
   participationId: string,

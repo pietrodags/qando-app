@@ -37,20 +37,14 @@ type ErrorAnswer =
 
 type ManagementResponse = Response<ManagedEvent | EmailState | Cancellation | ErrorAnswer['body']>;
 
-/** What a management request amounts to. */
 type Outcome =
   Confirmation | EmailRetry | EventCancellation | DeadlineChange | VotingClosure | OptionsChange;
 
-/** Why a management request did nothing. */
 type Refusal = Exclude<
   Outcome,
   { status: 'found' } | { status: 'retried' } | { status: 'deleted' }
 >;
 
-/**
- * The HTTP answer of each refusal of every management endpoint: those of who is acting, then
- * those of a change to the event.
- */
 function refusalAnswer(refusal: Refusal): ErrorAnswer {
   switch (refusal.status) {
     case 'unauthenticated':
@@ -155,7 +149,6 @@ function refusalAnswer(refusal: Refusal): ErrorAnswer {
   }
 }
 
-/** Answers the event as the contract shows it, the email retried, the title cancelled, or the refusal. */
 function answer(response: ManagementResponse, outcome: Outcome): void {
   if (outcome.status === 'found') {
     // Parsing keeps only what the contract shows.
@@ -174,7 +167,6 @@ function answer(response: ManagementResponse, outcome: Outcome): void {
   response.status(refused.status).json(refused.body);
 }
 
-/** Who the request says is acting: the management link's token, the session's account, or both. */
 function credentialsOf(
   request: Request,
   headers: { readonly 'x-management-token'?: string | undefined },
@@ -182,7 +174,6 @@ function credentialsOf(
   return { managementToken: headers['x-management-token'], accountId: signedInAccount(request) };
 }
 
-/** The answer to a request that breaks the contract: each broken part, never its value. */
 function answerContractBroken(response: ManagementResponse, problems: FieldProblem[]): void {
   response.status(400).json(contractBroken(problems));
 }
@@ -194,13 +185,9 @@ const bodyLimit = '1kb';
 const optionsBodyLimit = '16kb';
 
 /**
- * Serves the management page under `/api/events/:id`, `:id` being the participation ID of the
- * link: read the event (`GET`), confirm its final option (`POST …/confirmation`), replace its
- * options (`PUT …/options`), change its deadline (`PATCH …/deadline`), close voting now
- * (`POST …/close`), retry a failed email
- * (`POST …/emails/:type/retry`) and cancel it (`DELETE`). The management token travels in
- * `X-Management-Token`, never in the URL; the owner's session (read by `sessionReader` in front
- * of these routes) grants the same.
+ * `:id` is the participation ID of the link. The management token travels in
+ * `X-Management-Token`, never in the URL; the owner's session grants the same, read by
+ * `sessionReader` in front of these routes.
  */
 export function managementRouter(managedEvents: ManagedEvents, now: () => Date): Router {
   const router = Router();

@@ -390,7 +390,6 @@ const forbidden = {
   error: { code: 'FORBIDDEN', message: 'The token holds no vote of this event', details: [] },
 };
 
-/** "Cena de verano" with Luis's vote stored, and a second event "Comida de equipo". */
 function withLuisVote(event: StoredPublicEvent = cena, now?: string) {
   const comida = { ...cena, title: 'Comida de equipo' };
   const setup = setUp(

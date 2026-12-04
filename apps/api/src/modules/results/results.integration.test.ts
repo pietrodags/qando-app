@@ -13,7 +13,6 @@ import { createParticipations } from '../participations/participations-repositor
 import { createPublicEvents } from '../public-events/public-events-repository.js';
 import { createEventResults } from './results-repository.js';
 
-/** The real voting ports, so a test casts votes as the voting page does. */
 const realVoting = (db: Database) => ({
   publicEvents: createPublicEvents(db),
   participations: createParticipations(db),

@@ -29,7 +29,6 @@ const cena: NewEventInput = {
   options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
 };
 
-/** The events stored, by owner and token, each answered with `answer`. */
 function storedEvents(answer: EventCreated | 'taken' = links) {
   const stored: { ownerId: string; managementToken: string; event: NewEvent }[] = [];
   const newEvents: NewEvents = {
@@ -125,11 +124,6 @@ describe('createEvent', () => {
   });
 });
 
-/**
- * The events an assistant's calls store: each call with the account, the event and the rules it
- * was stored under, answered with `answer`; `lastName` is the name of the account's last event,
- * `null` for an account without one.
- */
 function storedOnce(
   answer: EventCreated | { retryAt: Date } = links,
   lastName: string | null = 'Ana G.',

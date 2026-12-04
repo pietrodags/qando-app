@@ -18,12 +18,11 @@ import {
 /** Monday 15 June 2026, at 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
-/** The app at a moment; phrases are read as written unless the test brings an editor. */
+/** Phrases are read as written unless the test brings an editor. */
 function appAt(now: Date = mondayMorning, editPhrase?: EditPhrase) {
   return createApp({ ...testDependencies({ now }), ...(editPhrase && { editPhrase }) });
 }
 
-/** An editor that records the phrases it is asked to edit and answers each as written. */
 function recordingEditor() {
   const asked: string[] = [];
   const editPhrase: EditPhrase = (phrase) => {
@@ -42,7 +41,6 @@ const interpret = (app: ReturnType<typeof appAt>, body: unknown, ip = '1.1.1.1')
     .set('X-Forwarded-For', ip)
     .send(body as object);
 
-/** The error a refused request answered. */
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; details: unknown[] } }).error;
 

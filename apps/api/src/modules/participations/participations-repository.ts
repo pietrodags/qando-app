@@ -11,7 +11,6 @@ import type {
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
-/** The stored participations behind `Participations`, each vote in one transaction. */
 export function createParticipations(db: Database): Participations {
   return {
     transaction: (work) => db.transaction((tx) => work(ballotIn(tx))),
@@ -43,8 +42,8 @@ function ballotIn(tx: Transaction): Ballot {
 
   return {
     async event(publicId): Promise<VotingEventLookup> {
-      // FOR SHARE: votes do not wait for each other, but closing, confirming or replacing the
-      // options (which update the event row) wait until this vote is stored, and the reverse.
+      // FOR SHARE and not FOR UPDATE: votes do not wait for each other, only for a change to the
+      // event, which waits for them.
       const [event] = await tx
         .select({
           id: events.id,

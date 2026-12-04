@@ -285,7 +285,6 @@ describe('POST /api/events/:id/confirmation against PostgreSQL', () => {
       .set('X-Management-Token', token)
       .send({ optionId });
 
-  /** The confirmed option's ID and the stored state of the event. */
   async function storedOutcome(publicId: string) {
     const [stored] = await db
       .select({ state: events.state, optionId: confirmations.optionId })
@@ -465,7 +464,6 @@ describe('POST /api/events/:id/emails/:type/retry against PostgreSQL', () => {
           .set('Origin', testTrustedOrigin);
   };
 
-  /** The event's summary as the outbox reads it, and the account that owns the event. */
   async function storedSummary(publicId: string) {
     const [stored] = await db
       .select({
@@ -611,7 +609,6 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
           .set('Origin', testTrustedOrigin);
   };
 
-  /** The stored event's own ID and owner, and the IDs of its participations. */
   async function storedEvent(publicId: string) {
     const [event] = await db
       .select({ id: events.id, ownerId: events.ownerId })
@@ -625,7 +622,6 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
     return { ...event, participationIds: cast.map(({ id }) => id) };
   }
 
-  /** How many rows of each table under the event are left. */
   async function rowsLeft(eventId: string, participationIds: readonly string[]) {
     const count = async (rows: Promise<unknown[]>) => (await rows).length;
     return {
@@ -822,7 +818,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
     await database.drop();
   });
 
-  // Voting on "Cena de verano" closes at the end of 1 July in Madrid.
   const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
   const app = (now = beforeDeadline) =>
@@ -854,7 +849,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
         votes: Object.fromEntries(optionIds.map((optionId) => [optionId, 'available'])),
       });
 
-  /** The stored closing of the event. */
   async function storedClosing(publicId: string) {
     const [stored] = await db
       .select({ state: events.state, deadline: events.deadline, closesAt: events.closesAt })
@@ -863,7 +857,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
     return stored;
   }
 
-  /** The event's "voting closed" email as the outbox will read it; undefined if none is queued. */
   async function votingClosed(publicId: string) {
     const [email] = await db
       .select({
@@ -879,7 +872,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
     return email;
   }
 
-  /** Marks the event's "voting closed" email sent at `at`, as the outbox does. */
   async function sendVotingClosed(publicId: string, at: Date) {
     const [event] = await db
       .select({ id: events.id })
@@ -1043,7 +1035,6 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
     await database.drop();
   });
 
-  // Voting on "Cena de verano" closes at the end of 1 July in Madrid.
   const afterDeadline = new Date('2026-07-02T08:00:00Z');
   const unvoted: EventSeed = { ...cena, votes: [] };
   const july11 = { dates: { kind: 'single', date: '2026-07-11' }, time: null } as const;
@@ -1078,7 +1069,6 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
         votes: Object.fromEntries(optionIds.map((optionId) => [optionId, 'available'])),
       });
 
-  /** The stored options of the event, in their order: their ID, position and days. */
   const storedOptions = (eventId: string) =>
     db
       .select({
@@ -1094,7 +1084,6 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
   const votersOf = async (eventId: string) =>
     (await db.select().from(participations).where(eq(participations.eventId, eventId))).length;
 
-  /** Waits until a request of the app waits for a lock that the test holds. */
   async function untilARequestWaitsForTheLock() {
     for (let attempt = 0; attempt < 500; attempt++) {
       const { rows } = await pool.query<{ waiting: number }>(

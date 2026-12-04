@@ -6,10 +6,6 @@ import { signedInAccountId, signedInOnly, type Sessions } from '../../http/sessi
 import { listMyEvents } from './list-my-events.js';
 import type { ManagedEvents } from './managed-events.js';
 
-/**
- * Serves `GET /api/me/events`, "Mis eventos": the events of the session's account, newest first,
- * in their current state. Without a session `401`. Never cached.
- */
 export function myEventsRouter(
   managedEvents: ManagedEvents,
   sessions: Sessions,
