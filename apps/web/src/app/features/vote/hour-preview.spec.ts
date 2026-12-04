@@ -36,7 +36,6 @@ describe('hourPreview', () => {
   });
 
   it('lists a time only once when two options of the day share it', () => {
-    // The day alone and a range of days that holds it, both at 18:15.
     expect(hourPreview([at('18:15'), at('18:15'), null, null])).toEqual({
       items: ['18:15', null],
       more: 0,

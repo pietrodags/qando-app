@@ -13,16 +13,12 @@ import { ApiClient, type ApiRequest } from '../../core/api/api-client';
 import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
-/** Set when the stored token came from a private link: the vote of whoever opened it. */
 const linkKey = (eventId: string) => `qando.voteToken.${eventId}.fromLink`;
 
-/**
- * What this browser holds for an event: its vote; none; or a private link, just opened, that
- * holds no vote of it (copied in part, or of another event). Voting stays open in every case.
- */
-/** A sent vote: its private link, and whether it replaced a vote stored before this page's sends. */
 export interface CastVote {
+  /** `/vote/:id/my-vote#t=<token>`. */
   readonly link: string;
+  /** It replaced a vote stored before this page sent any. */
   readonly updated: boolean;
 }
 
@@ -31,33 +27,27 @@ export type StoredVote =
   | { readonly kind: 'none' }
   /** The API could not answer (network, server, limit): there may be a vote or not. */
   | { readonly kind: 'unread' }
+  /**
+   * A private link, just opened, that holds no vote of the event (copied in part, or of another
+   * event).
+   */
   | { readonly kind: 'unknownLink' };
 
 /**
- * The votes this browser casts, each guarded by its own vote-edit token. The token is created
- * (128 random bits, base64url) and kept per event before the first send, so a retry, a double
- * click or a reload after a lost answer sends the same token and the API stores one vote. A token
- * sent before may already hold a stored vote whose answer was lost: the vote is then edited, so
- * answers changed since are not dropped. Kept in the browser's storage, shared by its tabs: a
- * Web Lock per event lets one tab at a time read or create it, so two tabs voting at once send
- * the same token. Each page keeps the token it used; where storage is blocked, only it has it.
- *
- * The private link hands its token to the browser that opens it, which then edits that vote. A
- * vote is only edited once the page showed it, or when the voter typed its name again: behind a
- * link that holds no vote of the event (copied in part, or of another event) the page shows none,
- * so the browser's own vote is edited only under its name, and any other vote is cast anew with a
- * new token.
+ * A vote is guarded by a token this browser creates and keeps per event before the first send, so a
+ * retry, a double click or a reload after a lost answer sends the same token and the API stores one
+ * vote. A token sent before may already hold a vote whose answer was lost: the vote is then edited,
+ * so answers changed since are not dropped.
  */
 @Service()
 export class MyVotes {
   private readonly api = inject(ApiClient);
   /** The token this page used for each event. */
   private readonly used = new Map<string, string>();
-  /** The events whose token held a vote before this page sent any: casting updates it. */
   private readonly existing = new Set<string>();
   /**
-   * The private link this page was opened from, per event: its token until the page takes it, or
-   * null once it holds no vote of this event (copied in part, or of another event).
+   * The private link this page was opened from, per event: its token until the page takes it,
+   * `null` once it is found to hold no vote of the event.
    */
   private readonly links = new Map<string, string | null>();
   /**
@@ -67,18 +57,17 @@ export class MyVotes {
   private readonly unshown = new Map<string, { token: string | null; name: string | undefined }>();
 
   /**
-   * Takes the token of a private link opened on this page. Unless it holds no vote of the event,
-   * it replaces the one this browser held, as the link just opened is the vote the voter means.
+   * The token of a private link opened on this page. Once it is found to hold a vote of the event
+   * it replaces the one this browser held: the link just opened is the vote the voter means.
    */
   claim(eventId: string, token: string): void {
     this.links.set(eventId, voteTokenSchema.safeParse(token).success ? token : null);
   }
 
   /**
-   * The vote this browser holds for the event, or the private link's. When the API cannot answer
-   * it is unread, which the steps take as none: voting then edits the vote the token may hold, as
-   * after a lost answer. The page
-   * then sends that token, even if another tab stores another one: it edits the vote it shows.
+   * The vote this browser holds for the event, or the private link's. The page sends the token of
+   * the vote it shows from then on, even if another tab stores another one. Unread, voting edits
+   * the vote the token may hold, as after a lost answer.
    */
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
@@ -107,7 +96,6 @@ export class MyVotes {
     }
   }
 
-  /** Sends the vote; answers its private link, `/vote/:id/my-vote#t=<token>`. */
   async cast(eventId: string, vote: CastVoteBody): Promise<CastVote> {
     const link = this.links.get(eventId);
     if (typeof link === 'string') {
@@ -136,7 +124,10 @@ export class MyVotes {
     return { link: privateLink(eventId, token), updated: this.existing.has(eventId) };
   }
 
-  /** The token this page sends from now on; a private link's becomes the browser's. */
+  /**
+   * The token this page sends from now on. On a page opened from a private link it also becomes the
+   * browser's, marked when it is the link's own.
+   */
   private take(eventId: string, token: string): void {
     if (this.links.has(eventId)) {
       store(eventId, token, this.links.get(eventId) === token);
@@ -150,7 +141,6 @@ export class MyVotes {
     return { kind: 'unknownLink' };
   }
 
-  /** Keeps the browser's own vote, unshown, for a voter who may type its name again. */
   private async readUnshown(eventId: string): Promise<void> {
     const token = this.used.get(eventId) ?? readStored(eventId);
     this.unshown.set(eventId, { token, name: undefined });
@@ -190,7 +180,7 @@ export class MyVotes {
     return { token, sentBefore: false };
   }
 
-  /** Replaces the vote the token holds; false when it holds none (403), so it must be cast. */
+  /** False when the token holds no vote (403): it must be cast. */
   private async edited(request: ApiRequest<typeof editVoteEndpoint>): Promise<boolean> {
     try {
       await this.api.send(editVoteEndpoint, request);
@@ -231,9 +221,8 @@ function privateLink(eventId: string, token: string): string {
 }
 
 /**
- * Runs `read` while no other tab of this browser runs it for `name`; at once where Web Locks are
- * missing or the browser refuses them (an isolated frame, some privacy settings). `read` never
- * throws, so a rejection always comes from the lock.
+ * Where Web Locks are missing or the browser refuses them (an isolated frame, some privacy
+ * settings), `read` runs at once. It must never throw: a rejection then always comes from the lock.
  */
 async function oneTabAtATime<T>(name: string, read: () => T): Promise<T> {
   if (!('locks' in navigator)) return read();
@@ -252,7 +241,6 @@ function readStored(eventId: string): string | null {
   }
 }
 
-/** Private windows and blocked site data refuse it: the page then keeps it alone. */
 function store(eventId: string, token: string, linked = false): void {
   try {
     // The mark first: a token from a link is never stored without it.
@@ -260,7 +248,7 @@ function store(eventId: string, token: string, linked = false): void {
     else localStorage.removeItem(linkKey(eventId));
     localStorage.setItem(storageKey(eventId), token);
   } catch {
-    // Nothing else to do: `used` keeps it.
+    // Private windows and blocked site data refuse it: `used` keeps it.
   }
 }
 

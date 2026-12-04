@@ -1,13 +1,11 @@
 import type { Option } from '@qando/contracts';
 import { type Answers, dayState } from './answers';
 
-/** One option of a column, as the organizer chose its time: `null` is the whole day. */
 export interface TimeBlock {
   readonly optionId: string;
   readonly time: Option['time'];
 }
 
-/** A day, or a range of days, with the options the voter answers in step 3. */
 export interface TimeColumn {
   /** Its days, which no other column has: "2026-07-06", or "2026-07-11/2026-07-12" for a range. */
   readonly key: string;
@@ -17,17 +15,16 @@ export interface TimeColumn {
   readonly fold: number | null;
 }
 
-/** What step 3 shows at a time: some columns and the years they fall in, in order. */
 export interface TimePage {
   readonly columns: readonly TimeColumn[];
+  /** The years the columns' days fall in, each once. */
   readonly years: readonly number[];
 }
 
 /**
- * The pages of step 3: one column per day (or range of days) the voter can still make, by first
- * day and then by last day (a day before the ranges that start on it, from the shortest), with
- * its options in the event's order as the organizer chose them; `perPage` columns to a page.
- * A day whose every option is unavailable, as step 2 marks it, is left out.
+ * One column per day (or range of days), by first day and then by last day: a day before the ranges
+ * that start on it, from the shortest. A column whose every option is unavailable, as step 2 marks
+ * a day, is left out.
  */
 export function timePages(
   options: readonly Option[],
@@ -47,7 +44,6 @@ export function timePages(
   });
 }
 
-/** A column shows blocks worth this many units, and then scrolls. */
 const FOLD_UNITS = 10;
 
 function columnsOf(options: readonly Option[]): TimeColumn[] {
@@ -58,8 +54,8 @@ function columnsOf(options: readonly Option[]): TimeColumn[] {
     column.blocks.push({ optionId: id, time });
     byDates.set(key, column);
   }
-  // The options of a column keep the event's order; the columns go by their days, so that a range
-  // that starts on a day with times, first in that order, comes after the day all the same.
+  // The event's order puts a range before the times of its first day: the columns go by their days
+  // instead.
   return [...byDates.values()]
     .sort(
       (a, b) =>
@@ -78,10 +74,8 @@ function lastDay(dates: Option['dates']): string {
 }
 
 /**
- * How many of a column's blocks, one per time in order, show before it scrolls (`null` when they
- * all do): those that fit in 10 units (a time 1, a range of times 2, the whole day 3, as tall as
- * they are drawn). A column of 11 units that ends in a time still shows whole: one more short
- * block is better than an arrow to reach it.
+ * A block counts as tall as `_time-blocks.scss` draws it. A column one unit over that ends in a
+ * time still shows whole: one more short block is better than an arrow to reach it.
  */
 export function foldOf(times: readonly Option['time'][]): number | null {
   const sizes = times.map(unitsOf);

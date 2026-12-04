@@ -59,7 +59,6 @@
             'day outlined ' +
             (paint ? stateOf(painted()?.optionIds ?? []) : outlineState(day.overlaps));
           @if (phone()) {
-            <!-- On a phone the chips are in the modal: a tap on any day of the overlap opens it. -->
             <button
               type="button"
               [class]="outlineClass"
@@ -177,7 +176,6 @@
   </ul>
 </ng-template>
 
-<!-- A chip, below the calendar or in the modal: answered as a day is. -->
 <ng-template #chipButton let-chip>
   @let state = stateOf(chip.optionIds);
   <button
@@ -201,7 +199,6 @@
   </button>
 </ng-template>
 
-<!-- The times of the day or chip previewed, above it. -->
 <ng-template #timesPreview>
   @if (previewed(); as shown) {
     @let times = preview();

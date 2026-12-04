@@ -18,13 +18,7 @@ import { longDate } from './display';
 
 let nextId = 0;
 
-/**
- * The confirmation over the last step's card: what the answers amount to (a preferred option,
- * none preferred, none possible), until when the vote can be changed, and the two ways out:
- * back to the step (the arrow or Escape) or send (the check, which takes the focus, given back to
- * what opened it when it closes). A failed send is told inside the bubble and the check stays
- * available to try again. The page makes what it covers inert.
- */
+/** Covers the step's card; the page makes the step under it inert. */
 @Component({
   selector: 'app-vote-confirm',
   imports: [FailureNotice, TranslocoPipe],
@@ -32,13 +26,10 @@ let nextId = 0;
   templateUrl: './vote-confirm.html',
 })
 export class VoteConfirm {
-  /** The answers about to be sent. */
   readonly answers = input.required<Answers>();
-  /** The event's deadline, ISO: the vote can be changed until then. */
+  /** As `YYYY-MM-DD`. */
   readonly deadline = input.required<string>();
-  /** The vote is on its way: the check waits. */
   readonly sending = input(false);
-  /** Why the last send failed; while a rate limit lasts, the check waits. */
   readonly failure = input<RequestFailure | null>(null);
   readonly back = output();
   readonly send = output();
@@ -57,7 +48,7 @@ export class VoteConfirm {
   protected readonly until = computed(() => longDate(this.deadline(), this.locale));
   protected readonly limited = computed<boolean>(() => waiting(this.failure()));
 
-  /** Back to the step, unless the vote is on its way: answers changed then would not be sent. */
+  /** Not while the vote is on its way: answers changed then would not be sent. */
   protected leave(): void {
     if (!this.sending()) this.back.emit();
   }

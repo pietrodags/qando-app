@@ -1,15 +1,13 @@
 @use 'calendar';
 @use 'vote-step';
 
-// Inside the step card (StepStack): the month in its white card (the shared calendar), a pill on
-// each proposed day.
 :host {
   display: block;
 
   @include calendar.day-height;
 }
 
-// Over the instructions when the options were replaced: the amber well of step 1's notices.
+// As `.notice.warn` of `vote-welcome.scss`, without its shadow.
 .changed {
   max-width: var(--q-vote-notice-max);
   margin: 0 auto var(--q-space-7);
@@ -48,8 +46,6 @@
   color: var(--q-text-inactive);
 }
 
-// A proposed day, or a day of options that overlap: a pill. Inside a range or an overlap the
-// joined sides are square and touch the neighbour.
 button.day,
 .day.outlined {
   position: relative;
@@ -75,8 +71,6 @@ button.day,
   }
 }
 
-// A proposed day is filled with its answer's colour; where a range wraps to another row a dashed
-// white line marks the cut.
 button.day:not(.outlined) {
   border: 0;
   font-weight: var(--q-fw-semibold);
@@ -101,7 +95,6 @@ button.day:not(.outlined) {
     font-size: var(--q-fs-sm);
   }
 
-  // Inside a range the ends carry the date; the days between read as secondary.
   &.middle {
     font-size: var(--q-fs-sm);
 
@@ -123,7 +116,6 @@ button.day:not(.outlined) {
     border-inline-end: var(--q-space-1) dashed var(--q-white);
   }
 
-  // The mouse over any day of a range lifts the whole range (VoteDays marks its days).
   @media (hover: hover) {
     &.lifted {
       transform: translateY(calc(var(--q-space-1) * -1));
@@ -131,24 +123,20 @@ button.day:not(.outlined) {
   }
 }
 
-// While a finger rests on a day or chip, a ring fills around it; when it closes it is preferred.
-// With times the preferred is chosen among them: resting on a day only previews its times.
+// With times the preferred answer is chosen among them, and resting on a day only previews its
+// times: no ring.
 :host(:not(.with-times)) :is(button.day, .chip).holding::after {
   @include calendar.hold-ring;
 }
 
 @include calendar.hold-ring-motion;
 
-// The "beat" that confirms the preferred day.
 @keyframes preferred-pulse {
   50% {
     transform: scale(1.15);
   }
 }
 
-// A day of options that overlap is only outlined, in green, the preferred green when one of its
-// options is preferred, salmon when all are unavailable; the outline runs on over the joined
-// days and is closed at a cut. A painted day takes its chip's answer as a joined shape.
 .day.outlined {
   --outline: var(--q-available-bg);
 
@@ -173,7 +161,6 @@ button.day:not(.outlined) {
     border-inline-end: 0;
   }
 
-  // As in a range, the ends carry the date: by the overlap's span, or the painted chip's.
   &.middle {
     font-size: var(--q-fs-sm);
     color: var(--q-on-range-middle);
@@ -200,7 +187,6 @@ button.day:not(.outlined) {
   }
 }
 
-// On a phone an outlined day opens its overlap in the modal.
 button.day.outlined {
   background: none;
   font: inherit;
@@ -208,7 +194,6 @@ button.day.outlined {
   touch-action: manipulation;
 }
 
-// The modal: the legend, the overlap's days as a strip, and its chips.
 .sheet {
   position: relative;
   align-self: stretch;
@@ -220,7 +205,7 @@ button.day.outlined {
   }
 }
 
-// The strip keeps the calendar's column width, centred when it is shorter than a week.
+// The calendar's column width, also when the strip is shorter than a week.
 .strip {
   grid-template-columns: repeat(var(--columns), calc(100% / 7));
   justify-content: center;
@@ -242,8 +227,6 @@ button.day.outlined {
   box-shadow: var(--q-shadow-well-sm);
 }
 
-// The button around a chip (DateChip): pressed as a day is, lifted with the mouse over one of
-// its outlined days.
 .chip {
   position: relative;
   padding: 0;
@@ -267,7 +250,6 @@ button.day.outlined {
   text-align: center;
 }
 
-// The hour preview's times: a narrow calendar wraps the preview between them.
 .preview-item {
   white-space: nowrap;
 }
