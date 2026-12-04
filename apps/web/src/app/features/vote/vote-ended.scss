@@ -2,9 +2,6 @@
 @use 'breakpoints' as bp;
 @use 'room-for-back' as back;
 
-// The card in place of the steps once voting has ended: the step card without its label,
-// centred. Closed keeps the white card; confirmed takes the thank-you green, cancelled a peach.
-// The card holds the arrow back where its page gives one.
 :host {
   --icon-bg: var(--q-ended-closed-icon);
 
@@ -40,13 +37,12 @@
   }
 }
 
-// The title's row, the arrow back at the top of it when there is one, so in the middle of the
-// title's first line (the arrow is one line high in the row's text).
 .top {
   @include back.room-for-back(var(--q-space-8), var(--q-space-10));
 
   align-self: stretch;
   margin: var(--q-space-8) 0 var(--q-space-9);
+  // The title's, set on the row: the arrow back is one line of the row's text high.
   font-size: var(--q-fs-2xl);
   line-height: var(--q-lh-tight);
 
@@ -110,7 +106,7 @@
   line-height: var(--q-lh-relaxed);
 }
 
-// The step 1 notice: a translucent well.
+// As `.notice` of `vote-welcome.scss`, but for its margin and padding.
 .notice {
   max-width: var(--q-vote-notice-max);
   margin: var(--q-space-9) 0 0;
@@ -122,8 +118,6 @@
   line-height: var(--q-lh-relaxed);
 }
 
-// What the page adds under the card's own lines, laid out as if it were the card's: across it,
-// each piece centred.
 .added {
   display: flex;
   flex-direction: column;

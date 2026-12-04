@@ -68,7 +68,6 @@
       </ng-template>
     }
   } @else if (event.error()) {
-    <!-- The API could not be reached, failed or limits the requests: reading again may work. -->
     <app-error-state [error]="event.error()" (retry)="event.reload()" />
   } @else {
     <app-loading-state />

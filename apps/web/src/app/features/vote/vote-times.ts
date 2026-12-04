@@ -31,9 +31,8 @@ import { StepPager } from '../../shared/ui/step-pager';
 import { type Answers, toggled, withPreferred } from './answers';
 import { type TimeBlock, type TimeColumn, type TimePage, timePages } from './time-pages';
 
-/** Touch screens get the touch instructions; a mouse keeps the double-click ones. */
 const TOUCH_QUERY = '(pointer: coarse)';
-/** From this width (the tablet breakpoint) four columns fit; below it, three. */
+/** The tablet breakpoint, `$tablet` of `_breakpoints.scss`. */
 const WIDE_QUERY = '(min-width: 650px)';
 /**
  * Where the step is narrower, two columns of their usual width: three of their most (302 px with
@@ -48,44 +47,22 @@ const STATES: readonly VoteState[] = ['available', 'preferred', 'unavailable'];
 
 let nextHintId = 0;
 
-/** `18:30` → the hour without its leading zero and the minutes, drawn smaller. */
 interface ClockTime {
   readonly hour: string;
   readonly minutes: string;
 }
 
-/** A column's first day and, for a range of days, its last one. */
 interface ColumnDays {
   readonly start: string;
   readonly end: string | null;
 }
 
-/**
- * A column open in the modal, and the time to bring into sight (`null`: its first): a new one
- * each time the modal opens.
- */
 interface Expanded {
   readonly column: TimeColumn;
+  /** The index of the time to bring into sight; `null` leaves the column at its top. */
   readonly reveal: number | null;
 }
 
-/**
- * Step 3 of the voting page, for events with times: a column for each day (or range of days) the
- * voter can make, as step 2 left them, with the event's options of that day as the organizer
- * chose them: a time, a range of times, or the whole day. A tap or click toggles
- * available ↔ unavailable; the preferred option (one in the whole vote) is chosen by a long-press
- * on touch, a double-click with a mouse or Shift+Enter. Three columns at a time on a phone,
- * two of their usual width where three would leave the year beside them no room (a step under
- * 311 px wide, a phone under 373 px), and four from a tablet; back leaves through the first page, and the check on the last page says
- * the times are answered. The year of the days of the page is beside them, and a second one at
- * the end when they reach into it. The times are the event's clock, which a line over the
- * columns names when the browser keeps another one. A column longer than 10 units scrolls inside its box, a time at a
- * time with ︿ ﹀ or freely with a finger; the other columns of its page keep the arrow rows
- * empty, so every box starts at the same height. On a phone a column is also never so tall that
- * the step's buttons leave the screen: it scrolls the times that do not fit, and a tap on its
- * header or on ︿ ﹀ opens the whole day in a modal (at the time the arrow would have shown),
- * where it is answered the same way.
- */
 @Component({
   selector: 'app-vote-times',
   imports: [
@@ -101,15 +78,10 @@ interface Expanded {
   templateUrl: './vote-times.html',
 })
 export class VoteTimes {
-  /** The event's options, in chronological order. */
   readonly options = input.required<readonly Option[]>();
-  /** One answer per option, shared with the page. */
   readonly answers = model.required<Answers>();
-  /** The event's IANA time zone, which its times are read in. */
   readonly timeZone = input.required<string>();
-  /** Back from the first page: to step 2. */
   readonly back = output();
-  /** The check on the last page: the times are answered. */
   readonly done = output();
 
   private readonly transloco = inject(TranslocoService);
@@ -122,18 +94,20 @@ export class VoteTimes {
   protected lastPointer = '';
 
   private readonly wide = screenMatches(WIDE_QUERY);
-  /** How wide the card lays the step out; 0 until it is laid out. */
   private readonly stepWidth = signal(0);
-  /** How many columns a page holds. */
+  // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly perPage = computed<number>(() => {
     if (this.wide()) return 4;
     const width = this.stepWidth();
     return width > 0 && width < THREE_COLUMNS_MIN_PX ? 2 : 3;
   });
-  /** Below the tablet breakpoint: a long column opens in a modal. */
   protected readonly phone = computed(() => !this.wide());
-  /** The column open in the modal; `null` while it is closed. */
   protected readonly expanded = signal<Expanded | null>(null);
+  /**
+   * A list of at most one, so that `@for` builds a new dialog for each opening: one opened again
+   * before the page removed the one just closed (back, then a tap at once) is left alone by the old
+   * one's late `close`.
+   */
   protected readonly openings = computed<readonly Expanded[]>(() => {
     const expanded = this.expanded();
     return expanded === null ? [] : [expanded];
@@ -148,10 +122,10 @@ export class VoteTimes {
   private readonly pages = computed<readonly TimePage[]>(() =>
     timePages(this.options(), this.entryAnswers(), this.perPage()),
   );
-  // The template only reads plain values of computed signals: a mutant that makes one return
-  // nothing must still compile.
   protected readonly pageCount = computed<number>(() => this.pages().length);
-  /** Back on the first page when a page comes to hold more or fewer columns: the pages are others. */
+  /**
+   * Back on the first page when a page comes to hold more or fewer columns: the pages are others.
+   */
   protected readonly page: WritableSignal<number> = linkedSignal<number, number>({
     source: this.perPage,
     computation: () => 0,
@@ -161,13 +135,9 @@ export class VoteTimes {
   );
   private readonly scrollers = viewChildren(ScrollFold);
   private readonly foldRows = viewChildren<ElementRef<HTMLElement>>('foldRow');
-  /** Some column of the page scrolls: every column keeps a row for its ︿ and its ﹀. */
   protected readonly folds = computed(() => this.scrollers().some((box) => box.folded()));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /**
-   * On a phone, the most a column's box may measure for the buttons to stay in sight. Only the
-   * page's boxes count, not the modal's.
-   */
+  /** Only the page's boxes count, not the modal's. */
   protected readonly boxLimit = screenRoom(
     this.host,
     { boxes: '.columns .blocks', end: '.nav' },
@@ -179,10 +149,8 @@ export class VoteTimes {
       return !this.wide();
     },
   );
-  /** The years of the page: the first one on the left, a second one on the right. */
   protected readonly firstYear = computed(() => this.pages()[this.page()]?.years[0] ?? '');
   protected readonly secondYear = computed(() => this.pages()[this.page()]?.years[1] ?? '');
-  /** "Madrid" when the browser keeps another clock than the event's; null when it keeps it. */
   protected readonly zoneCity = computed(() => zoneCity(this.timeZone()));
 
   private readonly dayFormat = new Intl.DateTimeFormat(this.locale, {
@@ -193,11 +161,10 @@ export class VoteTimes {
   });
 
   constructor() {
-    // The step's width: read once it is first drawn, before the browser shows it, then whenever
-    // the browser lays it out anew (older browsers without the observer keep the first). A
-    // classic scrollbar comes and goes with the page's height, which a page of columns changes:
-    // the page keeps its room all the time, so it changes neither the step's width, nor the
-    // columns, nor the voter's page of them.
+    // The step's width, read before the browser first shows it. A classic scrollbar, which a page
+    // of columns may bring or take away, must not change it, or the voter's page of columns would
+    // change: the page keeps the scrollbar's room all the time (`scrollbar-gutter` in
+    // `_base.scss`).
     afterNextRender({
       earlyRead: () => this.host.clientWidth,
       write: (width) => {
@@ -225,17 +192,14 @@ export class VoteTimes {
     });
   }
 
-  /** Opens the column in the modal, with its time `reveal` in sight. */
   protected expand(column: TimeColumn, reveal: number | null): void {
     this.expanded.set({ column, reveal });
   }
 
-  /** The modal of `opening` was closed: unless another column was opened since. */
   protected closed(opening: Expanded): void {
     this.expanded.update((current) => (current === opening ? null : current));
   }
 
-  /** The days a column's header shows. */
   protected daysOf(column: TimeColumn): ColumnDays {
     const { dates } = column;
     return dates.kind === 'single'
@@ -243,7 +207,7 @@ export class VoteTimes {
       : { start: dates.start, end: dates.end };
   }
 
-  /** "lunes, 6 de julio, 18:00 a 20:30: Disponible": a time's day, time and answer. */
+  /** "lunes, 6 de julio, 18:00–20:30: Disponible". */
   protected blockName(column: TimeColumn, block: TimeBlock): string {
     const state = this.answers()[block.optionId] ?? 'available';
     const stateName: string = this.transloco.translate(`vote.days.state.${state}`);
@@ -254,7 +218,7 @@ export class VoteTimes {
     });
   }
 
-  /** "lunes, 6 de julio", or both ends of a range of days. */
+  /** "lunes, 6 de julio"; a range, "sábado, 11 de julio a domingo, 12 de julio". */
   protected datesName(column: TimeColumn): string {
     const { start, end } = this.daysOf(column);
     const named = (date: string): string => this.dayFormat.format(Date.parse(date));

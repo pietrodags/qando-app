@@ -43,7 +43,7 @@ describe('VoteWelcome', () => {
   let errors: unknown[];
 
   beforeEach(() => {
-    // jsdom has no layout: the screen width the field's autofocus depends on is the test's choice.
+    // `AUTOFOCUS_QUERY` of `vote-welcome.ts`.
     screen = installTestScreen({ '(min-width: 650px)': true });
     errors = [];
     TestBed.configureTestingModule({

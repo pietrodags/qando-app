@@ -1,4 +1,3 @@
-<!-- The arrow back the page puts before the title, when it has one. -->
 <div class="top" [class.with-back]="arrow()">
   <ng-content select="app-back-link" />
   <h1 class="title">{{ ended().title }}</h1>
@@ -56,8 +55,7 @@
     }
   </div>
 }
-<!-- What the page adds under it: the management page, the message to forward a cancellation. In
-     a box of the card's own, which comes in last as the card arrives. -->
+<!-- In one box, so that what the page adds arrives as one piece, the card's last. -->
 <div class="added">
   <ng-content />
 </div>

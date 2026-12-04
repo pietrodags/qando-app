@@ -11,13 +11,10 @@
 <ng-container [ngTemplateOutlet]="legend" />
 <p class="visually-hidden" [id]="hintId">{{ 'vote.days.keyboardHint' | transloco }}</p>
 
-<!-- The event's clock, over the columns, when the browser keeps another one. -->
 @if (zoneCity(); as city) {
   <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
 }
 
-<!-- The years of the days of the page beside them: the first one, and a second one at the end
-     when the days reach into it. -->
 <div class="frame">
   <span class="side"
     ><span class="year">{{ firstYear() }}</span></span
@@ -129,7 +126,6 @@
   (forward)="done.emit()"
 />
 
-<!-- A column's times, in the page and in the modal. -->
 <ng-template #times let-column>
   @for (block of column.blocks; track block.optionId) {
     @let optionId = block.optionId;
@@ -173,9 +169,6 @@
   }
 </ng-template>
 
-<!-- On a phone, a long column's whole day: answered the same way, closed with its ✓. -->
-<!-- One dialog per opening: a day opened again before the page removed the one just closed (back,
-     then a tap at once) is a new dialog, and the old one's late `close` leaves it alone. -->
 @for (open of openings(); track open) {
   @let days = daysOf(open.column);
   <app-dialog [label]="datesName(open.column)" (closed)="closed(open)">

@@ -38,14 +38,12 @@ function wholeDay(date: string): Option {
   return { id: date, dates: { kind: 'single', date }, time: null };
 }
 
-/** The browser's own zone: no notice is due when the event is in it. */
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 describe('VoteTimes', () => {
   let screen: TestScreen;
 
   beforeEach(() => {
-    // jsdom has neither pointer nor width: both are the test's choice.
     screen = installTestScreen({ [WIDE]: false });
     TestBed.configureTestingModule({ imports: [VoteTimes], providers: [provideI18n()] });
   });
@@ -90,7 +88,6 @@ describe('VoteTimes', () => {
     );
   }
 
-  /** Each header's lines, read as flat text: "Jul 6 Lun", "Jul 11 Sáb ➔ Jul 12 Dom". */
   function headers(fixture: ComponentFixture<VoteTimes>): string[] {
     return Array.from(element(fixture).querySelectorAll('app-column-header'), (header) =>
       Array.from(header.querySelectorAll('*'))
@@ -317,11 +314,8 @@ describe('VoteTimes', () => {
 
   describe('with more columns than fit', () => {
     const july = ['06', '07', '08', '09', '10'].map((day) => wholeDay(`2026-07-${day}`));
-    // How wide the card lays the step out (jsdom lays nothing out: 0), and the browser telling
-    // that it changed.
     let stepWidth: number;
     let stepResized: () => void;
-    // What each observer hears, and whether it has stopped.
     let observers: { targets: Element[]; disconnected: boolean }[];
     // A computer's classic scrollbar, beside what scrolls (0: drawn over the page, as on phones),
     // and whether the page shows one now.
@@ -369,7 +363,6 @@ describe('VoteTimes', () => {
       ) {
         // The step: the element that holds the frame of its columns.
         if (this.querySelector(':scope > .frame') !== null) return stepWidth;
-        // The window, less the scrollbar while the page shows one.
         if (this === document.documentElement) {
           return WINDOW_WIDTH - (scrollbarShown ? classicScrollbar : 0);
         }
@@ -820,7 +813,6 @@ describe('VoteTimes', () => {
       return Number.isNaN(set) ? 2 + 16 + box.children.length * 40 - 8 : set;
     }
 
-    /** The page's column boxes, not the modal's. */
     function boxes(): HTMLElement[] {
       return Array.from(document.querySelectorAll<HTMLElement>('.columns .blocks'));
     }
@@ -830,8 +822,6 @@ describe('VoteTimes', () => {
       foldRow = 0;
       innerHeight = 600;
       const heard: (() => void)[] = [];
-      // Whatever the browser sees resize (the arrow rows, a font, the step above folding), told
-      // to every observer: the page's and each box's.
       resized = () => {
         for (const hear of heard) hear();
       };
@@ -852,7 +842,6 @@ describe('VoteTimes', () => {
         const row = document.querySelector('.columns .fold-row') === null ? 0 : foldRow;
         const top = boxTop + row;
         const lowest = Math.max(...boxes().map((box) => top + boxHeight(box)));
-        // The modal's column, in the dialog over the page: down to near the screen's bottom.
         if (this.classList.contains('blocks') && this.closest('dialog') !== null) {
           return { top: 50, bottom: 900 } as DOMRect;
         }
