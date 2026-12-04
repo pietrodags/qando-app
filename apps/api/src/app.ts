@@ -36,35 +36,25 @@ import { publicEventsRouter, type PublicEvents } from './modules/public-events/p
 import type { EventResults } from './modules/results/read-results.js';
 import { resultsRouter } from './modules/results/results.js';
 
-/** The app's edges: the database behind its ports, the sessions, the clock and the error log. */
 export interface AppDependencies {
   checkDatabase: DatabaseCheck;
   publicEvents: PublicEvents;
   participations: Participations;
   results: EventResults;
   managedEvents: ManagedEvents;
-  /** Where the events organizers create are stored. */
   newEvents: NewEvents;
-  /** The organizers' sign-in sessions, read on the endpoints a session can open. */
   sessions: Sessions;
-  /** Sending sign-in codes and signing in with them. */
   signInCodes: SignInCodes;
-  /** Deleting an account on its owner's request, with a code sent to its email. */
   accountDeletion: AccountDeletion;
-  /** The routes an application is allowed to act for an account through, and their metadata. */
   authorizationServer: RequestHandler;
-  /** The requests to connect an application that the authorization server signed. */
   connectionRequests: ConnectionRequests;
-  /** Who may call the connector: the check of the access token each request carries. */
   connectorAccess: ConnectorAccess;
-  /** The secret the connector's confirmation codes are signed with, a key of their own derived from it. */
+  /** Signs the connector's confirmation codes, with a key of their own derived from it. */
   confirmationSecret: string;
-  /** The applications each account connected, and disconnecting one ("Apps conectadas"). */
   connectedApplications: ConnectedApplications;
-  /** The copy edit of a date phrase before it is read; the phrase as written when it has none. */
   editPhrase: EditPhrase;
   now: () => Date;
-  /** The public address of the pages: qando's website, as the connector names it. */
+  /** The public address of the pages. */
   publicUrl: string;
   logError: ErrorLog;
 }
@@ -91,7 +81,6 @@ export function createApp({
 }: AppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
-  // `request.ip` is the client's address, read past the hosting's proxies.
   app.set('trust proxy', trustedProxies);
   app.use('/api/health', healthRouter(checkDatabase));
   // Before every router that reads a body: the token route takes a form, which the sign-in
@@ -113,13 +102,11 @@ export function createApp({
     ),
   );
   app.use(dateInterpretationsRouter(interpret, sessions));
-  // Every endpoint opened with a capability link or token shares one count: the voting endpoints
-  // live under the public event's path, the results under the results link's, and managing an
-  // event under the managed event's.
+  // One instance, so every endpoint opened with a capability link or token shares one count; the
+  // voting endpoints live under the public event's path.
   const capabilityLimit = capabilityRateLimit();
   app.use(routePath(publicEventEndpoint), capabilityLimit);
   app.use(routePath(resultsEndpoint), capabilityLimit);
-  // Managing an event also accepts the owner's session, read after the limit.
   app.use(routePath(managedEventEndpoint), capabilityLimit, ...sessionReader(sessions));
   app.use(publicEventsRouter(publicEvents, now));
   app.use(participationsRouter(participations, now));

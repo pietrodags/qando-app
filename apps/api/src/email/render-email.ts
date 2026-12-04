@@ -1,55 +1,38 @@
-// Every email qando sends, in its shared frame: a grey page, a white card with the logo, a
-// greeting, the email's own blocks and a quiet footer under a thin rule. An email is written once,
-// as blocks: its HTML and its plain text are both rendered from them, so the two always say the
-// same (a plain text that differs from the HTML reads as spam), and every value is escaped here.
+// An email is written once, as blocks: its HTML and its plain text are both rendered from them, so
+// the two always say the same (a plain text that differs from the HTML reads as spam). Every value
+// is escaped here.
 import type { VoteState } from '@qando/domain';
 import type { EmailContent } from './email.js';
 
-/** A piece of a sentence: plain, or in bold. */
 export type Inline = string | { readonly strong: string };
 
-/** A sentence, in pieces. */
 export type Line = readonly Inline[];
 
-/** A part of an email's body, from top to bottom. */
 export type EmailBlock =
   | { readonly kind: 'paragraph'; readonly text: Line }
   /** A paragraph that introduces the block after it, kept close to it. */
   | { readonly kind: 'lead'; readonly text: Line }
-  /** Short labels as pills on a green box, `more` of them left out, and a line under the box. */
+  /** `more`: how many labels were left out. */
   | {
       readonly kind: 'pills';
       readonly labels: readonly string[];
       readonly more: number;
       readonly caption: string;
     }
-  /** Someone's words, in italics between quotes. */
   | { readonly kind: 'quote'; readonly text: string }
-  /** An address written in full, to copy or open, in a light green box. */
+  /** An address written in full, to copy or open. */
   | { readonly kind: 'link'; readonly url: string }
-  /** A white button with a grey border, centred. */
   | { readonly kind: 'button'; readonly label: string; readonly url: string }
-  /** A code to type, large and spaced out. */
   | { readonly kind: 'code'; readonly code: string }
-  /**
-   * Dates in full, each in a light green box, large and bold with the words that connect them
-   * (the plain pieces) smaller, and a line under the boxes if any.
-   */
   | { readonly kind: 'dates'; readonly dates: readonly Line[]; readonly caption?: string }
-  /**
-   * How a vote went, in a thin frame: the legend of the three answers, one bar per option split
-   * by how many gave each, and more bars under a thin rule and their heading, if any.
-   */
   | {
       readonly kind: 'tally';
       readonly legend: Readonly<Record<VoteState, string>>;
       readonly bars: readonly TallyBar[];
       readonly more?: { readonly heading: string; readonly bars: readonly TallyBar[] };
     }
-  /** A quiet link, underlined and centred, close under the block before it. */
   | { readonly kind: 'textLink'; readonly label: string; readonly url: string };
 
-/** An option's bar: its label and how many gave each answer. */
 export type TallyBar = { readonly label: string } & Readonly<Record<VoteState, number>>;
 
 export interface EmailParts {
@@ -60,7 +43,7 @@ export interface EmailParts {
   readonly name: string | undefined;
   readonly blocks: readonly EmailBlock[];
   readonly footer: Line;
-  /** qando's public address, which serves the logo (`https://qando.app`). */
+  /** qando's public address, which serves the logo. */
   readonly siteUrl: string;
 }
 
@@ -87,7 +70,6 @@ const colour = {
   border: '#cccccc',
 };
 
-/** The email's subject, HTML and plain text, from its parts. */
 export function renderEmail({
   subject,
   preview,
@@ -130,10 +112,6 @@ ${body}
 `;
   }
 
-  /**
-   * The space under a block: none under the last; a lead keeps close to what it introduces, and
-   * a quiet link to what it follows.
-   */
   function gapUnder(block: EmailBlock, next: EmailBlock | undefined): string {
     if (next === undefined) return '0';
     if (next.kind === 'textLink') return '14px';
@@ -156,7 +134,6 @@ ${body}
   }
 }
 
-/** A margin with `gap` under it only. */
 const under = (gap: string) => (gap === '0' ? '0' : `0 0 ${gap}`);
 
 function blockHtml(block: EmailBlock, gap: string): string {
@@ -221,10 +198,8 @@ function blockHtml(block: EmailBlock, gap: string): string {
   }
 }
 
-/** The three answers, in the order a legend and a bar show them. */
 const answers: readonly VoteState[] = ['preferred', 'available', 'unavailable'];
 
-/** Each answer's part of a bar: its background and the colour of its count. */
 const answerColour: Readonly<Record<VoteState, { background: string; text: string }>> = {
   preferred: { background: colour.green300, text: colour.teal900 },
   available: { background: colour.green100, text: colour.teal900 },
@@ -242,10 +217,7 @@ function dateHtml(date: Line): string {
     .join('');
 }
 
-/**
- * An option's label over its bar: a part per answer as wide as its share of the votes, a part
- * nobody gave left out. Widths are rounded: a client stretches the row to the full width.
- */
+/** Widths are rounded: a client stretches the row to the full width. */
 function barHtml(bar: TallyBar): string {
   const total = bar.preferred + bar.available + bar.unavailable;
   const cells = answers
@@ -294,7 +266,6 @@ function blockText(block: EmailBlock): string {
   }
 }
 
-/** A sentence in HTML, its bold pieces in `strongStyle`, if any. */
 function lineHtml(line: Line, strongStyle: string): string {
   const open = strongStyle ? `<strong style="${strongStyle}">` : '<strong>';
   return line
@@ -304,7 +275,6 @@ function lineHtml(line: Line, strongStyle: string): string {
     .join('');
 }
 
-/** A sentence in plain text, its bold pieces as any other. */
 export function lineText(line: Line): string {
   return line.map((piece) => (typeof piece === 'string' ? piece : piece.strong)).join('');
 }

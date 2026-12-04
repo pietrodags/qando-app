@@ -7,7 +7,6 @@ type OptionRow = Pick<
   'id' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
 >;
 
-/** An option as the API answers it, from its row: an end date makes a range, times are `HH:MM`. */
 export function optionFromRow(row: OptionRow): Option {
   return {
     id: row.id,
@@ -19,7 +18,6 @@ export function optionFromRow(row: OptionRow): Option {
   };
 }
 
-/** An option's columns: an end date makes a range; a time without an end is a single time. */
 export function optionColumns({ dates, time }: ProposedOption) {
   return {
     startDate: dates.kind === 'single' ? dates.date : dates.start,

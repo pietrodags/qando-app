@@ -1,16 +1,11 @@
-/** A task that runs again and again in the background until it is stopped. */
 export interface Running {
-  /**
-   * Starts no other run and tells the run in progress, if any, through its signal; resolves once
-   * that run has ended.
-   */
+  /** Resolves once the run in progress, if any, has ended; it is told through its signal. */
   stop(): Promise<void>;
 }
 
 /**
  * Runs `task` at once and then again `waitMs` after each run has ended, so two runs never
- * overlap. A run that rejects is handed to `onError`, and the next one still comes. Each run is
- * given a signal aborted once the runs are stopped, to end early.
+ * overlap. A run that rejects is handed to `onError`, and the next one still comes.
  */
 export function runEvery(
   waitMs: number,

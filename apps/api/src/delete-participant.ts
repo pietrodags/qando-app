@@ -7,9 +7,7 @@ import {
   usage,
 } from './retention/participant-deletion-script.js';
 
-// `npm run db:delete-participant -- <link> [name] [--yes]`: deletes one participant's vote from
-// one event in DATABASE_URL, for a request sent by email; without --yes it only says what it
-// would delete.
+// Run by hand, for a participant's deletion request sent by email.
 const read = readScriptArguments(process.argv.slice(2));
 if ('problem' in read) {
   console.error(`${read.problem}\n\n${usage}`);

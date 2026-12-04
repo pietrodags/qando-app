@@ -1,19 +1,10 @@
-// Drizzle tables, one per persisted concept. Each table arrives with the feature that needs it;
 // `npm run db:generate --workspace @qando/api` turns changes here into a reviewable SQL migration.
 //
-// The database guards what must never be stored whatever the code does: links that collide, a
-// vote for another event's option, two preferred options, degenerate date or time ranges, an
-// event without an owner. Rules about text (title and name lengths in characters as people see
-// them) belong to the domain.
+// The database guards what must never be stored whatever the code does (the constraints below).
+// Rules about text (title and name lengths in characters as people see them) belong to the domain.
 //
-// `users`, `sessions`, `accounts` and `verifications` are Better Auth's core tables, read and
-// written only by Better Auth (`modules/auth`): their columns follow the library, with plural
-// table names and snake_case columns like the rest. Their IDs are random strings.
-//
-// `signingKeys` and the `oauth…` tables are the ones of Better Auth's token signing and of its
-// OAuth provider, with which an account allows an application (an AI assistant) to act for it.
-// They are read and written only by Better Auth too, and keep every column of the library, also
-// for what qando does not offer; the library sets their dates, so none has a default.
+// `users`, `sessions`, `accounts`, `verifications`, `signingKeys` and the `oauth…` tables are
+// Better Auth's: they keep every column of the library, also for what qando does not offer.
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -41,13 +32,13 @@ export const notificationStatus = pgEnum('notification_status', ['pending', 'sen
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
-/** A date of the OAuth provider's tables, which the library sets. */
+/** No default: the library sets the dates of the OAuth provider's tables. */
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-/** An organizer's account, created by the first sign-in code; the email is verified by it. */
+/** An organizer's account, created by its first sign-in code. */
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
-  /** Empty when the account was created by a sign-in code; events keep their organizer's name. */
+  /** Empty until the account's first event, whose organizer's name it takes. */
   name: text('name').notNull(),
   /** Lowercase, as Better Auth stores it. */
   email: text('email').notNull().unique(),
@@ -56,9 +47,9 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   /**
-   * qando's own column: when the account was last used, which is a session of it created or
-   * renewed (at most once a day) or a token given to an application it allowed, or renewed by it
-   * (`modules/auth`). An account that owns no event is deleted 6 months after it.
+   * qando's own column: when a session of the account was last created or renewed, or a token
+   * given to an application it allowed or renewed by it. An account that owns no event is deleted
+   * some months after it (`modules/auth/no-longer-kept.ts`).
    */
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -82,8 +73,8 @@ export const sessions = pgTable(
 );
 
 /**
- * How a user proves who they are, besides the sign-in code: social sign-in or a password.
- * qando offers neither, so it stays empty; Better Auth's core schema requires it.
+ * Social sign-in or a password: qando offers neither, so it stays empty; Better Auth's core schema
+ * requires it.
  */
 export const accounts = pgTable(
   'accounts',
@@ -125,9 +116,8 @@ export const verifications = pgTable(
 );
 
 /**
- * A key pair that signs the access tokens: the public part is what a token is checked with; the
- * private part is stored encrypted with the API's secret. Better Auth asks its adapter for this
- * table as `jwkss`, its `jwks` model in the plural.
+ * The key pairs that sign the access tokens; the private part is stored encrypted with the API's
+ * secret. Better Auth asks its adapter for this table as `jwkss`, its `jwks` model in the plural.
  */
 export const signingKeys = pgTable('signing_keys', {
   id: text('id').primaryKey(),
@@ -139,13 +129,7 @@ export const signingKeys = pgTable('signing_keys', {
   crv: text('crv'),
 });
 
-/**
- * An application that asks accounts to act for them (an AI assistant), with what it says of
- * itself as OAuth names it: `clientId` is what it calls itself, `redirectUris` where it may be
- * sent back to. `userId` is the account that registered it, for the ones an account registers.
- * One read from its document goes a day after the document was last read once nobody is
- * connected to it.
- */
+/** An application that asks accounts to act for them (an AI assistant). */
 export const oauthClients = pgTable(
   'oauth_clients',
   {
@@ -211,7 +195,6 @@ export const oauthResources = pgTable('oauth_resources', {
   metadata: jsonb('metadata'),
 });
 
-/** That an application may ask for tokens for a resource: one row per pair. */
 export const oauthClientResources = pgTable(
   'oauth_client_resources',
   {
@@ -231,11 +214,7 @@ export const oauthClientResources = pgTable(
   ],
 );
 
-/**
- * A refresh token (only its hash), with the account that allowed it and the application it was
- * given to. It outlives the session it was issued in, and goes with the account or the
- * application, or once past its expiry.
- */
+/** `token` holds only the token's hash. */
 export const oauthRefreshTokens = pgTable(
   'oauth_refresh_tokens',
   {
@@ -271,9 +250,8 @@ export const oauthRefreshTokens = pgTable(
 );
 
 /**
- * An access token that is not a signed one (only its hash): a signed token is checked with the
- * signing keys and never stored. It goes with the account, the application or the refresh token
- * it was issued with, or once past its expiry.
+ * Only the access tokens that are not signed ones (`token` holds the hash): a signed token is
+ * checked with the signing keys and never stored.
  */
 export const oauthAccessTokens = pgTable(
   'oauth_access_tokens',
@@ -305,10 +283,6 @@ export const oauthAccessTokens = pgTable(
   ],
 );
 
-/**
- * What an account allowed an application to do: a request it covers is not asked again. It goes
- * with the account or the application.
- */
 export const oauthConsents = pgTable(
   'oauth_consents',
   {
@@ -334,8 +308,8 @@ export const oauthConsents = pgTable(
 );
 
 /**
- * A signed statement an application proved who it is with, kept until it expires so that the
- * same one is not taken twice, and deleted afterwards.
+ * A signed statement an application proved who it is with, kept until it expires so that the same
+ * one is not taken twice.
  */
 export const oauthClientAssertions = pgTable('oauth_client_assertions', {
   id: text('id').primaryKey(),
@@ -346,13 +320,10 @@ export const events = pgTable(
   'events',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** The account that created it; an account that owns events cannot be deleted. */
     ownerId: text('owner_id').notNull(),
     /** Participation link; kept in clear because the management page shows it again. */
     publicId: text('public_id').notNull().unique(),
-    /** Results link, like `publicId`. */
     resultsId: text('results_id').notNull().unique(),
-    /** Only the hash: the management link itself is shown once and never stored. */
     managementTokenHash: text('management_token_hash').notNull().unique(),
     organizerName: text('organizer_name').notNull(),
     organizerEmail: text('organizer_email').notNull(),
@@ -361,7 +332,7 @@ export const events = pgTable(
     /** IANA name, e.g. `Europe/Madrid`: the deadline and "today" are read in it. */
     timeZone: text('time_zone').notNull(),
     deadline: date('deadline').notNull(),
-    /** The deadline's 23:59 in `timeZone`, stored so closing never recomputes it. */
+    /** The deadline's last millisecond in `timeZone`, stored so closing never recomputes it. */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
     anonymous: boolean('anonymous').notNull(),
     state: eventState('state').notNull().default('open'),
@@ -377,10 +348,6 @@ export const events = pgTable(
   ],
 );
 
-/**
- * One date the organizer offers: a whole day, a range of days (`endDate`), or a single date with
- * a start time and optionally an end time.
- */
 export const options = pgTable(
   'options',
   {
@@ -417,7 +384,6 @@ export const options = pgTable(
   ],
 );
 
-/** One participant's answer to an event; `name` is null on anonymous events. */
 export const participations = pgTable(
   'participations',
   {
@@ -425,8 +391,8 @@ export const participations = pgTable(
     eventId: uuid('event_id')
       .notNull()
       .references(() => events.id, { onDelete: 'cascade' }),
+    /** Null on anonymous events. */
     name: text('name'),
-    /** Only the hash of the edit-vote link. */
     editTokenHash: text('edit_token_hash').notNull().unique(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -435,8 +401,8 @@ export const participations = pgTable(
 );
 
 /**
- * A participation's state for one option. `eventId` is repeated so that both composite keys can
- * require the participation and the option to belong to the same event.
+ * `eventId` is repeated so that both composite keys can require the participation and the option
+ * to belong to the same event.
  */
 export const votes = pgTable(
   'votes',
@@ -466,10 +432,6 @@ export const votes = pgTable(
   ],
 );
 
-/**
- * The option the organizer confirmed. One row per event at most (the primary key): a confirmation
- * is final. The option must be of the same event, and cannot be deleted while it is confirmed.
- */
 export const confirmations = pgTable(
   'confirmations',
   {
@@ -493,11 +455,9 @@ export const confirmations = pgTable(
 );
 
 /**
- * An email of an event to its organizer, and the queue it is sent from: written in the same
- * transaction as the change that calls for it, due at `scheduledAt`, and sent by the email
- * outbox (`email/outbox.ts`), which records each attempt. One row per event and type, reused when
- * the email is due again, so a retry or a restart never sends a second one. `lastError` names
- * what failed, never with an address or a credential.
+ * The queue the events' emails are sent from by `email/outbox.ts`: a row is written in the same
+ * transaction as the change that calls for it, and reused when its email is due again, so a retry
+ * or a restart never sends a second one. `lastError` never holds an address or a credential.
  */
 export const notifications = pgTable(
   'notifications',
@@ -530,7 +490,6 @@ export const notifications = pgTable(
       sql`(${table.status} = 'sent') = (${table.sentAt} IS NOT NULL)`,
     ),
     check('notifications_attempts_check', sql`${table.attempts} >= 0`),
-    // The outbox looks for the pending emails that are due.
     index('notifications_due_idx')
       .on(table.scheduledAt)
       .where(sql`${table.status} = 'pending'`),
@@ -538,11 +497,10 @@ export const notifications = pgTable(
 );
 
 /**
- * What is left of a cancelled event: its links answer "cancelled" with the title. No relation to
- * `events`: the event row is deleted in the same transaction that writes this one. It goes with
- * the account that owned the event, which deleting the account deletes by `ownerId`: no key to
- * `users`, so cancelling never waits for an account being deleted. One cancelled before owners
- * were kept has none.
+ * What is left of a cancelled event: its links answer "cancelled" with the title. The event row is
+ * deleted in the same transaction that writes this one. Deleting the account deletes its rows by
+ * `ownerId`: no key to `users`, so cancelling never waits for an account being deleted. One
+ * cancelled before owners were kept has none.
  */
 export const cancelledEvents = pgTable(
   'cancelled_events',

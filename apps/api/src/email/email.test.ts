@@ -4,7 +4,6 @@ import { SMTPServer } from 'smtp-server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { smtpEmail } from './email.js';
 
-/** What a test SMTP server saw: the emails it took, their Message-IDs and who signed in. */
 interface Seen {
   readonly emails: { from: string; to: string; subject: string; text: string; html: string }[];
   readonly messageIds: string[];
@@ -13,7 +12,6 @@ interface Seen {
 
 const servers: SMTPServer[] = [];
 
-/** An SMTP server on a free port: plain unless it offers TLS, signing in optional (any password). */
 async function startServer({ offersTls = false } = {}): Promise<{ port: number; seen: Seen }> {
   const seen: Seen = { emails: [], messageIds: [], signedIn: [] };
   const server = new SMTPServer({
@@ -171,7 +169,6 @@ describe('smtpEmail', () => {
   });
 });
 
-/** Closes the servers started so far. */
 async function closeServers(): Promise<void> {
   await Promise.all(
     servers.splice(0).map(

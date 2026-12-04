@@ -12,7 +12,6 @@ function range(start: string, end: string): ProposedOption {
 }
 
 describe('shortOptionLabel', () => {
-  // The same labels as the results page's chart, so an email and the page name an option alike.
   it.each([
     ['a day', single('2026-07-11'), 'Sáb 11 Jul'],
     ['a day at a time', single('2026-01-08', { kind: 'single', at: '09:30' }), 'Jue 8 Ene · 9:30'],
@@ -60,8 +59,6 @@ describe('shortOptionLabel', () => {
 });
 
 describe('longOptionLabel', () => {
-  // As the results page writes its winning dates: the dates and times in bold, the words that
-  // connect them apart, so the email draws them smaller.
   it.each([
     ['a day', single('2026-07-11'), [{ strong: 'sábado 11' }, ' de ', { strong: 'julio' }]],
     [

@@ -31,7 +31,6 @@ const p = 'preferred';
 const a = 'available';
 const u = 'unavailable';
 
-/** A vote on "Cena de verano": its answers to Mon 6, Fri 10, Sat 11 and the weekend, in order. */
 const vote = (...states: VoteState[]) =>
   Object.fromEntries([mon6, fri10, sat11].concat(weekend).map(({ id }, at) => [id, states[at]!]));
 
@@ -66,7 +65,6 @@ const fridayAndSaturdayTie = cena([
 
 const footer = ['', '--', 'Recibes este correo porque has creado este evento en qando.', ''];
 
-/** The hidden line mail clients show after the subject. */
 const previewOf = (html: string) => /mso-hide:all;">([^<]*)<\/div>/.exec(html)?.[1];
 
 describe('votingClosedEmail', () => {

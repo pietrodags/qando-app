@@ -15,12 +15,9 @@ import {
   type TallyBar,
 } from './render-email.js';
 
-/** An option of the event, with the ID its votes answer it by. */
 type Option = ProposedOption & { readonly id: string };
 
-/** What "Votación cerrada" says about an event, read when it is sent. */
 export interface VotingClosedEmailData {
-  /** The organizer's name, as the event keeps it. */
   readonly organizerName: string;
   readonly title: string;
   readonly timeZone: string;
@@ -30,13 +27,11 @@ export interface VotingClosedEmailData {
   readonly votes: readonly Readonly<Record<string, VoteState>>[];
   /** The event's public id, in the address of its management page. */
   readonly participationId: string;
-  /** The id in the address of its results page. */
   readonly resultsId: string;
-  /** qando's public address (`https://qando.app`). */
   readonly siteUrl: string;
 }
 
-/** The results page's sentence for a tie, by how many options tie. */
+/** The results page's sentences for a tie. */
 const tieSentences = {
   two: 'Hay un empate entre dos opciones:',
   three: 'Hay un empate entre tres opciones:',
@@ -47,12 +42,8 @@ const tieSentences = {
 const legend = { preferred: 'Preferida', available: 'Disponible', unavailable: 'No puede' };
 
 /**
- * The email an organizer receives when voting closes (owner, 2026-11-21): how many voted, the
- * results page's sentence for the outcome with the most voted dates in full (up to three), the
- * final count as the page's bars and the button to confirm a date. With no date anyone can
- * attend (nobody voted, or nobody can come), no bars, as on the page: it offers to extend the
- * deadline or confirm a date anyway on the management page (owner, 2026-11-22). The results are those of `votes`, computed as
- * the results page computes them; dates are never called chosen, as none is confirmed yet.
+ * Says what the results page says, with its sentences and its bars. Dates are never called
+ * chosen, as none is confirmed yet.
  */
 export function votingClosedEmail({
   organizerName,
@@ -88,7 +79,6 @@ export function votingClosedEmail({
   const parts = { subject: `Votación cerrada: ${title}`, name: organizerName, siteUrl, footer };
 
   if (outcome === 'no-votes' || outcome === 'nobody-can-attend') {
-    // Nobody voted, or the group voted and nobody can attend: no date to confirm or draw.
     const nobodyCan = 'Nadie puede asistir en ninguna de las fechas propuestas.';
     const nobody: { preview: string; said: EmailBlock[]; extend: string } =
       outcome === 'no-votes'
@@ -173,11 +163,6 @@ export function votingClosedEmail({
   return renderEmail({ ...parts, preview, blocks });
 }
 
-/**
- * The results page's sentence over the winners, and the preview that says the result: one
- * winner is named in it ("La fecha más votada es el sábado 11 de julio, a las 21:00."), a range
- * of days in the plural, as the page does.
- */
 function outcomeSentence(
   outcome: keyof typeof tieSentences | 'one',
   winners: readonly Option[],
@@ -187,7 +172,7 @@ function outcomeSentence(
     // A sentence before a list ends with its only colon.
     return { sentence, preview: sentence.replace(':', '.') };
   }
-  // The one winner's.
+  // One winner; a range of days is said in the plural, as the page does.
   const label = lineText(winners.flatMap(longOptionLabel));
   return winners.some(({ dates }) => dates.kind === 'range')
     ? { sentence: 'Las fechas más votadas son:', preview: `Las fechas más votadas son ${label}.` }

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runEvery } from './run-every.js';
 
-/** A task whose runs end only when the test ends them, one at a time. */
 function heldTask() {
   const ends: (() => void)[] = [];
   let started = 0;

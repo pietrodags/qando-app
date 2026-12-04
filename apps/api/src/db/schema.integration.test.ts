@@ -109,7 +109,6 @@ describe('database schema', () => {
     return participation!;
   }
 
-  /** Runs `write` and expects PostgreSQL to refuse it with `constraint`. */
   async function expectRefusedBy(constraint: string, write: () => Promise<unknown>) {
     const error: unknown = await write().then(
       () => undefined,
