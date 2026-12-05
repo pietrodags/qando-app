@@ -115,7 +115,6 @@ export class HourColumn {
   readonly saving = input(false);
   /** A saved time of another column of the page is being edited. */
   readonly elsewhere = input(false);
-  /** The edit of a saved time begins (`true`) or ends (`false`). */
   readonly editingSaved = output<boolean>();
 
   protected readonly shown = 9;
@@ -161,10 +160,7 @@ export class HourColumn {
   private readonly inEditing = computed<boolean>(() => this.editing() !== null);
 
   private readonly hovered = signal<number | null>(null);
-  /**
-   * The hour the mouse was on when the times last changed, until it leaves it: the "+" of a time
-   * just changed is not shown until the mouse comes back.
-   */
+  /** The hour the mouse was on when the times last changed, until it leaves it. */
   private readonly rested = signal<number | null>(null);
   private readonly offered = computed<DayTime | null>(() => {
     const hovered = this.hovered();
@@ -356,7 +352,6 @@ export class HourColumn {
     if (drag) this.change(drag.times, under);
   }
 
-  /** A finger's touch is not a mouse resting. */
   protected over(event: PointerEvent, hour: number): void {
     if (event.pointerType === 'touch') return;
     this.hovered.set(hour);

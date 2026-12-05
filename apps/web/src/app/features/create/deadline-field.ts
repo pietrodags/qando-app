@@ -35,14 +35,12 @@ interface MonthChoice {
 export class DeadlineField {
   /** The deadline, as `YYYY-MM-DD`. */
   readonly value = model.required<string>();
-  /** The ID of what names the three selects together. */
   readonly labelledBy = input.required<string>();
   /** The zone whose clocks say what today is; the person's own without one. */
   readonly timeZone = input<string>();
 
   protected readonly words: CalendarWords = calendarWords(inject(TranslocoService).getActiveLang());
 
-  // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   private readonly firstDay: WritableSignal<string> = linkedSignal<string | undefined, string>({
     source: () => this.timeZone(),
     computation: (zone) => today(zone),

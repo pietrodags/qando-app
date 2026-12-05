@@ -18,7 +18,6 @@ export class NewEventButton {
   /** The event half made, as the page opens: nothing changes it while it is open. */
   protected readonly halfMade = halfMadeEvent();
 
-  // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   private readonly asking: WritableSignal<Question | null> = signal<Question | null>(null);
   /** One dialog per question, so a late `close` of the one just closed leaves a new one alone. */
   protected readonly questions = computed<readonly Question[]>(() => {

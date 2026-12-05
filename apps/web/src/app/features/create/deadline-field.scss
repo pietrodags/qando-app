@@ -45,7 +45,7 @@ select {
   appearance: none;
   cursor: pointer;
 
-  // The fieldset of the wizard's last step turns it off while the step is being sent.
+  // Turned off by a fieldset of its holder.
   &:disabled {
     cursor: default;
     opacity: var(--q-busy-opacity);

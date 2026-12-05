@@ -132,7 +132,6 @@ export function withPart(date: string, part: DatePart, value: number, eligible: 
   return within(`${monthSet}-${String(daySet).padStart(2, '0')}`, eligible.first, eligible.last);
 }
 
-/** Dates and months as text sort by time. */
 function within(value: string, first: string, last: string): string {
   if (value < first) return first;
   return value > last ? last : value;

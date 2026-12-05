@@ -94,7 +94,6 @@ export class OrganizerNameField {
       return;
     }
     if (proposed === null || this.destroyRef.destroyed) return;
-    // The answer is of the account asked for, which another may have replaced meanwhile.
     if (this.session.account()?.email !== email || this.name() !== '') return;
     // The organizer went into the field to type the name.
     if (this.typing()) return;

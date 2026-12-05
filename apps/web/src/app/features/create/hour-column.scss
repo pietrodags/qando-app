@@ -33,7 +33,6 @@
   padding: var(--q-space-3) var(--list-side);
   overflow-y: auto;
   overscroll-behavior: contain;
-  // An hour the focus brings into sight keeps the padding.
   scroll-padding-block: var(--q-space-3);
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
@@ -94,7 +93,6 @@
   padding-inline: var(--arrow-size);
   font-family: var(--q-font-ui);
   font-size: var(--q-fs-md);
-  // A drag over the rows selects no text, and a finger's rest brings no menu.
   user-select: none;
   -webkit-touch-callout: none;
 
@@ -370,7 +368,6 @@ app-ask-first-button {
   margin-inline-start: auto;
 }
 
-// A press on an hour under the tip goes to the hour.
 app-tooltip {
   pointer-events: none;
 }
