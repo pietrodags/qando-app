@@ -109,10 +109,8 @@ describe('ShareLinks', () => {
 
     const open = await pressDiscord(fixture);
 
-    // Discord has no address that opens it with a message written: the message is pasted.
     expect(open).toHaveBeenCalledExactlyOnceWith('https://discord.com/app', '_blank', 'noopener');
     expect(writeText).toHaveBeenCalledWith(`${text}\n\n${url}`);
-    // The copy starts while the page still has the focus, before Discord's tab takes it.
     expect(writeText.mock.invocationCallOrder[0]).toBeLessThan(
       open.mock.invocationCallOrder[0] ?? 0,
     );
@@ -216,7 +214,6 @@ describe('ShareLinks', () => {
       expect(link(fixture, 'WhatsApp').getAttribute('href')).toBe(
         `https://wa.me/?text=${encodeURIComponent(text)}`,
       );
-      // Telegram shares an address: the text takes its place.
       expect(link(fixture, 'Telegram').getAttribute('href')).toBe(
         `https://t.me/share/url?url=${encodeURIComponent(text)}`,
       );

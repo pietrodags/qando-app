@@ -34,7 +34,6 @@ label {
     background: var(--q-available-bg);
   }
 
-  // The ring of the keyboard's focus goes around the track: the checkbox is not seen.
   &:has(input:focus-visible) {
     outline: var(--q-focus-width) solid var(--q-focus-color);
     outline-offset: var(--q-focus-offset);
@@ -61,7 +60,6 @@ input {
   border-radius: var(--q-radius-circle);
   background: var(--q-surface);
   box-shadow: var(--q-shadow-thumb);
-  // The press goes through to the checkbox under it.
   pointer-events: none;
   transition: inset-inline-start var(--q-duration-snappy) var(--q-ease);
 

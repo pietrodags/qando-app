@@ -61,7 +61,6 @@ describe('ScrollFold', () => {
     });
     Object.defineProperty(box, 'clientHeight', {
       configurable: true,
-      // Without a height of its own the box shows all it holds.
       get: () =>
         box.style.blockSize === ''
           ? box.scrollHeight
@@ -271,7 +270,6 @@ describe('ScrollFold', () => {
     });
 
     it('puts the last one at the bottom when the bottom cuts it', async () => {
-      // Ten px down, the third block reaches under the bottom padding.
       await scrollTo(10);
       scroller().reveal(2, 2);
 
@@ -309,7 +307,6 @@ describe('ScrollFold', () => {
     });
 
     it('never asks for more than the box scrolls', () => {
-      // The box scrolls 100 px, less than its blocks would need.
       Object.defineProperty(box, 'scrollHeight', {
         configurable: true,
         value: box.clientHeight + 100,
@@ -427,7 +424,6 @@ describe('ScrollFold', () => {
   });
 
   it('measures itself again in the render in which a block grows, though it keeps its size and its blocks', () => {
-    // A block's words wrap on one more line: the box, folded, keeps its height.
     blockHeight = 52;
     fixture.componentInstance.blocks.set(Array.from({ length: COUNT }, (_, index) => index));
     fixture.detectChanges();

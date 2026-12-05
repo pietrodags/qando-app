@@ -6,7 +6,7 @@ import { TopLayer } from './top-layer';
   imports: [TopLayer],
   template: `<div class="window">
     @if (shown()) {
-      <i class="ring" appTopLayer></i>
+      <span class="column"><i class="ring" appTopLayer></i></span>
     }
   </div>`,
 })

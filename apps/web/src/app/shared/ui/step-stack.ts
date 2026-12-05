@@ -24,7 +24,6 @@ import { type Glide, glideToTop } from './page-glide';
  */
 export const STEP_CARD = '.card';
 
-/** One step of a `StepStack`: `<ng-template appStep="paso 1">…</ng-template>`. */
 @Directive({ selector: 'ng-template[appStep]' })
 export class Step {
   /** The step's label, already translated (named as the selector, so no alias is needed). */
@@ -57,7 +56,6 @@ interface StepView {
   readonly depth: number;
 }
 
-/** The steps on screen: up to the current one, and those after it still fading out. */
 function shownOf(stack: Stack): number {
   return Math.max(stack.current, ...stack.motions.keys());
 }
@@ -148,7 +146,8 @@ export class StepStack {
       const to = this.current();
       const left = from;
       from = to;
-      // The page opens on its first step: the focus and the page stay where the browser put them.
+      // The stack's first render, on whichever step the page opens: the focus and the page stay
+      // where the browser put them.
       if (left === null) return;
       untracked(() => {
         this.focusCard();
@@ -157,7 +156,6 @@ export class StepStack {
       });
     });
 
-    // Each moving step settles once its element (and the body that folds) stops animating.
     afterRenderEffect(() => {
       const elements = this.elements();
       for (const [n, motion] of this.stack().motions) {
@@ -223,7 +221,6 @@ export class StepStack {
   }
 
   private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
-    // A browser without the Web Animations API has nothing to wait for.
     const running = [element, element.querySelector('.body')].flatMap((moving) =>
       moving && 'getAnimations' in moving ? moving.getAnimations() : [],
     );

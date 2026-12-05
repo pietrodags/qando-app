@@ -215,7 +215,6 @@ describe('Toast', () => {
       withdraw();
       expect(words()).toBe('Enlace copiado');
 
-      // The message in its place keeps its own two seconds.
       vi.advanceTimersByTime(1999);
       expect(words()).toBe('Enlace copiado');
       vi.advanceTimersByTime(1);

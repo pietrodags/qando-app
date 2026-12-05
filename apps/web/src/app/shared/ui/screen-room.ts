@@ -57,7 +57,6 @@ export function screenRoom(
     screenHeight.set(window.innerHeight);
   };
   window.addEventListener('resize', resized);
-  // Older browsers without it keep the first measure.
   const observer =
     'ResizeObserver' in window
       ? new ResizeObserver(() => {
@@ -92,11 +91,6 @@ export function screenRoom(
   return room.asReadonly();
 }
 
-/**
- * What a screen `screen` pixels tall leaves between the boxes' top and what goes below the
- * longest box, with the host `rise` pixels higher on the page than it is now and what ends the
- * step as tall as it will be once still.
- */
 function roomFor(
   host: HTMLElement,
   parts: Parts,

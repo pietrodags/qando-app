@@ -54,7 +54,6 @@ class Motion {
         else resolve();
       };
     });
-    // A test that never ends the motion leaves it pending, not unhandled.
     this.finished.catch(() => undefined);
   }
 
@@ -81,7 +80,10 @@ class Motion {
   }
 }
 
-/** One of the browser's animations, of which the component reads only when it is finished. */
+/**
+ * One of the browser's animations, but not a transition (no `transitionProperty`), so never taken
+ * for a body's fold.
+ */
 class RunningAnimation extends EventTarget implements Animation {
   readonly finished: Promise<Animation>;
   readonly ready: Promise<Animation> = Promise.resolve(this);
@@ -299,7 +301,6 @@ describe('StepStack', () => {
           .slice(1)
           .map((step) => step.hasAttribute('inert')),
       ).toEqual([true, true]);
-      // The card it leaves keeps its content while it fades; the tab before it had none.
       expect(steps()[2]?.textContent).toContain('Your times');
       expect(element().textContent).not.toContain('Your days');
 
@@ -342,13 +343,11 @@ describe('StepStack', () => {
       const [first, second] = steps();
       motion.start();
       await goTo(3);
-      // Halfway through 2 → 3, back to step 1.
       await press(tabs()[0]);
 
       expect(steps().slice(0, 2)).toEqual([first, second]);
       expect(cards()).toEqual([first]);
       expect(second?.classList.contains('leaving')).toBe(true);
-      // Step 2 was the card when it started folding: it keeps its content until it is gone.
       expect(second?.textContent).toContain('Your days');
 
       await motion.end();
@@ -496,7 +495,6 @@ describe('StepStack', () => {
 
         await motion.end();
 
-        // The page shorter by them under its scroll would be put back by the browser at once.
         expect(steps()).toHaveLength(2);
 
         fold.finish();
@@ -555,9 +553,8 @@ describe('StepStack', () => {
 
   describe('how much higher the card will be once the steps above it have folded', () => {
     /**
-     * A layout, as jsdom lays nothing out: each step starts `tops[n - 1]` px down, and a folded
-     * step is 76 px tall and goes 24 px under the next one (the card's rounded top), so each tab
-     * takes 52 px of the page.
+     * A folded step is 76 px tall and goes 24 px under the next one (the card's rounded top): each
+     * tab takes 52 px of the page.
      */
     function layOut(tops: readonly number[]): void {
       vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (

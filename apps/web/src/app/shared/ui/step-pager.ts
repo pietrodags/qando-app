@@ -83,7 +83,6 @@ export class StepPager {
   });
 
   protected goBack(): void {
-    // Off while busy: only the second arrow can be pressed then.
     if (this.turns().back === null) this.back.emit();
     else this.page.update((page) => page - 1);
   }
