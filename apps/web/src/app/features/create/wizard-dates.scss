@@ -3,12 +3,8 @@
 @use 'controls';
 @use 'step-question';
 
-// Step 2, inside the step card (StepStack): the label, the month in its white card (the shared
-// calendar), the title of the saved ranges and where their pills go, the arrows and, between
-// them, the text that asks for a range's last day or says that a range is saved already.
-
-// A strip behind a day's number, along days in a row: it reaches the sides of the day's place in
-// the grid, so the strips of two days meet. For a pseudo-element of the day, which is positioned.
+// For a pseudo-element of a day, which is positioned. It reaches the sides of the day's place in
+// the grid, so the strips of days in a row meet.
 @mixin strip($inset) {
   content: '';
   position: absolute;
@@ -18,7 +14,6 @@
   pointer-events: none;
 }
 
-// Where a strip begins or ends it stops at the day's own side, rounded.
 @mixin strip-start {
   inset-inline-start: 0;
   border-start-start-radius: var(--q-radius-pill);
@@ -38,16 +33,15 @@
   @include calendar.day-height;
 }
 
-// The step's question, centred on the calendar, and at the row's start the sparkles that open the
-// smart calendar (SmartCalendarToggle), their drawing in line with the trash's under the calendar
-// (`--ask-trash-shift`): drawn larger in a room as large, they are shifted less, as far as the row
-// reaches past the step's sides. The tip over the sparkles (Tooltip) is placed from here and
-// stays inside the row, so it starts where they do, and a mouse going up from them meets it.
 .top {
+  // The sparkles' tip (Tooltip) is placed from here: it stays inside the row, so it starts where
+  // they do.
   position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  // Past the step's sides: the sparkles, in the middle of their button, are drawn at the step's
+  // side, as the trash under the calendar is.
   margin: 0 calc(var(--q-space-4) * -1) var(--q-space-5);
 }
 
@@ -62,14 +56,11 @@ app-smart-calendar-toggle {
   justify-self: start;
 }
 
-// What a reading tells, above the calendar.
 .told app-notice-box {
   margin-bottom: var(--q-space-5);
   box-shadow: var(--q-shadow-notice);
 }
 
-// The calendar and, over it while it is open, the smart calendar's box: both in one place, as
-// large as the larger of the two.
 .place {
   display: grid;
 
@@ -85,7 +76,6 @@ app-smart-calendar-toggle {
   // The tip over the day held (Tooltip) is placed from here.
   position: relative;
 
-  // Under the box: its place kept, nothing of it seen nor reached.
   &.covered {
     visibility: hidden;
   }
@@ -120,8 +110,7 @@ app-smart-calendar-toggle {
   @include calendar.weekdays-gap;
 }
 
-// The days, in a row with the months beside while a finger slides them; nothing of those leaves
-// the calendar's card meanwhile.
+// While a finger slides the days, nothing of the months beside leaves the calendar's card.
 .calendar:has(.window.sliding) {
   clip-path: inset(0 round var(--q-radius-lg));
 }
@@ -129,7 +118,6 @@ app-smart-calendar-toggle {
 .strip {
   position: relative;
 
-  // After the finger has lifted, from where it left the days to their place.
   &.gliding {
     animation: glide var(--q-duration-base) var(--q-ease-out);
   }
@@ -146,7 +134,6 @@ app-smart-calendar-toggle {
   position: relative;
 }
 
-// A month beside: as wide as the month on screen, a gap from it.
 .glimpse {
   position: absolute;
   inset-block-start: 0;
@@ -161,7 +148,6 @@ app-smart-calendar-toggle {
   }
 }
 
-// The ring that closes on a day held is as round as the day.
 app-hold-ring {
   --hold-ring-radius: var(--q-radius-pill);
 }
@@ -170,7 +156,6 @@ app-hold-ring {
   @include calendar.weekday;
 }
 
-// A day's place in the grid: the day and, on the last day on screen of a range, its "+".
 .cell {
   @include calendar.day-place;
 
@@ -179,10 +164,6 @@ app-hold-ring {
   }
 }
 
-// A day is a pill: empty while free, filled once marked. Days marked one by one never join; the
-// days of a range are one band, square where they touch. A day that cannot be chosen takes no
-// press, so the press reaches the page, which lets the pinned view and the "+" asked for go on a
-// press anywhere; in a month beside, which has no buttons, it is known by its class.
 .day {
   @include calendar.day-button;
 
@@ -212,13 +193,11 @@ app-hold-ring {
     border-end-end-radius: 0;
   }
 
-  // The ends carry the range: the days between them are fainter.
   &.middle {
     color: var(--q-on-range-middle);
     font-size: var(--q-fs-sm);
   }
 
-  // Where a range goes on in another week it ends where a pill would, cut with white dashes.
   &.cut-before {
     border-inline-start: var(--q-space-1) dashed var(--q-white);
   }
@@ -228,15 +207,12 @@ app-hold-ring {
   }
 
   @media (hover: hover) {
-    // The mouse over any day of a range darkens the whole range (WizardDates marks its days).
     &.marked:hover,
     &.lit {
       background: var(--q-preferred-bg);
     }
   }
 
-  // A range being made: its first day dark, a thin ring on the days on the way and a thick one
-  // on the day reached, whatever is marked on them and with the mouse over them too.
   &.drag-way {
     box-shadow: inset 0 0 0 var(--q-space-1) var(--q-available-bg);
   }
@@ -254,10 +230,9 @@ app-hold-ring {
     box-shadow: inset 0 0 0 var(--q-space-2) var(--q-preferred-bg);
   }
 
-  // The way the range is being made, as an arrow outside the row of the day reached: after the
-  // row, or before it when the range goes back. The day is not positioned: the arrow keeps the
-  // day's height in the row and is placed across against the grid. Below 650 px the month's card
-  // reaches the step card's sides: narrower, the arrow stays nearer the day, on the step card.
+  // The day is not positioned: the arrow keeps the day's height in the row and is placed across
+  // against the grid. Below 650 px it is narrower: past the month's card, it fits in the step
+  // card's padding.
   &.drag-reached::before {
     content: '›';
     position: absolute;
@@ -288,9 +263,6 @@ app-hold-ring {
   }
 }
 
-// The saved ranges: a pale band behind the numbers of their days with nothing marked. It fades
-// under the mouse, where the day's own tint shows. It lies under the outline of the saved range
-// under the mouse's pill, whose sides it would hide otherwise.
 .day.saved,
 .day.viewed {
   position: relative;
@@ -300,6 +272,8 @@ app-hold-ring {
 .day.saved::after {
   @include strip(var(--q-space-5));
 
+  // Under the outline of the saved range under the mouse's pill, whose sides it would hide
+  // otherwise.
   z-index: -2;
   background: var(--q-green-50);
   transition: opacity var(--q-duration-fast) var(--q-ease);
@@ -313,13 +287,13 @@ app-hold-ring {
   @include strip-end;
 }
 
+// Under the mouse the day's own tint shows.
 @media (hover: hover) {
   .day.saved:hover::after {
     opacity: 0;
   }
 }
 
-// The saved range under the mouse's pill: outlined, over whatever its days have.
 .window:not(.pinning) .day.viewed:not(.drag-reached)::before {
   @include strip(var(--q-space-3));
 
@@ -338,8 +312,6 @@ app-hold-ring {
   border-inline-end: var(--q-space-3) solid var(--q-available-soft-bg);
 }
 
-// The pinned saved range: a filled band over whatever its days have, its two ends bold and the
-// days between them faint. Its days do not answer the mouse.
 .pinning .day.viewed {
   color: var(--q-on-available);
   font-size: var(--q-fs-base);
@@ -368,6 +340,7 @@ app-hold-ring {
   @include strip-end;
 }
 
+// The days of the pinned view do not answer the mouse.
 @media (hover: hover) {
   .pinning .day.viewed:enabled:hover {
     background: none;
@@ -378,9 +351,6 @@ app-hold-ring {
   }
 }
 
-// The "+" that saves a range, on the corner of its last day on screen. A mouse shows it from any
-// day of the range (WizardDates says which), the keyboard while a day of the range has the focus,
-// then the "+" itself, and without a mouse the button under the calendar shows them all.
 .save {
   --round: #{controls.$least-target};
   --from-bottom: calc(var(--q-space-1) * -3);
@@ -391,7 +361,6 @@ app-hold-ring {
   z-index: 1;
   font-size: var(--q-fs-lg);
 
-  // The "+" Tab goes to from the days of its range, and back to them with Shift+Tab.
   &.reachable {
     @include controls.corner-control-in-tab-order;
   }
@@ -403,11 +372,10 @@ app-hold-ring {
     @include controls.corner-control-shown;
   }
 
-  // Asked for without a mouse: red, in place of the button that showed them. They are there at
-  // once, fading in: the first one takes the focus as soon as it is drawn, and a "+" on its way
-  // from hidden cannot.
   .adding & {
     color: var(--q-engaged);
+    // Without `visibility`: there at once, as the first one takes the focus as soon as it is drawn
+    // and a "+" on its way from hidden cannot.
     transition-property: opacity, color, transform;
   }
 
@@ -419,7 +387,6 @@ app-hold-ring {
   }
 }
 
-// Under the calendar: the saved ranges with a day in the month, each a pill (SavedPills).
 .saved-title {
   margin: var(--q-space-8) 0 var(--q-space-4);
   color: var(--q-text-label);
@@ -428,8 +395,7 @@ app-hold-ring {
   line-height: var(--q-lh-normal);
 }
 
-// The pills' well is as wide as the calendar's card: below 650 px it reaches into the step
-// card's padding.
+// As wide as the calendar's card.
 app-saved-pills {
   margin: 0 calc(calendar.$bleed * -1);
 
@@ -438,19 +404,16 @@ app-saved-pills {
   }
 }
 
-// The arrow between the two days a pill reads.
 .to {
   padding: 0 var(--q-space-5);
   color: var(--q-on-range-middle);
 }
 
-// The row under the calendar: the trash at its start, the options counter in the middle and,
-// without a mouse, the button that shows the "+" of the ranges at its end. It is red while
-// pressed, and gone while they show. The row is always there, so nothing under it moves.
 .tools {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  // Kept while the row is empty, so that nothing under it moves.
   min-height: var(--q-space-11);
   margin-top: var(--q-space-7);
 }
@@ -458,9 +421,10 @@ app-saved-pills {
 app-ask-first-button {
   grid-column: 1;
   justify-self: start;
-  // Its icon is in line with the side of the calendar above it, and its question is on one line.
+  // The icon, in the middle of its button, is drawn at the step's side.
   --ask-trash-shift: calc(var(--q-space-5) * -1);
 
+  // Its question stays on one line.
   min-inline-size: max-content;
 
   // On a narrow screen its question leaves the counter no room; from a tablet up both fit.
@@ -485,8 +449,6 @@ app-ask-first-button {
   margin-inline-end: calc(var(--q-space-5) * -1);
 }
 
-// The "Horario" switch: at the end of the row under the calendar, or between the two arrows,
-// near "Siguiente" but not so near that a finger presses one for the other.
 app-switch {
   .tools & {
     grid-column: 3;
@@ -494,6 +456,7 @@ app-switch {
   }
 
   .nav & {
+    // Near "Siguiente", but not so near that a finger presses one for the other.
     margin-inline: auto calc(var(--q-space-6) + var(--q-space-1));
   }
 }
@@ -503,7 +466,6 @@ app-switch {
   justify-content: space-between;
   margin-top: var(--q-space-6);
 
-  // Without the arrow back, the arrow that goes on stays at the end of the row.
   &.ahead {
     justify-content: flex-end;
   }
@@ -513,7 +475,7 @@ app-switch {
   @include controls.round-button;
 }
 
-// In place of the last step's tick while what it set going is under way, as on "Crear".
+// The same as the spinner of "Crear" (`wizard-finish.scss`).
 .spinner {
   width: var(--q-icon-size-sm);
   height: var(--q-icon-size-sm);

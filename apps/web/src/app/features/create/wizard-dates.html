@@ -1,6 +1,4 @@
-<!-- The step's question and, at the start of its row, the sparkles: the button that opens the
-     smart calendar, lit while it is open, when a press closes it; under the mouse they say what
-     they do. Screen readers hear the question first. -->
+<!-- The question comes first for screen readers; the sparkles are drawn before it. -->
 <div class="top">
   <p class="question">{{ 'create.dates.question' | transloco }}</p>
   <app-smart-calendar-toggle [open]="asking()" (pressed)="ask(!asking())" />
@@ -14,8 +12,8 @@
 </div>
 
 <div class="place">
-  <!-- Under the box the calendar keeps its place, unseen and out of reach: the box is as large
-       as it, and nothing under them moves. -->
+  <!-- Covered, not taken out: the box is as large as the calendar under it, and nothing below
+       moves. -->
   <div class="calendar" [class.covered]="asking()" [attr.inert]="asking() ? '' : null">
     <div class="header">
       <!-- aria-disabled, not disabled: an arrow keeps the focus when it reaches its last month. -->
@@ -63,7 +61,6 @@
         <span class="weekday">{{ weekday }}</span>
       }
     </div>
-    <!-- A finger that slides sideways over the days moves them, the months beside in sight. -->
     <div
       class="window"
       [class.making]="making()"
@@ -94,7 +91,7 @@
           }
           @for (day of days(); track day.date) {
             @if (day.state === 'off') {
-              <!-- A press on a day that cannot be chosen lands on its place, so the page hears it. -->
+              <!-- The press on a day that cannot be chosen lands here, so the page hears it. -->
               <span class="cell off">
                 <button
                   type="button"
@@ -138,12 +135,12 @@
                 >
                   {{ day.day }}
                 </button>
-                <!-- Outside the finger, which covers the day; a day between the ends of a range
-                     cannot be held. -->
+                <!-- A day between the ends of a range cannot be held. -->
                 @if (rest.holding() && !day.middle) {
                   <app-hold-ring [anchor]="dayButton" />
                 }
-                <!-- On the range's last day on screen: its last day, or the month's when it goes on. -->
+                <!-- On the range's last day on screen: its last day, or the month's when it goes
+                     on. -->
                 @if (!making() && day.range && (day.date === day.range.end || $last)) {
                   <button
                     #saveButton
@@ -172,7 +169,6 @@
             }
           }
         </div>
-        <!-- The months beside, while a finger slides: for the eye, drawn as the month on screen. -->
         @for (glimpse of glimpses(); track glimpse.month) {
           <div class="grid glimpse" [class]="glimpse.side" aria-hidden="true">
             @for (blank of glimpse.blanks; track $index) {
@@ -187,7 +183,7 @@
         }
       </div>
     </div>
-    <!-- For the eyes of who makes a range with the keyboard: screen readers hear the text below. -->
+    <!-- For the eye: screen readers hear `.waits`, below. -->
     @if (tipDay(); as held) {
       <app-tooltip aria-hidden="true" [anchor]="held">{{
         'create.dates.rangeEnd' | transloco
@@ -216,21 +212,15 @@
     (previewed)="previewed.set($event)"
     (removed)="remove($event)"
   >
-    <!-- What a pill reads: the first and the last day of its range, "Lun 22 ➔ Vie 26". -->
     <ng-template let-pill>
       {{ words.shortDay(pill.item.start) }}
       <span class="to" aria-hidden="true">➔</span>
-      <!-- What screen readers hear in place of the arrow: "Lun 22 a Vie 26". -->
       <span class="visually-hidden">{{ 'create.dates.rangeTo' | transloco }}</span>
       {{ words.shortDay(pill.item.end) }}
     </ng-template>
   </app-saved-pills>
 }
 
-<!-- The row under the calendar, always there so that nothing under it moves: the trash while
-     there is something to clear (with the box open, its text too), the options counter once they are near the most, and at its end,
-     without a mouse, the button that shows the "+" of the ranges on screen, which gives way to
-     them; with a mouse, the "Horario" switch while a date of its own is marked. -->
 <div class="tools">
   @if (clearable()) {
     <app-ask-first-button
@@ -267,7 +257,7 @@
   }
 </div>
 
-<!-- Always in the page, so that screen readers hear its text when it comes. -->
+<!-- Always in the page, as `.told`: what the tip over the day held says, for screen readers. -->
 <p class="waits visually-hidden" role="status">
   @if (held() !== null) {
     {{ 'create.dates.rangeEnd' | transloco }}
@@ -299,19 +289,17 @@
       </svg>
     </button>
   }
-  <!-- For screen readers only: on screen, the label above the calendar says what to do. -->
   @if (empty()) {
     <span id="dates-missing" class="visually-hidden">{{ 'create.dates.missing' | transloco }}</span>
   }
   <!-- Without a mouse the row under the calendar ends in the button of the "+": the switch is
-       here, beside the arrow that goes on to the times. -->
+       here. -->
   @if (touch && timesOffered()) {
     <app-switch [on]="timed()" (onChange)="setTimed($event)">{{
       'create.dates.times' | transloco
     }}</app-switch>
   }
-  <!-- While the box is open the arrow that goes on is the button that has its phrase read.
-       aria-disabled, not disabled: it stays in the Tab order while there is nothing to read or an
+  <!-- aria-disabled, not disabled: it stays in the Tab order while there is nothing to read or an
        answer is waited for. -->
   @if (asking()) {
     <button
