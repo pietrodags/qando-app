@@ -2,7 +2,6 @@ import { type DateSelection, NO_DATES, withTimes } from './date-selection';
 import { type DayTimes, NO_TIMES } from './day-times';
 import { type ColumnYears, columnWindow } from './time-columns';
 
-/** Today in the tests: the days of 2026 are of this year. */
 const TODAY = '2026-06-15';
 const NO_YEARS = { start: null, end: null };
 
@@ -68,7 +67,6 @@ describe('the columns of the times step', () => {
   describe('on screen', () => {
     const singles = ['20', '21', '22', '23', '24', '25', '26'].map((day) => `2026-06-${day}`);
     const week: DateSelection = { ...NO_DATES, singles };
-    /** The days of the columns on screen. */
     const days = (first: number, visible: number): string[] =>
       columnWindow(week, first, visible, TODAY)
         .columns.filter((column) => column.onScreen)

@@ -9,7 +9,6 @@ import questionStyles from './time-questions.scss' with { loader: 'text' };
 
 type Question = DateInterpretation['questions'][number];
 
-/** "a las 10" asked of Monday 22 June. */
 const AT_TEN: Question = {
   fragment: 'a las 10',
   dates: ['2026-06-22'],
@@ -17,7 +16,6 @@ const AT_TEN: Question = {
   afternoon: { kind: 'single', at: '22:00' },
 };
 
-/** "de 5 a 7" asked of Tuesday 16 June. */
 const FIVE_TO_SEVEN: Question = {
   fragment: 'de 5 a 7',
   dates: ['2026-06-16'],
@@ -27,7 +25,6 @@ const FIVE_TO_SEVEN: Question = {
 
 describe('TimeQuestions', () => {
   let fixture: ComponentFixture<TimeQuestions>;
-  /** Each time every question had its answer, the answers told. */
   let answered: (readonly HalfOfDay[])[];
 
   beforeEach(() => {
@@ -52,7 +49,6 @@ describe('TimeQuestions', () => {
     return [...host().querySelectorAll<HTMLElement>('[role="group"]')];
   }
 
-  /** The answers of a question, the morning first. */
   function answers(question: number): HTMLButtonElement[] {
     return [...(groups()[question]?.querySelectorAll('button') ?? [])];
   }
@@ -62,7 +58,6 @@ describe('TimeQuestions', () => {
     await fixture.whenStable();
   }
 
-  /** Which answer of each question shows as picked. */
   function picked(): (HalfOfDay | null)[] {
     return groups().map((_, question) => {
       const [morning, afternoon] = answers(question).map(

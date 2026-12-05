@@ -387,7 +387,6 @@ describe('the questions of a reading', () => {
     return questionLines(questions, transloco);
   }
 
-  /** "a las 8" asked of these days. */
   function atEight(dates: readonly string[]): Question {
     return {
       fragment: 'a las 8',

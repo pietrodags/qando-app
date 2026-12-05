@@ -36,7 +36,9 @@ interface Pointer {
   pointerId?: number;
 }
 
-/** The list is 200 px tall, from 100 to 300, and shows 5 of its 10 rows: one every 40 px, 34 tall. */
+/**
+ * The list is 200 px tall, from 100 to 300, and shows 5 of its 10 rows: one every 40 px, 34 tall.
+ */
 const TOP = 100;
 const PITCH = 40;
 
@@ -72,7 +74,6 @@ describe('RowDrag', () => {
 
   const row = (place: number): HTMLElement => list.children[place] as HTMLElement;
   const button = (place: number): HTMLElement => row(place).querySelector('button') as HTMLElement;
-  /** The height of the middle of a row while the list has not scrolled. */
   const middle = (place: number): number => TOP + place * PITCH + 17;
 
   function fire(target: Element | Document, type: string, init: Pointer = {}): void {
@@ -88,19 +89,16 @@ describe('RowDrag', () => {
     target.dispatchEvent(event);
   }
 
-  /** The pointer moves to a height, wherever it is: the document hears it. */
   function moveTo(y: number, init: Pointer = {}): void {
     fire(document, 'pointermove', { ...init, y });
   }
 
-  /** A touch moves on `target`: whether the list may scroll with it. */
   function scrolls(target: Element): boolean {
     const event = new Event('touchmove', { bubbles: true, cancelable: true });
     target.dispatchEvent(event);
     return !event.defaultPrevented;
   }
 
-  /** The pointer is pressed on the second row (place 1), at its middle. */
   function pressRow1(init: Pointer = {}): void {
     fire(button(1), 'pointerdown', init);
   }
@@ -315,7 +313,6 @@ describe('RowDrag', () => {
   });
 
   describe('with the pointer near an end of the list', () => {
-    /** The list scrolls as far as its rows go: 10 rows, 5 in sight. */
     const frames = (count: number): void => {
       vi.advanceTimersByTime(count * FOLLOW_MS);
     };

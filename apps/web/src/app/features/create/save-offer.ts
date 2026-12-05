@@ -13,13 +13,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { DateSelection } from './date-selection';
 
 /**
- * Without a mouse, the row over a step's arrows, always as tall so that nothing under it moves: in
- * its middle what the step puts in it (the options counter), and at its end, while some marked
- * time on screen has a "+" to show (`savable`), the button that
- * shows them all (`shown`, for each `HourColumn`'s `saving`), the first one taking the focus the
- * button had. The button gives way to them until one is pressed, the times change (as when one
- * is saved), a press lands anywhere else, or Escape, which brings the button back with the focus
- * one may have had. The "+" are looked for in the element the row is in: its step.
+ * Goes in the step that holds the `HourColumn`s: their "+" (`.save`) are looked for in the element
+ * the row is in.
  */
 @Component({
   selector: 'app-save-offer',
@@ -55,10 +50,9 @@ import type { DateSelection } from './date-selection';
 })
 export class SaveOffer {
   /**
-   * The dates and their times: when they change the "+" hide, and the button is back. The step
-   * gives the signal itself, read at each change: a press that changes the times on its way down
-   * (the end of an edit) has changed them before the button hears it, and the "+" it asks for
-   * stay. Not required: the step asks whether the "+" are shown before it has given it.
+   * The step gives the signal itself, read at each change: a press that changes the times on its
+   * way down (the end of an edit) has changed them before the button hears it, and the "+" it asks
+   * for stay. Not required: the step asks whether the "+" are shown before it has given it.
    */
   readonly times = input<Signal<DateSelection>>();
   /** Some day on screen has a marked time: there is a "+" to show. */
@@ -88,13 +82,14 @@ export class SaveOffer {
     this.focusOnceDrawn('.adder');
   }
 
-  /** A click hides the "+", except on one of them, which saves, and on the button that showed them. */
+  /**
+   * A click hides the "+", except on one of them, which saves, and on the button that showed them.
+   */
   protected clicked(event: Event): void {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest('.save, .adder')) this.adding.set(false);
   }
 
-  /** The focus goes to the first of the step that matches, once the page shows it. */
   private focusOnceDrawn(selector: string): void {
     afterNextRender(
       () => {

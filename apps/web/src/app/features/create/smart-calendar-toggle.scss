@@ -5,8 +5,6 @@
   display: flex;
 }
 
-// Red and a little larger under the mouse, as the trash, and so while the box they open is open.
-// Their room is larger than they are, around them, so the row keeps the question's height.
 button {
   @include controls.trash-button;
 
@@ -15,8 +13,10 @@ button {
   justify-content: center;
   width: var(--q-space-11);
   height: var(--q-space-11);
+  // Their room is larger than they are, around them, so the row keeps the question's height.
   margin-block: calc(var(--q-space-4) * -1);
 
+  // While the box they open is open: as `controls.trash-button` under the mouse.
   &[aria-pressed='true'] {
     color: var(--q-danger);
     transform: scale(1.1);
