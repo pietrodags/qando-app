@@ -92,11 +92,7 @@ export class WizardTimes {
   protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /**
-   * The place of a column's trash is left out (`aside`): kept only where this room spares it, it
-   * never takes an hour from the lists, and the trash that comes where it is not kept makes the
-   * step taller.
-   */
+  /** The trash that comes where its place (`aside`) is not kept makes the step taller. */
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD, aside: '.clear-place' },

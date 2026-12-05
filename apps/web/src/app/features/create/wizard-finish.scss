@@ -29,8 +29,7 @@
   line-height: var(--q-lh-normal);
 }
 
-// The same well as `.grow` in `phrase-box.scss`: with one line of text a pill, as a text field;
-// with more it keeps that corner.
+// As `.grow` in `phrase-box.scss`, but its line height.
 .grow {
   display: grid;
   border-radius: calc(var(--q-space-6) + 0.5lh);

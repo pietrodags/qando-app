@@ -63,7 +63,6 @@ export interface EventEnding {
 
 export const NO_ENDING: EventEnding = { deadline: null, note: '', anonymous: false, email: '' };
 
-/** A sign-in code sent from the last step and waited for. */
 export interface CodeWait {
   readonly email: string;
   /** When another code may be asked, in milliseconds since the epoch. */
@@ -313,7 +312,6 @@ export class WizardFinish {
   }
 
   private async sendWhoever(): Promise<CreatedEvent | null> {
-    // Asked again when the last read of the session got no answer.
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (!account) {
       await this.sendCode(this.ending().email, false);
@@ -365,7 +363,7 @@ export class WizardFinish {
   }
 
   private async sendEvent(): Promise<CreatedEvent | 'failed' | 'signed-out'> {
-    // The deadline suggested is the one for today as "Crear" is pressed, not as the step opened.
+    // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
     const deadline = this.deadline();
     const { organizerName, title } = this.details();
