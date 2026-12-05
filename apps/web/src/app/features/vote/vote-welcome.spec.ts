@@ -227,7 +227,6 @@ describe('VoteWelcome', () => {
   it('offers "Privacidad y condiciones" under the choices, before any vote is sent', async () => {
     const fixture = await render(cenaDeVerano);
 
-    // After the choices and the line that says a quick vote failed, never between them.
     const privacy = element(fixture).querySelector('.choices + .send-error + .privacy');
     expect(privacy?.querySelector('app-privacy-link a')?.textContent.trim()).toBe(
       'Privacidad y condiciones',

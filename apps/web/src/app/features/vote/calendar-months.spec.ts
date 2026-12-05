@@ -253,7 +253,6 @@ describe('calendarMonths', () => {
     });
 
     it('keeps two separate overlaps apart, and chains options that overlap one another', () => {
-      // 1–3 overlaps 3–5, which overlaps 5–6: one outline from 1 to 6. 20–21 and 21 are another.
       const [july] = calendarMonths([
         range('2026-07-01', '2026-07-03'),
         range('2026-07-03', '2026-07-05'),
@@ -310,7 +309,6 @@ describe('calendarMonths', () => {
     });
   });
   describe('stripOf', () => {
-    // Thursday 9 → Thursday 16 July 2026, and 10 → 18 over it: an overlap of ten days.
     const long = range('2026-07-09', '2026-07-16');
     const later = range('2026-07-10', '2026-07-18');
 

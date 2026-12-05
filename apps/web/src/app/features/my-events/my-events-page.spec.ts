@@ -51,7 +51,8 @@ describe('MyEventsPage', () => {
   });
 
   afterEach(() => {
-    // The session the app asks for when it starts, as every page's header does.
+    // `Session` asks for the session once created, and the page creates it
+    // (`signInAgainOnceEnded`).
     for (const request of httpTesting.match('/api/auth/session')) request.flush(null);
     httpTesting.verify();
     sessionStorage.clear();
@@ -309,7 +310,7 @@ describe('MyEventsPage', () => {
       const [fixture, ul] = await list();
       layOut(ul, 900, 600, 0);
       fixture.detectChanges();
-      // A wider window: the whole list fits, with nothing left to scroll.
+      // A taller window: the whole list fits, with nothing left to scroll.
       Object.defineProperty(ul, 'clientHeight', { configurable: true, value: 900 });
       window.dispatchEvent(new Event('resize'));
       fixture.detectChanges();

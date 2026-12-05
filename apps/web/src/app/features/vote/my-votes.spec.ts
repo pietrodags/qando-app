@@ -68,7 +68,6 @@ describe('MyVotes', () => {
     const changed: CastVoteBody = { name: 'Luis', votes: { a: 'unavailable', b: 'preferred' } };
     const retried = votes.cast('k3Jd9', changed);
     await settle();
-    // A token sent before may hold a stored vote: the retry edits it, or casts when it holds none.
     const edit = httpTesting.expectOne(mine);
     expect(edit.request.method).toBe('PUT');
     expect(edit.request.headers.get('x-vote-token')).toBe(first);
@@ -76,8 +75,6 @@ describe('MyVotes', () => {
     await settle();
     const second = await answer('k3Jd9');
     await settle();
-    // The first send may have been stored meanwhile, and the cast then keeps its answers: the
-    // changed answers replace them once more.
     const replace = httpTesting.expectOne(mine);
     expect(replace.request.method).toBe('PUT');
     expect(replace.request.body).toEqual(changed);
@@ -392,7 +389,6 @@ describe('MyVotes', () => {
       httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
 
       await expect(read).resolves.toEqual({ kind: 'unread' });
-      // Unread, the link's token does not replace the browser's yet: voting edits its vote first.
       expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('BBBBBBBBBBBBBBBBBBBBBB');
       const sent = votes.cast('k3Jd9', vote);
       await settle();
@@ -416,8 +412,6 @@ describe('MyVotes', () => {
 
       const sent = votes.cast('k3Jd9', vote);
       await settle();
-      // The link's token holds no vote here (of another event, say): the browser's own vote is
-      // read, unshown, and edited only under its name.
       httpTesting.expectOne(mine).flush(null, forbidden);
       await settle();
       const own = httpTesting.expectOne(mine);
@@ -479,7 +473,6 @@ describe('MyVotes', () => {
         expect(request.request.method).toBe('GET');
         expect(request.request.headers.get('x-vote-token')).toBe(BROWSER_TOKEN);
         request.flush(own, { status, statusText: status === 200 ? 'OK' : 'Error' });
-        // The browser's vote is never shown: the link still holds none.
         await expect(read).resolves.toEqual({ kind: 'unknownLink' });
         return votes;
       }
@@ -514,7 +507,6 @@ describe('MyVotes', () => {
 
       it('never takes a token another tab stored meanwhile, whose vote it never showed', async () => {
         const votes = await openedPartialLink({ name: 'María', votes: {} });
-        // Another tab opens the private link of another voter, whose token the browser takes.
         localStorage.setItem('qando.voteToken.k3Jd9', 'CCCCCCCCCCCCCCCCCCCCCC');
 
         void votes.cast('k3Jd9', vote);
@@ -582,7 +574,6 @@ describe('MyVotes', () => {
         expect(ownRead.request.headers.get('x-vote-token')).toBe(BROWSER_TOKEN);
         ownRead.flush(own);
         await expect(read).resolves.toEqual({ kind: 'unknownLink' });
-        // The link's token is not kept: the browser's stays until the voter votes.
         expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(BROWSER_TOKEN);
         return votes;
       }
@@ -657,6 +648,81 @@ describe('MyVotes', () => {
     void alice.cast('k3Jd9', vote);
 
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
+  });
+
+  describe('between two writes another tab may read, from a browser that took a private link', () => {
+    const EARLIER = 'AAAAAAAAAAAAAAAAAAAAAA';
+    const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
+
+    /** The token stored and its mark after each write. */
+    function watchStorage(): (readonly [string | null, string | null])[] {
+      const states: (readonly [string | null, string | null])[] = [];
+      const seen = () => {
+        states.push([
+          localStorage.getItem('qando.voteToken.k3Jd9'),
+          localStorage.getItem('qando.voteToken.k3Jd9.fromLink'),
+        ]);
+      };
+      const { setItem, removeItem } = Storage.prototype;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key: string,
+        value: string,
+      ) {
+        setItem.call(this, key, value);
+        seen();
+      });
+      vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (
+        this: Storage,
+        key: string,
+      ) {
+        removeItem.call(this, key);
+        seen();
+      });
+      return states;
+    }
+
+    function unmarked(states: readonly (readonly [string | null, string | null])[]) {
+      return states.filter(
+        ([token, mark]) => (token === EARLIER || token === LINK_TOKEN) && mark !== token,
+      );
+    }
+
+    beforeEach(() => {
+      localStorage.setItem('qando.voteToken.k3Jd9', EARLIER);
+      localStorage.setItem('qando.voteToken.k3Jd9.fromLink', EARLIER);
+    });
+
+    it('never stores a link’s token without its mark when another link’s vote is shown', async () => {
+      const states = watchStorage();
+      const votes = myVotes();
+      votes.claim('k3Jd9', LINK_TOKEN);
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush({ name: 'Bob', votes: {} });
+      await read;
+
+      expect(states.at(-1)).toEqual([LINK_TOKEN, LINK_TOKEN]);
+      expect(unmarked(states)).toEqual([]);
+    });
+
+    it('never stores a link’s token without its mark when a new vote is cast behind an unknown link', async () => {
+      const votes = myVotes();
+      votes.claim('k3Jd9', LINK_TOKEN);
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush(null, forbidden);
+      await settle();
+      httpTesting.expectOne(mine).flush({ name: 'Bob', votes: {} });
+      await read;
+      const states = watchStorage();
+
+      void votes.cast('k3Jd9', vote);
+      const token = await answer('k3Jd9');
+
+      expect(states.at(-1)).toEqual([token, null]);
+      expect(unmarked(states)).toEqual([]);
+    });
   });
 
   describe('whether a cast replaced a vote stored before', () => {

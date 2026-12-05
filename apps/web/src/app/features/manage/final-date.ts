@@ -121,7 +121,6 @@ export class FinalDate {
   protected readonly recommended = computed<ReadonlySet<string>>(
     () => new Set(this.event().recommendedOptionIds),
   );
-  /** "Madrid" when an option has a time and the browser is in another zone. */
   protected readonly zone = computed<string | null>(() => {
     const { options, confirmedOption, timeZone } = this.event();
     const timed = [...options, confirmedOption].some((option) => option?.time != null);
@@ -206,7 +205,6 @@ export class FinalDate {
     }
   }
 
-  /** "el viernes 10 de julio", "del lunes 6 al viernes 10 de julio". */
   private withArticle(option: Option): string {
     return this.translate(`manage.dateWithArticle.${option.dates.kind}`, {
       date: this.labels.plain(option),

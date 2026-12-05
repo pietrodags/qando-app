@@ -408,7 +408,6 @@ describe('ManagePage', () => {
 
   it('shows the date confirmed meanwhile when another was confirmed first', async () => {
     await opened(cena);
-    // July 6 chosen, but July 10 was confirmed meanwhile (another tab).
     element().querySelectorAll<HTMLInputElement>('input[type="radio"]')[0]!.click();
     await fixture.whenStable();
     confirmButton().click();

@@ -26,7 +26,6 @@
           />
         </ng-template>
         <ng-template [appStep]="'vote.step' | transloco: { step: 2 }">
-          <!-- Covered by the confirmation: out of reach of the keyboard and screen readers. -->
           <app-vote-days
             [inert]="confirming()"
             [options]="event.value().options"

@@ -16,7 +16,6 @@ interface Charted {
 interface Bar {
   readonly result: ResultsOption;
   readonly firstAlternative: boolean;
-  /** The answers this bar shows since the last change and not before it: they grow in. */
   readonly entering: ReadonlySet<Answer>;
 }
 

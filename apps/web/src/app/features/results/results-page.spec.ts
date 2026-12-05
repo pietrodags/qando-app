@@ -491,7 +491,6 @@ describe('ResultsPage', () => {
       return harness.fixture.nativeElement as HTMLElement;
     }
 
-    /** The event was cancelled since the management page was read. */
     const cancelled: [object, { status: number; statusText: string }] = [
       {
         error: {
@@ -711,7 +710,6 @@ describe('ResultsPage', () => {
       const second = element(fixture).querySelector('main > [aria-live="polite"] > *');
 
       expect(said(fixture)).toBe('Resultados actualizados');
-      // A new line in the region, so screen readers say it again.
       expect(second).not.toBe(first);
     });
   });

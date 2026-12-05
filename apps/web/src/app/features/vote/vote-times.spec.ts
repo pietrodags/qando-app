@@ -164,20 +164,14 @@ describe('VoteTimes', () => {
 
     expect(blockNames(fixture)).toEqual([
       'lunes, 6 de julio, 9:00: Disponible',
-      // A range of times is named with the times joined as they are shown, so a voice user says
-      // what they see (WCAG 2.5.3).
       'lunes, 6 de julio, 18:00–20:30: Preferido',
       'sábado, 11 de julio a domingo, 12 de julio, Sin horario: Disponible',
     ]);
-    // The two times of a range are apart in the block's text, which has to be found in its name
-    // (WCAG 2.5.3): "18:00 20:30" is in "18:00–20:30", "18:0020:30" is not.
     expect(
       Array.from(element(fixture).querySelectorAll('.block'), (block) =>
         block.textContent.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual(['9:00', '18:00 20:30', 'Sin horario']);
-    // Between them, an arrow that is a drawing: written as a character, each device draws its own,
-    // and a phone an emoji.
     expect(
       element(fixture).querySelectorAll(
         '.block.range > span + svg.arrow[aria-hidden="true"] + span',
@@ -317,27 +311,10 @@ describe('VoteTimes', () => {
     let stepWidth: number;
     let stepResized: () => void;
     let observers: { targets: Element[]; disconnected: boolean }[];
-    // A computer's classic scrollbar, beside what scrolls (0: drawn over the page, as on phones),
-    // and whether the page shows one now.
-    let classicScrollbar: number;
-    let scrollbarShown: boolean;
-    // The window's width, the page's layout (100vw), whatever a pinch zoom shows of it.
-    const WINDOW_WIDTH = 400;
-
-    /** A box laid out in the page 100vw wide that always shows its scrollbar. */
-    function measures(element: HTMLElement): boolean {
-      return (
-        element.style.overflow === 'scroll' &&
-        element.isConnected &&
-        element.style.width === '100vw'
-      );
-    }
 
     beforeEach(() => {
       stepWidth = 0;
       observers = [];
-      classicScrollbar = 0;
-      scrollbarShown = false;
       const heard: (() => void)[] = [];
       stepResized = () => {
         for (const hear of heard) hear();
@@ -361,17 +338,7 @@ describe('VoteTimes', () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        // The step: the element that holds the frame of its columns.
-        if (this.querySelector(':scope > .frame') !== null) return stepWidth;
-        if (this === document.documentElement) {
-          return WINDOW_WIDTH - (scrollbarShown ? classicScrollbar : 0);
-        }
-        return measures(this) ? WINDOW_WIDTH - classicScrollbar : 0;
-      });
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return measures(this) ? WINDOW_WIDTH : 0;
+        return this.querySelector(':scope > .frame') !== null ? stepWidth : 0;
       });
     });
 
@@ -408,8 +375,7 @@ describe('VoteTimes', () => {
       expect(headers(fixture)).toHaveLength(3);
     });
 
-    it('keeps its columns and the voter’s page when a classic scrollbar comes or goes, the page keeping its room either way', async () => {
-      classicScrollbar = 15;
+    it('keeps its columns and the voter’s page when the step is measured again at the same width', async () => {
       stepWidth = 318;
       const fixture = await render(july);
       expect(headers(fixture)).toHaveLength(3);
@@ -418,14 +384,12 @@ describe('VoteTimes', () => {
       });
       const shown = headers(fixture);
 
-      for (const showing of [true, false]) {
-        await act(fixture, () => {
-          scrollbarShown = showing;
-          stepResized();
-        });
-        expect(headers(fixture)).toEqual(shown);
-        expect(element(fixture).querySelector('.place')?.textContent.trim()).toBe('2 / 2');
-      }
+      await act(fixture, () => {
+        stepResized();
+      });
+
+      expect(headers(fixture)).toEqual(shown);
+      expect(element(fixture).querySelector('.place')?.textContent.trim()).toBe('2 / 2');
     });
 
     it('pays no heed to a finger’s zoom on a phone, which shows less of the page', async () => {

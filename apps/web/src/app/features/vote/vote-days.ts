@@ -108,7 +108,6 @@ export class VoteDays {
   protected readonly months = computed(() => calendarMonths(this.options()));
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly pageCount = computed<number>(() => this.months().length);
-  /** On the first month when the options are replaced: the months are others. */
   protected readonly page: WritableSignal<number> = linkedSignal<readonly Option[], number>({
     source: this.options,
     computation: () => 0,
@@ -127,7 +126,6 @@ export class VoteDays {
     const [month, painted] = [this.month(), this.painted()];
     return month && painted ? shapeIn(month, painted) : new Map<string, Shape>();
   });
-  /** The chips of the outlined day under the mouse: they lift. */
   protected readonly liftedChips = signal<readonly DateChoice[]>([]);
   private readonly wide = signal(window.matchMedia(WIDE_QUERY).matches);
   protected readonly phone = computed(() => !this.wide());

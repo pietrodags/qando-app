@@ -262,7 +262,8 @@ describe('VotePage', () => {
       it('puts the covered days out of reach while confirming, and back afterwards', async () => {
         const fixture = await opened();
         await chooseDays(fixture);
-        // A pointer or the keyboard leaves the focus on the check that opens the confirmation.
+        // The keyboard, or a press in most browsers, leaves the focus on the check that opens the
+        // confirmation.
         const done = button(fixture, /Confirmar mis días/);
         done.focus();
         done.click();

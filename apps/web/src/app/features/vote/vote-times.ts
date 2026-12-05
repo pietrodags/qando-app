@@ -123,9 +123,6 @@ export class VoteTimes {
     timePages(this.options(), this.entryAnswers(), this.perPage()),
   );
   protected readonly pageCount = computed<number>(() => this.pages().length);
-  /**
-   * Back on the first page when a page comes to hold more or fewer columns: the pages are others.
-   */
   protected readonly page: WritableSignal<number> = linkedSignal<number, number>({
     source: this.perPage,
     computation: () => 0,

@@ -670,7 +670,6 @@ describe('VoteDays', () => {
   });
 
   describe('with options that overlap', () => {
-    // Tuesday 7 → Friday 10 and Wednesday 8 → Saturday 11 July 2026 share 8, 9 and 10.
     const first: Option = {
       id: 'first',
       dates: { kind: 'range', start: '2026-07-07', end: '2026-07-10' },
@@ -724,7 +723,6 @@ describe('VoteDays', () => {
       ]);
       expect(outlined(fixture, 7).classList).toContain('joins-next');
       expect(outlined(fixture, 11).classList).toContain('joins-previous');
-      // The days between the overlap's ends are dimmed, as a range's.
       expect(classesOf(fixture, 'day.outlined.middle')).toEqual(['8', '9', '10']);
     });
 
@@ -835,7 +833,6 @@ describe('VoteDays', () => {
       // are dimmed by the chip's span.
       expect(outlined(fixture, 8).classList).not.toContain('joins-previous');
       expect(classesOf(fixture, 'day.outlined.middle')).toEqual(['9', '10']);
-      // 7 keeps its outline, still joined to the painted days.
       expect(outlined(fixture, 7).classList).toContain('joins-next');
       expect(outlined(fixture, 7).classList).not.toContain('painted');
 
@@ -847,8 +844,6 @@ describe('VoteDays', () => {
 
     it('paints them while the keyboard focus is on the chip', async () => {
       const fixture = await render(overlapping);
-      // Only an element in the document takes the focus.
-      document.body.append(element(fixture));
 
       await act(fixture, () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));

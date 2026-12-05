@@ -348,8 +348,8 @@ describe('FinalDate', () => {
   it('holds the confirmation while the API limits the requests, saying for how long', async () => {
     await render(cena, { failure: { kind: 'limited', seconds: 30 } });
 
-    // Said above the button, which counts the seconds down, held (not greyed out like a button
-    // waiting for a choice).
+    // Said above the button, which counts the seconds down; `waiting` gives it the not-allowed
+    // cursor, where a button waiting for a choice has the default one.
     expect(element().querySelector('.wait + .actions > button.confirm')).toBe(confirmButton());
     expect(text(element().querySelector('.wait [role="alert"]'))).toBe(
       'Hay demasiadas visitas desde tu red en este momento.',

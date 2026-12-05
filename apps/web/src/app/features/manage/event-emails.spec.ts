@@ -308,7 +308,6 @@ describe('EventEmails', () => {
       httpTesting.expectOne(summaryRetry).flush(pendingSummary);
       await update();
 
-      // Without reading the event again: the answer is the email's new state.
       expect(fixture.componentInstance.handed).toEqual([
         { kind: 'managed', event: withEmails(pendingSummary, waitingClosing) },
       ]);
@@ -316,9 +315,9 @@ describe('EventEmails', () => {
         { state: 'Enviando…', button: null },
         { state: 'Se enviará al cerrar la votación', button: null },
       ]);
-      // The button is gone: the keyboard's focus goes to the email's new state, not the page's top.
       expect(document.activeElement).toBe(section().querySelector('.state'));
-      // Settles the read that a pending summary starts 10 seconds later.
+      // Taking the section away stops the read of the event it starts 10 seconds later while an
+      // email is being sent.
       fixture.componentInstance.shown.set(false);
       fixture.detectChanges();
     });
