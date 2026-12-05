@@ -17,11 +17,9 @@ const NO_MOUSE = '(hover: none), (pointer: coarse)';
 const NARROWEST = '(max-width: 319.98px)';
 const NARROW_MOUSE = '(max-width: 419.98px) and (hover: hover) and (pointer: fine)';
 
-// As the column's stylesheet lays them out: rows of 35 px, 6 px apart.
 const ROW = 35;
 const GAP = 6;
 
-// A column starts 120 px after the one before it.
 const STRIDE = 120;
 
 function at(time: string): DayTime {
@@ -80,7 +78,6 @@ describe('WizardTimes', () => {
   let placeHeight: number;
   let innerHeight: number;
 
-  /** The lists lay their rows out as a browser would; the step's card ends 100 px below. */
   function layOut(): void {
     const height = (list: HTMLElement): number => {
       const set = Number.parseFloat(list.style.blockSize);
@@ -767,7 +764,6 @@ describe('WizardTimes', () => {
 
   describe('the years', () => {
     beforeEach(() => {
-      // Today, for the years: 2026 is this year.
       vi.setSystemTime(new Date('2026-06-15T10:00:00'));
     });
 
@@ -892,7 +888,6 @@ describe('WizardTimes', () => {
 
     it('leaves the place of a column’s trash out of what goes below the hours', async () => {
       screen.set(WIDE, false);
-      // The card ends as far below the lists, the place of the trash in it: 40 px of the 100.
       placeHeight = 40;
       await render(twoDays);
 

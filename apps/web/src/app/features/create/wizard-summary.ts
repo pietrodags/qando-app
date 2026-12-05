@@ -57,10 +57,8 @@ type SummaryOption =
 type SummaryColumn = TimeColumn & {
   readonly key: string;
   readonly name: string;
-  /** Its "Editar", as screen readers hear it: a range of days has none. */
   readonly edit?: string;
   readonly options: readonly SummaryOption[];
-  /** How many options show before the column scrolls; `null` when they all do. */
   readonly fold: number | null;
 };
 
@@ -242,13 +240,11 @@ export class WizardSummary {
     };
   }
 
-  /** `2026-06-20` → "sábado, 20 de junio". */
   private dayName(date: string): string {
     return this.dayFormat.format(Date.parse(date));
   }
 }
 
-/** `09:30` → 9 and :30. */
 function clockOf(time: string): Clock {
   return { hour: String(Number(time.slice(0, 2))), minutes: time.slice(2) };
 }

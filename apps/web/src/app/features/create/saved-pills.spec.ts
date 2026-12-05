@@ -85,7 +85,6 @@ describe('SavedPills', () => {
       get: () => list().children.length * (PILL + GAP) - GAP,
     });
     Object.defineProperty(list(), 'clientHeight', {
-      // Without a height of its own the list shows all it holds.
       get: () =>
         list().style.blockSize === ''
           ? list().scrollHeight
@@ -149,10 +148,8 @@ describe('SavedPills', () => {
     await fixture.whenStable();
   }
 
-  /** A pointer event as jsdom has them: a mouse event that says which pointer made it. */
   async function point(target: Element, type: string, pointerType = 'mouse'): Promise<void> {
-    const event = new MouseEvent(type);
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const event = new PointerEvent(type, { pointerType });
     target.dispatchEvent(event);
     await fixture.whenStable();
   }

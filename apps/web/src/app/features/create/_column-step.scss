@@ -22,8 +22,6 @@
     --arrows: 0;
   }
 
-  // The room of the ︿ over a column's box, as tall as the one over a day's hours (HourColumn):
-  // every box, of hours or of times, starts at the same height in the times and their summary.
   @include controls.fold-size(--fold-room);
 
   @include bp.from-tablet {

@@ -308,7 +308,6 @@ describe('OrganizerNameField', () => {
     });
 
     it('is asked for the account signed in once the name another’s proposed is taken away', async () => {
-      // The holder empties a name proposed for an account that is no longer the one signed in.
       const fixture = await render('Ana G.', bea);
       httpTesting.expectNone(NAME_ASKED);
 

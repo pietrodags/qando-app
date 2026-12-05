@@ -39,11 +39,10 @@ describe('CreatePage', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     localStorage.clear();
     sessionStorage.clear();
-    // jsdom has none: some tests stand it in.
-    delete (Element.prototype as Partial<Element>).getAnimations;
   });
 
   async function render(): Promise<ComponentFixture<CreatePage>> {
@@ -275,13 +274,7 @@ describe('CreatePage', () => {
   });
 
   describe('with times asked for', () => {
-    beforeEach(() => {
-      // jsdom scrolls nothing; a column of hours opens scrolled to 9:00.
-      HTMLElement.prototype.scrollTo = () => {};
-    });
-
     afterEach(() => {
-      Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
       removeTestPage();
     });
 
@@ -359,8 +352,6 @@ describe('CreatePage', () => {
       // A part that leaves is held on the page by Angular's leave animations, off in tests by
       // default.
       TestBed.configureTestingModule({ animationsEnabled: true });
-      // The steps' own leave animations, CSS ones, which jsdom does not play.
-      Element.prototype.getAnimations = (): Animation[] => [];
       const clock = installMotionClock();
       onTestFinished(() => {
         clock.uninstall();
@@ -398,7 +389,6 @@ describe('CreatePage', () => {
 
     it('fades the times out where they were, out of reach, as their summary comes, and the summary as the times come back, their arrows and the counter over them carried with the card and their questions changed by cut', async () => {
       TestBed.configureTestingModule({ animationsEnabled: true });
-      Element.prototype.getAnimations = (): Animation[] => [];
       const clock = installMotionClock();
       onTestFinished(() => {
         clock.uninstall();
@@ -530,7 +520,7 @@ describe('CreatePage', () => {
 
     function endlessMotion(): void {
       const endless = { finished: new Promise<Animation>(() => undefined) } as Animation;
-      Element.prototype.getAnimations = (): Animation[] => [endless];
+      vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([endless]);
     }
 
     function stepThree(fixture: ComponentFixture<CreatePage>): string[] {
@@ -652,7 +642,6 @@ describe('CreatePage', () => {
       resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
     };
 
-    /** Lets a settled request's promise chain run. */
     function settle(): Promise<void> {
       return new Promise((resolve) => setTimeout(resolve));
     }

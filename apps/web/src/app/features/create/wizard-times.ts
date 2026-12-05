@@ -132,7 +132,6 @@ export class WizardTimes {
     };
   }
 
-  /** `2026-06-20` → "sábado, 20 de junio". */
   private dayName(date: string): string {
     return this.dayFormat.format(Date.parse(date));
   }

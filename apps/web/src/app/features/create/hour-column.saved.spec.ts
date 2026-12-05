@@ -144,8 +144,7 @@ describe('HourColumn, its saved times', () => {
   }
 
   async function pointer(target: Element, type: string, pointerType = 'mouse'): Promise<void> {
-    const event = new MouseEvent(type);
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const event = new PointerEvent(type, { pointerType });
     target.dispatchEvent(event);
     await fixture.whenStable();
   }
@@ -769,14 +768,14 @@ describe('HourColumn, its saved times', () => {
 
     describe('under a drag of the mouse', () => {
       function drag(target: EventTarget, type: string, hourOfDay: number): void {
-        const event = new MouseEvent(type, {
+        const event = new PointerEvent(type, {
           bubbles: true,
           clientX: 140,
           clientY: 100 + hourOfDay * (ROW + GAP) + ROW / 2,
           buttons: type === 'pointerup' ? 0 : 1,
+          pointerType: 'mouse',
+          pointerId: 1,
         });
-        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
-        Object.defineProperty(event, 'pointerId', { value: 1 });
         target.dispatchEvent(event);
       }
 

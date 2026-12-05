@@ -63,7 +63,7 @@ export class PhraseBox {
   protected readonly unread = signal<'failed' | 'limited' | 'denied' | null>(null);
   readonly ready = computed<boolean>(() => this.text().trim() !== '' && !this.waiting());
 
-  /** How many answers stopped being waited for: one that comes after another did is dropped. */
+  /** Raised when an answer awaited stops being wanted (`clear()`, the box's end), to drop it. */
   private dropped = 0;
 
   constructor() {

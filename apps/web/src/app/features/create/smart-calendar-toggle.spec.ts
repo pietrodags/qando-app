@@ -49,8 +49,11 @@ describe('SmartCalendarToggle', () => {
   }
 
   function fire(target: Element, type: string, init: { pointerType?: string; to?: Element } = {}) {
-    const event = new MouseEvent(type, { bubbles: true, relatedTarget: init.to ?? null });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      relatedTarget: init.to ?? null,
+      pointerType: init.pointerType ?? 'mouse',
+    });
     target.dispatchEvent(event);
   }
 

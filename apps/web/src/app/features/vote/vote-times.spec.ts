@@ -240,8 +240,7 @@ describe('VoteTimes', () => {
   it('ignores a double tap: a quick second tap only corrects the first', async () => {
     const fixture = await render([nine]);
     const block = button(fixture, /9:00:/);
-    const touch = new MouseEvent('pointerdown', { bubbles: true });
-    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    const touch = new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
 
     await act(fixture, () => {
       block.dispatchEvent(touch);
@@ -256,8 +255,7 @@ describe('VoteTimes', () => {
   it('makes a time the preferred one when a finger rests on it', async () => {
     const fixture = await render([nine]);
     vi.useFakeTimers();
-    const touch = new MouseEvent('pointerdown', { bubbles: true });
-    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    const touch = new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
 
     button(fixture, /9:00:/).dispatchEvent(touch);
     vi.advanceTimersByTime(HOLD_MS);

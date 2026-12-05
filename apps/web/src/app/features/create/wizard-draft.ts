@@ -101,7 +101,6 @@ function keptDraft(): WizardDraft | null {
   }
 }
 
-/** The draft as it can go on, with `first` as today. */
 function asOf(draft: WizardDraft, first: string): WizardDraft {
   const dates = withoutDatesBefore(draft.dates, first);
   const { deadline } = draft.ending;

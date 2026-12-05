@@ -9,8 +9,6 @@
   flex-direction: column;
 }
 
-// Its ︿ and ﹀ in the room of the times' (`--fold-room`), so that the boxes start where the hours
-// did.
 .fold-row {
   block-size: var(--fold-room);
 }

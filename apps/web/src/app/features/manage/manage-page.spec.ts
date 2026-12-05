@@ -295,8 +295,7 @@ describe('ManagePage', () => {
     )!;
     const tip = () => element().querySelector('footer app-tooltip');
     const pointer = (pointerType: string) => {
-      const event = new MouseEvent('pointerenter', { bubbles: true });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      const event = new PointerEvent('pointerenter', { bubbles: true, pointerType });
       link.dispatchEvent(event);
     };
 

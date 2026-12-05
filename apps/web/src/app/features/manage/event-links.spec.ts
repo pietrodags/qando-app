@@ -151,8 +151,7 @@ describe('EventLinks', () => {
     const open = well(1).querySelector('a')!;
     const tip = () => well(1).querySelector('app-tooltip');
     const pointer = (pointerType: string) => {
-      const event = new MouseEvent('pointerenter', { bubbles: true });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      const event = new PointerEvent('pointerenter', { bubbles: true, pointerType });
       open.dispatchEvent(event);
     };
 

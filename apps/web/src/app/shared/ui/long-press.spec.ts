@@ -40,12 +40,12 @@ describe('LongPress', () => {
   });
 
   function pointer(type: string, init: { pointerType?: string; x?: number; y?: number } = {}) {
-    const event = new MouseEvent(type, {
+    const event = new PointerEvent(type, {
       bubbles: true,
       clientX: init.x ?? 0,
       clientY: init.y ?? 0,
+      pointerType: init.pointerType ?? 'touch',
     });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'touch' });
     button.dispatchEvent(event);
     fixture.detectChanges();
   }

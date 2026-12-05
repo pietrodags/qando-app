@@ -28,7 +28,6 @@ const tokenOf = (request: TestRequest): string | null =>
   request.request.headers.get('X-Management-Token');
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 
-/** Lets a settled request's promise chain run. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -103,7 +102,6 @@ describe('WizardFinish', () => {
     return found;
   }
 
-  /** The deadline as its three selects show it: "27 noviembre 2026". */
   function deadlineShown(): string {
     return Array.from(element().querySelectorAll('app-deadline-field select'))
       .map((select) =>

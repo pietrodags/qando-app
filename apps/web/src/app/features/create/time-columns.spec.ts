@@ -144,7 +144,6 @@ describe('the columns of the times step', () => {
     expect(years(1, 1)).toEqual({ start: '2026', end: '2027' });
     expect(years(0, 1)).toEqual(NO_YEARS);
     expect(years(2, 2)).toEqual({ start: '2027', end: null });
-    // Seen from the next year.
     expect(years(0, 1, '2027-01-05')).toEqual({ start: '2026', end: null });
     expect(years(1, 2, '2027-01-05')).toEqual({ start: '2026', end: '2027' });
     expect(years(2, 2, '2027-01-05')).toEqual(NO_YEARS);

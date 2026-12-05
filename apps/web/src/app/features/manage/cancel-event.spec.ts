@@ -81,8 +81,7 @@ describe('CancelEvent', () => {
   }
 
   function fire(target: Element, type: string, pointerType = 'mouse'): void {
-    const event = new MouseEvent(type, { bubbles: true });
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const event = new PointerEvent(type, { bubbles: true, pointerType });
     target.dispatchEvent(event);
   }
 

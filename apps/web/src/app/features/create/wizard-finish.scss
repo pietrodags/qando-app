@@ -42,7 +42,6 @@
     background: var(--q-surface);
   }
 
-  // The text laid out again, unseen: the row is as tall as it, and the text box fills the row.
   &::after {
     content: attr(data-text) ' ';
     visibility: hidden;
@@ -152,7 +151,6 @@
   }
 }
 
-// Wider than anonymous voting's own row, so the tip reads in a few lines and stays on the card.
 .help {
   max-inline-size: min(100%, var(--q-help-tip-width));
 }

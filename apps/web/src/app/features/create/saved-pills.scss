@@ -125,7 +125,6 @@
   }
 }
 
-// The well is the list alone, between ︿ and ﹀.
 :host(.stacked):has(.fold)::before,
 :host(.stacked):has(.fold)::after {
   inset-block: var(--fold-size);

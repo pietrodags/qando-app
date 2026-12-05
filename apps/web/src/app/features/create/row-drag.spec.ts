@@ -74,15 +74,15 @@ describe('RowDrag', () => {
   const middle = (place: number): number => TOP + place * PITCH + 17;
 
   function fire(target: Element | Document, type: string, init: Pointer = {}): void {
-    const event = new MouseEvent(type, {
+    const event = new PointerEvent(type, {
       bubbles: true,
       clientX: init.x ?? 140,
       clientY: init.y ?? middle(1),
       buttons: init.buttons ?? 1,
       button: init.button ?? 0,
+      pointerType: init.pointerType ?? 'mouse',
+      pointerId: init.pointerId ?? 1,
     });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
-    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
     target.dispatchEvent(event);
   }
 

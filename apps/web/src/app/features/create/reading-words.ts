@@ -161,7 +161,6 @@ function dayNumber(date: string): number {
   return Number(date.slice(8));
 }
 
-/** `09:30` → "9:30". */
 function clock(time: string): string {
   return `${String(Number(time.slice(0, 2)))}${time.slice(2)}`;
 }

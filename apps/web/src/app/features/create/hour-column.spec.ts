@@ -402,14 +402,14 @@ describe('HourColumn', () => {
     }
 
     function pointer(target: EventTarget, type: string, y: number, pointerType = 'mouse'): void {
-      const event = new MouseEvent(type, {
+      const event = new PointerEvent(type, {
         bubbles: true,
         clientX: 140,
         clientY: y,
         buttons: type === 'pointerup' ? 0 : 1,
+        pointerType,
+        pointerId: 1,
       });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
-      Object.defineProperty(event, 'pointerId', { value: 1 });
       target.dispatchEvent(event);
     }
 

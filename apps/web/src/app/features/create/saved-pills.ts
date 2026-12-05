@@ -67,7 +67,6 @@ export class SavedPills<T> {
         const items = this.pills().map(({ item }) => item);
         const before = this.drawn;
         this.drawn = items;
-        // The pills a list is first drawn with have not joined it.
         if (before === null) return;
         const joined = items.findIndex((item) => !before.includes(item));
         if (joined !== -1) this.fold().reveal(joined, joined);
