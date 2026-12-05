@@ -1,5 +1,4 @@
 @if (code(); as wait) {
-  <!-- The code sent by "Crear" without a session: its arrows give way to "Cambiar email". -->
   <div class="code-step">
     @if (wait.sessionExpired) {
       <p class="expired" role="alert">{{ 'create.finish.sessionExpired' | transloco }}</p>
@@ -15,9 +14,7 @@
     />
   </div>
 } @else {
-  <!-- A form so that "Crear" sends it; the browser checks nothing itself. -->
   <form class="finish" [class.busy]="busy()" [formRoot]="fields">
-    <!-- Off as a whole while the event is on its way. -->
     <fieldset class="fields" [disabled]="busy()">
       <p id="deadline-label" class="label">{{ 'create.finish.deadlineLabel' | transloco }}</p>
       <app-deadline-field
@@ -33,7 +30,6 @@
         }
       </div>
 
-      <!-- The note folds under its question, which shares a row with anonymous voting. -->
       <div class="row">
         <button
           id="event-note-toggle"
@@ -57,7 +53,6 @@
           </svg>
         </button>
 
-        <!-- Anonymous voting: its ⓘ, its name, then its switch; its tip is placed in the row. -->
         <div class="anonymous">
           <button
             #info
@@ -94,9 +89,9 @@
           }
         </div>
       </div>
-      <!-- The note and its count unfold under the question together. -->
       <div class="note-block" *appUnfold="noteOpen()">
-        <!-- The text box grows with what is written: its wrapper lays the same text out under it. -->
+        <!-- The text box grows with what is written: its wrapper lays the same text out under
+             it. -->
         <div class="grow" [attr.data-text]="ending().note">
           <textarea
             #noteField
@@ -124,7 +119,6 @@
       />
 
       @if (account(); as account) {
-        <!-- Signed in, the email needs no label: it is shown, not asked. -->
         <p class="email">{{ account.email }}</p>
         <p class="not-you">
           {{ 'create.finish.notYou' | transloco }}
@@ -153,7 +147,8 @@
             {{ 'signIn.email.invalid' | transloco }}
           </p>
         } @else {
-          <!-- The field is described by the sentence alone; the link closes the line, a space apart. -->
+          <!-- The field is described by the sentence alone; the link closes the line, a space
+               apart. -->
           <p class="email-said">
             <span id="event-email-hint">{{ 'create.finish.codeHint' | transloco }} </span
             ><app-privacy-link />

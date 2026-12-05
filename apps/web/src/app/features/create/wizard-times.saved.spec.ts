@@ -231,7 +231,6 @@ describe('WizardTimes, saving times', () => {
   });
   describe('with a column out of sight', () => {
     const DAYS = ['2026-06-20', '2026-06-21', '2026-06-22', '2026-06-23', '2026-06-24'];
-    /** Five days, four on screen: the first and the second have a marked time. */
     const FIVE: DateSelection = {
       ...NO_DATES,
       timed: true,
@@ -321,7 +320,6 @@ describe('WizardTimes, saving times', () => {
   });
 
   describe('one option short of the most an event takes', () => {
-    /** Ranges saved on the dates step, each an option, to fill the event up to `options`. */
     function filledTo(options: number, times: Record<string, Partial<DayTimes>>): DateSelection {
       const selection = selectionWith(times);
       const saved = Array.from({ length: options - optionCount(selection) }, (_, day) => ({
@@ -336,7 +334,6 @@ describe('WizardTimes, saving times', () => {
       return list.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
     }
 
-    /** The saved 9:00 of Saturday, like a marked one, is edited to 9:15: an option more once it ends. */
     async function editToOneMore(times: Record<string, Partial<DayTimes>>): Promise<void> {
       await render(filledTo(59, times), false);
       await click(pills()[0]!);

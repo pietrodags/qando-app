@@ -35,19 +35,14 @@ import { SaveOffer } from './save-offer';
 import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
 import { today } from './today';
 
-/**
- * From this width (the tablet breakpoint) the hours of the open column keep their own height;
- * below it, they show the hours that leave the step's card on screen.
- */
+/** The tablet breakpoint of the stylesheets (`_breakpoints.scss`). */
 const WIDE_QUERY = '(min-width: 650px)';
 
-/** A time as drawn: its hour, and its minutes in small. */
 interface Clock {
   readonly hour: string;
   readonly minutes: string;
 }
 
-/** One option of a column, as it will be voted: a time, a range of times, or the whole day. */
 type SummaryOption =
   | { readonly kind: 'single'; readonly key: string; readonly name: string; readonly at: Clock }
   | {
@@ -59,7 +54,6 @@ type SummaryOption =
     }
   | { readonly kind: 'whole-day'; readonly key: string };
 
-/** A column as the step shows it: its options, and its name for screen readers. */
 type SummaryColumn = TimeColumn & {
   readonly key: string;
   readonly name: string;
@@ -70,39 +64,6 @@ type SummaryColumn = TimeColumn & {
   readonly fold: number | null;
 };
 
-/**
- * The summary of the times, the second part of step 3, in the times' place in the same card: every
- * option as it will be voted, for the organizer to look over before the last step. The columns are the times
- * step's, in its order (`columnWindow`), and as many on screen (`ColumnStrip`): a date of its own
- * lists its times once each, marked and saved, by when they start and then by when they end, or
- * "Sin horario" without any; a range of days is one option, "Sin horario". Each option is drawn
- * as the voting page draws it, and a column longer than the voting page shows scrolls inside its
- * box under ︿ and ﹀, which the keyboard reaches by the box itself. Each column is a list named
- * after its day ("lunes, 6 de julio"); a time range is heard as "20:00–22:00". As on the times
- * step, the chevrons at each side move the columns one at a time with a mouse (`ColumnArrow`), a
- * finger slides them, and the step's two round arrows leave it from any place (`StepPager`): back
- * to the times, or on. It opens on the columns the times showed. The years of the days on screen
- * are over the columns and the options counter over the arrows, as on the times step.
- *
- * A column of a date of its own is corrected in place: pressed anywhere (but on its ︿ ﹀), or
- * with its "Editar", which the keyboard reaches and the mouse shows over the column, it becomes
- * the times step's column of its day (`HourColumn`), in its place among the others, and what is
- * corrected there is given to the dates at once. Below 650 px its hours are those that leave the
- * card on screen, and without a mouse the row of the button that shows the "+" of its marked
- * times (`SaveOffer`) is over the arrows while it is open. It closes, with what was corrected,
- * with its check ("Listo") or Escape, which give the focus back to its "Editar", with a press
- * anywhere outside it, which opens the column pressed if it is one, and when the columns move.
- * A range of days has nothing to correct.
- *
- * As the summary and the times take each other's place, the page is kept as tall as was seen of
- * it (`PartHandover`), so that its question and its columns are where the times'
- * were, also with the page scrolled down to the arrows; the card ends where its columns do. The
- * part that goes fades out where it was as the other fades in (`Swap`).
- *
- * A page that edits an event's options makes the summary the last step (`finish`): its arrow
- * forward is then a tick, with a spinner in its place while what it set going is under way. What
- * the page puts inside the step shows under the arrows.
- */
 @Component({
   selector: 'app-wizard-summary',
   hostDirectives: [Swap],
@@ -128,18 +89,14 @@ type SummaryColumn = TimeColumn & {
   },
 })
 export class WizardSummary {
-  /** The dates chosen, with their times, as corrected on a column opened here. */
   readonly selection = model.required<DateSelection>();
   /**
    * The first column the organizer asked to see, shared with the times so that each opens on the
    * columns the other showed: the window says where it can be.
    */
   readonly place = model(0);
-  /** How the step ends the steps, when it is the last one: its arrow forward is a tick. */
   readonly finish = input<StepFinish | null>(null);
-  /** The organizer goes back to the times. */
   readonly back = output();
-  /** The organizer goes on to the next step. */
   readonly next = output();
 
   private readonly transloco = inject(TranslocoService);
@@ -150,9 +107,7 @@ export class WizardSummary {
     timeZone: 'UTC',
   });
 
-  /** Today, whose year goes unnamed over the columns. */
   private readonly today = today();
-  /** How many columns are on screen at a time. */
   protected readonly visible = columnsOnScreen();
   private readonly window = computed<ColumnWindow>(() =>
     columnWindow(this.selection(), this.place(), this.visible(), this.today),
@@ -162,27 +117,18 @@ export class WizardSummary {
   protected readonly columns = computed<readonly SummaryColumn[]>(() =>
     this.window().columns.map((column) => this.viewOf(column)),
   );
-  /** The years over the columns on screen. */
   protected readonly years = computed<ColumnYears>(() => this.window().years);
 
-  /** The device has no mouse: the column to correct is touched, and its "+" asked for. */
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
-  /** The day whose column is open to correct; `null` while none is. */
   protected readonly opened = signal<string | null>(null);
-  /** The open column, there while one is. */
   private readonly openColumn = viewChild(HourColumn);
-  /** A saved time of the open column is being edited from its pill: Escape undoes the edit first. */
   protected readonly editingSaved: WritableSignal<boolean> = linkedSignal<string | null, boolean>({
     source: this.opened,
     computation: () => false,
   });
-  /** The event takes no more options: the open column marks nothing that would add one. */
   protected readonly full = computed<boolean>(() => isFull(this.selection()));
-  /** Without a mouse, the button that shows the "+" of the open column's marked times. */
   private readonly offer = viewChild(SaveOffer);
-  /** The "+" of the open column's marked times are shown. */
   protected readonly saving = computed<boolean>(() => this.offer()?.shown() ?? false);
-  /** The open column has a marked time: there is a "+" to show. */
   protected readonly savable = computed<boolean>(() => {
     const opened = this.opened();
     return opened !== null && (this.selection().times[opened]?.marked.length ?? 0) > 0;
@@ -191,10 +137,7 @@ export class WizardSummary {
   private readonly wide = screenMatches(WIDE_QUERY);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /**
-   * Below 650 px, the most the open column's hours may measure for the card to end on screen:
-   * measured as a column opens, so that it is drawn at once with the hours it keeps.
-   */
+  /** Measured as a column opens, so that it is drawn at once with the hours it keeps. */
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD },
@@ -203,17 +146,14 @@ export class WizardSummary {
   private readonly handover = inject(PartHandover);
 
   constructor() {
-    // In the place of the times, the page is kept as tall as was seen of it.
     this.handover.arrive(inject(DestroyRef));
   }
 
-  /** Back to the times, which take the place of the summary on the same columns. */
   protected goBack(): void {
     this.handover.leave();
     this.back.emit();
   }
 
-  /** The columns move, by the step's arrows or a finger: the open one closes, its edit ended. */
   protected moveTo(place: number): void {
     this.openColumn()?.settle();
     this.opened.set(null);
@@ -224,10 +164,6 @@ export class WizardSummary {
     this.selection.update((selection) => withTimes(selection, date, times));
   }
 
-  /**
-   * A click inside the open column, or on the button of its "+", leaves it open; on a column of
-   * a date (but on its ︿ ﹀) it opens that column, the focus on it; anywhere else it closes it.
-   */
   protected clicked(event: Event): void {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest('.open, app-save-offer')) return;
@@ -239,7 +175,6 @@ export class WizardSummary {
     if (date !== null) this.focusOnceDrawn('.open app-hour-column');
   }
 
-  /** The check: the open column closes with its edit ended, the focus back on its "Editar". */
   protected done(): void {
     this.openColumn()?.settle();
     this.closeBack();
@@ -250,7 +185,6 @@ export class WizardSummary {
     if (!this.editingSaved()) this.closeBack();
   }
 
-  /** The open column closes, and the focus is back on its "Editar". */
   private closeBack(): void {
     const date = this.opened();
     if (date === null) return;
@@ -258,7 +192,6 @@ export class WizardSummary {
     this.focusOnceDrawn(`[data-opens="${date}"] .edit`);
   }
 
-  /** The focus goes to the first of the step that matches, once the page shows it. */
   private focusOnceDrawn(selector: string): void {
     afterNextRender(
       () => {
@@ -287,7 +220,6 @@ export class WizardSummary {
     };
   }
 
-  /** The options of a column with these times, or of the whole day without any. */
   private optionsOf(times: readonly DayTime[]): Pick<SummaryColumn, 'options' | 'fold'> {
     if (times.length === 0) return { options: [{ kind: 'whole-day', key: 'day' }], fold: null };
     return { options: times.map((time) => this.optionOf(time)), fold: foldOf(times) };

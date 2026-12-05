@@ -1,8 +1,6 @@
 @use 'breakpoints' as bp;
 @use 'column-step';
 
-// A range has no times: a box with a soft outline that says so, where a day's hours start, under
-// the room of a ︿ it does not have.
 .no-times {
   display: flex;
   align-items: center;

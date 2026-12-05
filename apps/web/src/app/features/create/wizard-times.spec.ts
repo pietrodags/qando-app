@@ -15,7 +15,6 @@ import timesStyles from './wizard-times.scss' with { loader: 'text' };
 const WIDE = '(min-width: 650px)';
 const NO_MOUSE = '(hover: none), (pointer: coarse)';
 const NARROWEST = '(max-width: 319.98px)';
-/** A mouse on a screen too narrow for three columns and their chevrons beside them. */
 const NARROW_MOUSE = '(max-width: 419.98px) and (hover: hover) and (pointer: fine)';
 
 // As the column's stylesheet lays them out: rows of 35 px, 6 px apart.
@@ -29,19 +28,16 @@ function at(time: string): DayTime {
   return { kind: 'single', at: time };
 }
 
-/** The times of a day with these marked and none saved. */
 function only(...times: DayTime[]): DayTimes {
   return { marked: times, saved: [] };
 }
 
-/** The first `count` hours of a day, each a time on the hour. */
 function hoursFromMidnight(count: number): DayTimes {
   return only(
     ...Array.from({ length: count }, (_, hour) => at(`${String(hour).padStart(2, '0')}:00`)),
   );
 }
 
-/** Dates with times asked for, as the step is reached. */
 function timed(parts: Partial<DateSelection>): DateSelection {
   return { ...NO_DATES, timed: true, ...parts };
 }
@@ -62,12 +58,10 @@ class Host {
   readonly went: string[] = [];
 }
 
-/** `one` comes before `other` in the page. */
 function precedes(one: Node, other: Node): boolean {
   return (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
-/** The options counter is alone over the arrows: after the window on the columns, before them. */
 function counterOverArrows(step: Element): boolean {
   const [window, counter, arrows] = ['.window', 'app-option-counter', 'app-step-pager'].map(
     (selector) => step.querySelector(selector),
@@ -82,9 +76,7 @@ describe('WizardTimes', () => {
   let fixture: ComponentFixture<Host>;
   let rendered: HTMLElement | undefined;
   let screen: TestScreen;
-  // Where the lists start down the page, and how tall the screen is.
   let listTop: number;
-  /** The height of the place of each column's trash. */
   let placeHeight: number;
   let innerHeight: number;
 
@@ -161,19 +153,16 @@ describe('WizardTimes', () => {
     return [...step().querySelectorAll<HTMLElement>('[role="group"]')];
   }
 
-  /** Whether a column is on screen: the ones off it are out of reach. */
   function onScreen(group: HTMLElement): boolean {
     return group.closest<HTMLElement>('.column')?.inert !== true;
   }
 
-  /** The columns on screen, as screen readers name them. */
   function names(): (string | null)[] {
     return groups()
       .filter(onScreen)
       .map((group) => group.getAttribute('aria-label'));
   }
 
-  /** A touch event on a column, with the finger on the screen after it, if one is. */
   async function touch(name: string, type: string, x?: number): Promise<void> {
     const touches = x === undefined ? [] : [{ identifier: 1, clientX: x, clientY: 300 }];
     const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches });
@@ -181,24 +170,20 @@ describe('WizardTimes', () => {
     await fixture.whenStable();
   }
 
-  /** A finger is put down on a column and moves sideways, to the left when `by` is less than 0. */
   async function slideOn(name: string, by: number): Promise<void> {
     await touch(name, 'touchstart', 200);
     await touch(name, 'touchmove', 200 + by);
   }
 
-  /** A finger slides sideways on a column and lifts. */
   async function slide(name: string, by: number): Promise<void> {
     await slideOn(name, by);
     await touch(name, 'touchend');
   }
 
-  /** Whether the row of columns is with a finger: it moves as the finger does, with no delay. */
   function withFinger(): boolean {
     return step().querySelector('.strip')?.classList.contains('with-finger') === true;
   }
 
-  /** How many columns the row of columns is moved to its start, and how many its window shows. */
   function strip(): { moved: string; shows: string } {
     const row = step().querySelector<HTMLElement>('.strip');
     return {
@@ -213,14 +198,12 @@ describe('WizardTimes', () => {
     return found;
   }
 
-  /** The times marked in a column, as they read. */
   function marked(name: string): string[] {
     return [...column(name).querySelectorAll('button[aria-pressed="true"]')].map((time) =>
       time.textContent.trim(),
     );
   }
 
-  /** What each header on screen shows, its parts joined by spaces. */
   function headers(): string[] {
     return [...step().querySelectorAll('app-column-header')].map((header) =>
       [...header.querySelectorAll('span')].map((part) => part.textContent.trim()).join(' '),
@@ -236,7 +219,6 @@ describe('WizardTimes', () => {
     await fixture.whenStable();
   }
 
-  /** An arrow of the step's (`StepPager`) or a chevron beside the columns (`ColumnArrow`). */
   function arrow(name: string): HTMLButtonElement {
     const found = step().querySelector<HTMLButtonElement>(
       `:is(app-step-pager, app-column-arrow) button[aria-label="${name}"]`,
@@ -390,7 +372,7 @@ describe('WizardTimes', () => {
     });
 
     it('marks no further time on a day once every option is taken', async () => {
-      // 24 + 24 + 11 times and a day without times: 60 options.
+      // 24 + 24 + 11 times and a day without times: `MAX_OPTIONS`.
       await render(
         timed({
           singles: ['2026-06-20', '2026-06-21', '2026-06-22', '2026-06-23'],
@@ -871,8 +853,6 @@ describe('WizardTimes', () => {
 
   describe('the room on the screen', () => {
     const twoDays = timed({ singles: ['2026-06-20', '2026-06-21'] });
-
-    /** The height the page keeps, as the page's style says it. */
 
     it('keeps the page as tall as was seen of it when it takes the place of the summary, until it goes', async () => {
       const pageHeight = installTestPage(120);

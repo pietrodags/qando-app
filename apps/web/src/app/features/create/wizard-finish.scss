@@ -1,11 +1,6 @@
 @use 'controls';
 @use 'last-step';
 
-// The last step: the deadline's field and its warning, the note's question, which folds the note
-// that grows with its text and its count, anonymous voting with its ⓘ, the organizer's name, the
-// email, then the arrows and, under them, the failure.
-// Without a session the email is a field, and "Crear" may give way to the code step.
-
 .fields {
   min-width: 0;
   margin: 0;
@@ -13,20 +8,16 @@
   border: 0;
 }
 
-// The step's labels (`_last-step.scss`), which the note's question and the name's label share;
-// the name of anonymous voting is bold too.
 .label {
   @include last-step.label;
   display: block;
   margin: var(--q-space-9) 0 var(--q-space-4);
 }
 
-// The deadline's question opens the step: no room above it.
 .label:first-child {
   margin-top: 0;
 }
 
-// Voting closes after an option has begun: said in amber, under the field.
 .warning {
   margin: var(--q-space-6) 0 0;
   padding: var(--q-space-5) var(--q-space-7);
@@ -38,7 +29,7 @@
   line-height: var(--q-lh-normal);
 }
 
-// With one line of text the well is a pill, as a text field; with more it keeps that corner.
+// As `.grow` in `phrase-box.scss`, but its line height.
 .grow {
   display: grid;
   border-radius: calc(var(--q-space-6) + 0.5lh);
@@ -80,7 +71,6 @@
   resize: none;
 }
 
-// The note's count, under the well's end.
 .count {
   margin: var(--q-space-3) var(--q-space-7) 0 0;
   color: var(--q-text-subtle);
@@ -88,10 +78,8 @@
   text-align: end;
 }
 
-// The note's question, which folds it, at the start of the row; anonymous voting at its end.
-// The room under it is the note's own (`.note-block`), and the name's when the note is folded.
-// The tip of anonymous voting is placed inside it: as wide as the fields at most, never cut.
 .row {
+  // The tip of anonymous voting is placed inside it: as wide as the fields at most, never cut.
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -108,7 +96,6 @@
   margin-top: var(--q-space-4);
 }
 
-// A fold as the page's others (`controls.disclosure-toggle`), in the look of the step's labels.
 .note-toggle {
   @include controls.disclosure-toggle;
   @include last-step.label;
@@ -128,16 +115,13 @@
   height: var(--q-space-7);
 }
 
-// The switch and, near it, its ⓘ; the tip is placed above the ⓘ, inside the whole row.
-// At the row's end, also alone on a line of its own on a narrow screen: the switch at the fields'
-// right edge.
 .anonymous {
   display: flex;
   align-items: center;
+  // At the row's end also when it wraps onto a line of its own.
   margin-inline-start: auto;
 }
 
-// The organizer's name, under the note.
 .name {
   margin-top: var(--q-space-9);
 }
@@ -182,7 +166,6 @@
   margin-top: var(--q-space-2);
 }
 
-// Signed in, the email and "¿No eres tú?" are centered, without a label.
 .email {
   margin: var(--q-space-9) 0 0;
   text-align: center;
@@ -193,7 +176,6 @@
   overflow-wrap: anywhere;
 }
 
-// "¿No eres tú? Cerrar sesión", under the email signed in.
 .not-you {
   margin: var(--q-space-4) 0 0;
   text-align: center;
@@ -214,7 +196,7 @@
   cursor: pointer;
 }
 
-// Without a session: a pill field, as the name's above it, and what is said under it.
+// The same field as `.field` in `organizer-name-field.scss`.
 .email-field {
   width: 100%;
   padding: var(--q-space-6) var(--q-space-8);
@@ -237,14 +219,13 @@
   line-height: var(--q-lh-normal);
 }
 
-// The email refused, said as the sign-in page says it.
+// The email refused, said as the sign-in page says it (`styles/_sign-in-texts.scss`).
 .error {
   color: var(--q-on-notice-error);
   font-size: var(--q-fs-sm-plus);
   font-weight: var(--q-fw-bold);
 }
 
-// A session that ended while the wizard was filled in, said above the code step.
 .expired {
   margin: 0 0 var(--q-space-8);
   padding: var(--q-space-5) var(--q-space-7);
@@ -256,7 +237,6 @@
   line-height: var(--q-lh-normal);
 }
 
-// While the event is on its way, what can no longer be used is dimmed.
 .busy {
   .grow,
   .count,
@@ -298,7 +278,6 @@
   }
 }
 
-// The failure, under the arrows: what happened at its start, "Reintentar" at its end.
 .failure {
   display: flex;
   flex-wrap: wrap;

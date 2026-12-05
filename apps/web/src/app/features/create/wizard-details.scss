@@ -1,8 +1,5 @@
 @use 'controls';
 
-// Step 1: the title asked as a large question, centered over its pill field, whose text and cursor
-// are centered too, and the arrow.
-
 .question {
   display: block;
   // Further from the step's label than the other steps' first lines: the step asks only this.

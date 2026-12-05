@@ -2,10 +2,8 @@
 @use 'controls';
 @use '../vote/time-blocks';
 
-// The voting page's boxes of times, each option in the colours of an option that can be made.
 @include time-blocks.rules;
 
-// A column's boxes with their ︿ and ﹀, laid out as if the column held them itself.
 .options {
   display: flex;
   flex-direction: column;
@@ -28,14 +26,12 @@
   cursor: default;
 }
 
-// A range of times is drawn from its start down to its end.
 .drawn {
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-// The keyboard scrolls a long column's box: its ring when it has the focus.
 .blocks:focus-visible {
   outline: var(--q-focus-width) solid var(--q-focus-color);
   outline-offset: var(--q-focus-offset);
@@ -46,8 +42,6 @@
   list-style: none;
 }
 
-// A column of a date is pressed to be corrected: with a mouse over it, its boxes darken and its
-// "Editar" shows in the middle; the keyboard's focus on its "Editar" shows them both too.
 .column[data-opens] {
   cursor: pointer;
 }
@@ -97,7 +91,6 @@
   }
 }
 
-// The check under the open column, at the end of its trash's row: the column closes.
 .done {
   @include controls.tool-button;
 
