@@ -1,4 +1,3 @@
-// The wizard writes nothing to the database before its last step.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 

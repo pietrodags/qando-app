@@ -1,3 +1,4 @@
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, test } from '@playwright/test';
 import { columns, openTimes } from './times-step.js';
 

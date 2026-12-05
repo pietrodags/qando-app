@@ -1,4 +1,5 @@
-// The API is answered here, so nothing is stored or sent.
+// Nothing is stored or sent: the wizard writes nothing to the database until "Crear" is pressed,
+// and the sign-in code and the voting page's event are answered here.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 

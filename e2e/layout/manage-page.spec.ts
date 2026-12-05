@@ -411,17 +411,20 @@ test('﹀ goes down an option at a time to the last six and is spent there; ︿ 
     page.locator('button.fold-arrow').last(),
   ];
 
-  // One option further each press: three bring the last six into sight.
   let presses = 0;
   for (; presses < 9 && (await down.isEnabled()); presses++) {
     const from = await scrollTop(box);
     await down.click();
     await settled(box, from);
+    const first = presses + 1;
+    await expectWholeInSight(
+      box,
+      Array.from({ length: 6 }, (_, place) => first + place),
+    );
   }
   expect(presses).toBe(3);
   await expect(down).toBeDisabled();
   await expect(down).toHaveClass(/\bspent\b/);
-  await expectWholeInSight(box, [3, 4, 5, 6, 7, 8]);
   // The third ends at the box's top or above it.
   const frame = await box.boundingBox();
   const third = await box.locator('label.option').nth(2).boundingBox();

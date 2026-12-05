@@ -1,4 +1,5 @@
-// The wizard writes nothing to the database before its last step.
+// The wizard writes nothing to the database until "Crear" is pressed; where a test presses it, its
+// requests get no answer.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
@@ -31,7 +32,7 @@ async function expectBrandBold(text: Locator): Promise<void> {
   expect(look, await text.innerText()).toEqual({ family: '"Comfortaa Variable"', weight: '700' });
 }
 
-/** `--q-fs-md`, the least size of the page's text. */
+/** `--q-fs-md`, the size of the last step's labels and of the tip's words. */
 const LEAST_TEXT_SIZE = '14px';
 
 /** `--q-help-tip-width`, wider than the tip's row: its ⓘ, its name and its switch. */

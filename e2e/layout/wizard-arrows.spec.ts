@@ -1,4 +1,4 @@
-// The wizard writes nothing to the database before its last step.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, test } from '@playwright/test';
 import { day, monthArrow } from '../steps/dates-calendar.js';
 import { currentStep } from '../steps/step-card.js';

@@ -1,4 +1,4 @@
-// The wizard writes nothing to the database before its last step.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { day, monthArrow, press } from '../steps/dates-calendar.js';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
@@ -222,8 +222,7 @@ async function placed(page: Page) {
       fontSize,
       textAlign,
       boxes: boxes.map(([name, element]) => {
-        // Not the height: how long the columns and the card are changes from the times to their
-        // summary.
+        // Not the height, which changes from the times to their summary.
         const { left, top, width } = element.getBoundingClientRect();
         return { name, left, top, width };
       }),

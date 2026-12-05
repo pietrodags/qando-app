@@ -1,4 +1,5 @@
-// The API is answered here, so this runs against any URL.
+// Nothing is stored: the wizard writes nothing to the database until "Crear" is pressed, and the
+// voting page's event is answered here.
 import { expect, type Locator, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 

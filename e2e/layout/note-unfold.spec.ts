@@ -1,4 +1,4 @@
-// The wizard writes nothing to the database before its last step.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
@@ -30,10 +30,6 @@ interface Frame {
   readonly note: number;
 }
 
-/**
- * Every frame drawn from just before pressing the note's question until well after its motion has
- * ended.
- */
 async function framesWhilePressed(page: Page): Promise<Frame[]> {
   const recording = currentStep(page).evaluate(
     (card, ms) =>
