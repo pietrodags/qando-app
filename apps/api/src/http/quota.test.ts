@@ -63,7 +63,6 @@ describe('quota', () => {
       clock.advance(500);
     }
 
-    // Half a minute has passed since the first call.
     const next = calls.take('ana');
     clock.advance(29_999);
     const almost = calls.take('ana');

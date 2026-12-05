@@ -29,8 +29,6 @@ describe('shortOptionLabel', () => {
   });
 
   it('follows the shapes of the results page’s chart: a change there fails here', () => {
-    // The emails name options as the chart does, which takes its shapes from the web's catalogue:
-    // when they change, the emails' labels above change with them.
     const catalogue = createRequire(import.meta.url)('@qando/web/src/i18n/es.json') as {
       results: { label: { short: Record<string, string> } };
     };

@@ -18,7 +18,6 @@ import { summaryEmail } from './summary-email.js';
 import { votingClosedEmail } from './voting-closed-email.js';
 
 const siteUrl = 'https://qando.app';
-// 10:00 in Madrid on 15 June 2026.
 const morning = new Date('2026-06-15T08:00:00Z');
 
 const cena: NewEvent = {

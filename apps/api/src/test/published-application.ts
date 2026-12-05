@@ -295,7 +295,6 @@ export interface ApplicationAccess {
   readonly access_token: string;
   readonly refresh_token: string;
   readonly token_type: string;
-  /** Seconds the access token lasts. */
   readonly expires_in: number;
   readonly scope: string;
 }

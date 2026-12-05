@@ -471,7 +471,6 @@ describe('the tools of the connector (/api/mcp)', () => {
           ],
         });
         expect((resultOf(response) as { tools: unknown[] }).tools).toHaveLength(8);
-        // The shape of the data is written out whole: nothing an application has to follow.
         expect(response.text).not.toContain('$ref');
       },
     );
@@ -619,7 +618,6 @@ describe('the tools of the connector (/api/mcp)', () => {
       return answers;
     }
 
-    // The minute runs on the clock the API is given, moved here by hand: the system's barely moves.
     it('answers 60 calls of an account in a minute and refuses the next in words that say how long to wait, until the first is a minute old', async () => {
       const clock = movingClock(beforeDeadline);
       const app = connector({ clock });

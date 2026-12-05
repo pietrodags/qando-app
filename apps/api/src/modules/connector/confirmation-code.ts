@@ -7,7 +7,6 @@ export interface Confirming {
   readonly applicationId: string;
   readonly eventId: string;
   readonly optionId: string;
-  /** What the notes of the first answer were said from. */
   readonly facts: DecisionFacts;
 }
 
@@ -32,7 +31,10 @@ export interface ConfirmationCodes {
 /** In seconds. */
 const lifetime = 600;
 
-/** Crockford's letters and digits: no I, L, O nor U, which are taken for others. */
+/**
+ * Crockford's letters and digits: without I, L and O, which are taken for 1 and 0, and U, which
+ * Crockford leaves out against accidental obscenities.
+ */
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** Bytes of the signature: 40 bits, 8 letters of 5 bits. */

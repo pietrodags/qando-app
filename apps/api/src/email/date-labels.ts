@@ -14,10 +14,8 @@ const monthShort = names({ month: 'short' });
 const titled = (name: string) => name.charAt(0).toLocaleUpperCase('es') + name.slice(1);
 const dayOf = (date: string) => String(Number(date.slice(8)));
 
-/** "09:30" → "9:30". */
 const clock = (time: string) => `${String(Number(time.slice(0, 2)))}:${time.slice(3)}`;
 
-/** "Sáb 11 Jul". */
 const shortDate = (date: string) =>
   `${titled(weekdayShort(date))} ${dayOf(date)} ${titled(monthShort(date))}`;
 
@@ -35,7 +33,6 @@ export function shortOptionLabel({ dates, time }: ProposedOption): string {
   return `${date} · ${clock(time.start)} → ${clock(time.end)}`;
 }
 
-/** "sábado 11 de julio", its day and month in bold. */
 const longDate = (date: string): Line => [
   { strong: `${weekday(date)} ${dayOf(date)}` },
   ' de ',

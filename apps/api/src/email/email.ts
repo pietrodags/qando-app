@@ -35,7 +35,10 @@ export interface SmtpSettings {
   readonly from: string;
 }
 
-/** Waits that fit inside a request: Nodemailer's defaults reach two minutes. */
+/**
+ * Waits that fit inside a request: Nodemailer's defaults wait two minutes for the connection and
+ * ten for a silent socket.
+ */
 const connectionTimeoutMs = 10_000;
 const socketTimeoutMs = 20_000;
 

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { testDependencies } from '../test/test-dependencies.js';
 
-/** A failure whose message carries the link, as a database error carries the query's parameters. */
 function failingApp() {
   const logged: unknown[] = [];
   const failure = new Error('Failed query: select … where public_id = $1\nparams: k3P9x');
@@ -132,8 +131,8 @@ describe('a malformed request', () => {
     expect(response.headers['cache-control']).toBe('no-store');
   });
 
-  // Express's body parser refuses these with 413 and 415: the API answers every request it could
-  // not read with the same 400, documented once.
+  // Express's body parser refuses the first two with 413 and 415: every body it could not read
+  // gets the same 400, documented once.
   it.each([
     [
       'a body larger than the route reads',
