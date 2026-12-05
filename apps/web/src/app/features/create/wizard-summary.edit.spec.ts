@@ -22,11 +22,9 @@ const SUNDAY = '2026-06-21';
 // A column starts 120 px after the one before it.
 const STRIDE = 120;
 
-/** `one` comes before `other` in the page. */
 function precedes(one: Node, other: Node): boolean {
   return (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
-/** The options counter is alone over the arrows: after the window on the columns, before them. */
 function counterOverArrows(step: Element): boolean {
   const [window, counter, arrows] = ['.window', 'app-option-counter', 'app-step-pager'].map(
     (selector) => step.querySelector(selector),
@@ -41,7 +39,6 @@ function at(time: string): DayTime {
   return { kind: 'single', at: time };
 }
 
-/** Saturday and Sunday, each a date of its own, and a range of days after them. */
 function withTimes(times: Record<string, Partial<DayTimes>> = {}): DateSelection {
   const whole = Object.entries(times).map(([date, each]) => [
     date,
@@ -56,7 +53,6 @@ function withTimes(times: Record<string, Partial<DayTimes>> = {}): DateSelection
   };
 }
 
-/** The days from the 20th of June on, `count` of them, each a date of its own without times. */
 function days(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `2026-06-${String(20 + index)}`);
 }
@@ -109,7 +105,8 @@ describe('WizardSummary, correcting a column', () => {
     }: { left?: boolean; narrow?: boolean; animated?: boolean } = {},
   ): Promise<void> {
     installTestScreen({ [WIDE]: !narrow, [NO_MOUSE]: noMouse });
-    // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+    // A part that leaves is held on the page by Angular's leave animations, off in tests by
+    // default.
     TestBed.configureTestingModule({
       imports: [Host],
       providers: [provideI18n()],
@@ -130,12 +127,10 @@ describe('WizardSummary, correcting a column', () => {
     return fixture.componentInstance.selection();
   }
 
-  /** The list of options of a closed column, by the name of its day or days. */
   function list(name: string): HTMLElement | null {
     return step().querySelector<HTMLElement>(`ul[role="list"][aria-label="${name}"]`);
   }
 
-  /** The columns open to correct: the times step's, each a group named after its day. */
   function open(): (string | null)[] {
     return [...step().querySelectorAll('app-hour-column')].map((column) =>
       column.getAttribute('aria-label'),
@@ -170,7 +165,6 @@ describe('WizardSummary, correcting a column', () => {
     )!;
   }
 
-  /** What screen readers hear of each option of a closed column. */
   function heard(name: string): string[] {
     return [...(list(name)?.querySelectorAll('li') ?? [])].map((item) => {
       const hidden = item.querySelector('.visually-hidden') ?? item;
@@ -368,7 +362,7 @@ describe('WizardSummary, correcting a column', () => {
   });
 
   it('marks nothing that would add an option once the event takes no more', async () => {
-    // Saturday's time and Sunday are two options; 58 saved ranges make the 60 an event takes.
+    // Saturday's time and Sunday are two options: 58 saved ranges fill the event (`MAX_OPTIONS`).
     const saved = Array.from({ length: 58 }, (_, day) => ({
       start: '2026-07-01',
       end: new Date(Date.UTC(2026, 6, 2 + day)).toISOString().slice(0, 10),
@@ -389,7 +383,6 @@ describe('WizardSummary, correcting a column', () => {
   });
 
   describe('while a saved time is edited from its pill', () => {
-    /** Saturday open, its saved 18:00 edited a quarter later from its pill, the edit going on. */
     async function editing(noMouse = false): Promise<void> {
       await render(withTimes({ [SATURDAY]: { saved: [at('18:00')] } }), noMouse);
       await click(edit('sábado, 20 de junio'));

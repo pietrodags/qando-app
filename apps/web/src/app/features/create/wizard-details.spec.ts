@@ -9,12 +9,10 @@ describe('WizardDetails', () => {
   let screen: TestScreen;
 
   beforeEach(() => {
-    // jsdom has no layout: the screen width the field's autofocus depends on is the test's choice.
     screen = installTestScreen({ '(min-width: 650px)': true });
     TestBed.configureTestingModule({ imports: [WizardDetails], providers: [provideI18n()] });
   });
 
-  /** The step showing what the page holds. */
   async function render(
     values: { organizerName?: string; title?: string } = {},
   ): Promise<ComponentFixture<WizardDetails>> {
@@ -46,7 +44,6 @@ describe('WizardDetails', () => {
     return button;
   }
 
-  /** What is missing, as a screen reader hears it with the arrow; never on screen. */
   function missing(fixture: ComponentFixture<WizardDetails>): string | null {
     const id = next(fixture).getAttribute('aria-describedby');
     if (id === null) return null;

@@ -24,10 +24,8 @@ const created = {
   participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
   resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
 };
-/** The management token a request to create the event carries. */
 const tokenOf = (request: TestRequest): string | null =>
   request.request.headers.get('X-Management-Token');
-/** Saturday 28 November and Saturday 5 December 2026, whole days. */
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 
 /** Lets a settled request's promise chain run. */
@@ -42,7 +40,6 @@ describe('WizardFinish', () => {
   let createdEvents: CreatedEvent[];
 
   beforeEach(() => {
-    // Friday 20 November 2026.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 20, 12));
     TestBed.configureTestingModule({
@@ -124,7 +121,6 @@ describe('WizardFinish', () => {
     return found;
   }
 
-  /** The button that folds and unfolds the note, labelled as the note is. */
   function noteToggle(): HTMLButtonElement {
     return button('Añade un comentario, si quieres.');
   }
@@ -142,7 +138,6 @@ describe('WizardFinish', () => {
     await fixture.whenStable();
   }
 
-  /** What is said under the name field, as a screen reader hears it with the field. */
   function nameSaid(): string | null {
     const id = nameField().getAttribute('aria-describedby');
     return id === null ? null : (element().querySelector(`#${id}`)?.textContent.trim() ?? '');
@@ -170,7 +165,6 @@ describe('WizardFinish', () => {
     await fixture.whenStable();
   }
 
-  /** The deadline's day chosen in its select, a day of November. */
   async function pickDay(day: number): Promise<void> {
     const select = element().querySelector<HTMLSelectElement>(
       'app-deadline-field select[aria-label="Día"]',
@@ -608,7 +602,6 @@ describe('WizardFinish', () => {
       await render({ selection: { ...NO_DATES, singles: ['2026-12-12'] } });
       expect(deadlineShown()).toBe('27 noviembre 2026');
 
-      // Past midnight, with the step still open.
       vi.setSystemTime(new Date(2026, 10, 21, 0, 5));
       await create();
 

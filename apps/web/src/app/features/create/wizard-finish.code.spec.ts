@@ -14,9 +14,6 @@ import {
   WizardFinish,
 } from './wizard-finish';
 
-// "Crear" by an organizer without a session, who is sent a code and types it in the step, and
-// the signed-in organizer who is not the one creating.
-
 const ana = { name: 'Ana', email: 'ana@example.com' };
 const session = { method: 'GET', url: '/api/auth/session' };
 const sendCode = { method: 'POST', url: '/api/auth/sign-in-code' };
@@ -27,9 +24,7 @@ const created = {
   participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
   resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
 };
-/** Saturday 28 November and Saturday 5 December 2026, whole days. */
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
-/** Friday 20 November 2026, noon. */
 const now = new Date(2026, 10, 20, 12).getTime();
 
 /** Lets a settled request's promise chain run. */
@@ -70,7 +65,6 @@ describe('WizardFinish, "Crear" with a code', () => {
     ending = NO_ENDING,
     code = null,
   }: {
-    /** The account signed in, none, or the question about it unanswered. */
     account?: typeof ana | null | 'unanswered';
     ending?: EventEnding;
     code?: CodeWait | null;
@@ -132,7 +126,6 @@ describe('WizardFinish, "Crear" with a code', () => {
     );
   }
 
-  /** Lets the answers, effects and rendering that follow run. */
   async function pass(): Promise<void> {
     await settle();
     await fixture.whenStable();
@@ -165,7 +158,6 @@ describe('WizardFinish, "Crear" with a code', () => {
     return fixture.componentInstance.ending();
   }
 
-  /** "Crear" with this email typed, its code sent and answered. */
   async function codeSentTo(email: string): Promise<void> {
     await typeEmail(email);
     await click(button('Crear'));
@@ -276,7 +268,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(text('.lead strong')).toBe('ana@example.com');
       expect(text('.hint')).toBe('Crearemos el evento al escribir la última cifra.');
       expect(element().querySelector('.expired')).toBeNull();
-      // The code step has no arrows: "Cambiar email" is its way back.
       expect(buttonNamed('Crear')).toBeUndefined();
       expect(element().querySelector('.nav')).toBeNull();
       expect(document.activeElement).toBe(codeField());
@@ -307,7 +298,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(code()).toBeNull();
       expect(emailField()?.value).toBe('ana@example.com');
       expect(alerts()).toEqual([said]);
-      // Under the buttons, as the failure of the event itself.
       expect(element().querySelector('.nav + .failure')).not.toBeNull();
       expect(sending).toEqual([true, false]);
     });
@@ -385,7 +375,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       httpTesting.expectOne(session).flush(ana);
       await pass();
 
-      // Back on the step, as signed in, while the event is on its way, the focus on "Crear".
       expect(code()).toBeNull();
       expect(text('.email')).toBe('ana@example.com');
       expect(document.activeElement).toBe(button('Crear'));
@@ -603,7 +592,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       });
       expect(text('h2')).toBe('Escribe el código');
       expect(ending().email).toBe('ana@example.com');
-      // Said at once, as the cursor goes to the code's field.
       expect(alerts()).toEqual(['Tu sesión ha caducado.']);
       expect(sending).toEqual([true, false]);
     });

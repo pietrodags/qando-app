@@ -11,10 +11,6 @@ import {
 } from './wizard-draft';
 
 describe('the wizard draft', () => {
-  /**
-   * Ana's wizard left on its last step, everything asked, after a send whose answer was lost and
-   * while the code sent to her email is waited for.
-   */
   const left: WizardDraft = {
     step: 3,
     summary: false,
@@ -43,7 +39,6 @@ describe('the wizard draft', () => {
     proposedName: { name: 'Ana', email: 'ana@example.com' },
   };
 
-  /** The same wizard with times asked for, left on the summary of its times, in step 3. */
   const timed: WizardDraft = {
     ...left,
     step: 3,
@@ -61,7 +56,6 @@ describe('the wizard draft', () => {
     },
   };
 
-  /** Sets the clock of the person to noon of a day of June 2026. */
   function onJune(day: number): void {
     vi.setSystemTime(new Date(2026, 5, day, 12));
   }
@@ -70,7 +64,6 @@ describe('the wizard draft', () => {
     // A tab without a draft, whatever the tests run before left (mutation runs share the storage).
     sessionStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
-    // Monday 15 June 2026.
     onJune(15);
   });
 
@@ -263,7 +256,6 @@ describe('the wizard draft', () => {
   });
 
   describe('the event half made', () => {
-    /** The wizard as it opened for Ana: nothing written or chosen, her name filled in. */
     const opened: WizardDraft = {
       ...newDraft(),
       details: { organizerName: 'Ana', title: '' },

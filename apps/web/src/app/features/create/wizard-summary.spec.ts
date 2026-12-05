@@ -26,12 +26,10 @@ function between(start: string, end: string): DayTime {
   return { kind: 'range', start, end };
 }
 
-/** Dates with times asked for, as the step is reached. */
 function timed(parts: Partial<DateSelection>): DateSelection {
   return { ...NO_DATES, timed: true, ...parts };
 }
 
-/** The days from `first` on, `count` of them, each a date of its own without times. */
 function days(first: number, count: number): string[] {
   return Array.from({ length: count }, (_, index) => `2026-06-${String(first + index)}`);
 }
@@ -54,12 +52,10 @@ class Host {
   readonly went: string[] = [];
 }
 
-/** `one` comes before `other` in the page. */
 function precedes(one: Node, other: Node): boolean {
   return (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
-/** The options counter is alone over the arrows: after the window on the columns, before them. */
 function counterOverArrows(step: Element): boolean {
   const [window, counter, arrows] = ['.window', 'app-option-counter', 'app-step-pager'].map(
     (selector) => step.querySelector(selector),
@@ -108,17 +104,14 @@ describe('WizardSummary', () => {
     return [...step().querySelectorAll<HTMLElement>('ul[role="list"]')];
   }
 
-  /** The columns on screen: the ones off it are out of reach. */
   function onScreen(): HTMLElement[] {
     return lists().filter((list) => list.closest<HTMLElement>('.column')?.inert !== true);
   }
 
-  /** The columns on screen, as screen readers name them. */
   function names(): (string | null)[] {
     return onScreen().map((list) => list.getAttribute('aria-label'));
   }
 
-  /** What screen readers hear of each option of a column. */
   function heard(list: HTMLElement | undefined): string[] {
     return [...(list?.querySelectorAll('li') ?? [])].map((item) => {
       const name = item.querySelector('.visually-hidden') ?? item;
@@ -126,7 +119,6 @@ describe('WizardSummary', () => {
     });
   }
 
-  /** An arrow of the step's (`StepPager`) or a chevron beside the columns (`ColumnArrow`). */
   function arrow(name: string): HTMLButtonElement {
     const found = [
       ...step().querySelectorAll<HTMLButtonElement>(':is(app-step-pager, app-column-arrow) button'),
@@ -206,8 +198,6 @@ describe('WizardSummary', () => {
     const drawn = evening?.querySelector('[aria-hidden="true"]');
     const parts = [...(drawn?.children ?? [])];
     expect(parts.map((each) => each.textContent.trim())).toEqual(['20:00', '', '22:15']);
-    // The arrow between them is a drawing, as on the voting page: written as a character, each
-    // device draws its own, and a phone an emoji.
     expect(parts[1]?.matches('svg.arrow')).toBe(true);
   });
 
@@ -372,7 +362,7 @@ describe('WizardSummary', () => {
   });
 
   describe('a long column', () => {
-    /** Twelve times on the 6th: over the 10 units a column shows. */
+    /** More than a column shows before it scrolls: `FOLD_UNITS` of `vote/time-pages.ts`. */
     const twelve: DayTimes = {
       marked: Array.from({ length: 12 }, (_, hour) =>
         at(`${String(hour + 8).padStart(2, '0')}:00`),

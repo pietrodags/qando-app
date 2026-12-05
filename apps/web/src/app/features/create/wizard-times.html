@@ -1,7 +1,5 @@
 <p class="question" appSwapCut>{{ 'create.times.question' | transloco }}</p>
 
-<!-- The columns behind their window, a chevron at each side that moves them; over them, in a line
-     of their own, the years of the days on screen that are not all of this year. -->
 <div class="frame">
   <app-column-arrow
     way="back"
@@ -60,10 +58,6 @@
   />
 </div>
 
-<!-- Over the arrows, the options counter once they are near the most: without a mouse in the
-     middle of the row of the button that shows the "+", which is always there; with a mouse in a
-     row of its own then. It starts the foot that travels with the card's bottom edge while the card
-     glides, the arrows under it. -->
 @if (touch) {
   <app-save-offer appSwapFoot [times]="selection" [savable]="savable()">
     <app-option-counter [selection]="selection()" />
