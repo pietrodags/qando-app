@@ -1,8 +1,3 @@
-// The mailbox's server, started by the acceptance run (playwright.config.ts): an SMTP server that
-// takes every email the API sends and keeps it in memory, and the HTTP address the steps read
-// them from (`GET /emails?to=<address>`). A step can make it refuse an address, as an email server
-// that is down would (`PUT /refused?to=<address>`, `DELETE` to take it again): only that
-// scenario's own address fails. Nothing leaves this computer.
 import { createServer } from 'node:http';
 import { simpleParser } from 'mailparser';
 import { SMTPServer } from 'smtp-server';

@@ -5,9 +5,6 @@ import { test } from './fixtures.js';
 
 const { When, Then } = createBdd(test);
 
-// Deleting the signed-in account from the header's menu, with a code emailed to it.
-
-/** The question that deletes the account, and then takes its code. */
 const deletionDialog = (page: Page): Locator =>
   page.getByRole('dialog', { name: '¿Eliminar tu cuenta?', exact: true });
 

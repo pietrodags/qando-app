@@ -25,8 +25,6 @@ import { pageHeaders, signInThroughTheApi } from './sign-in.steps.js';
 
 const { Given, When, Then } = createBdd(test);
 
-// The metadata of the authorization server as an application read it, kept for the step that
-// checks it.
 let serverMetadata: Record<string, unknown> | undefined;
 
 When("an application reads the metadata of qando's authorization server", async ({ page }) => {
@@ -50,9 +48,6 @@ Then('the metadata offers no address to register at', () => {
   expect(serverMetadata).toHaveProperty('issuer');
   expect(serverMetadata).not.toHaveProperty('registration_endpoint');
 });
-
-// Connecting: the application opens the browser with its request, as an assistant does when
-// qando is added to it.
 
 /** The pages the scenario's browser showed since an application last sent it with a request. */
 const shownSince = new WeakMap<Page, string[]>();
@@ -78,7 +73,6 @@ Then(
     await expect(
       consent.getByRole('heading', { name: `Conectar ${name} con qando`, exact: true, level: 1 }),
     ).toBeVisible();
-    // Who asks (its name, and the host its document is published at) and for which account.
     const account = mailbox.addressOf(mySignIn.email || mySession.email);
     await expect(
       consent.getByText(
@@ -103,14 +97,12 @@ Then('the consent page links to {string}', async ({ page }, name: string) => {
   await expect(link).toHaveAttribute('href', '/privacy');
 });
 
-// The consent page's two answers.
 When(/^I press "(Permitir|Cancelar)"$/, async ({ page }, name: string) => {
   await page.getByRole('main').getByRole('button', { name, exact: true }).click();
   // Either answer sends the browser back to the application, whose page is then loaded.
   await page.waitForURL(({ pathname }) => pathname !== '/connect');
 });
 
-/** What reading an application's answer needs: the fixtures a step receives. */
 interface Answering {
   readonly page: Page;
   readonly playwright: PlaywrightWorkerArgs['playwright'];
@@ -118,10 +110,6 @@ interface Answering {
   readonly address: string;
 }
 
-/**
- * Waits until the browser is back in the application and reads what it came back with, as the
- * application's server does: from outside the browser, with none of its cookies.
- */
 async function answerTo(
   { page, playwright, baseURL, address }: Answering,
   assistant: Assistant,
@@ -135,19 +123,12 @@ async function answerTo(
   }
 }
 
-/** What allowing an application without a browser needs: the fixtures a step receives. */
 interface Allowing extends Answering {
   readonly clock: ScenarioClock;
   readonly mailbox: Mailbox;
   readonly apiSessions: ApiSessions;
 }
 
-/**
- * Connects the application to the account of `email` before the scenario's own steps, as the
- * pages do but without a browser: a session of its own, kept for the steps that come back to it
- * (the one already signed in, for a second application of the same account), asks, allows, and
- * is sent back.
- */
 async function allowed(
   { playwright, baseURL, address, clock, mailbox, apiSessions }: Allowing,
   assistant: Assistant,
@@ -177,7 +158,6 @@ async function allowed(
   });
   expect(answered.status()).toBe(200);
   const { url } = (await answered.json()) as { url: string };
-  // The application's own server reads the answer: no cookie of the session that allowed it.
   const application = await playwright.request.newContext({ baseURL: headers.origin });
   try {
     return await assistant.answer(application, url, address);
@@ -186,7 +166,6 @@ async function allowed(
   }
 }
 
-/** The access the application was given is the account's, for the connector. */
 function expectAccessTo(
   answer: { readonly access: AccessClaims } | { readonly refused: string },
   assistant: Assistant,
@@ -198,7 +177,6 @@ function expectAccessTo(
   expect(answer.access.aud).toBe(assistant.connector);
 }
 
-/** What connecting an application needs: the fixtures a step receives. */
 interface Connecting extends Allowing {
   readonly seeder: Seeder;
   readonly assistants: Assistants;
@@ -207,11 +185,6 @@ interface Connecting extends Allowing {
 /** The scenario's own address of the account each application was connected to. */
 const accountOf = new WeakMap<Assistant, string>();
 
-/**
- * The application named `name` is connected to the account of `email`: after it sent the
- * browser with its request, by the answer the browser comes back with; with no request waiting,
- * here, before the scenario's own steps.
- */
 async function connect(fixtures: Connecting, name: string, email: string): Promise<void> {
   const { page, playwright, baseURL, address, mailbox, seeder, assistants } = fixtures;
   const assistant = assistants.named(name);
@@ -264,7 +237,6 @@ Then(
     const assistant = assistants.named(name);
     const answer = await answerTo({ page, playwright, baseURL, address }, assistant);
     expectAccessTo(answer, assistant, await seeder.accountId(mailbox.addressOf(email)));
-    // The browser went from the request straight back to the application.
     const shown = (shownSince.get(page) ?? []).map((address) => new URL(address).pathname);
     expect(shown).not.toContain('/connect');
     expect(shown).not.toContain('/sign-in');
@@ -279,15 +251,8 @@ Then(
   },
 );
 
-// Calling the connector, as the server of a connected application does.
-
-/** The answers the connector gave the scenario's applications, in order. */
 const answersTo = new WeakMap<Assistants, Called[]>();
 
-/**
- * Has `assistant` call the tool `name` with `args`, and keeps the answer for the steps that check
- * it.
- */
 async function call(
   assistants: Assistants,
   assistant: Assistant,
@@ -299,25 +264,21 @@ async function call(
   return answer;
 }
 
-/** The answer the connector gave last. */
 function lastAnswer(assistants: Assistants): Called {
   const answer = answersTo.get(assistants)?.at(-1);
   if (!answer) throw new Error('No application of the scenario has called the connector');
   return answer;
 }
 
-/** What a tool answered, which must not be a refusal of the call. */
 function answered(called: Called): ToolAnswer {
   if ('unauthorized' in called) throw new Error(`The call was refused: ${called.unauthorized}`);
   return called.answered;
 }
 
-/** The events "Ver mis eventos" answered, as its data gives them. */
 function listed({ data }: ToolAnswer): readonly Record<string, unknown>[] {
   return (data as { events: Record<string, unknown>[] }).events;
 }
 
-/** One parameter of a challenge, `name="value"`. */
 function parameterOf(challenge: string, name: string): string | undefined {
   return new RegExp(`(?:^|[ ,])${name}="([^"]*)"`).exec(challenge)?.[1];
 }
@@ -337,16 +298,12 @@ Then(
     const metadata = parameterOf(challenge, 'resource_metadata');
     expect(metadata).toBe(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
     expect(parameterOf(challenge, 'scope')).toBe(everyPermission);
-    // The address is the connector's metadata, which an application reads to ask for access.
     const read = await request.get(metadata ?? '');
     expect(read.status()).toBe(200);
     expect(await read.json()).toMatchObject({ resource: `${origin}/api/mcp` });
   },
 );
 
-// Reading a dates phrase.
-
-/** What "Leer fechas de una frase" answered, as its data gives it. */
 interface Reading {
   readonly options: readonly { dates: { kind: string; date?: string }; time: unknown }[];
   readonly questions: readonly Record<string, unknown>[];
@@ -354,18 +311,15 @@ interface Reading {
   readonly timesLeftOut: readonly Record<string, unknown>[];
 }
 
-/** The last answer, a reading of a phrase that is not a refusal. */
 function lastReading(assistants: Assistants): { text: string; reading: Reading } {
   const answer = answered(lastAnswer(assistants));
   expect(answer.error).toBe(false);
   return { text: answer.text, reading: answer.data as Reading };
 }
 
-/** `8:00` → `08:00`, a clock time as the data gives it. */
 const clockTime = (time: string) => time.padStart(5, '0');
 
 When('the assistant reads the phrase {string}', async ({ assistants }, phrase: string) => {
-  // The organizer's time zone, the scenario's own.
   await call(assistants, assistants.connected, 'read_date_phrase', {
     phrase,
     timeZone: 'Europe/Madrid',
@@ -433,9 +387,6 @@ Then('it gets the options:', ({ assistants }, table: DataTable) => {
   );
 });
 
-// Creating an event.
-
-/** An option as "Crear un evento" takes it: a day or a range of days, with a time or none. */
 interface ProposedOption {
   readonly dates:
     | { readonly kind: 'single'; readonly date: string }
@@ -446,7 +397,6 @@ interface ProposedOption {
     | { readonly kind: 'range'; readonly start: string; readonly end: string };
 }
 
-/** An event as "Crear un evento" takes it. */
 interface EventSent {
   readonly title: string;
   readonly organizerName?: string;
@@ -455,7 +405,6 @@ interface EventSent {
   readonly timeZone: string;
 }
 
-/** The organizer's time zone, the scenario's own. */
 const timeZone = 'Europe/Madrid';
 
 const wholeDay = (date: string): ProposedOption => ({
@@ -469,8 +418,8 @@ const dayAt = (date: string, at: string): ProposedOption => ({
 });
 
 /**
- * An event the web would create on the scenario's day, Monday 15 June: two evenings of the next
- * week, voted on until the day before the first, by Ana, the organizer of the Background's event.
+ * An event the web would create on the scenario's day, Monday 15 June, by Ana, the organizer of the
+ * Background's event.
  */
 const validEvent = (title: string): EventSent => ({
   title,
@@ -480,30 +429,25 @@ const validEvent = (title: string): EventSent => ({
   timeZone,
 });
 
-/** A call to create an event: what it sent, how many events the account owned before, and the answer. */
 interface Creation {
   readonly sent: EventSent;
   readonly ownedBefore: number;
   readonly answer: Called;
 }
 
-/** The scenario's calls to create an event, in order. */
 const creationsOf = new WeakMap<Assistants, Creation[]>();
 
-/** What creating an event needs: the fixtures a step receives. */
 interface Creating {
   readonly assistants: Assistants;
   readonly seeder: Seeder;
 }
 
-/** The scenario's own address of the account the assistant of the scenario is connected to. */
 function connectedAccount(assistants: Assistants): string {
   const account = accountOf.get(assistants.connected);
   if (account === undefined) throw new Error('No step connected the assistant to an account');
   return account;
 }
 
-/** Has the assistant of the scenario create the event `sent`, and keeps the call. */
 async function create({ assistants, seeder }: Creating, sent: EventSent): Promise<Called> {
   const ownedBefore = await seeder.eventsOwnedBy(connectedAccount(assistants));
   const answer = await call(assistants, assistants.connected, 'create_event', { ...sent });
@@ -514,28 +458,24 @@ async function create({ assistants, seeder }: Creating, sent: EventSent): Promis
   return answer;
 }
 
-/** The scenario's last call to create an event. */
 function lastCreation(assistants: Assistants): Creation {
   const creation = creationsOf.get(assistants)?.at(-1);
   if (!creation) throw new Error('The assistant has not created any event');
   return creation;
 }
 
-/** What an event created answers as data. */
 interface Created {
   readonly id: string;
   readonly title: string;
   readonly votingLink: string;
 }
 
-/** The data of an answer to create an event, which must say it was created. */
 function created(called: Called): Created {
   const { text, error, data } = answered(called);
   expect(error, text).toBe(false);
   return data as Created;
 }
 
-/** The answer to an event that was not created, with each of its problems on a line. */
 const notCreated = (...problems: readonly string[]): ToolAnswer => ({
   text: ['No se ha creado el evento:', ...problems.map((problem) => `- ${problem}`)].join('\n'),
   data: undefined,
@@ -564,14 +504,11 @@ When(
   },
 );
 
-/** "2026-07-03": the day `days` after `date`. */
 const dayAfter = (date: string, days: number): string =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** The event each row of a scenario breaks one thing of. */
 const cena = validEvent('Cena');
 
-/** Each thing a scenario breaks in an event otherwise valid, and the problem the answer names. */
 const broken: Record<string, { readonly event: EventSent; readonly problem: string }> = {
   'no title': { event: { ...cena, title: '' }, problem: 'Falta el título.' },
   'no options': { event: { ...cena, options: [] }, problem: 'Falta al menos una fecha.' },
@@ -598,7 +535,6 @@ const broken: Record<string, { readonly event: EventSent; readonly problem: stri
   },
 };
 
-/** The problem the event the assistant sent last was sent with. */
 const problemSent = new WeakMap<Assistants, string>();
 
 When(
@@ -626,7 +562,6 @@ Then('the answer names the problem', ({ assistants }) => {
 Then(
   'the answer says that a time range must end in a later hour than it starts',
   ({ assistants }) => {
-    // The scenario's range, 20:00–20:30, and the two ways the web offers instead.
     expect(answered(lastAnswer(assistants))).toEqual(
       notCreated(
         'Un horario tiene que terminar en una hora posterior a la que empieza: en lugar de 20:00–20:30, usa 20:00–21:00 o solo las 20:00.',
@@ -635,7 +570,6 @@ Then(
   },
 );
 
-/** Every address written in `said`: the words of an answer, or its data as JSON. */
 const addressesIn = (said: string): string[] => said.match(/https?:\/\/[^\s"]+/g) ?? [];
 
 Then(
@@ -647,7 +581,6 @@ Then(
     const { id, votingLink } = data as { id: string; votingLink: string };
     expect(votingLink).toBe(new URL(`/vote/${id}`, baseURL).href);
     expect(text).toContain(votingLink);
-    // The voting link is the only address the answer carries, in its words or in its data.
     const json = JSON.stringify(data);
     expect(new Set([...addressesIn(text), ...addressesIn(json)])).toEqual(new Set([votingLink]));
     for (const said of [text, json]) expect(said).not.toMatch(/\/(manage|results)\b/);
@@ -670,7 +603,6 @@ When(
   },
 );
 
-/** The voting links of the scenario's last two calls to create an event, each answered as created. */
 function lastTwoVotingLinks(assistants: Assistants): [string, string] {
   const [earlier, later] = (creationsOf.get(assistants) ?? [])
     .slice(-2)
@@ -691,7 +623,6 @@ Then('it gets another voting link', ({ assistants }) => {
   expect(later).not.toBe(earlier);
 });
 
-/** The event `title` the assistant of the scenario created first, as its answer gave it. */
 function firstCreated(assistants: Assistants, title: string): Created {
   const event = (creationsOf.get(assistants) ?? [])
     .map(({ answer }) => answered(answer))
@@ -700,7 +631,6 @@ function firstCreated(assistants: Assistants, title: string): Created {
   return event.data as Created;
 }
 
-/** What seeing "Mis eventos" needs: the fixtures a step receives. */
 interface SeeingMyEvents {
   readonly page: Page;
   readonly baseURL: string | undefined;
@@ -709,10 +639,6 @@ interface SeeingMyEvents {
   readonly mailbox: Mailbox;
 }
 
-/**
- * Signs the scenario's browser in as the address a step names and opens "Mis eventos", once it
- * shows `title`: the rows that name it.
- */
 async function myEventsNaming(
   { page, baseURL, address, clock, mailbox }: SeeingMyEvents,
   email: string,
@@ -742,10 +668,6 @@ Then(
   },
 );
 
-/**
- * The address a step names has received one summary email of the event `title` the assistant
- * created: with its voting link, and the management link the assistant's answer never gives.
- */
 async function expectOneSummary(
   fixtures: ReadingEmails,
   assistants: Assistants,
@@ -822,7 +744,6 @@ Then(
     expect(answer.error).toBe(false);
     const event = listed(answer).find((listed) => listed.title === title);
     expect(event).toMatchObject({ title, state: 'open', deadline, voters });
-    // The words say the same, the event by the identifier the other tools take it by.
     const day = new Intl.DateTimeFormat('es', {
       day: 'numeric',
       month: 'long',
@@ -879,15 +800,12 @@ Then('the last one is refused and says how long to wait', ({ assistants }) => {
   });
 });
 
-// Reading an event
-
 When('the assistant reads the event {string}', async ({ assistants, events }, title: string) => {
   await call(assistants, assistants.connected, 'read_event', {
     id: events.get(title).seeded.publicId,
   });
 });
 
-/** The results "Ver un evento" answered, as its data gives them. */
 interface ReadResults {
   readonly winners: readonly {
     readonly option: { readonly dates: unknown };
@@ -904,7 +822,6 @@ Then(
     expect(winners).toHaveLength(1);
     expect(winners[0]?.option.dates).toEqual({ kind: 'single', date });
     expect(Object.values(winners[0]?.names ?? {}).flat()).toEqual([first, second]);
-    // The words say the same: the date that wins, then the names that answered it.
     const lines = text.split('\n');
     const sentence = lines.indexOf('La fecha elegida es:');
     expect(sentence, text).toBeGreaterThan(-1);
@@ -918,7 +835,6 @@ Given(
   'a participant named {string} has voted on {string}',
   async ({ events, assistants }, name: string, title: string) => {
     const { seed } = events.get(title);
-    // One more vote beside those already cast, available on every date.
     await events.store({
       ...seed,
       votes: [...(seed.votes ?? []), { name, states: seed.options.map(() => 'available') }],
@@ -932,10 +848,8 @@ Then('that name comes inside the part marked as text written by people', ({ assi
   if (name === undefined) throw new Error('No participant of the scenario was named');
   const { text, data, error } = answered(lastAnswer(assistants));
   expect(error).toBe(false);
-  // Between « » wherever the words say it, and nowhere outside them.
   expect(text).toContain(`«${name}»`);
   expect(text.replaceAll(`«${name}»`, '')).not.toContain(name);
-  // The data keeps it as typed, among the names of the results.
   const { winners } = (data as { results: ReadResults }).results;
   expect(winners.flatMap(({ names }) => Object.values(names ?? {}).flat())).toContain(name);
 });
@@ -952,23 +866,16 @@ Then('it is refused and learns nothing about {string}', ({ assistants, events },
   expect(answer.text).not.toContain(events.get(title).seeded.publicId);
 });
 
-// Confirming a date
-
-/** A whole day of an event, as a call names its option: the day, and no time. */
 const wholeDayOption = (date: string) => ({ dates: { kind: 'single', date }, time: null });
 
-/** The line of a first answer that gives its code. */
 const codeLine = /^Código de confirmación: ([0-9A-Z]{4}-[0-9A-Z]{4}) \(vale 10 minutos\)\./m;
 
-/** The words that open an answer when the code sent no longer holds. */
 const codeVoid =
   'No se ha confirmado la fecha: el código ha caducado o la votación ha cambiado desde que se dio. Esto es lo que pasará ahora al confirmar:';
 
-/** The codes the connector gave in the scenario, in order, and the event each confirm call named. */
 const codesGiven = new WeakMap<Assistants, string[]>();
 const confirmingTitle = new WeakMap<Assistants, string>();
 
-/** The code of an answer that asks to confirm: in its words, and the same in its data. */
 function codeOf(called: Called): string {
   const { text, data, error } = answered(called);
   expect(error, text).toBe(false);
@@ -983,10 +890,6 @@ interface Confirming {
   readonly events: StoredEvents;
 }
 
-/**
- * Has `assistant` call "Confirmar la fecha" for the whole day `date` of the event `title`, with
- * `code` or, without it, as the first of the two calls; a code the answer gives is kept.
- */
 async function confirmCall(
   { assistants, events }: Confirming,
   assistant: Assistant,
@@ -1006,7 +909,6 @@ async function confirmCall(
   return answer;
 }
 
-/** The code the connector gave last in the scenario. */
 function lastCode(assistants: Assistants): string {
   const code = codesGiven.get(assistants)?.at(-1);
   if (code === undefined) throw new Error('The connector has given no confirmation code');
@@ -1079,7 +981,6 @@ When(
     date: string,
     title: string,
   ) => {
-    // The scenario's assistant, then a second application connected to the same account.
     const assistant = assistants.connected;
     const other = assistants.named('ChatGPT');
     await connect(
@@ -1141,7 +1042,6 @@ Then(
 );
 
 Then('the answer has no other note and {string}', ({ assistants }, final: string) => {
-  // Nothing is confirmed yet, the question, the one note, and the code.
   const [first, question, note, code, ...more] = askingLines(assistants);
   expect(first).toBe('Todavía no se ha confirmado nada.');
   expect(question).toMatch(/^¿Confirmar el /);
@@ -1154,7 +1054,6 @@ Then('the answer is a new first answer with a new code', ({ assistants }) => {
   const lines = askingLines(assistants);
   expect(lines[0]).toBe(codeVoid);
   expect(lines[1]).toMatch(/^¿Confirmar el /);
-  // A code of its own: none given before in the scenario.
   const given = codesGiven.get(assistants) ?? [];
   expect(given.slice(0, -1)).not.toContain(given.at(-1));
 });
@@ -1178,19 +1077,13 @@ Then('the answer says that {string} is already confirmed', ({ assistants }, date
   expect(text).not.toMatch(codeLine);
 });
 
-// Cancelling, closing voting and changing the deadline
-
-/** The line of a warning before cancelling that gives its code. */
 const cancelCodeLine = /^Código de cancelación: ([0-9A-Z]{4}-[0-9A-Z]{4}) \(vale 10 minutos\)\./m;
 
-/** The words that open a warning before cancelling when the code sent does not hold. */
 const cancelCodeVoid =
   'No se ha cancelado el evento: el código ha caducado o no es válido. Esto es lo que pasará ahora al cancelar:';
 
-/** The event each cancel call named. */
 const cancellingTitle = new WeakMap<Assistants, string>();
 
-/** The code of a warning before cancelling: in its words, and the same in its data. */
 function cancelCodeOf(called: Called): string {
   const { text, data, error } = answered(called);
   expect(error, text).toBe(false);
@@ -1201,9 +1094,8 @@ function cancelCodeOf(called: Called): string {
 }
 
 /**
- * Has `assistant` call "Cancelar un evento" for the event `title`, with `code` or, without it, as
- * the first of the two calls; a code the answer gives is kept with the confirmations' codes, so a
- * new one is told apart from every code given before.
+ * A code the answer gives is kept with the confirmations' codes, so a new one is told apart from
+ * every code given before.
  */
 async function cancelCall(
   { assistants, events }: Confirming,
@@ -1259,7 +1151,6 @@ When(
     { page, playwright, baseURL, address, clock, mailbox, apiSessions, seeder, assistants, events },
     title: string,
   ) => {
-    // The scenario's assistant, then a second application connected to the same account.
     const assistant = assistants.connected;
     const other = assistants.named('ChatGPT');
     await connect(
@@ -1275,7 +1166,6 @@ When(
 Then('nothing is cancelled', async ({ assistants, events }) => {
   const title = cancellingTitle.get(assistants);
   if (title === undefined) throw new Error('The assistant has not asked to cancel');
-  // The event still has every date it offered.
   expect((await events.rowsOf(title)).options).toBe(events.get(title).seed.options.length);
 });
 
@@ -1302,7 +1192,6 @@ Then('the answer is a new warning before cancelling with a new code', ({ assista
   const lines = answered(called).text.split('\n');
   expect(lines[0]).toBe(cancelCodeVoid);
   expect(lines[1]).toMatch(/^¿Cancelar «/);
-  // A code of its own: none given before in the scenario.
   const given = codesGiven.get(assistants) ?? [];
   expect(given.slice(0, -1)).not.toContain(given.at(-1));
 });
@@ -1353,7 +1242,6 @@ Then(
   },
 );
 
-/** The status the connector answered a page of another site with. */
 const answeredToAPage = new WeakMap<Page, number>();
 
 When('a page of another site calls the connector', async ({ page, baseURL, assistants }) => {
@@ -1386,9 +1274,6 @@ Then('the call is refused', ({ page }) => {
   expect(answeredToAPage.get(page)).toBe(403);
 });
 
-// "Apps conectadas", as the account's page asks the API.
-
-/** The client signed in as `email`: the scenario's own for it, or else the browser's. */
 async function signedInAs(
   { apiSessions, page, baseURL, address, clock, mailbox }: SignedInAs,
   email: string,
@@ -1410,7 +1295,6 @@ interface SignedInAs {
   readonly mailbox: Mailbox;
 }
 
-/** The applications "Apps conectadas" lists for the account of `email`. */
 async function connectedApplicationsOf(
   fixtures: SignedInAs,
   email: string,
@@ -1432,7 +1316,6 @@ Then(
   },
 );
 
-/** The row of the application `name` on "Apps conectadas". */
 function applicationRow(page: Page, name: string) {
   return page
     .getByRole('main')
@@ -1452,7 +1335,6 @@ When('I disconnect {string}', async ({ page }, name: string) => {
   await expect(row).toHaveCount(0);
 });
 
-/** What the API answered the step that asked it to disconnect another account's application. */
 const disconnectionAnswers = new WeakMap<
   ApiSessions,
   { readonly answer: APIResponse; readonly owner: string }

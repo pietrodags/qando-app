@@ -1,7 +1,3 @@
-// Acceptance tests: the Gherkin features in features/ run with playwright-bdd.
-//   npm run e2e                                  starts the API and the web locally
-//   E2E_BASE_URL=https://qando.app npm run e2e   runs against a deployed URL, starts nothing
-// Layout checks (layout/) run beside the features, in their own project.
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 import { apiCommand, apiEnvironment } from './api-process.js';
@@ -9,7 +5,6 @@ import { mailboxPorts } from './mailbox/mailbox.js';
 
 const baseURL = process.env.E2E_BASE_URL;
 
-/** The widths of the design's breakpoints: phone, tablet and desktop. */
 const WIDTHS = [
   { name: 'phone', width: 375 },
   { name: 'tablet', width: 768 },
@@ -23,9 +18,8 @@ const screens = WIDTHS.filter(({ name }) => !only || name === only);
 if (screens.length === 0) throw new Error(`E2E_SCREEN names no screen: "${only}"`);
 
 const testDir = defineBddConfig({
-  // A story's feature joins this list in the story's first pull request (outside-in). Scenarios not
-  // built yet carry @wip and run as expected to fail (steps/pending.hooks.ts); the other features
-  // are the stories still to build.
+  // Scenarios not built yet carry @wip and run as expected to fail (steps/pending.hooks.ts); a
+  // feature not listed is a story still to build.
   // Against a deployed URL only the smoke feature runs: the others store their events in the
   // database and move the API's clock, which only local and CI runs allow.
   features: baseURL
@@ -67,10 +61,8 @@ export default defineConfig({
     // engine plays it.
     contextOptions: { reducedMotion: 'reduce' },
   },
-  // Every test runs at the three widths the design is checked at (phone, tablet, desktop): the
-  // features in Chromium, and the rendered layout no unit test can measure (jsdom lays nothing
-  // out) in plain Playwright tests that answer the API themselves, so they store nothing and run
-  // against any URL.
+  // The layout tests measure what no unit test can (jsdom lays nothing out) and answer the API
+  // themselves, so they store nothing and run against any URL.
   projects: screens.flatMap(({ name, width }) => {
     // Phones and tablets float their scrollbars over the page, which keeps no room for them; a
     // computer's browser keeps their room on each side of the page (though Playwright's hides the
@@ -86,9 +78,6 @@ export default defineConfig({
       { name: `layout ${name}`, testDir: './layout', use },
     ];
   }),
-  // Locally and in CI: the mailbox that takes the API's emails, the API (DATABASE_URL from the
-  // environment) on the test clock, and the web dev server, which forwards /api to the API like
-  // the deployed site does.
   webServer: baseURL
     ? []
     : [

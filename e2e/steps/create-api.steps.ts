@@ -6,9 +6,6 @@ import { pageHeaders } from './sign-in.steps.js';
 
 const { When, Then } = createBdd(test);
 
-// The API asked to create an event as a page would, past the wizard: with the browser's session.
-
-/** An option as the API takes it: a whole day, or a day at a time or time range. */
 interface SentOption {
   readonly dates: { readonly kind: 'single'; readonly date: string };
   readonly time:
@@ -31,17 +28,13 @@ interface Asker {
   readonly clock: ScenarioClock;
 }
 
-/**
- * Asks to create "Cena de verano" with these options, everything else as the wizard sends it, so
- * only the options can break a rule; keeps the answer.
- */
+/** Everything but the options is as the wizard sends it, so only the options can break a rule. */
 async function askToCreate(
   { request, baseURL, address, clock }: Asker,
   apiAnswer: ApiAnswer,
   options: readonly SentOption[],
 ): Promise<void> {
   const answer = await request.post('/api/events', {
-    // A new management token, as the wizard makes for each event.
     headers: {
       ...pageHeaders(baseURL, address, clock),
       'X-Management-Token': randomBytes(16).toString('base64url'),
@@ -62,7 +55,6 @@ async function askToCreate(
 When(
   'the API is asked to create an event with {int} options',
   async ({ page, baseURL, address, clock, apiAnswer }, count: number) => {
-    // A day each, from 1 July on.
     const days = Array.from({ length: count }, (_, index) =>
       wholeDay(new Date(Date.UTC(2026, 6, 1 + index)).toISOString().slice(0, 10)),
     );
