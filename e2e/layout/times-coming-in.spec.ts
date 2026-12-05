@@ -1,4 +1,5 @@
-// The API is answered here, and the wizard writes nothing to the database before its last step.
+// Nothing is stored: the wizard writes nothing to the database until "Crear" is pressed, and the
+// voting page's event is answered here.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
