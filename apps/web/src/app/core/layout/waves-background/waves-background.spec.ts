@@ -261,6 +261,36 @@ describe('WavesBackground', () => {
     expect(drawn()).not.toEqual(rest);
   });
 
+  it.each(['rgba(255, 255, 255, 0)', 'color(srgb 1 0 0 / 0)'])(
+    'reacts over a clear colour whatever its channels: %s',
+    async (colour) => {
+      await startMoving();
+      const rest = drawn();
+      card.style.backgroundColor = colour;
+      const inner = card.firstElementChild as HTMLElement;
+      inner.style.backgroundColor = 'rgb(255 0 0 / 0)';
+
+      stir(inner);
+      frames(10);
+
+      expect(drawn()).not.toEqual(rest);
+    },
+  );
+
+  it.each(['rgba(255, 255, 255, 0.05)', 'rgb(255, 255, 0)', 'color(srgb 1 1 1 / 0.05)'])(
+    'does not react over a colour seen, however little: %s',
+    async (colour) => {
+      await startMoving();
+      const rest = drawn();
+      card.style.backgroundColor = colour;
+
+      stir(card.firstElementChild ?? card);
+      frames(10);
+
+      expect(drawn()).toEqual(rest);
+    },
+  );
+
   it('does not read the mouse coming back from a card, or into the window, as a jump', async () => {
     await startMoving();
     const rest = drawn();
@@ -278,7 +308,8 @@ describe('WavesBackground', () => {
   it('follows the mouse where the drawing is after the window is resized', async () => {
     const resizedThenStirred = async (resize: boolean): Promise<string[]> => {
       await startMoving();
-      // The corner falls on the drawing's corner at any size, so the first point is the same.
+      // The window has the drawing's shape at both sizes, so its corner falls on the drawing's
+      // corner and the first point is the same.
       if (resize) {
         pointer('pointermove', 0, 0);
         coverScreen(800, 450);

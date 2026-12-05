@@ -131,7 +131,7 @@ app-tooltip {
     background: var(--q-menu-item-hover-bg);
   }
 
-  // Inside the box, whose edge would cut a ring drawn around the item.
+  // Inside the item: it spans the menu's width, so a ring around it would stand outside the menu.
   &:focus-visible {
     outline-offset: calc(var(--q-focus-width) * -1);
   }

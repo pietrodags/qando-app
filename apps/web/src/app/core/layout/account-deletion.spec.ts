@@ -215,7 +215,6 @@ describe('AccountDeletion', () => {
     expect(button('Volver').disabled).toBe(true);
     const request = httpTesting.expectOne(deletion);
     expect(request.request.body).toEqual({ code: '482913' });
-    // Nothing is said before the server has deleted it.
     expect(TestBed.inject(Toaster).message()).toBeNull();
     request.flush({ deleted: true, events: 2 });
     await pass();
@@ -350,7 +349,6 @@ describe('AccountDeletion', () => {
     await pass();
 
     expectSignedOutAtHome();
-    // Still sending as it goes: no failure is told.
     expect(texts('.failed').join('')).toBe('');
   });
 

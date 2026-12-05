@@ -56,11 +56,9 @@ export function liveApiResource<E extends GetEndpoint>(
       const reading = http.get(url);
       return (shown === undefined ? reading : reading.pipe(timeout(GIVE_UP_AFTER_MS))).pipe(
         map((body) => successBodyOf(endpoint, body)),
-        // Paused while it was on its way: what is on screen stays until the person goes on.
         map((value) => (shown !== undefined && untracked(paused) ? shown.value : value)),
         tap((value) => (shown = { url, value })),
         catchError((error: unknown) => {
-          // Paused while it was on its way, even a refusal waits for the person to go on.
           if (shown === undefined || (refused(error) && !untracked(paused))) {
             shown = undefined;
             return throwError(() => error);
@@ -79,7 +77,6 @@ export function liveApiResource<E extends GetEndpoint>(
     turn = setTimeout(readAgain, ms);
   };
   function readAgain(): void {
-    // Out of sight or paused, no turn is left: coming back or going on reads again.
     if (document.visibilityState === 'hidden' || paused()) return;
     const resting = restUntil - Date.now();
     if (resting > 0) {

@@ -31,7 +31,6 @@ export function requestFailure(error: () => unknown): Signal<RequestFailure | nu
   });
 }
 
-/** A failure as reported: a limit by the clock time it ends at, in milliseconds. */
 type Reported = { readonly kind: 'failed' } | { readonly kind: 'limited'; readonly until: number };
 
 export function waiting(failure: RequestFailure | null): boolean {

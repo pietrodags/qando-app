@@ -42,7 +42,6 @@ class TestMediaQueryList extends EventTarget implements MediaQueryList {
     return this.answer();
   }
 
-  // Deprecated in browsers, kept only because the interface has them.
   addListener(listener: Listener | null): void {
     if (listener) this.legacyListeners.add(listener);
   }

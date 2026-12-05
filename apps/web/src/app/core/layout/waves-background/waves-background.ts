@@ -234,10 +234,13 @@ function edgePoints(box: DOMRect): [number, number][] {
   return points;
 }
 
-// Computed, a clear background always reads `none` and `rgba(0, 0, 0, 0)` (also `transparent`).
+// A computed colour keeps its channels when clear (`rgba(255, 255, 255, 0)`); its alpha, last,
+// tells: after a comma in `rgba()`, after a slash in the other spaces (`oklch(0.9 0.1 200 / 0)`).
+const CLEAR = /(rgba\(.*,|\/)\s*0\)$/;
+
 function paints(element: Element): boolean {
   const { backgroundColor, backgroundImage } = getComputedStyle(element);
-  return backgroundImage !== 'none' || backgroundColor !== 'rgba(0, 0, 0, 0)';
+  return backgroundImage !== 'none' || !CLEAR.test(backgroundColor);
 }
 
 function path(style: { fill: string; stroke?: string; strokeWidth?: string }): SVGPathElement {

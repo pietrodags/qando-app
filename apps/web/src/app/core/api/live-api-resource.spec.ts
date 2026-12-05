@@ -51,8 +51,8 @@ describe('liveApiResource', () => {
     if (!pageGone) page.destroy();
     httpTesting.verify();
     Reflect.deleteProperty(document, 'visibilityState');
-    // The spies on the timers and the document go before the fake timers, or a later spec's
-    // restore would put this spec's fake timers back for every spec after it.
+    // The spies go before the fake timers: a spy made over a fake timer restores the fake, which
+    // would stay for every spec after it.
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -142,7 +142,6 @@ describe('liveApiResource', () => {
     await settle();
     expect(live.value()).toEqual(results(2));
 
-    // The turn starts again from the read it just made.
     await wait(EVERY - 1);
     httpTesting.expectNone('/api/results/Qw7p2');
     await wait(1);
