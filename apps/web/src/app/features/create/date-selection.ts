@@ -15,7 +15,7 @@ export interface DateRange {
  * a drag never leaves more, nor two options alike.
  */
 export interface DateSelection {
-  /** The days marked one by one, each an option of its own even next to another; in order. */
+  /** The days marked one by one, in order; none is joined to the day next to it. */
   readonly singles: readonly string[];
   /** The ranges, each one option, in order; two that touch stay two. */
   readonly ranges: readonly DateRange[];
@@ -75,7 +75,6 @@ export function pressDay(selection: DateSelection, date: string): DateSelection 
 export function dragDays(selection: DateSelection, from: string, to: string): Drag | null {
   const held = rangeOn(selection, from);
   if (held && from !== held.start && from !== held.end) return null;
-  // A range dragged from one end is made again from its other end.
   const anchor = !held ? from : from === held.start ? held.end : held.start;
   const others = selection.ranges.filter((range) => range !== held);
   const reached = reachedFrom(anchor, to, others);

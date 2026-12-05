@@ -116,7 +116,6 @@ export class DayDrag {
     }
     if (!press.dragging) {
       const distance = Math.hypot(event.clientX - press.x, event.clientY - press.y);
-      // A finger that moves before it has rested is scrolling the page.
       if (!press.mouse || distance <= START_PX) return;
     }
     const over = this.dayAt(event);
@@ -136,7 +135,6 @@ export class DayDrag {
     this.dropped.emit({ from: press.from, to: press.to, onDay: this.dayAt(event) === press.to });
   };
 
-  /** The browser takes the pointer away: a finger's, when the page scrolls after all. */
   private readonly cancelled = (event: PointerEvent): void => {
     if (this.press?.pointerId === event.pointerId) this.giveUp();
   };

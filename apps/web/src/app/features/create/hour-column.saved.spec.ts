@@ -50,14 +50,11 @@ describe('HourColumn, its saved times', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    (fixture.nativeElement as HTMLElement).remove();
   });
 
   async function render(times: Partial<DayTimes> = {}): Promise<void> {
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.times.set({ ...NO_TIMES, ...times });
-    // In the page: the focus is followed, and a click reaches the document.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

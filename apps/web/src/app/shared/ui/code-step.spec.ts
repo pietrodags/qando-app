@@ -95,7 +95,6 @@ describe('CodeStep', () => {
       ...inputs,
     };
     for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
-    document.body.append(fixture.nativeElement as HTMLElement);
     await pass();
   }
 

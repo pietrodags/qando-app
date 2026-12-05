@@ -178,7 +178,6 @@ function within(before: DayTimes, after: DayTimes, full: boolean): DayTimes {
   return adds(before, after, full) ? before : after;
 }
 
-/** The event takes no more options (`full`) and the change would add one. */
 function adds(before: DayTimes, after: DayTimes, full: boolean): boolean {
   return full && optionsOf(after) > optionsOf(before);
 }

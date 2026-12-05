@@ -27,8 +27,6 @@ describe('AskFirstButton', () => {
     if (words !== undefined) fixture.componentRef.setInput('words', words);
     confirmed = 0;
     fixture.componentInstance.confirmed.subscribe(() => confirmed++);
-    // In the page: the focus is followed.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

@@ -139,8 +139,6 @@
                 @if (rest.holding() && !day.middle) {
                   <app-hold-ring [anchor]="dayButton" />
                 }
-                <!-- On the range's last day on screen: its last day, or the month's when it goes
-                     on. -->
                 @if (!making() && day.range && (day.date === day.range.end || $last)) {
                   <button
                     #saveButton

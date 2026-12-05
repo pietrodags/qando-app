@@ -70,7 +70,6 @@ describe('SignInPage', () => {
     httpTesting.expectOne(session).flush(null);
     const harness = await RouterTestingHarness.create('/somewhere');
     fixture = harness.fixture;
-    document.body.append(fixture.nativeElement as HTMLElement);
     await harness.navigateByUrl(`/sign-in${query === '' ? '' : `?${query}`}`, SignInPage);
     await pass();
   }

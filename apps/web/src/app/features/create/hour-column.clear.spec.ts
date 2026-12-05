@@ -39,15 +39,9 @@ describe('HourColumn, its trash', () => {
     TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
   });
 
-  afterEach(() => {
-    (fixture.nativeElement as HTMLElement).remove();
-  });
-
   async function render(times: Partial<DayTimes> = {}): Promise<void> {
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.times.set({ ...NO_TIMES, ...times });
-    // In the page: the focus is followed, and a click reaches the document.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 
@@ -230,14 +224,9 @@ describe('HourColumn, what the page puts at the end of its trash’s row', () =>
     TestBed.configureTestingModule({ imports: [HostWithEnd], providers: [provideI18n()] });
   });
 
-  afterEach(() => {
-    (fixture.nativeElement as HTMLElement).remove();
-  });
-
   async function render(times: Partial<DayTimes> = {}): Promise<void> {
     fixture = TestBed.createComponent(HostWithEnd);
     fixture.componentInstance.times.set({ ...NO_TIMES, ...times });
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

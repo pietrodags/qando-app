@@ -40,7 +40,6 @@ const unauthenticated = {
 describe('ConnectedAppsPage', () => {
   let httpTesting: HttpTestingController;
   let fixture: ComponentFixture<ConnectedAppsPage>;
-  let appended: HTMLElement[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -56,7 +55,6 @@ describe('ConnectedAppsPage', () => {
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
-    appended = [];
   });
 
   afterEach(() => {
@@ -65,15 +63,10 @@ describe('ConnectedAppsPage', () => {
     for (const request of httpTesting.match('/api/auth/session')) request.flush(null);
     httpTesting.verify();
     Reflect.deleteProperty(navigator, 'clipboard');
-    for (const element of appended) element.remove();
   });
 
   function render(): void {
     fixture = TestBed.createComponent(ConnectedAppsPage);
-    // In the page: the focus is followed.
-    const element = fixture.nativeElement as HTMLElement;
-    document.body.append(element);
-    appended.push(element);
     TestBed.tick();
   }
 

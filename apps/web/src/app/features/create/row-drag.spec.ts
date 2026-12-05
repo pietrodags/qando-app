@@ -36,9 +36,6 @@ interface Pointer {
   pointerId?: number;
 }
 
-/**
- * The list is 200 px tall, from 100 to 300, and shows 5 of its 10 rows: one every 40 px, 34 tall.
- */
 const TOP = 100;
 const PITCH = 40;
 
@@ -373,7 +370,6 @@ describe('RowDrag', () => {
     });
 
     it('leaves the list where it is under a row pressed near its bottom, until the pointer moves down', () => {
-      // The fifth row, in the last 34 px of the list.
       fire(button(4), 'pointerdown', { y: 280, pointerType: 'touch' });
       host.directive().rested(4);
       frames(10);
@@ -384,7 +380,6 @@ describe('RowDrag', () => {
       frames(10);
       expect(list.scrollTop).toBe(0);
 
-      // 15 px into the last 34: 15 / 4 + 1 px each time.
       moveTo(281, { pointerType: 'touch' });
       frames(1);
       expect(list.scrollTop).toBe(4.75);

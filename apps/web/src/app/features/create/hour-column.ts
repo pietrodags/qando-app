@@ -491,7 +491,6 @@ function classesOf(
   return `saved${joined ? ' joined' : ''}`;
 }
 
-/** `09:30` → "9:30". */
 function read(time: string): string {
   return `${String(Number(time.slice(0, 2)))}${time.slice(2)}`;
 }

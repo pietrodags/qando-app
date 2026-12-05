@@ -36,7 +36,6 @@ describe('HourColumn', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    (fixture.nativeElement as HTMLElement).remove();
   });
 
   function layOut(): void {
@@ -66,8 +65,6 @@ describe('HourColumn', () => {
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.times.set({ marked: times.map(at), saved: [] });
     fixture.componentInstance.room.set(room);
-    // In the page: the focus is followed.
-    document.body.append(fixture.nativeElement as HTMLElement);
     layOut();
     await fixture.whenStable();
   }
@@ -306,7 +303,6 @@ describe('HourColumn', () => {
         marked: [at('19:00')],
         saved: [{ kind: 'range', start: '07:30', end: '08:00' }],
       });
-      document.body.append(fixture.nativeElement as HTMLElement);
       layOut();
       await fixture.whenStable();
 
@@ -673,10 +669,9 @@ describe('HourColumn', () => {
 
         expect(ring?.getAttribute('aria-hidden')).toBe('true');
         expect(ring?.style.getPropertyValue('--hold-duration')).toBe('500ms');
-        // Drawn over the whole page, where the window on the columns does not cut it.
         expect(raised).toEqual([ring]);
-        // As large as the row, and placed where it is on screen: the list, 100 px down, opens at
-        // 9:00, so 10:00 is its second row, a row and a gap further down.
+        // As large as the row, and placed where it is on screen: the list, 100 px down, shows 9:00
+        // at its top, so 10:00 is a row and a gap further down.
         expect(ring?.style.insetBlockStart).toBe(`${String(100 + ROW + GAP)}px`);
         expect(ring?.style.insetInlineStart).toBe('110px');
         expect(ring?.style.inlineSize).toBe('70px');

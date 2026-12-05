@@ -54,7 +54,6 @@ export function monthGrid(
 ): MonthGrid {
   const first = `${month}-01`;
   const rows = {
-    // getUTCDay counts from Sunday.
     leadingBlanks: (new Date(first).getUTCDay() + 6) % 7,
     days: Array.from({ length: daysIn(month) }, (_, index) => daysFrom(first, index)),
   };
@@ -144,6 +143,5 @@ function sameDay(date: string, months: number): string {
 }
 
 function daysIn(month: string): number {
-  // The day before the 1st of the next month is the last day of this one.
   return Number(daysFrom(`${addMonths(month, 1)}-01`, -1).slice(8));
 }

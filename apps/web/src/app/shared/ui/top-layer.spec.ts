@@ -25,13 +25,11 @@ describe('TopLayer', () => {
 
   async function render(): Promise<void> {
     fixture = TestBed.createComponent(Host);
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 
   afterEach(() => {
     Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
-    (fixture.nativeElement as HTMLElement).remove();
   });
 
   beforeEach(() => {
