@@ -160,7 +160,7 @@ export class HourColumn {
   private readonly inEditing = computed<boolean>(() => this.editing() !== null);
 
   private readonly hovered = signal<number | null>(null);
-  /** The hour the mouse was on when the times last changed, until it leaves it. */
+  /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
   private readonly offered = computed<DayTime | null>(() => {
     const hovered = this.hovered();
