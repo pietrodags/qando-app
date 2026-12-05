@@ -20,8 +20,8 @@ export interface ApiRequest<E extends Endpoint> {
 }
 
 /**
- * For the actions a page takes; the reads a page shows go through `apiResource`. Rejects with the
- * HTTP error, whose documented answer `apiError` reads, or with a timeout once `within` has passed.
+ * Rejects with the HTTP error, whose documented answer `apiError` reads, with a timeout once
+ * `within` has passed, or with an `Error` when a success's body breaks the contract.
  */
 @Service()
 export class ApiClient {

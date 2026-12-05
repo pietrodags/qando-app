@@ -44,7 +44,6 @@ export class PageFocus {
     });
   }
 
-  /** The person asks, from where the focus is, for something the page shows once it arrives. */
   asked(): void {
     this.askedFrom = this.document.activeElement;
   }

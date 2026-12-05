@@ -54,7 +54,6 @@ const FOLDED = {
   paddingTop: 0,
   paddingBottom: 0,
 };
-/** Every property the unfolding writes on a block: taken away once it has unfolded. */
 const UNFOLD_WRITES = 'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
@@ -257,10 +256,6 @@ export class Motion {
     }
   }
 
-  /**
-   * The part that comes fades in over the one that goes, which then fades out under it; a crossfade
-   * under way in the box ends at once.
-   */
   private crossfade(
     engine: Engine,
     box: HTMLElement,
@@ -320,10 +315,6 @@ export class Motion {
     this.crossfades.set(box, crossfade);
   }
 
-  /**
-   * A box already gliding glides on from where it is, not from `from`, and carries the feet it
-   * carried already too.
-   */
   private glide(
     engine: Engine,
     box: HTMLElement,

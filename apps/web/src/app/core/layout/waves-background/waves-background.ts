@@ -59,7 +59,6 @@ export class WavesBackground {
   private readonly field = new WaveField(wideWaves);
   private layers: readonly DrawnLayer[] = [];
   private frame: number | null = null;
-  // 0 while no frame is asked for.
   private roomCheck = 0;
   private lastFrame: number | null = null;
   private screen: DOMRect | null = null;

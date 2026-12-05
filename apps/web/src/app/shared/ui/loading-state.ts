@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Arrival } from './arrival';
 
@@ -13,11 +13,8 @@ import { Arrival } from './arrival';
   template: `
     <div class="loading" appArrival>
       <span class="spinner" aria-hidden="true"></span>
-      <p class="visually-hidden" role="status">{{ message() ?? ('common.loading' | transloco) }}</p>
+      <p class="visually-hidden" role="status">{{ 'common.loading' | transloco }}</p>
     </div>
   `,
 })
-export class LoadingState {
-  /** Already translated; for screen readers only. */
-  readonly message = input<string>();
-}
+export class LoadingState {}

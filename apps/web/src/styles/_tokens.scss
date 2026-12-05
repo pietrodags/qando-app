@@ -136,7 +136,7 @@
   --q-holiday-local: rgba(95, 165, 182, 1);
   // Dark enough for the white check on it to reach 3:1.
   --q-success-icon: var(--q-waves-deep-emerald-1);
-  // The circle behind each state's icon on the voting page once voting has ended.
+  // The circle behind each state's icon once voting has ended.
   --q-ended-closed-icon: var(--q-grey-600);
   --q-ended-confirmed-icon: var(--q-success-icon);
   // A coral that goes with the cream paper and the greens, not the red of "Cancelar evento".
@@ -242,7 +242,6 @@
   --q-success-check-stroke: 5px;
   --q-mic-size: 34px;
   --q-mic-icon-size: 16px;
-  // The room the field's text leaves the microphone at its end.
   --q-mic-room: 52px;
   --q-mic-bar-width: 3px;
   --q-mic-bar-gap: 2.5px;
@@ -264,8 +263,8 @@
   --q-spinner-stroke: 4px;
   --q-toast-padding: 12px 24px;
   --q-confirm-bubble-max: 340px;
-  // About seven and a half rows, and never taller than the screen leaves between the card's title
-  // and the round "+" under the list.
+  // About seven and a half rows above the fade, and never taller than the screen leaves between the
+  // card's title and the round "+" under the list.
   --q-my-events-list-max: min(700px, calc(100dvh - 325px));
   --q-my-events-fade: linear-gradient(to bottom, black calc(100% - 40px), transparent);
   --q-manage-column-max: 520px;
@@ -289,7 +288,6 @@
   );
   --q-share-channel-size: 50px;
   --q-share-channel-size-small: 40px;
-  // Ratios of the channel's size, so a row with no room shrinks as a whole.
   --q-share-gap-ratio: 0.3;
   --q-share-icon-ratio: 0.6;
   --q-share-brand-icon-ratio: 0.76;
@@ -434,7 +432,7 @@
   --q-step-tab-scale: 0.05;
 
   --q-arrive-duration: 400ms;
-  // GSAP's `power2.out` written for CSS: a page's card shows before the motion's engine has loaded.
+  // GSAP's `power1.out` written for CSS: a page's card shows before the motion's engine has loaded.
   --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;
@@ -448,8 +446,8 @@
   --q-mic-bar-beat: 50ms;
 }
 
-// Reduced motion: every duration token is zero here, which `tokens.spec.ts` checks, so components
-// need no special case.
+// Reduced motion: every duration token is zero here but the loading's pulse and wait, which
+// `tokens.spec.ts` checks, so components need no special case.
 @media (prefers-reduced-motion: reduce) {
   :root {
     --q-duration-instant: 0ms;
@@ -463,6 +461,7 @@
     --q-mic-listening-duration: 0ms;
     --q-mic-hearing-duration: 0ms;
     --q-mic-bar-beat: 0ms;
+    --q-results-bar-change: 0ms;
     --q-step-duration: 0ms;
     --q-step-collapse-duration: 0ms;
     --q-step-radius-duration: 0ms;

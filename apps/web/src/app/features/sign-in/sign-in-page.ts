@@ -54,7 +54,6 @@ export class SignInPage {
 
   private readonly typed = signal<SignInCodeBody>({ email: '' });
   protected readonly invalid = signal(false);
-  /** Null while the email is asked. */
   protected readonly sent = signal<SentCode | null>(null);
 
   private readonly sendError = signal<unknown>(null);
@@ -110,7 +109,8 @@ export class SignInPage {
 
   protected signedIn(continueTo: string | undefined): void {
     if (continueTo !== undefined) {
-      // An address of the API's, which the app's router does not serve.
+      // Mostly an address of the API's, which the app's router does not serve; the consent page,
+      // for a request gone stale, is loaded whole too.
       this.browser.replaceWith(continueTo);
       return;
     }

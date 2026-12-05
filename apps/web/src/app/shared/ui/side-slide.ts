@@ -112,7 +112,6 @@ function flungWay(finger: Finger, liftedAt: number): -1 | 0 | 1 {
   return speed < 0 ? -1 : 1;
 }
 
-/** A finger on the element until it lifts: where it was put down, and its slide once it has one. */
 interface Finger {
   readonly x: number;
   readonly y: number;

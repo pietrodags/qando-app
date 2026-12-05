@@ -7,10 +7,9 @@ import {
 } from '@angular/core';
 
 /**
- * Browsers treat a text field as `:focus-visible` however it got the focus (on load, by a click, by
- * a tap), so their own rule cannot tell a keyboard user apart. Each time the focus moves, `<html>`
- * gets `data-keyboard-focus` when a key brought it there; `styles/_base.scss` draws the text-field
- * ring only under that mark. Typing never changes the mark: only the next focus does.
+ * Each time the focus moves, `<html>` gets `data-keyboard-focus` when a key brought it there;
+ * `styles/_base.scss` draws the text-field ring only under that mark. Typing never changes the
+ * mark: only the next focus does.
  */
 export function provideKeyboardFocusRing(): EnvironmentProviders {
   return provideEnvironmentInitializer(() => {

@@ -25,7 +25,7 @@ export function apiResource<E extends GetEndpoint>(
   });
 }
 
-/** Undefined when the request never reached the API or the answer is not in the contract. */
+/** Undefined when no answer came or the answer is not in the contract. */
 export function apiError<E extends Endpoint>(
   endpoint: E,
   error: unknown,
