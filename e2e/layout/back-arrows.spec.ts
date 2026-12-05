@@ -1,10 +1,4 @@
-// The way back from the pages under another, as the browser lays them out: the management page
-// opened from "Mis eventos" (its event, its cancelled card, its refusal) and the results opened
-// from the management page (also cancelled meanwhile) show an arrow back at the top of their
-// title, in the middle of its first line, beside it and never over it, the title still centred
-// in its card; opened from their own link, none. Their corner labels stand where the wizard's
-// steps have theirs, as large, each with its own dot, and the two titles stand as far from the
-// top of their card. The API is answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -34,7 +28,6 @@ function boxOf(element: Locator): Promise<Box> {
   });
 }
 
-/** The boxes of the lines of a title's text, the first line first. */
 function linesOf(title: Locator): Promise<Box[]> {
   return title.evaluate((node) => {
     const range = document.createRange();
@@ -115,7 +108,6 @@ function resultsCard(page: Page): Locator {
   return page.locator('app-results-page article.card');
 }
 
-/** The management page, opened by pressing its row in "Mis eventos". */
 async function manageFromTheList(page: Page): Promise<Locator> {
   await page.goto('/my-events');
   await page.locator('a.row').click();
@@ -125,7 +117,6 @@ async function manageFromTheList(page: Page): Promise<Locator> {
   return card;
 }
 
-/** The results page, opened by pressing the management page's round link to them. */
 async function resultsFromTheManagement(page: Page): Promise<Locator> {
   await manageFromTheList(page);
   await page.locator('a.to-results').click();
@@ -146,7 +137,6 @@ async function cornerOf(card: Locator, label: Locator) {
   return { fromTop: box.top - around.top, fromRight: around.right - box.right, ...look };
 }
 
-/** The arrow back of a card beside its title, and where both stand in the card. */
 async function expectArrowBesideTitle(
   card: Locator,
   label: string,

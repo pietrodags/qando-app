@@ -10,22 +10,16 @@ import { pageHeaders, signInThroughTheApi } from './sign-in.steps.js';
 
 const { Given, When, Then } = createBdd(test);
 
-// The emails of an event to its organizer. The API run by the tests sends none on its own: each
-// is sent when a step asks the outbox to send what is due at the scenario's time.
-
-/** The links an event was created with, as the API answered them. */
 interface CreatedLinks {
   readonly participationId: string;
   readonly resultsId: string;
 }
 
-/** The organizer name of an account named by its email: "ana@example.com" is Ana. */
 function nameOf(email: string): string {
   const [local = ''] = email.split('@');
   return local.charAt(0).toUpperCase() + local.slice(1);
 }
 
-/** What creating an event needs: who creates it, its title, two dates and the deadline. */
 interface NewEvent {
   readonly email: string;
   readonly title: string;
@@ -111,7 +105,6 @@ async function sendDueEmails(
   expect(answer.status()).toBe(204);
 }
 
-/** What reading the emails of the scenario needs: the fixtures a step receives. */
 export interface ReadingEmails {
   readonly request: APIRequestContext;
   readonly baseURL: string | undefined;
@@ -130,7 +123,6 @@ export async function summaryEmailsOf(
   title: string,
 ): Promise<DeliveredEmail[]> {
   await sendDueEmails(request, baseURL, address, clock, mailbox);
-  // The test mailbox stores an email before it answers the sending server.
   return (await mailbox.emailsTo(email)).filter(
     ({ subject }) => subject === `Resumen de tu evento: ${title}`,
   );
@@ -156,7 +148,6 @@ Then(
     if (!baseURL) throw new Error('The run has no base URL');
     const { participationId } = apiAnswer.body as CreatedLinks;
     const { text } = mailbox.read;
-    // The scenario's dates and deadline, as the email writes them.
     expect(text).toContain('- Lun 6 Jul\n- Vie 10 Jul\nHora de Madrid\n');
     expect(text).toContain(
       'Se puede votar hasta el miércoles 1 de julio de 2026 (hora de Madrid).',
@@ -165,8 +156,6 @@ Then(
     expect(text).toContain(`: ${new URL(`/manage/${participationId}`, baseURL).href}\n`);
   },
 );
-
-// "Voting closed", sent by the outbox once voting has closed.
 
 /**
  * The "voting closed" emails of `event` among `emails`, told apart by its management link: a step
@@ -191,7 +180,6 @@ Then(
     await sendDueEmails(request, baseURL, address, clock, mailbox);
     const { seeded } = events.get(title);
     const received = async () => votingClosedOf(await mailbox.emailsTo(email), seeded, baseURL);
-    // The test mailbox stores an email before it answers the sending server.
     const found = await received();
     expect(found).toHaveLength(1);
     mailbox.read = found[0];
@@ -242,7 +230,6 @@ When('the email worker runs again', async ({ request, baseURL, address, clock, m
   await sendDueEmails(request, baseURL, address, clock, mailbox);
 });
 
-/** What running the outbox at the scenario's time needs. */
 interface OutboxRun {
   readonly request: APIRequestContext;
   readonly baseURL: string | undefined;
@@ -293,8 +280,7 @@ Then(
 Then(
   'the "voting closed" email is sent on {string}',
   async ({ request, baseURL, address, clock, mailbox, events }, date: string) => {
-    // A few minutes after the closing, the same day: its email waits a minute after voting
-    // closes, so that a vote accepted just before is counted.
+    // A few minutes after the closing, the same day: past `votingClosedDelayMs` (outbox.ts).
     await clock.advance(5 * 60_000);
     const sent = await votingClosedSent({ request, baseURL, address, clock, mailbox }, events);
     expect(sent).toHaveLength(1);
@@ -363,8 +349,6 @@ Then(
   },
 );
 
-// An email that failed, on the management page.
-
 Given('the SMTP server is down', async ({ mailbox }) => {
   await mailbox.goDown();
 });
@@ -378,12 +362,10 @@ Then(
   },
 );
 
-/** The well of the email named `name` ("Resumen del evento") on the management page. */
 function emailRow(page: Page, name: string) {
   return page.getByRole('listitem').filter({ hasText: name });
 }
 
-/** The state of the created event's summary email, as its organizer's browser reads it. */
 async function summaryState(page: Page, participationId: string, headers: Record<string, string>) {
   const read = await page.request.get(`/api/events/${participationId}`, { headers });
   expect(read.status()).toBe(200);
@@ -430,12 +412,11 @@ When('the SMTP server is back and I press {string}', async ({ page, mailbox }, b
 
 Then('my management page shows it as sent', async ({ page }) => {
   const row = emailRow(page, 'Resumen del evento');
-  // The page reads the event again every 10 seconds while an email is being sent.
+  // The page reads the event again every `READ_AGAIN_MS` (event-emails.ts) while an email is being
+  // sent.
   await expect(row).toContainText('Enviado el', { timeout: 25_000 });
   await expect(row.getByRole('button')).toHaveCount(0);
 });
-
-// Retrying an email: who may, and which emails.
 
 for (const [phrase, status] of [
   ['failed', 'failed'],
@@ -452,7 +433,6 @@ for (const [phrase, status] of [
   });
 }
 
-/** Asks the API to retry the summary email of the event stored last, with the token given. */
 async function askToRetry(
   { request, baseURL, address, clock, events, apiAnswer }: RetryAsker,
   token: (event: SeededEvent) => string,

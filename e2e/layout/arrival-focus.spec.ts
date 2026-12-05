@@ -1,9 +1,6 @@
-// Where the cursor lands as what was asked for arrives. A page reached by the header's logo still
-// takes it, though the header stays through the navigation and Chromium leaves the focus on the
-// link pressed: the focus is where the person left it to ask for the page. The date reader's
-// question takes it from the text box or the button that sent the phrase, but neither it nor the
-// days a reading marks take it from the account menu opened while the phrase was read. The API is
-// answered here, so this runs against any URL.
+// A page reached by the header's logo takes the cursor though the header stays through the
+// navigation and Chromium leaves the focus on the link pressed: the focus is where the person left
+// it to ask for the page. The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 

@@ -1,6 +1,4 @@
-// The calendar of the dates step under a finger's slide sideways, as the browser draws it: a slide
-// that begins while the days still glide after the one before takes them from where they are, with
-// no jump. The wizard sends nothing before its last step, so nothing is stored.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 

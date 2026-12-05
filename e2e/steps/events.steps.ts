@@ -82,7 +82,9 @@ Given(
   },
 );
 
-/** Stores the event the scenario stored as `title` again, changed: the later steps open the new one. */
+/**
+ * Stores the event the scenario stored as `title` again, changed: the later steps open the new one.
+ */
 async function storedAgain(
   events: StoredEvents,
   title: string,
@@ -92,14 +94,15 @@ async function storedAgain(
   await events.store({ ...seed, ...change });
 }
 
-/** The ISO date of an option of the seed. */
 function optionDate(option: OptionSeed): string {
   return typeof option === 'string' ? option : option.date;
 }
 
 const VOTE_STATES = new Set<string>(['available', 'preferred', 'unavailable']);
 
-/** A table row's answers, in the order of the event's options, whatever the order of its columns. */
+/**
+ * A table row's answers, in the order of the event's options, whatever the order of its columns.
+ */
 function statesOf(seed: EventSeed, row: Record<string, string>): VoteSeed['states'] {
   return seed.options.map((option) => {
     const state = row[optionDate(option)]?.trim() ?? '';
@@ -116,7 +119,6 @@ Given('these votes:', async ({ events }, table: DataTable) => {
   await storedAgain(events, seed.title, { votes });
 });
 
-/** Stores the event again with one vote of `name`, available on every option. */
 async function votedOn(events: StoredEvents, title: string, name: string): Promise<void> {
   const { seed } = events.get(title);
   await storedAgain(events, title, {
@@ -272,7 +274,6 @@ Given(
   },
 );
 
-/** An event of the account signed in, created before the scenario as `name`, on two July dates. */
 function storeMine(
   { events, mailbox, mySession }: { events: StoredEvents; mailbox: Mailbox; mySession: MySession },
   title: string,

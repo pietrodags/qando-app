@@ -1,7 +1,4 @@
-// The drawing behind every page (green waves on cream paper), as the browser shows it: it fills
-// the screen, stays still while the page scrolls and, with a mouse, starts paused and can be
-// started, by a button that is not shown while it would touch a card. The API is answered here,
-// so these run against any URL.
+// The API is answered here, so these run against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { coloursIn } from './screen-colours.js';
@@ -9,7 +6,6 @@ import { coloursIn } from './screen-colours.js';
 // With motion: it watches the waves and their button, which reduced motion leaves out.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-/** Waits until the drawing's waves are drawn. */
 async function drawn(page: Page): Promise<void> {
   await expect(page.locator('app-waves-background svg.scene g path').first()).toBeAttached();
 }
@@ -49,7 +45,6 @@ async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
   return colours;
 }
 
-/** Each piece of text reads at 4.5:1 on every colour the drawing shows behind it. */
 async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise<void> {
   for (const piece of words) {
     await expect(piece).toBeVisible();
@@ -212,7 +207,6 @@ test.describe('on a laptop', () => {
     const button = page.locator('app-waves-background button.motion');
     const card = currentStep(page);
     await expect(card).toBeVisible();
-    /** How far the button's box and the card's reach into each other, across and down. */
     const overlap = async (): Promise<{ across: number; down: number }> => {
       const [b, c] = [await button.boundingBox(), await card.boundingBox()];
       if (!b || !c) throw new Error('Not drawn');
