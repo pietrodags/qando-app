@@ -175,11 +175,11 @@ const handingBack =
 const applicationScopes = ['events:read', 'events:manage', 'offline_access'];
 
 /**
- * Which of Better Auth's routes are served, `authorizationServerOf` says. Of them, a token
- * request and one that hands a refresh token back are whole (`WholeRequests`): theirs are the
- * writes that cost an application its connection, or leave it one it gave up, and every wait of
- * theirs for another server goes through `fetchApplicationDocument`, before which the request
- * gives its connection back.
+ * Which of Better Auth's routes are served, `authorizationServerOf` says. Of them, a token request
+ * and one that hands a refresh token back are whole (`WholeRequests`): theirs are the writes that
+ * cost an application its connection, or leave it one it gave up, and every wait of theirs for
+ * another server goes through the `fetchClientMetadataResource` given to `cimd`, before which the
+ * request gives its connection back.
  */
 export function createAuth({
   db,
@@ -417,7 +417,7 @@ export type Auth = ReturnType<typeof createAuth>;
 
 /**
  * None of Better Auth's own session routes is served: qando's routes call it, behind their own
- * Origin check. Its routes send a renewed cookie back, but a read from ours only returns it.
+ * Origin check.
  */
 export function sessionsOf(auth: Auth): Sessions {
   return {
@@ -456,10 +456,9 @@ export function sessionsOf(auth: Auth): Sessions {
 }
 
 /**
- * A request to connect is one only by Better Auth's signature on it, no older than 10 minutes.
- * Its application is read from the database: asked for it, Better Auth may read the
- * application's document again, a wait for another server that can fail, to learn what the
- * request it signed already settled.
+ * Its application is read from the database: asked for it, Better Auth may read the application's
+ * document again, a wait for another server that can fail, to learn what the request it signed
+ * already settled.
  */
 export function connectionRequestsOf(auth: Auth, db: Database): ConnectionRequests {
   return {

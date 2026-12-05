@@ -27,7 +27,6 @@ const lengthMs = { minute: 60_000, hour: 60 * 60_000 };
  */
 export function quota({ gapMs, limit, per }: QuotaSettings, now: () => Date): Quota {
   const windowMs = lengthMs[per];
-  /** Each key's places, oldest first; a place is released by its identity. */
   const taken = new Map<string, { readonly at: number }[]>();
   let lastSweep = now().getTime();
 
@@ -66,7 +65,6 @@ export function quota({ gapMs, limit, per }: QuotaSettings, now: () => Date): Qu
   };
 }
 
-/** At least one: an answer of 0 would invite a retry now. */
 function secondsUntil(at: number, asked: number): number {
   return Math.max(1, Math.ceil((at - asked) / 1000));
 }

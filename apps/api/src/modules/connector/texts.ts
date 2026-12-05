@@ -30,7 +30,6 @@ const dayOfMonthFormat = new Intl.DateTimeFormat('es', {
   timeZone: 'UTC',
 });
 
-/** "10 de junio". */
 const dayOfMonth = (date: string) => dayOfMonthFormat.format(Date.parse(date));
 const listFormat = new Intl.ListFormat('es', { type: 'conjunction' });
 
@@ -54,7 +53,6 @@ const datesSaid = (dates: ReadDates) => {
   return `del ${first} al ${dayNamed(dates.end)}`;
 };
 
-/** `08:30` → "8:30". */
 const clock = (time: string) => `${Number(time.slice(0, 2))}${time.slice(2)}`;
 
 const optionSaid = (dates: ReadDates, time: ClockTime | null) =>
@@ -217,7 +215,10 @@ export const texts = {
       ['No se ha creado el evento:', ...problems.map((problem) => `- ${problem}`)].join('\n'),
     failed: 'No se ha podido completar la petición. Inténtalo de nuevo.',
   },
-  /** In the web's words, but "hemos leído" where the wizard says "hemos marcado". */
+  /**
+   * The notices `unclear`, `mismatch`, `past`, `pastTime`, `horizon` and `tooMany` are the wizard's
+   * words; the rest are the connector's own.
+   */
   reading: {
     options: (count: number) =>
       count === 1 ? 'Hemos leído 1 opción:' : `Hemos leído ${count} opciones:`,

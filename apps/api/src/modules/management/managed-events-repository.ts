@@ -46,7 +46,6 @@ function storedEmailOf(row: {
 export function createManagedEvents(db: Database): ManagedEvents {
   return {
     async access(participationId, { tokenHash, ownerId }) {
-      // Matched in the query, so a wrong credential and an unknown link read the same.
       const [event] = await db
         .select({ id: events.id })
         .from(events)

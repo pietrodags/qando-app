@@ -6,10 +6,6 @@ import type { ComposeEmail } from './outbox.js';
 import { summaryEmail } from './summary-email.js';
 import { votingClosedEmail } from './voting-closed-email.js';
 
-/**
- * An event changed after its email was queued is written as it is when the email is sent, and
- * "voting closed" counts every vote stored by then.
- */
 export function composeEventEmail(siteUrl: string): ComposeEmail {
   return async ({ eventId, type }, tx) => {
     const [event] = await tx

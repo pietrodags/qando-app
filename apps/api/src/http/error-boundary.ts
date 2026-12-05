@@ -26,10 +26,7 @@ export const logToStandardError: ErrorLog = (entry) => {
   console.error(JSON.stringify(entry));
 };
 
-/**
- * The last middleware. A request Express could not read (e.g. a path with broken
- * percent-encoding, a body too large) is the client's error and is not logged.
- */
+/** The last middleware. */
 export function errorBoundary(log: ErrorLog): ErrorRequestHandler {
   return (
     error: unknown,
@@ -75,7 +72,6 @@ function isMalformedRequest(error: unknown): boolean {
   return status === 400 || expose === true;
 }
 
-/** Never the error's message, which may quote a query's parameters (a token, an email). */
 export function describeError(
   error: unknown,
 ): Pick<ErrorLogEntry, 'error' | 'cause' | 'code' | 'stack'> {

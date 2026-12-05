@@ -45,7 +45,6 @@ export function heldReading(reading: DatesRead): DateInterpretation {
   }
 
   const options = reading.options.map(({ dates, time }): Option => {
-    // A range of days has no time in a reading.
     if (dates.kind === 'range' || time === null) return { dates, time: null };
     if (time.kind !== 'question') {
       if (!unheld(time)) return { dates, time: held(time) };
@@ -61,7 +60,7 @@ export function heldReading(reading: DatesRead): DateInterpretation {
     return { dates, time: place === undefined ? null : { kind: 'question', question: place } };
   });
 
-  // A day is either a whole day or its times, and a whole day once.
+  // `validateOptions` refuses a whole day on a date with times, and a day given twice.
   const timed = new Set(
     options.flatMap(({ dates, time }) => (dates.kind === 'single' && time ? [dates.date] : [])),
   );
@@ -82,7 +81,6 @@ export function heldReading(reading: DatesRead): DateInterpretation {
   };
 }
 
-/** Within one hour: the hours of a day are not drawn small enough to show such a range. */
 function unheld(time: TimeRead): time is RangeRead {
   return time.kind === 'range' && (time.nextDay === true || withinOneHour(time));
 }

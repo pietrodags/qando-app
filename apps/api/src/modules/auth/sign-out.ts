@@ -9,7 +9,6 @@ export function signOutRouter(sessions: Sessions): Router {
     routePath(signOutEndpoint),
     sessionOriginCheck(sessions),
     async (request, response: Response<SignedOut>) => {
-      // A session that could not be deleted (`500`) keeps its cookie, so the page can retry.
       const cleared = await sessions.end(request.headers);
       response.set('Cache-Control', 'no-store');
       response.append('Set-Cookie', [...cleared]);

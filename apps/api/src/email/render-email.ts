@@ -43,7 +43,6 @@ export interface EmailParts {
   readonly name: string | undefined;
   readonly blocks: readonly EmailBlock[];
   readonly footer: Line;
-  /** qando's public address, which serves the logo. */
   readonly siteUrl: string;
 }
 
@@ -122,7 +121,6 @@ ${body}
   function text(): string {
     const parts = all.map((block, index) => {
       const next = all[index + 1];
-      // A lead that ends the body has nothing to keep close to: it is a paragraph.
       const lead = block.kind === 'lead' && next !== undefined;
       // A lead and a value on one line: "Comparte el enlace para votar: https://…".
       const joined = lead && (next.kind === 'link' || next.kind === 'code');

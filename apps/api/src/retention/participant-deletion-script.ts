@@ -47,7 +47,6 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
   return { request: { publicId: read.publicId, name }, confirmed };
 }
 
-/** `token` is empty when an edit link lacks it, and left out for a link to vote. */
 function readLink(link: string): { publicId: string; token?: string } | null {
   const url = URL.parse(link) ?? URL.parse(`https://${link}`);
   if (url === null) return null;

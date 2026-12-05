@@ -72,7 +72,6 @@ export function confirmOptionTool(
       facts,
       now,
     );
-    // Anything else changed since the event was read: answered from the event as it is now.
     if (confirmation.status !== 'found') return answer(caller, asked, true);
     return {
       text: say.done(event.title, option.dates, option.time),

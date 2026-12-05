@@ -53,8 +53,8 @@ export interface EventSeed {
    */
   readonly emails?: { readonly summary?: 'sent' | 'failed' };
   /**
-   * The database's time when left out; the summary is queued at it. The counts of an assistant's
-   * events and "the last event" are taken on it.
+   * The database's time when left out, and the summary is then queued at the API's. The counts of
+   * an assistant's events and "the last event" are taken on it.
    */
   readonly createdAt?: Date;
 }

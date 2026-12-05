@@ -72,7 +72,7 @@ describe('POST /api/events against PostgreSQL', () => {
     await database.drop();
   });
 
-  /** As signing in with a code leaves it: verified, named `''` until its first event. */
+  /** As a sign-in without a name leaves it: verified, named `''` until its first event. */
   async function storeAccount(name = ''): Promise<string> {
     const id = randomUUID();
     await db.insert(users).values({ id, name, email: `${id}@example.com`, emailVerified: true });

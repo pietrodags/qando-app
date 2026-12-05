@@ -31,7 +31,6 @@ export interface VotingClosedEmailData {
   readonly siteUrl: string;
 }
 
-/** The results page's sentences for a tie. */
 const tieSentences = {
   two: 'Hay un empate entre dos opciones:',
   three: 'Hay un empate entre tres opciones:',
@@ -172,7 +171,6 @@ function outcomeSentence(
     // A sentence before a list ends with its only colon.
     return { sentence, preview: sentence.replace(':', '.') };
   }
-  // One winner; a range of days is said in the plural, as the page does.
   const label = lineText(winners.flatMap(longOptionLabel));
   return winners.some(({ dates }) => dates.kind === 'range')
     ? { sentence: 'Las fechas más votadas son:', preview: `Las fechas más votadas son ${label}.` }

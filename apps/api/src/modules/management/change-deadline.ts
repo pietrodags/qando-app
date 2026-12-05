@@ -8,10 +8,7 @@ export type DeadlineChange =
   | { readonly status: 'already-confirmed' }
   | { readonly status: 'deadline-refused'; readonly problem: DeadlineProblem };
 
-/**
- * The day may be earlier than the current deadline. A closed event reopens: voting is open until
- * the end of the new day.
- */
+/** The day may be earlier than the current deadline. */
 export async function changeDeadline(
   managedEvents: ManagedEvents,
   participationId: string,

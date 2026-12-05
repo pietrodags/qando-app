@@ -74,7 +74,6 @@ interface Account {
   readonly email: string;
 }
 
-/** Nothing when the token's hash is held already. */
 async function store(
   tx: Transaction,
   {

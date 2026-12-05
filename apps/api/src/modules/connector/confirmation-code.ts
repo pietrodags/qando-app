@@ -24,7 +24,7 @@ export interface ConfirmationCodes {
   give(asked: Asked, at: Date): string;
   /**
    * Whether `code` was given for exactly that within `lifetime` before `at`: whatever its case,
-   * with or without its hyphen and the spaces around it.
+   * with or without its hyphen, and with spaces around it.
    */
   holds(code: string, asked: Asked, at: Date): boolean;
 }
@@ -39,12 +39,12 @@ const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const kept = 5;
 
 /**
- * No assistant can be counted on to ask the organizer first: a code makes the second call wait
- * for a first one, the one whose answer the organizer is shown. It is not a secret from the
- * assistant, which reads it. Codes are stored nowhere: a code is the signature of what it was
- * given for and the second it was given in, so a second call holds it against the event as it is
- * then. One nobody gave, or given for anything else, is told apart but for one chance in about a
- * trillion.
+ * No assistant can be counted on to ask the organizer first: a code makes the second call wait for
+ * a first one, the one whose answer the organizer is shown. It is not a secret from the assistant,
+ * which reads it. Codes are stored nowhere: a code is the signature of what it was given for and
+ * the second it was given in, so a second call holds it against the event as it is then. One nobody
+ * gave, or given for anything else, holds by chance about once in 1.8 billion tries, as it is
+ * checked against a 40-bit signature for each second of `lifetime`.
  */
 export function confirmationCodes(secret: string): ConfirmationCodes {
   const key = Buffer.from(hkdfSync('sha256', secret, '', 'qando confirmation codes', 32));

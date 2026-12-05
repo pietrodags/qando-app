@@ -26,11 +26,6 @@ const requestsPerMinute = 60;
 /** As the sign-in reads it: an application's request can carry a long `state`. */
 const bodyLimit = '32kb';
 
-/**
- * Only qando's own pages are answered (`403`), before the request is counted: a page of another
- * site, open in the same browser, spends none of the address's requests. The consent page
- * sends whatever it was opened with: only the signature says what a request is.
- */
 export function connectingApplicationRouter(
   requests: ConnectionRequests,
   sessions: Sessions,

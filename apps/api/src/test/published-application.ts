@@ -165,7 +165,6 @@ export interface ConnectionRequest {
   readonly application: PublishedApplication;
   /** The public address of qando's pages and API. */
   readonly origin: string;
-  /** The browser's session cookie; none when it is not signed in. */
   readonly cookie?: string;
   /** Parameters of the request changed; `undefined` leaves one out. */
   readonly query?: Readonly<Record<string, string | undefined>>;

@@ -32,7 +32,6 @@ export interface SmtpSettings {
   /** Both or neither: a local sink takes mail without signing in. */
   readonly user?: string | undefined;
   readonly password?: string | undefined;
-  /** The sender, e.g. `qando <no-reply@qando.app>`. */
   readonly from: string;
 }
 
@@ -40,7 +39,7 @@ export interface SmtpSettings {
 const connectionTimeoutMs = 10_000;
 const socketTimeoutMs = 20_000;
 
-/** One connection per email (no pool), as codes are sent one at a time. */
+/** One connection per email (no pool), as emails are few: the outbox sends them one at a time. */
 export function smtpEmail({ host, port, secure, user, password, from }: SmtpSettings): SendEmail {
   const senderDomain = from.slice(from.lastIndexOf('@') + 1).replace('>', '');
   const transport = nodemailer.createTransport({

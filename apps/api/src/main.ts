@@ -79,8 +79,6 @@ if (!geminiKey) {
   console.warn('GEMINI_API_KEY is not set: date phrases are read as written, never copy-edited');
 }
 
-// Only the acceptance tests set `QANDO_TEST_APPLICATIONS`: the documents of applications under
-// `.example` are answered here, and no other. A deployed API never sets it.
 const auth = createAuth({
   db,
   secret: authSecret,
@@ -92,8 +90,6 @@ const auth = createAuth({
 });
 await auth.started();
 
-// Only the acceptance tests set it: each request may then name the time it reads. A deployed API
-// never sets it.
 const clock = process.env.QANDO_TEST_CLOCK === 'on' ? testClock(() => new Date()) : undefined;
 const now = clock?.now ?? (() => new Date());
 

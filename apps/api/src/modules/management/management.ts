@@ -191,7 +191,6 @@ const optionsBodyLimit = '16kb';
  */
 export function managementRouter(managedEvents: ManagedEvents, now: () => Date): Router {
   const router = Router();
-  // Every answer depends on stored state that changes: never reuse one.
   router.use(routePath(managedEventEndpoint), (_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     next();

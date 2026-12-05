@@ -7,7 +7,6 @@ import {
   usage,
 } from './retention/participant-deletion-script.js';
 
-// Run by hand, for a participant's deletion request sent by email.
 const read = readScriptArguments(process.argv.slice(2));
 if ('problem' in read) {
   console.error(`${read.problem}\n\n${usage}`);

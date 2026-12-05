@@ -9,7 +9,6 @@ const askedSchema = z.object({
   id: z.string().min(1).meta({ description: texts.tools.closeVoting.input.id }),
 });
 
-/** `deadline` is the last day to vote, `YYYY-MM-DD`. */
 export const votingSchema = z.object({
   id: z.string(),
   state: z.enum(['open', 'closed']),

@@ -19,8 +19,8 @@ type ManagedEventDecision<Refusal> = (
 ) => Promise<Refusal | undefined>;
 
 /**
- * Every use case that changes a managed event goes through here, so each keeps only its own
- * rules (`decide`), checked with the event locked.
+ * A change answered with the event read again (`readManagedEvent`) goes through here, so it keeps
+ * only its own rules (`decide`), checked with the event locked.
  */
 export async function changeManagedEvent<Refusal>(
   managedEvents: ManagedEvents,

@@ -67,7 +67,7 @@ const anas = (event: Partial<StoredManagedEvent> = {}): Record<string, TestManag
   Xc7Tt: { status: 'cancelled', title: 'Cumpleaños' },
 });
 
-/** Both at 10:00 in Madrid; voting closes at the end of 1 July. */
+/** Both at 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 
@@ -76,11 +76,6 @@ const as = (accountId: string, applicationId = 'claude') => ({
   'X-Application': applicationId,
 });
 
-/**
- * Every call acts for the account and the application its headers name. `around` stands in for
- * what happens to the stored events while a confirmation holds the event locked, given the
- * store itself.
- */
 function connector({
   events = anas(),
   clock = movingClock(mondayMorning),
