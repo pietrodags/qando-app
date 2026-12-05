@@ -8,7 +8,6 @@ const mondayMorning = new Date('2026-06-15T08:00:00Z');
 
 const clarify = 'Antes de crear el evento, aclara las preguntas y los avisos con el organizador.';
 
-/** `edited` collects every phrase the text editor is asked to copy-edit. */
 function connector({ now = mondayMorning, edited = [] as string[] } = {}) {
   return createApp({
     ...testDependencies({ now }),

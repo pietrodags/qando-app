@@ -120,7 +120,6 @@ export type ComposeEmail = (
   tx: Transaction,
 ) => Promise<EmailContent>;
 
-/** A failed attempt: what failed is named by its kind and code, never by its message. */
 export type OutboxLogEntry = {
   readonly level: 'warn' | 'error';
   readonly message: 'Email not sent, to be tried again' | 'Email not sent, given up';

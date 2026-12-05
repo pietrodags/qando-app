@@ -11,7 +11,6 @@ export interface GeminiSettings {
 
 const model = 'gemini-3.5-flash-lite';
 
-/** Only the first candidate is read; the others are not checked. */
 const answerOf = z.object({
   candidates: z.tuple(
     [z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })) }) })],

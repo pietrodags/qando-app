@@ -13,7 +13,6 @@ import type { ResultsLookup, StoredOrganizerEvent } from '../modules/results/rea
 
 export interface TestParticipation {
   readonly id: string;
-  /** The participation ID of its event's link. */
   readonly eventId: string;
   readonly name: string | null;
   readonly tokenHash: string;

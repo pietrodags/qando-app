@@ -99,8 +99,10 @@ export const accounts = pgTable(
 );
 
 /**
- * A pending sign-in code, for an email that may have no account yet: `identifier` is
- * `sign-in-otp-<email>`, `value` the code's hash and its failed attempts.
+ * Codes pending until they expire: a sign-in code, for an email that may have no account yet
+ * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), and a
+ * code given to an application that connects (`value` a JSON object whose `type` is
+ * `authorization_code`).
  */
 export const verifications = pgTable(
   'verifications',
@@ -117,7 +119,7 @@ export const verifications = pgTable(
 
 /**
  * The key pairs that sign the access tokens; the private part is stored encrypted with the API's
- * secret. Better Auth asks its adapter for this table as `jwkss`, its `jwks` model in the plural.
+ * secret.
  */
 export const signingKeys = pgTable('signing_keys', {
   id: text('id').primaryKey(),
@@ -332,7 +334,10 @@ export const events = pgTable(
     /** IANA name, e.g. `Europe/Madrid`: the deadline and "today" are read in it. */
     timeZone: text('time_zone').notNull(),
     deadline: date('deadline').notNull(),
-    /** The deadline's last millisecond in `timeZone`, stored so closing never recomputes it. */
+    /**
+     * The instant voting closes, which the state is read against: the deadline's last millisecond
+     * in `timeZone`, or the moment its organizer closed it.
+     */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
     anonymous: boolean('anonymous').notNull(),
     state: eventState('state').notNull().default('open'),
@@ -455,9 +460,8 @@ export const confirmations = pgTable(
 );
 
 /**
- * The queue the events' emails are sent from by `email/outbox.ts`: a row is written in the same
- * transaction as the change that calls for it, and reused when its email is due again, so a retry
- * or a restart never sends a second one. `lastError` never holds an address or a credential.
+ * The queue `email/outbox.ts` sends the events' emails from. `lastError` never holds an address or
+ * a credential.
  */
 export const notifications = pgTable(
   'notifications',

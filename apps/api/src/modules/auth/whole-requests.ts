@@ -104,7 +104,6 @@ export interface WholeRequests {
   readonly inTurn: <T>(turn: string, work: (queries: Queries) => Promise<T>) => Promise<T>;
 }
 
-/** What a row held back comes to when the database refuses it as stored already (`adapter`). */
 interface StoredAlready {
   readonly storedAlready: () => unknown;
   readonly refusal: () => Response;
@@ -125,7 +124,6 @@ interface RequestWrites {
   whole: boolean;
   /** The rows it holds back until one of its writes has stored them. */
   held: Held[];
-  /** What the last of its calls that failed failed with. */
   failed?: { readonly error: unknown };
   /** Makes what it is answered, once a row it held back was found stored already. */
   refusal?: () => Response;
@@ -169,12 +167,7 @@ interface Call<T> {
   readonly reads: boolean;
   /** Whether it is on what its request gives or takes, which makes the request whole. */
   readonly reaches?: boolean;
-  /** The turn it takes first. */
   readonly turn?: string | undefined;
-  /**
-   * Set for the call that creates a row to hold back until its request is whole; `row` is what
-   * the call answers meanwhile.
-   */
   readonly held?: StoredAlready & { readonly row: T };
 }
 

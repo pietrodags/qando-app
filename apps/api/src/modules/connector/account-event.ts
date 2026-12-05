@@ -19,7 +19,6 @@ export async function accountEvent(
   return reading.status === 'found' ? reading.event : refusalOf(reading);
 }
 
-/** An event whose date is confirmed is refused with that date: a confirmation is final. */
 export async function undecidedEvent(
   managedEvents: ManagedEvents,
   accountId: string,

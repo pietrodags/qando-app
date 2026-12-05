@@ -333,7 +333,6 @@ describe('email outbox against PostgreSQL', () => {
       await outbox().sendDue();
       expect(tried).toBe(1);
 
-      // Each wait counts from the attempt that failed.
       for (const [attempts, wait] of [
         [2, 5],
         [3, 15],

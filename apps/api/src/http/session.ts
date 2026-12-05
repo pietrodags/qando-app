@@ -14,7 +14,6 @@ export interface SessionAccount {
 }
 
 export interface SessionRead {
-  /** Undefined when the session expired or was signed out. */
   readonly account: SessionAccount | undefined;
   /** `Set-Cookie` values to send back: the session's cookie renewed with a later expiry. */
   readonly renewedCookies: readonly string[];
@@ -41,9 +40,10 @@ const readOnly = new Set(['GET', 'HEAD', 'OPTIONS']);
 const accounts = new WeakMap<Request, string | undefined>();
 
 /**
- * The browser sends the session cookie with any request, so only the `Origin` tells qando's pages
- * apart (CSRF): a change that carries the cookie is refused, before the session is read, unless
- * it comes from one of them.
+ * `SameSite=Lax` keeps the session cookie from other sites' changes, not from a page of the same
+ * site on another origin (another subdomain, another port on localhost): only the `Origin` tells
+ * qando's pages apart (CSRF). A change that carries the cookie is refused, before the session is
+ * read, unless it comes from one of them.
  */
 export function sessionOriginCheck(sessions: Sessions): RequestHandler {
   return async (request, response: Response<CrossSiteSessionBody>, next) => {
@@ -113,10 +113,6 @@ export function ownPagesOnly(sessions: Sessions): RequestHandler {
   };
 }
 
-/**
- * The route reads the account with `signedInAccount`. Sends back the cookie renewed while reading
- * it, or the browser keeps its old expiry.
- */
 export function sessionReader(sessions: Sessions): RequestHandler[] {
   const read: RequestHandler = async (request, response, next) => {
     if (!(await sessions.carried(request.headers))) {

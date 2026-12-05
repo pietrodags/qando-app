@@ -38,7 +38,6 @@ const beforeDeadline = new Date('2026-06-15T08:00:00Z');
 
 const cena: EventSeed = {
   title: 'Cena de verano',
-  // The 10th has times, so it is a single date.
   options: ['2026-07-06', { date: '2026-07-10', startTime: '20:00', endTime: '22:00' }],
   deadline: '2026-07-01',
   votes: [

@@ -54,7 +54,6 @@ export interface AppDependencies {
   connectedApplications: ConnectedApplications;
   editPhrase: EditPhrase;
   now: () => Date;
-  /** The public address of the pages. */
   publicUrl: string;
   logError: ErrorLog;
 }
@@ -102,8 +101,7 @@ export function createApp({
     ),
   );
   app.use(dateInterpretationsRouter(interpret, sessions));
-  // One instance, so every endpoint opened with a capability link or token shares one count; the
-  // voting endpoints live under the public event's path.
+  // The voting endpoints live under the public event's path, so they share its count.
   const capabilityLimit = capabilityRateLimit();
   app.use(routePath(publicEventEndpoint), capabilityLimit);
   app.use(routePath(resultsEndpoint), capabilityLimit);

@@ -336,8 +336,6 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
         '2026-10-24T11:59:00Z',
       );
       const expiringNow = refreshToken(clientId, userId, '2026-11-23T12:00:00Z');
-      // Presented again, it is refused and takes every token of the application with it, so it
-      // stays as long as it could be presented.
       const replaced = refreshToken(
         clientId,
         userId,

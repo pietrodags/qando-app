@@ -140,7 +140,6 @@ function resultsOfEvent(event: StoredResultsEvent, at: Date): Results {
   };
 }
 
-/** `labels` holds each vote's name as shown, in the order of the votes. */
 function namesOf(
   optionId: string,
   votes: readonly StoredVote[],

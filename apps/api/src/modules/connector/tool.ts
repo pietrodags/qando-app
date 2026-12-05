@@ -14,7 +14,6 @@ export interface Said<Data> {
 export const votingLinkOf = (website: string, participationId: string): string =>
   new URL(`/vote/${participationId}`, website).href;
 
-/** What was asked was not done: the words that say why. */
 export interface Refused {
   readonly refused: string;
 }

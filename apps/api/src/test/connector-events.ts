@@ -53,7 +53,6 @@ export const anas = (
   Xc7Tt: { status: 'cancelled', title: 'Cumpleaños' },
 });
 
-/** As if another request confirmed 10 July right before a change locks the event. */
 export const confirmedMeanwhile = (managedEvents: ManagedEvents): ManagedEvents => ({
   ...managedEvents,
   change: (work) =>

@@ -16,7 +16,6 @@ import { createEvent, type NewEvents } from './create-event.js';
 /** Sixty options with times, a title, a name and a note are far below this. */
 const bodyLimit = '16kb';
 
-/** No body is read without a session. */
 export function createEventRouter(
   newEvents: NewEvents,
   sessions: Sessions,
