@@ -12,7 +12,6 @@ import { Tooltip } from '../../shared/ui/tooltip';
 export class SmartCalendarToggle {
   /** The box they open is open. */
   readonly open = input.required<boolean>();
-  /** They were pressed: opening and closing the box is the page's. */
   readonly pressed = output();
 
   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('sparkles');

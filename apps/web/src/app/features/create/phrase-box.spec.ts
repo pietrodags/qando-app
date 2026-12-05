@@ -59,10 +59,6 @@ function nothing(): DateInterpretation {
   };
 }
 
-/**
- * "el viernes por la tarde y el sábado a las 8"; this phrase and those below are written on Monday
- * 15 June 2026.
- */
 function withQuestion(): DateInterpretation {
   return {
     options: [
@@ -83,7 +79,6 @@ function withQuestion(): DateInterpretation {
   };
 }
 
-/** "el sábado de 8 a 20:30": an event can hold 8:00 to 20:30, not 20:00 to 20:30. */
 function withReadingLeftOut(): DateInterpretation {
   return {
     options: [
@@ -104,7 +99,6 @@ function withReadingLeftOut(): DateInterpretation {
   };
 }
 
-/** "el lunes a las 10 o el martes a las 5". */
 function withTwoQuestions(): DateInterpretation {
   return {
     options: [
@@ -131,7 +125,6 @@ function withTwoQuestions(): DateInterpretation {
   };
 }
 
-/** "el lunes de 9 a 9:30": no event can hold 9:00 to 9:30 nor 21:00 to 21:30. */
 function withQuestionNotAsked(): DateInterpretation {
   return {
     options: [{ dates: { kind: 'single', date: '2026-06-22' }, time: null }],

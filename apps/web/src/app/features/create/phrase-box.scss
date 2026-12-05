@@ -20,8 +20,7 @@
     padding-inline: var(--q-space-8);
   }
 
-  // What it holds is in its middle, but never under its "X": two spacers share the room left, the
-  // first one never shorter than the "X"'s room less the box's padding.
+  // What it holds is in its middle, but never under its "X".
   &::before,
   &::after {
     content: '';

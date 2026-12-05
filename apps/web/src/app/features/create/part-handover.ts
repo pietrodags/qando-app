@@ -40,10 +40,6 @@ export class PartHandover {
     );
   }
 
-  /**
-   * The part that comes in keeps the page as the one that gave way left it, until `destroyRef`
-   * ends.
-   */
   arrive(destroyRef: DestroyRef): void {
     const hold = this.hold;
     if (hold === null) return;
