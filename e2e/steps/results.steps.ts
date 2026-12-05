@@ -57,7 +57,7 @@ When('I let the updates go on', async ({ page }) => {
 Then(
   'the page still counts {int} voter(s) after a few seconds',
   async ({ page }, voters: number) => {
-    // Longer than a turn of 5 seconds and the time a read takes.
+    // Longer than one `READ_AGAIN_EVERY_MS` (results-page.ts) and the time a read takes.
     await page.waitForTimeout(8_000);
     await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`);
   },
@@ -66,7 +66,7 @@ Then(
 Then(
   'the page counts {int} voters within a few seconds, without reloading it',
   async ({ page }, voters: number) => {
-    // One read every 5 seconds, plus the time the read takes.
+    // One read every `READ_AGAIN_EVERY_MS` (results-page.ts), plus the time the read takes.
     await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`, {
       timeout: 8_000,
     });
@@ -79,7 +79,6 @@ function winningDates(page: Page): Locator {
   return page.locator('.winning-dates > li');
 }
 
-/** The counter of `label` ("Votantes", "Asisten", "No asisten"). */
 function counter(page: Page, label: string): Locator {
   return page.locator('.counter').filter({ hasText: new RegExp(`^\\s*\\d+\\s*${label}\\s*$`) });
 }
@@ -93,7 +92,6 @@ function chartLabel(longLabel: string): string {
   return `${short(weekday)} ${day} ${short(month)}`;
 }
 
-/** How many can attend an option of the chart: its preferred and available counts. */
 async function attendingIn(option: Locator): Promise<number> {
   const counts = await option.locator('.segment.preferred, .segment.available').allInnerTexts();
   return counts.reduce((sum, text) => sum + Number.parseInt(text, 10), 0);

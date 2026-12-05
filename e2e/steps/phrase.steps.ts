@@ -7,15 +7,12 @@ import { currentStep } from './step-card.js';
 
 const { Given, When, Then } = createBdd(test);
 
-/** The sparkles of the dates step, the button that opens the smart calendar's box over it. */
 const asker = (page: Page): Locator =>
   currentStep(page).getByRole('button', { name: 'Generar fechas con IA', exact: true });
 
-/** The text box of the smart calendar's box. */
 const phraseField = (page: Page): Locator =>
   currentStep(page).getByRole('textbox', { name: 'Escribe las fechas con tus palabras' });
 
-/** What the open box tells about the phrase it keeps, each of its lines. */
 const toldInBox = (page: Page): Locator =>
   currentStep(page).locator('app-phrase-box app-notice-box p');
 
@@ -26,13 +23,12 @@ const toldInBox = (page: Page): Locator =>
 const markedDays = (page: Page): Locator =>
   currentStep(page).locator('.calendar button[aria-pressed="true"]');
 
-/** The dates a step names between quotes, one after another. */
 const quoted = (dates: string): string[] =>
   [...dates.matchAll(/"([^"]+)"/g)].map(([, date = '']) => date);
 
 Given('the text editor returns the phrase unchanged', () => {
-  // Nothing to set up: the API of the run has no text editor (playwright.config.ts gives it no
-  // key for one), so it reads every phrase as it was written.
+  // Nothing to set up: the API of the run has no text editor (`apiEnvironment` in api-process.ts
+  // gives it no key for one), so it reads every phrase as it was written.
 });
 
 When('I ask for {string}', async ({ page, hasTouch, asked }, phrase: string) => {
@@ -64,7 +60,6 @@ When('I choose {string}', async ({ page, hasTouch }, name: string) => {
   await press(page.getByRole('button', { name, exact: true }), hasTouch);
 });
 
-/** A date's month, counted so that the months of two dates can be told apart. */
 const monthsSince0 = (date: Date): number => date.getUTCFullYear() * 12 + date.getUTCMonth();
 
 Then(/^the calendar has (".+") selected$/, async ({ page }, dates: string) => {
@@ -127,7 +122,6 @@ Then('I see the notices:', async ({ page }, table: DataTable) => {
   await expect(currentStep(page).locator('.told app-notice-box p')).toHaveText(notices);
 });
 
-/** The button of the open box that dictates, under either of its names. */
 const microphone = (page: Page, name: 'Dictar con micrófono' | 'Detener dictado'): Locator =>
   currentStep(page).getByRole('button', { name, exact: true });
 
@@ -215,7 +209,6 @@ When('I press the microphone', async ({ page, hasTouch }) => {
 
 When('I press the microphone and say {string}', async ({ page, hasTouch }, phrase: string) => {
   await press(microphone(page, 'Dictar con micrófono'), hasTouch);
-  // While it listens the button is the one that stops.
   await expect(microphone(page, 'Detener dictado')).toBeVisible();
   await expectAccessible(page);
   await page.evaluate((said) => {

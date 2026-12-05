@@ -6,12 +6,17 @@ import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
 import { databaseUrl } from '../database-url.js';
 import { localInstant } from './clock.steps.js';
-import { type MyVote, type ScenarioClock, type StoredEvents, test } from './fixtures.js';
+import {
+  type MyVote,
+  type ScenarioClock,
+  type StoredEvents,
+  scenarioHeaders,
+  test,
+} from './fixtures.js';
 import { currentStep } from './step-card.js';
 
 const run = promisify(execFile);
 
-/** The repository's root, where the API's scripts run from. */
 const REPOSITORY = new URL('../..', import.meta.url);
 
 const { Given, When, Then } = createBdd(test);
@@ -189,7 +194,6 @@ When('I confirm my vote', async ({ page }) => {
   await sendButton(page).click();
 });
 
-/** Opens the participation link as "Luis" and gets to the confirmation of his days. */
 async function readyToSend(page: Page, publicId: string): Promise<void> {
   await page.goto(`/vote/${publicId}`);
   await typeName(page, 'Luis');
@@ -254,13 +258,11 @@ Then(
   },
 );
 
-/** The ISO dates of the latest event's options, in order. */
 function optionDates(events: StoredEvents, title = events.latest.title): string[] {
   const { seed } = events.get(title);
   return seed.options.map((option) => (typeof option === 'string' ? option : option.date));
 }
 
-/** Votes through the page as `name` with `answers`, and keeps what the thank-you screen gives. */
 async function vote(
   page: Page,
   events: StoredEvents,
@@ -424,8 +426,6 @@ Then(
   },
 );
 
-// The states of a page where voting has ended: closed, confirmed, cancelled, unknown link.
-
 When('I open the participation link', async ({ page, events }) => {
   await page.goto(`/vote/${events.latest.publicId}`);
 });
@@ -487,7 +487,6 @@ Then('the vote is not stored', async ({ events }) => {
   expect(await events.votesOf(events.latest.title)).toHaveLength(0);
 });
 
-/** Nothing on the page lets the voter vote: no first-step choices, no days, no send. */
 export async function expectNoVoting(page: Page): Promise<void> {
   for (const choice of votingChoices(page)) await expect(choice).toHaveCount(0);
   await expect(
@@ -526,8 +525,6 @@ Then('I am not offered to try again', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
 });
 
-// The voting page after the organizer closes voting or reopens it.
-
 Then('the voting page says {string}', async ({ page, events }, text: string) => {
   await page.goto(`/vote/${events.latest.publicId}`);
   await expectTexts(page, [text]);
@@ -540,8 +537,6 @@ Then('the voting page lets participants vote again', async ({ page, events }) =>
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeVisible();
   expect(await events.votesOf(events.latest.title)).toHaveLength(1);
 });
-
-// Anonymous events: the page never asks for a name and the vote stores none.
 
 When('I vote on it', async ({ page, events, myVote }) => {
   await page.goto(`/vote/${events.latest.publicId}`);
@@ -565,9 +560,6 @@ Then('the API stores no name for my vote', async ({ events }) => {
   expect(await events.votesOf(events.latest.title)).toEqual([{ states: ['available'] }]);
 });
 
-// Votes sent to the API directly, as no page would send them.
-
-/** The states of a vote that breaks one rule, by option ID. */
 async function brokenVotes(events: StoredEvents, problem: string): Promise<Record<string, string>> {
   const [first = '', second = '', third = ''] = events.get('Cena de verano').seeded.optionIds;
   const valid = { [first]: 'available', [second]: 'preferred', [third]: 'unavailable' };
@@ -599,19 +591,16 @@ interface ApiVote {
   readonly votes: Record<string, string>;
 }
 
-/** Sends `vote` to the API at the scenario's time and from its address; answers the status. */
 async function castThroughTheApi(
   request: APIRequestContext,
   address: string,
   clock: ScenarioClock,
   { publicId, name, votes }: ApiVote,
 ): Promise<number> {
-  const now = clock.now;
   const answer = await request.post(`/api/public/events/${publicId}/participations`, {
     headers: {
       'x-vote-token': randomBytes(16).toString('base64url'),
-      'x-forwarded-for': address,
-      ...(now && { 'x-test-now': now.toISOString() }),
+      ...scenarioHeaders(clock, address),
     },
     data: { name, votes },
   });
@@ -631,7 +620,6 @@ When(
   },
 );
 
-/** What `voteNow` needs of a step's fixtures. */
 interface VoteContext {
   readonly request: APIRequestContext;
   readonly events: StoredEvents;

@@ -8,7 +8,7 @@ import { openAsParticipant } from './create-finish.steps.js';
 import { monthTitle, showMonthOf } from './create.steps.js';
 import { datesOnScreen, day, dayNames } from './dates-calendar.js';
 import { storeOwned } from './events.steps.js';
-import { type ScenarioClock, type StoredEvents, test } from './fixtures.js';
+import { type ScenarioClock, type StoredEvents, scenarioHeaders, test } from './fixtures.js';
 import { expectShareSheet } from './share-sheet.js';
 import { pageHeaders, signInThroughTheApi } from './sign-in.steps.js';
 import { currentStep } from './step-card.js';
@@ -28,7 +28,6 @@ export function longLabel(isoDate: string): string {
     .replace(',', '');
 }
 
-/** The option of the latest event the pages name `label`: its ID and ISO date. */
 function optionNamed(events: StoredEvents, label: string): { id: string; date: string } {
   const { seed, seeded } = events.get(events.latest.title);
   const dates = seed.options.map((option) => (typeof option === 'string' ? option : option.date));
@@ -41,14 +40,10 @@ function optionNamed(events: StoredEvents, label: string): { id: string; date: s
   return { id, date };
 }
 
-// The management page.
-
-/** Opens the management link, `/manage/:id#t=<token>`, as the organizer received it. */
 export async function openManagementLink(page: Page, event: SeededEvent): Promise<void> {
   await page.goto(`/manage/${event.publicId}#t=${event.managementToken}`);
 }
 
-/** Chooses the option named `label` (the first one when none is named) and confirms it. */
 async function chooseAndConfirm(page: Page, label?: string): Promise<void> {
   await openSection(page, 'Elige la fecha final');
   // A recommended option's radio is also named by its "Más votada" badge.
@@ -60,15 +55,10 @@ async function chooseAndConfirm(page: Page, label?: string): Promise<void> {
   await page.getByRole('button', { name: 'Confirmar fecha', exact: true }).click();
 }
 
-/** The question asked before an unusual confirmation. */
 function question(page: Page): Locator {
   return page.getByRole('dialog');
 }
 
-/**
- * The card of a confirmed date, as the management and participation pages show it: the heading
- * ("Fecha confirmada") and the date in full under it ("viernes 10 de julio de 2026").
- */
 async function expectConfirmedCard(page: Page, heading: string, date: string): Promise<void> {
   await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   await expect(page.locator('p.date')).toContainText(date);
@@ -152,18 +142,10 @@ Then(
   },
 );
 
-// The confirmation API, asked directly.
-
-/**
- * The headers of the scenario's requests: its client address, the management token if given and,
- * once set, its time.
- */
-function scenarioHeaders(address: string, clock: ScenarioClock, token?: string) {
-  const now = clock.now;
+function managementHeaders(address: string, clock: ScenarioClock, token?: string) {
   return {
-    'x-forwarded-for': address,
+    ...scenarioHeaders(clock, address),
     ...(token !== undefined && { 'x-management-token': token }),
-    ...(now && { 'x-test-now': now.toISOString() }),
   };
 }
 
@@ -173,7 +155,6 @@ interface Asker {
   readonly clock: ScenarioClock;
 }
 
-/** Asks the API to confirm `optionId` on `event` with `token`; answers the status. */
 async function askToConfirm(
   { request, address, clock }: Asker,
   event: SeededEvent,
@@ -181,19 +162,18 @@ async function askToConfirm(
   optionId: string,
 ): Promise<number> {
   const answer = await request.post(`/api/events/${event.publicId}/confirmation`, {
-    headers: scenarioHeaders(address, clock, token),
+    headers: managementHeaders(address, clock, token),
     data: { optionId },
   });
   return answer.status();
 }
 
-/** What the API stores of the event's outcome, read with its management token. */
 async function outcomeOf(
   { request, address, clock }: Asker,
   event: SeededEvent,
 ): Promise<{ state: string; confirmedDate: string | null }> {
   const answer = await request.get(`/api/events/${event.publicId}`, {
-    headers: scenarioHeaders(address, clock, event.managementToken),
+    headers: managementHeaders(address, clock, event.managementToken),
   });
   expect(answer.status()).toBe(200);
   const { state, confirmedOption } = (await answer.json()) as {
@@ -208,7 +188,7 @@ Given(
   async ({ request, address, clock, events }, first: string, second: string) => {
     const event = events.latest;
     const answer = await request.put(`/api/events/${event.publicId}/options`, {
-      headers: scenarioHeaders(address, clock, event.managementToken),
+      headers: managementHeaders(address, clock, event.managementToken),
       data: {
         options: [first, second].map((date) => ({ dates: { kind: 'single', date }, time: null })),
         replacesOptionIds: event.optionIds,
@@ -291,9 +271,6 @@ Then(
   },
 );
 
-// Cancelling through the API, asked directly.
-
-/** Asks the API to cancel `event` with the headers given; answers the status. */
 async function askToCancel(
   request: APIRequestContext,
   event: SeededEvent,
@@ -309,7 +286,7 @@ Given(
     // Cancelled with its management link, as its organizer cancels it: what is left of it (its
     // title behind its links) stays the account's.
     const event = await storeOwned(events, mailbox, email, title);
-    const headers = scenarioHeaders(address, clock, event.managementToken);
+    const headers = managementHeaders(address, clock, event.managementToken);
     expect(await askToCancel(request, event, headers)).toBe(200);
   },
 );
@@ -318,7 +295,7 @@ When(
   'someone asks the API to cancel {string} with no credential',
   async ({ request, address, clock, events, apiAnswer }, title: string) => {
     const event = events.get(title).seeded;
-    apiAnswer.status = await askToCancel(request, event, scenarioHeaders(address, clock));
+    apiAnswer.status = await askToCancel(request, event, managementHeaders(address, clock));
   },
 );
 
@@ -326,7 +303,7 @@ When(
   'someone asks the API to cancel {string} with the participation link',
   async ({ request, address, clock, events, apiAnswer }, title: string) => {
     const event = events.get(title).seeded;
-    const headers = scenarioHeaders(address, clock, event.publicId);
+    const headers = managementHeaders(address, clock, event.publicId);
     apiAnswer.status = await askToCancel(request, event, headers);
   },
 );
@@ -335,7 +312,7 @@ When(
   'someone asks the API to cancel {string} with the results link',
   async ({ request, address, clock, events, apiAnswer }, title: string) => {
     const event = events.get(title).seeded;
-    const headers = scenarioHeaders(address, clock, event.resultsId);
+    const headers = managementHeaders(address, clock, event.resultsId);
     apiAnswer.status = await askToCancel(request, event, headers);
   },
 );
@@ -344,7 +321,7 @@ When(
   'someone asks the API to cancel {string} with a wrong management token',
   async ({ request, address, clock, events, apiAnswer }, title: string) => {
     const event = events.get(title).seeded;
-    const headers = scenarioHeaders(address, clock, randomBytes(16).toString('base64url'));
+    const headers = managementHeaders(address, clock, randomBytes(16).toString('base64url'));
     apiAnswer.status = await askToCancel(request, event, headers);
   },
 );
@@ -373,29 +350,25 @@ Then(
   },
 );
 
-// The deadline: closing voting early and choosing a new deadline, through the API.
-
 /** Midday of `date` in the event's zone: that day there, whatever the zone's offset. */
 function middayOn(seed: EventSeed, date: string): Date {
   return localInstant(date, '12:00', seed.timeZone ?? 'Europe/Madrid');
 }
 
-/** Asks the API to close voting on `event` now, with its management token. */
 async function askToClose({ request, address, clock }: Asker, event: SeededEvent): Promise<void> {
   const answer = await request.post(`/api/events/${event.publicId}/close`, {
-    headers: scenarioHeaders(address, clock, event.managementToken),
+    headers: managementHeaders(address, clock, event.managementToken),
   });
   expect(answer.status()).toBe(200);
 }
 
-/** Asks the API to change the deadline of `event` to `deadline`, with its management token. */
 async function askToChangeDeadline(
   { request, address, clock }: Asker,
   event: SeededEvent,
   deadline: string,
 ): Promise<void> {
   const answer = await request.patch(`/api/events/${event.publicId}/deadline`, {
-    headers: scenarioHeaders(address, clock, event.managementToken),
+    headers: managementHeaders(address, clock, event.managementToken),
     data: { deadline },
   });
   expect(answer.status()).toBe(200);
@@ -417,9 +390,6 @@ When(
   },
 );
 
-// The deadline on the management page.
-
-/** Opens the management page of the stored event `title` and waits for it. */
 async function openManagementPage(page: Page, events: StoredEvents, title: string) {
   await openManagementLink(page, events.get(title).seeded);
   await expectManagementPage(page, events, title);
@@ -457,7 +427,6 @@ export async function openSection(page: Page, name: string): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** A select of the deadline's group, by its name. */
 function deadlineSelect(page: Page, name: 'Día' | 'Mes' | 'Año'): Locator {
   return page.getByRole('group').getByRole('combobox', { name, exact: true });
 }
@@ -477,7 +446,6 @@ async function chooseDeadline(page: Page, date: string): Promise<void> {
   for (const [name, value] of values) await expect(deadlineSelect(page, name)).toHaveValue(value);
 }
 
-/** Presses `button` in the deadline's section and answers the question with it. */
 async function closeOnThePage(page: Page, button: string, title: string): Promise<void> {
   await openSection(page, 'Plazo de votación');
   await page.getByRole('button', { name: button, exact: true }).click();
@@ -569,9 +537,6 @@ Then(
   },
 );
 
-// "Mis eventos".
-
-/** The rows of "Mis eventos", each a link to its event's management page. */
 function myEventRows(page: Page): Locator {
   return page.getByRole('main').getByRole('listitem');
 }
@@ -602,7 +567,6 @@ Then('I do not see {string}', async ({ page }, text: string) => {
   await expect(page.getByRole('main')).not.toContainText(text);
 });
 
-/** The round "+" under the events, a button with an icon alone. */
 const createButton = (page: Page): Locator =>
   page.getByRole('main').getByRole('button', { name: 'Crear un evento', exact: true });
 
@@ -640,7 +604,6 @@ Then(
   },
 );
 
-/** The management page of the stored event `title`, open on `page`. */
 async function expectManagementPage(page: Page, events: StoredEvents, title: string) {
   const { seeded } = events.get(title);
   await expect(page).toHaveURL((url) => url.pathname === `/manage/${seeded.publicId}`);
@@ -657,7 +620,6 @@ When(
   },
 );
 
-/** The management page of the event a step opened, on the page it was opened on. */
 async function expectOpenedManagementPage(page: Page, events: StoredEvents): Promise<void> {
   if (events.opened === undefined) throw new Error('No step opened an event');
   await expectManagementPage(events.openedOn ?? page, events, events.opened);
@@ -670,9 +632,6 @@ Then('I see its management page', async ({ page, events }) => {
 Then('I see the same management page', async ({ page, events }) => {
   await expectOpenedManagementPage(page, events);
 });
-
-// Editing the options: "Editar opciones", beside "Confirmar fecha", opens the editor of the
-// options, the creation wizard's dates (and times) without its first and last steps.
 
 const CHOOSE = 'Elige la fecha final';
 
@@ -692,7 +651,6 @@ const editLink = (page: Page): Locator =>
 const editButton = (page: Page): Locator =>
   page.getByRole('button', { name: 'Editar opciones', exact: true });
 
-/** The round tick of the editor's last card, which saves. */
 const saveOptions = (page: Page): Locator =>
   currentStep(page).getByRole('button', { name: 'Guardar opciones', exact: true });
 
@@ -701,7 +659,6 @@ const VOTED_MEANWHILE =
   'No se han guardado tus cambios: alguien ha votado mientras editabas, y con votos las ' +
   'opciones ya no se pueden cambiar.';
 
-/** Presses "Editar opciones" on the management page of `event` shown, and waits for the editor. */
 async function openEditor(page: Page, event: SeededEvent): Promise<void> {
   await openSection(page, CHOOSE);
   await editLink(page).click();
@@ -710,14 +667,12 @@ async function openEditor(page: Page, event: SeededEvent): Promise<void> {
   await expect(currentStep(page)).toHaveAccessibleName('fechas');
 }
 
-/** Marks `date` on the editor's calendar, going forward to its month. */
 async function addDate(page: Page, date: string): Promise<void> {
   await showMonthOf(page, date);
   await day(page, date).click();
   await expect(day(page, date)).toHaveAttribute('aria-pressed', 'true');
 }
 
-/** The event the steps that say "its" mean, opened on the scenario's own page. */
 function openedHere(events: StoredEvents, title: string): void {
   events.opened = title;
   events.openedOn = undefined;
@@ -821,7 +776,7 @@ Then(
 Then('the options were not changed', async ({ request, address, clock, events }) => {
   const { seed, seeded } = events.get(events.latest.title);
   const answer = await request.get(`/api/events/${seeded.publicId}`, {
-    headers: scenarioHeaders(address, clock, seeded.managementToken),
+    headers: managementHeaders(address, clock, seeded.managementToken),
   });
   expect(answer.status()).toBe(200);
   const { options } = (await answer.json()) as {
@@ -851,9 +806,6 @@ Then('a line names the dropped date {string}', async ({ page }, date: string) =>
   ]);
 });
 
-// Cancelling on the management page.
-
-/** Presses `button` on the management page shown and answers the question with it. */
 async function cancelOnThePage(page: Page, button: string, title: string): Promise<void> {
   await page.getByRole('button', { name: button, exact: true }).click();
   await expect(question(page)).toContainText(`¿Cancelar "${title}"?`);
@@ -905,7 +857,6 @@ Then(
   },
 );
 
-/** `text` matched literally inside a regular expression. */
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -941,7 +892,7 @@ Then(
 
 Then('the API rejects every change to the event', async ({ request, address, clock, events }) => {
   const event = events.latest;
-  const headers = scenarioHeaders(address, clock, event.managementToken);
+  const headers = managementHeaders(address, clock, event.managementToken);
   const [optionId = ''] = event.optionIds;
   const answers = [
     await request.post(`/api/public/events/${event.publicId}/participations`, {

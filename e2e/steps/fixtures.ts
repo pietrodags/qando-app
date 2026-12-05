@@ -17,12 +17,6 @@ import { Mailbox } from '../mailbox/mailbox.js';
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-/**
- * The events a scenario stored, by title, so later steps open them by the name they read. Each is
- * an event its organizer had before the scenario's time: once the scenario has set its time, it is
- * stamped as created the day before, a minute after the one stored before it, so the events an
- * account created "in the last hour" or "last" are only those the scenario creates through the API.
- */
 export class StoredEvents {
   readonly #seeder: Seeder;
   readonly #clock: ScenarioClock;
@@ -51,25 +45,22 @@ export class StoredEvents {
     const now = this.#clock.now;
     this.#stored += 1;
     if (!now) return this.#seeder.seed(seed);
+    // An event its organizer had before the scenario's time, each a minute after the one stored
+    // before it: the events an account created "in the last hour" or "last" are only those the
+    // scenario creates through the API.
     const createdAt = new Date(now.getTime() - DAY_MS + this.#stored * MINUTE_MS);
     return this.#seeder.seed({ ...seed, createdAt });
   }
 
-  /** The event stored last: the one a step means when it names none ("the participation link"). */
   get latest(): SeededEvent {
     if (!this.#latest) throw new Error('The scenario stored no event');
     return this.#latest;
   }
 
-  /**
-   * The votes stored for the event, each with its states in the order of the event's options.
-   * Read from the database until the results page exists (HU07).
-   */
   votesOf(title: string): Promise<VoteSeed[]> {
     return this.#seeder.votesOf(this.get(title).seeded.publicId);
   }
 
-  /** The rows the event's ID still has in each table that hangs from it. */
   rowsOf(title: string): Promise<StoredRows> {
     const { eventId } = this.get(title).seeded;
     if (eventId === null) throw new Error(`"${title}" was stored cancelled: it has no rows`);
@@ -84,16 +75,14 @@ export class StoredEvents {
 }
 
 /**
- * The scenario's time, read alike by the browser and the API: the browser's `Date` is frozen on
- * it and every API request from the scenario's browsers names it in `X-Test-Now`, which the API
- * honours only when started with `QANDO_TEST_CLOCK=on` (api-process.ts). Until a step sets
- * it, both read the real time.
+ * The scenario's time, read alike by the browser and the API: every API request from the scenario's
+ * browsers names it in `X-Test-Now`, which the API honours only when started with
+ * `QANDO_TEST_CLOCK=on` (api-process.ts). Until a step sets it, both read the real time.
  */
 export class ScenarioClock {
   readonly #pages: Page[] = [];
   #now: Date | undefined;
 
-  /** The time the scenario set, if any. */
   get now(): Date | undefined {
     return this.#now;
   }
@@ -103,30 +92,26 @@ export class ScenarioClock {
     await Promise.all(this.#pages.map((page) => page.clock.setFixedTime(now)));
   }
 
-  /** Moves the time the scenario set forward: "30 seconds have passed". */
   async advance(ms: number): Promise<void> {
     if (!this.#now) throw new Error('The scenario has not set its time');
     await this.set(new Date(this.#now.getTime() + ms));
   }
 
-  /** Puts `page` on the scenario's time, now and whenever it is set again. */
   async follow(page: Page): Promise<void> {
     this.#pages.push(page);
     if (this.#now) await page.clock.setFixedTime(this.#now);
   }
 }
 
-/** The headers that send an API request on the scenario's time and from its client address. */
 export function scenarioHeaders(clock: ScenarioClock, address: string): Record<string, string> {
   const now = clock.now;
   return { 'x-forwarded-for': address, ...(now && { 'x-test-now': now.toISOString() }) };
 }
 
 /**
- * Sends every API request of `context` on the scenario's time and from the scenario's own client
- * address. The address goes in `X-Forwarded-For`, which the API reads behind a trusted proxy, as
- * the local dev server is: each scenario then has its own rate-limit count instead of every
- * scenario sharing localhost's 60 requests a minute.
+ * The address goes in `X-Forwarded-For`, which the API reads behind a trusted proxy, as the local
+ * dev server is: each scenario then has its own rate-limit counts instead of every scenario sharing
+ * localhost's.
  */
 async function sendAsTheScenario(
   context: BrowserContext,
@@ -169,7 +154,6 @@ function scenarioAddress(): string {
   return `2001:db8:${hex.slice(0, 4)}:${hex.slice(4)}00::1`;
 }
 
-/** Browsers other than the scenario's own: each a fresh one, on the scenario's time and address. */
 export class OtherBrowsers {
   readonly #open: () => Promise<BrowserContext>;
   readonly #clock: ScenarioClock;
@@ -194,7 +178,6 @@ export class OtherBrowsers {
   }
 }
 
-/** The vote the scenario cast through a page, for the steps that come back to it. */
 export class MyVote {
   name = '';
   /** Each option's answer, by its ISO date. */
@@ -211,29 +194,22 @@ export class MyVote {
   }
 }
 
-/** The answer the API gave to a request a step sent it directly, for the step that checks it. */
+/** The answer the API gave to a request a step sent it directly. */
 export class ApiAnswer {
   status = 0;
-  /** The answer's JSON body, for a step that reads why a request was refused. */
   body: unknown = undefined;
 }
 
-/** The date the scenario confirmed through the API, for the step that checks it stayed. */
 export class MyConfirmation {
   /** The confirmed option's ISO date; empty until the scenario confirms one. */
   date = '';
 }
 
-/**
- * What the scenario asked the smart calendar for: the phrase written last in its box, and every
- * request the scenario's browser made from its first page on, for the steps that check where
- * they went.
- */
 export class Asked {
+  /** The phrase written last in the smart calendar's box. */
   phrase = '';
   readonly requests: Request[] = [];
 
-  /** The requests that asked the API to read a phrase. */
   get readings(): Request[] {
     return this.requests.filter(
       (request) => new URL(request.url()).pathname === '/api/date-interpretations',
@@ -254,7 +230,6 @@ export class MySignIn {
   askedFrom = '';
 }
 
-/** The session the scenario's browser signed in with, for the steps that come back to it. */
 export class MySession {
   /** The account's email, as the step named it. */
   email = '';
@@ -275,7 +250,7 @@ export class ApiSessions {
     this.#open = open;
   }
 
-  /** A new client, without cookies, kept as the session of `email` once it is signed in. */
+  /** A new client, kept as the session of `email`: the step signs it in. */
   async open(email: string): Promise<APIRequestContext> {
     if (this.#byEmail.has(email)) throw new Error(`The scenario already has a session of ${email}`);
     const client = await this.#open();
@@ -283,7 +258,6 @@ export class ApiSessions {
     return client;
   }
 
-  /** Whether the scenario has signed a client in as `email`. */
   has(email: string): boolean {
     return this.#byEmail.has(email);
   }
@@ -299,13 +273,11 @@ export class ApiSessions {
   }
 }
 
-/** The event the scenario makes through the wizard, for the steps that come back to it. */
 export class MyEvent {
-  /** The title the wizard was given. */
   title = '';
   /** The dates the wizard was given, each as its step wrote it: a date or a range of days. */
   dates: string[] = [];
-  /** The note the wizard was given; empty while none was written. */
+  /** Empty while none was written. */
   note = '';
   /** The event's options as participants were served them once it was created. */
   served: unknown = undefined;
@@ -361,7 +333,6 @@ export const test = base.extend<
     await clock.follow(page);
     await use(clock);
   },
-  // Other browsers open at the project's width, like the scenario's own.
   otherBrowsers: async (
     { browser, baseURL, locale, timezoneId, viewport, clock, address },
     use,
@@ -410,8 +381,6 @@ export const test = base.extend<
     await use(sessions);
     await sessions.close();
   },
-  // The applications that ask to connect, their pages answered in the scenario's own browser;
-  // their calls to the connector go on the scenario's time and from its client address.
   assistants: async ({ context, baseURL, clock, address }, use) => {
     if (!baseURL) throw new Error('The run has no base URL');
     const assistants = new Assistants(new URL(baseURL).origin, () =>

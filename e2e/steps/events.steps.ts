@@ -92,7 +92,6 @@ async function storedAgain(
   await events.store({ ...seed, ...change });
 }
 
-/** The ISO date of an option of the seed. */
 function optionDate(option: OptionSeed): string {
   return typeof option === 'string' ? option : option.date;
 }
@@ -116,7 +115,6 @@ Given('these votes:', async ({ events }, table: DataTable) => {
   await storedAgain(events, seed.title, { votes });
 });
 
-/** Stores the event again with one vote of `name`, available on every option. */
 async function votedOn(events: StoredEvents, title: string, name: string): Promise<void> {
   const { seed } = events.get(title);
   await storedAgain(events, title, {
@@ -272,7 +270,6 @@ Given(
   },
 );
 
-/** An event of the account signed in, created before the scenario as `name`, on two July dates. */
 function storeMine(
   { events, mailbox, mySession }: { events: StoredEvents; mailbox: Mailbox; mySession: MySession },
   title: string,

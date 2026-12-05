@@ -18,8 +18,6 @@ Given('emails are delivered to a test mailbox', async ({ mailbox }) => {
   expect(await mailbox.emailsTo('nobody@example.com')).toEqual([]);
 });
 
-// The sign-in page.
-
 /**
  * Asks for a code on the sign-in page, already open, and waits for the screen that takes it: one
  * code more is sent (after the one that signed in before, when the session has expired).
@@ -40,7 +38,6 @@ Given('I have been sent a code at {string}', async ({ page, mailbox, mySignIn },
   mySignIn.email = email;
 });
 
-/** The requests that check a typed code: signing in, or deleting the account. */
 const codeChecks = new Set(['/api/auth/sign-in', '/api/me/deletion']);
 
 /** Types `code` in the code field, which checks it at its last digit, and waits for the answer. */
@@ -60,7 +57,6 @@ function wrongCode(emailed: readonly string[], typed: readonly string[]): string
   }
 }
 
-/** What the page says after the wrong try that leaves `left`. */
 const refusalWith = (left: number) =>
   left === 0
     ? 'Demasiados intentos.'
@@ -98,9 +94,6 @@ Then(
   },
 );
 
-// A private page, opened without a session.
-
-/** The pages only an account signed in opens, by the name the scenarios give them. */
 const privatePages: Record<string, string> = {
   'Mis eventos': '/my-events',
   'Apps conectadas': '/connected-apps',
@@ -113,7 +106,6 @@ When('I open {string} without a session', async ({ page, mySignIn }, name: strin
   mySignIn.askedFrom = path;
 });
 
-/** Opens a private page, signs in on the sign-in page it leads to and waits to be back on it. */
 async function signInTo(page: Page, mailbox: Mailbox, email: string, path: string): Promise<void> {
   await page.goto(path);
   await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
@@ -213,7 +205,6 @@ Then('{string} is disabled with a countdown', async ({ page }, name: string) => 
   await expect(page.getByRole('button', { name: `${name} en 30 s`, exact: true })).toBeDisabled();
 });
 
-/** Moves the scenario's time forward and presses the button, once the page lets it. */
 async function pressAfter(
   page: Page,
   clock: ScenarioClock,
@@ -268,15 +259,11 @@ Then(
   },
 );
 
-// The API, asked directly.
-
-/** The headers of a request as one of qando's pages sends it in this scenario. */
 export function pageHeaders(baseURL: string | undefined, address: string, clock: ScenarioClock) {
   if (!baseURL) throw new Error('The run has no base URL');
   return { origin: new URL(baseURL).origin, ...scenarioHeaders(clock, address) };
 }
 
-/** Signs `request` in as the address a step names, with a code emailed to it. */
 export async function signInThroughTheApi(
   request: APIRequestContext,
   headers: Record<string, string>,
@@ -319,9 +306,6 @@ async function askedWithCookie(
   }
 }
 
-// Signed in, and signing out from the header.
-
-/** What signing a scenario's browser in needs: the fixtures a step receives. */
 interface SigningIn {
   readonly page: Page;
   readonly context: BrowserContext;
@@ -333,7 +317,6 @@ interface SigningIn {
   readonly mySession: MySession;
 }
 
-/** Signs the scenario's browser in as the address a step names, and keeps its session. */
 async function signInAs(
   { page, context, playwright, baseURL, address, clock, mailbox, mySession }: SigningIn,
   email: string,

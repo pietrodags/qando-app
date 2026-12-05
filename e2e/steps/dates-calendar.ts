@@ -1,10 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { currentStep } from './step-card.js';
 
-// The calendar of the wizard's dates step as a scenario finds it, for the step files that look at
-// it: its days by their date, the dates marked, its month arrows, and a press as the scenario's
-// browser gives it.
-
 export const dayNames = new Intl.DateTimeFormat('es', {
   weekday: 'long',
   day: 'numeric',
@@ -48,6 +44,5 @@ export async function datesOnScreen(page: Page): Promise<string[]> {
 export const monthArrow = (page: Page, name: 'Mes anterior' | 'Mes siguiente'): Locator =>
   currentStep(page).getByRole('button', { name, exact: true });
 
-/** A press with what the scenario's browser has: a finger on a touch screen, or the mouse. */
 export const press = (target: Locator, hasTouch: boolean): Promise<void> =>
   hasTouch ? target.tap() : target.click();
