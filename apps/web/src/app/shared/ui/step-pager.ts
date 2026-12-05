@@ -56,7 +56,6 @@ export class StepPager {
 
   protected readonly several = computed<boolean>(() => this.pages() > 1);
   protected readonly onLast = computed<boolean>(() => this.page() >= this.pages() - 1);
-  /** Each arrow's name where it turns a page; `null` where it leaves the step. */
   private readonly turns = computed<{
     readonly back: string | null;
     readonly forward: string | null;

@@ -178,9 +178,9 @@ describe('design tokens', () => {
       tokensSource,
     )?.[1];
     const kept = { '--q-loading-pulse-duration': '2s', '--q-loading-delay-duration': '1000ms' };
-    const durations = [...tokens().keys()].filter(
-      (name) => name.includes('-duration') && !(name in kept),
-    );
+    const durations = [...tokens()]
+      .filter(([name, value]) => /^\d+(\.\d+)?m?s$/.test(value) && !(name in kept))
+      .map(([name]) => name);
     expect(durations.length).toBeGreaterThan(0);
     for (const name of durations) {
       expect(reduced, name).toMatch(new RegExp(`${name}\\s*:\\s*0ms`));

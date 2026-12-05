@@ -82,9 +82,9 @@ export class Session {
 
   /**
    * Answers how many events went with the account, or null when the server knew no session any more
-   * (it ended elsewhere, or this deletion's answer was lost after it deleted the account),
-   * forgotten all the same. Rejects, with nothing forgotten, when it was not deleted, its answer
-   * was lost or it took over `DELETION_TIME_LIMIT_MS`.
+   * (it ended elsewhere, or an earlier try deleted the account and its answer was lost), forgotten
+   * all the same. Rejects, with nothing forgotten, when it was not deleted, its answer was lost or
+   * it took over `DELETION_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
     const deleted = await this.unlessEnded(

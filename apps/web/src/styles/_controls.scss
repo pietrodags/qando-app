@@ -96,7 +96,7 @@
   @include raised-hover;
 }
 
-// The page marks it `aria-disabled`, never `disabled`, so that it keeps the focus.
+// Greyed only under `aria-disabled`, which, unlike `disabled`, keeps the focus.
 @mixin round-button {
   display: flex;
   align-items: center;

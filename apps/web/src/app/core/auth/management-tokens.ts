@@ -3,9 +3,9 @@ import { Service } from '@angular/core';
 const KEY_PREFIX = 'qando.managementToken.';
 
 /**
- * One token per event whose management link this browser opened. A browser that refuses its storage
- * (private windows, blocked site data) keeps them for the page alone. Signing out forgets them all,
- * so a shared computer keeps no way into anyone's events; the links stay in their emails.
+ * One token per event created or managed from this browser. A browser that refuses its storage
+ * (blocked site data) keeps them for the page alone. Signing out forgets them all, so a shared
+ * computer keeps no way into anyone's events; the links stay in their emails.
  */
 @Service()
 export class ManagementTokens {

@@ -18,6 +18,6 @@ import { Arrival } from './arrival';
   `,
 })
 export class LoadingState {
-  /** Already translated; for screen readers only. */
+  /** Already translated. */
   readonly message = input<string>();
 }

@@ -45,7 +45,10 @@ type Asked =
       readonly application: ConnectingApplication;
       readonly returnTo: string;
     }
-  /** `error` is null when no request failed. */
+  /**
+   * `error` is null when the API named the application but the app's own question about the session
+   * failed or found none: that error is not kept.
+   */
   | { readonly kind: 'failed'; readonly error: unknown };
 
 type Shown =
@@ -105,7 +108,6 @@ export class ConnectPage {
     () => !this.sending() && !waiting(this.failure()),
   );
 
-  /** Focused as its card appears, so screen readers say it. */
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private left = false;
   private leaving = false;

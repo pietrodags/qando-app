@@ -7,7 +7,6 @@ export interface WaveLayer {
   /** How far below its bottom curve the fill reaches, under the ribbon in front: no gap shows. */
   readonly pad: number;
   readonly lines: number;
-  /** Always `var(--q-waves-…)`. */
   readonly lineColour: string;
   readonly lineWidth: number;
   /** Both curves run left to right. */

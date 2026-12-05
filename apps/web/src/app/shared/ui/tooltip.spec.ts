@@ -233,8 +233,9 @@ describe('Tooltip', () => {
       expect(tooltip.style.left).toBe('9px');
     });
 
-    // The container scrolled 120 px down and 40 px right: the anchor, drawn that much higher and
-    // further left, is where it was among what the container holds.
+    // The container scrolled 120 px down and 40 px right, and the anchor drawn 120 px higher, as
+    // the scroll takes it; across, its centre is `anchorCentre`, 160 where it was among what the
+    // container holds.
     function scrolled(anchorCentre: number): HTMLElement {
       const root = fixture.nativeElement as HTMLElement;
       const container = root.querySelector<HTMLElement>('.container')!;

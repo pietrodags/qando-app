@@ -6,7 +6,6 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
 
-  // Measured to see whether its year fits lying in it.
   .side {
     position: relative;
     container-type: inline-size;

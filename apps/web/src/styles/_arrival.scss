@@ -42,8 +42,9 @@ $in-turn: 6;
     }
   }
 
-  // Only where they start from is written, and only while they play (`backwards`): before and
-  // after, the card and its pieces are as their own styles draw them.
+  // Only where they start from is written, and no `forwards`: once they have played, the card and
+  // its pieces are as their own styles draw them. `backwards` holds the start through a piece's
+  // delay, so a piece waiting its turn is unseen.
   @keyframes arrive {
     from {
       opacity: 0;

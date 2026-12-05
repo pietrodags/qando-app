@@ -51,7 +51,6 @@ describe('HoverTip', () => {
     return element().querySelector('.elsewhere')!;
   }
 
-  /** `to` is null when the pointer leaves the window. */
   function out(from: Element, to: Element | null, pointerType = 'mouse'): void {
     const event = new MouseEvent('pointerout', { bubbles: true, relatedTarget: to });
     Object.defineProperty(event, 'pointerType', { value: pointerType });

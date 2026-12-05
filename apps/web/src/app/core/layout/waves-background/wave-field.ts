@@ -34,7 +34,7 @@ const STEP = 1000 / 60;
 // A late frame (a hidden tab) moves the waves on by this much at most, never by the whole gap.
 const LONGEST_FRAME = 100;
 
-// The approved motion, per step.
+// The approved motion.
 const ENERGY_PER_UNIT = 0.0075;
 const ENERGY_FADE = 0.94;
 const DRIFT_KEPT = 0.6;
@@ -137,7 +137,6 @@ export class WaveField {
     return this.changed(VISIBLE_CHANGE);
   }
 
-  /** Answers how far or fast the most moving point goes. */
   private step(): number {
     const pointer = this.pointer;
     this.seconds += STEP / 1000;

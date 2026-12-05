@@ -54,7 +54,6 @@ textarea {
   outline-offset: var(--q-focus-offset);
 }
 
-// What a person types reads apart from the labels around it.
 input:not([type]),
 input:is(
   [type='text'],

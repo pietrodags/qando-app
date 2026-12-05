@@ -23,9 +23,8 @@ export class HoldRepeat {
   readonly appHoldRepeat = output();
   /**
    * While it answers false a press fires once, when it ends on the element: for an action that must
-   * not run before the pointer lifts, such as leaving the page. A function, asked at each press and
-   * before each repeat: the action itself may change the answer, and a busy page is not drawn again
-   * between two repeats.
+   * not run before the pointer lifts. A function, asked at each press and before each repeat: the
+   * action itself may change the answer, and a busy page is not drawn again between two repeats.
    */
   readonly repeatWhile = input<() => boolean>(() => true);
 

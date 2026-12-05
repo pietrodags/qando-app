@@ -1,6 +1,5 @@
 import { Component, input, model } from '@angular/core';
 
-/** A switch with its name before it: `<app-switch [(on)]="times">Horario</app-switch>`. */
 @Component({
   selector: 'app-switch',
   styleUrl: './switch.scss',
