@@ -39,7 +39,6 @@ export interface AccessClaims {
  * `https://<host>.example/<name>.json` itself (`QANDO_TEST_APPLICATIONS`, api-process.ts).
  */
 export class Assistant {
-  /** The address of the document it publishes. */
   readonly address: string;
   readonly redirectUri: string;
   #pending: { readonly verifier: string; readonly state: string } | undefined;
@@ -149,7 +148,7 @@ export class Assistant {
     const token = this.#token;
     const client = new Client(
       { name: this.name, version: '1.0.0' },
-      // The API's own tests serve the 2025 revisions too.
+      // Left alone, the client asks a 2025 revision: the API's own tests ask those.
       { versionNegotiation: { mode: { pin: '2026-07-28' } } },
     );
     const transport = new StreamableHTTPClientTransport(new URL(this.connector), {
@@ -209,7 +208,6 @@ export class Assistants {
     return assistant;
   }
 
-  /** Answers every application's page in `context`: no request leaves for `.example`. */
   async serveIn(context: BrowserContext): Promise<void> {
     await context.route(/^https:\/\/[^/]+\.example\//, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: applicationPage }),

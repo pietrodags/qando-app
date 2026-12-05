@@ -61,8 +61,8 @@ export default defineConfig({
     // engine plays it.
     contextOptions: { reducedMotion: 'reduce' },
   },
-  // The layout tests measure what no unit test can (jsdom lays nothing out) and answer the API
-  // themselves, so they store nothing and run against any URL.
+  // The layout tests measure what no unit test can (jsdom lays nothing out). They store nothing,
+  // so they run against any URL.
   projects: screens.flatMap(({ name, width }) => {
     // Phones and tablets float their scrollbars over the page, which keeps no room for them; a
     // computer's browser keeps their room on each side of the page (though Playwright's hides the

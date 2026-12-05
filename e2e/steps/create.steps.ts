@@ -40,10 +40,6 @@ Then('the API answers that it does not know that address', async () => {
   expect(await asked?.answer.text()).toContain(`Cannot GET ${asked?.address}`);
 });
 
-/**
- * The web's own pages answer an address they do not know with the app's page, which is no document;
- * and a document names its addresses under the site an assistant found it at, here or deployed.
- */
 async function answeredDocument(): Promise<{ site: string; document: Record<string, unknown> }> {
   if (!asked) throw new Error('No address was asked through the web');
   expect(asked.answer.status()).toBe(200);
@@ -164,7 +160,6 @@ Then('the title field holds {string}', async ({ page }, title: string) => {
 });
 
 async function goOnToLastStep(page: Page, title: string, date: string): Promise<void> {
-  // A scenario that has only signed in shows no page yet.
   if (page.url() === 'about:blank') await page.goto('/');
   await onStep(page, 1);
   await titleField(page).fill(title);
@@ -295,7 +290,6 @@ async function centreOf(target: Locator): Promise<Point> {
 
 /**
  * A real finger, sent through the DevTools protocol (Playwright has no long-press nor touch drag).
- * `rested` runs with the finger down, before it slides; without it the finger slides at once.
  */
 async function slideFinger(
   page: Page,
@@ -503,10 +497,7 @@ When('I move the mouse over the day {string}', async ({ page }, date: string) =>
   await day(page, date).hover();
 });
 
-/**
- * Seen only while the mouse or the keyboard is on its range; the one the keyboard goes to next is
- * there unseen too, in the Tab order.
- */
+/** The one the keyboard goes to next is in the page unseen, in the Tab order. */
 const savePlus = (page: Page): Locator =>
   calendar(page).getByRole('button', { name: /^Guardar el rango del / });
 
@@ -835,7 +826,6 @@ When(
   },
 );
 
-/** The times marked on a day as written: "9:00", and a time range once, "18:00 → 20:30". */
 async function timesOn(page: Page, date: string): Promise<string[]> {
   const names = await markedTimes(page, date).evaluateAll((hours) =>
     hours.map((each) => each.getAttribute('aria-label') ?? ''),
@@ -1062,7 +1052,7 @@ const tight = (time: string): string => time.replace(/\s+/g, '');
 
 const endsOf = (time: string): string[] => time.split('→').map((end) => end.trim());
 
-/** In the page for every marked time, and shown (`offered`) only when the step offers it. */
+/** In the page for every marked time, shown or not. */
 function saveOf(page: Page, time: string, date: string): Locator {
   const [start = '', end] = endsOf(time);
   const name = end ? `Guardar el rango de ${start} a ${end}` : `Guardar la hora ${start}`;
@@ -1510,8 +1500,9 @@ export interface OptionRow {
 }
 
 /**
- * The months are reached forwards only, so the rows of each kind are written in the order of the
- * calendar.
+ * The months are reached forwards only and the ranges are marked before the dates: the rows of
+ * each kind are written in the order of the calendar, and a date in a month before a range's is
+ * never reached.
  */
 export async function reachLastStep(
   { page, hasTouch }: { page: Page; hasTouch: boolean },

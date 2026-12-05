@@ -11,7 +11,6 @@ export const apiEnvironment = {
   BETTER_AUTH_SECRET: 'end-to-end-tests-secret-never-deployed-0123456789',
   SMTP_HOST: '127.0.0.1',
   SMTP_PORT: String(mailboxPorts.smtp),
-  // The run's mailbox offers no TLS.
   SMTP_SECURE: 'false',
 };
 

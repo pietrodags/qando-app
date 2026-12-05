@@ -40,7 +40,6 @@ export class Mailbox {
     return [...this.#own.values()];
   }
 
-  /** To the address a step names, oldest first. */
   emailsTo(named: string): Promise<DeliveredEmail[]> {
     return this.emailsAt(this.addressOf(named));
   }
