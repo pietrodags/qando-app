@@ -835,7 +835,7 @@ When(
   },
 );
 
-/** The times marked on a day as they are written: "9:00", and a time range once, "18:00 → 20:30". */
+/** The times marked on a day as written: "9:00", and a time range once, "18:00 → 20:30". */
 async function timesOn(page: Page, date: string): Promise<string[]> {
   const names = await markedTimes(page, date).evaluateAll((hours) =>
     hours.map((each) => each.getAttribute('aria-label') ?? ''),
