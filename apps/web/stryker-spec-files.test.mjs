@@ -4,9 +4,6 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { inSpecFiles } from './stryker-spec-files.mjs';
 
-// Compiled specs as `ng test --dump-virtual-files` writes them: each one next to its map, whose
-// sources, relative to the web's folder, are the spec and the code it imports, in any order.
-
 /** @type {string} */
 let folder;
 

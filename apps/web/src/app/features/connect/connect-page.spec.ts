@@ -188,7 +188,6 @@ describe('ConnectPage', () => {
       expect(sent.request.body).toEqual({
         connectionRequest: new URLSearchParams(asked).toString(),
       });
-      // The spinner alone: the page's card waits for something to say.
       expect(element().querySelector('main > app-loading-state')).not.toBeNull();
       expect(element().querySelector('.card')).toBeNull();
       expect(element().querySelector('h1')).toBeNull();
