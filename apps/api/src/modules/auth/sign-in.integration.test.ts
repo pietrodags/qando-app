@@ -36,7 +36,6 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
   let app: ReturnType<typeof createApp>;
   const inbox: Received[] = [];
   let refusing = false;
-  /** While set, the SMTP server takes each email and answers only once this settles. */
   let stalled: { readonly until: Promise<void>; received: number } | undefined;
   const logged: AuthLogEntry[] = [];
 

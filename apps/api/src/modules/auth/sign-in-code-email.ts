@@ -8,7 +8,6 @@ export interface SignInCodeEmailData {
    * qando signs and sends to someone else. None for an email without an account yet.
    */
   readonly name: string | undefined;
-  /** qando's public address, which serves the logo (`https://qando.app`). */
   readonly siteUrl: string;
 }
 

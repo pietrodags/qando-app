@@ -16,12 +16,10 @@ const baseURL = 'http://localhost:4200';
 // a pool of its own, on the same database.
 describe('email codes served by two processes over one database', () => {
   let database: FreshDatabase;
-  /** The test's own connections: to hold a stored code, and to look at the database. */
   let pool: pg.Pool;
   const pools: pg.Pool[] = [];
 
   let takes: 'at-once' | 'refusing' | 'holding' = 'at-once';
-  /** The codes of the emails the email server took, in the order it took them. */
   const delivered: string[] = [];
   let held: { readonly arrive: () => void } | undefined;
   let holder: pg.PoolClient | undefined;
@@ -112,8 +110,6 @@ describe('email codes served by two processes over one database', () => {
   it('keeps the code last delivered when one process stores it while the other sends a new one', async () => {
     const [first, second] = [await processWith(5), await processWith(5)];
     expect(await first.signInCodes.send('ana@example.com')).toBe('sent');
-    // The first process sends a new code; once its email arrives, it stores the new code while
-    // the test holds the stored one, and the second process sends one more, which is refused.
     takes = 'holding';
     const sending = first.signInCodes.send('ana@example.com');
     await heldOnItsWay();

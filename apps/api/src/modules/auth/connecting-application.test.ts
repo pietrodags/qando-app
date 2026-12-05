@@ -12,7 +12,6 @@ import type { ConnectionRequests } from './connecting-application.js';
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; details: unknown[] } }).error;
 
-/** The request to connect the tests send: any text, as the fake requests judge none. */
 const asked = 'response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fclient.json&exp=1&sig=abc';
 
 function fakeRequests(application?: ConnectingApplication) {
@@ -116,7 +115,6 @@ describe('POST /api/auth/connecting-application', () => {
     const { requests } = fakeRequests({ name: 'Claude', host: 'claude.ai' });
     const app = appWith(requests);
 
-    // A page of another site, open in the same browser, asks as often as it likes.
     for (let sent = 0; sent < 61; sent += 1) {
       await request(app)
         .post('/api/auth/connecting-application')

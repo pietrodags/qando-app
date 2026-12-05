@@ -165,7 +165,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
   const stored = (address: string) => db.$count(oauthClients, eq(oauthClients.clientId, address));
 
-  /** The system's clock, which the sign-in library reads, set to a time of the test's. */
   function at(time: string | number): void {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(time);
@@ -208,7 +207,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   }
 
   function nothingToAllow(answer: { status: number; headers: Record<string, string> }) {
-    // A path alone: the browser stays on the site it asked, which is qando's.
     expect(answer.headers.location).toMatch(/^\/connect\?/);
     const page = sentTo(answer);
     expect([...page.searchParams.keys()]).toEqual(['error', 'error_description']);
@@ -314,7 +312,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
       const answered: Record<string, number> = {};
       for (const { key, path } of announced) {
-        // A browser is sent to the authorize address and the keys are read; the rest are posted to.
         const read = key === 'authorization_endpoint' || key === 'jwks_uri';
         const response = await (read
           ? request(app).get(path)
@@ -552,7 +549,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         cookie: await signedInCookie(auth, 'hilda@example.com'),
       });
 
-      // The request is the one the server signed: only the session is missing.
       for (const accept of [true, false]) {
         const refused = await answerConsent(app, {
           consentPage: sentTo(answer).href,
@@ -1015,7 +1011,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
       const continueTo = continuedAt(answer);
       expect(answer.body).toEqual({ signedIn: true, continueTo });
-      // A path of qando's, with the application's request and nothing of what signed it.
       const again = new URL(continueTo, origin);
       expect(continueTo.startsWith('/api/auth/oauth2/authorize?')).toBe(true);
       expect([...again.searchParams].sort()).toEqual(
@@ -1058,7 +1053,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         origin,
         cookie: await signedInCookie(auth, 'julia@example.com'),
       });
-      // Another browser of hers, not signed in.
       const {
         answer: asked,
         verifier,
@@ -1126,7 +1120,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
       expect(answer.status).toBe(200);
       expect(answer.body).toEqual({ signedIn: true, continueTo: '/connect' });
-      // Signed in: a request to connect from that browser is the account's.
       const { answer: next } = await askToConnect(app, { application: claude, origin, cookie });
       expect(next.headers.location).toMatch(/^\/connect\?/);
     });
@@ -1228,7 +1221,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       const chatgpt = applications.publishSigning('ChatGPT', origin);
       const cookie = await signedInCookie(auth, 'justa@example.com');
       const first = await connectApplication(app, { application: chatgpt, origin, cookie });
-      // The same application, as anyone who knew its address and had its refresh token.
       const unsigned = { address: chatgpt.address, redirectUri: chatgpt.redirectUri };
 
       const renewed = await renewAccess(app, unsigned, first.refresh_token);
@@ -1296,7 +1288,8 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       const cookie = await signedInCookie(auth, 'loreto@example.com');
       const access = await connectApplication(app, { application: claude, origin, cookie });
       const { id } = await accountOf('loreto@example.com');
-      // Held as renewing the session holds it, as it goes on to record the account's use.
+      // The lock that renewing the session takes on its row (an update's), held here through the
+      // whole renewal of the access.
       const holder = await pool.connect();
       try {
         await holder.query('BEGIN');
@@ -1352,7 +1345,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
   describe('handing a token back', () => {
     const noLongerGood = { status: 400, body: { error: 'invalid_grant' } };
-    /** What a request may say the token it hands back is, or leave unsaid. */
     const said: [string, string | null][] = [
       ['a refresh token', 'refresh_token'],
       ['an access token', 'access_token'],
@@ -1510,7 +1502,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
 
       at(connected + 2 * day);
       await deleteNoLongerKept(db, new Date());
-      // As someone who took the first refresh token would present it.
       const reused = await renewAccess(app, claude, first.refresh_token);
 
       expect(reused.status).toBe(400);
@@ -2091,7 +2082,10 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       expect([reported, written()]).toEqual([[], []]);
     });
 
-    /** The headers of an answer that say what it is, without those that only frame its body. */
+    /**
+     * The headers of an answer that say what it is, without those that only say when and how it was
+     * sent.
+     */
     const describedBy = ({ headers }: { headers: Record<string, string> }) =>
       Object.fromEntries(
         Object.entries(headers).filter(

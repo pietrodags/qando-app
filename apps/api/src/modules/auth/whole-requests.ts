@@ -109,23 +109,17 @@ interface StoredAlready {
   readonly refusal: () => Response;
 }
 
-/** A request's transaction while it is open, on the connection it holds. */
 interface Open {
   readonly tx: Transaction;
   /** Set as soon as it is asked to end: nothing more may be sent on its connection. */
   over: boolean;
-  /** Commits it or undoes it, and gives its connection back; fails if the commit does. */
   end(keep: boolean): Promise<void>;
 }
 
-/** What one request does in the database. */
 interface RequestWrites {
-  /** Whether it has reached what it gives or takes: until then it is as any other request. */
   whole: boolean;
-  /** The rows it holds back until one of its writes has stored them. */
   held: Held[];
   failed?: { readonly error: unknown };
-  /** Makes what it is answered, once a row it held back was found stored already. */
   refusal?: () => Response;
   /**
    * A read: in turn on the request's connection while its transaction is open, and through the
@@ -137,9 +131,7 @@ interface RequestWrites {
    * savepoint of its own, so one that fails is undone alone.
    */
   write<T>(step: (queries: Queries) => Promise<T>): Promise<T>;
-  /** Commits what was written so far and gives the connection back. */
   settle(): Promise<void>;
-  /** Commits or undoes what is left; fails if this or an earlier commit did. */
   end(keep: boolean): Promise<void>;
 }
 
@@ -148,10 +140,8 @@ interface Place {
   readonly inside?: { readonly transaction: Open; readonly savepoint: Transaction };
 }
 
-/** What drizzle's transaction is ended with to undo it; never seen outside this module. */
 const undone = new Error('Undone with its request');
 
-/** What a call of Better Auth's adapter is first given, as far as it is read here. */
 interface Asked {
   readonly model?: unknown;
   readonly where?: readonly { readonly field: string; readonly value: unknown }[];
@@ -165,20 +155,13 @@ interface Held extends StoredAlready {
 interface Call<T> {
   readonly make: (queries: Queries) => Promise<T>;
   readonly reads: boolean;
-  /** Whether it is on what its request gives or takes, which makes the request whole. */
   readonly reaches?: boolean;
   readonly turn?: string | undefined;
   readonly held?: StoredAlready & { readonly row: T };
 }
 
-/** The methods of Better Auth's adapter that only read; any other is taken as a write. */
 const readingMethods: ReadonlySet<PropertyKey> = new Set(['findOne', 'findMany', 'count']);
 
-/**
- * Waits until no other transaction holds the turn and takes it: a lock PostgreSQL keeps until
- * the transaction `queries` is part of ends, however it ends, which every process over the same
- * database asks for alike.
- */
 const takeTurn = (queries: Queries, turn: string) =>
   queries.execute(sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`);
 
@@ -209,12 +192,7 @@ export function wholeRequests(db: Database): WholeRequests {
 
   const requestWrites = (): RequestWrites => {
     let open: Promise<Open> | undefined;
-    /** The request's last call on its connection, which the next one waits for. */
     let last: Promise<unknown> = Promise.resolve();
-    /**
-     * Once the request is asked to end: whether what it wrote was kept, known once it has ended.
-     * A commit that fails undoes it.
-     */
     let ended: Promise<boolean> | undefined;
     /** The failure of a commit made before the end, which fails the request whatever it answers. */
     let lost: { readonly error: unknown } | undefined;

@@ -71,7 +71,6 @@ describe('sessions against PostgreSQL', () => {
 
   const sessionOf = async (email: string) => cookieOf(await signIn(email));
 
-  /** The session token inside a signed session cookie (`<token>.<signature>`). */
   const tokenOf = (cookie: string) =>
     decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1)).split('.')[0]!;
 

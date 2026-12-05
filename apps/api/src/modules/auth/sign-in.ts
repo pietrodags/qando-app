@@ -30,7 +30,6 @@ export type SignInOutcome =
   | {
       readonly status: 'signed-in';
       readonly cookies: readonly string[];
-      /** Where the browser goes on, when the sign-in carried a request to connect. */
       readonly continueTo?: string;
     }
   | CodeRefusal;
@@ -73,11 +72,10 @@ const triesPerAddress = 30;
 const triesWindowMs = 15 * 60_000;
 const hourMs = 60 * 60_000;
 
-/** An email is far below this, so nothing larger is read. */
 const bodyLimit = '1kb';
 /**
  * An email, a code, a new account's name and a request to connect. Of a name, 30 characters as
- * people see them can take many bytes each (a family emoji with skin tones is 43), so the
+ * people see them can take many bytes each (a family emoji with skin tones is 41), so the
  * name's rule decides, not the size. A request to connect came in an address, 16 KB at most,
  * and signing it added some hundreds of bytes: every one that reached its sign-in page fits.
  */
@@ -146,7 +144,6 @@ export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => 
         return;
       }
       const { email, code, name, connectionRequest } = read.body;
-      // A new account's name follows the organizer's rules, the wizard's first step's.
       if (name !== undefined && organizerNameProblem(name)) {
         response
           .status(400)
@@ -168,7 +165,6 @@ export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => 
   return router;
 }
 
-/** The answer to a code not taken, the same for signing in and for deleting an account. */
 export function codeRefusalBody(outcome: CodeRefusal): SignInRefusedBody {
   switch (outcome.status) {
     case 'wrong-code':
