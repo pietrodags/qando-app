@@ -61,7 +61,6 @@ describe('CharacterLimit', () => {
   it('refuses a character typed inside a full field, leaving the rest and the cursor in place', async () => {
     await render('Cena junto');
 
-    // "X" typed after "Cena ": the browser has already put it there, with the cursor after it.
     await edit('Cena Xjunto', 6);
 
     expect(input.value).toBe('Cena junto');
@@ -84,7 +83,6 @@ describe('CharacterLimit', () => {
   it('waits for a composed character to be committed before cutting', async () => {
     await render('a'.repeat(9));
 
-    // Pinyin typed for one Chinese character: the provisional "ni" goes past 10 for a while.
     await edit(`${'a'.repeat(9)}ni`, 11, true);
     expect(input.value).toBe(`${'a'.repeat(9)}ni`);
 

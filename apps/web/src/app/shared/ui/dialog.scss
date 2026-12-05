@@ -1,7 +1,7 @@
 @use 'answers';
 @use 'controls';
 
-// The dialog fills the screen, transparent: its margin around the card is the scrim a tap
+// The dialog fills the screen, transparent: the space around the card is the scrim a tap
 // closes, darkened by the browser's backdrop.
 dialog {
   box-sizing: border-box;

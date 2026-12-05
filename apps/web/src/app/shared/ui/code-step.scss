@@ -91,7 +91,6 @@
     display: none;
   }
 
-  // "Reenviar código en 30 s" in the text's own colour while it waits, not greyed out.
   .link:disabled {
     color: var(--q-text-strong);
   }

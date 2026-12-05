@@ -66,7 +66,6 @@ export class CodeStep {
   private readonly checks = signal(false);
   /** The code is being checked, or was right and the page is leaving. */
   readonly checking: Signal<boolean> = this.checks.asReadonly();
-  /** How the last check ended; null before any, and for a new code. */
   private readonly outcome = signal<Outcome | null>(null);
 
   protected readonly refusal = computed<Refusal | null>(() => {

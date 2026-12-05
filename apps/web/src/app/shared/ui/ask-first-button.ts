@@ -30,7 +30,6 @@ export class AskFirstButton {
   readonly words = input<string>();
   /** What the button asks in its place once it is pressed. */
   readonly question = input.required<string>();
-  /** The question's "Sí": the page acts. */
   readonly confirmed = output();
 
   private readonly injector = inject(Injector);

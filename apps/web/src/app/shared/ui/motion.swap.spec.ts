@@ -48,8 +48,6 @@ describe('Swap', () => {
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     clock = installMotionClock();
-    // jsdom lays nothing out: an element is as tall as written on it, or as its part says, to the
-    // fraction of a pixel, and starts at the top.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -94,7 +92,6 @@ describe('Swap', () => {
     return Array.from(get(fixture, '.box').children, (part) => part.textContent.trim()).sort();
   }
 
-  /** What hides `element` or fades it, as written on it: nothing when it is whole. */
   function whole(element: HTMLElement): string[] {
     return [element.style.visibility, element.style.opacity];
   }
@@ -103,13 +100,11 @@ describe('Swap', () => {
     return element.style.opacity === '' ? 1 : Number(element.style.opacity);
   }
 
-  /** How far `element` is carried down from its place (up when negative), in px; null when it is not. */
   function carried(element: HTMLElement): number | null {
     const translate = element.style.translate;
     return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
   }
 
-  /** How far up from its bottom `element` is cut off, in px (a reach past it when negative); null when it is not. */
   function cutBelow(element: HTMLElement): number | null {
     const bottom = /^inset\(-100vh -100vw (-?[\d.]+)px -100vw\)$/.exec(element.style.clipPath)?.[1];
     return bottom === undefined ? null : parseFloat(bottom);
@@ -137,7 +132,6 @@ describe('Swap', () => {
     const going = get(fixture, '.first');
     expect(going.style.position).toBe('absolute');
     expect([going.style.top, going.style.left, going.style.right]).toEqual(['0px', '0px', '0px']);
-    // Under the part that comes: the box stacks what it holds on its own.
     expect(going.style.zIndex).toBe('-1');
     expect(get(fixture, '.box').style.isolation).toBe('isolate');
     expect(going.inert).toBe(true);
@@ -170,7 +164,6 @@ describe('Swap', () => {
   it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {
     const fixture = await render();
 
-    // Before any frame of the motion: the page is never drawn with the part seen.
     fixture.componentInstance.second.set(true);
     fixture.detectChanges();
 
@@ -223,7 +216,6 @@ describe('Swap', () => {
     const fixture = await render();
 
     await swap(fixture);
-    // From the change that brings the part, before any frame.
     expect(carried(get(fixture, '.second .foot'))).toBe(100);
     expect(carried(get(fixture, '.second .after-foot'))).toBe(100);
     expect(carried(get(fixture, '.first .foot'))).toBe(0);
@@ -281,7 +273,6 @@ describe('Swap', () => {
     clock.advance(200);
 
     expect(parseFloat(get(fixture, '.box').style.height)).toBeCloseTo(195.125, 1);
-    // The foot past its place too.
     expect(carried(get(fixture, '.second .foot'))).toBeCloseTo(-4.875, 1);
   });
 

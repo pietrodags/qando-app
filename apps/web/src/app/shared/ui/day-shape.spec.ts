@@ -33,7 +33,6 @@ describe('shapeOf', () => {
   });
 
   it('cuts a band where it wraps to the next row', () => {
-    // Sunday 5 ends a row, Monday 6 starts the next one.
     expect(shape(5, 4, 7)).toEqual({ ...ALONE, joinsPrevious: true, cutAfter: true, middle: true });
     expect(shape(6, 4, 7)).toEqual({ ...ALONE, cutBefore: true, joinsNext: true, middle: true });
     expect(shape(5, 5, 6)).toEqual({ ...ALONE, cutAfter: true });

@@ -76,7 +76,6 @@ describe('HoldRing', () => {
   });
 
   it('is where its anchor is on screen also inside the room the page keeps for its scrollbars, from where what is drawn over the page starts', async () => {
-    // The page 15 px in from each side of the window and scrolled 300 px down.
     document.documentElement.getBoundingClientRect = () =>
       ({ top: -300, left: 15, width: 1250, height: 2000 }) as DOMRect;
     await show();

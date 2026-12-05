@@ -274,7 +274,6 @@ describe('HoverTip', () => {
     key('Escape');
     wait(TIP_LINGER_MS);
 
-    // Hidden by neither: the gone element's directive no longer hears the page.
     expect(directive.shown()).toBe(true);
   });
 });
