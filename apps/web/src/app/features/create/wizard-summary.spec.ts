@@ -15,7 +15,6 @@ import summaryStyles from './wizard-summary.scss' with { loader: 'text' };
 const WIDE = '(min-width: 650px)';
 const NARROWEST = '(max-width: 319.98px)';
 
-// A column starts 120 px after the one before it.
 const STRIDE = 120;
 
 function at(time: string): DayTime {
@@ -72,7 +71,6 @@ describe('WizardSummary', () => {
 
   beforeEach(() => {
     screen = installTestScreen({ [WIDE]: true });
-    // jsdom lays nothing out: the columns are placed as a browser would.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -311,7 +309,6 @@ describe('WizardSummary', () => {
 
   describe('the years', () => {
     beforeEach(() => {
-      // Today, for the years: 2026 is this year.
       vi.setSystemTime(new Date('2026-06-15T10:00:00'));
     });
 
@@ -369,20 +366,6 @@ describe('WizardSummary', () => {
       ),
       saved: [],
     };
-
-    // jsdom lays nothing out: a folded box holds more than it shows, as in a browser.
-    beforeEach(() => {
-      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
-        configurable: true,
-        get(this: HTMLElement) {
-          return this.style.blockSize === '' ? 0 : 500;
-        },
-      });
-    });
-
-    afterEach(() => {
-      Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
-    });
 
     it('scrolls inside its box under ︿ and ﹀, which the keyboard reaches by the box itself', async () => {
       await render(

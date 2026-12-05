@@ -63,7 +63,6 @@ export class PhraseBox {
   protected readonly unread = signal<'failed' | 'limited' | 'denied' | null>(null);
   readonly ready = computed<boolean>(() => this.text().trim() !== '' && !this.waiting());
 
-  /** How many answers stopped being waited for: one that comes after another did is dropped. */
   private dropped = 0;
 
   constructor() {

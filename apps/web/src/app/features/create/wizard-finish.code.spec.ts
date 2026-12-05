@@ -27,7 +27,6 @@ const created = {
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 const now = new Date(2026, 10, 20, 12).getTime();
 
-/** Lets a settled request's promise chain run. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -350,7 +349,6 @@ describe('WizardFinish, "Crear" with a code', () => {
         );
       await pass();
 
-      // The limit was the other email's: said no more once the email changes.
       await typeEmail('ana@example.com');
       expect(alerts()).toEqual([]);
       await click(button('Crear'));
@@ -510,7 +508,6 @@ describe('WizardFinish, "Crear" with a code', () => {
 
       await click(button('Cerrar sesión'));
       httpTesting.expectOne(signOut).flush({ signedOut: true });
-      // The page forgets a name proposed for the account signed out, left as it was.
       fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
       await pass();
 

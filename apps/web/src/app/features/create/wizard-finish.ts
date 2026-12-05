@@ -191,7 +191,6 @@ export class WizardFinish {
   /** Trimmed, as `CharacterLimit` counts it. */
   protected readonly noteCount = computed<number>(() => countCharacters(this.ending().note.trim()));
 
-  // Only on the page while the step asks its fields, not on the code step.
   private readonly createButton = viewChild<ElementRef<HTMLButtonElement>>('create');
   private readonly infoButton = viewChild<ElementRef<HTMLButtonElement>>('info');
   private readonly emailField = viewChild<ElementRef<HTMLInputElement>>('emailField');

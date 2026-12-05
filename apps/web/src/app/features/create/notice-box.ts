@@ -50,6 +50,5 @@ export interface NoticeLine {
 export class NoticeBox {
   readonly lines = input.required<readonly NoticeLine[]>();
   readonly tone = input<'info' | 'error'>('info');
-  /** The cross was pressed. */
   readonly closed = output();
 }

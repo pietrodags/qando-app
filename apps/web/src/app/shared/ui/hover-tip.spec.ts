@@ -52,15 +52,17 @@ describe('HoverTip', () => {
   }
 
   function out(from: Element, to: Element | null, pointerType = 'mouse'): void {
-    const event = new MouseEvent('pointerout', { bubbles: true, relatedTarget: to });
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const event = new PointerEvent('pointerout', {
+      bubbles: true,
+      relatedTarget: to,
+      pointerType,
+    });
     from.dispatchEvent(event);
     fixture.detectChanges();
   }
 
   function over(target: Element): void {
-    const event = new MouseEvent('pointerover', { bubbles: true });
-    Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+    const event = new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' });
     target.dispatchEvent(event);
     fixture.detectChanges();
   }
@@ -71,8 +73,7 @@ describe('HoverTip', () => {
   }
 
   function enter(target: Element, pointerType = 'mouse'): void {
-    const event = new MouseEvent('pointerenter');
-    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    const event = new PointerEvent('pointerenter', { pointerType });
     target.dispatchEvent(event);
     fixture.detectChanges();
   }

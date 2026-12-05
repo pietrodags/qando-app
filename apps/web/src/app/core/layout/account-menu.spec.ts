@@ -273,8 +273,10 @@ describe('AccountMenu', () => {
     }
 
     function pointer(type: 'pointerenter' | 'pointerout', pointerType: string): void {
-      const event = new MouseEvent(type, { bubbles: type === 'pointerout' });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      const event = new PointerEvent(type, {
+        bubbles: type === 'pointerout',
+        pointerType,
+      });
       trash().dispatchEvent(event);
     }
 

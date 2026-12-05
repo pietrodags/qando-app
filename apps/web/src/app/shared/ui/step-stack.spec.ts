@@ -122,16 +122,13 @@ describe('StepStack', () => {
 
   beforeEach(async () => {
     motion = new Motion(() => fixture.whenStable());
-    Element.prototype.getAnimations = function (): Animation[] {
-      return motion.animations();
-    };
+    vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(() => motion.animations());
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
   });
 
   afterEach(() => {
-    // jsdom has none: the component must also work without it.
-    delete (Element.prototype as Partial<Element>).getAnimations;
+    vi.restoreAllMocks();
   });
 
   function element(): HTMLElement {
@@ -442,10 +439,12 @@ describe('StepStack', () => {
       function foldOf(n: number, ...others: TestTransition[]): TestTransition {
         const fold = new TestTransition();
         const body = steps()[n - 1]?.querySelector('.body');
-        Element.prototype.getAnimations = function (this: Element): Animation[] {
+        vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (
+          this: Element,
+        ): Animation[] {
           const running = [...others, fold].filter(({ playState }) => playState === 'running');
           return [...motion.animations(), ...(this === body ? running : [])];
-        };
+        });
         return fold;
       }
 

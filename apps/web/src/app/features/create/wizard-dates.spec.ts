@@ -108,13 +108,13 @@ describe('WizardDates', () => {
       over?: Element;
     } = {},
   ): void {
-    const event = new MouseEvent(type, {
+    const event = new PointerEvent(type, {
       bubbles: true,
       clientX: init.x ?? 0,
       buttons: init.buttons ?? 1,
+      pointerType: init.pointerType ?? 'mouse',
+      pointerId: init.pointerId ?? 1,
     });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
-    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
     under = init.over ?? target;
     target.dispatchEvent(event);
   }

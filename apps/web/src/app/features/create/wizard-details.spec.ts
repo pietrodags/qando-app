@@ -118,7 +118,6 @@ describe('WizardDetails', () => {
   it('marks the title with no check, nor tells screen readers it is right', async () => {
     const fixture = await render({ title: 'Cena de verano' });
 
-    // The arrow's is the step's only icon.
     expect(Array.from(element(fixture).querySelectorAll('svg'))).toEqual([
       next(fixture).querySelector('svg'),
     ]);
@@ -140,7 +139,6 @@ describe('WizardDetails', () => {
     });
 
     it('says a title too long, though the field stops the typing there', async () => {
-      // Only what the page holds can be longer: the field cuts what is typed or pasted.
       const fixture = await render({ title: 'b'.repeat(51) });
 
       expect(missing(fixture)).toBe('El título puede tener como mucho 50 letras.');
@@ -161,7 +159,6 @@ describe('WizardDetails', () => {
       await pressEnter(fixture);
 
       expect(nexts()).toBe(0);
-      // Not `disabled`: the arrow keeps its place in the Tab order, where it says why.
       expect(next(fixture).disabled).toBe(false);
     });
   });

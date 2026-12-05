@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-/** What is used of the browser's speech recognizer (the Web Speech API). */
 interface Recognizer extends EventTarget {
   lang: string;
   interimResults: boolean;
@@ -44,7 +43,6 @@ function wordsOf(heard: Event): string {
   templateUrl: './dictation.html',
 })
 export class Dictation {
-  /** The text the words heard are written in. */
   readonly text = model.required<string>();
   /** The most characters the text takes. */
   readonly max = input.required<number>();

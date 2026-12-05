@@ -75,15 +75,15 @@ describe('DayDrag', () => {
   const day = (number: number): HTMLElement => find(`[data-date="2026-06-${String(number)}"]`);
 
   function fire(target: Element | Document, type: string, init: Pointer = {}): void {
-    const event = new MouseEvent(type, {
+    const event = new PointerEvent(type, {
       bubbles: true,
       clientX: init.x ?? 200,
       clientY: init.y ?? 50,
       buttons: init.buttons ?? 1,
       button: init.button ?? 0,
+      pointerType: init.pointerType ?? 'mouse',
+      pointerId: init.pointerId ?? 1,
     });
-    Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
-    Object.defineProperty(event, 'pointerId', { value: init.pointerId ?? 1 });
     under = init.over !== undefined ? init.over : target instanceof Element ? target : null;
     target.dispatchEvent(event);
   }

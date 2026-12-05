@@ -19,7 +19,6 @@ const NO_MOUSE = '(hover: none), (pointer: coarse)';
 const SATURDAY = '2026-06-20';
 const SUNDAY = '2026-06-21';
 
-// A column starts 120 px after the one before it.
 const STRIDE = 120;
 
 function precedes(one: Node, other: Node): boolean {
@@ -78,7 +77,6 @@ describe('WizardSummary, correcting a column', () => {
   let fixture: ComponentFixture<Host>;
 
   beforeEach(() => {
-    // jsdom lays nothing out: the columns are placed as a browser would.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -180,7 +178,6 @@ describe('WizardSummary, correcting a column', () => {
     await fixture.whenStable();
   }
 
-  /** The focus once the page has drawn what it moves it to. */
   async function focused(): Promise<Element | null> {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
@@ -237,7 +234,6 @@ describe('WizardSummary, correcting a column', () => {
     const twelve = Array.from({ length: 12 }, (_, hour) =>
       at(`${String(hour + 8).padStart(2, '0')}:00`),
     );
-    // Nor does it scroll: the arrow's scroll is stood in.
     Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
       configurable: true,
       value: () => undefined,
@@ -514,7 +510,6 @@ describe('WizardSummary, correcting a column', () => {
     const LIST_TOP = 400;
 
     beforeEach(() => {
-      // The hours lay their rows out as a browser would; the card ends 100 px below the longest.
       const height = (list: HTMLElement): number => {
         const set = Number.parseFloat(list.style.blockSize);
         return Number.isNaN(set) ? 24 * ROW + 23 * GAP : set;

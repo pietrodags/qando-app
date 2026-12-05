@@ -370,8 +370,12 @@ describe('WavesBackground', () => {
     await startMoving();
     const rest = drawn();
     const touchPointer = (x: number) => {
-      const event = new MouseEvent('pointermove', { clientX: x, clientY: 250, bubbles: true });
-      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      const event = new PointerEvent('pointermove', {
+        clientX: x,
+        clientY: 250,
+        bubbles: true,
+        pointerType: 'touch',
+      });
       document.body.dispatchEvent(event);
     };
 

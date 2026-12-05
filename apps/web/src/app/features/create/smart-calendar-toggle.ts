@@ -10,7 +10,6 @@ import { Tooltip } from '../../shared/ui/tooltip';
   styleUrl: './smart-calendar-toggle.scss',
 })
 export class SmartCalendarToggle {
-  /** The box they open is open. */
   readonly open = input.required<boolean>();
   readonly pressed = output();
 

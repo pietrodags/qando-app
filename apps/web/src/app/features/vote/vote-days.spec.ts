@@ -195,8 +195,7 @@ describe('VoteDays', () => {
   it('ignores a double tap: a quick second tap only corrects the first', async () => {
     const fixture = await render([sixth]);
     const day = button(fixture, /6 de julio/);
-    const touch = new MouseEvent('pointerdown', { bubbles: true });
-    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    const touch = new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
 
     await act(fixture, () => {
       day.dispatchEvent(touch);
@@ -211,8 +210,7 @@ describe('VoteDays', () => {
   it('makes a day the preferred one when a finger rests on it', async () => {
     const fixture = await render([sixth]);
     vi.useFakeTimers();
-    const touch = new MouseEvent('pointerdown', { bubbles: true });
-    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    const touch = new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
 
     button(fixture, /6 de julio/).dispatchEvent(touch);
     vi.advanceTimersByTime(HOLD_MS);
@@ -487,8 +485,7 @@ describe('VoteDays', () => {
         bubbles: true,
         cancelable: true,
       });
-      const touch = new MouseEvent('pointerdown', { bubbles: true });
-      Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+      const touch = new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
 
       await act(fixture, () => {
         day.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -537,8 +534,11 @@ describe('VoteDays', () => {
         pointerType: string,
         relatedTarget: Element | null = null,
       ): MouseEvent {
-        const event = new MouseEvent(type, { bubbles: true, relatedTarget });
-        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        const event = new PointerEvent(type, {
+          bubbles: true,
+          relatedTarget,
+          pointerType,
+        });
         return event;
       }
 
@@ -683,8 +683,7 @@ describe('VoteDays', () => {
     const overlapping = [first, second, weekend];
 
     function pointer(type: string, pointerType: string): MouseEvent {
-      const event = new MouseEvent(type, { bubbles: true });
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      const event = new PointerEvent(type, { bubbles: true, pointerType });
       return event;
     }
 
@@ -1075,8 +1074,7 @@ describe('VoteDays', () => {
 
   it('previews nothing in an event without times', async () => {
     const fixture = await render([sixth]);
-    const hover = new MouseEvent('pointerenter', { bubbles: true });
-    Object.defineProperty(hover, 'pointerType', { value: 'mouse' });
+    const hover = new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' });
 
     await act(fixture, () => button(fixture, /6 de julio/).dispatchEvent(hover));
 

@@ -82,9 +82,6 @@ export class SaveOffer {
     this.focusOnceDrawn('.adder');
   }
 
-  /**
-   * A click hides the "+", except on one of them, which saves, and on the button that showed them.
-   */
   protected clicked(event: Event): void {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest('.save, .adder')) this.adding.set(false);
