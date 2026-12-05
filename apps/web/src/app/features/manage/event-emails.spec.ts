@@ -316,10 +316,6 @@ describe('EventEmails', () => {
         { state: 'Se enviará al cerrar la votación', button: null },
       ]);
       expect(document.activeElement).toBe(section().querySelector('.state'));
-      // Taking the section away stops the read of the event it starts 10 seconds later while an
-      // email is being sent.
-      fixture.componentInstance.shown.set(false);
-      fixture.detectChanges();
     });
 
     it('takes the focus from the "Reintentar" pressed, still there as the answer comes', async () => {
@@ -333,8 +329,6 @@ describe('EventEmails', () => {
       await update();
 
       expect(document.activeElement).toBe(section().querySelector('.state'));
-      fixture.componentInstance.shown.set(false);
-      fixture.detectChanges();
     });
 
     it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
@@ -351,8 +345,6 @@ describe('EventEmails', () => {
         expect(document.activeElement).toBe(elsewhere);
       } finally {
         elsewhere.remove();
-        fixture.componentInstance.shown.set(false);
-        fixture.detectChanges();
       }
     });
 
