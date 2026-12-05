@@ -27,8 +27,8 @@ const quoted = (dates: string): string[] =>
   [...dates.matchAll(/"([^"]+)"/g)].map(([, date = '']) => date);
 
 Given('the text editor returns the phrase unchanged', () => {
-  // Nothing to set up: the API of the run has no text editor (`apiEnvironment` in api-process.ts
-  // gives it no key for one), so it reads every phrase as it was written.
+  // Nothing to set up: the run's API has no text editor (`apiEnvironment`), so it reads every
+  // phrase as it was written.
 });
 
 When('I ask for {string}', async ({ page, hasTouch, asked }, phrase: string) => {
