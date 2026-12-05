@@ -1,6 +1,3 @@
-// The list of hours of a column as the browser leaves it once it has been scrolled, at each
-// width, with a mouse and with a finger: it rests with whole hours in sight, never with one cut
-// by its top, whatever moved it.
 import { expect, type Locator, test } from '@playwright/test';
 import { columns, openTimes } from './times-step.js';
 

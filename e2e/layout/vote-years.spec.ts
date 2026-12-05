@@ -1,8 +1,4 @@
-// The voting page's times step as the browser draws its years at each width: the year of the days
-// on screen beside them, level with their month, as the wizard's steps of columns draw it, and a
-// second one mirrored on the right when the days reach into it; the event's clock, when the
-// browser keeps another one, on a line of its own over the columns, in their middle. The API is
-// answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { expect, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { centre, drawn, expectFirstYear, expectSecondYear } from './column-years.js';
@@ -54,8 +50,7 @@ test('names the event’s clock on a line of its own over the columns, in their 
 
 // On a phone three columns take the card's width, and the year stands upright in the card's margin
 // beside them; where the margin would leave it less than 4 px inside the card (below 373 px), two
-// columns of their usual width. Whether lying or upright, the year stays inside the card, 8 px from
-// the first day, level with its month.
+// columns of their usual width.
 for (const [width, columns] of [
   [320, 2],
   [328, 2],

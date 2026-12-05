@@ -50,13 +50,11 @@ Feature: Confirm the final date
       | the participation link |
       | the results link       |
 
-    # Pending until organizers sign in (HU01).
     @m2
     Examples:
       | credential                       |
       | the session of "bea@example.com" |
 
-  # Pending until organizers sign in (HU01) and "Mis eventos" (#71).
   @m3
   Scenario: The organizer's session can confirm without the management link
     Given I am signed in as "ana@example.com" in a browser without the management link

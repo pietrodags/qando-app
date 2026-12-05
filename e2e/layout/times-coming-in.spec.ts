@@ -1,8 +1,4 @@
-// The lists of hours of the two times steps on a phone, as the browser draws them while the step's
-// card comes in and the step before it folds into its tab: below 650 px they are sized to the room
-// the screen leaves, and they come in at the size they keep, without growing when the card
-// settles. It runs once, with the phone's project, on a phone's screen; the API is answered here
-// and the wizard sends nothing before its last step, so nothing is stored.
+// The API is answered here, and the wizard writes nothing to the database before its last step.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -67,7 +63,6 @@ async function heightsWhile(page: Page, boxes: string, go: () => Promise<void>):
   return recorded;
 }
 
-/** Every frame drew the boxes at the size of the last one, over more than a few frames. */
 function expectOneSize(frames: readonly string[]): void {
   expect(frames.length).toBeGreaterThan(5);
   expect(new Set(frames)).toEqual(new Set([frames.at(-1)]));

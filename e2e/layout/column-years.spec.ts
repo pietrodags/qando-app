@@ -1,13 +1,4 @@
-// The years and the options counter of the wizard's steps of columns, the times and the summary,
-// as the browser draws them at each width. The years of the days on screen stand in a line of their
-// own between the question and the columns: the first at the first column's left edge, the second
-// at the last column's right edge, only the first when the days are all of a year other than this
-// one, none when they are all of this one; the line is there all the same, so the columns never
-// move. With a mouse a chevron at each side of the columns moves them, level with their headers;
-// without one they slide. The counter is over the arrows; without a mouse in the middle of the row
-// of the "+" button, which is always there, so nothing moves when it comes. From the times to their
-// summary nothing jumps either: the question and the columns keep their places. The wizard sends
-// nothing before its last step, so nothing is stored.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Page, test } from '@playwright/test';
 import { day, monthArrow, press } from '../steps/dates-calendar.js';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
@@ -15,11 +6,6 @@ import { centre, drawn, middle } from './column-years.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * From the home page to the times step, with `days` days from `first` and "Horario" on, pressed
- * with a finger or the mouse, once its card has come in and the step before has folded away: a
- * time focused meanwhile, with the card still lower than it stays, would scroll the page.
- */
 async function toTimes(
   page: Page,
   first: string,
@@ -43,13 +29,14 @@ async function toTimes(
   }
   for (let place = 0; place < days; place++) {
     const date = new Date(Date.parse(first) + place * DAY_MS).toISOString().slice(0, 10);
-    // On to the next month once its first day is the one to mark.
     if (place > 0 && date.endsWith('-01')) await press(monthArrow(page, 'Mes siguiente'), finger);
     await press(day(page, date), finger);
   }
   await currentStep(page).getByRole('switch', { name: 'Horario', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(currentStep(page).locator('app-wizard-times')).toBeVisible();
+  // Once the card has come in: a time focused while it is still lower than it stays would scroll
+  // the page.
   await settled(page);
 }
 
@@ -59,7 +46,6 @@ async function toSummary(page: Page): Promise<void> {
   await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
 }
 
-/** What the browser draws of the step's years, question and columns, in one go. */
 async function drawnStep(page: Page) {
   await page.mouse.move(0, 0);
   await settled(page);
@@ -103,7 +89,6 @@ const near = (a: number, b: number, by: number): void => {
   expect(Math.abs(a - b), `${String(a)} against ${String(b)}`).toBeLessThanOrEqual(by);
 };
 
-/** The years' line is under the question and over the headers, close to both. */
 function expectLineBetween({ question, line, first }: Seen): void {
   expect(line.top).toBeGreaterThanOrEqual(question.bottom);
   expect(line.bottom).toBeLessThanOrEqual(first.top);
@@ -211,10 +196,6 @@ for (const step of ['times', 'summary'] as const) {
   }
 }
 
-/**
- * Where the browser draws the step's question and its columns on screen, by name, and how large
- * and how aligned the question is; with the mouse away, so that nothing is under it.
- */
 async function placed(page: Page) {
   await page.mouse.move(0, 0);
   await settled(page);
@@ -241,6 +222,8 @@ async function placed(page: Page) {
       fontSize,
       textAlign,
       boxes: boxes.map(([name, element]) => {
+        // Not the height: how long the columns and the card are changes from the times to their
+        // summary.
         const { left, top, width } = element.getBoundingClientRect();
         return { name, left, top, width };
       }),
@@ -248,7 +231,6 @@ async function placed(page: Page) {
   });
 }
 
-/** What `now` places is where `before` placed it, box by box. */
 function expectInPlace(now: Awaited<ReturnType<typeof placed>>, before: typeof now): void {
   expect(now.boxes.map(({ name }) => name)).toEqual(before.boxes.map(({ name }) => name));
   now.boxes.forEach((box, at) => {
@@ -258,10 +240,6 @@ function expectInPlace(now: Awaited<ReturnType<typeof placed>>, before: typeof n
   });
 }
 
-// From the times to their summary and back the columns do not move: the summary asks its question
-// where the times asked theirs, as large and centred, and each column on screen keeps its place
-// and its width, its box starting at the same height, also with the page scrolled down to the
-// arrows; only how long the columns and the card are changes.
 for (const finger of [false, true]) {
   test.describe(finger ? 'with a finger' : 'with a mouse', () => {
     test.use({ hasTouch: finger });
@@ -272,7 +250,10 @@ for (const finger of [false, true]) {
       }) => {
         await toTimes(page, '2026-06-20', days, finger);
         const arrows = currentStep(page).locator('app-step-pager button.arrow');
-        /** Moves the columns with the chevron `at` as far as it goes, by keyboard: it is kept for it. */
+        /**
+         * Moves the columns as far as they go with the chevron `at`, by keyboard: without a mouse
+         * the chevron is hidden, kept for the keyboard.
+         */
         const toEnd = async (at: 'first' | 'last'): Promise<void> => {
           const chevron = currentStep(page).locator(
             `app-column-arrow[way="${at === 'last' ? 'forward' : 'back'}"] button`,

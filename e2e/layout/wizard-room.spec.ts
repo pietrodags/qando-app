@@ -1,14 +1,4 @@
-// The organizer wizard as the browser draws it, at each width: the label of the card on screen
-// ("paso 1", "último paso") stands apart from what the step asks under it, every step's question
-// (in the text's grey) and the last step's labels are bold in the brand's typeface, the labels at
-// the least size of the page's text, as the tip of "Voto anónimo" is, which is wider than its row
-// (as wide as the fields on the narrowest phones) and stays between the fields' edges, its stem on
-// its ⓘ also once a phone turns or the name beside the ⓘ widens, the dates
-// step's question is centred on the calendar with the sparkles at its row's start, in line with
-// the trash under the calendar, and its "Horario" is bold too, with a mouse and with a finger,
-// and the last step's "Voto anónimo"
-// reads its ⓘ, its name and then its switch, the switch at the fields' right edge. The API is not
-// called for anything these checks need, so nothing is stored or sent.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
@@ -33,7 +23,6 @@ async function box(locator: Locator): Promise<Box> {
   return found;
 }
 
-/** `text` is in the brand's typeface, bold. */
 async function expectBrandBold(text: Locator): Promise<void> {
   const look = await text.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -42,21 +31,16 @@ async function expectBrandBold(text: Locator): Promise<void> {
   expect(look, await text.innerText()).toEqual({ family: '"Comfortaa Variable"', weight: '700' });
 }
 
-/** The least size of the page's text, in px. */
+/** `--q-fs-md`, the least size of the page's text. */
 const LEAST_TEXT_SIZE = '14px';
 
-/**
- * The width of the tip of "Voto anónimo", which reads it in a few lines: wider than its row (its
- * ⓘ, its name, its switch), narrower than the fields at every width.
- */
+/** `--q-help-tip-width`, wider than the tip's row: its ⓘ, its name and its switch. */
 const HELP_TIP_WIDTH = 288;
 
-/** The size of `text`'s letters, as drawn. */
 async function textSize(text: Locator): Promise<string> {
   return text.evaluate((element) => getComputedStyle(element).fontSize);
 }
 
-/** The room between the label of the card on screen and the top of `first`, in px. */
 async function roomUnderLabel(page: Page, first: Locator): Promise<number> {
   await expect(first).toBeVisible();
   await settled(page);
@@ -65,7 +49,6 @@ async function roomUnderLabel(page: Page, first: Locator): Promise<number> {
   return under.y - (label.y + label.height);
 }
 
-/** From the home page to the last step, with a title and Saturday 20 June. */
 async function toLastStep(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.goto('/');
@@ -131,7 +114,6 @@ test('the tip of "Voto anónimo" says its name and its two paragraphs at the lea
   }
 });
 
-/** Opens the tip of "Voto anónimo" on the last step and answers where it and the fields are. */
 async function openAnonymousTip(page: Page): Promise<{ tip: Box; fields: Box; card: Box }> {
   await page.getByRole('button', { name: '¿Qué es el voto anónimo?' }).click();
   const tip = page.locator('app-tooltip.help');
@@ -140,7 +122,7 @@ async function openAnonymousTip(page: Page): Promise<{ tip: Box; fields: Box; ca
   return tipAndFields(page);
 }
 
-/** Where the open tip of "Voto anónimo", the fields (the name's field spans them) and the card are. */
+/** The fields' box is the name's field's, which spans them. */
 async function tipAndFields(page: Page): Promise<{ tip: Box; fields: Box; card: Box }> {
   const tip = page.locator('app-tooltip.help');
   return {
@@ -177,7 +159,6 @@ async function expectStemOnInfo(page: Page): Promise<void> {
   }).toPass({ timeout: 2000 });
 }
 
-/** `tip` is between the fields' edges and under the card's top. */
 function expectWithinFields({ tip, fields, card }: { tip: Box; fields: Box; card: Box }): void {
   expect(tip.x).toBeGreaterThanOrEqual(fields.x - 1);
   expect(tip.x + tip.width).toBeLessThanOrEqual(fields.x + fields.width + 1);
@@ -248,7 +229,6 @@ test("every step's question is bold in the brand's typeface, in the text's grey"
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.goto('/');
   const question = (text: string): Locator => currentStep(page).getByText(text, { exact: true });
-  /** A step's question: bold in the brand's typeface, in the text's grey (#555). */
   const expectQuestion = async (text: Locator): Promise<void> => {
     await expectBrandBold(text);
     expect(await text.evaluate((element) => getComputedStyle(element).color)).toBe(
@@ -270,7 +250,6 @@ test("every step's question is bold in the brand's typeface, in the text's grey"
   await expectQuestion(question('¿Confirmas?'));
 });
 
-/** From the home page to the dates step, Saturday 20 June marked with the keyboard. */
 async function toDatesWithADay(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.goto('/');
@@ -282,7 +261,6 @@ async function toDatesWithADay(page: Page): Promise<void> {
   await settled(page);
 }
 
-/** Where the drawing of a button's icon starts on screen, its lines' left. */
 function drawingLeft(button: Locator): Promise<number> {
   return button.evaluate((element) =>
     Math.min(

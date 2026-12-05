@@ -1,8 +1,4 @@
-// Going back to step 1 by its tab, as the browser draws it: the card grows back with what it holds
-// laid out at its own height, and the step that leaves keeps the shape it had, its lists of hours
-// too. The motion is held still at set points, so the checks do not depend on how often the
-// browser draws. Once, on a phone's screen short enough for the lists of hours to show only some
-// of their hours; the wizard sends nothing before its last step.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import { openDates, openTimes } from './times-step.js';
@@ -15,7 +11,7 @@ declare global {
 }
 
 test.use({
-  viewport: { width: 375, height: 600 },
+  viewport: { width: 375, height: 600 }, // the lists of hours show only some hours
   contextOptions: { reducedMotion: 'no-preference' },
 });
 
@@ -23,7 +19,10 @@ function stack(page: Page): Locator {
   return page.locator('app-step-stack');
 }
 
-/** From now on, holds the steps' motion still as soon as it starts. */
+/**
+ * From now on, holds the steps' motion still as soon as it starts, so that the checks do not depend
+ * on how often the browser draws.
+ */
 async function holdTheMotion(page: Page): Promise<void> {
   await stack(page).evaluate((stack) => {
     window.holdTheReturn = () => {

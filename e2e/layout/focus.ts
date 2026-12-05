@@ -5,10 +5,10 @@ import { settled } from '../settled.js';
 const RING_MARGIN = 8;
 
 /**
- * Walks the page with Tab, once round from where the focus is (past the browser's own controls,
- * where Tab also goes), until it comes back to a stop already seen, and checks that each stop is drawn differently while it has the focus (WCAG 2.2, 2.4.7):
- * the stop and its surroundings are captured focused and then blurred, and the two must differ.
- * Returns each stop's accessible name, in Tab order.
+ * Walks the page with Tab once round from where the focus is, until a stop comes back, and fails on
+ * a stop drawn the same with and without the focus (WCAG 2.2, 2.4.7). The browser's own controls,
+ * where Tab also goes, are passed over. Returns each stop's accessible name, near enough, in Tab
+ * order.
  */
 export async function expectEveryStopShowsFocus(page: Page): Promise<string[]> {
   const stops: string[] = [];
@@ -27,7 +27,6 @@ export async function expectEveryStopShowsFocus(page: Page): Promise<string[]> {
       outside++;
       continue;
     }
-    // Its accessible name, near enough: its label, else its text, else its image's.
     const name = await focused.evaluate((element) => {
       if (!element) return '';
       const label = element instanceof HTMLInputElement ? element.labels?.[0] : undefined;
@@ -85,7 +84,6 @@ export async function expectEveryStopShowsFocus(page: Page): Promise<string[]> {
   return stops;
 }
 
-/** Presses Tab until `target` has the focus, as a keyboard user reaches it; fails after 30 stops. */
 export async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let stop = 0; stop < 30; stop++) {
     if (await target.evaluate((element) => element === document.activeElement)) return;

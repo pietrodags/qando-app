@@ -1,6 +1,4 @@
-// The sign-in page as the browser lays it out and as the keyboard alone uses it, at each width:
-// it never scrolls sideways, even with a long email, and signing in needs no mouse. The API is
-// answered here, so no email is sent and no session is opened.
+// The API is answered here, so no email is sent and no session is opened.
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';

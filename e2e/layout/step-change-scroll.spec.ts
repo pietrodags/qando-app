@@ -1,10 +1,4 @@
-// A change of step with the page scrolled down, as the browser draws it: the page glides to its
-// top along the fold of the step that changes the page's height, forward and back, and the steps
-// that go leave it only once it is there (a page shorter under its scroll is put back by the
-// browser at once, everything on it jumping). The motion is held still at set points, so the
-// checks do not depend on how often the browser draws. And a finger's tap leaves no tab lifted, as
-// a mouse over it does. Once, on a phone's screen short enough for the dates step to scroll; the
-// wizard sends nothing before its last step.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { day } from '../steps/dates-calendar.js';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
@@ -17,7 +11,7 @@ declare global {
   }
 }
 
-test.use({ viewport: { width: 375, height: 600 } });
+test.use({ viewport: { width: 375, height: 600 } }); // short enough for the dates step to scroll
 
 /** Where the page was, held still: how far down, and how far the fold it follows was. */
 interface Held {
@@ -30,8 +24,9 @@ function stack(page: Page): Locator {
 }
 
 /**
- * From now on, holds the steps' motion still as soon as it starts, for the test to place it
- * (`heldAt`): the change of step is drawn a frame or two after the press.
+ * From now on, holds the steps' motion still as soon as it starts, for `heldAt` to place it, so
+ * that the checks do not depend on how often the browser draws. Called before the press: the change
+ * of step is drawn a frame or two after it.
  */
 async function holdTheMotion(page: Page): Promise<void> {
   await stack(page).evaluate((stack) => {
@@ -105,7 +100,6 @@ async function expectFollowsTheFold(page: Page, start: number, n: number): Promi
   }
 }
 
-/** The motions of the steps (or of `within`) go on from where they were held. */
 async function letGo(within: Locator): Promise<void> {
   await within.evaluate((element) => {
     if (window.holdTheMotion) {

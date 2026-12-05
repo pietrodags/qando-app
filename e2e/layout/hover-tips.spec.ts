@@ -1,15 +1,9 @@
-// The tips that say under the mouse what a button does, as the browser draws them: the mouse can
-// cross the gap of the tip's stem onto the tip and rest there to read it (as someone reading
-// through a screen magnifier does), the tip goes once the mouse is over neither, and Escape takes
-// it away. The mouse crosses off the stem, which is as thin as a line. A tip's words are at the
-// least size of the page's text. The API is answered here,
-// so this runs against any URL.
+// The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
 const ONCE = 'once, with the laptop and its mouse';
 
-/** Where an element is drawn; it must be on screen. */
 async function boxOf(
   element: Locator,
 ): Promise<{ x: number; y: number; width: number; height: number }> {

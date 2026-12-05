@@ -1,9 +1,4 @@
-// The share block as the browser lays it out, with the device's share sheet (six icons) and
-// without one (five): the round icons on one line in the middle of their block, 50 px on the cards
-// (the results page, the cancelled card) and 40 px under the management page's links; where a row
-// has no room for its icons it shrinks as a whole, never wrapping (a 375 px phone's card is 283 px
-// wide, six icons need 375, five 310). The share sheet's icon grows under the mouse as the others
-// do. The API is answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { settled } from '../settled.js';
@@ -47,7 +42,6 @@ const gone = {
   error: { code: 'EVENT_CANCELLED', message: 'Cancelled', details: [], title: 'Cena de verano' },
 };
 
-/** Answers the pages' requests, with no one signed in. */
 async function answerApi(page: Page): Promise<void> {
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
@@ -72,7 +66,6 @@ async function shareSheet(page: Page, has: boolean): Promise<void> {
   }, has);
 }
 
-/** The management page of `id`, opened with its token. */
 async function manage(page: Page, id: string): Promise<void> {
   await page.goto(`/manage/${id}#t=${'T'.repeat(22)}`);
 }
@@ -100,14 +93,12 @@ const pages: [string, (page: Page) => Promise<void>, number, string][] = [
   ['the cancelled card', (page) => manage(page, cancelled), 50, 'Copiar mensaje'],
 ];
 
-/** The icons' names in their order, with the share sheet or without it. */
 function names(sheet: boolean, copy: string): string[] {
   return sheet
     ? ['WhatsApp', DISCORD, 'Telegram', 'Compartir', 'Email', copy]
     : ['WhatsApp', DISCORD, 'Telegram', 'Email', copy];
 }
 
-/** Each share block's room, and its icons' boxes. */
 function rows(blocks: Locator) {
   return blocks.evaluateAll((all) =>
     all.map((block) => {
@@ -133,7 +124,6 @@ function rows(blocks: Locator) {
   );
 }
 
-/** That every share block shows `shown` on one line, centred, `size` px wide where they fit. */
 async function expectOneLine(page: Page, size: number, shown: string[]): Promise<void> {
   const blocks = page.locator('app-share-links');
   await expect(blocks.first()).toBeVisible();

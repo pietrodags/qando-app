@@ -1,8 +1,4 @@
-// The calendars of an event that has ended, each in a coloured circle: with a check on the voting
-// page's card and the management page's once a date was confirmed, crossed out on the card of a
-// cancelled event. The three are the same calendar, drawn from the same corner of their icon and
-// as tall, so the cards read as one family. The API is answered here, so these run against any
-// URL.
+// The API is answered here, so these run against any URL.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
@@ -30,7 +26,6 @@ const cancelled = {
   },
 };
 
-/** The same event as its organizer manages it. */
 const managed = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
@@ -54,7 +49,6 @@ async function drawingIn(svg: Locator): Promise<{ left: number; top: number; hei
   });
 }
 
-/** The voting page's ended card's drawing, with the API answering `answer`. */
 async function votingCard(page: Page, answer: { status?: number; json: object }) {
   const url = `**/api/public/events/${participationId}`;
   await page.unroute(url);
@@ -63,7 +57,6 @@ async function votingCard(page: Page, answer: { status?: number; json: object })
   return drawingIn(page.locator('app-vote-ended .icon svg'));
 }
 
-/** The management page's confirmed date's drawing, the page opened with its token. */
 async function managementCard(page: Page) {
   await page.route(`**/api/events/${participationId}`, (route) => route.fulfill({ json: managed }));
   await page.goto(`/manage/${participationId}#t=${'T'.repeat(22)}`);

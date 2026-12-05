@@ -80,7 +80,6 @@ Feature: Compare the options
     When I open the results link
     Then I see "Fecha confirmada: sábado 11 de julio" apart from the recommended option
 
-  # Pending until the management page (#30) and signing in (HU01).
   @wip
   Scenario: The results are reachable from the management page, which "Mis eventos" opens
     When I open the management link

@@ -1,15 +1,9 @@
-// A question takes no tap for a moment once it opens, the scrim around its card included: on a
-// phone, the second tap of a double tap on what opened it lands where an answer, or the scrim, now
-// is. Seen on the question of "Mis eventos"' "+" with an event half made in the wizard, and on the
-// phone's modal of a day's times, whose preferred time plays a motion of its own; a swipe on what
-// it holds still scrolls it, and what changes inside the question once the wait is over answers at
-// once. The API is answered here.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { eventOn, toTimes } from './vote-times-step.js';
 
-/** `count` events of the account. */
 function events(count: number) {
   return Array.from({ length: count }, (_, n) => ({
     id: `event${String(n).padStart(2, '0')}`,
@@ -21,7 +15,6 @@ function events(count: number) {
   }));
 }
 
-/** "Mis eventos" with `count` events and "Cena de verano" half made in the wizard. */
 async function halfMade(page: Page, count: number): Promise<void> {
   await page.addInitScript(() => {
     const draft = {
@@ -108,7 +101,6 @@ test('a tap on the scrim as the question opens leaves it open; once the wait is 
   expect(new URL(page.url()).pathname).toBe('/my-events');
 });
 
-// The modal of a day's times opens from a folded column, on a phone, with a finger.
 test.describe('the modal of a day with many times', () => {
   test.use({ hasTouch: true });
 

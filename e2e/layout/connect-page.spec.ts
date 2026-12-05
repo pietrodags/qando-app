@@ -1,6 +1,4 @@
-// The consent page as the browser lays it out and as the keyboard alone uses it, at each width: it
-// never scrolls sideways, whatever an application calls itself, and answering needs no mouse. The
-// API and the authorization server are answered here, so nothing is connected.
+// The API and the authorization server are answered here, so nothing is connected.
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';
@@ -19,15 +17,11 @@ const wordy = {
 const unbroken = { name: 'A'.repeat(90), host: `${'h'.repeat(90)}.example` };
 
 interface Answers {
-  /** The application the request names; none for a request the API no longer takes. */
   readonly application?: { readonly name: string; readonly host: string };
-  /** Whether the authorization server takes the account's answer. */
   readonly takesAnswer?: boolean;
-  /** Where the application asks the browser back, once the answer is taken. */
   readonly returnTo?: string;
 }
 
-/** Opens the consent page for a signed-in account, with the application's own page answered. */
 async function open(
   page: Page,
   { application = claude, takesAnswer = true, returnTo = back }: Answers = {},
@@ -69,7 +63,6 @@ for (const [what, application] of [
     await open(page, { application, takesAnswer: false });
     await expect(page.getByRole('heading', { level: 1 })).toContainText(application.name);
     expect(await sidewaysOverflow(page)).toBe(0);
-    // Every line of the card ends inside it.
     const card = await page.locator('main .card').boundingBox();
     for (const line of await page.locator('main .card :is(h1, p, li)').all()) {
       const box = await line.boundingBox();
@@ -152,7 +145,6 @@ test('while it loads it shows the spinner alone, and when it could not, a card a
       json: { error: { code: 'INTERNAL_ERROR', message: 'x', details: [] } },
     });
   });
-  /** How a state draws its card, and how wide. */
   const cardOf = (selector: string) =>
     page.locator(selector).evaluate((card) => {
       const { boxShadow, borderRadius, backgroundImage, border, padding } = getComputedStyle(card);

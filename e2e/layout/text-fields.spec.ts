@@ -1,7 +1,4 @@
-// The text fields as the browser draws them, at each width: what a person types reads apart from
-// the labels (the interface typeface, semibold, a lighter grey) from the first character, and the
-// focus ring shows only when the field was reached with the keyboard, never on load, by a click
-// or by a tap. The API is answered here, so nothing is stored or sent.
+// The API is answered here, so nothing is stored or sent.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
@@ -41,10 +38,6 @@ async function ring(field: Locator): Promise<string> {
   return field.evaluate((element) => getComputedStyle(element).outlineStyle);
 }
 
-/**
- * Checks one field: no ring if it has the focus on load, none after a click, the typed text's
- * look from the first character, and the ring after leaving it and coming back with Shift+Tab.
- */
 async function expectTextField(page: Page, field: Locator, firstCharacter: string): Promise<void> {
   if (await field.evaluate((element) => element === document.activeElement)) {
     expect(await ring(field), 'no ring on load').toBe('none');
