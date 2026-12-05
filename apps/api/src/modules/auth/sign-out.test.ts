@@ -28,11 +28,7 @@ function endingSessions(fail = false): Sessions & { ended: (string | undefined)[
 function appWith(sessions: Sessions) {
   return express()
     .use(signOutRouter(sessions))
-    .use(
-      errorBoundary(() => {
-        // The failure's log is the error boundary's, tested with it.
-      }),
-    );
+    .use(errorBoundary(() => {}));
 }
 
 const session = `${testSessionCookie}=ana`;

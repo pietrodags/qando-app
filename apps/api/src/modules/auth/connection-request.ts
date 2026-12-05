@@ -1,7 +1,4 @@
-/**
- * What Better Auth adds to a request to connect when it signs it for the sign-in page: the
- * signature, its expiry, and parameters of its own, all named `ba_…`.
- */
+/** What Better Auth adds to a request to connect when it signs it for the sign-in page. */
 const addedToSign = (name: string) => name === 'sig' || name === 'exp' || name.startsWith('ba_');
 
 /**

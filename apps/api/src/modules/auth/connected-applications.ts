@@ -36,7 +36,6 @@ export function connectedApplicationsRouter(
     noStore,
     ...signedInOnly(sessions),
     async (request, response: Response<ConnectedApplication[]>) => {
-      // Checks the answer against the contract before it leaves.
       response
         .status(200)
         .json(connectedApplicationsSchema.parse(await applications.of(signedInAccountId(request))));

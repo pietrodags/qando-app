@@ -81,7 +81,6 @@ describe('the authorization server with the sign-in library loaded as in product
     const usedUp = await askFrom('203.0.113.7');
     const other = await askFrom('198.51.100.9');
 
-    // Each of the sixty reached the token route, which refused the token, not the address.
     expect(answers).toEqual(Array.from({ length: limit }, () => tokenRefused));
     expect(usedUp.status).toBe(429);
     expect(usedUp.error).toMatchObject({ code: 'RATE_LIMITED' });

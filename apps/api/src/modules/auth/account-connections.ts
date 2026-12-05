@@ -26,7 +26,6 @@ interface Calls {
   findMany(asked: { model: string }): Promise<unknown[]>;
 }
 
-/** Better Auth's names for a refresh token, and for the rows a code given is kept in. */
 const refreshTokenModel = 'oauthRefreshToken';
 const codeModel = 'verification';
 

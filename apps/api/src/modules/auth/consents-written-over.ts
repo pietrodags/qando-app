@@ -10,7 +10,6 @@ interface Writes {
   }): Promise<unknown>;
 }
 
-/** Better Auth's name for an account's consent to an application. */
 const consentModel = 'oauthConsent';
 
 /**

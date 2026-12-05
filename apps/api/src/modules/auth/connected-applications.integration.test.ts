@@ -388,7 +388,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       const claude = applications.publish('Claude');
       await connected(claude, 'nora@example.com');
       const cookie = await signedInCookie(auth, 'nora@example.com');
-      // Asked again while connected, the application is sent back with a code at once.
       const { answer, verifier } = await askToConnect(app, { application: claude, origin, cookie });
       const code = new URL(answer.headers.location!).searchParams.get('code')!;
       await disconnect(await connectionOf(claude, 'nora@example.com'), 'nora@example.com');
@@ -543,9 +542,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       const cookie = await signedInCookie(auth, 'tere@example.com');
       const { answer, verifier } = await askToConnect(app, { application: claude, origin, cookie });
       const code = new URL(answer.headers.location!).searchParams.get('code')!;
-      // Another person's sign-in code, expired. Deleted by the exchange, it would be held there
-      // after the account's row, and a sign-in deleting it too holds it before: each would wait
-      // for the other.
       await db.insert(verifications).values({
         id: 'expired',
         identifier: 'sign-in-otp-someone@example.com',

@@ -227,7 +227,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         await library.create(account('ana')).catch(() => undefined);
       });
 
-      // PostgreSQL's code for a row stored already, on what the database driver failed with.
       await expect(failed).rejects.toMatchObject({ cause: { code: '23505' } });
       expect(await stored()).toEqual([]);
     });
@@ -332,7 +331,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       });
 
       expect(seenMeanwhile).toEqual(['ana']);
-      // What was written after the wait is undone with the fault; what came before is kept.
       expect(await stored()).toEqual(['ana']);
     });
 
@@ -598,7 +596,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
     it('fails a request that cannot store the row as it ends for another reason, whatever it answered', async () => {
       const failed = asked(200, () =>
-        // No account is stored without its email.
         proofs.create({
           model: 'user',
           data: { id: 'ana', name: 'ana', email: null, emailVerified: true },
@@ -734,7 +731,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       const failures: unknown[] = [];
 
       const failed = asked(400, async () => {
-        // No account is stored without its email.
         await proofs.create({
           model: 'user',
           data: { id: 'ana', name: 'ana', email: null, emailVerified: true },
@@ -756,7 +752,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
 
       await asked(200, async () => {
         await present('ana');
-        // No code is stored without its value: this write fails, and the row is undone with it.
         failure = await failureOf(
           proofs.create({
             model: 'verification',
@@ -1006,7 +1001,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
     it('makes no other call wait: for another row, for no row by that field, for a row of another model, or outside a request', async () => {
       const first = await holding('a code', 200, () => Promise.resolve());
       try {
-        // Each is answered while the first request still holds its turn.
         await asked(200, () => take('another code'));
         await asked(200, () =>
           codes.findMany({ model: 'verification', where: [{ field: 'value', value: 'a code' }] }),
@@ -1033,7 +1027,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
       });
       await waiting.opened;
       try {
-        // Over while the first still waits for the other server.
         await asked(200, () => take('a code'));
       } finally {
         answered.open();

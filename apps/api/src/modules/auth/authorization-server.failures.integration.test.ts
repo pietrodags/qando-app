@@ -119,10 +119,6 @@ describe('the authorization server when an application’s request fails midway,
     return { application, origin, code, verifier };
   }
 
-  /**
-   * Holds the next read of an application's server: `asked` resolves when it is asked for, and
-   * it is answered once the test calls `answer`.
-   */
   function holdingTheNextRead() {
     let answer = (): void => undefined;
     const asked = new Promise<void>((isAsked) => {

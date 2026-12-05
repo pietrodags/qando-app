@@ -1,6 +1,5 @@
 export interface ApplicationShown {
   readonly name: string;
-  /** The host of the address its document is published at, e.g. `claude.ai`. */
   readonly host: string;
 }
 

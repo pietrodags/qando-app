@@ -48,7 +48,10 @@ import { wholeRequests, type Queries } from './whole-requests.js';
 
 export interface AuthDependencies {
   readonly db: Database;
-  /** Signs the session cookies: at least 32 random characters, the same on every instance. */
+  /**
+   * Signs the session cookies and the requests to connect, and encrypts the stored key that signs
+   * tokens: at least 32 random characters, the same on every instance.
+   */
   readonly secret: string;
   /**
    * The public address of qando's pages and API (`https://qando.app`): Better Auth builds its
@@ -105,13 +108,11 @@ const tokenPath = `${basePath}/oauth2/token`;
 
 const handBackPath = `${basePath}/oauth2/revoke`;
 
-/** What Better Auth refuses a proof with that was presented before, in its words. */
 const presentedTwice = {
   error: 'invalid_client',
   error_description: 'client assertion jti has already been used',
 };
 
-/** What Better Auth answers a hand-back when it found no token to hand back, as it sends it. */
 const noTokenFound = JSON.stringify({
   error_description: 'token not found',
   error: 'invalid_request',
@@ -551,7 +552,6 @@ export function authorizationServerOf(auth: Auth): RequestHandler {
   const routeOf = ({ method, path }: { method: string; path: string }) =>
     `${method === 'HEAD' ? 'GET' : method} ${path}`;
   return Router().use(
-    // Any other request leaves here for the rest of the API, uncounted.
     (request, _response, next) => {
       const route = routeOf(request);
       next(route === metadataRoute || servedRoutes.has(route) ? undefined : 'router');

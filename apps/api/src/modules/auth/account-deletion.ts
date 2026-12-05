@@ -19,7 +19,6 @@ import { codeRefusalBody, type CodeDelivery, type CodeRefusal } from './sign-in.
 export type DeletionOutcome =
   | {
       readonly status: 'deleted';
-      /** How many of its events went with it. */
       readonly events: number;
     }
   | CodeRefusal;
@@ -47,7 +46,6 @@ const sendsPerAddressPerHour = 20;
 const triesPerAddress = 30;
 const triesWindowMs = 15 * 60_000;
 const hourMs = 60 * 60_000;
-/** A code is far below this, so nothing larger is read. */
 const bodyLimit = '1kb';
 
 export function accountDeletionRouter(
@@ -77,7 +75,6 @@ export function accountDeletionRouter(
         return;
       }
       if ((await deletion.sendCode(accountId)) === 'not-delivered') {
-        // A code that never arrived does not count, so asking again works at once.
         quota.release();
         response.status(502).json({
           error: {
