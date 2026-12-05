@@ -37,7 +37,6 @@ const serverInfo = {
 
 const pictureOf = (src: string) => Buffer.from(src.slice(src.indexOf(',') + 1), 'base64');
 
-/** The width and height a PNG picture says it has, in its header. */
 const sizeOf = (png: Buffer) => `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
 
 const everyNotification = {
@@ -313,7 +312,6 @@ describe('the connector assistants call (/api/mcp)', () => {
 
   it('logs a failure of the protocol’s own handler the same way, which answers 500 by itself', async () => {
     const logged: ErrorLogEntry[] = [];
-    // The request reaches the handler as one that breaks as soon as it is read.
     const breaking: ConnectorAccess = (serve) => (calling) =>
       serve(
         new Proxy(calling, {

@@ -34,7 +34,6 @@ export interface Sessions {
   end(headers: Request['headers']): Promise<readonly string[]>;
 }
 
-/** Methods that change nothing: a page of another site gains nothing by sending them. */
 const readOnly = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const accounts = new WeakMap<Request, string | undefined>();

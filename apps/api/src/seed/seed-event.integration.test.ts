@@ -45,7 +45,6 @@ describe('seedEvent against PostgreSQL', () => {
     await database.drop();
   });
 
-  // The seeded events are read back through the API, as the pages read them.
   const api = (now = beforeDeadline) =>
     request(
       createApp({
@@ -278,7 +277,6 @@ describe('seedEvent against PostgreSQL', () => {
       ],
     });
 
-    // Seeded in one transaction, both votes share their time: their order is not defined.
     const stored = await storedVotes(db, seeded.publicId);
     expect(stored).toHaveLength(2);
     expect(stored).toEqual(
@@ -431,7 +429,6 @@ describe('seedEvent against PostgreSQL', () => {
       confirmations: 0,
       emails: 0,
     });
-    // Open, so its "voting closed" is queued.
     expect(await storedRows(db, other.eventId)).toEqual({
       options: 3,
       participations: 1,

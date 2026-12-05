@@ -17,7 +17,6 @@ export interface SummaryEmailData {
   readonly siteUrl: string;
 }
 
-/** Up to this many options are listed; from one more, all but one and "+ N" for the rest. */
 const mostPills = 8;
 
 /**

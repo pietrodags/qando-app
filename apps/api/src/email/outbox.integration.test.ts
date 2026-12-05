@@ -710,13 +710,12 @@ describe('email outbox against PostgreSQL', () => {
   });
 
   describe('retrying', () => {
-    /** Leaves the email as the outbox does after its fifth failed attempt. */
-    const fail = (eventId: string, type: 'summary' | 'voting_closed' = 'summary') =>
+    /** Leaves every email of the event as the outbox does after its fifth failed attempt. */
+    const fail = (eventId: string) =>
       db
         .update(notifications)
         .set({ status: 'failed', attempts: 5, lastError: 'send: ECONNREFUSED' })
-        .where(eq(notifications.eventId, eventId))
-        .then(async () => storedEmail(eventId, type));
+        .where(eq(notifications.eventId, eventId));
 
     it('makes a failed email due at the time given: the next run sends it, once', async () => {
       const eventId = await storeEvent();

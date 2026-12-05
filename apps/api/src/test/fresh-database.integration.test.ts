@@ -16,9 +16,6 @@ async function exists(url: string): Promise<boolean> {
   }
 }
 
-// A pool's `end()` resolves once it has let go of its connections, before each has closed on
-// the server: a test file that ends its pools and drops its database at once still has
-// connections open when the drop arrives.
 describe('a fresh database', () => {
   const clients: pg.Client[] = [];
 

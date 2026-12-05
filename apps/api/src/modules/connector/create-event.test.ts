@@ -160,7 +160,6 @@ describe('"Crear un evento" (create_event)', () => {
 
     it('takes the name of the account’s last event when the call gives none, and voting with names when it does not say', async () => {
       const { stored, newEvents } = store();
-      // Left out of the call: a key without a value is not sent.
       const unnamed = { ...cena, organizerName: undefined };
 
       const answer = await creating(newEvents, unnamed);
@@ -342,7 +341,6 @@ describe('"Crear un evento" (create_event)', () => {
         [from('2026-07-10', '23:00', '23:30')],
         'Un horario tiene que terminar en una hora posterior a la que empieza: en lugar de 23:00–23:30, usa solo las 23:00.',
       ],
-      // Its way to the next hour would be off the quarters too: the quarters are said first.
       [
         'a time range within a single clock hour off the quarters',
         [from('2026-07-10', '20:10', '20:40')],

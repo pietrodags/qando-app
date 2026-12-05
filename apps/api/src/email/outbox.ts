@@ -147,7 +147,6 @@ export interface EmailOutbox {
   sendDue(stopping?: AbortSignal, to?: readonly string[]): Promise<void>;
 }
 
-/** The wait after each failed attempt; when none is left, the email has failed. */
 const waitsMs = [1, 5, 15, 60].map((minutes) => minutes * 60_000);
 
 /**

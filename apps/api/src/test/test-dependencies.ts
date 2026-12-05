@@ -267,16 +267,18 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
           if (found?.status !== 'found' || !option) {
             return Promise.reject(new Error('No such option in this event'));
           }
+          const emails = found.event.emails.filter(
+            ({ type, status }) => type !== 'voting-closed' || status === 'sent',
+          );
           stored.set(eventId, {
             ...found,
-            event: { ...found.event, state: 'confirmed', confirmedOption: option },
+            event: { ...found.event, state: 'confirmed', confirmedOption: option, emails },
           });
           return Promise.resolve();
         },
         setClosing: ({ eventId }, closing) => {
           const found = stored.get(eventId);
           if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
-          // As the outbox queues it: one "voting closed" email per event, due again.
           const due = { type: 'voting-closed', status: 'pending' } as const;
           const others = found.event.emails.filter(({ type }) => type !== 'voting-closed');
           stored.set(eventId, {
@@ -288,7 +290,6 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
         replaceOptions: ({ eventId }, replacing) => {
           const found = stored.get(eventId);
           if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
-          // As the database does: new IDs, and the votes of the options deleted go with them.
           const options = replacing.map((option) => ({ id: randomUUID(), ...option }));
           stored.set(eventId, { ...found, event: { ...found.event, options, votes: [] } });
           return Promise.resolve();

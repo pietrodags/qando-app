@@ -16,7 +16,6 @@ export interface ErrorLogEntry {
   readonly cause?: string;
   /** e.g. PostgreSQL's SQLSTATE. */
   readonly code?: string;
-  /** The stack frames, without the message lines above them. */
   readonly stack: readonly string[];
 }
 

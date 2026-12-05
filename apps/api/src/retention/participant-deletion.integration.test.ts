@@ -54,7 +54,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     await db.delete(users);
   });
 
-  // The votes of one seed are cast at the same instant, so they are read in no fixed order.
   const byName = async (publicId: string) =>
     (await storedVotes(db, publicId)).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   const names = async (publicId: string) => (await byName(publicId)).map(({ name }) => name);
@@ -240,8 +239,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
   });
 
   describe('while a vote is being stored', () => {
-    // A vote is cast or changed in a transaction that holds its event's row FOR SHARE, as the
-    // voting page's requests do; the deletion reads the votes once that vote is stored.
     const whileVoting = async (
       publicId: string,
       store: (client: pg.PoolClient) => Promise<void>,

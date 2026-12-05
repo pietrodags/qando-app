@@ -61,7 +61,6 @@ export function votingClosedEmail({
   const byId = new Map(options.map((option) => [option.id, option]));
   const optionOf = ({ optionId }: OptionTally): Option => {
     const option = byId.get(optionId);
-    // The tallies are of the event's own options, so each one is found.
     if (!option) throw new Error('A tally of an option the event does not have');
     return option;
   };

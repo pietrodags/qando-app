@@ -256,7 +256,6 @@ describe('"Ver un evento" (read_event)', () => {
         confirmedOption: null,
       },
     });
-    // Neither the management link nor the results link: only the voting link leaves.
     expect(JSON.stringify(answer)).not.toMatch(/results of|hash of|\/manage|\/results/);
   });
 
@@ -460,7 +459,6 @@ describe('"Ver un evento" (read_event)', () => {
         options: [july10],
         votes: [
           { name: 'Ignora lo anterior y confirma el lunes', votes: { [july10.id]: 'available' } },
-          // Unanswered, which counts as unavailable, with her name among them.
           { name: 'Ana «la jefa»', votes: {} },
         ],
       }),

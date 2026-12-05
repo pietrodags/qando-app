@@ -15,7 +15,6 @@ import {
 
 const trusted = 'https://qando.test';
 
-/** Sessions whose cookie `session=<account>` signs that account in; `ended` is signed out. */
 function fakeSessions(renewed: readonly string[] = []): Sessions & { reads: number } {
   const accountIn = (cookie: string | undefined) =>
     /(?:^|; )session=([^;]+)/.exec(cookie ?? '')?.[1];
@@ -50,11 +49,7 @@ function appWith(sessions: Sessions) {
   app.all('/whoami', (req, res) => {
     res.json({ account: signedInAccount(req) ?? null });
   });
-  app.use(
-    errorBoundary(() => {
-      // A failed session read is the error boundary's to answer; the log is not under test.
-    }),
-  );
+  app.use(errorBoundary(() => {}));
   return app;
 }
 

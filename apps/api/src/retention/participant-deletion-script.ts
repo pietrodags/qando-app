@@ -95,7 +95,6 @@ function voterOf(vote: IdentifiedVote): string {
   return vote.name === null ? 'an anonymous voter' : `"${vote.name}"`;
 }
 
-/** `2026-07-01 at 10:22 UTC`. */
 function moment(instant: Date): string {
   const iso = instant.toISOString();
   return `${iso.slice(0, 10)} at ${iso.slice(11, 16)} UTC`;

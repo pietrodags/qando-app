@@ -368,7 +368,8 @@ export const options = pgTable(
     endTime: time('end_time'),
   },
   (table) => [
-    // Target of the votes' composite key, which keeps a vote inside its event.
+    // Target of the votes' and the confirmation's composite keys, which keep a vote and the
+    // confirmed option inside their event.
     unique('options_id_event_unique').on(table.id, table.eventId),
     unique('options_unique_position').on(table.eventId, table.position),
     unique('options_unique_slot')

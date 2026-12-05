@@ -448,6 +448,36 @@ describe('POST /api/events/:id/confirmation', () => {
     expect(again.body).toEqual(first.body);
   });
 
+  it.each(['pending', 'failed'] as const)(
+    'drops a “voting closed” email %s, which would ask to choose the date, and keeps the rest',
+    async (status) => {
+      const app = appWith({
+        k3Jd9: managed({ emails: [...cena.emails, { type: 'voting-closed', status }] }),
+      });
+
+      const response = await confirm(app, { optionId: july10.id });
+
+      expect((response.body as ManagedEvent).emails).toEqual([
+        { type: 'summary', status: 'sent', sentAt: '2026-06-15T08:00:05.000Z' },
+      ]);
+    },
+  );
+
+  it('keeps a “voting closed” email already sent', async () => {
+    const sent = {
+      type: 'voting-closed',
+      status: 'sent',
+      sentAt: new Date('2026-07-01T22:00:05Z'),
+    } as const;
+    const app = appWith({ k3Jd9: managed({ emails: [sent] }) });
+
+    const response = await confirm(app, { optionId: july10.id });
+
+    expect((response.body as ManagedEvent).emails).toEqual([
+      { type: 'voting-closed', status: 'sent', sentAt: '2026-07-01T22:00:05.000Z' },
+    ]);
+  });
+
   it('reads the option ID whatever the case of its letters, also when sent again', async () => {
     const app = appWith({ k3Jd9: managed() });
 

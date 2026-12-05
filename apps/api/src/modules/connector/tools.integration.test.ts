@@ -104,7 +104,6 @@ describe('the connector’s tools for a connected application, against PostgreSQ
       authorizationServer: authorizationServerOf(auth),
       connectionRequests: connectionRequestsOf(auth, db),
       connectorAccess: connectorAccessOf(auth, db),
-      // The codes are made here straight by the sign-in library: no email is sent.
       signInCodes: emailCodesOf(auth, {
         sendEmail: () => Promise.reject(new Error('No email is sent in these tests')),
         log: () => undefined,
