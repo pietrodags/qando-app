@@ -5,7 +5,6 @@ import { type DateSelection, NO_DATES } from './date-selection';
 import { OptionCounter } from './option-counter';
 import counterStyles from './option-counter.scss' with { loader: 'text' };
 
-/** `count` days in a row from 1 July 2026, each a date of its own. */
 function days(count: number): DateSelection {
   const singles = Array.from({ length: count }, (_, place) =>
     new Date(Date.UTC(2026, 6, 1 + place)).toISOString().slice(0, 10),

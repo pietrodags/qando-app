@@ -28,7 +28,6 @@ class Host {
   readonly times = signal<DayTimes>(NO_TIMES);
   readonly full = signal(false);
   readonly room = signal<number | null>(null);
-  /** What the column has said about an edit of its own: it begins, it ends. */
   readonly editing: boolean[] = [];
 }
 
@@ -60,7 +59,6 @@ describe('HourColumn, its trash', () => {
     return fixture.componentInstance.times();
   }
 
-  /** The hour that shows a time, as "18:00". */
   function hour(time: string): HTMLButtonElement {
     const found = [...host().querySelectorAll<HTMLButtonElement>('button.time')].find(
       (each) => each.textContent.trim() === time,
@@ -91,7 +89,6 @@ describe('HourColumn, its trash', () => {
     await fixture.whenStable();
   }
 
-  /** The trash is pressed and its question answered "Sí". */
   async function clear(): Promise<void> {
     await click(trash());
     await click(answer('Sí'));
@@ -104,7 +101,6 @@ describe('HourColumn, its trash', () => {
     expect(host().querySelector('.clear-place')).not.toBeNull();
   });
 
-  /** The trash's place is kept while the day has no time: it is as tall as the trash. */
   function kept(): boolean {
     return host().querySelector('.clear-place')?.classList.contains('kept') ?? false;
   }
@@ -249,7 +245,6 @@ describe('HourColumn, what the page puts at the end of its trash’s row', () =>
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.clear-place')!;
   }
 
-  /** What the page gave, where the row has it: after the trash. */
   function end(): HTMLElement | null {
     return row().querySelector<HTMLElement>('.given:last-child');
   }

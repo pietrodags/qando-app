@@ -13,12 +13,10 @@ class Elsewhere {}
 @Component({ imports: [NewEventButton], template: '<app-new-event-button />' })
 class Host {}
 
-/** Ana's wizard as it opened, on the month after: her name filled in, nothing written or chosen. */
 function opened(): WizardDraft {
   return { ...newDraft(), details: { organizerName: 'Ana', title: '  ' }, month: '2099-08' };
 }
 
-/** Ana's wizard left on the dates of "Cena de verano", one of them chosen. */
 function halfMade(title = 'Cena de verano'): WizardDraft {
   return {
     ...newDraft(),
@@ -75,7 +73,6 @@ describe('NewEventButton', () => {
     return node?.textContent.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  /** The round "+": the one control out of the question. */
   function plus(): HTMLElement {
     const found = element().querySelector<HTMLElement>('app-new-event-button > button');
     if (found === null) throw new Error('No "+" on the page');
@@ -169,7 +166,6 @@ describe('NewEventButton', () => {
       expect(text(dialog()?.querySelector('p'))).toBe(
         '«Cena de verano» aún no está creado. Si empiezas otro, se borrará lo que llevas hecho.',
       );
-      // Side by side, going on first, the one that deletes in red.
       const answers = [...(dialog()?.querySelectorAll('.answers > button') ?? [])];
       expect(answers.map((button) => text(button))).toEqual(['Acabarlo', 'Empezar otro']);
       expect(answers.map((button) => button.className)).toEqual(['answer', 'answer action danger']);

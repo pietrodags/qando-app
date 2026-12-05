@@ -11,7 +11,6 @@ import {
 import { Dictation } from './dictation';
 import micStyles from './dictation.scss' with { loader: 'text' };
 
-/** A page that holds a text and shows the microphone beside it. */
 @Component({
   imports: [Dictation],
   template: `
@@ -42,7 +41,6 @@ describe('Dictation', () => {
     removeTestRecognizer();
   });
 
-  /** The microphone on a page that holds `text`. */
   async function render(text = ''): Promise<void> {
     fixture = TestBed.createComponent(Page);
     page().text.set(text);
@@ -63,14 +61,12 @@ describe('Dictation', () => {
     return found;
   }
 
-  /** The recognizer the page made last. */
   function recognizer(): TestRecognizer {
     const last = recognizers.at(-1);
     if (!last) throw new Error('No recognizer');
     return last;
   }
 
-  /** The microphone pressed: the recognizer it started, or the one it stopped. */
   async function press(): Promise<TestRecognizer> {
     mic().click();
     await fixture.whenStable();

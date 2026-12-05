@@ -2,36 +2,26 @@ import { type Shape, shapeOf } from '../../shared/ui/day-shape';
 import { type DateRange, type DateSelection, type Drag, rangeOn } from './date-selection';
 import { daysFrom } from './days-from';
 
-/** The days the organizer can propose, both included, as `YYYY-MM-DD`. */
+/** Both included, as `YYYY-MM-DD`. */
 export interface DaySpan {
   readonly first: string;
   readonly last: string;
 }
 
 /**
- * A day's part in a strip drawn along days in a row, behind their numbers: whether the strip goes
- * on the day before and the day after, in this month or not.
+ * Whether a strip drawn along days in a row goes on to the day before and the day after, in this
+ * month or not.
  */
 export interface StripPart {
   readonly before: boolean;
   readonly after: boolean;
 }
 
-/** One day of the month on screen; its shape is the one of its range, cut at the month's rows. */
 export interface GridDay extends Shape {
   readonly date: string;
   readonly day: number;
-  /**
-   * `off`: not an eligible day, it cannot be pressed; `free`: nothing marked on it; `single`:
-   * marked as a date of its own; `range`: a day of a range.
-   */
   readonly state: 'off' | 'free' | 'single' | 'range';
-  /** The range the day is in; `null` outside one. */
   readonly range: DateRange | null;
-  /**
-   * The day's part in the drag going on: `anchor`, the day the drag is made from; `reached`, the
-   * day it gets to; `way`, the days between them. `null` outside the drag, or without one.
-   */
   readonly drag: 'anchor' | 'way' | 'reached' | null;
   /**
    * The day's part in the bands of the saved ranges, which run along their days with nothing
@@ -49,13 +39,11 @@ export interface MonthGrid {
   readonly days: readonly GridDay[];
 }
 
-/** How far the keyboard moves from a day: so many days, or so many months to the same day. */
 export type DayMove = { readonly days: number } | { readonly months: number };
 
 /**
- * The month (`YYYY-MM`) drawn with what is marked on it; only eligible days can be pressed. While
- * a drag goes on, its days are drawn as the drag (a range dragged by an end is not a range
- * meanwhile) and the rest as the drag would leave them. `viewed` is the saved range looked at.
+ * `month` as `YYYY-MM`. While a drag goes on, its days are drawn as the drag (a range dragged by an
+ * end is not a range meanwhile) and the rest as the drag would leave them.
  */
 export function monthGrid(
   month: string,
@@ -92,10 +80,6 @@ function inRange(date: string, { start, end }: DateRange): boolean {
   return start <= date && date <= end;
 }
 
-/**
- * The part of a day in the strips along `ranges`, each drawn on its days that are `shown`: the
- * strip goes on to the next day when one of the ranges holds both. `null` when no strip is on it.
- */
 function partOf(
   date: string,
   ranges: readonly DateRange[],
@@ -114,12 +98,10 @@ function partIn(drag: Drag | null, date: string): 'anchor' | 'way' | 'reached' |
   return date === drag.first || date === drag.last ? 'reached' : 'way';
 }
 
-/** The month of a date, as `YYYY-MM`. */
 export function monthOf(date: string): string {
   return date.slice(0, 7);
 }
 
-/** The month so many months after `month` (before it, when negative). */
 export function addMonths(month: string, months: number): string {
   const [year, monthOfYear] = month.split('-').map(Number) as [number, number];
   const moved = new Date(Date.UTC(year, monthOfYear - 1 + months, 1));
@@ -127,26 +109,21 @@ export function addMonths(month: string, months: number): string {
 }
 
 /**
- * The day the keyboard lands on from `date`: moved by days, or by months to the same day of the
- * month (its last day when the month is shorter), and never outside the eligible days.
+ * By months, to the same day of the month, or its last day when the month is shorter; never outside
+ * the eligible days.
  */
 export function movedDay(date: string, move: DayMove, eligible: DaySpan): string {
   const moved = 'days' in move ? daysFrom(date, move.days) : sameDay(date, move.months);
   return within(moved, eligible.first, eligible.last);
 }
 
-/** `month`, or the nearest month with a day that can be proposed. */
 export function monthWithin(month: string, eligible: DaySpan): string {
   return within(month, monthOf(eligible.first), monthOf(eligible.last));
 }
 
-/** A part of a date, as a select sets it. */
 export type DatePart = 'year' | 'month' | 'day';
 
-/**
- * `date` with its year, its month or its day set to `value`: on the month's last day when the
- * month is shorter, and never outside the eligible days.
- */
+/** On the month's last day when the month is shorter, and never outside the eligible days. */
 export function withPart(date: string, part: DatePart, value: number, eligible: DaySpan): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number];
   const parts = { year, month, day, [part]: value };
@@ -155,7 +132,6 @@ export function withPart(date: string, part: DatePart, value: number, eligible: 
   return within(`${monthSet}-${String(daySet).padStart(2, '0')}`, eligible.first, eligible.last);
 }
 
-/** `value`, or the limit it is beyond: dates and months as text sort by time. */
 function within(value: string, first: string, last: string): string {
   if (value < first) return first;
   return value > last ? last : value;

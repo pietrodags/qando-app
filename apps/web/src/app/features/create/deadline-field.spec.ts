@@ -51,23 +51,19 @@ describe('DeadlineField', () => {
     return found;
   }
 
-  /** What a select offers, as it shows it. */
   function offered(part: Part): string[] {
     return Array.from(select(part).options).map((option) => option.textContent.trim());
   }
 
-  /** What a select shows chosen. */
   function shown(part: Part): string {
     const chosen = Array.from(select(part).options).filter((option) => option.selected);
     return chosen.map((option) => option.textContent.trim()).join(' + ');
   }
 
-  /** The three selects as they read: "27 noviembre 2026". */
   function reading(): string {
     return [shown('Día'), shown('Mes'), shown('Año')].join(' ');
   }
 
-  /** An option chosen in a select, by its value, as the browser does it. */
   async function choose(part: Part, value: string): Promise<void> {
     const chosen = select(part);
     chosen.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));

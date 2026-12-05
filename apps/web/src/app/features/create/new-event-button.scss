@@ -2,8 +2,6 @@
 @use 'controls';
 @use 'question';
 
-// The round "+" that opens the wizard, as the not-found card's house (owner, 2026-11-24), a button
-// as it may delete what the wizard holds. Its place is the page's.
 :host {
   display: block;
   inline-size: fit-content;

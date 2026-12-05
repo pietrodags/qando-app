@@ -12,10 +12,8 @@ import fieldStyles from './organizer-name-field.scss' with { loader: 'text' };
 const ana: SignedInAccount = { name: 'Ana', email: 'ana@example.com' };
 const bea: SignedInAccount = { name: 'Bea', email: 'bea@example.com' };
 
-/** Where the field asks the name of the account's last event. */
 const NAME_ASKED = '/api/me/organizer-name';
 
-/** Lets the answers given and the work they started end. */
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -46,7 +44,6 @@ describe('OrganizerNameField', () => {
     expect(errors).toEqual([]);
   });
 
-  /** The field holding `name`, on a browser signed in as `account`, or none. */
   async function render(
     name = '',
     account: SignedInAccount | null = null,
@@ -77,7 +74,6 @@ describe('OrganizerNameField', () => {
     await fixture.whenStable();
   }
 
-  /** What is said under the field, as a screen reader hears it with the field. */
   function said(fixture: ComponentFixture<OrganizerNameField>): string | null {
     const id = input(fixture).getAttribute('aria-describedby');
     return id === null
@@ -178,7 +174,6 @@ describe('OrganizerNameField', () => {
   });
 
   describe('the name of the account’s last event', () => {
-    /** Answers the field's question with the name of the account's last event, or none. */
     async function answer(
       fixture: ComponentFixture<OrganizerNameField>,
       organizerName: string | null,
@@ -188,7 +183,6 @@ describe('OrganizerNameField', () => {
       await fixture.whenStable();
     }
 
-    /** The names the field told its holder it proposed, each with the account's email. */
     function proposedNames(fixture: ComponentFixture<OrganizerNameField>): ProposedName[] {
       const names: ProposedName[] = [];
       fixture.componentInstance.proposed.subscribe((name) => names.push(name));

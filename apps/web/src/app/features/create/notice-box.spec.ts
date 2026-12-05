@@ -26,7 +26,6 @@ describe('NoticeBox', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Each line as it reads, the spaces between its words as one. */
   function lines(): string[] {
     return [...host().querySelectorAll('p')].map((each) =>
       each.textContent.replace(/\s+/g, ' ').trim(),
