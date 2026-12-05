@@ -1,12 +1,7 @@
-// How a page's card arrives, as the browser draws it frame by frame: it fades in rising a little,
-// its pieces come in one after another (at most six in turn, the rest with the sixth), and a
-// page loading shows its spinner only when the wait is long; with reduced motion everything is
-// there at once.
-// It runs once, on a computer's screen; the API is answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 
-/** What a frame drew of an element: when, how opaque, and how far below its place. */
 interface Seen {
   readonly at: number;
   readonly opacity: number;
@@ -23,7 +18,6 @@ declare global {
   }
 }
 
-/** Results of one winning day, shaped as the API answers them. */
 function results() {
   return {
     title: 'Cena de verano',
@@ -47,7 +41,6 @@ function results() {
   };
 }
 
-/** Four events of the account, shaped as the API answers them. */
 function myEvents() {
   return Array.from({ length: 4 }, (_, n) => ({
     id: `event${String(n).padStart(2, '0')}`,
@@ -59,7 +52,6 @@ function myEvents() {
   }));
 }
 
-/** Records, from before the page loads, what `selectors` find in each frame. */
 async function recordFrames(page: Page, selectors: Record<string, string>): Promise<void> {
   await page.addInitScript((selectors) => {
     const frames: Frames = {};
@@ -98,13 +90,11 @@ async function recordEntry(page: Page, selector: string): Promise<void> {
   }, selector);
 }
 
-/** The frames recorded until now, once what arrives has had time to settle. */
 async function framesSettled(page: Page): Promise<Frames> {
   await page.waitForTimeout(1500);
   return page.evaluate(() => window.arrivalFrames ?? {});
 }
 
-/** The frames of the one element a name finds. */
 function one(frames: Frames, name: string): Seen[] {
   return (frames[name] ?? []).map(([seen]) => seen).filter((seen) => seen !== undefined);
 }
@@ -129,7 +119,6 @@ function expectInPlace(frames: Frames, name: string): void {
   }
 }
 
-/** It came in from unseen and below its place, and stands whole where it stays. */
 function expectArrived(seen: readonly Seen[]): void {
   const [first] = seen;
   expect(first?.opacity, JSON.stringify(seen.slice(0, 3))).toBeLessThan(0.5);

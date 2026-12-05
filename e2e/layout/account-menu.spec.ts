@@ -1,10 +1,4 @@
-// The account menu's trash ("Eliminar mi cuenta") as the mouse finds it: hidden until the pointer
-// is over the email, then the wizard's grey trash, red and a little larger under the mouse, with
-// nothing drawn behind it and its tooltip in red too, before it on the email's row, where it
-// covers none of the menu's items and the trash stays shown with the mouse on it, even once its
-// typeface arrives late. Opened while the page's content is still on its way, the menu stays open
-// as it arrives, the focus kept on its button, or on the menu itself once pressed there. The API
-// is answered here, so this runs against any URL.
+// The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // Transitions end at once, so the trash's look is read where it ends.

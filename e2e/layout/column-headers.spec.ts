@@ -1,7 +1,4 @@
-// The headers of the columns of times, as the browser draws them in the wizard's times step: each
-// as tall as the others whatever it says, and a range's ends with their month, day and weekday on
-// the lines of a single day's, though in smaller letters, the "➔" between them level with their
-// days. The wizard sends nothing before its last step, so nothing is stored.
+// The wizard sends nothing before its last step, so nothing is stored.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { onToTimes, rangeWithTheKeyboard, saveRange } from './times-step.js';
