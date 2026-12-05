@@ -218,7 +218,6 @@ describe('ScrollFold', () => {
   });
 
   it('names the block forward or back would bring into sight, without moving', async () => {
-    // Blocks 0 and 1 show.
     expect(scroller().nextHidden('forward')).toBe(2);
 
     await scrollTo(BLOCK + GAP + 10);

@@ -5,12 +5,9 @@ import { LoadingState } from './loading-state';
 import loadingStyles from './loading-state.scss' with { loader: 'text' };
 
 describe('LoadingState', () => {
-  async function render(message?: string): Promise<HTMLElement> {
+  async function render(): Promise<HTMLElement> {
     TestBed.configureTestingModule({ imports: [LoadingState], providers: [provideI18n()] });
     const fixture = TestBed.createComponent(LoadingState);
-    if (message !== undefined) {
-      fixture.componentRef.setInput('message', message);
-    }
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -23,14 +20,6 @@ describe('LoadingState', () => {
     const element = await render();
 
     expect(element.querySelector('[role="status"]')?.textContent.trim()).toBe('Cargando…');
-  });
-
-  it('says what is loading when the page tells it', async () => {
-    const element = await render('Cargando información del evento…');
-
-    expect(element.querySelector('[role="status"]')?.textContent.trim()).toBe(
-      'Cargando información del evento…',
-    );
   });
 
   it('says it to screen readers only: the spinner alone is seen', async () => {

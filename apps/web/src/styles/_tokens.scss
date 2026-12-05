@@ -263,8 +263,8 @@
   --q-spinner-stroke: 4px;
   --q-toast-padding: 12px 24px;
   --q-confirm-bubble-max: 340px;
-  // About seven and a half rows, and never taller than the screen leaves between the card's title
-  // and the round "+" under the list.
+  // About seven and a half rows above the fade, and never taller than the screen leaves between the
+  // card's title and the round "+" under the list.
   --q-my-events-list-max: min(700px, calc(100dvh - 325px));
   --q-my-events-fade: linear-gradient(to bottom, black calc(100% - 40px), transparent);
   --q-manage-column-max: 520px;
