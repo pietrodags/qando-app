@@ -1,4 +1,4 @@
-// The wizard sends nothing before its last step, so nothing is stored.
+// The wizard writes nothing to the database before its last step.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { onToTimes, rangeWithTheKeyboard, saveRange } from './times-step.js';
