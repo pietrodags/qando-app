@@ -71,7 +71,6 @@ export const foreignPageResponse = {
   schema: foreignPageSchema,
 } as const satisfies EndpointResponse;
 
-/** For every endpoint opened with a capability link or token, which could be guessed. */
 export const rateLimitedResponse = {
   description: 'Too many requests from this address',
   schema: rateLimitedSchema,

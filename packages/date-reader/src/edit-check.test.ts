@@ -128,7 +128,6 @@ describe('keepsWhen', () => {
       'el sábado a las 10 y el domingo también a las 10 de la mañana',
       'el sábado a las 10 de la mañana y el domingo a las 10 de la mañana',
     );
-    breaks('finde que viene', 'el sábado o el domingo de la semana que viene'); // a weekend never split
   });
 
   it('an edit that names a weekday the original does not name is discarded', () => {
@@ -147,7 +146,7 @@ describe('keepsWhen', () => {
     keeps('dissbate nit de les 23h', 'dissabte nit de les 23:00');
     keeps('Wendesday 24th or Thrusday 25th', 'Wednesday 24th or Thursday 25th');
     keeps('el sabdo 20', 'el sábado 20');
-    // … and so does one glued to another word or shortened ("eljueves", "satorsun", "dmg")
+    // … and so does one glued to another word, shortened or split in two
     keeps(
       'pasadomañana porla tarde o eljueves porlatarde',
       'pasado mañana por la tarde o el jueves por la tarde',
@@ -169,6 +168,7 @@ describe('keepsWhen', () => {
       'Podemos ir el sábado o el domingo de cualquier fin de semana de septiembre.',
     );
     breaks('este finde', 'este sábado o domingo');
+    breaks('finde que viene', 'el sábado o el domingo de la semana que viene');
     breaks('next weekend', 'Saturday or Sunday next weekend');
     breaks('el cap de setmana que ve', 'dissabte o diumenge de la setmana que ve');
     keeps('el finde, el sabdo o el domingo', 'el fin de semana, el sábado o el domingo');
@@ -295,7 +295,6 @@ describe('keepsWhen', () => {
       'de lunes a viernes de la semana que viene a las dos, para comer',
     );
     keeps('el sábado no me va, el domingo a las 8', 'el domingo a las 8');
-    // the negation goes with its date, as in "mañana no que tengo reunión, pasado mañana…"
     keeps('el viernes no me va, el sábado a las 8', 'el sábado a las 8');
     keeps('dissabte no puc, diumenge a les 6', 'diumenge a les 6');
     // … but a span in the edit that still covers the day left out keeps the negation needed

@@ -246,7 +246,6 @@ const nearly = (word: string, other: string): boolean =>
 const gluedTo = (word: string, other: string): boolean =>
   word.length > other.length && (word.startsWith(other) || word.endsWith(other));
 
-/** "dmg" for "domingo", "dsbte" for "dissabte". */
 function shortFor(word: string, weekday: string): boolean {
   if (!weekday.startsWith(word.charAt(0))) return false;
   let at = 0;
@@ -259,7 +258,6 @@ function shortFor(word: string, weekday: string): boolean {
 
 function readsWeekday(original: string, day: number): boolean {
   const words = wordsOf(original);
-  // "sá bado"
   const splitInTwo = words.slice(1).map((word, at) => `${known(words[at])}${word}`);
   // a weekday rightly written is that weekday, no typo of another ("Monday" is no "Sunday")
   const misspelt = words.filter((word) => vocabulary().get(word)?.t !== 'WD');
@@ -294,7 +292,6 @@ const daysFromToday = (tokens: readonly Token[]): Set<TokenType> =>
       .filter((type) => isOneOf(type, ['TODAY', 'TOMORROW', 'DAYAFTER'])),
   );
 
-/** The original with the day words a person reads in it written out ("mñn", "pasadomañana"). */
 const dayWordsWrittenOut = (original: string): string =>
   original.replace(/[\p{L}\p{M}]+/gu, (written) => {
     const word = plain(written);
@@ -493,7 +490,7 @@ function saysRange(tokens: readonly Token[], places: readonly number[]): boolean
   const end = (k: number, step: 1 | -1): boolean => {
     let j = k + step;
     while (aroundDate(type(j))) j += step;
-    // a wide word is no end: "el viernes al mediodía" is one day
+    // a wide word is no end: "Friday to the evening" is one day
     return saysDate(type(j)) && !wideDate(type(j));
   };
   return places.some(
@@ -552,7 +549,6 @@ function negationsOf(text: string): string[][] {
       found.push(dateOf(tokens, before(k)));
     }
   });
-  // "can't" denies the dates of its clause, from comma to comma
   const commas = tokens.flatMap((token, k) => (token.t === 'COMMA' ? [k] : []));
   for (const match of text.toLowerCase().replace(/['’]/g, ' ').matchAll(cannot())) {
     const next = tokens.findIndex((token) => token.start >= match.index);
@@ -687,7 +683,6 @@ function readsHalf(original: string, edited: string, half: Half): boolean {
   return halfWordsOf(half).some((forms) => timesRead(words, edited, half, forms) > 0);
 }
 
-/** "sixpm" is "six pm". */
 const numbersApart = (text: string): string =>
   text.replace(/\p{L}+/gu, (word) => asPersonReads([plain(word)]).join(' '));
 

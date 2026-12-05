@@ -48,7 +48,8 @@ export type OptionsValidation =
 /**
  * Checks the options proposed for an event on `today` (a calendar date in the event's time zone)
  * and lists every problem at once: those of the list, then each option's in the list's order.
- * Options may overlap. Dates and times must be well formed.
+ * Options may overlap, but a whole day is refused on a date that another option gives a time. Dates
+ * and times must be well formed.
  *
  * Valid options are given back in the order every page and email shows them (`keyOf`).
  */
@@ -126,10 +127,10 @@ export function sameOption(a: ProposedOption, b: ProposedOption): boolean {
 }
 
 /**
- * What an option says, as a text of its own: two options with the same key are alike, and the
- * keys in alphabetical order put the options in theirs, as each part is as long in every key. By
- * first day, then by start (0:00 without a time), then a day or a time (0), a range of days (1)
- * and a time range (2), then by end.
+ * What an option says, as a text of its own: two options with the same key are alike, and the keys
+ * in alphabetical order put the options in theirs, as every part before the last, the end, is as
+ * long in every key. By first day, then by start (0:00 without a time), then a day or a time (0), a
+ * range of days (1) and a time range (2), then by end.
  */
 function keyOf({ dates, time }: ProposedOption): string {
   const start = !time ? '00:00' : time.kind === 'single' ? time.at : time.start;

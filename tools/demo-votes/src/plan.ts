@@ -30,8 +30,9 @@ export interface VotePlan<O extends Planned> {
  * The winner leads on preferred and, from four voters on, each alternative has a preferred of its
  * own. Every other option is attended by fewer than the three and by at least one voter.
  *
- * A vote that follows the same rule (any of the three, the winner preferred or none, every other
- * option unavailable) changes neither the winner nor the alternatives, whenever it is cast.
+ * A vote available or preferred on all three, preferring the winner or none, and unavailable on
+ * every other option (the rule `texts.liveVote` prints) changes neither the winner nor the
+ * alternatives, whenever it is cast.
  */
 export function planVotes<O extends Planned>(
   options: readonly O[],

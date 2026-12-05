@@ -170,7 +170,6 @@ export const es: Language = {
       { t: 'VAGUE', half: 'PM' },
       'despues del trabajo|despues de currar|despues del curro|despues de trabajar',
     ],
-    // "mañanas": the part of the day, never tomorrow
     [{ t: 'VAGUE', half: 'AM' }, 'las mananas|mananas|las madrugadas|madrugadas'],
 
     [{ t: 'HOLIDAY', month: 12, day: 25 }, 'navidad|navidades'],

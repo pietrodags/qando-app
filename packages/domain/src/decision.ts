@@ -45,10 +45,7 @@ export function factsWritten(facts: DecisionFacts): string {
 export type ConfirmationNote =
   'no-votes' | 'nobody-can-attend' | 'not-recommended' | 'open' | 'open-no-votes';
 
-/**
- * In the order the question says them. None is the usual case (voting closed, a recommended date,
- * votes in), confirmed without a question.
- */
+/** In the order the question says them. */
 export function confirmationNotes(facts: DecisionFacts, optionId: string): ConfirmationNote[] {
   const { state, voters, recommendedOptionIds } = facts;
   const notes: ConfirmationNote[] = [];

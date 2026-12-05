@@ -40,7 +40,6 @@ const dow = (day: string) => utc(day).getUTCDay();
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const monthOf = (day: string) => Number(day.slice(5, 7));
 const dateOf = (day: string) => Number(day.slice(8, 10));
-/** null when the date does not exist (31 June). */
 const ymd = (y: number, m: number, d: number): string | null => {
   const date = new Date(Date.UTC(y, m - 1, d));
   return m >= 1 && m <= 12 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
@@ -141,7 +140,6 @@ function underway(s: DayRef, e: DayRef, today: string): Stretch[] | Failure | nu
   return null;
 }
 
-/** A month said at one end of a range of days is the month of both ends (R22). Fills `s` and `e` in place. */
 function shareMonth(s: DayRef, e: DayRef): void {
   if (s.month === undefined && s.day !== undefined && e.month !== undefined) {
     s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month; // "del 28 al 3 de enero": from December
@@ -214,10 +212,6 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
   if (!until) return null;
   return until < today ? fail('past') : [[today, until]];
 }
-/**
- * "De julio a septiembre" said alone: one range, from the first day of one month to the last of the
- * other; one already started gives what is left of it (R31).
- */
 function throughMonths(months: MonthRef[], today: string, whole = false): Stretch[] {
   const [first, last] = [known(months[0]), known(months.at(-1))];
   const endYear = last.year ?? yearOfMonth(last.month, today);
@@ -320,7 +314,6 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
         return nthWeekdays(expr.nth, expr, 6, today)?.map(weekendOf) ?? null;
       }
       if (expr.containing || expr.week !== undefined) {
-        // the weekend of a day's week or of a week named; said on its Sunday, what is left of it
         const day = expr.containing
           ? dayOfWeekNamed(expr.containing, today)
           : plus(monday(today), 7 * known(expr.week));
@@ -368,7 +361,6 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       return days ? eachDay(days) : null;
     }
     case 'days': {
-      // one option per day (R9, R16); only Monday to Friday for "entre semana", "weekday"
       const { weekdays } = expr;
       const all = expand(expr.of, today);
       return Array.isArray(all)
@@ -635,8 +627,6 @@ function sameWeek(item: Item, before: Stretch[] | null, today: string): Stretch[
   return day > today ? [[day, day]] : null;
 }
 
-/** R5: "el viernes 26 o el sábado": a bare weekday joined by "o" right after a dated day is the
- * first one after it. */
 function afterDated(
   item: Item,
   previous: Item | undefined,
@@ -656,8 +646,6 @@ function afterDated(
 
 const isRecord = (node: unknown): node is Record<string, unknown> =>
   typeof node === 'object' && node !== null;
-/** "del año que viene": a reference to the coming year, wherever the expression holds one, is
- * today's year plus one (R4). */
 function yearsOf(node: unknown, today: string): void {
   if (!isRecord(node)) return;
   if (typeof node.yearOffset === 'number') {
@@ -667,14 +655,11 @@ function yearsOf(node: unknown, today: string): void {
   for (const value of Object.values(node)) yearsOf(value, today);
 }
 
-/** R24: "el 7 de julio, que es martes": the weekday said again must be that day's, or nothing fits;
- * R2 the same for a weekend's days. */
 const restates = ({ restated, dates }: Item, expanded: Stretch[] | Failure | null) =>
   !Array.isArray(expanded) ||
   ((restated === undefined ||
     expanded.every(([from, to]) => from === to && dow(from) === restated)) &&
     (dates === undefined || expanded.every(([from, to]) => sameDays(from, to, dates))));
-/** "el primer finde de agosto, el 1 y el 2" (R2): the days said again are exactly the stretch's days. */
 function sameDays(from: string, to: string, dates: number[]): boolean {
   const days: number[] = [];
   for (let day = from; day <= to; day = plus(day, 1)) days.push(dateOf(day));
@@ -695,7 +680,6 @@ type Telling =
 function noticeBoard() {
   const told = new Map<string, { offset: number; notice: ReadNotice }>();
   return {
-    /** Told again (the same fragment, kind and way of writing the day), a notice only adds its dates to the ones it has. */
     tell(telling: Telling, { text, offset }: Fragment): void {
       const key = JSON.stringify([
         offset,
@@ -845,7 +829,6 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
       if (dates.length) board.tell({ kind, dates }, fragment);
       else if (!beyond) board.tell({ kind: 'unclear' }, fragment);
     }
-    // the part up to the latest option date is kept, and the notice says there was more (R19)
     if (beyond) board.tell({ kind: 'horizon' }, item);
     for (const option of found) {
       // an asked time is told apart by its readings: two of them may share their words
@@ -864,7 +847,6 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
   if (kept.length > MAX_OPTIONS) return alone({ kind: 'tooMany' }); // R20
   const notices = board.inOrder();
   if (!kept.length) {
-    // what does not fit, is past or lies beyond the latest option date is told fragment by fragment
     const saysWhy = ({ kind }: ReadNotice) =>
       kind === 'mismatch' || kind === 'past' || kind === 'pastTime' || kind === 'horizon';
     if (notices.some(saysWhy)) return { options: [], questions: [], notices };

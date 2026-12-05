@@ -99,11 +99,18 @@ export interface Term {
    * hours: the bare hours a meal word says the half of the day of, from the first to the last.
    */
   readonly hours?: true | readonly [number, number];
-  /** "También": what follows is a day added, never one more left out ("excepto el jueves, y también el sábado"; R16). */
+  /**
+   * "También": what follows is a day added, never one more left out ("excepto el jueves, y también
+   * el sábado"; R16); in a phrase that holds it, an hour said again takes the half of the day said
+   * for it once (R13).
+   */
   readonly also?: true;
   /** "Si no": "or else" before a date ("si no el martes"), a condition elsewhere ("si no llueve"; R27). */
   readonly cond?: true;
-  /** "Siguiente": alone the coming one ("el siguiente sábado"); after a named weekend, its day of the weekend after (R25). */
+  /**
+   * "Siguiente": alone the coming one ("el siguiente sábado"); joined by "o" to a named weekend,
+   * its day of the weekend after (R25).
+   */
   readonly after?: true;
   /** A weekend said whole ("todo el fin de semana"); after a weekend already named it is that one (R2). */
   readonly whole?: true;
@@ -133,7 +140,10 @@ export interface Term {
   readonly chat?: true;
   /** "Dos": after "los", "els", said as an aside, both of the options ("viernes los dos"). */
   readonly both?: true;
-  /** A game the number after it belongs to: its name, never a day ("fútbol 7"). */
+  /**
+   * A game the number after it belongs to: its name, never a day ("fútbol 7"), unless a month
+   * follows.
+   */
   readonly game?: true;
   /** "Side": after a number and "a", the name of a game ("5 a side"). */
   readonly side?: true;

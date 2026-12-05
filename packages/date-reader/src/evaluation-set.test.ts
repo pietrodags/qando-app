@@ -28,8 +28,8 @@ function passes(item: EvaluationCase): boolean {
 }
 
 /**
- * What the wizard and the assistant propose of an answer: a time still asked is no option yet, and
- * no event takes a time range that ends on the day after or within the clock hour it starts in.
+ * The options of an answer that an event takes as they are: a time still asked is no option yet,
+ * and no event takes a time range that ends on the day after or within the clock hour it starts in.
  */
 function optionsToPropose({ options }: DatesRead): ProposedOption[] {
   return options.flatMap(({ dates, time }): ProposedOption[] => {

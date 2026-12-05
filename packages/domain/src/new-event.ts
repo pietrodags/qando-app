@@ -74,8 +74,8 @@ export function validateNewEvent(input: NewEventInput, now: Date): NewEventValid
 const VOTING_DAYS = 7;
 
 /**
- * The deadline the wizard suggests on `today`: a week ahead, or sooner so that voting ends before
- * the first option begins; never before today.
+ * The deadline suggested on `today`: a week ahead, or sooner so that voting ends before the first
+ * option begins; never before today.
  */
 export function suggestedDeadline(options: readonly ProposedOption[], today: string): string {
   const inAWeek = addDays(today, VOTING_DAYS);
@@ -87,7 +87,7 @@ export function suggestedDeadline(options: readonly ProposedOption[], today: str
 
 /**
  * Whether voting, which closes at the end of `deadline`, would still be open once the first option
- * has begun. The wizard warns, and lets it be.
+ * has begun: worth a warning, never refused.
  */
 export function closesAfterFirstOption(
   deadline: string,
