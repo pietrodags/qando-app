@@ -251,7 +251,8 @@ describe('keepsWhen: order and negations', () => {
     keeps('en julio no puedo, en agosto si', 'en agosto');
   });
 
-  it('a part of the day is no end of a range ("al mediodía")', () => {
+  it('a part of the day is no end of a range ("to the evening", "al mediodía")', () => {
+    keeps("Friday to the evening I can't, Saturday yes", "Friday evening I can't, Saturday yes");
     keeps(
       'el viernes al mediodia no puedo, el sabado si',
       'el viernes a mediodía no puedo, el sábado sí',

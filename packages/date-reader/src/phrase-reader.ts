@@ -22,8 +22,8 @@ import type {
 } from './reading.js';
 import { isYear, plain, tokenize, type Token, type TokenType } from './tokenizer.js';
 
-// Words that speak of dates: inside a condition unrelated to dates (R27) they are still read or reported,
-// never ignored ("mañana a las 9 y si no pasado").
+// Words that speak of dates: inside a condition unrelated to dates (R27) they are still read or
+// reported, never ignored ("el viernes a las 8 de la tarde y si no pasado").
 const SAYS_WHEN = new Set<TokenType>([
   'WD',
   'PAST',
@@ -68,7 +68,7 @@ const NOISE = new Set<TokenType>([
   'ALLDAY',
 ]);
 
-/** "el sábado a las 10, no, a las 11": a phrase that corrects itself (R30). */
+/** "el sábado a las 10, no, a las 11" (R30). */
 const corrects = (toks: readonly Token[]) =>
   toks.some(
     (token, k) => token.t === 'NEG' && k > 0 && toks[k + 1]?.t === 'COMMA' && k + 2 < toks.length,
@@ -115,7 +115,7 @@ interface Draft extends Omit<Item, 'text'> {
   linked?: true;
   /** Set off by a comma. */
   apposed?: true;
-  /** A holiday's own date. */
+  /** A holiday's own date, or what a movable one names. */
   holiday?: true;
   /** A weekend said whole ("tot el cap de setmana"). */
   whole?: true;
@@ -257,7 +257,7 @@ function confirmedDays(items: Draft[]): Draft[] {
  * notice when they are not (R2).
  */
 function restatedWeekends(items: Draft[]): Draft[] {
-  let named: Draft | null = null; // the weekend whose days are being said
+  let named: Draft | null = null;
   return items.filter((item, n) => {
     const before = items[n - 1];
     const again =
@@ -544,7 +544,7 @@ export function read(text: string, region?: string): Reading {
       return k + 1;
     }
     if (is(k, 'NEXTYEAR')) {
-      ref.yearOffset = 1; // "del año que viene" (R4)
+      ref.yearOffset = 1;
       return k + 1;
     }
     return j;
@@ -566,7 +566,6 @@ export function read(text: string, region?: string): Reading {
   let addedAt = -1; // the token after ", y" that closed an exception: what follows is added to the phrase (R16)
   const ahead: Time[] = []; // times said before their date ("a las 18 o a las 20 el viernes"), or after a date that has its own
   let noHour = -1; // the token of a number listed as one more hour that is none ("a las 8 o 30"): reported, never read as a day
-  /** The months said before a colon or with the coming year frame what follows. */
   let framing: MonthRef[] | null = null;
   let framedFrom = -1;
 
@@ -668,7 +667,6 @@ export function read(text: string, region?: string): Reading {
     return dayRef(j, true) ?? (is(j, 'MO') ? { ref: { endOfMonth: val(j) }, next: j + 1 } : null);
   }
 
-  // "de julio", "hasta finales de julio", "de la semana que viene"
   function period(i: number): PeriodAt | null {
     let j = i;
     if (is(j, 'FROMNOW', 'UNTIL')) {
@@ -799,7 +797,7 @@ export function read(text: string, region?: string): Reading {
   function relative(i: number): Hit | null {
     const j = skip(i, 'ART');
     const fixed = is(j, 'TODAY') ? 0 : is(j, 'TOMORROW') ? 1 : is(j, 'DAYAFTER') ? 2 : undefined;
-    const on = skip(j + 1, 'ART'); // "a fortnight on Saturday": that weekday two weeks after its coming one (R21)
+    const on = skip(j + 1, 'ART');
     if (is(j, 'FORTNIGHT') && is(on, 'WD')) {
       return { expr: { kind: 'weekday', weekday: val(on), weeks: 2 }, next: on + 1 };
     }
@@ -1393,7 +1391,7 @@ export function read(text: string, region?: string): Reading {
       next,
     });
     if (is(j, 'SAMEHOUR')) {
-      // "o el viernes a la misma hora", "or Saturday same time": the last hour said (R13)
+      // "o el viernes a la misma hora" (R13)
       const last = [...items.flatMap((item) => item.times), ...ahead]
         .filter((time): time is TimeAt | TimeRange => Boolean(time.at ?? time.start))
         .at(-1);
@@ -1577,7 +1575,6 @@ export function read(text: string, region?: string): Reading {
     while (from < to && NOISE.has(tok(from).t)) from++;
     while (to > from && NOISE.has(tok(to - 1).t)) to--;
     const leading = items.length === 0;
-    // "para el vermut", "for the camping trip": the words after "para", "per", "for" with no date word name the plan (R27)
     let p = from - 1; // the word may close a time read before ("de 12:00 a 15:00 para el vermut")
     while (p >= 0 && NOISE.has(tok(p).t) && !tok(p).purpose) p--;
     const plan =
@@ -1682,7 +1679,7 @@ export function read(text: string, region?: string): Reading {
       let allDay = false; // "todo el día" said: the phrase has its time
       const hourOf = (time: Time): number | undefined => (time.at ?? time.start)?.h;
       const give = (time: Time, word: { half: Half | null; used?: boolean }): void => {
-        // "las mañanas de 10 a 1": a morning that ends at an earlier hour than it starts runs past noon (10:00–13:00; R28)
+        // "las mañanas de 10 a 1": 10:00–13:00 (R28)
         const pastNoon =
           word.half === 'AM' &&
           time.start !== undefined &&
@@ -1934,7 +1931,6 @@ export function read(text: string, region?: string): Reading {
   }
   const [only] = halves;
   const said = halves.size === 1 && only ? only : null;
-  // a lunch word speaks only for the hours its row lists ("comida")
   const hours =
     said && saying.every((token) => token.hours !== undefined) ? saying[0]?.hours : undefined;
   const halfHours = hours === true ? undefined : hours;

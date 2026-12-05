@@ -2,7 +2,10 @@ import { known } from './known.js';
 import type { Term, TermType } from './vocabulary/term.js';
 import { chatShorthand, vocabulary, wordsThatAreNotTypos } from './vocabulary/vocabulary.js';
 
-/** `DMY`: a date in figures; `TIME`: a clock time in figures; `COMMA`, `DASH`: a pause. */
+/**
+ * `DMY`: a date in figures; `TIME`: a clock time in figures; `COMMA`: a pause (",", ";" or ":");
+ * `DASH`: a dash, "to" between days or hours.
+ */
 export type TokenType = TermType | 'DMY' | 'TIME' | 'COMMA' | 'DASH';
 
 export interface Token extends Omit<Term, 't'> {
@@ -148,7 +151,6 @@ export function tokenize(text: string, region?: string): Token[] {
     }
     i += size;
   }
-  // "twenty-first", "thirty first": one ordinal
   const tens = (n: number) => {
     const token = tokens[n];
     return token?.t === 'NUM' && token.tens === true;
@@ -237,7 +239,6 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
       token.lunch &&
       (lunchHour(tokens, k - 1, -1) || lunchHour(tokens, k + 1, 1))
     ) {
-      // "a la 1 al migdia": 13:00 (R28)
       tokens[k] = { t: 'VAGUE', meal: 'PM', hours: [1, 4], start: token.start, end: token.end };
     }
     if (token.t !== 'NUM' || token.weak) return;
@@ -251,7 +252,6 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
     const before = tokens[k - 1];
     const dated = next?.t === 'MO' || (next?.t === 'DE' && afterNext?.t === 'MO');
     if (before?.game && !dated) noise(k);
-    // "viernes los dos": an aside, never day 2 (R24)
     const both =
       token.both &&
       before?.t === 'ARTPL' &&
@@ -296,7 +296,6 @@ function weekdayAbbreviations(tokens: readonly Token[]): Token[] {
     oneOf(type(k), 'EXCEPT', 'EVERY', 'THIS', 'NEXT', 'FROM', 'UNTIL', 'BEFORE');
   return tokens.map((token, k): Token => {
     if (token.t !== 'WDABBR') return token;
-    // "dl" is "del" before a range of days or after a week, a weekend or a day
     const shortFor =
       (type(k + 1) === 'NUM' && oneOf(type(k + 2), 'AL', 'A', 'TO', 'DASH')) ||
       oneOf(type(k - 1), 'WEEK', 'WEEKEND', 'DAY', 'DAYS');

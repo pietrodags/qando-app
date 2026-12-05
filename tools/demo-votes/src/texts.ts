@@ -101,7 +101,6 @@ export const texts = {
   stopped: (reason: string, sent: number, total: number, maybe: string | undefined) =>
     `${reason} Enviados ${String(sent)} de ${String(total)} votos${maybe === undefined ? '' : `, y quizá también el de «${maybe}»`}: el resultado ya no será el previsto, mejor en otro evento.`,
 
-  /** `notAttending` voters cannot attend the winner, and as many each alternative. */
   outcome: (
     sent: number,
     winner: Placed & { readonly preferred: number },

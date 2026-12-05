@@ -20,7 +20,6 @@ export interface ReadOption {
   time: ReadTime | null;
 }
 
-/** A time to ask "morning or afternoon?" about, with every date it is asked of. */
 export interface TimeQuestion {
   fragment: string;
   dates: string[];

@@ -40,7 +40,6 @@ describe('MAX_OPTIONS', () => {
 /** The last day an event can propose is 15 June 2027. */
 const TODAY = '2026-06-15';
 
-/** `time`: "18:15" is one time, "20:00-22:00" a time range. */
 function on(date: string, time?: string): ProposedOption {
   return { dates: { kind: 'single', date }, time: time === undefined ? null : timeOf(time) };
 }

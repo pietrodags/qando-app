@@ -1,4 +1,3 @@
-// Graphemes are the segmenter's default granularity.
 const graphemes = new Intl.Segmenter();
 
 /** Characters as people see them: "Á" with a combining accent or "👨‍👩‍👧" count as one. */
@@ -15,9 +14,10 @@ function trimmedCount(parts: readonly string[]): number {
 }
 
 /**
- * `text` after an edit that ends at `caret`, cut to at most `limit` characters as people see them
- * once trimmed, by dropping the characters just before the caret (what was just typed or pasted),
- * never one cut in two; the text after the caret is kept. Also gives where the caret goes.
+ * `text` after an edit that ends at `caret`, cut to `limit` characters as people see them once
+ * trimmed, by dropping the characters just before the caret (what was just typed or pasted), never
+ * one cut in two. The text after the caret is kept whole: when it alone passes `limit`, every
+ * character before the caret goes and the result still passes it. Also gives where the caret goes.
  */
 export function clipBefore(
   text: string,
