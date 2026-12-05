@@ -517,7 +517,6 @@ describe('EventDeadline', () => {
     });
 
     it('reopens from today when the day suggested became yesterday at midnight', async () => {
-      // The first date is tomorrow: the day suggested is today, Sunday 22.
       const soon = { id: dec5, dates: { kind: 'single', date: '2026-11-23' }, time: null } as const;
       await render({ ...closedToday, options: [soon] });
       expect(reading()).toBe('22 noviembre 2026');

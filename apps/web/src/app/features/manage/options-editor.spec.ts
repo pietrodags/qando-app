@@ -623,7 +623,6 @@ describe('OptionsEditor', () => {
       await update();
       expect(alerts()).toEqual([FAILED]);
 
-      // Back from the summary to the times: they do not save.
       const [back] = arrows();
       if (!back) throw new Error('No arrow back');
       await click(back);

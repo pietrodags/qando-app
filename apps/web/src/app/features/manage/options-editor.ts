@@ -41,7 +41,6 @@ const TIMES_STEP = 2;
 interface Draft {
   readonly timeZone: string;
   readonly selection: DateSelection;
-  /** The month the calendar opens on, as `YYYY-MM`. */
   readonly month: string;
   readonly notices: readonly NoticeLine[];
   readonly replacing: readonly string[];
@@ -120,7 +119,6 @@ export class OptionsEditor {
   });
   protected readonly phrase = signal('');
   protected readonly summary = signal(false);
-  /** The first column on screen, the same for the times and their summary. */
   protected readonly place = signal(0);
   protected readonly timesAsked = computed<boolean>(() => asksForTimes(this.dates()));
   protected readonly saving = signal(false);

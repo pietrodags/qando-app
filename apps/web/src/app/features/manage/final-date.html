@@ -163,7 +163,6 @@
     <div class="question">
       <h2>{{ question.title }}</h2>
       @for (note of question.notes; track $index) {
-        <!-- The catalogue's own markup around generated dates, never the organizer's text. -->
         <p class="note" [innerHTML]="note"></p>
       }
       <p class="final">{{ 'manage.dialog.final' | transloco }}</p>

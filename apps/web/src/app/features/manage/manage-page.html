@@ -115,7 +115,6 @@
         </article>
       }
       @case ('cancelled') {
-        <!-- Every time it opens: the organizer can still tell the group. -->
         @let message = 'manage.cancelled.shareText' | transloco: { title: shown.title };
         <app-vote-ended [ended]="{ kind: 'cancelled', title: shown.title }">
           @if (trail().back; as back) {

@@ -308,7 +308,6 @@ describe('EventEmails', () => {
       httpTesting.expectOne(summaryRetry).flush(pendingSummary);
       await update();
 
-      // Without reading the event again: the answer is the email's new state.
       expect(fixture.componentInstance.handed).toEqual([
         { kind: 'managed', event: withEmails(pendingSummary, waitingClosing) },
       ]);
@@ -316,11 +315,7 @@ describe('EventEmails', () => {
         { state: 'Enviando…', button: null },
         { state: 'Se enviará al cerrar la votación', button: null },
       ]);
-      // The button is gone: the keyboard's focus goes to the email's new state, not the page's top.
       expect(document.activeElement).toBe(section().querySelector('.state'));
-      // Settles the read that a pending summary starts 10 seconds later.
-      fixture.componentInstance.shown.set(false);
-      fixture.detectChanges();
     });
 
     it('takes the focus from the "Reintentar" pressed, still there as the answer comes', async () => {
@@ -334,8 +329,6 @@ describe('EventEmails', () => {
       await update();
 
       expect(document.activeElement).toBe(section().querySelector('.state'));
-      fixture.componentInstance.shown.set(false);
-      fixture.detectChanges();
     });
 
     it('leaves the focus where the organizer put it meanwhile, as on the account menu’s button', async () => {
@@ -352,8 +345,6 @@ describe('EventEmails', () => {
         expect(document.activeElement).toBe(elsewhere);
       } finally {
         elsewhere.remove();
-        fixture.componentInstance.shown.set(false);
-        fixture.detectChanges();
       }
     });
 

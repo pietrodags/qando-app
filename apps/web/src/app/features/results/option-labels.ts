@@ -35,7 +35,6 @@ export class OptionLabels {
       .filter(({ text: piece }) => piece !== '');
   }
 
-  /** "sábado 11 de julio", as plain text. */
   plain(option: Option): string {
     return this.long(option)
       .map(({ text }) => text)

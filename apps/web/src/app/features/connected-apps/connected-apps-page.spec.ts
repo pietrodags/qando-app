@@ -60,7 +60,8 @@ describe('ConnectedAppsPage', () => {
   });
 
   afterEach(() => {
-    // The session the app asks for when it starts, as every page's header does.
+    // `Session` asks for the session once created, and the page creates it
+    // (`signInAgainOnceEnded`).
     for (const request of httpTesting.match('/api/auth/session')) request.flush(null);
     httpTesting.verify();
     Reflect.deleteProperty(navigator, 'clipboard');
@@ -206,7 +207,6 @@ describe('ConnectedAppsPage', () => {
     await listed([claude, chatgpt]);
 
     await disconnect('Claude');
-    // Until the API answers, the application is still connected.
     expect(rows()).toHaveLength(2);
     disconnection(claude.id).flush({ disconnected: true });
     await settle();
@@ -244,8 +244,6 @@ describe('ConnectedAppsPage', () => {
   });
 
   it('takes the row away when the account no longer has that connection, and reads the list again', async () => {
-    // Disconnected and connected again in another tab: the same application, under a new
-    // connection.
     const reconnected: ConnectedApplication = {
       ...claude,
       id: 'Zz9y8Xw7Vv6Uu5Tt4Ss3Rr2Qq1Pp0Oo9',
