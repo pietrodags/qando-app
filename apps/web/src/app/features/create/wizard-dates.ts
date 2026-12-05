@@ -163,7 +163,6 @@ export class WizardDates implements OnInit {
   private readonly firstDay = signal<string>(today());
   private readonly eligible = computed<DaySpan>(() => eligibleFrom(this.firstDay()));
 
-  /** The first day of a range being made with the keyboard, its last day not chosen yet. */
   protected readonly held = signal<string | null>(null);
   /**
    * `dates`: the selection as it was when the drag began. The drag is made over it, whatever leaves
@@ -288,10 +287,7 @@ export class WizardDates implements OnInit {
   protected readonly offered = computed<DateRange | null>(() =>
     this.hovered() === this.rested() ? null : this.lit(),
   );
-  /**
-   * Without a mouse: the "+" of every range are on show. A change of the ranges hides them again,
-   * as when one is saved.
-   */
+  /** Without a mouse: the "+" of every range are on show. */
   protected readonly adding: WritableSignal<boolean> = linkedSignal<readonly DateRange[], boolean>({
     // A computed, so that only a change of the ranges reaches the computation.
     source: computed<readonly DateRange[]>(() => this.selection().ranges),
