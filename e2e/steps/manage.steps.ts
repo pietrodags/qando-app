@@ -420,7 +420,9 @@ function dayIn(clock: ScenarioClock, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(clock.now);
 }
 
-/** Opens the management page's section `name`, closed as the page opens, unless it is open already. */
+/**
+ * Opens the management page's section `name`, closed as the page opens, unless it is open already.
+ */
 export async function openSection(page: Page, name: string): Promise<void> {
   const toggle = page.getByRole('button', { name, exact: true });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();

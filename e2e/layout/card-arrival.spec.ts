@@ -8,7 +8,9 @@ interface Seen {
   readonly below: number;
 }
 
-/** Each frame, from the page's first, what each name's selector finds; frames without it left out. */
+/**
+ * Each frame, from the page's first, what each name's selector finds; frames without it left out.
+ */
 type Frames = Record<string, Seen[][]>;
 
 declare global {

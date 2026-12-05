@@ -82,7 +82,9 @@ Given(
   },
 );
 
-/** Stores the event the scenario stored as `title` again, changed: the later steps open the new one. */
+/**
+ * Stores the event the scenario stored as `title` again, changed: the later steps open the new one.
+ */
 async function storedAgain(
   events: StoredEvents,
   title: string,
@@ -98,7 +100,9 @@ function optionDate(option: OptionSeed): string {
 
 const VOTE_STATES = new Set<string>(['available', 'preferred', 'unavailable']);
 
-/** A table row's answers, in the order of the event's options, whatever the order of its columns. */
+/**
+ * A table row's answers, in the order of the event's options, whatever the order of its columns.
+ */
 function statesOf(seed: EventSeed, row: Record<string, string>): VoteSeed['states'] {
   return seed.options.map((option) => {
     const state = row[optionDate(option)]?.trim() ?? '';
