@@ -86,7 +86,7 @@ export class StoredEvents {
 /**
  * The scenario's time, read alike by the browser and the API: the browser's `Date` is frozen on
  * it and every API request from the scenario's browsers names it in `X-Test-Now`, which the API
- * honours only when started with `QANDO_TEST_CLOCK=on` (playwright.config.ts). Until a step sets
+ * honours only when started with `QANDO_TEST_CLOCK=on` (api-process.ts). Until a step sets
  * it, both read the real time.
  */
 export class ScenarioClock {

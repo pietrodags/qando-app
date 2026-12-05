@@ -7,19 +7,14 @@ import { currentStep } from './step-card.js';
 
 const { Given, When, Then } = createBdd(test);
 
-// "Crear" by an organizer without a session: the code emailed and typed inside the wizard, and
-// the signed-in organizer's "¿No eres tú? Cerrar sesión".
-
 const emailLabel = 'Tu email, para recibir un resumen y los resultados.';
 
-/** The last step's email field, there only without a session. */
 const emailField = (page: Page): Locator =>
   currentStep(page).getByRole('textbox', { name: emailLabel, exact: true });
 
 const codeHeading = (page: Page): Locator =>
   page.getByRole('heading', { name: 'Escribe el código', exact: true });
 
-/** The event every scenario here fills in: two dates and a note. */
 async function fillWizard(
   wizard: { page: Page; hasTouch: boolean },
   myEvent: MyEvent,

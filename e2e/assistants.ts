@@ -7,13 +7,11 @@ import {
 } from '@modelcontextprotocol/client';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
-/** Everything the connector lets an application ask for. */
 export const everyPermission = 'events:read events:manage offline_access';
 
 /** What every request of the scenario carries: its client address and, once set, its time. */
 export type ScenarioHeaders = () => Record<string, string>;
 
-/** What a tool of the connector answered: its words, its data, and whether it is a refusal. */
 export interface ToolAnswer {
   readonly text: string;
   readonly data: unknown;
@@ -21,39 +19,29 @@ export interface ToolAnswer {
 }
 
 /**
- * How the connector answered a call: the tool's answer, or `unauthorized` with the challenge
- * of its `401` (the `WWW-Authenticate` header), which says where to ask for access.
+ * `unauthorized` holds the challenge of the connector's `401`, its `WWW-Authenticate` header, which
+ * says where to ask for access.
  */
 export type Called = { readonly answered: ToolAnswer } | { readonly unauthorized: string };
 
-/** The words of a tool's answer: its text blocks, one per line. */
 function textOf({ content }: CallToolResult): string {
   return content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
 }
 
-/** What an access token says of the access it gives: a signed JSON token, read without checking it. */
 export interface AccessClaims {
-  /** The account's ID. */
   readonly sub: string;
-  /** What the token is for: the connector's address. */
   readonly aud: string;
   readonly scope: string;
 }
 
 /**
- * An application of the scenario, as an assistant is: it publishes its document under a host of
- * its own that exists nowhere (`.example`; the API of a run answers it itself, api-process.ts),
- * opens a browser with its request to connect, exchanges the code it is sent back with for an
- * access token, and keeps that token to call the connector's tools with a client of the protocol.
+ * Its document is published nowhere: the API of a run answers the one of any
+ * `https://<host>.example/<name>.json` itself (`QANDO_TEST_APPLICATIONS`, api-process.ts).
  */
 export class Assistant {
-  /** The address of the document it publishes: what the authorization server knows it by. */
   readonly address: string;
-  /** Where it asks the browser back. */
   readonly redirectUri: string;
-  /** The secret and the state of the request it last made, until its answer is read. */
   #pending: { readonly verifier: string; readonly state: string } | undefined;
-  /** The access token it was last given, if any. */
   #token: string | undefined;
 
   constructor(
@@ -67,12 +55,10 @@ export class Assistant {
     this.redirectUri = `${site}/callback`;
   }
 
-  /** The host its document is published at, as the consent page names it. */
   get host(): string {
     return new URL(this.address).host;
   }
 
-  /** The connector it asks access to. */
   get connector(): string {
     return `${this.origin}/api/mcp`;
   }
@@ -82,15 +68,12 @@ export class Assistant {
     return this.#pending !== undefined;
   }
 
-  /** Whether it holds an access token: it was connected, whether or not the token still works. */
+  /** Whether it holds an access token, which may no longer work. */
   get connected(): boolean {
     return this.#token !== undefined;
   }
 
-  /**
-   * Makes a request to connect: the address, on qando's site, it sends the browser to, asking
-   * for every permission on the connector with a challenge only it can answer.
-   */
+  /** Makes a request to connect: the address, on qando's site, to send the browser to. */
   request(): string {
     const verifier = randomBytes(32).toString('base64url');
     this.#pending = { verifier, state: randomUUID() };
@@ -107,15 +90,14 @@ export class Assistant {
     return `/api/auth/oauth2/authorize?${query.toString()}`;
   }
 
-  /** Whether `address` is where it asked the browser back. */
   isReturn(address: string): boolean {
     return address.startsWith(`${this.redirectUri}?`);
   }
 
   /**
-   * Reads the answer the browser came back with at `returned`: the code, exchanged for tokens as
-   * the application's server does (a form, no cookie, from the scenario's `clientAddress`), or
-   * the reason it was refused. The answer must carry the state of the request last made.
+   * `client` stands for the application's server: it must hold no cookie of the session that
+   * allowed it. `refused` is the reason the browser came back without a code; a code the exchange
+   * refuses throws.
    */
   async answer(
     client: APIRequestContext,
@@ -153,13 +135,6 @@ export class Assistant {
     return { access: JSON.parse(Buffer.from(claims, 'base64url').toString()) as AccessClaims };
   }
 
-  /**
-   * Calls the connector's tool `name` with `args` (none by default), as an assistant's server does: a
-   * client of the protocol's 2026-07-28 revision (the API's own tests serve the 2025 ones too)
-   * connects with the access token it holds, or with none, reads the list of tools, so that it
-   * checks the tool's data against the shape announced there, and calls it. Every request goes
-   * on the scenario's time and from its client address, with no `Origin`, as from a server.
-   */
   async call(name: string, args: Record<string, unknown> = {}): Promise<Called> {
     let challenge: string | undefined;
     const fetch: FetchLike = async (url, init) => {
@@ -173,6 +148,7 @@ export class Assistant {
     const token = this.#token;
     const client = new Client(
       { name: this.name, version: '1.0.0' },
+      // Left alone, the client asks a 2025 revision: the API's own tests ask those.
       { versionNegotiation: { mode: { pin: '2026-07-28' } } },
     );
     const transport = new StreamableHTTPClientTransport(new URL(this.connector), {
@@ -181,6 +157,7 @@ export class Assistant {
     });
     try {
       await client.connect(transport);
+      // Read so that the client checks the tool's data against the shape announced there.
       await client.listTools();
       const result = await client.callTool({ name, arguments: args });
       return {
@@ -199,14 +176,12 @@ export class Assistant {
   }
 }
 
-/** The page a browser sent back to an application lands on: nothing of qando's. */
 const applicationPage = `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Application</title></head>
   <body><main><h1>Back in the application</h1></main></body>
 </html>`;
 
-/** The scenario's applications, each by the name its steps give it. */
 export class Assistants {
   readonly #named = new Map<string, Assistant>();
 
@@ -233,7 +208,6 @@ export class Assistants {
     return assistant;
   }
 
-  /** Answers the pages of every application in `context`'s browsers: no request leaves for `.example`. */
   async serveIn(context: BrowserContext): Promise<void> {
     await context.route(/^https:\/\/[^/]+\.example\//, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: applicationPage }),

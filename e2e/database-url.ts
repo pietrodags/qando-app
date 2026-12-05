@@ -1,7 +1,3 @@
-/**
- * The API's database, where the features store their events, locally and in CI: the run's API
- * brings it up to date before it starts (`api-process.ts`).
- */
 export function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
   if (!url) {

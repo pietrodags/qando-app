@@ -8,24 +8,19 @@ import { currentStep } from './step-card.js';
 
 const { Given, When, Then } = createBdd(test);
 
-// The wizard's last step, "¡Hecho!" and the event it leaves: what participants are served through
-// its participation link, and the links only its organizer has.
-
 const createButton = (page: Page): Locator =>
   currentStep(page).getByRole('button', { name: 'Crear', exact: true });
 
 const done = (page: Page): Locator => page.getByRole('heading', { name: '¡Hecho!', exact: true });
 
-/** The link "¡Hecho!" gives to share, written without its scheme: "localhost:4200/vote/…". */
+/** Written without its scheme: "localhost:4200/vote/…". */
 const sharedLink = (page: Page): Locator => page.getByText(/^\S+\/vote\/[\w-]+$/);
 
-/** The participation ID of the event just created, read from the link "¡Hecho!" gives. */
 async function createdId(page: Page): Promise<string> {
   const link = await sharedLink(page).innerText();
   return link.slice(link.lastIndexOf('/') + 1);
 }
 
-/** Walks the wizard to its last step with these options, and keeps what it was given. */
 async function fillWizard(
   wizard: { page: Page; hasTouch: boolean },
   myEvent: MyEvent,
@@ -33,7 +28,7 @@ async function fillWizard(
   rows: readonly OptionRow[],
   name?: string,
 ): Promise<void> {
-  // A name of its own is typed by an account that may have events, whose last one proposes its name.
+  // A name of its own is typed by an account that may have events: the last one proposes its name.
   await reachLastStep(wizard, title, rows, name, { nameProposed: name !== undefined });
   myEvent.title = title;
   myEvent.dates = [...new Set(rows.map((row) => row.dates))];
@@ -52,7 +47,6 @@ When(
   async ({ page, hasTouch, myEvent }, title: string, table: DataTable) => {
     const rows = table.hashes().map(({ dates = '', time }) => ({
       dates,
-      // A cell left empty is the whole day.
       ...(time && { time }),
     }));
     await fillWizard({ page, hasTouch }, myEvent, title, rows);
@@ -67,21 +61,19 @@ Given('I have chosen the date {string}', async ({ page, hasTouch, myEvent }, dat
 Given(
   'I have left the event {string} half made, with the date {string}',
   async ({ page, hasTouch, myEvent }, title: string, date: string) => {
-    // On its last step, "Crear" not pressed.
     await fillWizard({ page, hasTouch }, myEvent, title, [{ dates: date }]);
   },
 );
 
 const NOTE_LABEL = 'Añade un comentario, si quieres.';
 
-/** The comment's box, there only while unfolded; its label is the button that unfolds it. */
 const noteField = (page: Page): Locator =>
   currentStep(page).getByLabel(NOTE_LABEL, { exact: true });
 
 const noteToggle = (page: Page): Locator =>
   currentStep(page).getByRole('button', { name: NOTE_LABEL, exact: true });
 
-/** Unfolds the comment's box of a last step that has none written yet, and writes `note`. */
+/** Only for a last step whose comment box is still folded. */
 export async function writeNote(page: Page, note: string): Promise<void> {
   await noteToggle(page).click();
   await noteField(page).fill(note);
@@ -104,7 +96,6 @@ Then('the comment box is folded', async ({ page }) => {
 Then('the comment box is unfolded, three rows tall', async ({ page }) => {
   await expect(noteToggle(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(noteField(page)).toBeVisible();
-  // The room for the text, without the box's padding, as the height of three lines.
   const { room, line } = await noteField(page).evaluate((box) => {
     const style = getComputedStyle(box);
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
@@ -117,14 +108,12 @@ Then('the cursor is in the comment box', async ({ page }) => {
   await expect(noteField(page)).toBeFocused();
 });
 
-// The page a step opened an event on, when it was another browser's, or else the scenario's own.
 When('I reload the page', async ({ page, events }) => {
   await (events.openedOn ?? page).reload();
 });
 
 Then('I see the "¡Hecho!" step with the participation link', async ({ page, baseURL }) => {
   await expect(done(page)).toBeVisible();
-  // Only that card is left: no step of the wizard.
   await expect(currentStep(page)).toHaveCount(0);
   const host = new URL(baseURL ?? '').host;
   await expect(sharedLink(page)).toHaveText(new RegExp(`^${host}/vote/[A-Za-z0-9_-]{22}$`));
@@ -134,9 +123,6 @@ Then('I see the "¡Hecho!" step with the participation link', async ({ page, bas
   );
 });
 
-// What participants are served.
-
-/** An option as the participation link serves it. */
 export interface ServedOption {
   readonly dates:
     | { readonly kind: 'single'; readonly date: string }
@@ -147,7 +133,6 @@ export interface ServedOption {
     | { readonly kind: 'range'; readonly start: string; readonly end: string };
 }
 
-/** What the steps read of an event as the participation link serves it. */
 export interface ServedEvent {
   readonly title: string;
   readonly deadline: string;
@@ -168,10 +153,6 @@ function shortDay(date: string): string {
   return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
-/**
- * The options as the scenarios write them: "lun 6 jul", "lun 6 jul, 18:15", "lun 6 jul,
- * 20:00–22:00" and, in an event with times, "vie 10 jul, sin horario" for a whole day.
- */
 function optionLabels(options: readonly ServedOption[]): string[] {
   const timed = options.some((option) => option.time !== null);
   return options.map(({ dates, time }) => {
@@ -185,9 +166,8 @@ function optionLabels(options: readonly ServedOption[]): string[] {
 }
 
 /**
- * Opens the participation link `/vote/:id` as a participant does, in a browser of their own (no
- * session), and answers that page and the event as the API serves it to that browser, asked with
- * `headers`: the options a participant votes on, whichever of the page's steps shows each.
+ * `event` is what the API serves that browser: the options a participant votes on, whichever of the
+ * page's steps shows each.
  */
 export async function openAsParticipant(
   id: string,
@@ -218,8 +198,6 @@ Then(
   'the participation link shows the options:',
   async ({ page, otherBrowsers, baseURL, address, clock, events }, table: DataTable) => {
     const headers = pageHeaders(baseURL, address, clock);
-    // The link of the stored event a step opened (its management page, its options editor), or
-    // else the one "¡Hecho!" gives for the event just created.
     const id =
       events.opened === undefined
         ? await createdId(page)
@@ -246,7 +224,6 @@ Then(
   },
 );
 
-// The links only the organizer has, each opened in a browser without the organizer's session.
 Then(
   'the event has a management link and a results link, both different from the participation link',
   async ({ page, otherBrowsers, myEvent, baseURL, address, clock }) => {
@@ -275,9 +252,6 @@ Then(
   },
 );
 
-// The event is in the database, not in the API's memory.
-
-/** Creates the event in the wizard on two July dates, as `name`, and keeps what it serves. */
 async function createInWizard(
   {
     page,
@@ -344,7 +318,6 @@ Then(
     await restartedApi.serve(participant, pageHeaders(baseURL, address, clock));
     await participant.goto(`/vote/${id}`);
     await expect(participant.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    // What the page showed came from the new process.
     const answer = restartedApi.answered.find(({ path }) => path === `/api/public/events/${id}`);
     expect(answer?.status).toBe(200);
     const event = JSON.parse(answer?.body ?? 'null') as ServedEvent;
@@ -353,9 +326,6 @@ Then(
   },
 );
 
-// The deadline.
-
-/** The deadline's selects, a group named by its question. */
 const deadlineField = (page: Page): Locator =>
   currentStep(page).getByRole('group', {
     name: '¿Hasta cuándo quieres que voten los participantes?',
@@ -400,8 +370,6 @@ Then('I can still create the event', async ({ page, baseURL, address, clock }) =
   expect(event.deadline > first.dates.date).toBe(true);
 });
 
-// A failure of the server.
-
 Given('the API will fail the next request', async ({ page }) => {
   await page.route(
     '**/api/**',
@@ -414,8 +382,6 @@ Given('the API will fail the next request', async ({ page }) => {
   );
 });
 
-// An answer lost on its way back (a tunnel, a timeout): the API stored the event, the page never
-// heard of it.
 Given(
   'the answer to the next "Crear" will be lost once the event is stored',
   async ({ page, baseURL, address, clock }) => {
@@ -459,10 +425,8 @@ Then('I see an error with "Reintentar"', async ({ page }) => {
 });
 
 Then('the wizard still holds everything I entered', async ({ page, myEvent }) => {
-  // Still on its last step, which can be sent again.
   await expect(createButton(page)).toBeEnabled();
   await expect(deadlineField(page).getByRole('combobox', { name: 'Día' })).toBeEnabled();
-  // A note written stays unfolded; without one, it stays folded.
   if (myEvent.note) await expect(noteField(page)).toHaveValue(myEvent.note);
   else await expect(noteToggle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(currentStep(page).getByLabel('Tu nombre')).toHaveValue('Ana');

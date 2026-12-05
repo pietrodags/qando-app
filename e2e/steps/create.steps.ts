@@ -14,7 +14,6 @@ import { currentStep } from './step-card.js';
 
 const { Given, When, Then } = createBdd(test);
 
-// The answer of the health check, kept for the step that reads it.
 let health: APIResponse | undefined;
 
 When('I ask the web how the service is', async ({ page }) => {
@@ -27,7 +26,6 @@ Then('it answers that the API and the database are up', async () => {
   expect(await health?.json()).toEqual({ status: 'ok', database: 'up' });
 });
 
-// The address asked through the web and its answer, kept for the step that reads them.
 let asked: { address: string; answer: APIResponse } | undefined;
 
 When('I ask the web for {string}', async ({ page }, address: string) => {
@@ -42,12 +40,6 @@ Then('the API answers that it does not know that address', async () => {
   expect(await asked?.answer.text()).toContain(`Cannot GET ${asked?.address}`);
 });
 
-/**
- * The document the API answered the address asked through the web, and the site it was asked
- * of. The web's own pages answer an address they do not know with the app's page, which is no
- * document; and a document names its addresses under the site an assistant found it at, here or
- * deployed.
- */
 async function answeredDocument(): Promise<{ site: string; document: Record<string, unknown> }> {
   if (!asked) throw new Error('No address was asked through the web');
   expect(asked.answer.status()).toBe(200);
@@ -89,14 +81,12 @@ async function onStep(page: Page, step: number): Promise<void> {
 
 Then('I am on step {int}', async ({ page }, step: number) => onStep(page, step));
 Then('I am still on step {int}', async ({ page }, step: number) => onStep(page, step));
-/** The wizard's last step is named so, not by its number: nothing is asked after it. */
 async function onLastStep(page: Page): Promise<void> {
   await expect(currentStep(page)).toHaveAccessibleName('último paso');
 }
 
 Then('I am on the last step', async ({ page }) => onLastStep(page));
 
-/** The round arrow of the step on screen, named "Siguiente" for screen readers. */
 function next(page: Page): Locator {
   return currentStep(page).getByRole('button', { name: 'Siguiente', exact: true });
 }
@@ -109,12 +99,10 @@ Then('"Siguiente" is enabled', async ({ page }) => {
   await expect(next(page)).toBeEnabled();
 });
 
-// On screen, the labels say what to write; what is missing is only told to screen readers.
 Then('screen readers hear with "Siguiente": {string}', async ({ page }, missing: string) => {
   await expect(next(page)).toHaveAccessibleDescription(missing);
 });
 
-// Step 1 asks the title alone; the organizer's name is asked in the last step.
 const nameField = (page: Page): Locator => currentStep(page).getByLabel('Tu nombre');
 
 const titleField = (page: Page): Locator => currentStep(page).getByLabel('¿Qué organizamos?');
@@ -154,7 +142,6 @@ Then('step 1 has one field, {string}', async ({ page }, label: string) => {
   await expect(currentStep(page).getByRole('textbox')).toHaveAccessibleName(label);
 });
 
-// No field shows a check once it is valid, nor is heard "Correcto".
 Then('no field is marked as valid', async ({ page }) => {
   await expect(currentStep(page).locator('.check')).toHaveCount(0);
   for (const field of await currentStep(page).getByRole('textbox').all()) {
@@ -172,10 +159,6 @@ Then('the title field holds {string}', async ({ page }, title: string) => {
   await expect(titleField(page)).toHaveValue(title);
 });
 
-/**
- * From step 1, with `title` and the one date `date`, to the last step; the wizard is opened first
- * when the page shows none yet (a scenario that has only signed in).
- */
 async function goOnToLastStep(page: Page, title: string, date: string): Promise<void> {
   if (page.url() === 'about:blank') await page.goto('/');
   await onStep(page, 1);
@@ -232,7 +215,6 @@ Given('I have typed my name {string}', async ({ page }, name: string) => {
 });
 When('I type the title {string}', async ({ page }, title: string) => titleField(page).fill(title));
 
-// What is missing in the name is said under it, in red, as the email field says it.
 Then('the name field says {string}', async ({ page }, said: string) => {
   await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(nameField(page)).toHaveAccessibleDescription(said);
@@ -307,9 +289,7 @@ async function centreOf(target: Locator): Promise<Point> {
 }
 
 /**
- * A real finger, sent through the DevTools protocol (Playwright has no long-press nor touch
- * drag): put down on `from`, slid to `to` in steps, as a finger slides, and lifted. `rested` runs
- * with the finger down, before it slides; without it the finger slides at once.
+ * A real finger, sent through the DevTools protocol (Playwright has no long-press nor touch drag).
  */
 async function slideFinger(
   page: Page,
@@ -359,7 +339,6 @@ When(
   },
 );
 
-/** The ring of a finger's rest: over the whole page, as large as what it rests on and there. */
 async function expectRingOn(page: Page, held: Locator): Promise<void> {
   const ring = page.locator('app-hold-ring');
   await expect(ring).toHaveCount(1);
@@ -401,7 +380,6 @@ Then('no date is marked on the calendar', async ({ page }) => {
  */
 const hint = (page: Page): Locator => currentStep(page).getByRole('status').last();
 
-/** Where the step says how many options are taken, under the calendar. */
 const counter = (page: Page): Locator =>
   currentStep(page).getByRole('status').and(page.locator('app-option-counter'));
 
@@ -421,10 +399,9 @@ Then('screen readers hear nothing under the calendar', async ({ page }) => {
   await expect(hint(page)).toBeEmpty();
 });
 
-/** The tip over a day of the calendar: for the eyes only, so it has no role to be found by. */
+/** For the eyes only, so it has no role to be found by. */
 const tip = (page: Page): Locator => currentStep(page).locator('app-tooltip');
 
-/** The tip reads `text`, above `under` and over its middle. */
 async function expectTipOver(page: Page, under: Locator, text: string): Promise<void> {
   await expect(tip(page)).toHaveText(text);
   await expect(tip(page)).toBeInViewport({ ratio: 1 });
@@ -442,7 +419,6 @@ Then('a tip over the day {string} reads {string}', async ({ page }, date: string
   await expectTipOver(page, day(page, date), text);
 });
 
-// With the mouse, in the middle of the part of the day that is under the tip.
 When('I press the day {string} where the tip covers it', async ({ page }, date: string) => {
   const [over, under] = await Promise.all([tip(page).boundingBox(), day(page, date).boundingBox()]);
   if (!over || !under) throw new Error('The tip or the day is not drawn');
@@ -494,7 +470,6 @@ When('I go back from the last step to step 1 and erase the title', async ({ page
     await onStep(page, step);
   }
   await titleField(page).fill('');
-  // Without a title the wizard goes no further.
   await expect(next(page)).toBeDisabled();
 });
 
@@ -522,10 +497,7 @@ When('I move the mouse over the day {string}', async ({ page }, date: string) =>
   await day(page, date).hover();
 });
 
-/**
- * The "+" that saves a range: seen only while the mouse or the keyboard is on its range; the one
- * the keyboard goes to next is there unseen too, in the Tab order.
- */
+/** The one the keyboard goes to next is in the page unseen, in the Tab order. */
 const savePlus = (page: Page): Locator =>
   calendar(page).getByRole('button', { name: /^Guardar el rango del / });
 
@@ -546,13 +518,11 @@ When('I press the button {string} under the calendar', async ({ page }, name: st
   await currentStep(page).getByRole('button', { name, exact: true }).tap();
 });
 
-/** The saved ranges under the calendar, each a pill that reads as "Lun 22 ➔ Vie 26". */
 const pills = (page: Page): Locator => currentStep(page).getByRole('listitem');
 
 /** A pill as screen readers name it: "Lun 22 ➔ Vie 26" on screen is heard "Lun 22 a Vie 26". */
 const heard = (range: string): string => range.replace('➔', 'a');
 
-/** What a pill shows: pressed, it shows its range on the calendar. */
 const pillView = (page: Page, range: string): Locator =>
   pills(page).getByRole('button', { name: heard(range), exact: true });
 
@@ -581,7 +551,6 @@ Then('the saved range {string} is not shown on the calendar', async ({ page }, r
   await expect(pillView(page, range)).toHaveAttribute('aria-pressed', 'false');
 });
 
-/** The "−" that deletes a saved range, on its pill. */
 const pillMinus = (page: Page, range: string): Locator =>
   pills(page)
     .filter({ has: page.getByRole('button', { name: heard(range), exact: true }) })
@@ -603,7 +572,6 @@ When(
   async ({ page }, range: string) => pillMinus(page, range).tap(),
 );
 
-/** The trash that clears the dates: there only while there is something to clear. */
 const trash = (page: Page): Locator =>
   currentStep(page).getByRole('button', { name: 'Limpiar selección' });
 
@@ -613,7 +581,6 @@ Then('there is no trash under the calendar', async ({ page }) => {
 
 When('I press the trash', async ({ page, hasTouch }) => press(trash(page), hasTouch));
 
-/** The question the trash gives way to, with its two answers. */
 const trashQuestion = (page: Page): Locator =>
   currentStep(page).getByRole('group', { name: '¿Borrar todo?', exact: true });
 
@@ -637,7 +604,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 When('I mark the {int} days from {string}', async ({ page }, count: number, first: string) => {
   for (let place = 0; place < count; place++) {
     const date = new Date(Date.parse(first) + place * DAY_MS).toISOString().slice(0, 10);
-    // On to the next month once its first day is the one to mark.
     if (place > 0 && date.endsWith('-01')) await monthArrow(page, 'Mes siguiente').click();
     await day(page, date).click();
   }
@@ -647,7 +613,6 @@ Then('the day {string} is not marked', async ({ page }, date: string) => {
   await expect(day(page, date)).toHaveAttribute('aria-pressed', 'false');
 });
 
-/** The switch of the dates step that asks for times on the dates of their own. */
 const timesSwitch = (page: Page): Locator =>
   currentStep(page).getByRole('switch', { name: 'Horario', exact: true });
 
@@ -681,7 +646,6 @@ When('I reach the "Horario" switch with the Tab key', async ({ page }) => {
   throw new Error('The Tab key does not reach the "Horario" switch');
 });
 
-/** Where an element is on screen: its sides and its middle line. */
 async function sides(
   target: Locator,
 ): Promise<{ left: number; right: number; top: number; bottom: number; middle: number }> {
@@ -725,11 +689,9 @@ Then('the "Horario" switch is between the two arrows, beside "Siguiente"', async
 
 const TIMES_LABEL = '¿A qué hora?';
 
-/** The question of the times step's summary, in place of the times'. */
 const summaryLabel = (page: Page): Locator =>
   currentStep(page).getByText('¿Confirmas?', { exact: true });
 
-/** Step 3 shows one of its two parts, in the same card: the times or their summary. */
 Then('I am on step {int}, on its summary', async ({ page }, step: number) => {
   await onStep(page, step);
   await expect(summaryLabel(page)).toBeVisible();
@@ -742,7 +704,6 @@ Then('I am on step {int}, on its times', async ({ page }, step: number) => {
   await expect(summaryLabel(page)).toHaveCount(0);
 });
 
-/** A column of the times step is named after its day, or after both ends of its range of days. */
 function columnName(dates: string): string {
   return dates
     .split('..')
@@ -750,10 +711,8 @@ function columnName(dates: string): string {
     .join(' a ');
 }
 
-/** Every column of the times step: the ones off screen are in the page too, out of reach. */
 const allColumns = (page: Page): Locator => currentStep(page).getByRole('group');
 
-/** The columns within reach: the ones the step has on screen. */
 const columns = (page: Page): Locator => allColumns(page).and(page.locator(':not([inert] *)'));
 
 const column = (page: Page, dates: string): Locator =>
@@ -807,7 +766,6 @@ Then('the columns of times on screen are:', async ({ page }, table: DataTable) =
     await expect(columns(page).nth(place)).toHaveAccessibleName(name);
     await expect(columns(page).nth(place)).toBeInViewport();
   }
-  // The rest have slid out of sight.
   const away = allColumns(page).and(page.locator('[inert] *'));
   for (const column of await away.all()) await expect(column).not.toBeInViewport();
 });
@@ -868,7 +826,6 @@ When(
   },
 );
 
-/** The times marked on a day as they are written: "9:00", and a time range once, "18:00 → 20:30". */
 async function timesOn(page: Page, date: string): Promise<string[]> {
   const names = await markedTimes(page, date).evaluateAll((hours) =>
     hours.map((each) => each.getAttribute('aria-label') ?? ''),
@@ -903,7 +860,6 @@ async function dragTimes(page: Page, from: string, to: string, date: string): Pr
   // Found before the drag: an hour is named by its time, which the end of a time range dragged
   // over it changes.
   const target = await timeOf(page, to, date).elementHandle();
-  // The mouse first: the list scrolls to bring its hour into sight.
   await timeOf(page, from, date).hover();
   await page.mouse.down();
   for (let look = 0; look < LOOKS; look += 1) {
@@ -940,7 +896,6 @@ async function dragTimes(page: Page, from: string, to: string, date: string): Pr
   throw new Error(`The time ${to} never rests under the mouse`);
 }
 
-// Over the "﹀" under the list, which is past its last hour on screen.
 When(
   'I drag from the time {string} of {string} down to the end of its list, until {string} shows',
   async ({ page }, from: string, date: string, until: string) => {
@@ -990,7 +945,6 @@ When(
   },
 );
 
-// From a column to another: sideways, and without resting.
 When(
   'I slide a finger from the time {string} of {string} to the time {string} of {string}',
   async ({ page }, from: string, date: string, to: string, toDate: string) => {
@@ -1046,7 +1000,6 @@ Then('no time is marked on {string}', async ({ page }, date: string) => {
 
 const QUARTER = { earlier: 'quince minutos antes', later: 'quince minutos después' } as const;
 
-/** One of the two arrows of a marked time, named after the time it moves. */
 const quarterArrow = (page: Page, time: string, date: string, to: keyof typeof QUARTER): Locator =>
   column(page, date).getByRole('button', { name: `${time}, ${QUARTER[to]}`, exact: true });
 
@@ -1095,16 +1048,11 @@ Then(
   },
 );
 
-/** A time as it is written, "18:15" or "10:00 → 13:15", without the spaces around its arrow. */
 const tight = (time: string): string => time.replace(/\s+/g, '');
 
-/** The two ends of a time as it is written; a time of its own has no second end. */
 const endsOf = (time: string): string[] => time.split('→').map((end) => end.trim());
 
-/**
- * The "+" that saves a marked time, on the last of its hours. It is in the page for every marked
- * time, and shown (`offered`) only when the step offers it.
- */
+/** In the page for every marked time, shown or not. */
 function saveOf(page: Page, time: string, date: string): Locator {
   const [start = '', end] = endsOf(time);
   const name = end ? `Guardar el rango de ${start} a ${end}` : `Guardar la hora ${start}`;
@@ -1164,22 +1112,18 @@ When(
   },
 );
 
-// Without a mouse: the button of the step that gives way to the "+" of every marked time.
 When('I press the button {string} of the times step', async ({ page, hasTouch }, name: string) => {
   await press(currentStep(page).getByRole('button', { name, exact: true }), hasTouch);
 });
 
-/** The saved times of a day, each a pill under its column. */
 const savedPills = (page: Page, date: string): Locator =>
   column(page, date).locator('app-saved-pills li.pill');
 
-/** The pill of a saved time, found by what it reads. */
 function savedPill(page: Page, time: string, date: string): Locator {
   const reads = new RegExp(`^\\s*${endsOf(time).join('\\s*→\\s*')}\\s*$`);
   return savedPills(page, date).filter({ has: page.locator('.label', { hasText: reads }) });
 }
 
-/** What a pill shows: pressed, its saved time is edited. */
 const savedView = (page: Page, time: string, date: string): Locator =>
   savedPill(page, time, date).locator('button.pill-view');
 
@@ -1196,11 +1140,9 @@ Then('{string} has no saved times', async ({ page }, date: string) => {
   await expect(savedPills(page, date)).toHaveCount(0);
 });
 
-/** The trash under a day's column: there only while the column has a time, marked or saved. */
 const columnTrash = (page: Page, date: string): Locator =>
   column(page, date).getByRole('button', { name: 'Limpiar horarios', exact: true });
 
-/** The question a column's trash gives way to, with its two answers. */
 const columnTrashQuestion = (page: Page, date: string): Locator =>
   column(page, date).getByRole('group', { name: '¿Borrar?', exact: true });
 
@@ -1240,7 +1182,6 @@ When(
     ),
 );
 
-/** The saved times whose pills are whole inside their list, which shows four and scrolls the rest. */
 async function pillsInSight(page: Page, date: string): Promise<string[]> {
   const list = await column(page, date).locator('app-saved-pills ul.pills').boundingBox();
   if (!list) return [];
@@ -1261,7 +1202,6 @@ Then(
   },
 );
 
-/** The "︿" and "﹀" of the saved times: there only while their list scrolls. */
 const pillFolds = (page: Page, date: string): Locator =>
   column(page, date).locator('app-saved-pills button.fold');
 
@@ -1283,7 +1223,6 @@ When(
   },
 );
 
-/** The row of an hour in a day's column, whatever its minutes: "12:30" is on the row of 12. */
 function rowOf(page: Page, time: string, date: string): Locator {
   const hour = new RegExp(`^\\s*${time.split(':')[0] ?? ''}\\s*:`);
   return column(page, date)
@@ -1323,7 +1262,6 @@ Then('no saved time of {string} has a "−"', async ({ page }, date: string) => 
   await expect(savedPills(page, date).locator('button.remove')).toHaveCount(0);
 });
 
-/** The saved time being edited moves by the arrows of its hours, as a marked time does. */
 async function moveEdited(
   { page, hasTouch }: { page: Page; hasTouch: boolean },
   date: string,
@@ -1479,7 +1417,7 @@ export function monthTitle(date: string): string {
   return written.charAt(0).toUpperCase() + written.slice(1);
 }
 
-/** The calendar goes forward until it shows the month of the date ("Julio 2026"). */
+/** Forwards only, from the month the calendar is on. */
 export async function showMonthOf(page: Page, date: string): Promise<void> {
   const wanted = monthTitle(date);
   for (let month = 0; month < 24; month += 1) {
@@ -1497,7 +1435,6 @@ function hourAndQuarters(time: string): [string, number] {
   return [clock(Number(hour)), Number(minutes) / 15];
 }
 
-/** "18:15" is a time pressed on its hour and moved; "20:00-22:00" a range dragged, ends moved. */
 async function markTime(
   { page, hasTouch }: { page: Page; hasTouch: boolean },
   time: string,
@@ -1533,7 +1470,6 @@ Given(
   },
 );
 
-/** The chevrons beside the columns of the times step and its summary, which move them. */
 function columnArrows(page: Page): Locator {
   return currentStep(page).getByRole('button', { name: /^Día (anterior|siguiente)$/ });
 }
@@ -1556,7 +1492,6 @@ async function reachSummary(page: Page, hasTouch: boolean): Promise<void> {
 
 When('I reach the summary step', async ({ page, hasTouch }) => reachSummary(page, hasTouch));
 
-/** An option as a scenario writes it: a date or a range of days, and the time it may have. */
 export interface OptionRow {
   /** `2026-07-06`, or `2026-07-06..2026-07-09` for a range of days. */
   readonly dates: string;
@@ -1565,11 +1500,9 @@ export interface OptionRow {
 }
 
 /**
- * Walks the wizard as `name` ("Ana" unless given) from its first step to its last one, where
- * "Crear" is: the title, then the ranges of days, each saved, then the dates, and each date's
- * times when a row has one (through the times step and the summary), and the name last. The
- * months are reached forwards only, so the rows of each kind are written in the order of the
- * calendar.
+ * The months are reached forwards only and the ranges are marked before the dates: the rows of
+ * each kind are written in the order of the calendar, and a date in a month before a range's is
+ * never reached.
  */
 export async function reachLastStep(
   { page, hasTouch }: { page: Page; hasTouch: boolean },
@@ -1610,7 +1543,6 @@ export async function reachLastStep(
   await nameField(page).fill(name);
 }
 
-/** Every column of the summary, a list named after its dates: the ones off screen are inert. */
 const allSummaryColumns = (page: Page): Locator => currentStep(page).getByRole('list');
 
 const summaryColumns = (page: Page): Locator =>
@@ -1634,21 +1566,17 @@ Then('the summary on screen is:', async ({ page }, table: DataTable) => {
   }
 });
 
-/** The list of a column of the summary, closed: its options, named after its dates. */
 const summaryList = (page: Page, dates: string): Locator =>
   currentStep(page).getByRole('list', { name: columnName(dates), exact: true });
 
-/** A column of the summary, closed, as a whole: its header, its options and its "Editar". */
 const summaryColumn = (page: Page, dates: string): Locator =>
   currentStep(page).locator('.column', {
     has: page.getByRole('list', { name: columnName(dates), exact: true }),
   });
 
-/** The "Editar" of a column of a date, heard with its day; hidden until the mouse or the focus comes. */
 const editOf = (page: Page, dates: string): Locator =>
   currentStep(page).getByRole('button', { name: `Editar ${columnName(dates)}`, exact: true });
 
-/** The columns of the summary open to correct: the times step's columns, each a group. */
 const openColumns = (page: Page): Locator => currentStep(page).locator('app-hour-column');
 
 When("I press the summary's column of {string}", async ({ page, hasTouch }, dates: string) => {

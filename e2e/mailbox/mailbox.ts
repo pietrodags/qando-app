@@ -1,12 +1,7 @@
-// The acceptance run's mailbox: where the API's emails land instead of in anyone's inbox.
-// `server.ts` is the SMTP server the API sends through (playwright.config.ts starts both); the
-// steps read what arrived through `Mailbox`.
 import { randomBytes } from 'node:crypto';
 
-/** Where the mailbox listens on this computer: SMTP for the API, HTTP for the steps. */
 export const mailboxPorts = { smtp: 2525, http: 2526 } as const;
 
-/** An email as the mailbox took it. */
 export interface DeliveredEmail {
   readonly to: string;
   readonly subject: string;
@@ -14,7 +9,6 @@ export interface DeliveredEmail {
   readonly text: string;
 }
 
-/** What a code is emailed for, told by its email's subject: signing in, or deleting the account. */
 const codeSubjects = {
   'sign-in': (subject: string) => subject.endsWith(' es tu código de qando'),
   deletion: (subject: string) => subject === 'Tu código para eliminar tu cuenta de qando',
@@ -33,7 +27,6 @@ export class Mailbox {
   /** The email a step read last, for the steps that say "it" ("it contains the options"). */
   read: DeliveredEmail | undefined;
 
-  /** The scenario's own address for the one a step names: what is typed, sent and shown. */
   addressOf(named: string): string {
     const known = this.#own.get(named);
     if (known) return known;
@@ -43,17 +36,15 @@ export class Mailbox {
     return own;
   }
 
-  /** The scenario's own addresses so far, one for each address a step named. */
   get addresses(): string[] {
     return [...this.#own.values()];
   }
 
-  /** The emails delivered so far to the address a step names, oldest first. */
   emailsTo(named: string): Promise<DeliveredEmail[]> {
     return this.emailsAt(this.addressOf(named));
   }
 
-  /** The emails delivered so far to the scenario's own `address` (an event's organizer's). */
+  /** To the scenario's own `address` (an event's organizer's), oldest first. */
   async emailsAt(address: string): Promise<DeliveredEmail[]> {
     const to = encodeURIComponent(address);
     const answer = await fetch(`http://127.0.0.1:${mailboxPorts.http}/emails?to=${to}`);
@@ -70,7 +61,6 @@ export class Mailbox {
     await this.#setRefused('PUT');
   }
 
-  /** The email server takes the scenario's emails again. */
   async comeBack(): Promise<void> {
     await this.#setRefused('DELETE');
   }
@@ -86,10 +76,7 @@ export class Mailbox {
     }
   }
 
-  /**
-   * The codes emailed so far to the address a step names, oldest first: the sign-in codes, or
-   * the codes of the purposes named.
-   */
+  /** Oldest first. */
   async codesSentTo(
     named: string,
     purposes: readonly CodePurpose[] = ['sign-in'],

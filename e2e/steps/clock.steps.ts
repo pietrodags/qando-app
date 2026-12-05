@@ -32,10 +32,9 @@ When(
 );
 
 /**
- * The instant the clocks of `timeZone` show `time` on `date`: the wall time read as UTC, moved
- * back by the zone's offset the day before or the day after, whichever lands on that wall time.
- * A time the clocks skip or show twice when they change is refused rather than guessed.
- * (`Temporal` would say it in one line, but Node 24 lacks it.)
+ * The instant the clocks of `timeZone` show `time` on `date`. A time the clocks skip or show twice
+ * when they change is refused rather than guessed. (`Temporal` would say it in one line, but
+ * `engines` allows Node 24, which lacks it.)
  */
 export function localInstant(date: string, time: string, timeZone: string): Date {
   const wall = Date.parse(`${date}T${time}:00.000Z`);
