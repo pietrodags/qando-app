@@ -140,10 +140,6 @@ function underway(s: DayRef, e: DayRef, today: string): Stretch[] | Failure | nu
   return null;
 }
 
-/**
- * A month said at one end of a range of days goes to the other, or the month next to it where the
- * days would otherwise run backwards (R22). Fills `s` and `e` in place.
- */
 function shareMonth(s: DayRef, e: DayRef): void {
   if (s.month === undefined && s.day !== undefined && e.month !== undefined) {
     s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month; // "del 28 al 3 de enero": from December
@@ -216,10 +212,6 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
   if (!until) return null;
   return until < today ? fail('past') : [[today, until]];
 }
-/**
- * "De julio a septiembre": one range, from the first day of one month to the last of the other; one
- * already started gives what is left of it, unless `whole` (R31).
- */
 function throughMonths(months: MonthRef[], today: string, whole = false): Stretch[] {
   const [first, last] = [known(months[0]), known(months.at(-1))];
   const endYear = last.year ?? yearOfMonth(last.month, today);
@@ -635,7 +627,6 @@ function sameWeek(item: Item, before: Stretch[] | null, today: string): Stretch[
   return day > today ? [[day, day]] : null;
 }
 
-/** "el viernes 26 o el sábado" (R5). */
 function afterDated(
   item: Item,
   previous: Item | undefined,

@@ -115,7 +115,6 @@ interface Draft extends Omit<Item, 'text'> {
   linked?: true;
   /** Set off by a comma. */
   apposed?: true;
-  /** A holiday's own date, or what a movable one names. */
   holiday?: true;
   /** A weekend said whole ("tot el cap de setmana"). */
   whole?: true;
@@ -1391,7 +1390,6 @@ export function read(text: string, region?: string): Reading {
       next,
     });
     if (is(j, 'SAMEHOUR')) {
-      // "o el viernes a la misma hora" (R13)
       const last = [...items.flatMap((item) => item.times), ...ahead]
         .filter((time): time is TimeAt | TimeRange => Boolean(time.at ?? time.start))
         .at(-1);

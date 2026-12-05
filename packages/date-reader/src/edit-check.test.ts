@@ -146,7 +146,7 @@ describe('keepsWhen', () => {
     keeps('dissbate nit de les 23h', 'dissabte nit de les 23:00');
     keeps('Wendesday 24th or Thrusday 25th', 'Wednesday 24th or Thursday 25th');
     keeps('el sabdo 20', 'el sábado 20');
-    // … and so does one glued to another word or shortened ("eljueves", "satorsun", "dmg")
+    // … and so does one glued to another word, shortened or split in two
     keeps(
       'pasadomañana porla tarde o eljueves porlatarde',
       'pasado mañana por la tarde o el jueves por la tarde',
