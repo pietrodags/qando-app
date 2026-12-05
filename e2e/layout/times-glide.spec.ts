@@ -1,7 +1,4 @@
-// The wizard's times giving way to their summary as the browser draws it, at each width: while the
-// box that holds them glides from the one's height to the other's, it clips only what reaches
-// below the card, so the step's round arrows, which ride its bottom edge, and their shadows stay
-// whole. The wizard sends nothing before its last step, so nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
@@ -12,7 +9,6 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 /** How long the frames are recorded for: the glide takes 0.4 s, and the press a moment. */
 const RECORDED_MS = 1000;
 
-/** A frame drawn while the box glides: how far down it shows, and how far the arrows reach. */
 interface Frame {
   /** The bottom edge of what the box shows: its own, moved down by its clip's bottom inset. */
   readonly shown: number;

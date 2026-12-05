@@ -1,7 +1,4 @@
-// The hint of a range of hours being made with the keyboard ("Elige la última hora del rango."),
-// as the browser draws it above the hour that starts the range: a press on an hour under it goes
-// to the hour, which ends the range. The wizard sends nothing before its last step, so nothing is
-// stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';

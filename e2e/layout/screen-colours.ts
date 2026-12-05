@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The colours the screen shows inside a box, as `rgb(…)`: the screenshot's pixels, read by the
- * browser itself (it decodes the image), so what is measured is the drawing as it is shown.
+ * The colours of the screenshot's pixels inside a box, each as `rgb(r, g, b)`: what is drawn, not
+ * what the styles say.
  */
 export async function coloursIn(
   page: Page,

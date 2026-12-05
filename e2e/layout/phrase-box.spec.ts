@@ -1,12 +1,8 @@
-// The smart calendar's box on the dates step, as the browser draws it: it covers the calendar
-// alone, as large as it, and what is under the calendar stays where it was while the box is open
-// and once it is closed; its microphone is at the end of the text's well, half-way up, and the
-// text ends before it. The wizard sends nothing before a phrase is read, so nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { settled } from '../settled.js';
 import { currentStep } from '../steps/step-card.js';
 
-/** Where an element is drawn: its corner and its size. */
 interface Place {
   x: number;
   y: number;
@@ -38,7 +34,6 @@ async function placeOf(page: Page, element: Locator): Promise<Place> {
   return place;
 }
 
-/** The two places are the same, to less than a pixel. */
 function expectSamePlace(place: Place, other: Place): void {
   for (const side of ['x', 'y', 'width', 'height'] as const) {
     expect(place[side], side).toBeCloseTo(other[side], 0);
@@ -92,7 +87,6 @@ test('the box is as large as the calendar it covers, and nothing under it moves'
 const LONG_PHRASE =
   'todos los lunes y martes de julio y agosto por la tarde, y los fines de semana de septiembre';
 
-/** The dates step with the smart calendar's box open. */
 async function openBox(page: Page): Promise<Locator> {
   await openDates(page);
   const step = currentStep(page);
@@ -102,7 +96,6 @@ async function openBox(page: Page): Promise<Locator> {
   return box;
 }
 
-/** How far the text of a text box stays from its box's sides, in pixels. */
 async function paddingOf(text: Locator): Promise<{ start: number; end: number }> {
   return text.evaluate((field) => {
     const style = getComputedStyle(field);

@@ -1,12 +1,8 @@
-// The "+" on the corner of a range in the dates step and the "−" on the corner of a saved time, as
-// the browser lets the keyboard and the mouse reach them: the one the keyboard goes to next is in
-// the Tab order both ways, shown or not, and while not shown the mouse finds what is under it. The
-// wizard sends nothing before its last step, so nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { columns, openTimes, rangeWithTheKeyboard, saveRange } from './times-step.js';
 
-/** Saves the hours of the first column with the keyboard, each a pill under it. */
 async function savedTimes(page: Page, hours: readonly number[]): Promise<Locator> {
   await openTimes(page);
   const column = columns(page).first();
@@ -23,7 +19,6 @@ async function savedTimes(page: Page, hours: readonly number[]): Promise<Locator
   return column;
 }
 
-/** Whether the mouse, at the middle of `control`, would find it there. */
 const takesTheMouse = (control: Locator): Promise<boolean> =>
   control.evaluate((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();

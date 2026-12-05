@@ -1,14 +1,9 @@
-// The wizard's small arrows as the browser draws them: the chevrons beside the columns of times
-// are the dates step's month arrows, at rest and under the mouse; the quarter arrows beside a
-// marked time, with a mouse and with a finger; and the arrow outside the row of the day a range
-// being made has reached, red as the trash under the mouse. The wizard sends nothing before its
-// last step, so nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, test } from '@playwright/test';
 import { day, monthArrow } from '../steps/dates-calendar.js';
 import { currentStep } from '../steps/step-card.js';
 import { columns, mark, onToTimes, openDates, openTimes } from './times-step.js';
 
-/** What the eye sees of a chevron button. */
 interface Look {
   readonly width: number;
   readonly height: number;

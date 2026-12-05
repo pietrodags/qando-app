@@ -1,7 +1,4 @@
-// "Apps conectadas" as the browser lays it out, at each width: "Desconectar" at the end of each
-// row, beside its texts where they leave it room and under them where not, never over them; its
-// question in its place; with no application, the connector's address in its well inside the
-// card. The API is answered here: an account with the applications each test gives it.
+// The API is answered here: an account with the applications each test gives it.
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';

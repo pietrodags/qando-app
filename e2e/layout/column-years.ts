@@ -1,13 +1,7 @@
-// The years beside the days of a step of columns (the wizard's times and summary, the voting
-// page's times), as the browser draws them: what is measured of the step on screen, and where its
-// years are expected to be.
 import { expect, type Page } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
-/**
- * Below this width a step of columns shows three of them, and on a phone they take the step's
- * width.
- */
+/** The web's `$tablet` breakpoint (`_breakpoints.scss`). */
 export const WIDE = 650;
 
 export interface Box {
@@ -19,7 +13,6 @@ export interface Box {
   readonly height: number;
 }
 
-/** What is measured of the step on screen, read in one go. */
 export interface Drawn {
   readonly years: readonly { readonly text: string; readonly box: Box; readonly cut: number }[];
   /** The first and the last header on screen, and their months. */
@@ -81,19 +74,16 @@ export async function drawn(page: Page): Promise<Drawn> {
 export const middle = (box: Box): number => box.top + box.height / 2;
 export const centre = (box: Box): number => box.left + box.width / 2;
 
-/** The year of the first column, as wide as the card is. */
 export function expectFirstYear(page: Page, { years, first, firstMonth, back, card }: Drawn): void {
   const [year] = years;
   if (!year) throw new Error('No year');
   expect(year.cut).toBe(0);
   if ((page.viewportSize()?.width ?? 0) < WIDE) {
-    // Upright, reading upwards, in the card's margin beside the first day, from its month down.
     expect(year.box.height).toBeGreaterThan(year.box.width);
     expect(year.box.right).toBeLessThanOrEqual(first.left - 4);
     expect(year.box.left).toBeGreaterThanOrEqual(card.left + 4);
     expect(Math.abs(year.box.top - firstMonth.top)).toBeLessThanOrEqual(3);
   } else {
-    // Lying at the back arrow's edge, its line level with the first day's month.
     expect(year.box.width).toBeGreaterThan(year.box.height);
     expect(Math.abs(year.box.left - back.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(middle(year.box) - middle(firstMonth))).toBeLessThanOrEqual(2);

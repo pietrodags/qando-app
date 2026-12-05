@@ -1,9 +1,4 @@
-// Every page and step on the narrowest phones, as the browser lays them out: none is wider than the
-// screen, and in the two times steps the columns and the step's arrows stay inside their card:
-// at 320 px three columns in the wizard and two whole ones on the voting page (three would leave
-// its years no room), two whole ones in both at 280 px. A phone's browser widens its page to what it
-// holds, so the page's width is compared with the screen's, never with the window's. It runs once,
-// with the phone's project; the API is answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { settled } from '../settled.js';
@@ -16,7 +11,6 @@ const resultsId = 'r'.repeat(22);
 const july6 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null };
 const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 
-/** An event with a morning time and an evening range on each of four days. */
 const withTimes = {
   title: 'Cena de verano',
   organizerName: 'Ana',
@@ -68,7 +62,6 @@ const results = {
   confirmedOption: null,
 };
 
-/** Answers every request the pages send, with no one signed in, on a fixed day. */
 async function answerApi(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
@@ -166,7 +159,6 @@ async function openEverySection(page: Page): Promise<void> {
   }
 }
 
-/** How far each box reaches out of the content box of the card around it, in px, at most. */
 function outOfCard(boxes: Locator): Promise<number[]> {
   return boxes.evaluateAll((elements) =>
     elements.map((element) => {
@@ -189,7 +181,7 @@ const screens = [
     width: 320,
     height: 519,
     wizard: { columns: 3, columnWidth: null },
-    voting: { columns: 2, columnWidth: 94 },
+    voting: { columns: 2, columnWidth: 94 }, // three would leave its years no room
   },
   {
     width: 280,
@@ -215,6 +207,8 @@ for (const screen of screens) {
       test(`At ${screen.width} px wide, ${name} is no wider than the screen`, async ({ page }) => {
         await open(page);
         await settled(page);
+        // A phone's browser widens its page to what it holds: the page's width is compared with the
+        // screen's, never with the window's.
         const width = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(width).toBeLessThanOrEqual(screen.width);
       });

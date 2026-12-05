@@ -1,6 +1,4 @@
-// "Mis eventos" as the browser lays it out, at each width: a long list scrolls inside the card,
-// which never grows past the screen, and fades at its foot until scrolled to the end; a short one
-// does neither. The API is answered here: an account with the events each test gives it.
+// The API is answered here: an account with the events each test gives it.
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';

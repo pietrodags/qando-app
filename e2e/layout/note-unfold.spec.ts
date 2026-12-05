@@ -1,7 +1,4 @@
-// The comment of the wizard's last step as the browser draws it while it unfolds and folds, at each
-// width: what is under it, from the organizer's name down, follows its box as it grows or shrinks,
-// and never jumps when the box comes or goes; folded again, it is back where it was. The API is
-// not called for anything these checks need, so nothing is stored or sent.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
 
@@ -13,7 +10,6 @@ const NOTE_LABEL = 'Añade un comentario, si quieres.';
 /** How long the frames are recorded for: the motion takes 0.4 s, and the press a moment. */
 const RECORDED_MS = 1200;
 
-/** From the home page to the last step, with a title and Saturday 20 June. */
 async function toLastStep(page: Page): Promise<void> {
   // A clock that runs from that day: the motion counts its time by the clock, so a clock stopped
   // at a time would hold it at its start.
@@ -27,17 +23,13 @@ async function toLastStep(page: Page): Promise<void> {
   await settled(page);
 }
 
-/** A frame as drawn: the name's top under the note's question, and the height of the note's box. */
 interface Frame {
+  /** The name's top under the note's question's row: a scroll of the page changes nothing. */
   readonly name: number;
+  /** How tall the note's box is; 0 while it is not on the page. */
   readonly note: number;
 }
 
-/**
- * Every frame drawn from just before pressing the note's question until well after its motion
- * has ended: where the name is under the question's row (so that a scroll of the page changes
- * nothing), and how tall the note's box is, 0 while it is not on the page.
- */
 async function framesWhilePressed(page: Page): Promise<Frame[]> {
   const recording = currentStep(page).evaluate(
     (card, ms) =>

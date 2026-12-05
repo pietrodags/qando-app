@@ -1,7 +1,4 @@
-// The saved times of the times step as the browser draws them, at each width, with a mouse and
-// with a finger: the "−" of a pill is whole wherever its pill is, and the shadow of a column's
-// well falls on its hours alone. The wizard sends nothing before its last step, so nothing is
-// stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
@@ -104,7 +101,6 @@ function shadowCut(remove: Locator): Promise<number> {
   });
 }
 
-/** The shadow of a "−" is whole, also once the "−" has grown under the mouse. */
 async function expectShadowWhole(remove: Locator, finger: boolean): Promise<void> {
   if (!finger) await remove.hover();
   await expect.poll(() => shadowCut(remove)).toBeLessThanOrEqual(0.5);

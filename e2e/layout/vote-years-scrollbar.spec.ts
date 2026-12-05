@@ -1,9 +1,5 @@
-// The voting page's times step in a computer's browser zoomed in until its page is as narrow as a
-// phone's, with a classic scrollbar 15 px wide: the page keeps its room whether it shows it or
-// not, so the year stays inside the card and the columns, and the voter's page of them, stay as
-// they are when the scrollbar comes or goes with the page's height, also where three columns
-// barely fit. Its own file: showing scrollbars takes a browser of its own (Playwright hides them).
-// The API is answered here, so nothing is stored.
+// Its own file: showing scrollbars takes a browser of its own (Playwright hides them). The API is
+// answered here, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { eventOn, expectColumnsAndYear, toTimes } from './vote-times-step.js';

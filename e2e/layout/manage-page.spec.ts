@@ -1,8 +1,4 @@
-// The management page as the browser lays it out and as the keyboard alone uses it, at each
-// width: it never scrolls sideways, even with a long title and long links, a date can be
-// chosen, asked about and confirmed without a mouse, the deadline changed and voting closed too,
-// and its sections open and close with the keyboard; a section's heading pales under the mouse, never on a touch screen, and its
-// chevron turns up while it is open. The API is answered here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectEveryStopShowsFocus } from './focus.js';
@@ -27,7 +23,10 @@ const event = {
 
 const sentSummary = { type: 'summary', status: 'sent', sentAt: '2026-06-14T09:14:00.000Z' };
 
-/** Opens the management page, answering the API with `shown`; confirming answers it confirmed. */
+/**
+ * Opens the management page, the API answering `shown`; returns the option IDs a confirmation
+ * sends, which it answers confirmed.
+ */
 async function open(page: Page, shown: object = event): Promise<string[]> {
   const confirmed: string[] = [];
   await page.route(`**/api/events/${event.participationId}`, (route) =>
@@ -319,7 +318,6 @@ test('a confirmed date is always in sight, the links and the emails closed under
   }
 });
 
-/** `count` options on consecutive days of July, from the 6th. */
 function julyOptions(count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: randomUUID(),
@@ -413,15 +411,20 @@ test('﹀ goes down an option at a time to the last six and is spent there; ︿ 
     page.locator('button.fold-arrow').last(),
   ];
 
-  // Three presses at most: one option further each.
-  for (let press = 0; press < 9 && (await down.isEnabled()); press++) {
+  let presses = 0;
+  for (; presses < 9 && (await down.isEnabled()); presses++) {
     const from = await scrollTop(box);
     await down.click();
     await settled(box, from);
+    const first = presses + 1;
+    await expectWholeInSight(
+      box,
+      Array.from({ length: 6 }, (_, place) => first + place),
+    );
   }
+  expect(presses).toBe(3);
   await expect(down).toBeDisabled();
   await expect(down).toHaveClass(/\bspent\b/);
-  await expectWholeInSight(box, [3, 4, 5, 6, 7, 8]);
   // The third ends at the box's top or above it.
   const frame = await box.boundingBox();
   const third = await box.locator('label.option').nth(2).boundingBox();
@@ -549,14 +552,12 @@ test.describe('a section heading as the mouse finds it', () => {
   });
 });
 
-/** Where a part of the page is drawn; it must be on the page. */
 async function box(locator: Locator) {
   const found = await locator.boundingBox();
   if (found === null) throw new Error('Not on the page');
   return found;
 }
 
-/** The foot's trash and round link, each on its end of one row under the thin line. */
 async function expectFootRow(page: Page): Promise<void> {
   const foot = await box(page.locator('footer.foot'));
   const trash = page.getByRole('button', { name: 'Cancelar evento' });

@@ -1,6 +1,4 @@
-// The voting page as the keyboard alone uses it, at each width: every stop shows that it has the
-// focus, and a vote is cast from the name to the thank-you without a mouse. The API is answered
-// here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';

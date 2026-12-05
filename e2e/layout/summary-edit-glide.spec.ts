@@ -1,10 +1,4 @@
-// A column of the wizard's summary opened to correct it, as the browser draws it, at each width:
-// the card glides as a whole from its height to the new one while the column's boxes and its hours
-// take each other's place, also when one column's edit gives way to another's (a column that
-// glided on its own would make the card dip and come back up). Clipped only below its bottom edge,
-// which the step's round arrows ride with their shadows, as far above it in every frame as when
-// the card is still, and on a touch screen the row of the "+" button over them with them. The wizard sends nothing before its last
-// step, so nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
@@ -15,9 +9,7 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 /** How long the frames are recorded for: the glide takes 0.4 s, and the press a moment. */
 const RECORDED_MS = 1000;
 
-/** A frame drawn while the box that holds the summary glides. */
 interface Frame {
-  /** How tall the box is drawn. */
   readonly height: number;
   /** The bottom edge of what the box shows: its own, moved down by its clip's bottom inset. */
   readonly shown: number;
@@ -63,7 +55,6 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
         }
         const before = box.getBoundingClientRect().height;
         const arrows = (): Element[] => [...card.querySelectorAll('app-step-pager .arrow')];
-        /** How far above the box's bottom edge the arrows end, without their shadows. */
         const above = (): number =>
           box.getBoundingClientRect().bottom -
           Math.max(...arrows().map((arrow) => arrow.getBoundingClientRect().bottom));
@@ -136,10 +127,6 @@ async function still(page: Page): Promise<void> {
     .toBe('none');
 }
 
-/**
- * The frames glide one way, from the height before to the one after, never past either, with the
- * arrows as far above the bottom edge as once still.
- */
 function expectGlide({ frames, before, after, above: still, offer: row }: Recording): void {
   // Seen while it glides, over more than a few frames.
   expect(frames.length).toBeGreaterThan(5);
@@ -161,7 +148,6 @@ function expectGlide({ frames, before, after, above: still, offer: row }: Record
   }
 }
 
-/** On to the summary of the times, a time marked on the first day, once it is still. */
 async function toSummary(page: Page): Promise<void> {
   await openTimes(page, { running: true });
   await columns(page)

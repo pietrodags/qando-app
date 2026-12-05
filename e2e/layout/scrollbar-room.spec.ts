@@ -1,14 +1,4 @@
-// The room of the page's scrollbars, as the browser keeps it. Where a scrollbar takes room (a mouse
-// on Windows, or on a Mac that always shows them), a page that turned taller or shorter than the
-// screen would grow or lose it and be narrower or wider: everything centred on it would move
-// sideways, a card in the middle of a step's change among them. The page keeps that room always,
-// on every page, on both sides, so the drawing stays centred between two bands of one width. Where
-// the room is taken, the page is marked and the bands are a near-black grey that frames the
-// drawing, the page's scrollbar a lighter thumb on a track of that grey, while a box inside the
-// page that scrolls keeps the system's scrollbar; elsewhere (a trackpad on a Mac, a phone) nothing is marked and the paper's colour shows
-// past the page's ends. Playwright's Chromium hides its scrollbars but keeps their room, so the
-// frame is seen on the computer's screen; the phone's and the tablet's float them. The API is not
-// called, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { coloursIn } from './screen-colours.js';
 
@@ -16,7 +6,6 @@ const GREY = 'rgb(34, 34, 34)';
 const PAPER = 'rgb(235, 232, 218)';
 const THUMB = 'rgb(108, 108, 108)';
 
-/** The room on each side of the page, its mark and its background, as the browser has them. */
 function measure(page: Page) {
   return page.evaluate(() => {
     const root = document.documentElement;

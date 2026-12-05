@@ -1,10 +1,4 @@
-// The trash of a column of the times step as the browser draws it, at each width, with a mouse
-// and with a finger: where the screen has room for it, its place is kept, as tall as the trash,
-// so nothing under the columns moves when it comes, and from 650 px with a mouse the arrows are
-// right under it; under 650 px with a mouse the lists and the arrows stay still at every screen
-// height; on a short phone it takes no hour from the lists; it is centred under its column, and
-// its question stays inside the column. The wizard sends nothing before its last step, so
-// nothing is stored.
+// The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { columns, mark, openTimes } from './times-step.js';
@@ -16,7 +10,6 @@ function forwardTop(page: Page): Promise<number> {
     .evaluate((arrow) => arrow.getBoundingClientRect().top + window.scrollY);
 }
 
-/** How tall the list of hours of a column is. */
 function listHeight(column: Locator): Promise<number> {
   return column.locator('.hours').evaluate((list) => list.getBoundingClientRect().height);
 }

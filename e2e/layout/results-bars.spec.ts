@@ -1,13 +1,12 @@
-// The widths of the results bars as the browser lays them out: each answer keeps its exact share
-// of the 250 px bar while its count fits, and one whose count does not fit grows to fit it, the
-// others giving it room; and at any width the page never scrolls sideways. The API is answered
-// here, so the counts are exact and nothing is stored.
+// The API is answered here, so the counts are exact and nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectEveryStopShowsFocus } from './focus.js';
 import { sidewaysOverflow } from './page-overflow.js';
 
-/** The one winning date's ID: the same in every answer, as the API's, so a read again keeps its bar. */
+/**
+ * The one winning date's ID: the same in every answer, as the API's, so a read again keeps its bar.
+ */
 const OPTION_ID = randomUUID();
 
 /** The answers whose segment's width started to move, kept on the page's window. */
@@ -21,7 +20,6 @@ interface Counts {
   unavailable: number;
 }
 
-/** Results of one winning whole day with `counts`, shaped as the API answers them. */
 function results(counts: Counts) {
   const voters = counts.preferred + counts.available + counts.unavailable;
   return {
@@ -44,7 +42,6 @@ function results(counts: Counts) {
   };
 }
 
-/** The rendered width of each answer's segment in the winner's bar, in pixels. */
 async function segmentWidths(page: Page, counts: Counts): Promise<number[]> {
   await page.route('**/api/results/**', (route) => route.fulfill({ json: results(counts) }));
   await page.goto(`/results/${'r'.repeat(22)}`);

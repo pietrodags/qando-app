@@ -1,16 +1,8 @@
-// The wizard's times step, for the tests of what the browser draws on it. The wizard sends
-// nothing before its last step, so nothing is stored.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 
 const DAYS = ['sábado, 20 de junio', 'domingo, 21 de junio', 'martes, 23 de junio'];
 
-/**
- * Goes through the wizard to the times step, with a column for each of the three days, once its
- * card has come in and the step before has folded away: the lists of hours are measured at the
- * size they keep. The clock stays at 15 June, 10:00, unless it is `running` from then: the motion
- * counts its time by the clock, so a clock that stays holds whatever moves with it at its start.
- */
 export async function openTimes(page: Page, { running = false } = {}): Promise<void> {
   await openDates(page, { running });
   for (const day of DAYS) {
@@ -20,8 +12,8 @@ export async function openTimes(page: Page, { running = false } = {}): Promise<v
 }
 
 /**
- * From the dates step, with "Horario" on, to the times step with that many columns, once its card
- * has come in and the step before has folded away.
+ * From the dates step, with "Horario" still off, to the times step with `count` columns, once the
+ * step before has folded away: the lists of hours are measured at the size they keep.
  */
 export async function onToTimes(page: Page, count: number): Promise<void> {
   await currentStep(page).getByRole('switch', { name: 'Horario', exact: true }).click();
@@ -31,8 +23,9 @@ export async function onToTimes(page: Page, count: number): Promise<void> {
 }
 
 /**
- * Goes through the wizard to the dates step, on June 2026, once its card has come in. The clock
- * stays at 15 June, 10:00, unless it is `running` from then.
+ * Goes through the wizard to the dates step, on June 2026, at 15 June 10:00. The clock stays there
+ * unless `running` from then: the motion counts its time by the clock, so a clock that stays holds
+ * whatever moves at its start.
  */
 export async function openDates(page: Page, { running = false } = {}): Promise<void> {
   const now = new Date('2026-06-15T10:00:00+02:00');
@@ -70,11 +63,9 @@ export async function mark(page: Page, column: Locator, hour: number): Promise<v
   await page.keyboard.press('Enter');
 }
 
-/** The "+" that saves the range from 29 to 30 June. */
 export const saveRange = (page: Page): Locator =>
   currentStep(page).getByRole('button', {
     name: 'Guardar el rango del 29 de junio al 30 de junio',
   });
 
-/** The columns of the step, one for each day. */
 export const columns = (page: Page): Locator => currentStep(page).getByRole('group');

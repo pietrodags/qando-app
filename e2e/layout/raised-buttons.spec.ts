@@ -1,7 +1,4 @@
-// The raised buttons as the mouse finds them, at each width: under it, the raised shadow becomes a
-// thin ring and the button sinks a little, as the wizard's arrows do, each keeping its text
-// colour; a disabled button does not react, nor does any on a touch screen. The API is answered
-// here, so nothing is stored.
+// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
@@ -43,7 +40,6 @@ interface Look {
   readonly transform: string;
 }
 
-/** What a button shows of the mouse: its shadow and its scale. */
 function look(button: Locator): Promise<Look> {
   return button.evaluate((element) => {
     const { boxShadow, transform } = getComputedStyle(element);
@@ -63,7 +59,6 @@ async function sunk(page: Page): Promise<Look> {
   return { shadow, transform: 'matrix(0.98, 0, 0, 0.98, 0, 0)' };
 }
 
-/** Each button is raised at rest and sinks into the ring under the mouse, its text unchanged. */
 async function expectEachSinks(page: Page, buttons: readonly Locator[]): Promise<void> {
   const under = await sunk(page);
   for (const button of buttons) {
@@ -76,7 +71,6 @@ async function expectEachSinks(page: Page, buttons: readonly Locator[]): Promise
   }
 }
 
-/** The button stays as it is under the mouse. */
 async function expectUnmoved(page: Page, button: Locator): Promise<void> {
   await page.mouse.move(0, 0);
   const before = await look(button);

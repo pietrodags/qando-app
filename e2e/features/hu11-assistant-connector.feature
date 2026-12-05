@@ -8,8 +8,6 @@ Feature: Use qando from an AI assistant
     And "ana@example.com" owns the event "Cena de verano" with the dates "2026-07-06" and "2026-07-10" and the deadline "2026-07-01"
     And "Luis" and "Marta" have voted, so that "2026-07-10" is recommended
 
-  # Connecting
-
   Scenario: Connecting asks to sign in and to allow the assistant, once
     When "Claude" asks to connect to qando
     Then I am on the sign-in page
@@ -50,8 +48,6 @@ Feature: Use qando from an AI assistant
     Given "Claude" asked to connect to qando 11 minutes ago
     When I sign in as "ana@example.com" with the code from my email
     Then I am signed in and told to start again from the assistant
-
-  # Creating
 
   Scenario: Reading a phrase and creating the event
     Given "Claude" is connected to the account of "ana@example.com"
@@ -123,8 +119,6 @@ Feature: Use qando from an AI assistant
     Then nothing is created
     And the answer says how long to wait
 
-  # Reading
-
   Scenario: Listing my events
     Given "bea@example.com" owns the event "Partido"
     And "Claude" is connected to the account of "ana@example.com"
@@ -154,8 +148,6 @@ Feature: Use qando from an AI assistant
     And "Claude" is connected to the account of "ana@example.com"
     When the assistant reads the event "Partido"
     Then it is refused and learns nothing about "Partido"
-
-  # Confirming
 
   Scenario: Confirming takes two calls
     Given "Claude" is connected to the account of "ana@example.com"
@@ -202,8 +194,6 @@ Feature: Use qando from an AI assistant
     And "Claude" is connected to the account of "ana@example.com"
     When the assistant asks to confirm "2026-07-06" of "Cena de verano"
     Then the answer says that "viernes 10 de julio" is already confirmed
-
-  # Cancelling, closing voting and changing the deadline
 
   Scenario: Cancelling takes two calls
     Given "Claude" is connected to the account of "ana@example.com"
@@ -259,8 +249,6 @@ Feature: Use qando from an AI assistant
     And "Claude" is connected to the account of "ana@example.com"
     When the assistant changes the deadline of "Cena de verano" to "2026-07-05"
     Then the answer says that "viernes 10 de julio" is already confirmed
-
-  # Disconnecting
 
   Scenario: "Apps conectadas" lists the assistant, and "Desconectar" ends its access at once
     Given "Claude" is connected to the account of "ana@example.com"

@@ -1,6 +1,5 @@
-// The dot beside every step's label, as the browser draws it: one colour on every step, in the
-// wizard and on the voting page, as "Editar opciones" draws its steps with the wizard's. The API
-// is answered here, so this runs against any URL.
+// Nothing is stored: the wizard writes nothing to the database until "Crear" is pressed, and the
+// voting page's event is answered here.
 import { expect, type Locator, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 

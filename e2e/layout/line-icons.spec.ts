@@ -1,7 +1,4 @@
-// The bare line icons on the page background, as the mouse finds them: the header's "Entrar"
-// icon, its account circle and the waves' play/pause button grow a little lighter under the
-// mouse, alike; on a touch screen none reacts. The API is answered here, so these run against
-// any URL.
+// The API is answered here, so these run against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 // With motion: it watches the waves' button, which reduced motion leaves out.
@@ -18,7 +15,6 @@ function opacity(icon: Locator): Promise<string> {
   return icon.evaluate((element) => getComputedStyle(element).opacity);
 }
 
-/** The icon is fully drawn at rest and a little lighter under the mouse. */
 async function expectLighterUnderTheMouse(page: Page, icon: Locator): Promise<void> {
   await page.mouse.move(640, 400);
   await expect.poll(() => opacity(icon)).toBe('1');
