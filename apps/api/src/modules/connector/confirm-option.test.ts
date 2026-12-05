@@ -67,7 +67,6 @@ const anas = (event: Partial<StoredManagedEvent> = {}): Record<string, TestManag
   Xc7Tt: { status: 'cancelled', title: 'Cumpleaños' },
 });
 
-/** Both at 10:00 in Madrid. */
 const mondayMorning = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 

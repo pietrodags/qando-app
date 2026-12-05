@@ -39,7 +39,7 @@ export interface SmtpSettings {
 const connectionTimeoutMs = 10_000;
 const socketTimeoutMs = 20_000;
 
-/** One connection per email (no pool), as emails are few: the outbox sends them one at a time. */
+/** One connection per email (no pool), as emails are few. */
 export function smtpEmail({ host, port, secure, user, password, from }: SmtpSettings): SendEmail {
   const senderDomain = from.slice(from.lastIndexOf('@') + 1).replace('>', '');
   const transport = nodemailer.createTransport({

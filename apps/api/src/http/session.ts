@@ -113,7 +113,6 @@ export function ownPagesOnly(sessions: Sessions): RequestHandler {
   };
 }
 
-/** The route reads the account with `signedInAccount`. */
 export function sessionReader(sessions: Sessions): RequestHandler[] {
   const read: RequestHandler = async (request, response, next) => {
     if (!(await sessions.carried(request.headers))) {

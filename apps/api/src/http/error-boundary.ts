@@ -26,7 +26,6 @@ export const logToStandardError: ErrorLog = (entry) => {
   console.error(JSON.stringify(entry));
 };
 
-/** The last middleware. */
 export function errorBoundary(log: ErrorLog): ErrorRequestHandler {
   return (
     error: unknown,

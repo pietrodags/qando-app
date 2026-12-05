@@ -415,10 +415,6 @@ export function createAuth({
 
 export type Auth = ReturnType<typeof createAuth>;
 
-/**
- * None of Better Auth's own session routes is served: qando's routes call it, behind their own
- * Origin check.
- */
 export function sessionsOf(auth: Auth): Sessions {
   return {
     carried: (headers) =>
