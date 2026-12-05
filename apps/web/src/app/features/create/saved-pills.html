@@ -1,7 +1,7 @@
 <!--
-  ︿ ﹀ are there while a stacked list scrolls, for the mouse and the finger; the keyboard reaches
-  each pill, and the list follows. Greyed with a class, never disabled: a button disabled while it
-  is held may not hear the pointer lift, and would go on repeating.
+  ︿ ﹀ are for the mouse and the finger; the keyboard reaches each pill, and the list follows.
+  Greyed with a class, never disabled: a button disabled while it is held may not hear the pointer
+  lift, and would go on repeating.
 -->
 @if (fold.folded()) {
   <button
@@ -35,9 +35,6 @@
           [ngTemplateOutletContext]="{ $implicit: pill }"
         />
       </button>
-      <!-- A mouse and the keyboard find it on the pill while none is pinned; without a mouse it is
-           there only on the pinned pill, never to be pressed unseen; and on none while the page
-           takes it from them. -->
       @if (removable() && (touch() ? pill.item === pinned() : pinned() === null)) {
         <button
           type="button"

@@ -1,8 +1,5 @@
 @use 'controls';
 
-// The questions a reading asks, one under another with a thin line between them: each a sentence
-// and, under it, its two answers side by side, raised pills. The answer picked lies flat, in the
-// green of a day that is chosen.
 :host {
   display: block;
   text-align: start;

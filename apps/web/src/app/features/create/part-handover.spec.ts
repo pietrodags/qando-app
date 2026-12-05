@@ -16,7 +16,6 @@ describe('PartHandover', () => {
     removeTestPage();
   });
 
-  /** A part on the page, until `end`. */
   function part(): { readonly ref: DestroyRef; readonly end: () => void } {
     const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     return {

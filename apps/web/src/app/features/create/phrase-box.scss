@@ -1,12 +1,6 @@
 @use 'breakpoints' as bp;
 @use 'calendar';
 
-// The box of the smart calendar, over the calendar and with its place: level with the step's
-// card, with a thin outline as an hour column before its first time. The text is in a white well
-// as the wizard's other text fields, the count of its characters under the well's end, and under
-// them what the reading says.
-// What it holds is in its middle, but never under its "X": two spacers share the room left, the
-// first one never shorter than the "X"'s room less the box's padding.
 :host {
   @include calendar.card;
 
@@ -26,6 +20,8 @@
     padding-inline: var(--q-space-8);
   }
 
+  // What it holds is in its middle, but never under its "X": two spacers share the room left, the
+  // first one never shorter than the "X"'s room less the box's padding.
   &::before,
   &::after {
     content: '';
@@ -37,7 +33,9 @@
   }
 }
 
-// With one line of text the well is a pill, as a text field; with more it keeps that corner.
+// The surface and the padding of the wizard's text field (`.field` in `organizer-name-field.scss`),
+// with a corner of its own: with one line of text the well is a pill, as that field; with more it
+// keeps that corner.
 .grow {
   display: grid;
   border-radius: calc(var(--q-space-6) + 0.5lh);
@@ -69,14 +67,14 @@
   line-height: inherit;
 }
 
-// The microphone, where the browser has one, is at the end of the well, half-way up however
-// tall the text makes it, and the text ends before it.
 app-dictation {
   grid-area: 1 / 1;
   place-self: center end;
   margin-inline-end: var(--q-space-5);
 }
 
+// `Dictation` draws nothing where the browser has no speech recognition: the text ends before the
+// microphone only where there is one.
 .grow:has(app-dictation:not(:empty)) {
   &::after,
   .text {
@@ -110,7 +108,6 @@ app-dictation {
   flex-direction: column;
   align-items: center;
 
-  // Room above what it says, and none while it says nothing.
   &:not(:empty) > :first-child {
     margin-top: var(--q-space-7);
   }
@@ -139,8 +136,6 @@ app-time-questions {
   }
 }
 
-// The "X", over its top right corner: a bare cross, as a notice's. Below 650 px the box reaches
-// into the step card's padding, and the "X" keeps to the step's own edge.
 .closer {
   position: absolute;
   z-index: var(--q-z-cell);

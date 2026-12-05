@@ -1,8 +1,5 @@
 @use 'controls';
 
-// Saved items, each a pill, in a white well; where the well goes is up to the page, and so is
-// what a pill reads. Side by side, wrapping into rows; or stacked, one under another (below).
-
 :host {
   display: block;
 }
@@ -60,16 +57,13 @@
     }
   }
 
-  // Pinned: the pill sinks a little and takes the colour of its band on the calendar.
+  // The colour of the band its page draws for the pinned item.
   .pinned & {
     background: var(--q-available-soft-bg);
     transform: scale(0.9);
   }
 }
 
-// The "−" that deletes a saved item, on the corner of its pill: under the mouse or with the
-// keyboard's focus on the pill; without a mouse, whenever it is there (SavedPills says when). Tab
-// goes from a pill to its "−" and on to the next pill, and Shift+Tab back.
 .remove {
   --round: calc(var(--q-space-6) + var(--q-space-2));
   --from-bottom: calc(var(--q-space-3) * -1);
@@ -99,8 +93,6 @@
   }
 }
 
-// Stacked: a narrow column, as wide as its page makes it. Its pills are square, as wide as the
-// list and 28 px tall, four in sight at most: with more, ︿ over the well and ﹀ under it.
 :host(.stacked) {
   // How far the "−" of a pill and its shadow reach past the end of the well.
   --overhang: var(--q-space-4);
@@ -109,7 +101,7 @@
   display: flex;
   flex-direction: column;
 
-  // The height of ︿ ﹀.
+  // `--fold-size`: the height of ︿ ﹀.
   @include controls.fold-size;
 
   // The floor of the well under the pills, and over them the shadow its walls cast: it falls on
@@ -150,16 +142,15 @@
   background: none;
   box-shadow: none;
 
-  // ScrollFold makes it as tall as four pills; the rest scroll without a scrollbar: ︿ ﹀, the
-  // wheel and the finger move it. A list that scrolls cuts what reaches out of it: it is wider
-  // than the well at its end, for the "−" on the corner of a pill to be whole, with its shadow.
+  // `ScrollFold` gives it the class and its height. A list that scrolls cuts what reaches out of
+  // it: it is wider than the well at its end, for the "−" on the corner of a pill to be whole, with
+  // its shadow.
   &.folded {
     margin-inline-end: calc(var(--overhang) * -1);
     padding-inline-end: calc(var(--q-space-2) + var(--overhang));
     overflow: hidden auto;
     overscroll-behavior: contain;
     scroll-padding-block: var(--q-space-4);
-    // It rests with whole pills in sight: on the next one the way it was going.
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
 
@@ -175,10 +166,10 @@
   scroll-snap-stop: always;
 }
 
-// What it reads on one line, its parts on one baseline, in the middle of the pill; their sizes
-// are up to the page.
 :host(.stacked) .pill-view {
   flex: 1;
+  // `align-content` centres only in a container that wraps: what it reads is in the middle of the
+  // pill, its parts on one baseline.
   flex-wrap: wrap;
   align-content: center;
   align-items: baseline;
@@ -191,23 +182,22 @@
   white-space: nowrap;
 }
 
-// The "−" hangs from the corner of its pill, over the shadow of the well's walls. A list that
-// scrolls cuts what is under it and past its end: the circle and its shadow, also grown under the
-// mouse, reach no lower than the list's padding and no further than the list is wider than its
-// well. Without a mouse the circle is smaller than on a wide pill, for it to hide no more of the
-// short one it hangs from.
+// A list that scrolls cuts what is under it and past its end: the circle and its shadow, also grown
+// under the mouse, reach no lower than the list's padding and no further than the list is wider
+// than its well.
 :host(.stacked) .remove {
   --from-bottom: calc(var(--q-space-1) * -1);
   --from-end: calc((var(--q-space-2) + var(--q-space-1)) * -1);
 
+  // Over the shadow of the well's walls.
   z-index: 1;
 }
 
+// Smaller than on a wide pill, for it to hide no more of the short one it hangs from.
 :host(.stacked.touch) .remove {
   --round: var(--q-space-8);
 }
 
-// ︿ ﹀: each scrolls the list a pill at a time, and is grey with nothing more that way.
 .fold {
   @include controls.fold-arrow;
 }

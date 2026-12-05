@@ -6,7 +6,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { SmartCalendarToggle } from './smart-calendar-toggle';
 import toggleStyles from './smart-calendar-toggle.scss' with { loader: 'text' };
 
-/** A page with the sparkles beside its question: it opens and closes its box when told. */
 @Component({
   imports: [SmartCalendarToggle],
   template: `
@@ -45,12 +44,10 @@ describe('SmartCalendarToggle', () => {
     return found;
   }
 
-  /** What is said over the sparkles; `null` while nothing is. */
   function tip(): string | null {
     return element().querySelector('app-tooltip')?.textContent.trim() ?? null;
   }
 
-  /** The pointer, a mouse unless said, as the browser tells it. */
   function fire(target: Element, type: string, init: { pointerType?: string; to?: Element } = {}) {
     const event = new MouseEvent(type, { bubbles: true, relatedTarget: init.to ?? null });
     Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });

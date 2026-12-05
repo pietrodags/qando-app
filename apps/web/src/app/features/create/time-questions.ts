@@ -20,26 +20,16 @@ import { type QuestionLine, questionLines } from './reading-words';
 
 type Question = DateInterpretation['questions'][number];
 
-/** The reading picked for each question, in their order; none for one not answered yet. */
 type Picked = readonly (HalfOfDay | undefined)[];
 
-/**
- * The questions a phrase's reading asks about times said without their half of the day ("a las
- * 8"), one under another: each a sentence with its days in bold and its two readings as buttons,
- * the morning first. They are answered in any order, and an answer can be changed while another
- * question has none; once every question has its answer, they are told through `answered`, in the
- * order of the questions. The first answer takes the focus when the questions show. Other
- * questions in their place start again, with no answer picked.
- */
 @Component({
   selector: 'app-time-questions',
   styleUrl: './time-questions.scss',
   templateUrl: './time-questions.html',
 })
 export class TimeQuestions {
-  /** The questions of a reading, in its order. */
   readonly questions = input.required<readonly Question[]>();
-  /** Every question has its answer. */
+  /** Every question has its answer: the answers, in the order of the questions. */
   readonly answered = output<readonly HalfOfDay[]>();
 
   private readonly transloco = inject(TranslocoService);

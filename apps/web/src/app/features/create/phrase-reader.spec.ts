@@ -30,7 +30,6 @@ describe('the reader of a phrase', () => {
     vi.useRealTimers();
   });
 
-  /** The browser speaks `language`, as `navigator` says it. */
   function browserIn(language: string): void {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
   }

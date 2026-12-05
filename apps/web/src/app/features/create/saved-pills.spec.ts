@@ -6,7 +6,6 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type SavedPill, SavedPills } from './saved-pills';
 import pillsStyles from './saved-pills.scss' with { loader: 'text' };
 
-/** A pill as a page gives it: what the list needs, and a label for the page's own template. */
 interface Named extends SavedPill<string> {
   readonly label: string;
 }
@@ -48,7 +47,6 @@ class Host {
   readonly pinned = signal<string | null>(null);
   readonly previewed: (string | null)[] = [];
   readonly removed: string[] = [];
-  /** The page deletes the item of every "−" pressed. */
   deleting = false;
 
   remove(item: string): void {
@@ -57,7 +55,6 @@ class Host {
   }
 }
 
-/** A page that says only which pills there are. */
 @Component({
   imports: [SavedPills],
   template: `<app-saved-pills [pills]="pills()">
@@ -73,7 +70,6 @@ describe('SavedPills', () => {
   let page: Host;
   let scrolls: ScrollToOptions[];
 
-  /** The list lays its pills out as a browser would, one under another. */
   function layOut(): void {
     const top = 100;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -109,7 +105,6 @@ describe('SavedPills', () => {
     fixture = TestBed.createComponent(Host);
     page = fixture.componentInstance;
     page.pills.set(items.map(named));
-    // A computer with a mouse, and the pills side by side, unless the page says otherwise.
     prepare(page);
     scrolls = [];
     layOut();
@@ -133,7 +128,6 @@ describe('SavedPills', () => {
     return [...host().querySelectorAll<HTMLElement>(selector)];
   }
 
-  /** A pill, by its place: the pill itself, what shows its label, and its "−" if it has one. */
   function pill(place: number): {
     item: HTMLElement;
     view: HTMLElement;

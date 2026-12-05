@@ -15,7 +15,6 @@ import { timesOf } from './day-times';
 import { PhraseBox, type PhraseMarked } from './phrase-box';
 import boxStyles from './phrase-box.scss' with { loader: 'text' };
 
-/** A page that shows the box while it is open, and holds its text. */
 @Component({
   imports: [PhraseBox],
   template: `
@@ -40,7 +39,6 @@ class Page {
 
 const UNCLEAR = 'No hemos entendido bien tu petición. Prueba a ser más específico.';
 
-/** The reading of a phrase that gives one day and tells nothing. */
 function oneDay(date: string): DateInterpretation {
   return {
     options: [{ dates: { kind: 'single', date }, time: null }],
@@ -51,7 +49,6 @@ function oneDay(date: string): DateInterpretation {
   };
 }
 
-/** The reading of a phrase that gives no dates. */
 function nothing(): DateInterpretation {
   return {
     options: [],
@@ -63,8 +60,8 @@ function nothing(): DateInterpretation {
 }
 
 /**
- * The reading of "el viernes por la tarde y el sábado a las 8", written on Monday 15 June 2026:
- * two days, a time to ask about and a time not understood.
+ * "el viernes por la tarde y el sábado a las 8"; this phrase and those below are written on Monday
+ * 15 June 2026.
  */
 function withQuestion(): DateInterpretation {
   return {
@@ -86,10 +83,7 @@ function withQuestion(): DateInterpretation {
   };
 }
 
-/**
- * The reading of "el sábado de 8 a 20:30", written on Monday 15 June 2026: an event can hold 8:00
- * to 20:30, not 20:00 to 20:30.
- */
+/** "el sábado de 8 a 20:30": an event can hold 8:00 to 20:30, not 20:00 to 20:30. */
 function withReadingLeftOut(): DateInterpretation {
   return {
     options: [
@@ -110,7 +104,7 @@ function withReadingLeftOut(): DateInterpretation {
   };
 }
 
-/** The reading of "el lunes a las 10 o el martes a las 5", written on Monday 15 June 2026. */
+/** "el lunes a las 10 o el martes a las 5". */
 function withTwoQuestions(): DateInterpretation {
   return {
     options: [
@@ -137,10 +131,7 @@ function withTwoQuestions(): DateInterpretation {
   };
 }
 
-/**
- * The reading of "el lunes de 9 a 9:30", written on Monday 15 June 2026: no event can hold 9:00 to
- * 9:30 nor 21:00 to 21:30, so nothing is asked and the Monday is a whole day.
- */
+/** "el lunes de 9 a 9:30": no event can hold 9:00 to 9:30 nor 21:00 to 21:30. */
 function withQuestionNotAsked(): DateInterpretation {
   return {
     options: [{ dates: { kind: 'single', date: '2026-06-22' }, time: null }],
@@ -161,7 +152,6 @@ function withQuestionNotAsked(): DateInterpretation {
 describe('PhraseBox', () => {
   let fixture: ComponentFixture<Page>;
   let httpTesting: HttpTestingController;
-  /** The last phrase the test had read, done once the box has taken its answer. */
   let reading: Promise<void>;
 
   beforeEach(() => {
@@ -176,7 +166,6 @@ describe('PhraseBox', () => {
     httpTesting.verify();
   });
 
-  /** The box open on a page that holds `text`. */
   async function render(text = '', timed = false): Promise<void> {
     fixture = TestBed.createComponent(Page);
     page().text.set(text);
@@ -212,7 +201,6 @@ describe('PhraseBox', () => {
     await fixture.whenStable();
   }
 
-  /** A key goes down on the text box; says whether the box kept it from writing. */
   async function key(init: KeyboardEventInit): Promise<boolean> {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
     field().dispatchEvent(event);
@@ -225,21 +213,18 @@ describe('PhraseBox', () => {
     await fixture.whenStable();
   }
 
-  /** The API answers the one phrase it was asked to read. */
   async function answer(read: DateInterpretation): Promise<void> {
     httpTesting.expectOne('/api/date-interpretations').flush(read);
     await reading;
     await fixture.whenStable();
   }
 
-  /** The API leaves the one phrase it was asked to read unread. */
   async function refuse(status: number): Promise<void> {
     httpTesting.expectOne('/api/date-interpretations').flush('', { status, statusText: 'No' });
     await reading;
     await fixture.whenStable();
   }
 
-  /** The phrases the API has been asked to read and has not answered. */
   function asked(): string[] {
     return httpTesting
       .match('/api/date-interpretations')
@@ -250,7 +235,6 @@ describe('PhraseBox', () => {
     return host().querySelector('.counter')?.textContent.trim();
   }
 
-  /** What a live region of the box says, each of its lines; `[]` while it says nothing. */
   function said(role: 'status' | 'alert'): string[] {
     const region = host().querySelector(`[role="${role}"]`);
     if (!region) throw new Error(`No ${role}`);
@@ -259,7 +243,6 @@ describe('PhraseBox', () => {
     );
   }
 
-  /** The cross of the notice a live region shows. */
   function cross(role: 'status' | 'alert'): HTMLButtonElement {
     const found = host().querySelector<HTMLButtonElement>(`[role="${role}"] app-notice-box button`);
     if (!found) throw new Error('No cross');
@@ -481,14 +464,12 @@ describe('PhraseBox', () => {
     });
   });
 
-  /** The questions the box asks, each as it reads. */
   function questions(): string[] {
     return [...host().querySelectorAll('app-time-questions p')].map((each) =>
       each.textContent.replace(/\s+/g, ' ').trim(),
     );
   }
 
-  /** Presses the answer that reads so. */
   async function pick(shown: string): Promise<void> {
     const found = [...host().querySelectorAll<HTMLButtonElement>('app-time-questions button')].find(
       (each) => each.querySelector('[aria-hidden="true"]')?.textContent === shown,
@@ -498,7 +479,6 @@ describe('PhraseBox', () => {
     await fixture.whenStable();
   }
 
-  /** The times each phrase read left on a day. */
   function timesMarked(date: string): unknown[] {
     return page().marked.map(({ selection }) => {
       const day = selection.times[date];
@@ -802,7 +782,6 @@ describe('PhraseBox', () => {
       return found;
     }
 
-    /** The microphone pressed: the recognizer that listens. */
     async function dictate(): Promise<TestRecognizer> {
       mic().click();
       await fixture.whenStable();
@@ -946,7 +925,6 @@ describe('PhraseBox', () => {
   });
 
   describe('its "X"', () => {
-    /** The box's "X", by its name. */
     function closer(): HTMLButtonElement {
       const found = host().querySelector<HTMLButtonElement>(
         'button[aria-label="Cerrar el calendario inteligente"]',
