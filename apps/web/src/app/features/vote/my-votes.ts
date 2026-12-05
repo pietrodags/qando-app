@@ -240,9 +240,7 @@ function readStored(eventId: string): string | null {
 
 function store(eventId: string, token: string, linked = false): void {
   try {
-    // A token from a link is never stored without its mark, even between two writes, which
-    // another tab may read: the token leaves before the mark changes and comes back last.
-    localStorage.removeItem(storageKey(eventId));
+    // The mark first: a token from a link is never stored without it.
     if (linked) localStorage.setItem(linkKey(eventId), token);
     else localStorage.removeItem(linkKey(eventId));
     localStorage.setItem(storageKey(eventId), token);
