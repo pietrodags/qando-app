@@ -80,7 +80,6 @@ describe('SignInCode', () => {
     });
     fixture.componentInstance.changeEmail.subscribe(() => changeEmail++);
     fixture.componentInstance.codeSent.subscribe((seconds) => codesSent.push(seconds));
-    document.body.append(fixture.nativeElement as HTMLElement);
     await pass();
   }
 

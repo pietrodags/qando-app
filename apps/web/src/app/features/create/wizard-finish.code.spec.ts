@@ -85,7 +85,6 @@ describe('WizardFinish, "Crear" with a code', () => {
     createdEvents = [];
     fixture.componentInstance.sending.subscribe((on) => sending.push(on));
     fixture.componentInstance.created.subscribe((event) => createdEvents.push(event));
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

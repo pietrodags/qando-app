@@ -101,7 +101,6 @@ export class RowDrag {
     }
     if (!press.dragging) {
       const distance = Math.hypot(event.clientX - press.x, event.clientY - press.pressedY);
-      // A finger that moves before it has rested is scrolling the list.
       if (!press.mouse || distance <= START_PX) return;
     }
     press.y = event.clientY;

@@ -44,17 +44,11 @@ class Host {
 describe('WizardTimes, saving times', () => {
   let fixture: ComponentFixture<Host>;
 
-  afterEach(() => {
-    (fixture.nativeElement as HTMLElement).remove();
-  });
-
   async function render(selection: DateSelection, noMouse: boolean): Promise<void> {
     installTestScreen({ [WIDE]: true, [NO_MOUSE]: noMouse });
     TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.selection.set(selection);
-    // In the page: the focus is followed, and a click reaches the document.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

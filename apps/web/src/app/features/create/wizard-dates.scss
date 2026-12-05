@@ -82,7 +82,6 @@ app-smart-calendar-toggle {
 }
 
 // The tip covers part of the days above the day held: a press there goes through to the day.
-// The sparkles' tip is not one of these: the mouse may rest on it to read it.
 .calendar > app-tooltip {
   pointer-events: none;
 }

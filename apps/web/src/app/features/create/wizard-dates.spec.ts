@@ -587,7 +587,6 @@ describe('WizardDates', () => {
       await render();
       await drag(day(18), day(20));
 
-      // The mouse comes back with no button down.
       fire(day(20), 'pointermove', { x: 200, buttons: 0 });
       await fixture.whenStable();
 
@@ -599,7 +598,6 @@ describe('WizardDates', () => {
     it('goes on in the next month when the mouse rests at the side of the days', async () => {
       await render();
       fakeWaits();
-      // The days are 300 px wide, from 100 to 400.
       grid().getBoundingClientRect = () => new DOMRect(100, 0, 300, 200);
       fire(day(29), 'pointerdown', { x: 200 });
       fire(grid(), 'pointermove', { x: 395 });
@@ -775,7 +773,6 @@ describe('WizardDates', () => {
       // No click came with the lift.
       vi.advanceTimersByTime(0);
 
-      // Enter on a button: the key, then a click that no pointer made.
       day(18).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       day(18).click();
       fixture.detectChanges();
@@ -935,7 +932,6 @@ describe('WizardDates', () => {
       await swipe([150], 100, false);
 
       expect(strip().style.translate).toBe('-50px');
-      // June and August.
       expect(glimpses()).toEqual(['before 30', 'after 31']);
       expect(title()).toBe('Julio 2026');
     });
@@ -953,7 +949,6 @@ describe('WizardDates', () => {
       expect(august[3]?.classList.contains('marked')).toBe(true);
       expect(august.filter((each) => each.classList.contains('marked'))).toHaveLength(1);
       const june = all('.glimpse.before .day');
-      // Before today, 15 June, a day cannot be chosen.
       expect(june[13]?.classList.contains('off')).toBe(true);
       expect(june[14]?.classList.contains('off')).toBe(false);
       expect(june[19]?.classList.contains('marked')).toBe(true);
@@ -978,7 +973,6 @@ describe('WizardDates', () => {
       expect(strip().style.translate).toBe('');
       expect(strip().classList.contains('gliding')).toBe(true);
       expect(strip().style.getPropertyValue('--glide-from')).toBe(`${String(-90 + 370)}px`);
-      // July and September.
       expect(glimpses()).toEqual(['before 31', 'after 30']);
 
       await glided();
@@ -1329,7 +1323,6 @@ describe('WizardDates', () => {
     it('lets go without a range when the day held is no longer an end to begin from', async () => {
       await render();
       await hold(day(18));
-      // The page gives other dates: the day held is between the ends of a range now.
       fixture.componentRef.setInput('selection', ranges([17, 19]));
 
       await click(day(21));
@@ -2160,7 +2153,6 @@ describe('WizardDates', () => {
       await render();
       await drag(day(17), day(19));
       await drop();
-      // Released, the mouse is over the day again.
       await enter(day(19));
       expect(marked()).toEqual(['17', '18', '19']);
       expect(offered()).toEqual([]);
@@ -2421,7 +2413,6 @@ describe('WizardDates', () => {
       expect(element().querySelector('.saved-title')?.textContent.trim()).toBe(
         'Pasa el ratón para visualizar estas fechas.',
       );
-      // Screen readers hear the pill's own words, with "a" in place of the arrow.
       expect(pill(1).view.hasAttribute('aria-label')).toBe(false);
       expect(pill(1).view.textContent.replace(/\s+/g, ' ').trim()).toBe('Lun 29 ➔a Jue 2');
       expect(pill(1).view.querySelector('.visually-hidden')?.textContent).toBe('a');
@@ -2591,7 +2582,6 @@ describe('WizardDates', () => {
       await click(button('Mes siguiente'));
       expect(viewed()).toEqual({ days: [], pinned: false });
 
-      // Let go for good: back in its month the range is a pill like the others.
       await click(button('Mes anterior'));
       expect(viewed()).toEqual({ days: [], pinned: false });
       expect(all('.pill-view').map((each) => each.getAttribute('aria-pressed'))).toEqual([
@@ -2775,7 +2765,6 @@ describe('WizardDates', () => {
       expect(adder()).toBeNull();
       expect(all('.tools')).toHaveLength(1);
       expect(grid().classList.contains('adding')).toBe(true);
-      // The focus the button had goes to the first "+".
       expect(document.activeElement).toBe(plusOn(19));
     });
 
@@ -3000,7 +2989,6 @@ describe('WizardDates', () => {
       await clearAll();
       expect(hint()).toBe('');
 
-      // The next press is a date of its own, not the last day of a range.
       await click(day(19));
       expect(selection()).toEqual({ ...NO_DATES, singles: [june(19)] });
     });
@@ -3061,7 +3049,6 @@ describe('WizardDates', () => {
         '50 de 60 opciones',
       );
 
-      // A range saved is the option it was.
       await click(plusOn(19) ?? day(1));
       expect(pills()).toHaveLength(2);
       expect(counter()).toBe('50 de 60 opciones');
@@ -3089,7 +3076,6 @@ describe('WizardDates', () => {
       expect(counter()).toBe('60 de 60 opciones');
       expect(hint()).toBe('');
 
-      // A date removed makes room for another.
       await click(day(29));
       expect(counter()).toBe('59 de 60 opciones');
       expect(full()).toBe(false);
@@ -3105,7 +3091,6 @@ describe('WizardDates', () => {
       await drop();
       expect(selection()).toEqual(options(60));
 
-      // A free day is held all the same; a range that would be the 61st option is not made.
       await hold(day(29));
       expect(hint()).toBe('Elige el último día del rango.');
       expect(look(29)).toBe('drag-anchor');
@@ -3114,7 +3099,6 @@ describe('WizardDates', () => {
       expect(hint()).toBe('');
       expect(look(29)).toBe('');
 
-      // Pressed again, the day held stays free.
       await hold(day(29));
       await click(day(29));
       expect(selection()).toEqual(options(60));
@@ -3467,7 +3451,6 @@ describe('WizardDates', () => {
         await open();
         expect(hint()).toBe('');
 
-        // Back on the calendar, the next press is a date of its own, not the last day of a range.
         await click(asker());
         await click(day(19));
         expect(selection()).toEqual({ ...NO_DATES, singles: [june(19)] });
@@ -3505,7 +3488,6 @@ describe('WizardDates', () => {
         await click(button('Generar fechas'));
 
         expect(asked()).toEqual([]);
-        // Nor does it go on to the next step, though dates are marked.
         expect(went).toEqual([]);
       });
 

@@ -157,7 +157,6 @@ export class WizardDates implements OnInit {
   private readonly asker = viewChild.required(SmartCalendarToggle);
   protected readonly box = viewChild(PhraseBox);
   private readonly toaster = inject(Toaster);
-  /** The dates as the last phrase that replaced others left them: its undo is for them alone. */
   private phraseDates: DateSelection | null = null;
   private withdrawUndo: () => void = () => undefined;
   private readonly firstDay = signal<string>(today());
@@ -308,10 +307,6 @@ export class WizardDates implements OnInit {
     () => this.grid().days.find(({ date }) => date === this.tabStop())?.range ?? null,
   );
 
-  /**
-   * A range has just been made: the click of that same press, on its way to the page, does not
-   * let go the pill the range may have pinned.
-   */
   private justMade = false;
 
   private readonly dayButtons = viewChildren<ElementRef<HTMLButtonElement>>('dayButton');
@@ -453,7 +448,6 @@ export class WizardDates implements OnInit {
   }
 
   protected slide(by: number): void {
-    // A new slide takes the days from where they are, partly through a glide too.
     if (this.brought() === null) this.slideFrom = this.gliding() ? this.shownAt() : 0;
     this.gliding.set(false);
     this.brought.set(this.within(this.slideFrom + by));
@@ -588,8 +582,7 @@ export class WizardDates implements OnInit {
   protected goOn(): void {
     if (this.dragging() || this.finish()?.busy === true) return;
     this.rereadToday();
-    // A day still held goes on as when it is pressed again: a date of its own, or free still
-    // with every option taken.
+    // A day still held is taken as when it is pressed again.
     const held = this.held();
     if (held !== null) this.choose(held, held);
     if (!this.empty()) this.next.emit();

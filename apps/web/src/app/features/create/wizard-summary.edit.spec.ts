@@ -91,7 +91,6 @@ describe('WizardSummary, correcting a column', () => {
   });
 
   afterEach(() => {
-    (fixture.nativeElement as HTMLElement).remove();
     vi.restoreAllMocks();
   });
 
@@ -115,7 +114,6 @@ describe('WizardSummary, correcting a column', () => {
     if (left) TestBed.inject(PartHandover).leave();
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.selection.set(selection);
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

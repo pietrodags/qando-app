@@ -148,7 +148,6 @@ describe('DayDrag', () => {
     expect(host.drops).toEqual([{ from: '2026-06-16', to: '2026-06-18', onDay: false }]);
     expect(host.drags).toHaveLength(1);
 
-    // The drag is over: the mouse moving on is not followed.
     fire(day(17), 'pointermove', { x: 240 });
     expect(host.drags).toHaveLength(1);
   });
@@ -299,13 +298,13 @@ describe('DayDrag', () => {
       host.directive().rested('2026-06-16');
     }
 
-    /** The finger slides: its events keep the day it pressed as their target. */
+    // Once rested, the finger's pointer is kept by the grid: its moves and its lift come there.
     function slideOver(over: Element | null, x = 240): void {
-      fire(day(16), 'pointermove', { ...finger, x, over });
+      fire(find('.grid'), 'pointermove', { ...finger, x, over });
     }
 
     function lift(): void {
-      fire(day(16), 'pointerup', { ...finger, buttons: 0, over: under });
+      fire(find('.grid'), 'pointerup', { ...finger, buttons: 0, over: under });
     }
 
     it.each(['touch', 'pen'])('does not begin by moving, however far (%s)', (pointerType) => {
@@ -557,7 +556,6 @@ describe('DayDrag', () => {
 
     expect(host.drags).toHaveLength(1);
     expect(host.drops).toEqual([]);
-    // Nor swallows clicks.
     let clicked = 0;
     seventeen.addEventListener('click', () => (clicked += 1));
     grid.append(seventeen);

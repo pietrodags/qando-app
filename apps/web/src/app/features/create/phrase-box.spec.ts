@@ -163,8 +163,6 @@ describe('PhraseBox', () => {
     fixture = TestBed.createComponent(Page);
     page().text.set(text);
     page().timed.set(timed);
-    // In the page: the focus is followed.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

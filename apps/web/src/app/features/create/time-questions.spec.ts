@@ -36,8 +36,6 @@ describe('TimeQuestions', () => {
     fixture.componentRef.setInput('questions', questions);
     answered = [];
     fixture.componentInstance.answered.subscribe((answers) => answered.push(answers));
-    // In the page: the focus is followed.
-    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
   }
 

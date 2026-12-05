@@ -79,7 +79,6 @@ describe('ConnectPage', () => {
     if (account !== 'unanswered') httpTesting.expectOne(session).flush(account);
     const harness = await RouterTestingHarness.create('/somewhere');
     fixture = harness.fixture;
-    document.body.append(fixture.nativeElement as HTMLElement);
     await harness.navigateByUrl(`/connect${query === '' ? '' : `?${query}`}`, ConnectPage);
     await pass();
   }
