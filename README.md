@@ -2,7 +2,13 @@
 
 qando helps a group find a date that works for everyone. The organizer proposes dates and times and shares a link; participants vote without creating an account; the organizer reads the results and confirms the date.
 
-Work in progress: v1 is delivered on 2026-11-23. Planning and design documents are in [`docs/`](docs/README.md); the work is tracked on the [GitHub Project](https://github.com/users/pietrodags/projects/1).
+Live at [qando.app](https://qando.app). Planning and design documents are in [`docs/`](docs/README.md); the work is tracked on the [GitHub Project](https://github.com/users/pietrodags/projects/1).
+
+### Preview
+
+![The wizard's first step, "¿Qué organizamos?", on a laptop and on a phone](docs/screenshots/preview-1.jpg)
+
+![The wizard's second step, "¿Cuándo?", with the days chosen on the calendar, on a laptop and on a phone](docs/screenshots/preview-2.jpg)
 
 ## Run it locally
 
