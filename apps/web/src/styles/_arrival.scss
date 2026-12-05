@@ -62,7 +62,7 @@ $in-turn: 6;
   }
 
   // Draws nothing (the card is seen all along): it keeps the class on the card until its last
-  // piece has come, as Angular takes it away once the card's own longest animation has ended.
+  // piece has come, as `Arrival` takes it away once the card's own animations have ended.
   @keyframes arrive-hold {
     from {
       visibility: visible;

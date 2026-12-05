@@ -44,7 +44,6 @@ export function inSpecFiles(tests, folder) {
     if (spec === undefined) {
       return test;
     }
-    // A place in the compiled file is not a place in the spec.
     const { startPosition: _place, ...rest } = test;
     return { ...rest, fileName: spec };
   });

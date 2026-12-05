@@ -142,7 +142,6 @@ describe('AccountMenu', () => {
     ]);
     expect(item('Mis eventos').getAttribute('href')).toBe('/my-events');
     expect(item('Apps conectadas').getAttribute('href')).toBe('/connected-apps');
-    // In the same tab: nothing is left half typed behind the menu.
     expect(item('Privacidad y condiciones').getAttribute('href')).toBe('/privacy');
     expect(item('Privacidad y condiciones').getAttribute('target')).toBeNull();
     expect(item('Cerrar sesión').getAttribute('type')).toBe('button');
@@ -214,8 +213,6 @@ describe('AccountMenu', () => {
     await render();
     await open();
 
-    // A browser gives a pressed element the focus when it can take it: the email cannot, so the
-    // menu around it takes it, and the focus stays in the menu.
     expect(menu()!.getAttribute('tabindex')).toBe('-1');
   });
 
@@ -300,7 +297,6 @@ describe('AccountMenu', () => {
       await stable();
       expect(tooltip()?.textContent.trim()).toBe('Eliminar mi cuenta');
       expect(tooltip()?.classList).toContain('start');
-      // In the row: the mouse on it is still over the row, which keeps the trash shown.
       expect(tooltip()?.parentElement?.classList).toContain('email-row');
 
       pointer('pointerout', 'mouse');
@@ -347,7 +343,6 @@ describe('AccountMenu', () => {
       expect(tooltip()).toBeNull();
       expect(deletion()?.getAttribute('aria-label')).toBe('¿Eliminar tu cuenta?');
       expect(deletion()?.textContent).toContain('ana@example.com');
-      // Where the browser puts the focus back once the dialog closes.
       expect(document.activeElement).toBe(toggle());
     });
 
@@ -374,7 +369,6 @@ describe('AccountMenu', () => {
       await stable();
       expect(menu()).toBeNull();
       expect(document.activeElement).toBe(toggle());
-      // Nothing is said before the server has ended the session.
       expect(TestBed.inject(Toaster).message()).toBeNull();
       httpTesting.expectOne(signOutRequest).flush({ signedOut: true });
       await settle();

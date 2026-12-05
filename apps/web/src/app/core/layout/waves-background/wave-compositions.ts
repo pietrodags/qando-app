@@ -18,7 +18,10 @@ export interface WaveLayer {
 export interface WaveComposition {
   readonly width: number;
   readonly height: number;
-  /** How far around the pointer the waves ripple, in the composition's units. */
+  /**
+   * The spread of the pointer's pull, in the composition's units: one reach away a point moves
+   * about 60 % as much as under the pointer, and past three reaches not at all.
+   */
   readonly reach: number;
   readonly layers: readonly WaveLayer[];
 }

@@ -25,7 +25,6 @@ function ribbon(y: number, fill: string | null): WaveLayer {
   };
 }
 
-// A ribbon near the top, where the pointer moves, and one far below it.
 const composition: WaveComposition = {
   width: 400,
   height: 6000,

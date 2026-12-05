@@ -188,7 +188,6 @@ describe('ConnectPage', () => {
       expect(sent.request.body).toEqual({
         connectionRequest: new URLSearchParams(asked).toString(),
       });
-      // The loading state draws its own card: the page's card waits for something to say.
       expect(element().querySelector('main > app-loading-state')).not.toBeNull();
       expect(element().querySelector('.card')).toBeNull();
       expect(element().querySelector('h1')).toBeNull();
@@ -369,7 +368,6 @@ describe('ConnectPage', () => {
         .expectOne({ method: 'POST', url: '/api/auth/sign-out' })
         .flush({ signedOut: true });
       await pass();
-      // No card names an account that is no longer signed in.
       expect(element().querySelector('.card')).toBeNull();
       expect(buttons()).toEqual([]);
       // The page asks again what to show, as when it opened: the session has ended.
@@ -477,7 +475,6 @@ describe('ConnectPage', () => {
           .flush({ redirect: true, url: 'cursor://mcp/callback?code=c0de' });
         await pass();
         expect(left).toEqual(['cursor://mcp/callback?code=c0de']);
-        // The page is still here, and the answer is given: no other can follow it.
         expect(texts('main > .card h1')).toEqual(['Vuelve a Claude']);
         expect(texts('.lead')).toEqual([
           'Hemos enviado tu respuesta a Claude. Si no se ha abierto, prueba de nuevo.',
@@ -490,7 +487,6 @@ describe('ConnectPage', () => {
         expect(notice()).toBe('');
         expect(document.activeElement).toBe(element().querySelector('h1'));
 
-        // Were the application not to open, the same answer is handed to it again.
         buttons()[0]!.click();
         await pass();
         expect(left).toEqual([
@@ -548,7 +544,6 @@ describe('ConnectPage', () => {
       await pass();
       httpTesting.expectOne(session).flush(ana);
       await pass();
-      // The answer is given: what the page learned meanwhile does not bring the consent back.
       expect(texts('main > .card h1')).toEqual(['Vuelve a Claude']);
       expect(texts('button.answer')).toEqual(['Abrir Claude']);
     });
@@ -603,7 +598,6 @@ describe('ConnectPage', () => {
 
       button('Cancelar').click();
       await pass();
-      // Gone while the new answer is on its way.
       expect(notice()).toBe('');
       const again = httpTesting.expectOne(consent);
       expect(again.request.body).toMatchObject({ accept: false });

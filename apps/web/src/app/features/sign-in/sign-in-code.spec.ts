@@ -104,7 +104,6 @@ describe('SignInCode', () => {
     );
   }
 
-  /** Presses a button as a person does: the focus goes to it first. */
   function press(pressed: HTMLButtonElement | undefined): void {
     pressed?.focus();
     pressed?.click();
@@ -238,7 +237,6 @@ describe('SignInCode', () => {
     await pass();
 
     expect(signedIn).toBe(1);
-    // No request to connect: nowhere to go on.
     expect(wentOn).toEqual([undefined]);
     expect(field().readOnly).toBe(true);
     expect(alerts()).toEqual([]);
@@ -329,7 +327,6 @@ describe('SignInCode', () => {
       expect(field().readOnly).toBe(false);
       expect(field().disabled).toBe(false);
       expect(element().querySelector('[role="status"]')).toBeNull();
-      // The hint is gone: the field no longer names it.
       expect(element().querySelector('.hint')).toBeNull();
       expect(field().hasAttribute('aria-describedby')).toBe(false);
       expect(signedIn).toBe(0);
@@ -491,7 +488,6 @@ describe('SignInCode', () => {
 
       press(button(/^Reenviar código$/));
       await pass();
-      // Still on its way: a second press sends nothing.
       expect(button(/^Reenviar código$/)?.disabled).toBe(true);
       press(button(/^Reenviar código$/));
       await pass();

@@ -13,7 +13,6 @@ interface Position {
   readonly y: number;
 }
 
-/** A point of a ribbon's curve: where it rests, how far off it is now and how fast it goes. */
 interface WaveNode {
   readonly x: number;
   readonly y: number;
@@ -42,7 +41,6 @@ const WAVE_HEIGHT = 18;
 const PUSH_PER_DRIFT = 0.42;
 const LARGEST_PUSH = 22;
 const WAVE_FREQUENCY = 0.0085;
-// Per second of motion.
 const WAVE_SPEED = 3.4;
 const LAYER_PHASE = 0.55;
 const DEPTH_PHASE = 0.003;
@@ -52,12 +50,12 @@ const DAMPING = 0.8;
 const PULL_AREA = 4.5;
 const FAINTEST_PULL = 0.01;
 
-// A ripple with no pointer stirs the waves as a pass of the pointer this long would.
 const RIPPLE_TRAVEL = 100;
 
 const RESTING_ENERGY = 0.002;
 const RESTING_MOTION = 0.02;
-// Half the paths' precision: a smaller change draws the same path.
+// Half the paths' precision (one decimal): a ribbon whose points moved less since it was drawn is
+// not drawn again, which leaves it at most one rounding step off until it rests.
 const VISIBLE_CHANGE = 0.05;
 
 /**

@@ -25,7 +25,6 @@ import { LoadingState } from '../../shared/ui/loading-state';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { ConnectionConsent, type NothingToAllow } from './connection-consent';
 
-/** What the page learned of the request it was opened with. */
 type Asked =
   | { readonly kind: 'loading' }
   | {

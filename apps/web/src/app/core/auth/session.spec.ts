@@ -218,7 +218,6 @@ describe('Session', () => {
       const signedOut = session.signOut();
       const request = httpTesting.expectOne(signOutUrl);
       expect(request.request.method).toBe('POST');
-      // Until the server has ended it, nothing is forgotten.
       expect(session.account()).toEqual(ana);
       expect(tokens.of('k3Jd9')).toBe('token-of-cena');
       request.flush({ signedOut: true });
@@ -274,7 +273,6 @@ describe('Session', () => {
       const request = httpTesting.expectOne(deletionUrl);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ code: '482913' });
-      // Until the server has deleted it, nothing is forgotten.
       expect(session.account()).toEqual(ana);
       expect(tokens.of('k3Jd9')).toBe('token-of-cena');
       request.flush({ deleted: true, events: 2 });
@@ -510,7 +508,6 @@ describe('Session', () => {
         expect(session.account()).toBeNull();
       });
       expect(tokens.of('k3Jd9')).toBeNull();
-      // An answer from before the other tab signed out does not sign this one in again.
       before.flush(ana);
       await settle();
       expect(session.account()).toBeNull();
@@ -542,11 +539,6 @@ describe('Session', () => {
       echo.close();
 
       expect(session.account()).toEqual(ana);
-      // The next test's module is set up by `beforeEach`; this one has none left to verify.
-      TestBed.configureTestingModule({
-        providers: [provideHttpClient(), provideHttpClientTesting()],
-      });
-      httpTesting = TestBed.inject(HttpTestingController);
     });
   });
 });
