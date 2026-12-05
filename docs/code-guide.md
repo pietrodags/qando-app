@@ -2144,9 +2144,9 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Summary:** The pages at each width.
 
-**Purpose:** The images `docs/accessibility.md` shows: the voting, results and management pages in each of their main states, at 375, 768 and 1280 px.
+**Purpose:** The images `docs/accessibility.md` shows: the voting, results and management pages in each of their main states, at 375, 768 and 1280 px; and the README's preview: the wizard's first two steps, each on a laptop and on a phone.
 
-**Contents:** one JPEG per state and width (`vote-1-welcome-375.jpg`, `results-1280.jpg`, …).
+**Contents:** one JPEG per state and width (`vote-1-welcome-375.jpg`, `results-1280.jpg`, …), and the preview's `preview-1.jpg` and `preview-2.jpg`, 1800 px wide.
 
 **Depends on:** —
 
