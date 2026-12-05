@@ -65,9 +65,7 @@ const CROSSFADE_WRITES = ['position', 'isolation'];
 const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)';
 
 interface Marks {
-  /** Where its foot starts (`SwapFoot`). */
   foot: HTMLElement | null;
-  /** What changes by cut (`SwapCut`). */
   readonly cuts: HTMLElement[];
 }
 
@@ -95,12 +93,10 @@ function heightOf(element: HTMLElement): number {
 }
 
 interface Glide {
-  /** What fills the box: the part that came, or the part around the parts that changed. */
   readonly fills: HTMLElement;
   /** The parts whose foot (`SwapFoot`) the box's bottom edge carries. */
   readonly feet: readonly HTMLElement[];
   readonly glide: Tween;
-  /** Draws the box and its feet as the glide is now, from what fills the box as it is now. */
   readonly follow: () => void;
   /** What of those parts is not their foot, cut off at the box's bottom edge while it glides. */
   readonly cut: ReadonlySet<HTMLElement>;
@@ -108,7 +104,6 @@ interface Glide {
 
 interface Crossfade {
   readonly fadeIn: Tween;
-  /** Takes the part that went away at once, if it is still fading out. */
   readonly finish: () => void;
 }
 
@@ -125,7 +120,6 @@ export class Motion {
   private readonly marks = new WeakMap<HTMLElement, Marks>();
   private readonly glides = new Map<HTMLElement, Glide>();
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
-  /** How tall each part on the page was last drawn, as the browser tells it. */
   private readonly drawn = new WeakMap<Element, number>();
   private readonly sizes =
     'ResizeObserver' in window

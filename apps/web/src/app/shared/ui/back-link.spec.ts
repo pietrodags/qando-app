@@ -112,7 +112,6 @@ describe('backTrail', () => {
     const browser = TestBed.inject(PlatformLocation);
     const entry = { url: browser.pathname, state: browser.getState() };
 
-    // The app starts again on the same entry of the browser's history, its state kept.
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -183,7 +182,6 @@ describe('backTrail', () => {
       await harness.fixture.whenStable();
       harness.fixture.detectChanges();
     };
-    // From the wizard, then from the list.
     await open('/manage/a');
     const list = await open('/my-events');
     await open('/manage/a', list.trail().onward);

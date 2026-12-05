@@ -10,7 +10,6 @@ export interface Shape {
   readonly middle: boolean;
 }
 
-/** Days laid out in rows of seven, after some blanks. */
 export interface DayRows {
   readonly leadingBlanks: number;
   readonly days: readonly unknown[];

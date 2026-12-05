@@ -115,7 +115,6 @@ describe('Unfold', () => {
     expect(parseFloat(style['padding-bottom'] ?? '')).toBeCloseTo(2, 0);
   });
 
-  // The room inside it as well: every box measures its height with its padding.
   it('grows the element to the height its styles give it, its padding inside it', async () => {
     const fixture = await render(false);
     await turn(fixture, true);

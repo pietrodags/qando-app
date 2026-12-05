@@ -34,10 +34,6 @@ import { type RequestFailure, waiting } from '../../core/api/request-failure';
 export class FailureNotice {
   readonly failure = input.required<RequestFailure | null>();
   readonly failedKey = input.required<string>();
-  /**
-   * The catalogue key of the wait. It gets `{seconds}`, and for a text that tells long waits in
-   * minutes, `{minutes}` (rounded up) with `{unit}`: `minutes` from one minute on, `seconds` below.
-   */
   readonly waitKey = input.required<string>();
   /** The catalogue key of what the limit is; by default, too many visits from the network. */
   readonly limitedKey = input('common.rateLimited.message');

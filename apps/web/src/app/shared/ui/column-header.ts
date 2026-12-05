@@ -1,7 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 
-/** `2026-07-06` → "Jul", "6", "Lun". */
 interface HeaderDay {
   readonly month: string;
   readonly day: number;
@@ -56,7 +55,6 @@ export class ColumnHeader {
     };
   }
 
-  /** Three letters of a month or a weekday, as a title: "sept." → "Sep". */
   private titled(name: string): string {
     const short = name.replace('.', '').slice(0, 3);
     return `${short.charAt(0).toLocaleUpperCase(this.locale)}${short.slice(1)}`;

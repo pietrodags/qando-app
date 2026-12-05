@@ -9,7 +9,6 @@ import {
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-/** Where the history's state keeps the trail: the pages to go back to, the nearest first. */
 const TRAIL = 'backTrail';
 
 /** What a navigation carries in the history's state. */

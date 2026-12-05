@@ -142,7 +142,6 @@ describe('Swap, of parts inside another part', () => {
     const box = get(fixture, '.box');
     expect(box.style.height).toBe('300px');
     expect(get(fixture, '.column.a').style.height).toBe('');
-    // Not clipped as a box that glides.
     expect(get(fixture, '.column.a').style.clipPath).not.toContain('glide-overhang');
 
     clock.advance(200);
@@ -235,7 +234,6 @@ describe('Swap, of parts inside another part', () => {
     await advance(fixture, 400);
     resizes.draw();
 
-    // One column closes as the other opens: the card stays as tall, and never dips.
     await open(fixture, 'b', 400);
     expect(get(fixture, '.box').style.height).toBe('400px');
     clock.advance(200);
