@@ -63,8 +63,6 @@ describe('WavesBackground, the button’s room', () => {
     document.body.append(card);
     cardAt = () => false;
     looked = [];
-    // What the screen shows at a point, top first: the button, a card where one is drawn, the
-    // page (jsdom has no layout).
     Object.defineProperty(Document.prototype, 'elementsFromPoint', {
       configurable: true,
       value: (x: number, y: number): Element[] => {

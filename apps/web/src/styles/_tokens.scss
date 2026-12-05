@@ -58,7 +58,8 @@
   --q-rose-100: #ffe4e4;
   --q-rose-900: #8b3a3a;
 
-  // Shown until the drawing behind every page is drawn (core/layout/waves-background).
+  // Seen until the drawing behind every page is drawn (core/layout/waves-background), and past the
+  // page's ends where the scrollbars take no room (`_base.scss`).
   --q-page-bg: var(--q-paper);
   --q-scrollbar-room: var(--q-grey-950);
   --q-scrollbar-thumb: var(--q-grey-600);
@@ -176,22 +177,22 @@
   --q-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --q-font-brand: 'Comfortaa Variable', var(--q-font-ui);
 
-  --q-fs-3xs: 0.5rem; // 8px
-  --q-fs-2xs: 0.5625rem; // 9px
-  --q-fs-xs: 0.625rem; // 10px
-  --q-fs-xs-plus: 0.6875rem; // 11px
-  --q-fs-sm: 0.75rem; // 12px
-  --q-fs-sm-plus: 0.8125rem; // 13px
-  --q-fs-md: 0.875rem; // 14px
-  --q-fs-md-plus: 0.9375rem; // 15px
-  --q-fs-base: 1rem; // 16px
-  --q-fs-lg: 1.125rem; // 18px
-  --q-fs-xl: 1.25rem; // 20px
-  --q-fs-2xl: 1.5rem; // 24px
-  --q-fs-3xl: 1.625rem; // 26px
-  --q-fs-4xl: 1.75rem; // 28px
-  --q-fs-display-sm: 2rem; // 32px
-  --q-fs-display: 2.8125rem; // 45px
+  --q-fs-3xs: 0.5rem;
+  --q-fs-2xs: 0.5625rem;
+  --q-fs-xs: 0.625rem;
+  --q-fs-xs-plus: 0.6875rem;
+  --q-fs-sm: 0.75rem;
+  --q-fs-sm-plus: 0.8125rem;
+  --q-fs-md: 0.875rem;
+  --q-fs-md-plus: 0.9375rem;
+  --q-fs-base: 1rem;
+  --q-fs-lg: 1.125rem;
+  --q-fs-xl: 1.25rem;
+  --q-fs-2xl: 1.5rem;
+  --q-fs-3xl: 1.625rem;
+  --q-fs-4xl: 1.75rem;
+  --q-fs-display-sm: 2rem;
+  --q-fs-display: 2.8125rem;
 
   --q-fw-light: 300;
   --q-fw-regular: 400;

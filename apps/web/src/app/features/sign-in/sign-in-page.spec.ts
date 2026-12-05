@@ -35,7 +35,6 @@ describe('SignInPage', () => {
         provideI18n(),
         // The browser's own navigation, which would unload the tests' page.
         { provide: WholeNavigation, useValue: { replaceWith: (to: string) => left.push(to) } },
-        // The real router, as the app sets it: the query's `returnTo` reaches the page's input.
         provideRouter(
           [
             { path: 'sign-in', component: SignInPage },
@@ -170,7 +169,6 @@ describe('SignInPage', () => {
     expect(button('Enviar código')?.type).toBe('submit');
     const event = await submit();
 
-    // The page sends it, not the browser's form.
     expect(event.defaultPrevented).toBe(true);
     const request = httpTesting.expectOne(sendCode);
     expect(request.request.body).toEqual({ email: 'ana@example.com' });
@@ -307,7 +305,6 @@ describe('SignInPage', () => {
     expect(button('Enviar código')?.disabled).toBe(true);
     await submit();
     httpTesting.expectNone(sendCode);
-    // Enter in the field while waiting: nothing to check either, the wait is all there is to say.
     await typeEmail('ana');
     await submit();
     expect(alerts()).toEqual(['Has pedido demasiados códigos. Podrás pedir otro en 12 min.']);
@@ -348,9 +345,7 @@ describe('SignInPage', () => {
 
       await signInWithCode();
 
-      // Replaced: going back from that page does not return to the code.
       expect(at()).toEqual({ url: '/vote/k3Jd9', replaced: true });
-      // Within the app: the browser loads no page.
       expect(left).toEqual([]);
     });
 
@@ -397,7 +392,6 @@ describe('SignInPage', () => {
       httpTesting.expectOne(session).flush({ name: '', email: 'ana@example.com' });
       await pass();
 
-      // A whole navigation, to an address the API serves: the app's router opens nothing.
       expect(left).toEqual(['/api/auth/oauth2/authorize?client_id=c']);
       expect(at().url).toBe(opened);
     });

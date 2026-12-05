@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { inSpecFiles } from './stryker-spec-files.mjs';
 
 // Compiled specs as `ng test --dump-virtual-files` writes them: each one next to its map, whose
-// sources are relative to the web's folder, the spec first and the code it imports after it.
+// sources, relative to the web's folder, are the spec and the code it imports, in any order.
 
 /** @type {string} */
 let folder;

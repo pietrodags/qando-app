@@ -98,7 +98,6 @@ describe('AppHeader', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     expect(signIn()).toBe('/sign-in?returnTo=%2Fresults%2FQw7p2');
 
-    // On the sign-in page itself: what it was asked, kept.
     await TestBed.inject(Router).navigateByUrl('/sign-in?returnTo=%2Fresults%2FQw7p2');
     await TestBed.inject(ApplicationRef).whenStable();
     expect(signIn()).toBe('/sign-in?returnTo=%2Fresults%2FQw7p2');

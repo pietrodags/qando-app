@@ -77,8 +77,6 @@ textarea {
   }
 }
 
-// Text in the page for screen readers only, never seen: any template marks it with this class, and
-// no component styles it again.
 .visually-hidden {
   @include visually-hidden.visually-hidden;
 }

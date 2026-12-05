@@ -5,7 +5,6 @@ import { contourPath, ribbonPath } from './wave-geometry';
 
 const FRAME = 1000 / 60;
 
-// A filled ribbon and, overlapping it, a ribbon of lines only, both within the pointer's reach.
 const composition: WaveComposition = {
   width: 400,
   height: 600,
