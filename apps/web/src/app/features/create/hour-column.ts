@@ -46,84 +46,35 @@ import {
 import { RowDrag, type RowDragSpan } from './row-drag';
 import { type SavedPill, SavedPills } from './saved-pills';
 
-/** An hour of the day as its row shows it. */
 interface HourRow {
   readonly hour: number;
   readonly part: HourMark['part'];
   /** The marked time it is of; `null` for a free hour and under the saved time being edited. */
   readonly time: DayTime | null;
-  /**
-   * What tells its row from the others. With a band: its part and `marked`, `live` while it is
-   * being drawn and `edited` for the saved time being edited. Free: `saved` when a saved time
-   * takes it, and `joined` when a saved range goes on to the next hour.
-   */
   readonly classes: string;
-  /** The minutes it shows: those of its time, ":00" while it has none, nothing inside a range. */
   readonly minutes: string;
-  /** Its time as it reads, "18:15"; the hour, "18:00", where it has none. */
   readonly label: string;
-  /** The two ends of its range as they read; `null` off a range. */
   readonly range: { readonly start: string; readonly end: string } | null;
-  /** It has a marked time, or one being drawn. */
   readonly marked: boolean;
-  /** It has a time to move by quarters: a time of its own, or an end of a range. */
   readonly moves: boolean;
-  /** Its time is at the first quarter of the hour, or at the last: it moves no further. */
   readonly atFirstQuarter: boolean;
   readonly atLastQuarter: boolean;
-  /** It is the last hour of a marked time, which has its "+" here. */
   readonly savable: boolean;
-  /** Its "+" is shown: the mouse has come to its time, or the page shows them all. */
   readonly offered: boolean;
-  /** Its "+" is the next Tab stop: its time has the hour with the focus. */
   readonly reachable: boolean;
   /** How many hours the frame of the saved time under the mouse takes from this one; 0 for none. */
   readonly framed: number;
 }
 
-/** A saved time as its pill reads it: its time, or its two ends, and what screen readers hear. */
 interface TimePill extends SavedPill<DayTime> {
   readonly ends: readonly { readonly hour: string; readonly minutes: string }[];
   readonly heard: string;
 }
 
-/**
- * The times of one day: a list of the 24 hours where a press on an hour marks a time on the hour
- * and a press on a marked time unmarks it, and the two arrows of a marked time move it a quarter
- * within its hour. A drag from an hour to another makes a time range, drawn as it goes and made
- * when it is released: with a mouse by pressing and moving, with a finger by resting half a
- * second on the hour, a ring closing on it meanwhile, and then sliding (a finger that slides
- * before scrolls the list); near the ends of the list the drag scrolls it. A range is one band,
- * its two ends with their minutes and arrows; dragged from an end it moves that end, and a press
- * on any of its hours removes it. The list shows 9 hours, opens at 9:00 and scrolls the rest
- * under ︿ ﹀; given less `room` it shows the hours that fit, 4 at least. With the keyboard the
- * column is one Tab stop: ↑ ↓ go along the hours, Enter or Space mark, ← → move the time a
- * quarter; Shift+Enter holds an hour as an end of a range, drawn to the hour the focus goes to,
- * Enter there makes it and Escape lets go, and a tip over the hour held, heard by screen readers
- * too, asks for the last hour. While a range is being made no time is pressed or moved, and the
- * arrows are greyed. The page names the day (`role="group"` and a label on the host).
- *
- * A marked time is saved with the "+" on the corner of its last hour: its hours are free again,
- * with a pale band, and the time waits in a pill under the list (`SavedPills`), so that times
- * that share hours can be told apart. A mouse shows the "+" of the time it comes to, never of the
- * one it has just changed until it comes back; the Tab key goes from a time to its "+"; and the
- * page shows them all at once (`saving`) where there is no mouse. A "+" that is not shown still
- * takes a pointer's press, which does nothing: a press on its place never unmarks the time. The
- * mouse over a pill frames its time on the hours. A press on a pill edits its time: its hours
- * show it as a band with its arrows, which move it by quarters, as ← → do on those hours and on
- * the pill of a time of its own, while the pill reads it; nothing is saved until the edit ends,
- * with another press on the pill, which leaves the focus on the pill of the time as it is then
- * saved, a press on another hour, arrow or pill, a click anywhere off the column, or the focus
- * going elsewhere, and Escape undoes it. A pill's "−" deletes its time.
- *
- * While the day has a time, marked or saved, a trash under the column asks "¿Borrar?" before it
- * clears them all (`AskFirstButton`). What the page puts inside the column (the summary's check)
- * goes at the end of the trash's row, the trash then at its start, and hides while the trash
- * asks.
- */
 /** The height of the trash's place under the column, as its stylesheet draws it: the trash's. */
 const PLACE_PX = 40;
 
+/** The page names the day: `role="group"` and a label on the host. */
 @Component({
   selector: 'app-hour-column',
   imports: [
@@ -143,11 +94,11 @@ const PLACE_PX = 40;
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
     '(focusout)': 'left($event)',
+    // Escape undoes the edit: ending it would save it.
     '(document:keydown.escape)': 'edit.set(null)',
   },
 })
 export class HourColumn {
-  /** The times of the day, marked and saved. */
   readonly times = model.required<DayTimes>();
   /**
    * Whether the event takes no more options: then nothing that would add one is marked, moved
@@ -159,24 +110,17 @@ export class HourColumn {
   readonly full = input.required<Signal<boolean>>();
   /** The most the list may measure, in pixels; `null` sets no limit. */
   readonly room = input<number | null>(null);
-  /** The device has no mouse: a pill is pressed to find its "−". */
   readonly touch = input(false);
   /** The "+" of every marked time is shown. */
   readonly saving = input(false);
-  /**
-   * A saved time of another column of the page is being edited: until that edit ends, no pill
-   * here has its "−" and the mouse over a pill outlines nothing, as in the column of the edit.
-   */
+  /** A saved time of another column of the page is being edited. */
   readonly elsewhere = input(false);
-  /** The edit of a saved time begins (`true`) or ends (`false`), for the page to tell the others. */
+  /** The edit of a saved time begins (`true`) or ends (`false`). */
   readonly editingSaved = output<boolean>();
 
   protected readonly shown = 9;
   protected readonly least = 4;
-  /**
-   * The hour the list opens on: the first time of the day, marked or saved, or 9:00 without any.
-   * Read once, as the column is made: it never follows the times after that.
-   */
+  /** Read once, as the column is made: it never follows the times after that. */
   protected readonly opening = computed<number>(() =>
     untracked(() => {
       const [first] = timesOf(this.times());
@@ -185,19 +129,13 @@ export class HourColumn {
     }),
   );
 
-  /** The hour the Tab key reaches: the last one that had the focus, at first the opening one. */
   protected readonly tabStop: WritableSignal<number> = linkedSignal<number>(() => this.opening());
   /** The hour held with the keyboard as an end of a range whose other end is not chosen yet. */
   protected readonly held = signal<number | null>(null);
   /** The list has scrolled since the hour was held: the tip no longer points at it. */
   protected readonly tipLost = signal(false);
-  /** The drag of a mouse or a finger going on, by its two hours. */
   private readonly drag = signal<RowDragSpan | null>(null);
 
-  /**
-   * The range being made, by a drag or from the hour held to the hour with the focus; `null`
-   * without one, and when it draws nothing.
-   */
   private readonly drawing = computed<HourDrag | null>(() => {
     const held = this.held();
     const span = this.drag() ?? (held === null ? null : { from: held, to: this.tabStop() });
@@ -205,35 +143,29 @@ export class HourColumn {
   });
 
   /**
-   * A range is being made, by a drag or from an hour held: until it is made or let go, what is
-   * on screen is not the day's times yet, and none of them is pressed or moved.
+   * Until the range is made or let go, what is on screen is not the day's times yet: none of them
+   * is pressed or moved.
    */
   private readonly making = computed<boolean>(() => this.drag() !== null || this.held() !== null);
 
-  /** The edit of a saved time, as it was begun and moved. */
   protected readonly edit = signal<SavedEdit | null>(null);
-  /** The edit going on: none once its saved time is no longer one of the day's. */
   protected readonly editing = computed<SavedEdit | null>(() => {
     const edit = this.edit();
     return edit && this.times().saved.includes(edit.saved) ? edit : null;
   });
-  /** The saved time whose pill the mouse came over, until the mouse leaves the pill. */
   protected readonly previewed = signal<DayTime | null>(null);
-  /**
-   * The saved time framed on its hours: the one under the mouse while it is one of the day's. A
-   * pill that goes from under the mouse tells nothing of the mouse leaving.
-   */
+  /** A pill that goes from under the mouse tells nothing of the mouse leaving. */
   private readonly viewed = computed<DayTime | null>(
     () => this.times().saved.find((time) => time === this.previewed()) ?? null,
   );
-  /** A saved time is being edited. */
   private readonly inEditing = computed<boolean>(() => this.editing() !== null);
 
-  /** The hour the mouse is over. */
   private readonly hovered = signal<number | null>(null);
-  /** The hour the mouse was on when the times last changed, until it leaves it. */
+  /**
+   * The hour the mouse was on when the times last changed, until it leaves it: the "+" of a time
+   * just changed is not shown until the mouse comes back.
+   */
   private readonly rested = signal<number | null>(null);
-  /** The marked time whose "+" the mouse shows: the one it is over, once it has come back to it. */
   private readonly offered = computed<DayTime | null>(() => {
     const hovered = this.hovered();
     if (hovered === null || hovered === this.rested()) return null;
@@ -285,24 +217,22 @@ export class HourColumn {
     });
   });
 
-  /** The day has no time, marked or saved, nor one being drawn. */
+  /** Read from the rows, not from the day's times: a time being drawn counts too. */
   protected readonly empty = computed<boolean>(
     () => this.times().saved.length === 0 && this.rows().every((row) => !row.marked),
   );
 
   /**
-   * The trash's place is kept while the day has no time: without a limit to the room of the
-   * list, or where that room spares the place's height under the list, so it costs no hour. The
-   * page leaves the place out of the room it measures, so keeping it never changes the room. The
-   * column says so with the class `kept`, for the page to bring what goes under the columns right
-   * under the place.
+   * The trash's place is kept, with no trash in it yet, where it costs the list no hour, so that
+   * nothing under the columns moves when the first time is marked. The page leaves the place out of
+   * the room it measures, so keeping it never changes the room, and reads the host's class `kept`
+   * to bring what goes under the columns right under the place.
    */
   protected readonly kept = computed<boolean>(() => {
     const spare = this.scroller().spare();
     return spare === null || spare >= PLACE_PX;
   });
 
-  /** The day has a time, marked or saved: its trash is under the column. */
   protected readonly clearable = computed<boolean>(
     () => this.times().marked.length > 0 || this.times().saved.length > 0,
   );
@@ -312,7 +242,6 @@ export class HourColumn {
   protected readonly trashAsks = computed<boolean>(() => this.trash()?.asking() ?? false);
 
   private readonly transloco = inject(TranslocoService);
-  /** The saved times as their pills read them, the one being edited as the edit has left it. */
   protected readonly pills = computed<readonly TimePill[]>(() => {
     const edit = this.editing();
     return this.times().saved.map((saved) => {
@@ -366,7 +295,6 @@ export class HourColumn {
     });
   }
 
-  /** The hour the tip points at: the one held, while the focus is on it and the list is still. */
   protected readonly tipHour = computed<HTMLButtonElement | null>(() => {
     const held = this.held();
     if (held === null || held !== this.tabStop() || this.tipLost()) return null;
@@ -374,9 +302,8 @@ export class HourColumn {
   });
 
   /**
-   * The row a finger rests on, where its ring closes: over the whole page, since the list and the
-   * window on the columns cut what leaves them. An hour between the ends of a range is not held,
-   * and has no ring.
+   * The ring closes over the whole page, since the list and the window on the columns cut what
+   * leaves them. A drag from an hour between the ends of a range draws nothing, and it has no ring.
    */
   protected readonly ring = computed<HTMLElement | null>(() => {
     const hour = this.rests().findIndex((rest) => rest.holding());
@@ -385,10 +312,6 @@ export class HourColumn {
     return row;
   });
 
-  /**
-   * A press on an hour: the last hour of the range from the hour held, or a press of its own.
-   * During a drag it is nothing: the drag ends where the pointer is released.
-   */
   protected press(hour: number): void {
     if (this.inEdit(hour)) return;
     this.endEditing();
@@ -397,10 +320,6 @@ export class HourColumn {
     else if (!this.making()) this.change(pressHour(this.times(), hour, this.isFull()));
   }
 
-  /**
-   * The time of an hour moves a quarter, unless a range is being made: the saved time being
-   * edited on its own hours, the marked time on any other, where the edit ends.
-   */
   protected move(hour: number, by: -1 | 1): void {
     const edit = this.editing();
     if (edit && this.inEdit(hour)) {
@@ -411,10 +330,6 @@ export class HourColumn {
     if (!this.making()) this.change(shiftQuarter(this.times(), hour, by, this.isFull()));
   }
 
-  /**
-   * The hour is held as an end of a range, and the edit of a saved time ends; between the ends
-   * of a range nothing is, nor during a drag.
-   */
   protected hold(hour: number): void {
     if (this.making() || this.inEdit(hour)) return;
     this.endEditing();
@@ -423,10 +338,6 @@ export class HourColumn {
     this.held.set(hour);
   }
 
-  /**
-   * A drag goes on, or is given up (`null`); it takes the place of an hour held and ends the
-   * edit of a saved time, unless it begins on one of its hours: there it draws nothing.
-   */
   protected dragged(span: RowDragSpan | null): void {
     this.held.set(null);
     const drawn = span && !this.inEdit(span.from) ? span : null;
@@ -434,7 +345,6 @@ export class HourColumn {
     this.drag.set(drawn);
   }
 
-  /** The range of a drag or of the hour held is made, if it draws one, and nothing is held. */
   protected make(span: RowDragSpan): void {
     const drag = this.inEdit(span.from)
       ? null
@@ -446,22 +356,20 @@ export class HourColumn {
     if (drag) this.change(drag.times, under);
   }
 
-  /** The mouse comes over an hour; a finger's touch is not a mouse resting. */
+  /** A finger's touch is not a mouse resting. */
   protected over(event: PointerEvent, hour: number): void {
     if (event.pointerType === 'touch') return;
     this.hovered.set(hour);
     if (hour !== this.rested()) this.rested.set(null);
   }
 
-  /** The mouse leaves an hour. */
   protected out(): void {
     this.hovered.set(null);
     this.rested.set(null);
   }
 
   /**
-   * The "+" of a marked time: the time is saved, and its hour takes the focus the "+" had. A
-   * pointer's press counts only on a "+" that is shown; the keyboard has it in sight with the
+   * A pointer's press counts only on a "+" that is shown; the keyboard has it in sight with the
    * focus, and its press comes with no count of clicks.
    */
   protected save(row: HourRow, event: MouseEvent): void {
@@ -470,12 +378,7 @@ export class HourColumn {
     this.focus(row.hour);
   }
 
-  /**
-   * A press on a pill: its saved time is edited, its hours brought into sight with the hour
-   * before them, and the edit that was going on ends; on the pill of that one (`null`), it only
-   * ends, and the focus goes to the pill of its time as it is then saved. An hour held for a
-   * range is let go.
-   */
+  /** `null` for a press on the pill of the time being edited, which only ends the edit. */
   protected edits(time: DayTime | null): void {
     const ended = this.editing();
     this.endEditing();
@@ -490,20 +393,17 @@ export class HourColumn {
     if (time === null && now) this.savedPills().focus(now);
   }
 
-  /** ← → on the pill of the time being edited: a time of its own moves, as on its hour. */
   protected nudge(event: Event, by: -1 | 1): void {
     const edit = this.editing();
     const [hour] = hoursOf(edit?.now ?? null);
+    // `SavedPills` marks the pill of the item pinned `aria-pressed`.
     const onItsPill = (event.target as Element).getAttribute('aria-pressed') === 'true';
     if (edit?.now.kind !== 'single' || hour === undefined || !onItsPill) return;
     event.preventDefault();
     this.move(hour, by);
   }
 
-  /**
-   * The "−" of a pill: its time is no longer saved. The pills pass the focus on among
-   * themselves; with none left it goes back to the hours.
-   */
+  /** The pills pass the focus on among themselves; with none left it goes back to the hours. */
   protected remove(time: DayTime): void {
     this.times.update((times) => removeSavedTime(times, time));
     if (this.times().saved.length > 0) return;
@@ -515,10 +415,6 @@ export class HourColumn {
     );
   }
 
-  /**
-   * The trash's "Sí": the day has no time, marked nor saved, and an hour held for a range is let
-   * go; an edit going on ends with its saved time. The focus goes back to the hours.
-   */
   protected clear(): void {
     this.held.set(null);
     this.times.set(NO_TIMES);
@@ -531,8 +427,7 @@ export class HourColumn {
   }
 
   /**
-   * A click anywhere off the column ends the edit; whatever was pressed does what it does. On
-   * the column, its hours, arrows and pills say what a press does to the edit, and ︿ ﹀ only
+   * On the column, its hours, arrows and pills say what a press does to the edit, and ︿ ﹀ only
    * bring its hours into sight.
    */
   private clicked(event: Event): void {
@@ -540,8 +435,8 @@ export class HourColumn {
   }
 
   /**
-   * The focus leaves the column: the range drawn from the hour held is made, and the edit ends,
-   * unless the focus goes nowhere, as after a press on what takes none: the press says.
+   * The focus that goes nowhere, as after a press on what takes none, does not end the edit: the
+   * press says what becomes of it.
    */
   protected left(event: FocusEvent): void {
     const to = event.relatedTarget as Node | null;
@@ -551,18 +446,15 @@ export class HourColumn {
     if (held !== null) this.make({ from: held, to: this.tabStop() });
   }
 
-  /** The focus goes to another hour, if the day has it. */
   protected focus(hour: number): void {
     this.buttons()[hour]?.nativeElement.focus();
   }
 
-  /** The hour is one of the saved time being edited, as the edit has left it. */
   private inEdit(hour: number): boolean {
     const edit = this.editing();
     return edit !== null && markAt([edit.now], hour).part !== 'free';
   }
 
-  /** The edit ends: its saved time is as the edit left it. */
   /**
    * The edit of a saved time going on ends with its time, as a press elsewhere ends it: for the
    * page that takes the column away, so that nothing edited is lost with it.
@@ -577,28 +469,21 @@ export class HourColumn {
     if (edit) this.times.update((times) => endEdit(times, edit, this.isFull()));
   }
 
-  /** The event takes no more options, as it is at this moment. */
   private isFull(): boolean {
     return this.full()();
   }
 
-  /**
-   * The day's times change, with the mouse on the hour `under`: its "+" is not shown until the
-   * mouse comes back.
-   */
   private change(times: DayTimes, under: number | null = this.hovered()): void {
     this.times.set(times);
     this.rested.set(under);
   }
 }
 
-/** The hours of the day a time takes, in order; none for no time. */
 function hoursOf(time: DayTime | null): readonly number[] {
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
   return time ? hours.filter((hour) => markAt([time], hour).part !== 'free') : [];
 }
 
-/** The classes of an hour's row, from its part, what is on it and the saved times that take it. */
 function classesOf(
   part: HourMark['part'],
   live: boolean,

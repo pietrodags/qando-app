@@ -21,12 +21,9 @@ interface Recognizer extends EventTarget {
 
 type RecognizerMaker = new () => Recognizer;
 
-/** How long the bars go on moving more after a word. */
 const HEARD_MS = 600;
-/** How long a browser that was asked to listen and says nothing is waited for. */
 const UNANSWERED_MS = 10_000;
 
-/** The browser's recognizer, under its standard name or the prefixed one of Chrome and Safari. */
 function recognizerOfBrowser(): RecognizerMaker | undefined {
   return (Reflect.get(window, 'SpeechRecognition') ??
     Reflect.get(window, 'webkitSpeechRecognition')) as RecognizerMaker | undefined;
@@ -40,17 +37,6 @@ function wordsOf(heard: Event): string {
     .trim();
 }
 
-/**
- * The microphone of a text: pressed, the browser listens to one utterance in the language of the
- * interface and what it hears is written as it comes, after the text there was when it was
- * pressed and a space, each time in place of what was heard before and cut where the text is
- * full (`max`). While it listens the microphone is five bars, which move more while words come,
- * and it is named for stopping. It stops with the utterance, with a second press, with `stop`,
- * when it goes from the page, when the browser gives up, and by itself when the browser, asked
- * to listen, says nothing for ten seconds; what was heard stays written. A browser that refuses
- * the microphone is told through `denied`. Where the browser has no speech recognizer there is
- * no microphone: the component shows nothing.
- */
 @Component({
   selector: 'app-dictation',
   imports: [TranslocoPipe],
@@ -67,18 +53,13 @@ export class Dictation {
 
   private readonly transloco = inject(TranslocoService);
 
-  /** How the browser makes a recognizer, when it has one. */
   protected readonly recognizer = recognizerOfBrowser();
-  /** The browser was asked to listen and has not stopped. */
   protected readonly listening = signal(false);
-  /** Words came a moment ago. */
   protected readonly hearing = signal(false);
-  /** What the button does, as its name. */
   protected readonly name = computed<string>(() =>
     this.listening() ? 'create.phrase.stopDictation' : 'create.phrase.dictate',
   );
 
-  /** Lets go of the recognizer asked to listen last. */
   private letGo: () => void = () => undefined;
 
   constructor() {
@@ -92,7 +73,6 @@ export class Dictation {
     this.letGo();
   }
 
-  /** The button starts the dictation, and stops it while it listens. */
   protected pressed(make: RecognizerMaker): void {
     if (this.listening()) this.stop();
     else this.listen(new make());

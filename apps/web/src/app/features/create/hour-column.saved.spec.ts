@@ -34,9 +34,7 @@ function range(start: string, end: string): DayTime {
 class Host {
   readonly times = signal<DayTimes>(NO_TIMES);
   readonly full = signal(false);
-  /** A saved time of another column of the page is being edited. */
   readonly editedElsewhere = signal(false);
-  /** What the column has said about an edit of its own: it begins, it ends. */
   readonly editing: boolean[] = [];
   readonly touch = signal(false);
   readonly saving = signal(false);
@@ -67,7 +65,6 @@ describe('HourColumn, its saved times', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('app-hour-column')!;
   }
 
-  /** A button of the page, off the column. */
   function elsewhere(): HTMLElement {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.elsewhere')!;
   }
@@ -76,7 +73,6 @@ describe('HourColumn, its saved times', () => {
     return [...host().querySelectorAll<HTMLButtonElement>('button.time')];
   }
 
-  /** The hour that shows a time, as "18:00"; an hour between the ends of a range shows "11". */
   function hour(time: string): HTMLButtonElement {
     const found = hours().find((each) => each.textContent.trim() === time);
     if (!found) throw new Error(`No hour shows ${time}`);
@@ -87,7 +83,6 @@ describe('HourColumn, its saved times', () => {
     return hour(time).parentElement!;
   }
 
-  /** The hours whose row has a class, as they show. */
   function rowsWith(name: string): string[] {
     return hours()
       .filter((each) => each.parentElement?.classList.contains(name))
@@ -122,7 +117,6 @@ describe('HourColumn, its saved times', () => {
     return [...host().querySelectorAll<HTMLButtonElement>('app-saved-pills button.pill-view')];
   }
 
-  /** What the pills read, a range as "10:00→13:15". */
   function read(): string[] {
     return pills().map((each) => each.querySelector('.label')!.textContent.trim());
   }
@@ -152,7 +146,6 @@ describe('HourColumn, its saved times', () => {
     await fixture.whenStable();
   }
 
-  /** A pointer comes over an element, or leaves it. */
   async function pointer(target: Element, type: string, pointerType = 'mouse'): Promise<void> {
     const event = new MouseEvent(type);
     Object.defineProperty(event, 'pointerType', { value: pointerType });
@@ -164,7 +157,6 @@ describe('HourColumn, its saved times', () => {
     await pointer(rowOf(time), 'pointerenter', pointerType);
   }
 
-  /** A key pressed on what has the focus; answers whether the browser was kept from acting on it. */
   async function key(
     name: string,
     target: Element | null = document.activeElement,
@@ -175,7 +167,6 @@ describe('HourColumn, its saved times', () => {
     return event.defaultPrevented;
   }
 
-  /** Shift+Enter on an hour, which holds it as an end of a range. */
   async function shiftEnter(time: string): Promise<void> {
     hour(time).focus();
     hour(time).dispatchEvent(
@@ -184,7 +175,6 @@ describe('HourColumn, its saved times', () => {
     await fixture.whenStable();
   }
 
-  /** What screen readers hear while an hour is held. */
   function heard(): string {
     return host().querySelector('[role="status"]')!.textContent.trim();
   }
@@ -428,7 +418,6 @@ describe('HourColumn, its saved times', () => {
       expect(frames()).toEqual([]);
     });
 
-    // A pill that goes under the mouse tells nothing of the mouse leaving.
     it('outline nothing once the saved time under the mouse is deleted with its "−"', async () => {
       await render({ saved: [at('09:15'), range('10:00', '13:15')] });
       await pointer(pill('10:00→13:15').parentElement!, 'pointerenter');
@@ -794,7 +783,6 @@ describe('HourColumn, its saved times', () => {
         target.dispatchEvent(event);
       }
 
-      /** The rows where a browser would lay them out, the list at its top. */
       function layOut(): void {
         const list = host().querySelector<HTMLElement>('.hours')!;
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -879,7 +867,6 @@ describe('HourColumn, its saved times', () => {
     });
 
     describe('brought into sight', () => {
-      /** The list as a browser would lay it out, 9 hours in sight; answers the scrolls asked of it. */
       function laidOut(): { list: HTMLElement; scrolls: ScrollToOptions[] } {
         const list = host().querySelector<HTMLElement>('.hours')!;
         const top = 100;

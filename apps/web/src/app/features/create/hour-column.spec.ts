@@ -39,14 +39,12 @@ describe('HourColumn', () => {
     (fixture.nativeElement as HTMLElement).remove();
   });
 
-  /** The list lays its rows out as a browser would, scrolled `scrollTop` down. */
   function layOut(): void {
     const top = 100;
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
       if (this === list()) return { top, bottom: top + list().clientHeight } as DOMRect;
-      // The page, from the window's corner.
       if (this === document.documentElement) return { top: 0, left: 0 } as DOMRect;
       const index = Array.from(list().children).indexOf(this);
       // The column itself, and what is not a row: 60 px above the list and 10 px before its rows.
@@ -86,7 +84,6 @@ describe('HourColumn', () => {
     return [...host().querySelectorAll<HTMLButtonElement>('button.time')];
   }
 
-  /** The hour that shows a time, as "18:00". */
   function hour(time: string): HTMLButtonElement {
     const found = hours().find((each) => each.textContent.trim() === time);
     if (!found) throw new Error(`No hour shows ${time}`);
@@ -120,7 +117,6 @@ describe('HourColumn', () => {
     await fixture.whenStable();
   }
 
-  /** A key pressed on what has the focus; answers whether the browser was kept from acting on it. */
   async function key(name: string): Promise<boolean> {
     const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
     document.activeElement?.dispatchEvent(event);
@@ -128,7 +124,6 @@ describe('HourColumn', () => {
     return event.defaultPrevented;
   }
 
-  /** The times the column leaves its day, a range as "10:00→13:00". */
   function saved(): readonly string[] {
     const times = fixture.componentInstance.times();
     expect(times.saved).toEqual([]);
@@ -392,7 +387,6 @@ describe('HourColumn', () => {
       return hour(time).parentElement!;
     }
 
-    /** The hours of the time or range being drawn, as they show. */
     function live(): string[] {
       return hours()
         .filter((each) => each.parentElement?.classList.contains('live'))
@@ -407,7 +401,6 @@ describe('HourColumn', () => {
       return host().querySelector('[role="status"]')?.textContent.trim() ?? '';
     }
 
-    /** The height of the middle of an hour's row on the screen, where the list is scrolled. */
     function middleOf(hourOfDay: number): number {
       return 100 + hourOfDay * (ROW + GAP) - list().scrollTop + ROW / 2;
     }
@@ -424,7 +417,6 @@ describe('HourColumn', () => {
       target.dispatchEvent(event);
     }
 
-    /** The mouse is pressed on an hour and taken to another, still down. */
     async function dragTo(from: string, to: number): Promise<void> {
       pointer(hour(from), 'pointerdown', middleOf(Number(from.split(':')[0])));
       pointer(document, 'pointermove', middleOf(to));
@@ -596,7 +588,6 @@ describe('HourColumn', () => {
       await renderTimes(range('10:00', '13:00'));
       await dragTo('13:00', 15);
 
-      // Enter on an hour of the range, Shift+Enter and an arrow, with the mouse still down.
       await click(hour('11'));
       hour('11').focus();
       await shiftEnter();
@@ -648,7 +639,6 @@ describe('HourColumn', () => {
         Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
       });
 
-      /** The finger is put on an hour and stays there for a while. */
       function restOn(time: string, ms: number): void {
         pointer(hour(time), 'pointerdown', middleOf(Number(time.split(':')[0])), 'touch');
         fixture.detectChanges();

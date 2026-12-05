@@ -340,7 +340,6 @@ describe('monthGrid with ranges', () => {
       drag: null,
       joinsPrevious: false,
     });
-    // The other range stays as it is.
     expect(dayOf(grid, '2026-06-23')).toMatchObject({
       state: 'range',
       drag: null,
@@ -353,7 +352,6 @@ describe('monthGrid with saved ranges', () => {
   const eligible: DaySpan = { first: '2026-06-15', last: '2027-06-15' };
   const week = { start: '2026-06-22', end: '2026-06-26' };
 
-  /** The parts of the days of June in a strip, by their number: "<" goes on before, ">" after. */
   function parts(
     grid: ReturnType<typeof monthGrid>,
     strip: 'saved' | 'viewed',

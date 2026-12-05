@@ -1,7 +1,3 @@
-// The deadline's field: its day, its month and its year in a row, each a pill
-// as the wizard's text fields with a chevron at its end; the day and the year as wide as their
-// longest option, the month takes the room left.
-
 :host {
   display: block;
 }
@@ -11,7 +7,6 @@
   gap: var(--q-space-4);
 }
 
-// The chevron is drawn over the select's end, where the browser's own arrow was.
 .select {
   position: relative;
   flex: none;
@@ -32,7 +27,8 @@
   min-width: 0;
 }
 
-// A pill as the wizard's text fields, the part in the brand's typeface (it is chosen, not typed).
+// The pill of the wizard's text fields (`.email-field` in `wizard-finish.scss`), in the brand's
+// typeface: it is chosen, not typed.
 select {
   width: 100%;
   // Room at the end for the chevron.
@@ -49,7 +45,7 @@ select {
   appearance: none;
   cursor: pointer;
 
-  // Off while the step is being sent: dimmed.
+  // The fieldset of the wizard's last step turns it off while the step is being sent.
   &:disabled {
     cursor: default;
     opacity: var(--q-busy-opacity);

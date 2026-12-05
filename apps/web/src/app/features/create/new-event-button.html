@@ -11,9 +11,6 @@
   </svg>
 </button>
 
-<!-- One dialog per question: a question asked again before the page removed the one just closed
-     (Escape, then Enter at once) opens a new dialog, and the old one's late `close` event leaves
-     it alone. -->
 @if (halfMade; as event) {
   @for (question of questions(); track question) {
     @let heading = 'myEvents.halfMade.title' | transloco;

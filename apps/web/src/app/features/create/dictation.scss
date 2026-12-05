@@ -1,6 +1,3 @@
-// The microphone of a text: a round button with its glyph, red and a little larger under the
-// mouse. While it listens, five red bars of different heights take the glyph's place and swing,
-// each a little after the one before; they swing more, and faster, while words come.
 .mic {
   display: flex;
   align-items: center;
@@ -48,7 +45,6 @@
     animation: listening var(--q-mic-listening-duration) var(--q-ease-in-out) infinite;
   }
 
-  // Until its swing begins a bar stands at its whole height.
   span:nth-child(1) {
     height: var(--q-mic-bar-height-1);
   }

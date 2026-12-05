@@ -13,7 +13,6 @@
 >
   ︿
 </button>
-<!-- The well of the hours: the shadow of its walls is drawn over the list, which scrolls under it. -->
 <div class="well">
   <div
     class="hours"
@@ -30,8 +29,6 @@
     (scroll)="tipLost.set(true)"
   >
     @for (row of rows(); track row.hour) {
-      <!-- The hour and its minutes are laid out as two boxes, which a browser names "9 :00": the
-         button says its name itself, and an hour of a range adds its range. -->
       <div
         class="row"
         [class]="row.classes"
@@ -43,6 +40,8 @@
         @if (row.framed > 0) {
           <i class="frame" aria-hidden="true" [style.--n]="row.framed"></i>
         }
+        <!-- The hour and its minutes are laid out as two boxes, which a browser names "9 :00":
+             the button says its name itself. -->
         <button
           type="button"
           class="time"
@@ -67,7 +66,8 @@
           {{ row.hour }}<small>{{ row.minutes }}</small>
         </button>
         @if (row.moves) {
-          <!-- aria-disabled, not disabled: an arrow keeps the focus when its time reaches the stop. -->
+          <!-- aria-disabled, not disabled: an arrow keeps the focus when its time reaches the
+               stop. -->
           <button
             type="button"
             class="quarter earlier"
@@ -155,10 +155,6 @@
     </ng-template>
   </app-saved-pills>
 }
-<!-- The trash's place, under the hours and the pills, is kept where the room of the list spares
-     it, so that nothing under the columns moves when the first time is marked; elsewhere the
-     trash takes its room when it comes. The trash is in it while the day has a time, marked or
-     saved; what the page gives goes at the row's end, out of the way of the trash's question. -->
 <div class="clear-place" [class.kept]="kept()">
   @if (clearable()) {
     <app-ask-first-button

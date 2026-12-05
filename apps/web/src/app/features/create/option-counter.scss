@@ -4,7 +4,6 @@
   display: block;
 }
 
-// The same pill as a page's place among its pages; red once every option is taken.
 .counter {
   @include controls.count-pill;
 

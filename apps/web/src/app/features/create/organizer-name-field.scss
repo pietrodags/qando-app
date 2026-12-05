@@ -1,19 +1,16 @@
 @use 'last-step';
 
-// The organizer's name in the last step: a labelled pill field, as the email under it, and what a
-// refused name lacks, in red under it.
-
 :host {
   display: block;
 }
 
-// In the look of the step's other labels.
 .label {
   @include last-step.label;
   display: block;
   margin: 0 0 var(--q-space-4);
 }
 
+// The same field as `.email-field` in `wizard-finish.scss`.
 .field {
   width: 100%;
   padding: var(--q-space-6) var(--q-space-8);
@@ -27,13 +24,13 @@
     background: var(--q-surface);
   }
 
-  // Off while the step is being sent: dimmed, as the deadline.
+  // The fieldset of the wizard's last step turns it off while the step is being sent.
   &:disabled {
     opacity: var(--q-busy-opacity);
   }
 }
 
-// Said as the email refused is.
+// Said as the email refused is in `wizard-finish.scss`: `.email-said` with `.error`.
 .said {
   margin: var(--q-space-3) var(--q-space-7) 0;
   font-family: var(--q-font-brand);
