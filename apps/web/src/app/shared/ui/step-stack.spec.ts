@@ -439,7 +439,7 @@ describe('StepStack', () => {
       function foldOf(n: number, ...others: TestTransition[]): TestTransition {
         const fold = new TestTransition();
         const body = steps()[n - 1]?.querySelector('.body');
-        vi.mocked(Element.prototype.getAnimations).mockImplementation(function (
+        vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (
           this: Element,
         ): Animation[] {
           const running = [...others, fold].filter(({ playState }) => playState === 'running');
