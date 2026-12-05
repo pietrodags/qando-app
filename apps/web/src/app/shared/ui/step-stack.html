@@ -22,7 +22,6 @@
         {{ view.step.appStep() }}
       </p>
     }
-    <!-- What a step holds folds away with it; only the card's can be used. -->
     <div class="body" [attr.inert]="view.place === 'card' ? null : ''">
       <div class="content">
         @if (view.content) {
@@ -32,5 +31,4 @@
     </div>
   </section>
 }
-<!-- Never seen: a folded step that never moves, measured for the room a tab takes on the page. -->
 <div #folded class="step folded measure" aria-hidden="true"></div>

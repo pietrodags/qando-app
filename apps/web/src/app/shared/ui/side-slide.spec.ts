@@ -220,7 +220,6 @@ describe('SideSlide', () => {
   it('ends back where it began when a second finger comes outside it, and the first moves', () => {
     putDown();
     moveBy(-50);
-    // The second finger's touchstart goes to where it lands, never to the element.
     const moved = touch('touchmove', { x: 100, y: 300 }, { x: 60, y: 500, id: 2 });
 
     expect(host.ends).toEqual([0]);
@@ -320,7 +319,7 @@ describe('SideSlide', () => {
       later(10);
       lift();
 
-      // From -14 to -40 in 20 ms, not from -11 in 330 ms.
+      // From -14 to -40 in 20 ms, not from -11 in 320 ms.
       expect(host.flings).toEqual([-1]);
     });
 

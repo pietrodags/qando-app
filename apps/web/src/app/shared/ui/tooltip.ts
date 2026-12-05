@@ -31,9 +31,8 @@ export class Tooltip {
     // Watched while it points at an anchor: its container, whose scroll moves the part shown that
     // bounds it sideways; and the sizes of its container, of what holds the anchor, which may
     // change width with the container unchanged (a name beside the anchor whose typeface arrives
-    // late), and of itself, as its own text may too, which moves its edge off the anchor before
-    // it. Any of them places it again at once. Older browsers without the watch on sizes place it
-    // again only when something is drawn again.
+    // late), and of itself, as its own text may too, which moves its edge off the anchor before it.
+    // Any of them places it again at once.
     afterRenderEffect((onCleanup) => {
       const anchor = this.anchor();
       const container = this.container();
@@ -70,7 +69,6 @@ export class Tooltip {
       return;
     }
     const centre = anchorLeft + anchor.width / 2;
-    // Inside the part shown, which starts as far in as the container is scrolled.
     const shown = container.scrollLeft;
     const left = Math.max(
       shown,

@@ -117,9 +117,6 @@ class StackedBoxes {
 class Stack {}
 
 describe('screenRoom', () => {
-  // A small layout, as jsdom lays nothing out: the step starts `stepTop` px down the page and its
-  // two boxes `boxesDown` px below its top, one 50 px tall and the long one 100; what ends the
-  // step ends 100 px below the long box. The page is scrolled `scrolled` px down.
   const BELOW = 100;
   let stepTop: number;
   let boxesDown: number;
@@ -147,7 +144,6 @@ describe('screenRoom', () => {
       if (this.classList.contains('end')) return { bottom: boxTop + 100 + BELOW } as DOMRect;
       if (this.classList.contains('aside'))
         return { height: Number(this.dataset['height']) } as DOMRect;
-      // A card around the step ends 30 px below what ends it.
       if (this.classList.contains('card')) return { bottom: boxTop + 100 + BELOW + 30 } as DOMRect;
       return { top, bottom: top } as DOMRect;
     });
@@ -319,8 +315,6 @@ describe('screenRoom', () => {
     expect(room(fixture)).toBeNull();
   });
 
-  // As in a stack, where what ends the step is the card: a step on its way out of the card is no
-  // longer in it, and what it holds keeps its shape while it goes.
   it('keeps the room it measured while the boxes or what ends the step are off the page, and measures again once they are back', async () => {
     const observer = installResizeObserver();
     const fixture = await render();
@@ -394,7 +388,6 @@ describe('screenRoom', () => {
 
   it('measures again when the host, anything it is in or the page changes size', async () => {
     const observer = installResizeObserver();
-    // The step is one of several in a stack, whose other steps fold and grow above it.
     const stack = document.createElement('div');
     document.body.append(stack);
     const fixture = TestBed.createComponent(Host);

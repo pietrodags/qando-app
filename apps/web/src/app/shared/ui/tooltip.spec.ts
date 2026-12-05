@@ -223,7 +223,6 @@ describe('Tooltip', () => {
     it('places itself again when its own text widens, its container and the anchor unchanged', async () => {
       anchor.set({ centre: 200, top: 300 });
       await render('start');
-      // Its typeface arrived late and widened it by 20 px.
       Object.defineProperty(tooltip, 'offsetWidth', { value: TIP.width + 20 });
 
       resize(tooltip);
@@ -313,7 +312,6 @@ describe('Tooltip', () => {
       second!.getBoundingClientRect = at(200);
       await switching.whenStable();
 
-      // The mouse moved on to the second day: the same tip points at it.
       switching.componentInstance.onSecond.set(true);
       await switching.whenStable();
       // Then the name beside it widened and moved it 60 px nearer the container's start.

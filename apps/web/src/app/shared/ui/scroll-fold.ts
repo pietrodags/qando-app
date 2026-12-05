@@ -32,7 +32,10 @@ const TOLERANCE_PX = 0.5;
   },
 })
 export class ScrollFold {
-  /** How many children show before the box scrolls; `null` shows them all. */
+  /**
+   * How many children show before the box scrolls; `null` sets no count, and only `foldHeight` may
+   * fold the box.
+   */
   readonly appScrollFold = input.required<number | null>();
   /** The most the box may measure, border included; `null` sets no limit. */
   readonly foldHeight = input<number | null>(null);
@@ -81,7 +84,6 @@ export class ScrollFold {
   private heading: number | null = null;
 
   constructor() {
-    // Older browsers without it measure again only when something is drawn again.
     const observer =
       'ResizeObserver' in window
         ? new ResizeObserver(() => {
@@ -235,7 +237,6 @@ export class ScrollFold {
     return shown;
   }
 
-  /** The height of the box that shows its first `count` children whole. */
   private heightOf(count: number): number {
     const last = this.box.children[count - 1];
     if (last === undefined) return 0;

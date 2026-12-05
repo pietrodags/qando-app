@@ -30,7 +30,8 @@ export class TopLayer {
       page.body.append(element);
       element.showPopover();
     });
-    // Angular takes an element out of where it wrote it: out of the body it is taken here.
+    // Angular takes out only the top elements of a view that goes: when a view further up goes (the
+    // column the element is written in), the element, moved to the body, would stay there.
     inject(DestroyRef).onDestroy(() => {
       element.remove();
     });
