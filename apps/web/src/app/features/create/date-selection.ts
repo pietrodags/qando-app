@@ -96,10 +96,7 @@ export function dragDays(selection: DateSelection, from: string, to: string): Dr
   return optionCount(result) > MAX_OPTIONS ? null : { anchor, first, last, alreadySaved, result };
 }
 
-/**
- * A day held as the first of a range whose last day is still to be chosen: the drag of that one
- * day. `null` for a day between the ends of a range.
- */
+/** `null` for a day between the ends of a range. */
 export function holdDay(selection: DateSelection, date: string): Drag | null {
   const drag = dragDays(selection, date, date);
   if (drag || rangeOn(selection, date)) return drag;

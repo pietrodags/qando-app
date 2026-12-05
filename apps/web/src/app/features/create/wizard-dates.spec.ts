@@ -16,17 +16,15 @@ import datesStyles from './wizard-dates.scss' with { loader: 'text' };
 describe('WizardDates', () => {
   let fixture: ComponentFixture<WizardDates>;
   let went: string[];
-  /** The element under the pointer, as the last pointer event left it. */
   let under: Element | null;
 
   beforeEach(() => {
     // Monday 15 June 2026: the calendar goes up to 15 June 2027.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 5, 15, 12));
-    // jsdom has neither.
     under = null;
-    // A computer with a mouse, until a test says otherwise.
     installTestScreen();
+    // jsdom has neither.
     document.elementFromPoint = () => under;
     Element.prototype.setPointerCapture = () => undefined;
     TestBed.configureTestingModule({ imports: [WizardDates], providers: [provideI18n()] });
@@ -57,7 +55,6 @@ describe('WizardDates', () => {
     return [...element().querySelectorAll<T>(selector)];
   }
 
-  /** The button of a day of the month on screen, by its number. */
   function day(number: number): HTMLButtonElement {
     const button = all<HTMLButtonElement>('button.day').find(
       (each) => each.textContent.trim() === String(number),
@@ -66,7 +63,6 @@ describe('WizardDates', () => {
     return button;
   }
 
-  /** The window on the days of the month: what a drag and a slide are made over. */
   function grid(): HTMLElement {
     const found = element().querySelector<HTMLElement>('.window');
     if (!found) throw new Error('No window on the days');
@@ -79,12 +75,12 @@ describe('WizardDates', () => {
     return found;
   }
 
+  /** Also what Enter or Space on a button sends: a click that no pointer made. */
   async function click(target: HTMLElement): Promise<void> {
     target.click();
     await fixture.whenStable();
   }
 
-  /** A key pressed on the day with the focus; answers whether the page kept its own reaction. */
   async function key(name: string, shiftKey = false): Promise<boolean> {
     const event = new KeyboardEvent('keydown', {
       key: name,
@@ -98,8 +94,8 @@ describe('WizardDates', () => {
   }
 
   /**
-   * A pointer event as jsdom has them: a mouse event that says which pointer made it. The pointer
-   * is over the event's target, or over `over`: a finger's events stay with the day it pressed.
+   * The pointer is over the event's target, or over `over`: a finger's events stay with the day it
+   * pressed.
    */
   function fire(
     target: Element,
@@ -123,7 +119,6 @@ describe('WizardDates', () => {
     target.dispatchEvent(event);
   }
 
-  /** The mouse is pressed on a day and moved onto another: a drag, not released yet. */
   async function drag(from: HTMLElement, to: HTMLElement): Promise<void> {
     fire(from, 'pointerdown', { x: 100 });
     fire(to, 'pointerenter', { x: 200 });
@@ -131,13 +126,11 @@ describe('WizardDates', () => {
     await fixture.whenStable();
   }
 
-  /** The mouse is released where it is, or over `over`. */
   async function drop(over: Element | null = under): Promise<void> {
     fire(document.body, 'pointerup', { buttons: 0, over: over ?? document.body });
     await fixture.whenStable();
   }
 
-  /** Shift+Enter on a day: it is held as the first day of a range. */
   async function hold(target: HTMLElement): Promise<void> {
     target.focus();
     await key('Enter', true);
@@ -155,7 +148,6 @@ describe('WizardDates', () => {
 
   const finger = { pointerType: 'touch', pointerId: 7 };
 
-  /** A finger rests on a day until its ring closes: its drag begins. */
   function rest(target: HTMLElement): void {
     fakeWaits();
     fire(target, 'pointerdown', finger);
@@ -163,7 +155,6 @@ describe('WizardDates', () => {
     fixture.detectChanges();
   }
 
-  /** The finger that pressed `from` slides onto another day. */
   function slide(from: HTMLElement, over: HTMLElement): void {
     fire(from, 'pointermove', { ...finger, x: 200, over });
     fixture.detectChanges();
@@ -176,7 +167,6 @@ describe('WizardDates', () => {
 
   const june = (number: number): string => `2026-06-${String(number).padStart(2, '0')}`;
 
-  /** A selection of ranges in June 2026, each by its first and last day. */
   function ranges(...spans: [number, number][]): DateSelection {
     return {
       singles: [],
@@ -187,7 +177,6 @@ describe('WizardDates', () => {
     };
   }
 
-  /** How a day is drawn: its classes, in order, without the one every day has. */
   function look(number: number): string {
     return [...day(number).classList]
       .filter((name) => name !== 'day')
@@ -195,7 +184,6 @@ describe('WizardDates', () => {
       .join(' ');
   }
 
-  /** What the calendar waits for, as screen readers hear it: a text that is not seen. */
   function hint(): string {
     return (
       element().querySelector('.waits.visually-hidden[role="status"]')?.textContent.trim() ??
@@ -203,7 +191,6 @@ describe('WizardDates', () => {
     );
   }
 
-  /** The tip over a day, as it reads; `null` without one. */
   function tip(): string | null {
     return element().querySelector('app-tooltip')?.textContent.trim() ?? null;
   }
@@ -220,7 +207,6 @@ describe('WizardDates', () => {
     return fixture.componentInstance.selection();
   }
 
-  /** The numbers of the days in the Tab order. */
   function tabStops(): string[] {
     return all('button.day:enabled')
       .filter((each) => each.tabIndex === 0)
@@ -810,7 +796,6 @@ describe('WizardDates', () => {
   });
 
   describe('the ring of a finger’s rest', () => {
-    /** The elements the browser was asked to draw in its top layer. */
     let raised: Element[];
 
     beforeEach(() => {
@@ -829,7 +814,6 @@ describe('WizardDates', () => {
       return document.querySelector('app-hold-ring');
     }
 
-    /** A finger is put down on the day and rests `ms` milliseconds. */
     function restFor(target: HTMLElement, ms: number): void {
       fakeWaits();
       fire(target, 'pointerdown', finger);
@@ -889,14 +873,12 @@ describe('WizardDates', () => {
   });
 
   describe('a finger’s slide sideways', () => {
-    /** When the touch events happen, in milliseconds. */
     let now: number;
 
     beforeEach(() => {
       now = 1000;
     });
 
-    /** A touch event of one finger at `x` on `target`, or of none; the event, as it ends. */
     function touch(target: Element, type: string, x?: number, y = 300): Event {
       const touches = x === undefined ? [] : [{ identifier: 1, clientX: x, clientY: y }];
       const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
@@ -907,7 +889,7 @@ describe('WizardDates', () => {
       return event;
     }
 
-    /** The real month 350 px wide; the months beside it, while they are there, 20 px from it. */
+    /** The month is 350 px wide, and the months beside it 20 px from it. */
     function place(): void {
       const at = (left: number) => () => new DOMRect(left, 0, 350, 300);
       element().querySelector<HTMLElement>('.grid:not(.glimpse)')!.getBoundingClientRect = at(10);
@@ -915,10 +897,6 @@ describe('WizardDates', () => {
       for (const glimpse of all('.glimpse.after')) glimpse.getBoundingClientRect = at(380);
     }
 
-    /**
-     * A finger put down on the 18th, at 200 px, goes sideways to each of `to`, a move each
-     * `every` milliseconds; it lifts `every` ms after the last one unless `lifted` is false.
-     */
     async function swipe(to: number[], every = 100, lifted = true): Promise<void> {
       place();
       const target = day(18);
@@ -939,7 +917,6 @@ describe('WizardDates', () => {
       return element().querySelector<HTMLElement>('.strip')!;
     }
 
-    /** The months drawn beside the one on screen, each `side month`, and how they read. */
     function glimpses(): string[] {
       return all('.glimpse').map(
         (glimpse) =>
@@ -947,7 +924,6 @@ describe('WizardDates', () => {
       );
     }
 
-    /** The glide of the days to their place ends. */
     async function glided(): Promise<void> {
       strip().dispatchEvent(new Event('animationend', { bubbles: true }));
       await fixture.whenStable();
@@ -1119,7 +1095,6 @@ describe('WizardDates', () => {
     });
 
     describe('begun while the days still glide', () => {
-      /** The days, gliding, are `shown` pixels from their place now, as the browser draws them. */
       function glidingAt(shown: string): void {
         const computed = window.getComputedStyle.bind(window);
         vi.spyOn(window, 'getComputedStyle').mockImplementation((target, pseudo) => {
@@ -1421,7 +1396,6 @@ describe('WizardDates', () => {
 
       await key('ArrowRight');
       await key('ArrowRight');
-      // Enter on a button is a click that no pointer made.
       await click(day(20));
 
       expect(selection()).toEqual(ranges([18, 20]));
@@ -1764,7 +1738,6 @@ describe('WizardDates', () => {
       day(29).focus();
       await key('ArrowDown');
 
-      // Enter and Space press a button: the browser sends its click.
       await click(document.activeElement as HTMLElement);
 
       expect(selection()).toEqual({
@@ -1818,7 +1791,6 @@ describe('WizardDates', () => {
   });
 
   describe('today', () => {
-    /** Midnight has passed: it is Tuesday 16 June 2026. */
     function passMidnight(): void {
       vi.setSystemTime(new Date(2026, 5, 16, 0, 5));
     }
@@ -2076,26 +2048,22 @@ describe('WizardDates', () => {
     });
   });
 
-  /** The "+" on a day's corner, if it has one. */
   function plusOn(number: number): HTMLButtonElement | null {
     return day(number).parentElement?.querySelector<HTMLButtonElement>('button.save') ?? null;
   }
 
-  /** The numbers of the days whose "+" the mouse shows. */
   function offered(): string[] {
     return all('.cell')
       .filter((each) => each.querySelector('.save.offered'))
       .map((each) => each.querySelector('.day')?.textContent.trim() ?? '');
   }
 
-  /** Every "+" on the calendar, with the number of its day: "19 +". */
   function pluses(): string[] {
     return all('.save').map(
       (each) => each.parentElement?.textContent.replace(/\s+/g, ' ').trim() ?? '',
     );
   }
 
-  /** The mouse comes over an element, no button pressed. */
   async function enter(target: Element, pointerType = 'mouse'): Promise<void> {
     fire(target, 'pointerenter', { buttons: 0, pointerType });
     await fixture.whenStable();
@@ -2111,7 +2079,6 @@ describe('WizardDates', () => {
     saved: ranges(...spans).ranges,
   });
 
-  /** The pills under the calendar, as they read. */
   function pills(): string[] {
     return all('.pill-view').map((each) => {
       const seen = each.cloneNode(true) as HTMLElement;
@@ -2120,7 +2087,6 @@ describe('WizardDates', () => {
     });
   }
 
-  /** A pill, by its place: the pill itself, what shows its range, and its "−" if it has one. */
   function pill(place: number): {
     item: HTMLElement;
     view: HTMLElement;
@@ -2132,7 +2098,6 @@ describe('WizardDates', () => {
     return { item, view, remove: item.querySelector<HTMLElement>('.remove') };
   }
 
-  /** The numbers of the days of the saved range looked at, and whether it is pinned. */
   function viewed(): { days: string[]; pinned: boolean } {
     return {
       days: all('button.day.viewed').map((each) => each.textContent.trim()),
@@ -2952,22 +2917,18 @@ describe('WizardDates', () => {
     expect(viewed()).toEqual({ days: [], pinned: false });
   });
 
-  /** The trash under the calendar, if it is there. */
   function trash(): HTMLButtonElement | null {
     return element().querySelector<HTMLButtonElement>('button[aria-label="Limpiar selección"]');
   }
 
-  /** The options counter under the calendar, as screen readers hear it. */
   function counter(): string {
     return element().querySelector('.tools [role="status"]')?.textContent.trim() ?? 'no counter';
   }
 
-  /** The counter is drawn as full: every option is taken. */
   function full(): boolean {
     return element().querySelector('.tools .counter')?.classList.contains('full') ?? false;
   }
 
-  /** As many options: a range and a saved range in June 2026, the rest dates from 1 July on. */
   function options(count: number): DateSelection {
     return {
       ...NO_DATES,
@@ -2977,12 +2938,10 @@ describe('WizardDates', () => {
     };
   }
 
-  /** An answer of the question the trash gives way to, if it is asked. */
   function answer(name: string): HTMLElement | undefined {
     return all('.tools button').find((each) => each.textContent.trim() === name);
   }
 
-  /** The trash is pressed and its question answered "Sí". */
   async function clearAll(): Promise<void> {
     await click(trash() ?? day(1));
     await click(answer('Sí') ?? day(1));
@@ -3203,7 +3162,6 @@ describe('WizardDates', () => {
 
   describe('the "Horario" switch', () => {
     const TOUCH = '(hover: none), (pointer: coarse)';
-    /** The "Horario" switch, under the calendar or between its arrows. */
     const TIMES_SWITCH = ':is(.tools, .nav) > app-switch';
     const single = (number: number): DateSelection => ({ ...NO_DATES, singles: [june(number)] });
 
@@ -3211,7 +3169,6 @@ describe('WizardDates', () => {
       return element().querySelector<HTMLInputElement>(`${TIMES_SWITCH} input[role="switch"]`);
     }
 
-    /** The row the switch is in, by the class of the row. */
     function row(): string | undefined {
       return element().querySelector(TIMES_SWITCH)?.parentElement?.className;
     }
@@ -3354,7 +3311,6 @@ describe('WizardDates', () => {
       httpTesting.verify();
     });
 
-    /** The reading of a phrase that gives these days, each a date of its own, and tells nothing. */
     function days(...dates: string[]): DateInterpretation {
       return {
         options: dates.map((date) => ({ dates: { kind: 'single', date }, time: null })),
@@ -3365,12 +3321,10 @@ describe('WizardDates', () => {
       };
     }
 
-    /** The same reading, which tells that the phrase was not understood well. */
     function unclear(reading: DateInterpretation): DateInterpretation {
       return { ...reading, notices: [{ kind: 'unclear' }] };
     }
 
-    /** The smart calendar's button, the sparkles, by its name. */
     function asker(): HTMLButtonElement {
       const found = element().querySelector<HTMLButtonElement>(
         'button[aria-label="Generar fechas con IA"]',
@@ -3379,19 +3333,16 @@ describe('WizardDates', () => {
       return found;
     }
 
-    /** Whether the sparkles say that the box is open. */
     function pressed(): boolean {
       return asker().getAttribute('aria-pressed') === 'true';
     }
 
-    /** The "X" of the open box; `null` while the box is closed. */
     function closer(): HTMLButtonElement | null {
       return element().querySelector<HTMLButtonElement>(
         'button[aria-label="Cerrar el calendario inteligente"]',
       );
     }
 
-    /** The box's text box; `null` while the box is closed. */
     function field(): HTMLTextAreaElement | null {
       return element().querySelector<HTMLTextAreaElement>('app-phrase-box textarea');
     }
@@ -3402,7 +3353,6 @@ describe('WizardDates', () => {
       return found;
     }
 
-    /** This phrase is written in the open box, in place of what it had. */
     async function write(phrase: string): Promise<void> {
       const box = field();
       if (!box) throw new Error('No text box');
@@ -3411,13 +3361,11 @@ describe('WizardDates', () => {
       await fixture.whenStable();
     }
 
-    /** The sparkles are pressed: the box opens, and this phrase is written in it. */
     async function open(phrase?: string): Promise<void> {
       await click(asker());
       if (phrase !== undefined) await write(phrase);
     }
 
-    /** The phrases the API has been asked to read and has not answered. */
     function asked(): string[] {
       return httpTesting
         .match(READINGS)
@@ -3430,20 +3378,17 @@ describe('WizardDates', () => {
       await fixture.whenStable();
     }
 
-    /** The phrase written is sent with the step's button, and the API answers with this reading. */
     async function generate(reading: DateInterpretation): Promise<void> {
       await click(button('Generar fechas'));
       httpTesting.expectOne(READINGS).flush(reading);
       await taken();
     }
 
-    /** The box is opened, this phrase written and sent, and the API answers with this reading. */
     async function ask(phrase: string, reading: DateInterpretation): Promise<void> {
       await open(phrase);
       await generate(reading);
     }
 
-    /** What the reading tells above the calendar, each of its lines; `[]` while it tells nothing. */
     function told(): string[] {
       const region = element().querySelector('.told[role="status"]');
       if (!region) throw new Error('No place for what a reading tells');
@@ -3733,7 +3678,8 @@ describe('WizardDates', () => {
         await open();
         expect(told()).toEqual([]);
 
-        // A phrase that gives no dates tells why in the box, and changes nothing above the calendar.
+        // A phrase that gives no dates tells why in the box, and changes nothing above the
+        // calendar.
         await generate({
           options: [],
           questions: [],

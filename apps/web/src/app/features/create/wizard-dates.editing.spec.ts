@@ -14,7 +14,6 @@ const ARROW_RIGHT = 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3';
 const CHECK = 'm4.5 12.75 6 6 9-13.5';
 const READINGS = '/api/date-interpretations';
 
-/** The step as a page that edits an event's options holds it: in the event's zone, as the last. */
 @Component({
   imports: [WizardDates],
   template: `<app-wizard-dates
@@ -92,7 +91,6 @@ describe('WizardDates, as the last step in the zone of an event', () => {
     return arrows().map((each) => each.querySelector('path')?.getAttribute('d') ?? null);
   }
 
-  /** The arrow that goes on: the last one under the calendar. */
   function forward(): HTMLButtonElement {
     const found = arrows().at(-1);
     if (!found) throw new Error('No arrow that goes on');
@@ -104,7 +102,6 @@ describe('WizardDates, as the last step in the zone of an event', () => {
     await fixture.whenStable();
   }
 
-  /** What is told above the calendar, each of its lines. */
   function told(): string[] {
     return [...element().querySelectorAll('.told app-notice-box p')].map((each) =>
       each.textContent.replace(/\s+/g, ' ').trim(),

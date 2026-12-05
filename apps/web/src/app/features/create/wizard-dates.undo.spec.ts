@@ -8,11 +8,9 @@ import { Toast, Toaster } from '../../shared/ui/toast';
 import { type DateSelection, NO_DATES } from './date-selection';
 import { WizardDates } from './wizard-dates';
 
-/** The dates a phrase takes the place of can be put back, from the message that says so. */
 describe('WizardDates: undoing what a phrase replaced', () => {
   const READINGS = '/api/date-interpretations';
   const june = (number: number): string => `2026-06-${String(number).padStart(2, '0')}`;
-  /** A date with its times, a range and a saved range in June, with times asked for. */
   const THREE: DateSelection = {
     singles: [june(20)],
     ranges: [{ start: june(22), end: june(23) }],
@@ -84,7 +82,6 @@ describe('WizardDates: undoing what a phrase replaced', () => {
     await toast.whenStable();
   }
 
-  /** The reading of a phrase that gives these days, each a date of its own. */
   function days(...dates: string[]): DateInterpretation {
     return {
       options: dates.map((date) => ({ dates: { kind: 'single', date }, time: null })),
@@ -95,7 +92,6 @@ describe('WizardDates: undoing what a phrase replaced', () => {
     };
   }
 
-  /** The box is opened, a phrase written and sent, and the API answers with this reading. */
   async function ask(reading: DateInterpretation): Promise<void> {
     if (asker().getAttribute('aria-pressed') !== 'true') await click(asker());
     const field = element().querySelector<HTMLTextAreaElement>('app-phrase-box textarea');
@@ -111,13 +107,11 @@ describe('WizardDates: undoing what a phrase replaced', () => {
     await toast.whenStable();
   }
 
-  /** The words of the message at the bottom of the screen; `null` without one. */
   function said(): string | null {
     const shell = toast.nativeElement as HTMLElement;
     return shell.querySelector('.toast .words')?.textContent.trim() ?? null;
   }
 
-  /** The button of the message at the bottom of the screen. */
   function undo(): HTMLButtonElement {
     const shell = toast.nativeElement as HTMLElement;
     const found = shell.querySelector<HTMLButtonElement>('.toast button');
@@ -275,7 +269,6 @@ describe('WizardDates: undoing what a phrase replaced', () => {
       await render(THREE);
       await ask(days(june(29)));
 
-      // The step's only switch: the smart calendar has a button.
       const times = element().querySelector<HTMLInputElement>('input[role="switch"]');
       if (!times) throw new Error('No "Horario" switch');
       await click(times);
