@@ -38,8 +38,8 @@ const readAsNumbers = once(() => new Map(editWords().readAsNumbers));
 const longestFirst = (a: string, b: string): number => b.length - a.length;
 
 /**
- * The original's words with the number words a person reads in them put right (mistyped, glued,
- * split), so the editor's right fix does not look like a new number. A number in the result is a
+ * The original's words with the number words a person reads in them put right (mistyped or
+ * glued), so the editor's right fix does not look like a new number. A number in the result is a
  * word read as one where it stands (`readAsNumbers`).
  */
 function asPersonReads(words: readonly string[]): (string | number)[] {

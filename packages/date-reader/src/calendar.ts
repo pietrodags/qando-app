@@ -96,7 +96,7 @@ const clashes = (ref: DayRef, day: string) =>
 
 /**
  * A day reference → a date on or after `after`, or null; with its year written, that date even
- * before `after` (the callers tell *past* or *mismatch* from it).
+ * before `after`.
  */
 function resolveDay(ref: DayRef, after: string): string | null {
   const Y = yearOf(after);
@@ -188,7 +188,7 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
     whole || from >= today || to < today ? from : today,
     to,
   ];
-  if (period.through) return throughMonths(known(period.months), today, whole); // "todos los lunes de mayo a julio": up to the next July not yet over, what is left (R31)
+  if (period.through) return throughMonths(known(period.months), today, whole);
   if (period.months) {
     return period.months.map(({ month, year }) =>
       clip(...monthOfYear(year ?? yearOfMonth(month, today), month)),
