@@ -21,12 +21,10 @@ const realVoting = (db: Database) => ({
 
 const resultsIn = (response: { body: unknown }) => response.body as Results;
 
-// Voting on "Cena de verano" closes at the end of 1 July in Madrid.
 const beforeDeadline = new Date('2026-06-15T08:00:00Z');
 
 const cena: EventSeed = {
   title: 'Cena de verano',
-  // Stored in this order; the 10th has times, so it is a single date.
   options: [
     '2026-07-06',
     { date: '2026-07-10', startTime: '20:00', endTime: '22:00' },
@@ -115,7 +113,6 @@ describe('GET /api/results/:resultsId against PostgreSQL', () => {
   it('tells voters with the same name apart in the order they voted', async () => {
     const seeded = await seedEvent(db, { ...cena, votes: [] });
     const [july6, july10, july11] = seeded.optionIds as [string, string, string];
-    // Two votes sent one after the other, the first one unavailable on the 6th.
     for (const states of [
       { [july6]: 'unavailable', [july10]: 'preferred', [july11]: 'unavailable' },
       { [july6]: 'preferred', [july10]: 'available', [july11]: 'unavailable' },

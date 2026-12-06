@@ -16,7 +16,6 @@ const U = 'unavailable';
 const OPTIONS = ['july-6', 'july-8', 'july-10'];
 const [JULY6 = '', JULY8 = '', JULY10 = ''] = OPTIONS;
 
-/** Voting closes at the end of 1 July in Madrid. */
 const closesAt = new Date('2026-07-01T21:59:59.999Z');
 const open: StoredEventState = { state: 'open', closesAt };
 const before = new Date('2026-06-20T10:00:00Z');

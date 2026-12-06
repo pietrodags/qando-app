@@ -11,7 +11,6 @@ import type { ManagedEventReading } from './read-managed-event.js';
 
 export interface OptionsReplacement {
   readonly options: readonly ProposedOption[];
-  /** The IDs of the options the editor showed when it opened, in any order. */
   readonly replacesOptionIds: readonly string[];
 }
 

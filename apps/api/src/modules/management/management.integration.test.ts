@@ -898,7 +898,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
     });
     expect(await votingClosed(seeded.publicId)).toMatchObject({
       status: 'pending',
-      // A minute after the new closing, so a vote accepted just before it is counted.
       scheduledAt: new Date('2026-07-03T22:00:59.999Z'),
     });
   });
@@ -1012,7 +1011,6 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
     ]);
 
     expect(closed.status).toBe(200);
-    // Two seeded voters, plus the vote if it was stored before voting closed.
     expect(managedIn(closed).voters).toBe(voted.status === 201 ? 3 : 2);
   });
 });

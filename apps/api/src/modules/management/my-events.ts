@@ -18,7 +18,6 @@ export function myEventsRouter(
     ...signedInOnly(sessions),
     async (request, response: Response<MyEvent[]>) => {
       const accountId = signedInAccountId(request);
-      // Checks the answer against the contract before it leaves.
       response
         .status(200)
         .json(myEventsSchema.parse(await listMyEvents(managedEvents, accountId, now)));

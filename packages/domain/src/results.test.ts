@@ -22,7 +22,6 @@ interface ReferenceCase {
   readonly id: string;
   /** Option IDs in the event's (chronological) order: a date, a date range or a date and time. */
   readonly options: readonly string[];
-  /** Only the answers that are not unavailable. */
   readonly votes: readonly Answers[];
   readonly expected: Results;
 }
@@ -152,7 +151,6 @@ const REFERENCE_CASES: readonly ReferenceCase[] = [
     },
   },
   {
-    // Every option tied, listed because they are two.
     id: 'all-tied-beats-two-way-tie',
     options: ['2026-07-06', '2026-07-10..2026-07-11'],
     votes: [allAvailable(['2026-07-06', '2026-07-10..2026-07-11'])],
@@ -167,7 +165,6 @@ const REFERENCE_CASES: readonly ReferenceCase[] = [
     },
   },
   {
-    // Every option tied, listed because they are three.
     id: 'all-tied-beats-three-way-tie',
     options: [JUL06, JUL08, JUL10],
     votes: [allAvailable([JUL06, JUL08, JUL10])],
@@ -417,7 +414,6 @@ const REFERENCE_CASES: readonly ReferenceCase[] = [
     },
   },
   {
-    // Three tied options in time order.
     id: 'merged-times-sort-last',
     options: ['2026-07-06 09:00', '2026-07-06 10:00', '2026-07-06 18:00', '2026-07-07 12:00'],
     votes: [allAvailable(['2026-07-06 09:00', '2026-07-06 10:00', '2026-07-06 18:00'])],

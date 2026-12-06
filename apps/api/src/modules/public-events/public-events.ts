@@ -29,7 +29,6 @@ export function publicEventsRouter(publicEvents: PublicEvents, now: () => Date):
     const { id } = publicEventEndpoint.params.parse(request.params);
     const lookup = await publicEvents.find(id);
 
-    // The state changes with the time and the organizer's actions: never reuse an old answer.
     response.set('Cache-Control', 'no-store');
     switch (lookup.status) {
       case 'found': {

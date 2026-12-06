@@ -8,10 +8,6 @@ export const signedOutSchema = z
 
 export type SignedOut = z.infer<typeof signedOutSchema>;
 
-/**
- * A change sent with the session cookie from a page of another site, or without `Origin`: the
- * browser sends the cookie with any request, so only the origin tells qando's pages apart (CSRF).
- */
 export const crossSiteSessionSchema = errorBodySchema('FORBIDDEN', {}).meta({
   id: 'CrossSiteSession',
   description:

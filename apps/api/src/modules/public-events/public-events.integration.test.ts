@@ -11,7 +11,6 @@ import { storeUser } from '../../test/stored-user.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import { createPublicEvents } from './public-events-repository.js';
 
-// "Cena de verano": deadline 1 July in Madrid, so voting closes at 21:59:59.999 UTC that day.
 const closesAt = new Date('2026-07-01T21:59:59.999Z');
 const beforeDeadline = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');

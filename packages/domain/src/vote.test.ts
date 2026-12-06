@@ -70,8 +70,7 @@ describe('validateVote', () => {
     });
 
     it('counts characters, not UTF-16 units', () => {
-      // Each emoji is two UTF-16 units: fifteen of them are thirty units but fifteen characters.
-      expect(problemsOf(named, { ...marcos, name: '😀'.repeat(15) })).toEqual([]);
+      expect(problemsOf(named, { ...marcos, name: '😀'.repeat(30) })).toEqual([]);
       expect(problemsOf(named, { ...marcos, name: '😀' })).toEqual([{ code: 'NAME_TOO_SHORT' }]);
     });
 
@@ -114,7 +113,6 @@ describe('validateVote', () => {
     });
 
     it('were made for other options when the options were replaced since the page loaded', () => {
-      // The organizer replaced 11 July by 12 July while Marcos had the page open.
       const event: VotingEvent = { anonymous: false, optionIds: ['jul-06', 'jul-10', 'jul-12'] };
       expect(validateVote(event, marcos)).toEqual({ status: 'other-options' });
     });

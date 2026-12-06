@@ -5,7 +5,6 @@ import { createOpenApiDocument } from './openapi.js';
 describe('createOpenApiDocument', () => {
   const document = createOpenApiDocument();
 
-  // The published contract: every change to it shows up in the pull request's diff.
   it('matches the reviewed document', async () => {
     await expect(`${JSON.stringify(document, null, 2)}\n`).toMatchFileSnapshot(
       '../openapi.snapshot.json',

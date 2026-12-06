@@ -119,8 +119,8 @@ export interface ManagedEvents {
   /**
    * Cancels the event: deletes it and everything under it (options, votes, the confirmation, its
    * emails, sent or not) once the votes being stored finish, and keeps only its title behind its
-   * participation and results links. Answers the title; undefined if another request cancelled it
-   * since the check.
+   * participation and results links. Answers the title; undefined if it was deleted since the
+   * check (another cancellation, its account's deletion or the scheduled deletion).
    */
   cancel(organizer: ActingOrganizer): Promise<string | undefined>;
   /** Runs the work in one transaction; it commits when the work's promise resolves. */
@@ -141,7 +141,6 @@ export async function actingOrganizer(
   const access = await managedEvents.access(participationId, match);
   switch (access.status) {
     case 'managed':
-      // The brand is only a type: this is the one place allowed to assert it.
       return { status: 'granted', organizer: { eventId: access.eventId } as ActingOrganizer };
     case 'cancelled':
       return access;

@@ -36,7 +36,6 @@ export function closingInstant(deadline: string, timeZone: string): Date {
   return new Date(start - 1);
 }
 
-/** How far ahead of UTC the zone's clocks are at `instant`, in milliseconds. */
 function offset(instant: Date, timeZone: string): number {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-US', {

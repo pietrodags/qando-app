@@ -154,7 +154,6 @@ async function sameEvent(
       ),
     )
     .orderBy(desc(events.createdAt));
-  // Both sides as the columns `optionColumns` writes, the stored ones read back as an option.
   const proposed = JSON.stringify(event.options.map(optionColumns));
   for (const { id, participationId, resultsId } of candidates) {
     const rows = await tx

@@ -121,6 +121,12 @@ describe('sign-in contract', () => {
     ['an address of another site', 'https://other.example/connect'],
     ['an address without its scheme', '//other.example/connect'],
     ['a path a browser reads as another site', '/\\other.example/connect'],
+    ['a path a browser reads as another site once it drops a tab', '/\t/other.example/connect'],
+    ['a path a browser reads as another site once it drops a line break', '/\n/other.example/x'],
+    [
+      'a path a browser reads as another site once it drops a CR and an LF',
+      '/\r\n\\other.example/x',
+    ],
     ['a relative path', 'connect'],
     ['nothing', ''],
   ])('refuses to go on at %s', (_, continueTo) => {

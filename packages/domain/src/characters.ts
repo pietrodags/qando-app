@@ -5,7 +5,6 @@ export function countCharacters(text: string): number {
   return Array.from(graphemes.segment(text)).length;
 }
 
-/** How many of `parts` (one character each) remain once the spaces around them are gone. */
 function trimmedCount(parts: readonly string[]): number {
   const isText = (part: string) => part.trim() !== '';
   const first = parts.findIndex(isText);

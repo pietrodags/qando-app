@@ -24,7 +24,6 @@ const cena: NewEventInput = {
   options: [wholeDay('2026-07-06')],
 };
 
-// 10:00 in Madrid on 15 June 2026.
 const morning = new Date('2026-06-15T08:00:00Z');
 
 // 01:30 of 15 June in Madrid, still 19:30 of 14 June in New York.
@@ -94,7 +93,6 @@ describe('validateNewEvent', () => {
 
     expect(today.ok).toBe(true);
     expect(yesterday).toEqual({ ok: false, problems: [{ code: 'DEADLINE_PAST' }] });
-    // Still the 14th there: voting can close at the end of today.
     expect(yesterdayInNewYork).toMatchObject({
       ok: true,
       event: { closesAt: closingInstant('2026-06-14', 'America/New_York') },
@@ -111,7 +109,6 @@ describe('validateNewEvent', () => {
 
     expect(last.ok).toBe(true);
     expect(beyond).toEqual({ ok: false, problems: [{ code: 'DEADLINE_TOO_FAR' }] });
-    // Still the 14th there: twelve months ahead is the 14th.
     expect(beyondInNewYork).toEqual({ ok: false, problems: [{ code: 'DEADLINE_TOO_FAR' }] });
   });
 

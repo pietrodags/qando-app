@@ -95,7 +95,6 @@ describe('POST /api/events', () => {
       .post('/api/events')
       .set('Origin', testTrustedOrigin)
       .send(cena);
-    // Neither a body that is not JSON nor one too large is read without a session.
     const broken = await request(app)
       .post('/api/events')
       .set('Origin', testTrustedOrigin)

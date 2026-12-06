@@ -12,7 +12,6 @@ export function resultsRouter(eventResults: EventResults, now: () => Date): Rout
     const { resultsId } = resultsEndpoint.params.parse(request.params);
     const reading = await readResults(eventResults, resultsId, now);
 
-    // Every vote changes the results: never reuse an old answer.
     response.set('Cache-Control', 'no-store');
     switch (reading.status) {
       case 'found':

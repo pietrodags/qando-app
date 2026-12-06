@@ -5,7 +5,6 @@ import { createApp } from '../../app.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import type { PublicEventLookup, StoredPublicEvent } from './public-events.js';
 
-// "Cena de verano" closes at the end of 1 July in Madrid.
 const closesAt = new Date('2026-07-01T21:59:59.999Z');
 const july10: Option = {
   id: '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11',
