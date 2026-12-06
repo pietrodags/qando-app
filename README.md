@@ -6,9 +6,75 @@ Live at [qando.app](https://qando.app). Planning and design documents are in [`d
 
 ### Preview
 
-![The wizard's first step, "¿Qué organizamos?", on a laptop and on a phone](docs/screenshots/preview-1.jpg)
+Click a screen to see it full size.
 
-![The wizard's second step, "¿Cuándo?", with the days chosen on the calendar, on a laptop and on a phone](docs/screenshots/preview-2.jpg)
+<table width="100%">
+  <tr>
+    <th width="50%">Create: what are we organizing?</th>
+    <th width="50%">Create: which days</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-01.jpg"><img src="docs/screenshots/preview-01.jpg" width="100%" alt="Create: what are we organizing?, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-02.jpg"><img src="docs/screenshots/preview-02.jpg" width="100%" alt="Create: which days, on a laptop and on a phone" /></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Results</th>
+    <th width="50%">Connected apps</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-03.jpg"><img src="docs/screenshots/preview-03.jpg" width="100%" alt="Results, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-04.jpg"><img src="docs/screenshots/preview-04.jpg" width="100%" alt="Connected apps, on a laptop and on a phone" /></a></td>
+  </tr>
+</table>
+
+<details>
+<summary>More screens (10)</summary>
+<br>
+
+<table width="100%">
+  <tr>
+    <th width="50%">Create: which times</th>
+    <th width="50%">Create: review the options</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-05.jpg"><img src="docs/screenshots/preview-05.jpg" width="100%" alt="Create: which times, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-06.jpg"><img src="docs/screenshots/preview-06.jpg" width="100%" alt="Create: review the options, on a laptop and on a phone" /></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Create: deadline, name and email</th>
+    <th width="50%">Sign-in code</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-07.jpg"><img src="docs/screenshots/preview-07.jpg" width="100%" alt="Create: deadline, name and email, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-08.jpg"><img src="docs/screenshots/preview-08.jpg" width="100%" alt="Sign-in code, on a laptop and on a phone" /></a></td>
+  </tr>
+  <tr>
+    <th width="50%">My events</th>
+    <th width="50%">Manage an open event</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-09.jpg"><img src="docs/screenshots/preview-09.jpg" width="100%" alt="My events, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-10.jpg"><img src="docs/screenshots/preview-10.jpg" width="100%" alt="Manage an open event, on a laptop and on a phone" /></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Voting closed</th>
+    <th width="50%">Manage: date confirmed</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-11.jpg"><img src="docs/screenshots/preview-11.jpg" width="100%" alt="Voting closed, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-12.jpg"><img src="docs/screenshots/preview-12.jpg" width="100%" alt="Manage: date confirmed, on a laptop and on a phone" /></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Date confirmed, as participants see it</th>
+    <th width="50%">Event cancelled</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/preview-13.jpg"><img src="docs/screenshots/preview-13.jpg" width="100%" alt="Date confirmed, as participants see it, on a laptop and on a phone" /></a></td>
+    <td><a href="docs/screenshots/preview-14.jpg"><img src="docs/screenshots/preview-14.jpg" width="100%" alt="Event cancelled, on a laptop and on a phone" /></a></td>
+  </tr>
+</table>
+
+</details>
 
 ## Run it locally
 
