@@ -208,9 +208,9 @@ export interface Reading {
   /** A number was left unread. */
   numbers: boolean;
   /**
-   * False when every word of the phrase is unknown, an "un" that is no number, or noise to the
-   * reader (`NOISE` in phrase-reader.ts: "de", "y", "quedamos", "todo el día"…) other than a `WHEN`
-   * word ("pronto") (R30).
+   * False when every word of the phrase is unknown, a `weak` number ("un", "una", "an": even the
+   * hour of "a la una") or one of the reader's `NOISE` words ("de", "y", "quedamos", "todo el
+   * día"…) other than a `WHEN` word ("pronto") (R30).
    */
   aboutWhen: boolean;
   /** The half of the day a meal word says for the bare hours of the phrase (R28). */

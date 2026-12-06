@@ -555,8 +555,8 @@ export function read(text: string, region?: string): Reading {
   const loose: (Fragment & { half: Half | undefined })[] = []; // vague times said before their date ("por la noche, el sábado"): they are that date's
   let numbers = false; // a number was left unread: the phrase talks about something that is not a date
   const counts: Fragment[] = []; // numbers that count things ("tres opciones"): ignored beside dates, reported when there are none (R30)
-  // Inside a condition unrelated to dates (R27), the words that are no date or time are dropped,
-  // until a date or a word that speaks of dates.
+  // Inside a condition unrelated to dates (R27), what is not a date or a clock time is dropped,
+  // vague times too, until a date or a word that speaks of dates ends it.
   let silent = false;
   let run: Run | null = null;
   let gap = false;
