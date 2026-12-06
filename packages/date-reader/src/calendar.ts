@@ -46,7 +46,7 @@ const ymd = (y: number, m: number, d: number): string | null => {
     ? iso(date)
     : null;
 };
-/** A day every month has (the 1st, the 15th, the 16th) of a month the vocabulary named. */
+/** Only for a day every month has (the 1st, the 15th, the 16th) of a month 1–12: unchecked. */
 const monthDay = (y: number, m: number, d: number) => iso(new Date(Date.UTC(y, m - 1, d)));
 const monthEnd = (y: number, m: number) => iso(new Date(Date.UTC(y, m, 0)));
 const monthOfYear = (y: number, m: number): Stretch => [monthDay(y, m, 1), monthEnd(y, m)];
@@ -94,7 +94,10 @@ const impossible = ({ day, month, year }: DayRef, today: string) =>
 const clashes = (ref: DayRef, day: string) =>
   ref.weekday !== undefined && ref.day !== undefined && dow(day) !== ref.weekday;
 
-/** A day reference → a date on or after `after`, or null. */
+/**
+ * A day reference → a date on or after `after`, or null; with its year written, that date even
+ * before `after` (the callers tell *past* or *mismatch* from it).
+ */
 function resolveDay(ref: DayRef, after: string): string | null {
   const Y = yearOf(after);
   const M = monthOf(after);
@@ -108,7 +111,6 @@ function resolveDay(ref: DayRef, after: string): string | null {
     return null;
   }
   if (ref.day !== undefined) {
-    // R7: its next occurrence
     for (let k = 0; k < 13; k++) {
       const day = ymd(Y + Math.floor((M - 1 + k) / 12), ((M - 1 + k) % 12) + 1, ref.day);
       if (day && day >= after) return day;
@@ -159,7 +161,6 @@ function resolveRange(
   const s = { ...start };
   const e = { ...end };
   if (week !== undefined) {
-    // two weekdays of a named week; what is left of it when it has started
     const first = plus(monday(today), 7 * week);
     const from = plus(first, (known(s.weekday) + 6) % 7);
     const to = comingWeekday(plus(from, -1), known(e.weekday));
@@ -180,14 +181,14 @@ function resolveRange(
 
 /**
  * The stretches of days a period covers, today included (R3, R18); `whole` keeps the days already
- * past of one under way. One already over is given whole, for the *past* notice (R19).
+ * past of one under way. One already over gives the *past* notice (R19), whole or as a failure.
  */
 function spans(period: Period, today: string, whole = false): Stretch[] | Failure | null {
   const clip = (from: string, to: string): Stretch => [
     whole || from >= today || to < today ? from : today,
     to,
   ];
-  if (period.through) return throughMonths(known(period.months), today, whole); // "todos los lunes de mayo a julio": this year's, what is left (R31)
+  if (period.through) return throughMonths(known(period.months), today, whole); // "todos los lunes de mayo a julio": up to the next July not yet over, what is left (R31)
   if (period.months) {
     return period.months.map(({ month, year }) =>
       clip(...monthOfYear(year ?? yearOfMonth(month, today), month)),
@@ -204,10 +205,10 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
   if (period.before) {
     const limit = resolveDay(period.before, today);
     if (!limit) return null;
-    return limit > today ? [[today, plus(limit, -1)]] : fail('past'); // "antes de hoy"
+    return limit > today ? [[today, plus(limit, -1)]] : fail('past'); // "antes del 15 de junio" said on the 15th
   }
   const { from, to = {} } = period;
-  if (from) return resolveRange(from, to, today, undefined); // the same days as the range said alone (R31)
+  if (from) return resolveRange(from, to, today, undefined);
   const until = resolveDay(to, today);
   if (!until) return null;
   return until < today ? fail('past') : [[today, until]];
@@ -224,21 +225,15 @@ const nthOf = <T>(list: T[], nth: number): T | undefined =>
   list[nth > 0 ? nth - 1 : list.length + nth];
 const weekdaysOfMonth = (y: number, m: number, weekday: number) =>
   daysBetween(monthDay(y, m, 1), monthEnd(y, m)).filter((day) => dow(day) === weekday);
-/** The nth weekdays of a month, `nth` one ordinal or a list ("el primero y el último"); undefined where there is none (a fifth Monday). */
 const nthDays = (nth: Nth, weekday: number, y: number, m: number) =>
   [nth].flat().map((n) => nthOf(weekdaysOfMonth(y, m, weekday), n));
 const whole = <T>(list: (T | null | undefined)[]): T[] | null =>
   list.every((entry): entry is T => Boolean(entry)) ? list : null;
-/** nth weekdays of a month named without a year: this year's while one of them is still to come. */
 function nthInMonth(nth: Nth, weekday: number, month: number, today: string): string[] | null {
   const y = yearOfMonth(month, today);
   const days = whole(nthDays(nth, weekday, y, month));
   return days?.every((day) => day < today) ? whole(nthDays(nth, weekday, y + 1, month)) : days;
 }
-/**
- * The nth weekdays of the months named ("de julio y de agosto", "de marzo de 2027") or of the month
- * `monthOffset` months from this one; null when one of them does not exist.
- */
 function nthWeekdays(
   nth: Nth,
   { months, monthOffset }: { months?: MonthRef[]; monthOffset?: number },
@@ -273,22 +268,18 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       if (numberOnly && ref.day === dateOf(today)) return null; // R7: today's own number is never guessed
       if (impossible(ref, today)) return fail('mismatch');
       if (justPast(ref, today)) return fail('past');
-      const day = resolveDay(ref, expr.following ? plus(today, 1) : today); // "el próximo San Juan" said on 24 June: next year's
+      const day = resolveDay(ref, expr.following ? plus(today, 1) : today);
       return day && clashes(ref, day) ? fail('mismatch') : one(day);
     }
     case 'span':
-      // R22: a month named alone is one range
-      return expr.period.through
-        ? throughMonths(known(expr.period.months), today)
-        : spans(expr.period, today);
+      return spans(expr.period, today);
     case 'offset':
       return one(plus(today, Math.min(expr.days, FAR_AWAY)));
     case 'weekday':
-      return one(plus(comingWeekday(today, expr.weekday), 7 * (expr.weeks ?? 0))); // "a fortnight on Saturday": weeks 2 (R21)
+      return one(plus(comingWeekday(today, expr.weekday), 7 * (expr.weeks ?? 0)));
     case 'weekendDay': {
-      // "el sábado o el domingo del finde que viene" (R6, R25)
       const weekends = expand(expr.weekend, today);
-      const later = 7 * (expr.weeks ?? 0); // "este finde o el siguiente sábado": the weekend after (R25)
+      const later = 7 * (expr.weeks ?? 0);
       return Array.isArray(weekends)
         ? weekends.map(([, sunday]): Stretch => {
             // from its Sunday: a weekend said on its Sunday holds no more than that day
@@ -307,7 +298,7 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       const start = plus(monday(day), 7 * (expr.offset ?? 0));
       const end = plus(start, 6);
       if (end < today) return fail('past'); // "la semana del 1 de junio de 2026", two weeks later
-      return [[start < today ? today : start, end]]; // what is left of it when it has started
+      return [[start < today ? today : start, end]];
     }
     case 'weekend': {
       if (expr.nth !== undefined) {
@@ -322,12 +313,12 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
         if (sunday < today) return fail('past'); // "el finde del 21 de junio de 2026", a day later
         return [[saturday < today ? today : saturday, sunday]];
       }
-      return [weekendOf(plus(thisSaturday(today), 7 * (expr.after ?? 0)))]; // R25
+      return [weekendOf(plus(thisSaturday(today), 7 * (expr.after ?? 0)))];
     }
     case 'weekends': {
       const { count, take } = expr;
       if (count !== undefined) {
-        if (!count) return fail('mismatch'); // "los próximos 0 fines de semana"
+        if (!count) return fail('mismatch');
         return counted(today, count, today, (day) => dow(day) === 6).map(weekendOf);
       }
       const stretches = spans(known(expr.period), today, take !== undefined);
@@ -341,7 +332,7 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       const { weekdays, count } = expr;
       const wanted = (day: string) => weekdays === 'all' || weekdays.includes(dow(day));
       if (count !== undefined) {
-        if (!count) return fail('mismatch'); // "los próximos 0 lunes"
+        if (!count) return fail('mismatch');
         return eachDay(counted(plus(today, 1), count, today, wanted));
       }
       const period = known(expr.period);
@@ -395,7 +386,6 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
   }
 }
 
-/** R16: take days out; what is left regroups into stretches (a lone day stays single). */
 function without(stretches: Stretch[], except: Except): Stretch[] {
   if (except.nth !== undefined) {
     const gone = nthOf(stretches, except.nth);
@@ -420,7 +410,6 @@ function without(stretches: Stretch[], except: Except): Stretch[] {
 }
 
 const DAY = 24 * 60;
-/** What a meal word says of the bare hours of the phrase: their half of the day, for the hours it speaks for (R28). */
 interface HalfSaid {
   is: Half;
   hours: readonly [number, number];
@@ -444,7 +433,7 @@ function meanings(
   if (mark === 'PM') return [at(h < 12 ? h + 12 : h)];
   if (mark === 'AM') return [at(h === 12 ? 0 : h)];
   const before12 = h === 12 && m < 0 && !zero; // "a las 12 menos cuarto": before noon or before midnight, as an hour of the 11
-  if (!before12 && (zero || h === 0 || h >= 12)) return [at(h)]; // "a las 12" is noon
+  if (!before12 && (zero || h === 0 || h >= 12)) return [at(h)];
   const said = before12 ? 11 : h;
   if (half && said >= half.hours[0] && said <= half.hours[1]) {
     return [at(half.is === 'PM' ? h + 12 : h)];
@@ -464,14 +453,9 @@ interface Pending {
   afternoon: ClockTime;
 }
 const LATEST_END = 6 * 60; // a range may end on the next day up to 06:00 (+1) (R29)
-const TOO_LATE = { kind: 'tooLate' } as const; // what `timeOf` answers for a range that ends later than that
-/**
- * R29: midnight said of a day is 00:00 of the next one (a single time, or a range
- * that starts then); a time range that ends at midnight or later stays one option
- * on the day it starts, its end on the next day (`nextDay: true`).
- */
+const TOO_LATE = { kind: 'tooLate' } as const;
 function placed(day: string, time: ClockTime): { date: string; time: ClockTime } {
-  const early = (clock: string) => `${pad(Number(clock.slice(0, 2)) - 24)}${clock.slice(2)}`; // the same clock, one day on
+  const early = (clock: string) => `${pad(Number(clock.slice(0, 2)) - 24)}${clock.slice(2)}`;
   if (time.kind === 'single' && time.at >= '24:00') {
     return { date: plus(day, 1), time: { kind: 'single', at: early(time.at) } };
   }
@@ -494,7 +478,7 @@ const pending = (morning: ClockTime, afternoon: ClockTime): Pending => ({
   afternoon,
 });
 function timeOf(time: Time, half: HalfSaid | null): ClockTime | Pending | typeof TOO_LATE | null {
-  if (time.unreadable) return null; // "a las 25"
+  if (time.unreadable) return null;
   if (time.at) {
     const at = meanings(time.at, half);
     return at && (at.length === 1 ? single(at[0]) : pending(single(at[0]), single(at[1])));
@@ -531,7 +515,7 @@ function timeOf(time: Time, half: HalfSaid | null): ClockTime | Pending | typeof
     if (!pairs.length) pairs = [[from[0], to[1]]]; // "de 10 a 2" can only cross noon
   } else pairs = forward(from.flatMap((a) => to.map((b): [number, number] => [a, b])));
   if (!pairs.length && from.length === 1 && from[0] >= DAY / 2 && to[0] < from[0]) {
-    pairs = [[from[0], to[0] + DAY]]; // past midnight (R29)
+    pairs = [[from[0], to[0] + DAY]];
   }
   if (!pairs.length) return null;
   // "de 24:30 a 00:15" ends a day after it starts, not before it (R29)
@@ -558,7 +542,10 @@ function monthBefore(target: DayRef, source: DayRef, today: string): void {
   if (there && !clashes(target, there)) Object.assign(target, { month, year });
 }
 
-/** Month and time written once for several days joined by "y"/"o" (R13). */
+/**
+ * What is written once for several joined days ("el 3, el 5 y el 12 de julio"): the month with its
+ * year, the week, the time (R5, R13).
+ */
 function inherit(items: Item[], today: string): void {
   const monthSource = (expr: Expr): DayRef | null =>
     expr.kind === 'days'
@@ -582,7 +569,6 @@ function inherit(items: Item[], today: string): void {
     if (source.year !== undefined) target.year = source.year;
   };
   for (let n = 1; n < items.length; n++) {
-    // "a las 8 el viernes o el sábado": a time said first is for every day joined after it
     const [before, item] = [known(items[n - 1]), known(items[n])];
     if (before.timesFirst && item.joined && !item.times.length && !item.vague.length) {
       item.times = before.times;
@@ -717,16 +703,11 @@ const alone = (notice: ReadNotice): DatesRead => ({
   notices: [notice],
 });
 
-/**
- * The answer a reading gives on a day (`today`, YYYY-MM-DD): its options, the questions about
- * the hours whose half of the day was not said and the notices, all in the phrase's order.
- * `now` (HH:MM): the time of day, which makes the earlier times of today past ones.
- */
 export function resolve(reading: Reading, today: string, now?: string): DatesRead {
   const horizon = latestOptionDate(today);
   const board = noticeBoard();
   const options = new Map<string, Found>();
-  const questions = new Map<string, Asked>(); // R28: one "¿mañana o tarde?" per distinct time whose half is not said
+  const questions = new Map<string, Asked>();
   for (const item of reading.items) yearsOf(item.expr, today);
   inherit(reading.items, today);
   for (const fragment of reading.notUnderstood) board.tell({ kind: 'unclear' }, fragment);
@@ -736,7 +717,7 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
     : null;
   const passed = (date: string, time: ClockTime) =>
     date === today && now !== undefined && startOf(time) < now;
-  let before: Stretch[] | null = null; // the stretches of the item before, for a weekday added to its week
+  let before: Stretch[] | null = null;
   for (const [n, item] of reading.items.entries()) {
     const read: Stretch[] | Failure | null =
       sameWeek(item, before, today) ??
@@ -750,8 +731,8 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
     for (const except of item.except) all = without(all, except);
     let beyond = all.some(([, to]) => to > horizon);
     const stretches = all
-      .filter(([from]) => from >= today && from <= horizon) // R19
-      .map(([from, to]): Stretch => [from, to > horizon ? horizon : to]); // a range that crosses the limit is cut at it
+      .filter(([from]) => from >= today && from <= horizon)
+      .map(([from, to]): Stretch => [from, to > horizon ? horizon : to]);
     if (all.some(([from]) => from < today)) why = 'past';
     else if (beyond) why = 'horizon';
     if (!stretches.length) {
@@ -759,17 +740,15 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
       continue;
     }
     const meant: { said: Time; time: ClockTime | Pending }[] = [];
-    const unread: { said: Time; kind: 'timeUnclear' | 'tooLate' }[] = []; // the date is kept (R9, R29)
+    const unread: { said: Time; kind: 'timeUnclear' | 'tooLate' }[] = [];
     for (const time of item.times) {
       const value = timeOf(time, said);
       if (!value || value.kind === 'tooLate') {
         unread.push({ said: time, kind: value ? 'tooLate' : 'timeUnclear' });
       } else meant.push({ said: time, time: value });
     }
-    /** The option of a day at a time said of it, or null when it is left out and told why. */
     const timed = (day: string, { said: words, time }: (typeof meant)[number]): Found | null => {
       if (time.kind === 'pending') {
-        // a reading already past is not asked about: the other one is taken
         if (passed(day, time.afternoon)) {
           board.tell({ kind: 'pastTime' }, words);
           return null;
@@ -807,7 +786,7 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
       return { dates: { kind: 'single', date: at.date }, time: at.time };
     };
     const found: Found[] = meant.length
-      ? daysIn(stretches).flatMap((day) => meant.flatMap((time) => timed(day, time) ?? [])) // R12
+      ? daysIn(stretches).flatMap((day) => meant.flatMap((time) => timed(day, time) ?? []))
       : stretches.map(([from, to]) => ({
           dates:
             from === to ? { kind: 'single', date: from } : { kind: 'range', start: from, end: to },
@@ -831,7 +810,8 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
     }
     if (beyond) board.tell({ kind: 'horizon' }, item);
     for (const option of found) {
-      // an asked time is told apart by its readings: two of them may share their words
+      // an asked time is told apart by its readings: two may share their words, and its days grow
+      // as later items ask it again
       const { dates: on, time } = option;
       const key = JSON.stringify([on, isAsked(time) ? [time.morning, time.afternoon] : time]);
       if (!options.has(key)) options.set(key, option);
@@ -840,11 +820,10 @@ export function resolve(reading: Reading, today: string, now?: string): DatesRea
   const withTime = new Set(
     [...options.values()].flatMap(({ dates, time }) => (time && 'date' in dates ? dates.date : [])),
   );
-  // a whole day gives way to the same day with a time
   const kept = [...options.values()].filter(
     ({ dates, time }) => time !== null || !('date' in dates) || !withTime.has(dates.date),
   );
-  if (kept.length > MAX_OPTIONS) return alone({ kind: 'tooMany' }); // R20
+  if (kept.length > MAX_OPTIONS) return alone({ kind: 'tooMany' });
   const notices = board.inOrder();
   if (!kept.length) {
     const saysWhy = ({ kind }: ReadNotice) =>

@@ -176,6 +176,14 @@ describe('the questions of the answer', () => {
     });
   });
 
+  it('lists a day asked again at the same hour once', () => {
+    expect(answer('el viernes a las 5 o el sábado a las 5 o el viernes a las 5')).toEqual({
+      options: ['2026-06-19 ?0', '2026-06-20 ?0'],
+      asked: ['«a las 5» 2026-06-19,2026-06-20: 05:00|17:00'],
+      notices: [],
+    });
+  });
+
   it('asks nothing of an hour whose dates are all beyond the twelve months', () => {
     expect(answer('el 1 de julio de 2027 a las 8')).toEqual({
       options: [],

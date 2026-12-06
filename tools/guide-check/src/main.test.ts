@@ -1,4 +1,3 @@
-// The command as CI runs it: in a real Git repository, through its exit code and its output.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

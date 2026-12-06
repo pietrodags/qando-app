@@ -270,7 +270,7 @@ describe('keepsWhen', () => {
     breaks('this week, Thursday or Friday at 8pm', 'Thursday or Friday at 8pm');
     breaks('el mes que viene, el día 3', 'el día 3');
     breaks('la setmana que ve dimarts', 'dimarts');
-    // a week word the editor keeps, or writes plainly, passes
+    // a week or month word the editor keeps, or writes plainly, passes
     keeps('la smana q viene el martes', 'la semana que viene el martes');
     keeps('next wk thurs or fri', 'next week, Thursday or Friday');
     keeps('el martes de esta semana', 'este martes de esta semana');
@@ -319,7 +319,7 @@ describe('keepsWhen', () => {
     breaks('el viernes de esta semana', 'el viernes');
     breaks('esta semana el jueves 2 o el viernes', 'el jueves 2 o el viernes');
     breaks('esta semana por la tarde', 'por la tarde');
-    breaks('el mes que viene, el día 3', 'el día 3'); // a month reference is still kept
+    breaks('el mes que viene, el 3', 'el 3'); // a month reference is still kept
   });
 
   it('an edit still settles a half of the day when the original settles one', () => {

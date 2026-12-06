@@ -87,7 +87,6 @@ describe('foreignReferences', () => {
     'HU03',
     '#230',
     'RFC 9110',
-    // Part of a longer word or a longer number.
     'CMD-12',
     'ROD-05',
     'XBUG-046',
@@ -99,7 +98,6 @@ describe('foreignReferences', () => {
     'OD-05_a',
     'ADR 00045',
     'ADR 0004x',
-    // Too few digits, or none.
     'OD-5',
     'BUG-4',
     'ADR 004',
@@ -108,7 +106,6 @@ describe('foreignReferences', () => {
     'ADR',
     'AD-12',
     'ADX-12',
-    // Another separator, or none where one is needed.
     'OD05',
     'BUG046',
     'OD 05',
@@ -117,7 +114,6 @@ describe('foreignReferences', () => {
     'ADR  0004',
     'ADR--0004',
     'ADR\n0004',
-    // Only in upper case.
     'od-05',
     'bug-046',
     'adr 0004',

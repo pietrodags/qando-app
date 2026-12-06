@@ -59,7 +59,6 @@ export function guideProblems(
   return problems;
 }
 
-/** The sections under `## Folders`, by the path in their heading (more than one if repeated). */
 function folderSections(guide: string): Map<string, string[]> {
   const found: { folder: string; lines: string[] }[] = [];
   let inFolders = false;
@@ -169,7 +168,6 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
   });
 }
 
-/** Whether `text` holds `name` as a whole word. */
 function names(text: string, name: string): boolean {
   const escaped = name.replaceAll('$', '\\$');
   return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(text);

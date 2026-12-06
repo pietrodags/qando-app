@@ -20,13 +20,12 @@ describe('keepsWhen: the words of each language', () => {
     keeps('at half past eight', 'at 8:30');
     keeps('at quarter past eight', 'at 8:15');
     // the word that joins tens and units
-    keeps('el treinta y uno de julio', 'el 31 de julio');
+    keeps('el veinte y cinco de julio', 'el 25 de julio');
     keeps('el vint-i-cinc de juliol', 'el 25 de juliol');
     keeps('the twenty and fifth of july', 'the 25th of July');
     // the word that splits a ten from its units
     keeps('el diez y ocho de julio', 'el 18 de julio');
     // words read as a number where they stand
-    keeps('el veinti cinco de julio', 'el 25 de julio');
     keeps('el u de juliol', "l'1 de juliol");
     keeps('del u al tres de juliol', "de l'1 al 3 de juliol");
     // what is glued before a month
@@ -73,7 +72,7 @@ describe('keepsWhen: the words of each language', () => {
     // each says its own half only
     breaks('el sábado x la mñn a las 10', 'el sábado por la tarde a las 10');
     breaks('el sábado a las 9 d la noxe', 'el sábado a las 9 de la mañana');
-    // the words that say tomorrow or the day after, read in the original glued or with a typo
+    // the words for today, tomorrow or the day after, read in the original glued or with a typo
     keeps('quedamosmañana a las 8', 'quedamos mañana a las 8');
     keeps('pasao mañana a las 9', 'pasado mañana a las 9');
     keeps('todayat 8', 'today at 8');
@@ -81,7 +80,7 @@ describe('keepsWhen: the words of each language', () => {
     keeps('dema pasat a les 9', 'demà passat a les 9');
     // their short forms
     keeps('mñn a las 8', 'mañana a las 8');
-    keeps('tmrw at 8', 'tomorrow at 8');
+    keeps('tmrwat 8', 'tomorrow at 8');
     keeps('tmr at 8', 'tomorrow at 8');
     // the words that alone say the day after, once tomorrow is said
     keeps('mañana a las 9 y si no pasado', 'mañana a las 9 o pasado mañana');

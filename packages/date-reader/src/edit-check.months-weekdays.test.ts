@@ -70,7 +70,6 @@ describe('keepsWhen: months and weekdays', () => {
     breaks('nov o', 'dic o');
     breaks('y nov', 'y dic');
     keeps('dec', 'December');
-    // and the only month of the phrase: it may not go
     breaks('jul, por la tarde', 'por la tarde');
     breaks('por la tarde, jul', 'por la tarde');
     breaks('por las tardes o nov', 'por las tardes');

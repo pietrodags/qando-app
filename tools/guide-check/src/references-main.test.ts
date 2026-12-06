@@ -1,4 +1,3 @@
-// The command as CI runs it: in a real Git repository, through its exit code and its output.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -88,7 +87,7 @@ describe('npm run check:references', () => {
   it('fails and lists each identifier with its place, new files not yet added included', () => {
     write('src/shown.ts', `export const shown = 1;\n// Kept apart (${DECISION}, ${RECORD}).\n`);
     write('fresh/new.md', `As ${BUG} says.\n`);
-    // Only those exact paths are left unread.
+    // Read: the unit tests' file name in another folder, and a lock file's name made longer.
     write('src/foreign-references.test.ts', `// ${BUG}\n`);
     write('docs/package-lock.json.md', `${DECISION}\n`);
 

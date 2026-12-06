@@ -19,7 +19,7 @@ describe('keepsWhen: today, tomorrow and the day after', () => {
     breaks('avui a les 8', 'demà a les 8');
     breaks('tonight at 8', 'today at 8pm');
     keeps('hoy o mañana a las 8, o pasado mañana', 'hoy, mañana o pasado mañana a las 8');
-    breaks('mñn a las 8', 'hoy o mañana a las 8'); // one of the two is new
+    breaks('mñn a las 8', 'hoy o mañana a las 8');
   });
 
   it('reads a day word of the original in a listed short form; one not listed is none', () => {
@@ -51,7 +51,6 @@ describe('keepsWhen: today, tomorrow and the day after', () => {
     keeps('todayat 8', 'today at 8');
     keeps('tmrwnight at 9', 'tomorrow night at 9');
     keeps('lunchtmrw at 1pm', 'lunch tomorrow at 1pm');
-    // what is left of the word is read too
     keeps('demàpassat a les 9', 'demà passat a les 9');
     keeps('passatdemà a les 9', 'passat demà a les 9');
   });

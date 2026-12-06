@@ -20,7 +20,7 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const present = paths.filter((path) => existsSync(join(root, path)));
 
 const problems = guideProblems(read('docs/code-guide.md'), present, read);
-// Colours only where the stream shows them (a terminal, or FORCE_COLOR); never with NO_COLOR.
+// Colours only where the stream shows them: a terminal without NO_COLOR, or FORCE_COLOR.
 if (problems.length > 0) {
   const red = (text: string) => styleText('red', text, { stream: process.stderr });
   console.error(problems.map((problem) => problem.replace(/^✗/, red('✗'))).join('\n'));

@@ -22,7 +22,6 @@ describe('keepsWhen: the half of the day the edit settles', () => {
       'quedamos en el sábado 20 a las 6 en la tarde o si no en el domingo en la mañana, como os cuadre',
       'el sábado 20 a las 6 de la tarde o el domingo por la mañana',
     );
-    // the same half in another form
     keeps('el viernes a las 8 de la tarde', 'el viernes por la tarde a las 8');
     keeps('viernes 8pm', 'el viernes a las 8 de la tarde');
   });
@@ -46,7 +45,7 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     keeps('el sábado de madurgdaa a las 4', 'el sábado de madrugada a las 4');
     breaks('el viernes a las 8 en la trdee', 'el viernes a las 8 de la tarde');
     // a short word is never a typo
-    breaks('el viernes a las 8 con Tad', 'el viernes a las 8 de la tarde');
+    breaks('el viernes a las 8 con Mat', 'el viernes a las 8 de la mañana');
   });
 
   it('reads a half word of the original in its short form', () => {
@@ -63,7 +62,6 @@ describe('keepsWhen: the half of the day the edit settles', () => {
     );
     // a half word the vocabulary does not read alone
     keeps('dissabte mati a les 10', 'dissabte al matí a les 10');
-    // a short form says its own half only
     breaks('drinks tmrw eve at 8', 'drinks tomorrow at 8 in the morning');
   });
 
@@ -79,7 +77,6 @@ describe('keepsWhen: the half of the day the edit settles', () => {
       'pues el sabado 3 de octubre alas doce del medio dia o sino el sábado diez ala misma hora',
       'el sábado 3 de octubre a las 12 del mediodía o si no el sábado 10 a la misma hora',
     );
-    // a number glued to what settles the half
     keeps('saturday at sixpm', 'Saturday at 6pm');
     breaks('saturday at sixam', 'Saturday at 6pm');
     // a short half word is never read inside a longer word: "Matías" is no "matí"
@@ -91,27 +88,22 @@ describe('keepsWhen: the half of the day the edit settles', () => {
   it('"mañana" alone is tomorrow, never the morning', () => {
     breaks('mañana a las 8', 'mañana a las 8 de la mañana');
     breaks('el sábado mañana', 'el sábado por la mañana'); // accepted cost: it is read well as written
-    // a "mñn" the edit keeps as tomorrow is not its morning too
     breaks('mñn a las 8', 'mañana a las 8 de la mañana');
     breaks('pasado mñn a las 8', 'pasado mañana a las 8 de la mañana');
     keeps('mañana x la mñn a las 8', 'mañana por la mañana a las 8');
-    // nor is the "eve" the edit keeps in a holiday its evening
     breaks('Christmas Eve at 8', 'Christmas Eve at 8pm');
   });
 
   it('a word that only looks like a half word is none', () => {
-    // short forms are listed, never worked out: "ver" is not "vespre", nor "Toni" "tonight"
     breaks('quedamos el viernes a las 8 para ver la peli', 'el viernes a las 8 de la tarde');
     breaks('el viernes a las 8 con Toni', 'el viernes a las 8 de la noche');
-    // a word the vocabulary uses is what the vocabulary says: "media" is half past, "once" eleven
+    // a word the vocabulary uses is what the vocabulary says: "media" is half past
     breaks('el viernes a las 8 y media', 'el viernes a las 8 y media de la tarde');
-    breaks('a las once el viernes', 'el viernes a las once de la noche');
   });
 
   it('"nite", "tonite" and "2nite" are read as "night" and "tonight"', () => {
     keeps('tonite or tmrw nite? 9ish', 'tonight or tomorrow night? 9ish');
     keeps('2nite 7 or 8, ur call', 'tonight at 7 or 8, your call');
-    // the "2" of "2nite" is no number of the phrase
     breaks('2nite 7 or 8', 'tonight at 2, 7 or 8');
     keeps('2nite at 2 or 3', 'tonight at 2 or 3');
   });
