@@ -8,7 +8,6 @@ import type { ErrorLogEntry } from '../../http/error-boundary.js';
 import { testDependencies, type TestParticipation } from '../../test/test-dependencies.js';
 import type { PublicEventLookup, StoredPublicEvent } from '../public-events/public-events.js';
 
-// "Cena de verano" closes at the end of 1 July in Madrid and offers 6 and 10 July.
 const closesAt = new Date('2026-07-01T21:59:59.999Z');
 const july6Id = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
 const july10Id = '5d1e8a90-7c3b-4e2f-8a61-2b9c0d4e6f73';
@@ -316,7 +315,6 @@ describe('POST /api/public/events/:id/participations', () => {
           base.participations.transaction((ballot) =>
             work({
               ...ballot,
-              // Waiting for the lock takes the request past the deadline.
               event: async (publicId) => {
                 const lookup = await ballot.event(publicId);
                 now = new Date('2026-07-01T22:00:01Z');

@@ -10,7 +10,6 @@ import {
 } from '../../test/test-dependencies.js';
 import type { StoredManagedEvent } from './managed-events.js';
 
-// "Cena de verano" closes at the end of 1 July in Madrid.
 const beforeDeadline = new Date('2026-06-15T08:00:00Z');
 const afterDeadline = new Date('2026-07-02T08:00:00Z');
 

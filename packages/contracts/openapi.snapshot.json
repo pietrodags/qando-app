@@ -4603,7 +4603,7 @@
             "const": true
           },
           "continueTo": {
-            "description": "Only when the sign-in carried a request to connect: the path of qando’s the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.",
+            "description": "Only when the sign-in carried a request to connect: the path on qando’s own site that the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.",
             "type": "string",
             "pattern": "^\\/(?![/\\\\])"
           }

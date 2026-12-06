@@ -64,7 +64,6 @@ describe('cast vote body', () => {
     expect(castVoteBodySchema.safeParse(body).success).toBe(false);
   });
 
-  // Which options a vote must answer depends on the event: the domain checks it, not the schema.
   it('leaves the options answered to the vote validation', () => {
     expect(castVoteBodySchema.safeParse({ votes: {} }).success).toBe(true);
     expect(castVoteBodySchema.safeParse({ votes: { 'not-an-option': 'available' } }).success).toBe(
@@ -95,7 +94,6 @@ describe('cast vote errors', () => {
   it.each([
     ['an unknown problem', { code: 'TOO_LATE' }],
     ['a missing option without its ID', { code: 'OPTION_MISSING' }],
-    // An option that is not the event's is a conflict: the options changed since the page loaded.
     ['an option that is not the event’s', { code: 'OPTION_UNKNOWN', optionId: july6 }],
     ['a field in an unknown place', { code: 'INVALID_FIELD', in: 'cookie', path: [] }],
   ])('rejects %s', (_case, detail) => {

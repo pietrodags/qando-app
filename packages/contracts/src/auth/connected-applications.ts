@@ -64,7 +64,6 @@ export const disconnectedSchema = z.object({ disconnected: z.literal(true) }).me
 
 export type Disconnected = z.infer<typeof disconnectedSchema>;
 
-/** A connection the account does not have: never connected, disconnected already, or another account’s. */
 export const connectionNotFoundSchema = errorBodySchema('NOT_FOUND', {}).meta({
   id: 'ConnectionNotFound',
   description: 'The account has no such connection.',

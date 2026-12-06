@@ -137,8 +137,7 @@ export function createManagedEvents(db: Database): ManagedEvents {
         // The delete waits for the votes being stored (they hold the event FOR SHARE) and for an
         // email being sent; everything under the event goes with it, as its keys cascade. A
         // cancellation that waited for another, or for its account's deletion, finds nothing
-        // left to delete. The tombstone names its owner without a key to the account, so it never
-        // waits for an account being deleted.
+        // left to delete.
         const [deleted] = await tx.delete(events).where(eq(events.id, eventId)).returning({
           publicId: events.publicId,
           resultsId: events.resultsId,
@@ -212,7 +211,8 @@ function changeIn(tx: Transaction): EventChange {
         .set({ state, deadline, closesAt })
         .where(eq(events.id, eventId))
         .returning({ organizerEmail: events.organizerEmail });
-      // Cancelling and the scheduled deletion both wait for the lock this change holds.
+      // Cancelling and deleting its account wait for the lock this change holds; the scheduled
+      // deletion skips an event being changed.
       if (!event) throw new Error('The event to change is gone');
       await scheduleVotingClosed(tx, { eventId, recipient: event.organizerEmail, closesAt });
     },

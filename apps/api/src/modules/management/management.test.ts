@@ -903,7 +903,6 @@ describe('DELETE /api/events/:id', () => {
     const { managedEvents } = dependencies;
     const overtaken: ManagedEvents = {
       ...managedEvents,
-      // The other request (a second tab, an agent's retry) deletes it first.
       cancel: async (organizer) => {
         await managedEvents.cancel(organizer);
         return undefined;

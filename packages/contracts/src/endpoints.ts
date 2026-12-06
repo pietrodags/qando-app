@@ -24,7 +24,10 @@ import { editVoteEndpoint, myVoteEndpoint } from './public-events/my-vote.js';
 import { publicEventEndpoint } from './public-events/public-event.js';
 import { resultsEndpoint } from './results/results.js';
 
-/** Every endpoint the API serves; the OpenAPI document lists exactly these. */
+/**
+ * The endpoints the OpenAPI document lists, each one served by the API. The authorization server,
+ * the connector and the document's own pages serve routes of their own, left out of it.
+ */
 export const endpoints: readonly Endpoint[] = [
   healthEndpoint,
   publicEventEndpoint,

@@ -56,7 +56,6 @@ export function heldReading(reading: DatesRead): DateInterpretation {
     // for the compiler.
     if (!question) throw new Error(`The reading has no question ${String(time.question)}`);
     const place = places.get(question);
-    // Not asked: the question is told among those not asked.
     return { dates, time: place === undefined ? null : { kind: 'question', question: place } };
   });
 

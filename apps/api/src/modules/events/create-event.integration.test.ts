@@ -255,7 +255,6 @@ describe('POST /api/events against PostgreSQL', () => {
     expect(again.body).toEqual(first.body);
     expect(await eventsOf(ana)).toHaveLength(1);
     expect(await optionsOf(ana)).toHaveLength(3);
-    // Its summary and its "voting closed", once.
     expect(await emailsOf(ana)).toHaveLength(2);
   });
 
@@ -420,7 +419,6 @@ describe('POST /api/events against PostgreSQL', () => {
         'another time',
         { options: [onTheSixth({ kind: 'single', at: '18:15' }), ...cena.options.slice(1)] },
       ],
-      // Its days and times are read in another zone: other moments, and another closing.
       ['another time zone', { timeZone: 'America/New_York' }],
       ['voting without names', { anonymous: true }],
       ['another note', { note: 'Otra nota.' }],

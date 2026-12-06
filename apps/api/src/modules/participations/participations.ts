@@ -236,7 +236,6 @@ const bodyLimit = '16kb';
 
 export function participationsRouter(participations: Participations, now: () => Date): Router {
   const router = Router();
-  // Every answer depends on stored state that changes: never reuse one.
   router.use(routePath(castVoteEndpoint), (_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     next();

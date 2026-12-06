@@ -171,9 +171,7 @@ describe('heldReading', () => {
   });
 
   it.each([
-    // "el sábado de 8 a 20:30": the afternoon's reading is within one clock hour.
     ['afternoon', 'de 8 a 20:30', range('08:00', '20:30'), range('20:00', '20:30')],
-    // "el lunes de 08:00 a 8:30": the morning's is.
     ['morning', 'de 08:00 a 8:30', range('08:00', '08:30'), range('08:00', '20:30')],
   ] as const)(
     'still asks a question only one of whose readings an event can hold, saying the %s one it cannot',

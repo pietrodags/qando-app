@@ -7,7 +7,6 @@ import type { ResultsLookup, StoredResultsEvent, StoredVote } from './read-resul
 
 const resultsIn = (response: { body: unknown }) => response.body as Results;
 
-// "Cena de verano" closes at the end of 1 July in Madrid.
 const closesAt = new Date('2026-07-01T21:59:59.999Z');
 const beforeDeadline = '2026-06-15T08:00:00Z';
 const afterDeadline = '2026-07-02T08:00:00Z';

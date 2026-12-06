@@ -98,12 +98,13 @@ export const signedInSchema = z
     signedIn: z.literal(true),
     continueTo: z
       .string()
-      // A path of qando's own site: one slash, then anything but a second slash or a backslash.
+      // A path of qando's own site: a slash not followed by another slash or a backslash, which
+      // browsers would read as the start of another host.
       .regex(/^\/(?![/\\])/)
       .optional()
       .meta({
         description:
-          'Only when the sign-in carried a request to connect: the path of qando’s the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.',
+          'Only when the sign-in carried a request to connect: the path on qando’s own site that the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.',
       }),
   })
   .meta({

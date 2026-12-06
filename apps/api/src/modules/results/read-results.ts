@@ -39,7 +39,6 @@ export type ResultsLookup =
 export type StoredOrganizerEvent = StoredResultsEvent & {
   readonly organizerName: string;
   readonly note: string | null;
-  /** Last day of voting, in `timeZone`. */
   readonly deadline: string;
 };
 
@@ -112,7 +111,6 @@ function resultsOfEvent(event: StoredResultsEvent, at: Date): Results {
   const optionsById = new Map(event.options.map((option) => [option.id, option]));
   const optionOf = (optionId: string): Option => {
     const option = optionsById.get(optionId);
-    // The tallies are of the event's own options, so each one is found.
     if (!option) throw new Error('A tally of an option the event does not have');
     return option;
   };

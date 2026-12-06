@@ -32,7 +32,6 @@ type OptionFault =
   | 'TIME_OFF_QUARTER'
   | 'TIME_RANGE_DEGENERATE'
   | 'TIME_RANGE_WITHIN_ONE_HOUR'
-  /** The whole day of a date that another option gives a time: a date is one or the other. */
   | 'WHOLE_DAY_WITH_TIMES'
   | 'DUPLICATE';
 
