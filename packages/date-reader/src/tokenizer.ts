@@ -20,7 +20,6 @@ export interface Token extends Omit<Term, 't'> {
   /** Figures written with a leading zero ("09:00", "08"). */
   readonly zero?: boolean;
   readonly year?: number | undefined;
-  /** A pause written as a colon ("dic: los sábados 5, 12 y 19"). */
   readonly colon?: true;
 }
 
@@ -230,7 +229,6 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
     const hourAfter =
       next?.t === 'ATFROM' ||
       (next?.t === 'FROM' && (oneOf(afterNext?.t, 'NUM', 'TIME') || Boolean(afterNext?.hours)));
-    // only "anytime after 8" is read
     if (token.t === 'ANYTIME' && !hourAfter) {
       tokens[k] = { t: 'UNK', start: token.start, end: token.end };
     }
@@ -253,10 +251,7 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
     const dated = next?.t === 'MO' || (next?.t === 'DE' && afterNext?.t === 'MO');
     if (before?.game && !dated) noise(k);
     const both =
-      token.both &&
-      before?.t === 'ARTPL' &&
-      !before.hours && // "las dos" is an hour
-      ASIDE_AFTER.has(next?.t ?? 'END');
+      token.both && before?.t === 'ARTPL' && !before.hours && ASIDE_AFTER.has(next?.t ?? 'END');
     if (both) {
       tokens[k - 1] = { t: 'EACH', start: before.start, end: token.end };
       tokens[k] = null;

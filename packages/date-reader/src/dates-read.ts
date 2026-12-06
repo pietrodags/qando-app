@@ -57,10 +57,16 @@ export type ReadNotice =
   | { kind: 'tooMany' };
 
 export interface DatesRead {
-  /** The options, in the phrase's order; none with `tooMany` or when nothing is understood. */
+  /**
+   * The options, in the phrase's order; none with `tooMany`, or when no date said gives one (the
+   * notices say why).
+   */
   options: ReadOption[];
-  /** One question per distinct time whose half of the day was not said, in the phrase's order. */
+  /**
+   * One question per distinct time whose half of the day was not said, on the days both halves are
+   * still to come, in the phrase's order.
+   */
   questions: TimeQuestion[];
-  /** One notice per fragment, every one that applies, in the phrase's order. */
+  /** In the phrase's order: one per fragment and kind (and `written`), its dates gathered. */
   notices: ReadNotice[];
 }

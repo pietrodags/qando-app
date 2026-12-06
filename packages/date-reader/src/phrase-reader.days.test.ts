@@ -801,7 +801,6 @@ describe('readDates: ordinal weekdays and weekends', () => {
 describe('read: what no answer of readDates shows', () => {
   it('writes a phrase that corrects itself as one fragment not understood, trimmed', () => {
     expect(read('  el sábado a las 10, no, a las 11 ')).toEqual({
-      text: 'el sábado a las 10, no, a las 11',
       items: [],
       notUnderstood: [{ text: 'el sábado a las 10, no, a las 11', offset: 0 }],
       vague: [],
@@ -813,7 +812,6 @@ describe('read: what no answer of readDates shows', () => {
 
   it('writes nothing for a phrase with nothing about when', () => {
     expect(read('hola, qué tal')).toEqual({
-      text: 'hola, qué tal',
       items: [],
       notUnderstood: [],
       vague: [],
@@ -825,7 +823,6 @@ describe('read: what no answer of readDates shows', () => {
 
   it('writes the first date of a phrase as joined, with no mark of being added', () => {
     expect(read('quedamos el viernes')).toEqual({
-      text: 'quedamos el viernes',
       items: [
         {
           expr: { kind: 'weekday', weekday: 5 },
