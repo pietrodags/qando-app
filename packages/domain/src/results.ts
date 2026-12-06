@@ -83,10 +83,6 @@ function attendance({ preferred, available }: OptionTally): number {
   return preferred + available;
 }
 
-/**
- * One winner is "one", even when it is the only option. More winners are "all" when they are every
- * option, which is said before how many: two options both winning are "all".
- */
 function outcomeOf(winners: number, options: number): ResultsOutcome {
   if (winners === 1) return 'one';
   if (winners === options) return 'all';

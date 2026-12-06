@@ -98,9 +98,9 @@ export const signedInSchema = z
     signedIn: z.literal(true),
     continueTo: z
       .string()
-      // A path of qando's own site: a slash not followed by another slash or a backslash, which
-      // browsers would read as the start of another host.
-      .regex(/^\/(?![/\\])/)
+      // A path of qando's own site: its first slash is not followed by another or by a backslash,
+      // which browsers read as another host, not even past tabs and line breaks, which they drop.
+      .regex(/^\/(?![\t\n\r]*[/\\])/)
       .optional()
       .meta({
         description:
