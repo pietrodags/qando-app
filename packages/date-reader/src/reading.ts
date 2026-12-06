@@ -161,7 +161,10 @@ export interface TimeRange extends Fragment {
   at?: never;
   unreadable?: never;
 }
-/** An hour that does not exist ("a las 25"): still a time, reported, never read as a day. */
+/**
+ * A time with no clock: an hour that does not exist ("a las 25") or no exact hour ("a quarts de
+ * deu"); still a time, reported, never read as a day.
+ */
 export interface TimeUnreadable extends Fragment {
   unreadable: true;
   at?: never;
@@ -198,15 +201,17 @@ export interface Item extends Fragment {
 }
 
 export interface Reading {
-  /** The phrase, trimmed. */
-  text: string;
   items: Item[];
   notUnderstood: Fragment[];
-  /** Vague times said of no date: reported as a time (R9). */
+  /** Vague times said of no date ("el viernes a las 8 y por la tarde"): reported as a time (R9). */
   vague: Fragment[];
   /** A number was left unread. */
   numbers: boolean;
-  /** False when no word of the phrase speaks of dates or times (R30). */
+  /**
+   * False when every word of the phrase is unknown, a `weak` number ("un", "una", "an": even the
+   * hour of "a la una") or one of the reader's `NOISE` words ("de", "y", "quedamos", "todo el
+   * día"…) other than a `WHEN` word ("pronto") (R30).
+   */
   aboutWhen: boolean;
   /** The half of the day a meal word says for the bare hours of the phrase (R28). */
   half: Half | null;

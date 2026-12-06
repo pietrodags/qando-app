@@ -136,7 +136,10 @@ export interface Term {
   readonly meal?: 'PM';
   /** A half of the day said after the hour ("10 at night"): next to a number, its mark. */
   readonly clock?: true;
-  /** A weekday that chat also writes for more ("x"): none before "la tarde" or at the end of a message. */
+  /**
+   * The weekday letter that chat also writes for "por" ("x"): noise before an article and a vague
+   * time, or at the end of a message.
+   */
   readonly chat?: true;
   /** "Dos": after "los", "els", said as an aside, both of the options ("viernes los dos"). */
   readonly both?: true;
@@ -163,7 +166,6 @@ export interface Term {
  * written as the vocabulary writes a phrase.
  */
 export interface EditWords {
-  /** Minutes said in words beside an hour, with the number they say ("y media" is 30). */
   readonly minutes: readonly (readonly [string, number])[];
   /** The word that joins the tens and the units of one number ("treinta y uno"). */
   readonly joinsTens: readonly string[];
@@ -174,7 +176,6 @@ export interface EditWords {
    * apart ("veinti cinco"). Two words: the second is that number only after the first ("el u").
    */
   readonly readAsNumbers: readonly (readonly [string, number])[];
-  /** What chat glues before a month ("doct", "dagost"). */
   readonly gluedBeforeMonth: readonly string[];
   /** Words that after a "no" correct the phrase and deny no date ("no, perdón", "no wait"). */
   readonly correcting: readonly string[];
@@ -205,9 +206,7 @@ export interface Language {
    * with a case in `evaluation-set.json`.
    */
   readonly words: readonly (readonly [Term, string])[];
-  /** Words that look like a typo of a vocabulary word but are not (kept out of the fuzzy match). */
   readonly notTypos: readonly string[];
-  /** The short forms of chat, each with the word it is read as ("xa" = "para"). */
   readonly shorthand: readonly (readonly [string, string])[];
   readonly edits: Partial<EditWords>;
 }

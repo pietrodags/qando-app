@@ -277,7 +277,6 @@ describe('readDates: what was not understood', () => {
 });
 
 describe('readDates: any phrase', () => {
-  // Words of the three languages and numbers that are an hour, a day, a year or none of them.
   const parts = [
     ...['el', 'los días', 'el viernes', 'sábado', 'dissabte', 'on Friday', 'next week', 'mañana'],
     ...['a las', 'a les', 'at', 'de', 'from', 'entre', 'hasta', 'to', 'menos', 'y', 'o', 'or', ','],

@@ -89,9 +89,7 @@ const PLAIN_WORDS = new Set<TokenType>([
   'COMMA',
   'DASH',
 ]);
-/** Expressions of one day, which a weekday said again can name ("mañana, o sea el martes"). */
-const ONE_DAY = new Set<Expr['kind']>(['day', 'weekday', 'offset', 'weekdayInWeek', 'weekendDay']);
-/** Expressions of a stretch of days, which "entre semana" or "cualquier día" after them split into days. */
+const ONE_DAY = new Set<Expr['kind']>(['day', 'weekday', 'offset', 'weekdayInWeek']);
 const STRETCH = new Set<Expr['kind']>([
   'range',
   'pattern',
@@ -445,7 +443,6 @@ interface Hit {
   next: number;
   /** A holiday's own date, or what a movable one names. */
   holiday?: true;
-  /** A weekend said whole. */
   whole?: true;
   /** A vague time said inside the date ("los sábados por la noche de julio"). */
   vague?: Fragment;
@@ -481,7 +478,7 @@ interface Word extends Fragment {
   half: Half | null;
   used: boolean;
 }
-/** Tokens between items that no rule read. */
+/** Tokens in a row that no rule read: before, between or after the items. */
 interface Run {
   from: number;
   to: number;
@@ -493,7 +490,6 @@ export function read(text: string, region?: string): Reading {
   if (corrects(toks)) {
     // not understood, never guessed
     return {
-      text: text.trim(),
       items: [],
       notUnderstood: [{ text: text.trim(), offset: 0 }],
       vague: [],
@@ -555,13 +551,15 @@ export function read(text: string, region?: string): Reading {
 
   const items: Draft[] = [];
   const notUnderstood: Fragment[] = [];
-  const vague: Fragment[] = []; // vague times said of no date ("el viernes a las 8 y por la tarde"): reported as a time (R9)
+  const vague: Fragment[] = [];
   const loose: (Fragment & { half: Half | undefined })[] = []; // vague times said before their date ("por la noche, el sábado"): they are that date's
   let numbers = false; // a number was left unread: the phrase talks about something that is not a date
   const counts: Fragment[] = []; // numbers that count things ("tres opciones"): ignored beside dates, reported when there are none (R30)
-  let silent = false; // inside a condition unrelated to dates (R27): nothing is reported until the next date
+  // Inside a condition unrelated to dates (R27), what is not a date or a clock time is dropped,
+  // vague times too, until a date or a word that speaks of dates ends it.
+  let silent = false;
   let run: Run | null = null;
-  let gap = false; // something not understood stood between the last item and here
+  let gap = false;
   let addedAt = -1; // the token after ", y" that closed an exception: what follows is added to the phrase (R16)
   const ahead: Time[] = []; // times said before their date ("a las 18 o a las 20 el viernes"), or after a date that has its own
   let noHour = -1; // the token of a number listed as one more hour that is none ("a las 8 o 30"): reported, never read as a day
@@ -684,7 +682,7 @@ export function read(text: string, region?: string): Reading {
       }
     }
     if (is(j, 'DE', 'DEL', 'FROM', 'BETWEEN')) {
-      // "de julio a septiembre", "entre julio y septiembre": every month from one to the other
+      // "de julio a septiembre", "entre julio y septiembre"
       const a = skip(j + 1, 'ART');
       const b = skip(a + 2, 'ART');
       if (
@@ -802,7 +800,7 @@ export function read(text: string, region?: string): Reading {
     }
     if (fixed !== undefined) return { expr: { kind: 'offset', days: fixed }, next: j + 1 };
     if (is(j, 'TODAYPART')) {
-      return { expr: { kind: 'offset', days: 0 }, next: j + 1, half: tok(j).half }; // "esta tarde"
+      return { expr: { kind: 'offset', days: 0 }, next: j + 1, half: tok(j).half };
     }
     if (is(j, 'YESTERDAY')) return { expr: { kind: 'past' }, next: j + 1 };
     // "mañana o pasado", "mañana a las 9 y si no pasado": a bare "pasado" after "mañana" is the day
@@ -917,7 +915,6 @@ export function read(text: string, region?: string): Reading {
     const list = Array.from({ length: count }, (_, n) => (first ? n + 1 : n - count));
     return { nth: list, next: k + 2 };
   }
-  /** The ordinals said before a weekday or a weekend: one ("el último") or several ("el primero, el segundo y el último"). */
   function ordinals(i: number): { nth: Nth; next: number } | null {
     const counted = countedAt(i);
     if (counted) return counted;
@@ -1015,7 +1012,7 @@ export function read(text: string, region?: string): Reading {
         : { expr: { kind: 'unbounded' }, next: j + 1 };
     }
     if (!is(j, 'WEEKEND')) return null;
-    const whole = tok(j).whole; // "tot el cap de setmana": after a weekend already named, that one (restatedWeekends)
+    const whole = tok(j).whole;
     j++;
     if (any) {
       const p = period(j) ?? framed(j);
@@ -1212,10 +1209,6 @@ export function read(text: string, region?: string): Reading {
     let j = skip(i, 'ART');
     let past = false;
     if (is(j, 'THIS', 'NEXT')) j++;
-    else if (is(j, 'ORD') && val(j) === -1 && is(j + 1, 'WD')) {
-      past = true;
-      j++;
-    }
     if (!is(j, 'WD')) return null;
     const weekday = val(j);
     j++;
@@ -1232,9 +1225,8 @@ export function read(text: string, region?: string): Reading {
     }
     return { expr: past ? { kind: 'past' } : { kind: 'weekday', weekday }, next: j };
   }
-  // a period named with nothing else
   function alone(i: number): Hit | null {
-    if (toks[i]?.capital && frag(i, i + 1) === plain(frag(i, i + 1))) return null; // "we may meet": English "May" needs "in" or a capital
+    if (toks[i]?.capital && frag(i, i + 1) === plain(frag(i, i + 1))) return null;
     const p = period(i);
     if (!p) return null;
     const { months, monthOffset, before, from, to } = p.period;
@@ -1302,7 +1294,8 @@ export function read(text: string, region?: string): Reading {
     return null;
   };
 
-  const heard = new WeakMap<Clock, Half>(); // the half of the day said of noon or midnight, which keep no mark of their own
+  // The half of the day said of noon, which keeps no mark of its own.
+  const heard = new WeakMap<Clock, Half>();
   function clock(i: number): ClockAt | null {
     let j = i;
     let h: number;
@@ -1360,7 +1353,6 @@ export function read(text: string, region?: string): Reading {
       mark = says;
       const twelve = tok(j).twelve;
       if (h === 12 && twelve) {
-        // noon or midnight, as the words say
         h = twelve;
         zero = true;
         if (h === 12) mark = null;
@@ -1376,7 +1368,6 @@ export function read(text: string, region?: string): Reading {
     const n = num(k, true);
     return n !== null && n >= 1 && n <= 3 && is(k + 1, 'QUARTS') && num(k + 2, true) !== null;
   };
-  /** "las"/"les" right before a number: the article of an hour, never of a day of the month. */
   const theHours = (i: number): boolean =>
     is(i, 'ARTPL') && Boolean(tok(i).hours) && num(i + 1, true) !== null;
   /**
@@ -1417,7 +1408,6 @@ export function read(text: string, region?: string): Reading {
         if (b && !dateAhead) {
           const [start, end] = [a.clock, b.clock];
           if (!start || !end) return done({ unreadable: true }, b.next);
-          // "hasta las 3 o las 4 de la madrugada": one range per end, the half of the day said last for all
           const tails: ClockAt[] = [{ clock: end, next: b.next }];
           for (let c = b.next; is(c, 'OR') && theHours(c + 1); c = known(tails.at(-1)).next) {
             const more = clock(c + 2);
@@ -1500,8 +1490,9 @@ export function read(text: string, region?: string): Reading {
     return null;
   }
   /**
-   * An exception at token i. `ofDays`: said of one stretch of days, where an ordinal is a day ("except the eighth");
-   * `timed`: the phrase already has its time, so a vague time after the exception can only be the exception's.
+   * An exception at token i. `ofDays`: said of one stretch of days, where an ordinal is a day
+   * ("except the eighth"); `timed`: the date already has its time, so a vague time after the
+   * exception can only be the exception's.
    */
   function exceptQual(
     i: number,
@@ -1546,7 +1537,8 @@ export function read(text: string, region?: string): Reading {
         list.push(except);
       }
       j = k;
-      // "menos el miércoles por la noche": a vague time after the exception is the whole phrase's (R16)
+      // "menos el miércoles por la noche": unless the date has its time, a vague time after the
+      // exception is the date's (R16)
       if (is(j, 'VAGUE') && !timed) break;
       // "all day except Saturday morning": part of a day is never left out by guess; the whole exception is reported
       if (is(j, 'VAGUE') || (is(j, 'TOMORROW') && tok(j).morning)) {
@@ -1589,7 +1581,6 @@ export function read(text: string, region?: string): Reading {
       toks.slice(from, to).every((token) => token.t === 'NUM' && !token.weak) &&
       is(to, 'FILLER', 'UNK');
     if (counted) {
-      // "tres opciones": a count, not a date (R30)
       counts.push(piece(from, to));
       numbers = true;
       run = null;
@@ -1631,8 +1622,8 @@ export function read(text: string, region?: string): Reading {
       dated && silent && dated.expr.kind === 'day' && bareNumber(dated.expr.ref) ? null : dated;
     if (hit) {
       silent = false;
-      // "este viernes no, el siguiente" / "no este viernes, el siguiente": the occurrence after a
-      // rejected one is not understood, by decision; the whole fragment is reported
+      // "este viernes no mejor el siguiente" / "no este viernes, el siguiente": the occurrence
+      // after a rejected one is not understood, by decision; the whole fragment is reported
       const denied = is(i - 1, 'NEG', 'EXCEPT') && run?.to === i;
       const turn = denied ? hit.next : is(hit.next, 'NEG') ? hit.next + 1 : -1;
       const other = turn < 0 ? -1 : skip(turn, 'COMMA', 'FILLER', 'OR', 'ART');
@@ -1652,9 +1643,9 @@ export function read(text: string, region?: string): Reading {
         offset: tok(from).start,
         end: 0,
       };
-      if ((is(i - 1, 'AND') && tok(i - 1).also) || i === addedAt) item.also = true; // "y también el sábado"; "menys dijous, i el dissabte" (R16)
+      if ((is(i - 1, 'AND') && tok(i - 1).also) || i === addedAt) item.also = true;
       if (is(i - 1, 'AND', 'OR', 'COMMA')) item.linked = true;
-      if (is(i - 1, 'OR')) item.orElse = true; // "el viernes 26 o el sábado": a weekday after a dated day (R5)
+      if (is(i - 1, 'OR')) item.orElse = true;
       if (is(i - 1, 'COMMA')) item.apposed = true;
       if (hit.holiday) item.holiday = true;
       if (hit.whole) item.whole = true;
@@ -1674,7 +1665,7 @@ export function read(text: string, region?: string): Reading {
       const words: Word[] = [];
       let lead: Word | null = null; // the half said before the times being read
       let open: { time: Time; lead: Word | null }[] = []; // times that a half said after them may still take
-      let allDay = false; // "todo el día" said: the phrase has its time
+      let allDay = false;
       const hourOf = (time: Time): number | undefined => (time.at ?? time.start)?.h;
       const give = (time: Time, word: { half: Half | null; used?: boolean }): void => {
         // "las mañanas de 10 a 1": 10:00–13:00 (R28)
@@ -1737,7 +1728,7 @@ export function read(text: string, region?: string): Reading {
       const addTime = (time: Time): void => {
         item.times.push(time);
         const face = time.at ?? time.end;
-        const mark = face?.mark ?? (face && heard.get(face)); // "a las 8 o a las 9 de la tarde", "las 10 o las 12 de la mañana"
+        const mark = face?.mark ?? (face && heard.get(face));
         if (mark) {
           // "por la noche, de las 12 a las 3 de la madrugada", "any evening … from 7 pm to 10 pm": said exactly
           if (lead && !lead.used && (lead.half === mark || !time.start?.mark)) give(time, lead);
@@ -1749,11 +1740,11 @@ export function read(text: string, region?: string): Reading {
         else open.push({ time, lead });
       };
       if (ahead.length) {
-        item.timesFirst = true; // also for the days joined after it
+        item.timesFirst = true;
         for (const time of ahead.splice(0)) addTime(time);
       }
       for (const word of loose.splice(0)) sayVague(word.half, word, !open.length);
-      const own = hit.vague ?? (hit.half ? piece(i, hit.next) : null); // "esta tarde", "los sábados por la noche de julio"
+      const own = hit.vague ?? (hit.half ? piece(i, hit.next) : null);
       if (own) sayVague(hit.half, own, !open.length);
       // "at 7 or 8, your call"
       const explicit = (c: number) =>
@@ -1788,7 +1779,7 @@ export function read(text: string, region?: string): Reading {
           if (num(c) !== null && explicit(c)) noHour = c;
         }
         const morning =
-          k === hit.next && is(k, 'TOMORROW') && tok(k).morning === true && is(k - 1, 'WD'); // "sábado mañana"
+          k === hit.next && is(k, 'TOMORROW') && tok(k).morning === true && is(k - 1, 'WD');
         if (is(k, 'VAGUE') || morning) {
           sayVague(
             morning ? 'AM' : tok(k).half,
@@ -1882,7 +1873,7 @@ export function read(text: string, region?: string): Reading {
       i++;
       continue;
     }
-    if (silent) silent = false; // "y si no pasado": a word that speaks of dates ends the condition, never dropped in silence
+    if (silent) silent = false;
     if (is(i, 'VAGUE')) {
       closeRun();
       loose.push({ half: here.half, ...piece(i, i + 1) });
@@ -1902,7 +1893,7 @@ export function read(text: string, region?: string): Reading {
   closeRun();
   if (!items.length) notUnderstood.push(...counts);
   items.at(-1)?.times.push(...ahead); // no date follows: they are more times of the last one, never lost in silence
-  vague.push(...loose.map(({ text, offset }) => ({ text, offset }))); // no date follows
+  vague.push(...loose.map(({ text, offset }) => ({ text, offset })));
   // "game night 6/27 or 7/11 8pm": a vague time word right after a word no rule reads names the plan
   // ("game night", "quiz night"); it gives way to the hour said, and is a vague time only when none is (R17)
   if (items.some((item) => item.times.some((time) => Boolean(time.at ?? time.start)))) {
@@ -1914,7 +1905,6 @@ export function read(text: string, region?: string): Reading {
     for (const item of items) item.vague = item.vague.filter((said) => !names.has(said.text));
     removeFrom(vague, names);
   }
-  // a meal word speaks for every bare hour of the phrase: "cena", "desayuno" (R28)
   const saying = toks.filter(
     (token) => (token.t === 'FILLER' && token.half !== undefined) || token.meal !== undefined,
   );
@@ -1937,7 +1927,6 @@ export function read(text: string, region?: string): Reading {
   );
   if (toks.some((token) => token.t === 'AND' && token.also)) sameHourAgain(items);
   for (const item of framedFrom < 0 ? [] : items.slice(framedFrom)) {
-    // "dic: los sábados 5, 12 y 19"
     const refs =
       item.expr.kind === 'day'
         ? [item.expr.ref]
@@ -1949,7 +1938,6 @@ export function read(text: string, region?: string): Reading {
     }
   }
   return {
-    text: text.trim(),
     items: framedByWeekends(
       followingWeekend(
         framedByWeeks(restatedWeekends(confirmedDays(restatedDays(holidaysAsNames(items))))),
