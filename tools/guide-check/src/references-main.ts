@@ -32,7 +32,7 @@ const files = paths
   .map(({ path, bytes }) => ({ path, text: bytes.toString('utf8') }));
 
 const references = foreignReferences(files);
-// Colours only where the stream shows them (a terminal, or FORCE_COLOR); never with NO_COLOR.
+// Colours only where the stream shows them: a terminal without NO_COLOR, or FORCE_COLOR.
 if (references.length > 0) {
   const count = styleText('red', `${String(references.length)} reference(s)`, {
     stream: process.stderr,

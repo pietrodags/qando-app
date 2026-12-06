@@ -38,13 +38,13 @@ const readAsNumbers = once(() => new Map(editWords().readAsNumbers));
 const longestFirst = (a: string, b: string): number => b.length - a.length;
 
 /**
- * The original's words with the number words a person reads in them put right (mistyped, glued,
- * split), so the editor's right fix does not look like a new number. A number in the result is a
+ * The original's words with the number words a person reads in them put right (mistyped or
+ * glued), so the editor's right fix does not look like a new number. A number in the result is a
  * word read as one where it stands (`readAsNumbers`).
  */
 function asPersonReads(words: readonly string[]): (string | number)[] {
   return words.flatMap((word, at): (string | number)[] => {
-    const read = readAsNumbers().get(`${words[at - 1] ?? ''} ${word}`) ?? readAsNumbers().get(word);
+    const read = readAsNumbers().get(`${words[at - 1] ?? ''} ${word}`);
     if (read !== undefined) return [read];
     if (vocabulary().has(word) || minuteWords().has(word)) return [word];
     if (word.length >= 4) {
@@ -216,7 +216,6 @@ const weekdaysOf = (text: string): number[] =>
     return term?.t === 'WD' || term?.t === 'WDABBR' ? [known(term.v)] : [];
   });
 
-/** The letters changed, added, dropped or swapped side by side between two words. */
 function typos(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) =>
     Array.from({ length: b.length + 1 }, (__, j) => (i === 0 ? j : j === 0 ? i : 0)),
@@ -373,14 +372,13 @@ function datedNumbers(text: string): { value: number; role: Role }[] {
         'MO',
       ]);
     if (day) return 'day';
-    // "5, 12 y 19 de diciembre": what the number before it in the list is
+    // "el 5, 12 y 19 de diciembre": what the number before it in the list is
     return isOneOf(type(k - 1), ['COMMA', 'AND', 'OR']) ? (roles.get(k - 2) ?? null) : null;
   };
   tokens.forEach((token, k) => {
     const number = (token.t === 'NUM' && !token.weak) || token.t === 'TIME' || token.t === 'DMY';
     if (number) roles.set(k, roleAt(k));
   });
-  // "de 18 a 20h": the start of a range is what its end is
   for (const [k, role] of roles) {
     const end = roles.get(k + 2);
     if (!role && end && isOneOf(type(k + 1), ['A', 'AL', 'TO', 'DASH', 'UNTIL'])) {
@@ -534,7 +532,6 @@ function negationsOf(text: string): string[][] {
     return run;
   };
   const found: string[][] = [];
-  // a "no" follows a date across the tail of its hour too ("el viernes a las 8pm no puedo")
   const followsDate = (k: number) => {
     let j = k - 1;
     while (isOneOf(type(j), HOUR_TAIL)) j--;

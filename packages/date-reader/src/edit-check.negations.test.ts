@@ -22,7 +22,7 @@ describe('keepsWhen: order and negations', () => {
     keeps("Saturday at 8, Sunday we won't be around", 'Saturday at 8');
     breaks("Saturday at 8, Sunday we won't be around", 'Saturday or Sunday at 8');
     // without commas the whole phrase is its clause
-    breaks("I can't on Friday so Saturday at 8", 'Friday or Saturday at 8');
+    breaks("I can't on Friday so Saturday at 8", 'Saturday at 8');
     // the clause is found where "can't" stands, whatever apostrophes come before it
     keeps("It's Sam's birthday on Friday, can't do Saturday", "Sam's birthday on Friday");
   });
@@ -51,7 +51,6 @@ describe('keepsWhen: order and negations', () => {
     keeps('el viernes a las 8 no puedo, el sábado a las 8 sí', 'el sábado a las 8');
     keeps('el viernes a las 20:30 no puedo, el sábado a las 20:30 sí', 'el sábado a las 20:30');
     keeps('el 3/7 por la tarde no puedo, el 4/7 por la tarde sí', 'el 4/7 por la tarde');
-    // … nor its month: the day is gone with its number or its weekday
     keeps('el 3 de julio no puedo, el 4 de julio si', 'el 4 de julio');
     keeps('los viernes de julio no puedo, los sabados si', 'los sábados de julio');
     breaks('en julio no puedo, en agosto si', 'en julio');
@@ -117,7 +116,6 @@ describe('keepsWhen: order and negations', () => {
       'el sábado 18 de julio',
     );
     keeps('esta semana menos el día 3, por ejemplo el jueves 4 a las 8', 'el jueves 4 a las 8');
-    // "el 3 de julio no": the day before the month is ruled out too, and it stays
     breaks('el 3 de julio no puedo, el 4 de agosto sí', 'el 3 o el 4 de agosto');
   });
 
@@ -146,8 +144,6 @@ describe('keepsWhen: order and negations', () => {
       'el lunes o el martes, pero no el miércoles',
     );
     breaks('cualquier día menos el lunes', 'el lunes, cualquier día menos el martes');
-    // with no span a negation may lose a date the edit no longer says, and one negation of the
-    // edit may hold the dates of two
     keeps(
       'el jueves o el viernes, pero no el lunes ni el martes',
       'el jueves o el viernes, pero no el lunes',

@@ -17,7 +17,6 @@ const dayFormat = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'UTC',
 });
 
-/** A calendar date as `sáb 19 dic`. */
 function dayLabel(date: string): string {
   return dayFormat
     .formatToParts(new Date(`${date}T00:00:00Z`))
@@ -42,7 +41,6 @@ function countOf(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 
-/** An option of the list by its place, as the result names it: `2 (dom 20 dic)`. */
 interface Placed {
   readonly place: number;
   readonly label: string;

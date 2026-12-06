@@ -25,7 +25,6 @@ const secondHalfStarts = '  function pattern(';
 const tokenizer = 'src/tokenizer.ts';
 const calendar = 'src/calendar.ts';
 
-/** The line of the phrase reader, counted from 1, where its second half starts. */
 function secondHalfLine() {
   const lines = readFileSync(new URL(reader, import.meta.url), 'utf8').split('\n');
   const found = lines.flatMap((line, index) => (line.startsWith(secondHalfStarts) ? [index] : []));
@@ -37,11 +36,6 @@ function secondHalfLine() {
   return found[0] + 1;
 }
 
-/**
- * The `mutate` patterns of one part. Refuses a part that is not one of them, and a run whose
- * number of parts is another.
- * @param {string | undefined} part
- */
 function mutateFor(part) {
   if (part === undefined) {
     return [...files, ...notMutated];

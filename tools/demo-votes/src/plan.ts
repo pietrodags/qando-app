@@ -4,7 +4,6 @@
 
 import type { VoteState } from '@qando/domain';
 
-/** One voter in this many, at least one, cannot attend the winner, and as many each alternative. */
 const NOT_ATTENDING_ONE_IN = 10;
 
 interface Planned {
@@ -57,7 +56,6 @@ export function planVotes<O extends Planned>(
   return { winner, alternatives, notAttending, votes };
 }
 
-/** The two options nearest the winner (on a tie, the earlier), in the event's order. */
 function nearest<O extends Planned>(options: readonly O[], winner: O): O[] {
   const place = options.findIndex(({ id }) => id === winner.id);
   return options
@@ -85,7 +83,7 @@ function preferredOf(voters: number, top: readonly string[]): (string | undefine
 /**
  * The option among `top` (winner first) that `voter` cannot attend, or `undefined`: `count`
  * voters each, the last the winner, the first the first alternative, the next the second, and
- * past the alternatives none. About half the voters, the first, prefer the winner, more than
+ * past the alternatives none. About half the voters, the first, prefer the winner, at least
  * `2 × count`, and the last prefer an alternative or none, so nobody misses the option they prefer.
  */
 function missedBy(

@@ -84,10 +84,10 @@ class Refusal extends Error {
 
 /**
  * Reads the event of the voting link in `args`, sends the votes that make the option `--gana`
- * names (the second without it) the winner, and prints them, the result and how to vote live
- * without changing it. Answers the process's exit code: 0 once every vote was sent, 1 when it
- * refused (the arguments, a closed or cancelled event) or stopped midway (and says how many votes
- * were sent).
+ * names the winner (without it the second, or the only one), and prints them, the result and how
+ * to vote live without changing it. Answers the process's exit code: 0 once every vote was sent,
+ * 1 when it sent none (arguments it refuses, an event it cannot use) or stopped midway (and says
+ * how many votes were sent).
  */
 export async function demoVotes(args: readonly string[], edges: Edges): Promise<number> {
   try {
@@ -242,7 +242,6 @@ async function vote(event: PublicEvent, request: Request, edges: Edges): Promise
       edges.print(texts.stopped(stop.reason, voter, voters, stop.maybeStored ? label : undefined));
       return 1;
     }
-    // A vote answers the options in the event's order.
     edges.print(texts.voteLine(label.padEnd(width), Object.values(votes)));
   }
   printOutcome(event, plan, voters, edges);

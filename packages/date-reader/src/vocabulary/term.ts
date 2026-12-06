@@ -167,14 +167,11 @@ export interface Term {
  */
 export interface EditWords {
   readonly minutes: readonly (readonly [string, number])[];
-  /** The word that joins the tens and the units of one number ("treinta y uno"). */
+  /** The word that joins the tens and the units of one number ("veinte y cinco"). */
   readonly joinsTens: readonly string[];
   /** The word that after a ten makes one number or two ("diez y ocho" is 18, or 10 and 8). */
   readonly joinsTen: readonly string[];
-  /**
-   * What a person reads as a number where it stands. One word: the start of a number written
-   * apart ("veinti cinco"). Two words: the second is that number only after the first ("el u").
-   */
+  /** A word a person reads as a number only after the word before it ("el u": 1). */
   readonly readAsNumbers: readonly (readonly [string, number])[];
   readonly gluedBeforeMonth: readonly string[];
   /** Words that after a "no" correct the phrase and deny no date ("no, perdón", "no wait"). */

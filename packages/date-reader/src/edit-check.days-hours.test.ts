@@ -44,7 +44,6 @@ describe('keepsWhen: days, hours and periods', () => {
     breaks('quedamos 3 julio a las 8', 'quedamos en julio a las 8');
     breaks('quedamos 3 de julio a las 8', 'quedamos en julio a las 8');
     breaks('lets meet 3rd or 4th at 8pm', "let's meet at 8pm");
-    // "5 de clase", "6 en julio", "6, julio…": no day of the month, the edit may drop it
     keeps('somos 5 de clase, el viernes a las 9', 'el viernes a las 9');
     keeps('seremos 6 en julio, mejor un viernes a las 9', 'en julio, un viernes a las 9');
     keeps(

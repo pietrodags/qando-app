@@ -262,7 +262,6 @@ export const es: Language = {
     ],
     joinsTens: ['y'],
     joinsTen: ['y'],
-    readAsNumbers: [['veinti', 20]],
     gluedBeforeMonth: ['de', 'del'],
     correcting: ['no', 'perdon', 'perdona', 'mejor', 'espera', 'digo'],
     nor: ['tampoco'],
