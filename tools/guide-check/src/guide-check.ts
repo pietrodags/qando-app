@@ -113,36 +113,72 @@ interface SignalMember {
 
 /**
  * What a file offers the rest of the code, read from its syntax (comments and strings never
- * count): the names it exports itself, and its exported classes with their inputs, outputs and
- * models. Default exports, re-exports and destructured exports are left out.
+ * count): the names it exports of its own, however written, and its exported classes with their
+ * inputs, outputs and models, each under the name it is exported with. Default exports and what
+ * it exports from another module are left out.
  */
 function publicPieces(
   file: string,
   source: string,
 ): { exports: string[]; classes: { name: string; members: SignalMember[] }[] } {
   const statements = ts.createSourceFile(file, source, ts.ScriptTarget.Latest).statements;
-  const exports: string[] = [];
-  const classes: { name: string; members: SignalMember[] }[] = [];
-  for (const statement of statements.filter(isNamedExport)) {
-    if (ts.isVariableStatement(statement)) {
-      for (const { name } of statement.declarationList.declarations) {
-        if (ts.isIdentifier(name)) exports.push(name.text);
-      }
+  const own = new Set(statements.flatMap(declaredNames));
+  const classes = new Map<string, ts.ClassDeclaration>();
+  const exported = new Map<string, string>();
+  for (const statement of statements) {
+    if (ts.isClassDeclaration(statement) && statement.name !== undefined) {
+      classes.set(statement.name.text, statement);
+    }
+    if (isNamedExport(statement)) {
+      for (const name of declaredNames(statement)) exported.set(name, name);
     } else if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement) ||
-        ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      statement.name !== undefined
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier === undefined &&
+      statement.exportClause !== undefined &&
+      ts.isNamedExports(statement.exportClause)
     ) {
-      exports.push(statement.name.text);
-      if (ts.isClassDeclaration(statement)) {
-        classes.push({ name: statement.name.text, members: signalMembers(statement) });
+      for (const { name, propertyName } of statement.exportClause.elements) {
+        const local = (propertyName ?? name).text;
+        if (name.text !== 'default' && own.has(local)) exported.set(name.text, local);
       }
     }
   }
-  return { exports, classes };
+  return {
+    exports: [...exported.keys()],
+    classes: [...exported].flatMap(([name, local]) => {
+      const declaration = classes.get(local);
+      return declaration === undefined ? [] : [{ name, members: signalMembers(declaration) }];
+    }),
+  };
+}
+
+function declaredNames(statement: ts.Statement): string[] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap(({ name }) => boundNames(name));
+  }
+  if (ts.isImportEqualsDeclaration(statement)) {
+    return ts.isExternalModuleReference(statement.moduleReference) ? [] : [statement.name.text];
+  }
+  if (
+    (ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isEnumDeclaration(statement) ||
+      ts.isModuleDeclaration(statement)) &&
+    statement.name !== undefined &&
+    ts.isIdentifier(statement.name)
+  ) {
+    return [statement.name.text];
+  }
+  return [];
+}
+
+function boundNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isBindingElement(element) ? boundNames(element.name) : [],
+  );
 }
 
 function isNamedExport(statement: ts.Statement): boolean {
@@ -169,8 +205,8 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
 }
 
 function names(text: string, name: string): boolean {
-  const escaped = name.replaceAll('$', '\\$');
-  return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(text);
+  const word = '[\\p{ID_Continue}$]';
+  return new RegExp(`(?<!${word})${RegExp.escape(name)}(?!${word})`, 'u').test(text);
 }
 
 function isGenerated(path: string): boolean {

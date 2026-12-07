@@ -196,10 +196,15 @@ describe('guideProblems', () => {
           {
             'src/index.ts': [
               "export * from './vote.ts';",
+              "export * as votes from './vote.ts';",
               "export { a, b } from './vote.ts';",
+              'const a = 1;',
               "export type { C } from './vote.ts';",
+              "export import external = require('./legacy');",
               'export default defineConfig({});',
-              'export const { d, e } = pair;',
+              'export default function () {}',
+              'export default class {}',
+              'export = config;',
             ].join('\n'),
             'src/vote.test.ts': 'export const fixture = 1;',
             'src/vote-page.spec.ts': 'export class Harness {}',
@@ -265,6 +270,143 @@ describe('guideProblems', () => {
           },
         ),
       ).toEqual([]);
+    });
+
+    it('reads the names a list exports of the file, under the names they are exported with', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              'export { first, second as renamed };',
+              'export type { Third };',
+              'export { type Third as Other };',
+              'const first = 1;',
+              'function second() {}',
+              'interface Third {}',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual([
+        '✗ src: export "first" (a.ts) is not in the guide',
+        '✗ src: export "renamed" (a.ts) is not in the guide',
+        '✗ src: export "Third" (a.ts) is not in the guide',
+        '✗ src: export "Other" (a.ts) is not in the guide',
+      ]);
+    });
+
+    it('leaves out what a list exports from another module, and a list that gives the default', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              "import { imported, other as aliased } from './b.ts';",
+              "import * as all from './b.ts';",
+              "import fallback from './b.ts';",
+              "import type { Kind } from './b.ts';",
+              "import legacy = require('./c');",
+              'const own = 1;',
+              'export { imported, aliased, all, fallback, Kind, legacy };',
+              'export { own as default };',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual([]);
+    });
+
+    it('finds a name exported as a string, whatever its characters', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: '`step.(one)` and `step-two`, not `stepXthree`.' },
+          {
+            'src/a.ts': [
+              'const step = 1;',
+              "export { step as 'step.(one)', step as 'step-two', step as 'step.three' };",
+            ].join('\n'),
+          },
+        ),
+      ).toEqual(['✗ src: export "step.three" (a.ts) is not in the guide']);
+    });
+
+    it('reads every name a destructured export binds', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              'export const { a, b: renamed, c = 1, ...rest } = pair;',
+              'export const [d, , [e], { f }] = list;',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual(
+        ['a', 'renamed', 'c', 'rest', 'd', 'e', 'f'].map(
+          (name) => `✗ src: export "${name}" (a.ts) is not in the guide`,
+        ),
+      );
+    });
+
+    it('reads an exported namespace and an exported alias, but not what is inside them', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              'export namespace Shapes {',
+              '  export const side = 1;',
+              '}',
+              'export declare namespace Ambient.Inner {',
+              '  const depth: number;',
+              '}',
+              'export import Side = Shapes.side;',
+              "export declare module './augmented' {}",
+              'namespace Local {}',
+              'import Alias = Local;',
+              'export { Local, Alias };',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual(
+        ['Shapes', 'Ambient', 'Side', 'Local', 'Alias'].map(
+          (name) => `✗ src: export "${name}" (a.ts) is not in the guide`,
+        ),
+      );
+    });
+
+    it('reports once a name the file declares several times', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              'export function pick(value: string): string;',
+              'export function pick(value: number): number;',
+              'export function pick(value: unknown) { return value; }',
+              'export interface Pane {}',
+              'export class Pane {',
+              '  readonly open = input(false);',
+              '}',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual([
+        '✗ src: export "pick" (a.ts) is not in the guide',
+        '✗ src: export "Pane" (a.ts) is not in the guide',
+        '✗ src: component "Pane" (a.ts) has no row in the guide',
+      ]);
+    });
+
+    it('needs the whole name when the letter beside it is not English', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: '`votó` and `éxito`' },
+          { 'src/a.ts': 'export const vot = 1;\nexport const xito = 2;' },
+        ),
+      ).toEqual([
+        '✗ src: export "vot" (a.ts) is not in the guide',
+        '✗ src: export "xito" (a.ts) is not in the guide',
+      ]);
     });
 
     it('reads files from the root folder as the "." section', () => {
@@ -382,6 +524,21 @@ describe('guideProblems', () => {
         '✗ src: output "changed" of Example (e.ts) is not in its row',
         '✗ src: model "value" of Example (e.ts) is not in its row',
       ]);
+    });
+
+    it('reads the inputs of a class a list exports, under the name it is exported with', () => {
+      const file = [
+        'export { VotePanel as VoteBox };',
+        'class VotePanel {',
+        '  readonly eventId = input.required<string>();',
+        '}',
+        'class Hidden {',
+        '  readonly secret = input(0);',
+        '}',
+      ].join('\n');
+      expect(
+        problems({ '.': 'Root.', src: '| **`VoteBox`** | — | The box. |' }, { 'src/box.ts': file }),
+      ).toEqual(['✗ src: input "eventId" of VoteBox (box.ts) is not in its row']);
     });
 
     it('needs no row for a class without inputs or outputs', () => {
