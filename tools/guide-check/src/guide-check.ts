@@ -114,21 +114,23 @@ interface SignalMember {
 /**
  * What a file offers the rest of the code, as TypeScript reads its exports: the names it exports
  * of its own, and its exported classes with their inputs, outputs and models, each under the name
- * it is exported with; a class exported only as a type has none. Default exports and what it
- * exports from another module are left out.
+ * it is exported with; a class exported only as a type has none. Default exports, an assigned
+ * export (`export =`, whose value's members TypeScript would list) and what it exports from another
+ * module are left out.
  */
 function publicPieces(
   file: string,
   source: string,
 ): { exports: string[]; classes: { name: string; members: SignalMember[] }[] } {
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
-  const host = ts.createCompilerHost({});
-  host.getSourceFile = (name) => (name === file ? sourceFile : undefined);
-  const checker = ts.createProgram([file], {}, host).getTypeChecker();
+  const checker = ts.createProgram([file], {}, singleFileHost(sourceFile)).getTypeChecker();
   const module = checker.getSymbolAtLocation(sourceFile);
   const exports: string[] = [];
   const classes: { name: string; members: SignalMember[] }[] = [];
-  const symbols = module === undefined ? [] : checker.getExportsOfModule(module);
+  const symbols =
+    module === undefined || module.exports?.has(ts.InternalSymbolName.ExportEquals)
+      ? []
+      : checker.getExportsOfModule(module);
   for (const symbol of symbols.toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
     const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
     // The program holds this file alone: a name from another module resolves to no declaration.
@@ -142,6 +144,23 @@ function publicPieces(
     }
   }
   return { exports, classes };
+}
+
+function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
+  // Stryker disable all: the checker reads the exports from the file's own node, whatever the host
+  // answers; the host only keeps the program off the disk.
+  return {
+    getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
+    fileExists: () => false,
+    readFile: () => undefined,
+    writeFile: () => undefined,
+    getDefaultLibFileName: () => 'lib.d.ts',
+    getCurrentDirectory: () => '',
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+  };
+  // Stryker restore all
 }
 
 function firstPosition(symbol: ts.Symbol): number {
@@ -164,16 +183,25 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
 }
 
 /**
- * A name with other characters than an identifier's (exported as a string) is named only by a code
- * span that holds exactly it: as a word, `save-vote` would be found in `save-vote-count`.
+ * A name that is not an identifier (exported as a string) is named only by a code span holding
+ * exactly it: as a word, `save-vote` would be found in `save-vote-count`.
  */
 function names(text: string, name: string): boolean {
-  const word = '[\\p{ID_Continue}$]';
-  const escaped = RegExp.escape(name);
-  const pattern = new RegExp(`^${word}+$`, 'u').test(name)
-    ? `(?<!${word})${escaped}(?!${word})`
-    : `(?<!\`)\`${escaped}\`(?!\`)`;
-  return new RegExp(pattern, 'u').test(text);
+  if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name)) {
+    return codeSpans(text).includes(name);
+  }
+  const escaped = name.replaceAll('$', '\\$');
+  return new RegExp(`(?<![\\p{ID_Continue}$])${escaped}(?![\\p{ID_Continue}$])`, 'u').test(text);
+}
+
+/** The contents of a text's Markdown code spans, as CommonMark reads them. */
+function codeSpans(text: string): string[] {
+  return [...text.matchAll(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/gs)].map(([, , raw = '']) => {
+    const content = raw.replaceAll('\n', ' ');
+    return content.startsWith(' ') && content.endsWith(' ') && content.trim() !== ''
+      ? content.slice(1, -1)
+      : content;
+  });
 }
 
 function isGenerated(path: string): boolean {

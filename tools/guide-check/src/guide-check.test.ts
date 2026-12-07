@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
 
 import { guideProblems } from './guide-check.ts';
 
@@ -201,11 +202,12 @@ describe('guideProblems', () => {
               'const a = 1;',
               "export type { C } from './vote.ts';",
               "export import external = require('./legacy');",
-              'export default defineConfig({});',
-              'export default function () {}',
-              'export default class {}',
-              'export = config;',
+              'export const marker = 1;',
             ].join('\n'),
+            'src/settings.ts': 'export default defineConfig({});',
+            'src/run.ts': 'export default function () {}',
+            'src/panel.ts': 'export default class {}',
+            'src/config.ts': 'class Config {\n  static load() {}\n}\nexport = Config;',
             'src/vote.test.ts': 'export const fixture = 1;',
             'src/vote-page.spec.ts': 'export class Harness {}',
             'src/types.d.ts': 'export interface Ambient {}',
@@ -213,7 +215,7 @@ describe('guideProblems', () => {
             'src/script.js': 'export function run() {}',
           },
         ),
-      ).toEqual([]);
+      ).toEqual(['✗ src: export "marker" (index.ts) is not in the guide']);
     });
 
     it('reads only the TypeScript sources it checks', () => {
@@ -228,6 +230,24 @@ describe('guideProblems', () => {
           read,
         ),
       ).toEqual([]);
+    });
+
+    it('reads nothing from the disk', () => {
+      const disk = (['fileExists', 'readFile', 'directoryExists', 'getDirectories'] as const).map(
+        (method) => vi.spyOn(ts.sys, method),
+      );
+      problems(
+        { '.': 'Root.', src: '`c`' },
+        {
+          'src/a.ts': [
+            "import { a } from '@qando/domain';",
+            "import b from './b.ts';",
+            'export const c = 1;',
+          ].join('\n'),
+        },
+      );
+      for (const spy of disk) expect(spy).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
     });
 
     it('does not look for an export in a section that is missing', () => {
@@ -319,26 +339,30 @@ describe('guideProblems', () => {
       ).toEqual([]);
     });
 
-    it('needs a code span holding exactly a name exported as a string', () => {
+    it('needs a code span holding exactly a name that is not an identifier', () => {
       expect(
         problems(
           {
             '.': 'Root.',
-            src: '`step.(one)` and `save-vote-count`, not `stepXthree`, ```empty``` or step-two.',
+            src: [
+              '`step.(one)`, ``save-vote``, `` `quoted` ``, `two\nwords`, ` lead` and `tail `.',
+              'Not `pending`/`sent`, `alpha`save-vote-count`beta`, `  ` or retry-429-count.',
+            ].join('\n'),
           },
           {
             'src/a.ts': [
               'const step = 1;',
-              "export { step as 'step.(one)', step as 'save-vote', step as 'save-vote-count' };",
-              "export { step as 'step.three', step as 'step-two', step as '' };",
+              "export { step as 'step.(one)', step as 'save-vote', step as '`quoted`' };",
+              "export { step as 'two words', step as ' lead', step as 'tail ', step as '/' };",
+              "export { step as 'save-vote-count', step as '', step as '429' };",
             ].join('\n'),
           },
         ),
       ).toEqual([
-        '✗ src: export "save-vote" (a.ts) is not in the guide',
-        '✗ src: export "step.three" (a.ts) is not in the guide',
-        '✗ src: export "step-two" (a.ts) is not in the guide',
+        '✗ src: export "/" (a.ts) is not in the guide',
+        '✗ src: export "save-vote-count" (a.ts) is not in the guide',
         '✗ src: export "" (a.ts) is not in the guide',
+        '✗ src: export "429" (a.ts) is not in the guide',
       ]);
     });
 
