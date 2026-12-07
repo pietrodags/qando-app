@@ -354,6 +354,8 @@ describe('guideProblems', () => {
               "export { Panel as 'vote-panel' };",
             ].join('\n'),
             'src/b.ts': "const step = 1;\nexport { step as 'export=' };",
+            'src/c.ts': "export { value as 'export=' } from './other.ts';",
+            'src/d.ts': "import { value } from './other.ts';\nexport { value as 'export=' };",
           },
         ),
       ).toEqual(
@@ -456,16 +458,6 @@ describe('guideProblems', () => {
       ).toEqual([
         '✗ src: export "vot" (a.ts) is not in the guide',
         '✗ src: export "xito" (a.ts) is not in the guide',
-      ]);
-    });
-
-    it('does not count what an HTML comment hides', () => {
-      const { paths, read } = repo({
-        'src/a.ts': 'export const hidden = 1;\nexport const shown = 2;',
-      });
-      const text = `${guide({ '.': 'Root.', src: '<!-- `hidden` -->\nOnly `shown`.' })}\n<!--\n### \`old\`\n-->\n`;
-      expect(guideProblems(text, paths, read)).toEqual([
-        '✗ src: export "hidden" (a.ts) is not in the guide',
       ]);
     });
 

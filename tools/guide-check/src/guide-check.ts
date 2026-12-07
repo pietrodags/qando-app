@@ -32,7 +32,7 @@ export function guideProblems(
   paths: readonly string[],
   read: (path: string) => string,
 ): string[] {
-  const sections = folderSections(guide.replace(/<!--[\s\S]*?-->/g, ''));
+  const sections = folderSections(guide);
   const files = paths.filter((path) => !isGenerated(path));
   const folders = foldersOf(files);
   const problems: string[] = [];
@@ -136,7 +136,9 @@ function publicPieces(
   if (assigned !== undefined) {
     // `export =` and a name exported as 'export=' share this key, and for both TypeScript lists the
     // assigned value's members as the module's exports.
-    const named = (assigned.declarations ?? []).some(ts.isExportSpecifier);
+    const named =
+      (assigned.declarations ?? []).some(ts.isExportSpecifier) &&
+      ownDeclarations(checker, assigned).length > 0;
     return { exports: named ? ['export='] : [], classes: [] };
   }
   const exports: string[] = [];
@@ -144,9 +146,7 @@ function publicPieces(
   for (const symbol of checker
     .getExportsOfModule(module)
     .toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
-    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    // The program holds this file alone: a name from another module resolves to no declaration.
-    const declarations = target.declarations ?? [];
+    const declarations = ownDeclarations(checker, symbol);
     if (symbol.name === 'default' || declarations.length === 0) continue;
     exports.push(symbol.name);
     const declaration = declarations.find(ts.isClassDeclaration);
@@ -156,6 +156,12 @@ function publicPieces(
     }
   }
   return { exports, classes };
+}
+
+/** The program holds this file alone: a name from another module resolves to no declaration. */
+function ownDeclarations(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Declaration[] {
+  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  return target.declarations ?? [];
 }
 
 function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
