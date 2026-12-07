@@ -223,12 +223,12 @@ describe('guideProblems', () => {
       expect(guideProblems(text, paths, read)).toEqual([]);
     });
 
-    it('reads no name in a block of raw HTML, but the Markdown text between tags', () => {
+    it('reads no name in a block of raw HTML, but the Markdown around and between tags', () => {
       expect(
         problems(
           {
             '.': 'Root.',
-            src: '<details>\n<summary>`saveVote`</summary>\n</details>\n\n<b>`vote`</b>, `HOLD_MS`, `toggled`',
+            src: '<details>\n<summary>`saveVote`</summary>\n\n`toggled`\n\n</details>\n\n<b>`vote`</b>, `HOLD_MS`',
           },
           { 'src/answers.ts': answers },
         ),
