@@ -253,6 +253,27 @@ describe('guideProblems', () => {
       ).toEqual([]);
     });
 
+    it('reads a footnote as GitHub shows it, with its own blocks', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: 'Keeps `vote`.[^1]\n\n[^1]: A note.\n\n    <!-- and `saveVote` -->',
+          },
+          { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
+        ),
+      ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
+    });
+
+    it('reads an address written as text as text', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'See "www.example.com" and a/ana@example.com for `vote`.' },
+          { 'src/a.ts': 'export const vote = 1;' },
+        ),
+      ).toEqual([]);
+    });
+
     it('reads each block of a section apart, so a name that ends one is still whole', () => {
       expect(
         problems(

@@ -1,7 +1,9 @@
 import type { Nodes } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
-import { gfmFromMarkdown } from 'mdast-util-gfm';
-import { gfm } from 'micromark-extension-gfm';
+import { gfmFootnoteFromMarkdown } from 'mdast-util-gfm-footnote';
+import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
+import { gfmFootnote } from 'micromark-extension-gfm-footnote';
+import { gfmTable } from 'micromark-extension-gfm-table';
 import ts from 'typescript';
 
 /** Folders with no section: generated, local-only or tool data, wherever they are. */
@@ -69,7 +71,13 @@ export function guideProblems(
  * no heading.
  */
 function folderSections(guide: string): Map<string, string[]> {
-  const tree = fromMarkdown(guide, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  // Of GitHub's extensions, only tables and footnotes change what is read here (a cell or a note is
+  // read apart); its autolink literals would be made after the parse, with no place in the source
+  // for `place` to read.
+  const tree = fromMarkdown(guide, {
+    extensions: [gfmTable(), gfmFootnote()],
+    mdastExtensions: [gfmTableFromMarkdown(), gfmFootnoteFromMarkdown()],
+  });
   const found: { folder: string; blocks: string[] }[] = [];
   let inFolders = false;
   let current: string[] | undefined;
@@ -112,7 +120,6 @@ function shownSource(guide: string, node: Nodes): string {
   return text + guide.slice(from, end);
 }
 
-/** `fromMarkdown` places every node, with offsets. */
 function place(node: Nodes): { start: number; end: number } {
   const { start, end } = node.position as { start: { offset: number }; end: { offset: number } };
   return { start: start.offset, end: end.offset };
