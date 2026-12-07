@@ -118,12 +118,6 @@ interface SignalMember {
   readonly kind: string;
 }
 
-/**
- * What a file offers the rest of the code, as TypeScript reads its exports: the names it exports
- * of its own, and its exported classes with their inputs, outputs and models, each under the name
- * it is exported with; a class exported only as a type has none. Default exports, an assigned
- * export (`export =`) and what it exports from another module are left out.
- */
 function publicPieces(
   file: string,
   source: string,
@@ -161,9 +155,9 @@ function isUnnamed(symbol: ts.Symbol): boolean {
 }
 
 /**
- * The declarations of the file an export stands for: an alias's target, and any declaration of the
- * file under the same name (an interface beside a re-exported value). The program holds this file
- * alone: a name from another module resolves to no declaration.
+ * The declarations of the file an export stands for: an alias's target, and the declarations the
+ * file exports under the same name (an interface beside a re-exported value). The program holds
+ * this file alone: a name from another module resolves to no declaration.
  */
 function ownDeclarations(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Declaration[] {
   const declarations = symbol.declarations ?? [];
