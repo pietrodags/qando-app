@@ -309,24 +309,46 @@ describe('guideProblems', () => {
               'const own = 1;',
               'export { imported, aliased, all, fallback, Kind, legacy };',
               'export { own as default };',
+              'export import Status = all.Status;',
+              'import Chained = all;',
+              'import Deep = Chained.Kind;',
+              'export { Deep };',
             ].join('\n'),
           },
         ),
       ).toEqual([]);
     });
 
-    it('finds a name exported as a string, whatever its characters', () => {
+    it('needs a code span holding exactly a name exported as a string', () => {
       expect(
         problems(
-          { '.': 'Root.', src: '`step.(one)` and `step-two`, not `stepXthree`.' },
+          {
+            '.': 'Root.',
+            src: '`step.(one)` and `save-vote-count`, not `stepXthree`, ```empty``` or step-two.',
+          },
           {
             'src/a.ts': [
               'const step = 1;',
-              "export { step as 'step.(one)', step as 'step-two', step as 'step.three' };",
+              "export { step as 'step.(one)', step as 'save-vote', step as 'save-vote-count' };",
+              "export { step as 'step.three', step as 'step-two', step as '' };",
             ].join('\n'),
           },
         ),
-      ).toEqual(['✗ src: export "step.three" (a.ts) is not in the guide']);
+      ).toEqual([
+        '✗ src: export "save-vote" (a.ts) is not in the guide',
+        '✗ src: export "step.three" (a.ts) is not in the guide',
+        '✗ src: export "step-two" (a.ts) is not in the guide',
+        '✗ src: export "" (a.ts) is not in the guide',
+      ]);
+    });
+
+    it('reads a name declared inside a block that a list exports', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          { 'src/a.ts': 'if (enabled) {\n  var flag = true;\n}\nexport { flag };' },
+        ),
+      ).toEqual(['✗ src: export "flag" (a.ts) is not in the guide']);
     });
 
     it('reads every name a destructured export binds', () => {
@@ -374,7 +396,7 @@ describe('guideProblems', () => {
       );
     });
 
-    it('reports once a name the file declares several times', () => {
+    it('reports once a name the file declares several times, where it is first declared', () => {
       expect(
         problems(
           { '.': 'Root.', src: 'Nothing named here.' },
@@ -384,6 +406,7 @@ describe('guideProblems', () => {
               'export function pick(value: number): number;',
               'export function pick(value: unknown) { return value; }',
               'export interface Pane {}',
+              'export const between = 1;',
               'export class Pane {',
               '  readonly open = input(false);',
               '}',
@@ -393,6 +416,7 @@ describe('guideProblems', () => {
       ).toEqual([
         '✗ src: export "pick" (a.ts) is not in the guide',
         '✗ src: export "Pane" (a.ts) is not in the guide',
+        '✗ src: export "between" (a.ts) is not in the guide',
         '✗ src: component "Pane" (a.ts) has no row in the guide',
       ]);
     });
@@ -539,6 +563,33 @@ describe('guideProblems', () => {
       expect(
         problems({ '.': 'Root.', src: '| **`VoteBox`** | — | The box. |' }, { 'src/box.ts': file }),
       ).toEqual(['✗ src: input "eventId" of VoteBox (box.ts) is not in its row']);
+    });
+
+    it('reads the inputs of a class an alias exports, under the alias', () => {
+      const file = [
+        'namespace Panels {',
+        '  export class Panel {',
+        '    readonly eventId = input.required<string>();',
+        '  }',
+        '}',
+        'export import Box = Panels.Panel;',
+      ].join('\n');
+      expect(
+        problems({ '.': 'Root.', src: '| **`Box`** | — | The box. |' }, { 'src/box.ts': file }),
+      ).toEqual(['✗ src: input "eventId" of Box (box.ts) is not in its row']);
+    });
+
+    it('needs no row for a class exported only as a type', () => {
+      const file = [
+        'class Panel {',
+        '  readonly eventId = input.required<string>();',
+        '}',
+        'export type { Panel as PanelRef };',
+        'export { type Panel as PanelType };',
+      ].join('\n');
+      expect(
+        problems({ '.': 'Root.', src: '`PanelRef` and `PanelType`' }, { 'src/panel.ts': file }),
+      ).toEqual([]);
     });
 
     it('needs no row for a class without inputs or outputs', () => {

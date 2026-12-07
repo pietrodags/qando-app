@@ -112,81 +112,40 @@ interface SignalMember {
 }
 
 /**
- * What a file offers the rest of the code, read from its syntax (comments and strings never
- * count): the names it exports of its own, however written, and its exported classes with their
- * inputs, outputs and models, each under the name it is exported with. Default exports and what
- * it exports from another module are left out.
+ * What a file offers the rest of the code, as TypeScript reads its exports: the names it exports
+ * of its own, and its exported classes with their inputs, outputs and models, each under the name
+ * it is exported with; a class exported only as a type has none. Default exports and what it
+ * exports from another module are left out.
  */
 function publicPieces(
   file: string,
   source: string,
 ): { exports: string[]; classes: { name: string; members: SignalMember[] }[] } {
-  const statements = ts.createSourceFile(file, source, ts.ScriptTarget.Latest).statements;
-  const own = new Set(statements.flatMap(declaredNames));
-  const classes = new Map<string, ts.ClassDeclaration>();
-  const exported = new Map<string, string>();
-  for (const statement of statements) {
-    if (ts.isClassDeclaration(statement) && statement.name !== undefined) {
-      classes.set(statement.name.text, statement);
-    }
-    if (isNamedExport(statement)) {
-      for (const name of declaredNames(statement)) exported.set(name, name);
-    } else if (
-      ts.isExportDeclaration(statement) &&
-      statement.moduleSpecifier === undefined &&
-      statement.exportClause !== undefined &&
-      ts.isNamedExports(statement.exportClause)
-    ) {
-      for (const { name, propertyName } of statement.exportClause.elements) {
-        const local = (propertyName ?? name).text;
-        if (name.text !== 'default' && own.has(local)) exported.set(name.text, local);
-      }
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const host = ts.createCompilerHost({});
+  host.getSourceFile = (name) => (name === file ? sourceFile : undefined);
+  const checker = ts.createProgram([file], {}, host).getTypeChecker();
+  const module = checker.getSymbolAtLocation(sourceFile);
+  const exports: string[] = [];
+  const classes: { name: string; members: SignalMember[] }[] = [];
+  const symbols = module === undefined ? [] : checker.getExportsOfModule(module);
+  for (const symbol of symbols.toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    // The program holds this file alone: a name from another module resolves to no declaration.
+    const declarations = target.declarations ?? [];
+    if (symbol.name === 'default' || declarations.length === 0) continue;
+    exports.push(symbol.name);
+    const declaration = declarations.find(ts.isClassDeclaration);
+    const typeOnly = (symbol.declarations ?? []).some(ts.isTypeOnlyImportOrExportDeclaration);
+    if (declaration !== undefined && !typeOnly) {
+      classes.push({ name: symbol.name, members: signalMembers(declaration) });
     }
   }
-  return {
-    exports: [...exported.keys()],
-    classes: [...exported].flatMap(([name, local]) => {
-      const declaration = classes.get(local);
-      return declaration === undefined ? [] : [{ name, members: signalMembers(declaration) }];
-    }),
-  };
+  return { exports, classes };
 }
 
-function declaredNames(statement: ts.Statement): string[] {
-  if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.flatMap(({ name }) => boundNames(name));
-  }
-  if (ts.isImportEqualsDeclaration(statement)) {
-    return ts.isExternalModuleReference(statement.moduleReference) ? [] : [statement.name.text];
-  }
-  if (
-    (ts.isFunctionDeclaration(statement) ||
-      ts.isClassDeclaration(statement) ||
-      ts.isInterfaceDeclaration(statement) ||
-      ts.isTypeAliasDeclaration(statement) ||
-      ts.isEnumDeclaration(statement) ||
-      ts.isModuleDeclaration(statement)) &&
-    statement.name !== undefined &&
-    ts.isIdentifier(statement.name)
-  ) {
-    return [statement.name.text];
-  }
-  return [];
-}
-
-function boundNames(name: ts.BindingName): string[] {
-  if (ts.isIdentifier(name)) return [name.text];
-  return name.elements.flatMap((element) =>
-    ts.isBindingElement(element) ? boundNames(element.name) : [],
-  );
-}
-
-function isNamedExport(statement: ts.Statement): boolean {
-  const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
-  const kinds = modifiers.map((modifier) => modifier.kind);
-  return (
-    kinds.includes(ts.SyntaxKind.ExportKeyword) && !kinds.includes(ts.SyntaxKind.DefaultKeyword)
-  );
+function firstPosition(symbol: ts.Symbol): number {
+  return Math.min(...(symbol.declarations ?? []).map((declaration) => declaration.pos));
 }
 
 function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
@@ -204,9 +163,17 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
   });
 }
 
+/**
+ * A name with other characters than an identifier's (exported as a string) is named only by a code
+ * span that holds exactly it: as a word, `save-vote` would be found in `save-vote-count`.
+ */
 function names(text: string, name: string): boolean {
   const word = '[\\p{ID_Continue}$]';
-  return new RegExp(`(?<!${word})${RegExp.escape(name)}(?!${word})`, 'u').test(text);
+  const escaped = RegExp.escape(name);
+  const pattern = new RegExp(`^${word}+$`, 'u').test(name)
+    ? `(?<!${word})${escaped}(?!${word})`
+    : `(?<!\`)\`${escaped}\`(?!\`)`;
+  return new RegExp(pattern, 'u').test(text);
 }
 
 function isGenerated(path: string): boolean {
