@@ -339,31 +339,33 @@ describe('guideProblems', () => {
       ).toEqual([]);
     });
 
-    it('needs a code span holding exactly a name that is not an identifier', () => {
+    it('asks to rename a name that is not an identifier, which the guide cannot name', () => {
       expect(
         problems(
-          {
-            '.': 'Root.',
-            src: [
-              '`step.(one)`, ``save-vote``, `` `quoted` ``, `two\nwords`, ` lead`, `tail ` and ` \t `.',
-              'Not `pending`/`sent`, `alpha`save-vote-count`beta`, `  ` or retry-429-count.',
-            ].join('\n'),
-          },
+          { '.': 'Root.', src: '`save-vote`, `two words`, `429` and `abc`.' },
           {
             'src/a.ts': [
               'const step = 1;',
-              "export { step as 'step.(one)', step as 'save-vote', step as '`quoted`' };",
-              "export { step as 'two words', step as ' lead', step as 'tail ', step as '\\t', step as '/' };",
-              "export { step as 'save-vote-count', step as '', step as '429' };",
+              "export { step as 'save-vote', step as 'two\\nwords', step as '', step as '429' };",
+              "export { step as 'abc' };",
+              'class Panel {',
+              '  readonly id = input(0);',
+              '}',
+              "export { Panel as 'vote-panel' };",
             ].join('\n'),
+            'src/b.ts': "const step = 1;\nexport { step as 'export=' };",
           },
         ),
-      ).toEqual([
-        '✗ src: export "/" (a.ts) is not in the guide',
-        '✗ src: export "save-vote-count" (a.ts) is not in the guide',
-        '✗ src: export "" (a.ts) is not in the guide',
-        '✗ src: export "429" (a.ts) is not in the guide',
-      ]);
+      ).toEqual(
+        [
+          'export "save-vote" (a.ts)',
+          'export "two\\nwords" (a.ts)',
+          'export "" (a.ts)',
+          'export "429" (a.ts)',
+          'export "vote-panel" (a.ts)',
+          'export "export=" (b.ts)',
+        ].map((name) => `✗ src: ${name} is not an identifier, so the guide cannot name it`),
+      );
     });
 
     it('reads a name declared inside a block that a list exports', () => {
@@ -454,6 +456,16 @@ describe('guideProblems', () => {
       ).toEqual([
         '✗ src: export "vot" (a.ts) is not in the guide',
         '✗ src: export "xito" (a.ts) is not in the guide',
+      ]);
+    });
+
+    it('does not count what an HTML comment hides', () => {
+      const { paths, read } = repo({
+        'src/a.ts': 'export const hidden = 1;\nexport const shown = 2;',
+      });
+      const text = `${guide({ '.': 'Root.', src: '<!-- `hidden` -->\nOnly `shown`.' })}\n<!--\n### \`old\`\n-->\n`;
+      expect(guideProblems(text, paths, read)).toEqual([
+        '✗ src: export "hidden" (a.ts) is not in the guide',
       ]);
     });
 

@@ -32,7 +32,7 @@ export function guideProblems(
   paths: readonly string[],
   read: (path: string) => string,
 ): string[] {
-  const sections = folderSections(guide);
+  const sections = folderSections(guide.replace(/<!--[\s\S]*?-->/g, ''));
   const files = paths.filter((path) => !isGenerated(path));
   const folders = foldersOf(files);
   const problems: string[] = [];
@@ -87,11 +87,18 @@ function folderSections(guide: string): Map<string, string[]> {
 
 function sourceProblems(folder: string, file: string, source: string, section: string): string[] {
   const { exports, classes } = publicPieces(file, source);
-  const problems = exports
-    .filter((name) => !names(section, name))
-    .map((name) => `✗ ${folder}: export "${name}" (${file}) is not in the guide`);
+  const problems = exports.flatMap((name) => {
+    if (!isIdentifier(name)) {
+      return [
+        `✗ ${folder}: export ${JSON.stringify(name)} (${file}) is not an identifier, so the guide cannot name it`,
+      ];
+    }
+    return names(section, name)
+      ? []
+      : [`✗ ${folder}: export "${name}" (${file}) is not in the guide`];
+  });
   for (const { name, members } of classes) {
-    if (members.length === 0) continue;
+    if (members.length === 0 || !isIdentifier(name)) continue;
     const row = section.split('\n').find((line) => line.includes(`**\`${name}\`**`));
     if (row === undefined) {
       problems.push(`✗ ${folder}: component "${name}" (${file}) has no row in the guide`);
@@ -115,8 +122,7 @@ interface SignalMember {
  * What a file offers the rest of the code, as TypeScript reads its exports: the names it exports
  * of its own, and its exported classes with their inputs, outputs and models, each under the name
  * it is exported with; a class exported only as a type has none. Default exports, an assigned
- * export (`export =`, whose value's members TypeScript would list) and what it exports from another
- * module are left out.
+ * export (`export =`) and what it exports from another module are left out.
  */
 function publicPieces(
   file: string,
@@ -125,13 +131,19 @@ function publicPieces(
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
   const checker = ts.createProgram([file], {}, singleFileHost(sourceFile)).getTypeChecker();
   const module = checker.getSymbolAtLocation(sourceFile);
+  if (module === undefined) return { exports: [], classes: [] };
+  const assigned = module.exports?.get(ts.InternalSymbolName.ExportEquals);
+  if (assigned !== undefined) {
+    // `export =` and a name exported as 'export=' share this key, and for both TypeScript lists the
+    // assigned value's members as the module's exports.
+    const named = (assigned.declarations ?? []).some(ts.isExportSpecifier);
+    return { exports: named ? ['export='] : [], classes: [] };
+  }
   const exports: string[] = [];
   const classes: { name: string; members: SignalMember[] }[] = [];
-  const symbols =
-    module === undefined || module.exports?.has(ts.InternalSymbolName.ExportEquals)
-      ? []
-      : checker.getExportsOfModule(module);
-  for (const symbol of symbols.toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
+  for (const symbol of checker
+    .getExportsOfModule(module)
+    .toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
     const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
     // The program holds this file alone: a name from another module resolves to no declaration.
     const declarations = target.declarations ?? [];
@@ -182,29 +194,13 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
   });
 }
 
-/**
- * A name that is not an identifier (exported as a string) is named only by a code span holding
- * exactly it: as a word, `save-vote` would be found in `save-vote-count`.
- */
-function names(text: string, name: string): boolean {
-  if (!/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name)) {
-    return codeSpans(text).includes(name);
-  }
-  const escaped = name.replaceAll('$', '\\$');
-  return new RegExp(`(?<![\\p{ID_Continue}$])${escaped}(?![\\p{ID_Continue}$])`, 'u').test(text);
+function isIdentifier(name: string): boolean {
+  return /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name);
 }
 
-/**
- * The contents of a text's Markdown code spans, paired and trimmed as CommonMark does; backslash
- * escapes and code blocks are not told apart from them.
- */
-function codeSpans(text: string): string[] {
-  return [...text.matchAll(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/gs)].map(([, , raw = '']) => {
-    const content = raw.replaceAll('\n', ' ');
-    return content.startsWith(' ') && content.endsWith(' ') && /[^ ]/.test(content)
-      ? content.slice(1, -1)
-      : content;
-  });
+function names(text: string, name: string): boolean {
+  const escaped = name.replaceAll('$', '\\$');
+  return new RegExp(`(?<![\\p{ID_Continue}$])${escaped}(?![\\p{ID_Continue}$])`, 'u').test(text);
 }
 
 function isGenerated(path: string): boolean {
