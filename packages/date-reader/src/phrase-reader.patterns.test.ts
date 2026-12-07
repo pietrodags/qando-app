@@ -775,7 +775,7 @@ describe('readDates: several times and several days', () => {
     });
   });
 
-  it('reads a number listed after a time written whole as an hour only at the end of the list', () => {
+  it('reads a number listed after a time written whole as an hour only before a comma or at the end', () => {
     expect(told('los días 3 a las 20:00, 10 y el 27 de agosto')).toEqual(
       understood(['2026-08-03 20:00', '2026-08-10', '2026-08-27']),
     );
@@ -789,6 +789,9 @@ describe('readDates: several times and several days', () => {
       notices: ['timeUnclear «por la tarde» 2026-06-27'],
       asked: [],
     });
+    expect(told('los días 3 a las 20:00, 10, 27')).toEqual(
+      understood(['2026-07-03 20:00', '2026-07-10', '2026-06-27']),
+    );
     expect(told('el viernes a las 20:00, 21, 22')).toEqual(
       understood(['2026-06-19 20:00', '2026-06-19 21:00', '2026-06-19 22:00']),
     );
