@@ -163,7 +163,35 @@ describe('guideProblems', () => {
           { '.': 'Root.\n\n<!-- to finish', src: '`helper`' },
           { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
         ),
-      ).toEqual(['✗ src: the folder has no section in the guide']);
+      ).toEqual([
+        '✗ guide, line 15: an HTML comment is not closed in its block of HTML, so GitHub hides what follows it',
+        '✗ src: the folder has no section in the guide',
+      ]);
+    });
+
+    it('reports an HTML comment that Markdown ends before its "-->", as GitHub hides what follows', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              '- `vote`',
+              '  <!-- old',
+              '- `saveVote`',
+              '',
+              '<!-- a --> `HOLD_MS` <!-- b',
+              '`toggled`',
+              '-->',
+              '',
+              'Also <!--> `HOLD_MS` <!---> and <i>`HOLD_MS`</i>.',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([
+        '✗ guide, line 18: an HTML comment is not closed in its block of HTML, so GitHub hides what follows it',
+        '✗ guide, line 21: an HTML comment is not closed in its block of HTML, so GitHub hides what follows it',
+      ]);
     });
 
     it('makes no section or part of a heading inside an HTML comment', () => {

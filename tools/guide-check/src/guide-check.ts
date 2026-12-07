@@ -1,4 +1,4 @@
-import type { Nodes } from 'mdast';
+import type { Html, Nodes } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFootnoteFromMarkdown } from 'mdast-util-gfm-footnote';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';
@@ -38,10 +38,13 @@ export function guideProblems(
   paths: readonly string[],
   read: (path: string) => string,
 ): string[] {
-  const sections = folderSections(guide);
+  const { sections, openComments } = readGuide(guide);
   const files = paths.filter((path) => !isGenerated(path));
   const folders = foldersOf(files);
-  const problems: string[] = [];
+  const problems = openComments.map(
+    (line) =>
+      `✗ guide, line ${line}: an HTML comment is not closed in its block of HTML, so GitHub hides what follows it`,
+  );
 
   for (const folder of folders) {
     const texts = sections.get(folder);
@@ -65,7 +68,11 @@ export function guideProblems(
   return problems;
 }
 
-function folderSections(text: string): Map<string, string[]> {
+/**
+ * `openComments` are the lines of the raw HTML that leaves a comment open: Markdown ends that HTML
+ * there, but the browser's comment runs on, over whatever Markdown follows, which is still read.
+ */
+function readGuide(text: string): { sections: Map<string, string[]>; openComments: number[] } {
   // micromark skips a leading byte order mark without counting it in the offsets it gives.
   const guide = text.replace(/^\uFEFF/, '');
   // Of GitHub's extensions, only tables and footnotes change what is read here (a cell or a note is
@@ -102,7 +109,16 @@ function folderSections(text: string): Map<string, string[]> {
   for (const { folder, blocks } of found) {
     sections.set(folder, [...(sections.get(folder) ?? []), blocks.join('\n')]);
   }
-  return sections;
+  const openComments = htmlNodes(tree)
+    .filter((node) => node.value.lastIndexOf('<!--') > node.value.lastIndexOf('-->'))
+    .map((node) => place(node).line);
+  return { sections, openComments };
+}
+
+function htmlNodes(node: Nodes): Html[] {
+  if (node.type === 'html') return [node];
+  const children: readonly Nodes[] = 'children' in node ? node.children : [];
+  return children.flatMap(htmlNodes);
 }
 
 function shownSource(guide: string, node: Nodes): string {
@@ -118,9 +134,12 @@ function shownSource(guide: string, node: Nodes): string {
   return text + guide.slice(from, end);
 }
 
-function place(node: Nodes): { start: number; end: number } {
-  const { start, end } = node.position as { start: { offset: number }; end: { offset: number } };
-  return { start: start.offset, end: end.offset };
+function place(node: Nodes): { start: number; end: number; line: number } {
+  const { start, end } = node.position as {
+    start: { offset: number; line: number };
+    end: { offset: number };
+  };
+  return { start: start.offset, end: end.offset, line: start.line };
 }
 
 function sourceProblems(folder: string, file: string, source: string, section: string): string[] {
