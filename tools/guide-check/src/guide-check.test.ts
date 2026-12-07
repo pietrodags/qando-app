@@ -345,7 +345,7 @@ describe('guideProblems', () => {
           {
             '.': 'Root.',
             src: [
-              '`step.(one)`, ``save-vote``, `` `quoted` ``, `two\nwords`, ` lead` and `tail `.',
+              '`step.(one)`, ``save-vote``, `` `quoted` ``, `two\nwords`, ` lead`, `tail ` and ` \t `.',
               'Not `pending`/`sent`, `alpha`save-vote-count`beta`, `  ` or retry-429-count.',
             ].join('\n'),
           },
@@ -353,7 +353,7 @@ describe('guideProblems', () => {
             'src/a.ts': [
               'const step = 1;',
               "export { step as 'step.(one)', step as 'save-vote', step as '`quoted`' };",
-              "export { step as 'two words', step as ' lead', step as 'tail ', step as '/' };",
+              "export { step as 'two words', step as ' lead', step as 'tail ', step as '\\t', step as '/' };",
               "export { step as 'save-vote-count', step as '', step as '429' };",
             ].join('\n'),
           },

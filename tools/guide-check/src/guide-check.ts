@@ -147,20 +147,20 @@ function publicPieces(
 }
 
 function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
-  // Stryker disable all: the checker reads the exports from the file's own node, whatever the host
-  // answers; the host only keeps the program off the disk.
   return {
     getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
+    getCanonicalFileName: (name) => name,
+    // Stryker disable all: no answer below changes the exports the checker reads; they keep the
+    // program off the disk.
     fileExists: () => false,
     readFile: () => undefined,
     writeFile: () => undefined,
     getDefaultLibFileName: () => 'lib.d.ts',
     getCurrentDirectory: () => '',
-    getCanonicalFileName: (name) => name,
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => '\n',
+    // Stryker restore all
   };
-  // Stryker restore all
 }
 
 function firstPosition(symbol: ts.Symbol): number {
@@ -194,11 +194,14 @@ function names(text: string, name: string): boolean {
   return new RegExp(`(?<![\\p{ID_Continue}$])${escaped}(?![\\p{ID_Continue}$])`, 'u').test(text);
 }
 
-/** The contents of a text's Markdown code spans, as CommonMark reads them. */
+/**
+ * The contents of a text's Markdown code spans, paired and trimmed as CommonMark does; backslash
+ * escapes and code blocks are not told apart from them.
+ */
 function codeSpans(text: string): string[] {
   return [...text.matchAll(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/gs)].map(([, , raw = '']) => {
     const content = raw.replaceAll('\n', ' ');
-    return content.startsWith(' ') && content.endsWith(' ') && content.trim() !== ''
+    return content.startsWith(' ') && content.endsWith(' ') && /[^ ]/.test(content)
       ? content.slice(1, -1)
       : content;
   });
