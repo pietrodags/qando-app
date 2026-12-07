@@ -705,9 +705,22 @@ describe('readDates: several times and several days', () => {
     },
   );
 
-  it('still reads as days the numbers listed after an hour that end in a month or are not all hours', () => {
+  it('reads 24 listed after an hour as midnight, as it reads it alone', () => {
+    expect(told('el viernes a las 22, 23 o 24')).toEqual({
+      options: ['2026-06-19 22:00', '2026-06-19 23:00', '2026-06-20 00:00'],
+      notices: ['dayNotWritten «24» 2026-06-20 weekday'],
+      asked: [],
+    });
+  });
+
+  it('still reads as days the numbers listed after an hour that end in a month or a range, or are not all hours', () => {
     expect(told('el viernes a las 5 o 6 o 7 de julio')).toEqual({
       options: ['2026-06-19 05:00|17:00', '2026-07-06', '2026-07-07'],
+      notices: [],
+      asked: ['a las 5'],
+    });
+    expect(told('el viernes a las 5 o 6 al 10')).toEqual({
+      options: ['2026-06-19 05:00|17:00', '2026-07-06→2026-07-10'],
       notices: [],
       asked: ['a las 5'],
     });
