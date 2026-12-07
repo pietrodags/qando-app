@@ -67,8 +67,8 @@ export function guideProblems(
 
 /**
  * Each section's Markdown source, read as GitHub renders the guide: headings and parts are the
- * top-level ones, and raw HTML (a comment or any tag) is left out, so it names nothing and makes
- * no heading.
+ * top-level ones, and raw HTML (a comment or any tag) is read as a space, so it names nothing and
+ * makes no heading.
  */
 function folderSections(text: string): Map<string, string[]> {
   // micromark skips a leading byte order mark without counting it in the offsets it gives.
