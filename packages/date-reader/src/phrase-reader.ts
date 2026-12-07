@@ -1766,13 +1766,12 @@ export function read(text: string, region?: string): Reading {
         const after = last + 1;
         // "a las 8 o 30" is reported; "a las 8, 10 y 27" are days
         if (!numbers.every((n) => n <= 24)) return numbers.length === 1 && ends(after);
-        // A list of hours goes on only from a time read here and the part of the day said after it,
-        // never from the date ("at 8 on July 3 or 6 or 7"); after a time written whole ("a las 20:00h
-        // y 10 por la tarde") or anything else, a number is an hour only before a comma, a time word
-        // or the end.
-        const time = lastTime && joined(skip(lastTime.next, 'VAGUE')) === c ? lastTime : null;
-        if (!time || toks.slice(time.from, time.next).some((t) => t.t === 'TIME'))
+        // A list of hours goes on only from a time read after the date, never from the date itself
+        // ("at 8 on July 3 or 6 or 7"); with none, or after a time written whole ("a las 20:00h y 10
+        // por la tarde"), a number is an hour only before a comma, a time word or the end.
+        if (!lastTime || toks.slice(lastTime.from, lastTime.next).some((t) => t.t === 'TIME')) {
           return ends(c + 1);
+        }
         // "los días 3 a las 8, 10 a las 9", "… 10 a la misma hora", "… 10 y el día 27 de agosto": days
         const day = is(joined(after), 'ART') ? dayRef(joined(after)) : null;
         if (

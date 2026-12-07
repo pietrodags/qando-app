@@ -702,6 +702,16 @@ describe('readDates: several times and several days', () => {
     ['el viernes a las 5 o 6 para el vermut', fiveSixSeven.slice(0, 2), ['a las 5', '6']],
     ['el viernes a las 5 o 6 si puedo', fiveSixSeven.slice(0, 2), ['a las 5', '6']],
     ['Friday at 5, 6, 7 please', fiveSixSeven, ['at 5', '6', '7']],
+    [
+      'el viernes a las 5 o 6 y el sábado 27',
+      ['2026-06-19 05:00|17:00', '2026-06-19 06:00|18:00', '2026-06-27'],
+      ['a las 5', '6'],
+    ],
+    [
+      'el jueves a las 20:00 y el viernes a las 5 o 6 o 7',
+      ['2026-06-18 20:00', ...fiveSixSeven],
+      ['a las 5', '6', '7'],
+    ],
   ])(
     'reads as an hour a bare number listed after an hour before what follows: "%s"',
     (text, options, asked) => {
@@ -712,6 +722,7 @@ describe('readDates: several times and several days', () => {
   it.each([
     ['el viernes a las 5 o 6 en casa de Marta', ['a las 5', '6'], 'unclear «casa de Marta»'],
     ['friday at 5 or 6 at the pub', ['at 5', '6'], 'unclear «pub»'],
+    ['el viernes a las 5 o 6 30 personas', ['a las 5', '6'], 'unclear «30 personas»'],
   ])(
     'reads as hours the numbers listed after an hour before words it does not know: "%s"',
     (text, asked, notice) => {
@@ -803,6 +814,20 @@ describe('readDates: several times and several days', () => {
     (text, hour) => {
       expect(told(text)).toEqual({
         options: ['2026-07-03 08:00|20:00', '2026-07-06 08:00|20:00', '2026-07-07 08:00|20:00'],
+        notices: [],
+        asked: [hour],
+      });
+    },
+  );
+
+  it.each([
+    ['los días 3 a las 8, 10, 11, 27', 'a las 8', '2026-06-27'],
+    ['July 3 at 8, 10 or 11, or 27', 'at 8', '2026-07-27'],
+  ])(
+    'reads as days a list of three after a bare hour when its last is no hour: "%s"',
+    (text, hour, last) => {
+      expect(told(text)).toEqual({
+        options: ['2026-07-03 08:00|20:00', '2026-07-10', '2026-07-11', last],
         notices: [],
         asked: [hour],
       });
