@@ -1746,26 +1746,40 @@ export function read(text: string, region?: string): Reading {
       for (const word of loose.splice(0)) sayVague(word.half, word, !open.length);
       const own = hit.vague ?? (hit.half ? piece(i, hit.next) : null);
       if (own) sayVague(hit.half, own, !open.length);
+      // The last time the loop below read, never one said before the date
+      let lastTime: { from: number; next: number } | null = null;
+      const joined = (i: number): number => {
+        const k = is(i, 'COMMA') ? i + 1 : i;
+        return is(k, 'AND', 'OR') ? k + 1 : k;
+      };
       const listedHours = (c: number): boolean => {
-        const joiner = (i: number): boolean => is(i, 'AND', 'OR', 'COMMA');
         const ends = (i: number): boolean => i === toks.length || timeTail(i) || is(i, 'COMMA');
         const numbers = [known(num(c))];
         let last = c;
+        let next = joined(c + 1);
         // "Friday at 5, 6, 7-9pm": the list ends where a time said whole begins
-        while (joiner(last + 1) && num(last + 2) !== null && !timeQual(last + 2)) {
-          last += 2;
+        while (next > last + 1 && num(next) !== null && !timeQual(next)) {
+          last = next;
           numbers.push(known(num(last)));
+          next = joined(last + 1);
         }
         const after = last + 1;
         // "a las 8 o 30" is reported; "a las 8, 10 y 27" are days
         if (!numbers.every((n) => n <= 24)) return numbers.length === 1 && ends(after);
-        let before = c - 1;
-        while (joiner(before)) before--;
-        // "los días 3 a las 20:00, 10 por la tarde": after a time written whole, a number is an hour
-        // only before a comma, a mark or the end
-        if (is(before, 'TIME')) return ends(c + 1);
-        // "los días 3 a las 8, 10 a las 9", "… 10 y el 27 de agosto": days
-        if (timeQual(after) || (joiner(after) && is(after + 1, 'ART') && num(after + 2) !== null)) {
+        // A list of hours goes on only from a time read here and the part of the day said after it,
+        // never from the date ("at 8 on July 3 or 6 or 7"); after a time written whole ("a las 20:00h
+        // y 10 por la tarde") or anything else, a number is an hour only before a comma, a time word
+        // or the end.
+        const time = lastTime && joined(skip(lastTime.next, 'VAGUE')) === c ? lastTime : null;
+        if (!time || toks.slice(time.from, time.next).some((t) => t.t === 'TIME'))
+          return ends(c + 1);
+        // "los días 3 a las 8, 10 a las 9", "… 10 a la misma hora", "… 10 y el día 27 de agosto": days
+        const day = is(joined(after), 'ART') ? dayRef(joined(after)) : null;
+        if (
+          timeQual(after, true) ||
+          is(after, 'SAMEHOUR') ||
+          (day?.ref.day !== undefined && day.ref.weekday === undefined)
+        ) {
           return false;
         }
         // Only words that make a date of the last number make days of the list ("o 6 o 7 de julio",
@@ -1788,10 +1802,11 @@ export function read(text: string, region?: string): Reading {
         if (time) {
           addTime(time.time);
           time.also?.forEach(addTime);
+          lastTime = { from: k, next: time.next };
           j = time.next;
           continue;
         }
-        const c = is(k, 'AND', 'OR') ? k + 1 : k;
+        const c = joined(j);
         if (item.times.length && c > j) {
           // "a las 18 o a las 20", "por la mañana a las 8 y por la tarde a las 5"
           const worded = is(c, 'VAGUE') && tok(c).half ? timeQual(c + 1) : null;
@@ -1799,6 +1814,7 @@ export function read(text: string, region?: string): Reading {
           if (more) {
             if (worded) sayVague(tok(c).half, piece(c, c + 1), true);
             addTime(more.time);
+            lastTime = { from: c, next: more.next };
             j = more.next;
             continue;
           }
