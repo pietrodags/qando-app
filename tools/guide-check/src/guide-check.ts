@@ -87,11 +87,18 @@ function folderSections(guide: string): Map<string, string[]> {
 
 function sourceProblems(folder: string, file: string, source: string, section: string): string[] {
   const { exports, classes } = publicPieces(file, source);
-  const problems = exports
-    .filter((name) => !names(section, name))
-    .map((name) => `✗ ${folder}: export "${name}" (${file}) is not in the guide`);
+  const problems = exports.flatMap((name) => {
+    if (!isIdentifier(name)) {
+      return [
+        `✗ ${folder}: export ${JSON.stringify(name)} (${file}) is not an identifier, so the guide cannot name it`,
+      ];
+    }
+    return names(section, name)
+      ? []
+      : [`✗ ${folder}: export "${name}" (${file}) is not in the guide`];
+  });
   for (const { name, members } of classes) {
-    if (members.length === 0) continue;
+    if (members.length === 0 || !isIdentifier(name)) continue;
     const row = section.split('\n').find((line) => line.includes(`**\`${name}\`**`));
     if (row === undefined) {
       problems.push(`✗ ${folder}: component "${name}" (${file}) has no row in the guide`);
@@ -111,46 +118,78 @@ interface SignalMember {
   readonly kind: string;
 }
 
-/**
- * What a file offers the rest of the code, read from its syntax (comments and strings never
- * count): the names it exports itself, and its exported classes with their inputs, outputs and
- * models. Default exports, re-exports and destructured exports are left out.
- */
 function publicPieces(
   file: string,
   source: string,
 ): { exports: string[]; classes: { name: string; members: SignalMember[] }[] } {
-  const statements = ts.createSourceFile(file, source, ts.ScriptTarget.Latest).statements;
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const checker = ts.createProgram([file], {}, singleFileHost(sourceFile)).getTypeChecker();
+  const symbols = [...(checker.getSymbolAtLocation(sourceFile)?.exports?.values() ?? [])];
   const exports: string[] = [];
   const classes: { name: string; members: SignalMember[] }[] = [];
-  for (const statement of statements.filter(isNamedExport)) {
-    if (ts.isVariableStatement(statement)) {
-      for (const { name } of statement.declarationList.declarations) {
-        if (ts.isIdentifier(name)) exports.push(name.text);
-      }
-    } else if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement) ||
-        ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      statement.name !== undefined
-    ) {
-      exports.push(statement.name.text);
-      if (ts.isClassDeclaration(statement)) {
-        classes.push({ name: statement.name.text, members: signalMembers(statement) });
-      }
+  for (const symbol of symbols.toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
+    if (isUnnamed(symbol)) continue;
+    const declarations = ownDeclarations(checker, symbol);
+    if (declarations.length === 0) continue;
+    exports.push(symbol.name);
+    const declaration = declarations.find(ts.isClassDeclaration);
+    const typeOnly = (symbol.declarations ?? []).some(ts.isTypeOnlyImportOrExportDeclaration);
+    if (declaration !== undefined && !typeOnly) {
+      classes.push({ name: symbol.name, members: signalMembers(declaration) });
     }
   }
   return { exports, classes };
 }
 
-function isNamedExport(statement: ts.Statement): boolean {
-  const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
-  const kinds = modifiers.map((modifier) => modifier.kind);
+/**
+ * A default export, `export * from` or `export =`, which the module's own table holds beside its
+ * names; a name exported as 'export=' shares the key of `export =`, not its declaration.
+ */
+function isUnnamed(symbol: ts.Symbol): boolean {
+  const key = symbol.escapedName;
   return (
-    kinds.includes(ts.SyntaxKind.ExportKeyword) && !kinds.includes(ts.SyntaxKind.DefaultKeyword)
+    key === ts.InternalSymbolName.Default ||
+    key === ts.InternalSymbolName.ExportStar ||
+    (symbol.declarations ?? []).some(ts.isExportAssignment)
   );
+}
+
+/**
+ * The declarations of the file an export stands for: an alias's target, and the declarations the
+ * file exports under the same name (an interface beside a re-exported value). The program holds
+ * this file alone: a name from another module resolves to no declaration.
+ */
+function ownDeclarations(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Declaration[] {
+  const declarations = symbol.declarations ?? [];
+  if (!(symbol.flags & ts.SymbolFlags.Alias)) return declarations;
+  const local = declarations.filter(
+    (declaration) =>
+      !ts.isExportSpecifier(declaration) &&
+      !ts.isImportEqualsDeclaration(declaration) &&
+      !ts.isNamespaceExport(declaration),
+  );
+  return [...local, ...(checker.getAliasedSymbol(symbol).declarations ?? [])];
+}
+
+function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
+  return {
+    getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
+    getCanonicalFileName: (name) => name,
+    fileExists: (name) => name === sourceFile.fileName,
+    getCurrentDirectory: () => '',
+    // Stryker disable all: no answer below changes the exports the checker reads; they keep the
+    // program off the disk.
+    readFile: () => undefined,
+    writeFile: () => undefined,
+    getDefaultLibFileName: () => 'lib.d.ts',
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+    // Stryker restore all
+  };
+}
+
+function firstPosition(symbol: ts.Symbol): number {
+  return Math.min(...(symbol.declarations ?? []).map((declaration) => declaration.pos));
 }
 
 function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
@@ -168,9 +207,13 @@ function signalMembers(declaration: ts.ClassDeclaration): SignalMember[] {
   });
 }
 
+function isIdentifier(name: string): boolean {
+  return /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name);
+}
+
 function names(text: string, name: string): boolean {
   const escaped = name.replaceAll('$', '\\$');
-  return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(text);
+  return new RegExp(`(?<![\\p{ID_Continue}$])${escaped}(?![\\p{ID_Continue}$])`, 'u').test(text);
 }
 
 function isGenerated(path: string): boolean {
