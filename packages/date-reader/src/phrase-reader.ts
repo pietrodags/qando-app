@@ -1746,11 +1746,25 @@ export function read(text: string, region?: string): Reading {
       for (const word of loose.splice(0)) sayVague(word.half, word, !open.length);
       const own = hit.vague ?? (hit.half ? piece(i, hit.next) : null);
       if (own) sayVague(hit.half, own, !open.length);
-      // "at 7 or 8, your call"
+      // "a las 5, 6 o 7 por la tarde": numbers listed after an hour are hours, unless what follows the list
+      // makes them days ("o 6 o 7 de julio") or one of several is no hour ("a las 20:00, 10 y 27")
+      const listedHours = (c: number): boolean => {
+        const numbers = [known(num(c))];
+        let last = c;
+        while (is(last + 1, 'AND', 'OR', 'COMMA') && num(last + 2) !== null) {
+          last += 2;
+          numbers.push(known(num(last)));
+        }
+        const after = last + 1;
+        return (
+          (numbers.length === 1 || numbers.every((n) => n <= 24)) &&
+          (after === toks.length || timeTail(after) || is(after, 'AND', 'OR', 'COMMA', 'VAGUE'))
+        );
+      };
       const explicit = (c: number) =>
         is(c, 'AT', 'ATFROM', 'NOON', 'TIME', 'DE', 'FROM', 'BETWEEN') ||
         theHours(c) ||
-        (num(c) !== null && (timeTail(c + 1) || c + 1 === toks.length || is(c + 1, 'COMMA')));
+        (num(c) !== null && listedHours(c));
       // "a las 8 o 30": a number that is no hour is no time, and is left for what follows to read
       const bare = (c: number): TimeRead | null => {
         const said = num(c) === null ? null : clock(c);

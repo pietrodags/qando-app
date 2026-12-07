@@ -8,7 +8,7 @@
   "R6": "\"Este finde\", \"el próximo fin de semana\" and \"el finde que viene\" all mean the first coming weekend.",
   "R7": "A bare day number means its next occurrence (\"el día 10\" on 15 June: 10 July); the number of today itself gives no option and the *unclear* notice.",
   "R9": "A vague time (\"por la tarde\", \"por la noche\") keeps the date, a whole day or a range, with no time, and is reported with a notice of its own, *timeUnclear* (the day is marked, the time was not understood and is picked in the next step). An hour that does not exist said of a date is reported the same way and never read as a day (\"el viernes a las 25\" = Friday, whole day). A number that cannot be an hour, listed where one more hour would stand, is reported as not understood (*unclear*), never read as a day and never an error: \"el viernes a las 8 o 30\" = Friday, the 8 asked, «30» not understood; \"los días 3 a las 20:00, 10 a las 20:00, 27\" = 3 and 10 July at 20:00, «27» not understood. A vague time between the weekdays and their period keeps the days (\"los sábados por la noche de julio\"). In English the half of the day said after the hour is its mark, not a vague time (\"10 at night on Friday\" = Friday 22:00). When something else in the phrase is not understood either, the notice is the general *unclear*. \"Cualquier tarde de la semana del 6 de julio\", \"any evening …\" is a vague time over those days, one single-day option each (R16 when one is left out); so is Catalan \"a quarts de deu\", which says no exact hour. \"Todo el día\" and \"all day\" are the whole day, with no time and no notice. \"After work\" is a vague afternoon as \"por la tarde\" is, and a lunch word such as \"a la hora de comer\", \"a l'hora de dinar\" or \"lunchtime\" with no hour is a vague time too, never 14:00: \"Thursday after work\" = Thursday, the time reported, \"Thursday after work, like 6-ish\" = Thursday 18:00, \"el domingo a la hora de comer\" = Sunday, the time reported. \"Cualquier día\" over a stretch with a day left out is one single-day option per day, as \"cualquier tarde\" is: \"cualquier día del 13 al 31 de julio menos el 25\" = 13–24 and 26–31 July, one by one. \"Entre semana\", \"laborable\", \"weekday\", \"entre setmana\" after \"cualquier\"/\"any\" (\"cualquier día laborable de la semana del 6 al 10 de julio\", \"any weekday evening in the week of 20 July\") or after a stretch (\"la semana que viene entre semana\") keep Monday to Friday of it, one single-day option each. \"Cualquier día\" right after a stretch is each day of it: \"de hoy hasta el viernes cualquier día a partir de las seis de la tarde\" = 15–19 June at 18:00, nothing reported. Plural \"las mañanas\", \"les matinades\" is the part of the day, never \"mañana\" (tomorrow), and a morning from an hour to an earlier one runs past noon: \"las mañanas del 22 al 26 de 10 a 1\" = 22–26 June 10:00–13:00, while \"mañana por la mañana\" is still tomorrow morning.",
-  "R10": "\"A mediodía\" is 12:00; \"a partir de las 19\" is 19:00. \"Las\" (Catalan \"les\") before a number is an hour, never a day of the month, also with no \"a\" before it (\"sábado de las 22\", \"sábado las 22\", \"a las 10 y las 12\"); after a weekday, so is \"de\" before a number (\"sábado de 22\" = 22:00), and English \"from\" before an hour is \"desde\". \"Sobre las 11\", \"a las 11 o así\" and \"8ish\" are the hour as said; so are Catalan \"cap a les 21\", \"aproximadamente\", \"y algo\" (\"las 2 y algo de la madrugada\" = 02:00) and English \"around\" inside a range (\"from 10 pm to around 3 am\"). English \"from … to …\" with hours (\"July 4 from noon to 6pm\" = 12:00–18:00, \"6 to 9 pm\" = 18:00–21:00) is \"de … a …\", and \"after 6 pm\" or \"from 2\" is \"a partir de\". English \"around\" before several hours reaches all of them (\"tomorrow at around 8 or 9\" = two hours tomorrow, never 9 July). \"Y pico\" is \"y algo\" and \"like 6-ish\", \"como a las\" and Catalan \"més o menys\" are the hour as said: \"el viernes a las 2 y pico\" = 02:00 or 14:00, \"dissabte a les 8 més o menys\" = 08:00 or 20:00. \"Anytime after 8\" is \"after 8\", and a part of the day said before it settles its half: \"Thursday or Friday evening, anytime after 8\" = 20:00 both days; so is \"a cualquier hora a partir de las 6\".",
+  "R10": "\"A mediodía\" is 12:00; \"a partir de las 19\" is 19:00. \"Las\" (Catalan \"les\") before a number is an hour, never a day of the month, also with no \"a\" before it (\"sábado de las 22\", \"sábado las 22\", \"a las 10 y las 12\"); after a weekday, so is \"de\" before a number (\"sábado de 22\" = 22:00), and English \"from\" before an hour is \"desde\". \"Sobre las 11\", \"a las 11 o así\" and \"8ish\" are the hour as said; so are Catalan \"cap a les 21\", \"aproximadamente\", \"y algo\" (\"las 2 y algo de la madrugada\" = 02:00) and English \"around\" inside a range (\"from 10 pm to around 3 am\"). English \"from … to …\" with hours (\"July 4 from noon to 6pm\" = 12:00–18:00, \"6 to 9 pm\" = 18:00–21:00) is \"de … a …\", and \"after 6 pm\" or \"from 2\" is \"a partir de\". English \"around\" before several hours reaches all of them (\"tomorrow at around 8 or 9\" = two hours tomorrow, never 9 July). \"Y pico\" is \"y algo\" and \"like 6-ish\", \"como a las\" and Catalan \"més o menys\" are the hour as said: \"el viernes a las 2 y pico\" = 02:00 or 14:00, \"dissabte a les 8 més o menys\" = 08:00 or 20:00. \"Anytime after 8\" is \"after 8\", and a part of the day said before it settles its half: \"Thursday or Friday evening, anytime after 8\" = 20:00 both days; so is \"a cualquier hora a partir de las 6\". Bare numbers listed after an hour with \"o\", \"y\" or commas are hours too, however many (\"el viernes a las 5, 6 o 7\" asks the three, \"a las 20, 21 o 22\" = three hours), also before a part of the day, a mark or another date (\"a las 5 o 7 por la tarde\" = 17:00 and 19:00, \"a las 5 o 6 o el sábado\" = two hours on Friday, and Saturday); they are days when a month ends the list (\"el viernes a las 5 o 6 o 7 de julio\" = the 5 asked, 6 and 7 July) or when one of several cannot be an hour (\"los días 3 a las 20:00, 10, 27\" = 3 July at 20:00, 10 July, 27 June).",
   "R11": "A time that is not a quarter hour is moved back to the quarter it falls in (\"20:10\" = 20:00, \"8:29\" = 08:15, \"8:59\" = 08:45).",
   "R12": "A time on a range or a weekend gives one single-day option per day, each with the time.",
   "R13": "One time after several days joined by \"o\"/\"y\" applies to all of them; so does a time said before them (\"a las 8 el viernes o el sábado\"), for the days that have no time of their own. The same hour said again with \"también\" (\"i també\", \"too\") takes the part of the day said for it once (\"hoy a las 10 de la noche o mañana a las 10 también\" = 22:00 both days; \"el sábado a las 10 y el domingo también a las 10 de la mañana\" = 10:00 both days). \"A la misma hora\", \"a esa misma hora\", \"same time\", \"a la mateixa hora\" is the last hour said in the phrase, its half of the day still asked when not said: \"pasado mañana a las 21:00 o el viernes a la misma hora\" = 21:00 both days; with no hour said before it is reported. \"Siempre\", \"sempre\", \"todos\", \"both days\", \"either day\" next to a time after several days say that time is each day's and are not reported: \"el lunes 22 y el martes 23 o bien el jueves 25, siempre por la tarde\" = the three days, the time reported.",
@@ -24030,6 +24030,387 @@
      }
     ],
     "questions": [],
+    "notices": []
+   }
+  },
+  {
+   "id": "es-488",
+   "lang": "es",
+   "kind": "time",
+   "text": "el viernes a las 5, 6 o 7",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 0
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 1
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 2
+      }
+     }
+    ],
+    "questions": [
+     {
+      "fragment": "a las 5",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "05:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "17:00"
+      }
+     },
+     {
+      "fragment": "6",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "06:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "18:00"
+      }
+     },
+     {
+      "fragment": "7",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "07:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "19:00"
+      }
+     }
+    ],
+    "notices": []
+   }
+  },
+  {
+   "id": "es-489",
+   "lang": "es",
+   "kind": "time",
+   "text": "el viernes a las 5 o 7 por la tarde",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "single",
+       "at": "17:00"
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "single",
+       "at": "19:00"
+      }
+     }
+    ],
+    "questions": [],
+    "notices": []
+   }
+  },
+  {
+   "id": "es-490",
+   "lang": "es",
+   "kind": "time",
+   "text": "el viernes a las 5 o 6 o el sábado",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 0
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 1
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-20"
+      },
+      "time": null
+     }
+    ],
+    "questions": [
+     {
+      "fragment": "a las 5",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "05:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "17:00"
+      }
+     },
+     {
+      "fragment": "6",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "06:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "18:00"
+      }
+     }
+    ],
+    "notices": []
+   }
+  },
+  {
+   "id": "es-491",
+   "lang": "es",
+   "kind": "list",
+   "text": "el viernes a las 5 o 6 o 7 de julio",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 0
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-07-06"
+      },
+      "time": null
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-07-07"
+      },
+      "time": null
+     }
+    ],
+    "questions": [
+     {
+      "fragment": "a las 5",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "05:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "17:00"
+      }
+     }
+    ],
+    "notices": []
+   }
+  },
+  {
+   "id": "es-492",
+   "lang": "es",
+   "kind": "list",
+   "text": "los días 3 a las 20:00, 10, 27",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-07-03"
+      },
+      "time": {
+       "kind": "single",
+       "at": "20:00"
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-07-10"
+      },
+      "time": null
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-27"
+      },
+      "time": null
+     }
+    ],
+    "questions": [],
+    "notices": []
+   }
+  },
+  {
+   "id": "en-140",
+   "lang": "en",
+   "kind": "time",
+   "text": "friday at 5 or 6 or 7",
+   "today": "2026-06-15",
+   "timeZone": "Europe/Madrid",
+   "region": "ES",
+   "rule": "R10",
+   "expected": {
+    "options": [
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 0
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 1
+      }
+     },
+     {
+      "dates": {
+       "kind": "single",
+       "date": "2026-06-19"
+      },
+      "time": {
+       "kind": "question",
+       "question": 2
+      }
+     }
+    ],
+    "questions": [
+     {
+      "fragment": "at 5",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "05:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "17:00"
+      }
+     },
+     {
+      "fragment": "6",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "06:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "18:00"
+      }
+     },
+     {
+      "fragment": "7",
+      "dates": [
+       "2026-06-19"
+      ],
+      "morning": {
+       "kind": "single",
+       "at": "07:00"
+      },
+      "afternoon": {
+       "kind": "single",
+       "at": "19:00"
+      }
+     }
+    ],
     "notices": []
    }
   }
