@@ -69,10 +69,6 @@ export function guideProblems(
   return problems;
 }
 
-/**
- * `openComments` are the lines of the raw HTML that leaves a comment open: Markdown ends that HTML
- * there, but the browser's comment runs on, over whatever Markdown follows, which is still read.
- */
 function readGuide(text: string): { sections: Map<string, string[]>; openComments: number[] } {
   // micromark skips a leading byte order mark without counting it in the offsets it gives.
   const guide = text.replace(/^\uFEFF/, '');
