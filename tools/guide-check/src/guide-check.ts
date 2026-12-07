@@ -1,3 +1,7 @@
+import type { Nodes } from 'mdast';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { gfmFromMarkdown } from 'mdast-util-gfm';
+import { gfm } from 'micromark-extension-gfm';
 import ts from 'typescript';
 
 /** Folders with no section: generated, local-only or tool data, wherever they are. */
@@ -14,7 +18,7 @@ const GENERATED_NAMES = new Set([
 /** Generated folders that are committed, by path. */
 const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
-const SECTION_HEADING = /^### `([^`]+)`\s*$/;
+const SECTION_TITLE = /^`([^`]+)`$/;
 
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
@@ -59,30 +63,59 @@ export function guideProblems(
   return problems;
 }
 
+/**
+ * Each section's Markdown source, read as GitHub renders the guide: headings and parts are the
+ * top-level ones, and raw HTML (a comment or any tag) is left out, so it names nothing and makes
+ * no heading.
+ */
 function folderSections(guide: string): Map<string, string[]> {
-  const found: { folder: string; lines: string[] }[] = [];
+  const tree = fromMarkdown(guide, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  const found: { folder: string; blocks: string[] }[] = [];
   let inFolders = false;
   let current: string[] | undefined;
-  for (const line of guide.split('\n')) {
-    if (line.startsWith('## ')) {
-      inFolders = line.trim() === '## Folders';
+  for (const node of tree.children) {
+    if (node.type === 'heading' && (node.depth === 2 || node.depth === 3)) {
+      const title = node.children
+        .map((child) => shownSource(guide, child))
+        .join('')
+        .trim();
       current = undefined;
-    } else if (line.startsWith('### ')) {
-      const folder = inFolders ? SECTION_HEADING.exec(line)?.[1] : undefined;
-      current = undefined;
+      if (node.depth === 2) {
+        inFolders = title === 'Folders';
+        continue;
+      }
+      const folder = inFolders ? SECTION_TITLE.exec(title)?.[1] : undefined;
       if (folder !== undefined) {
         current = [];
-        found.push({ folder, lines: current });
+        found.push({ folder, blocks: current });
       }
     } else {
-      current?.push(line);
+      current?.push(shownSource(guide, node));
     }
   }
   const sections = new Map<string, string[]>();
-  for (const { folder, lines } of found) {
-    sections.set(folder, [...(sections.get(folder) ?? []), lines.join('\n')]);
+  for (const { folder, blocks } of found) {
+    sections.set(folder, [...(sections.get(folder) ?? []), blocks.join('\n')]);
   }
   return sections;
+}
+
+function shownSource(guide: string, node: Nodes): string {
+  if (node.type === 'html') return '';
+  const { start, end } = place(node);
+  let text = '';
+  let from = start;
+  for (const child of 'children' in node ? node.children : []) {
+    text += guide.slice(from, place(child).start) + shownSource(guide, child);
+    from = place(child).end;
+  }
+  return text + guide.slice(from, end);
+}
+
+/** `fromMarkdown` places every node, with offsets. */
+function place(node: Nodes): { start: number; end: number } {
+  const { start, end } = node.position as { start: { offset: number }; end: { offset: number } };
+  return { start: start.offset, end: end.offset };
 }
 
 function sourceProblems(folder: string, file: string, source: string, section: string): string[] {

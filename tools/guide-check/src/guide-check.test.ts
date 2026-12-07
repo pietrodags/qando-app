@@ -73,7 +73,7 @@ describe('guideProblems', () => {
       ]);
     });
 
-    it('takes only a heading that is exactly a path, before or after the Folders heading', () => {
+    it('takes only a heading that is exactly a path, as Markdown reads headings', () => {
       const { paths, read } = repo({ 'package.json': '{}' });
       const text = [
         '### `before-any-part`',
@@ -81,10 +81,17 @@ describe('guideProblems', () => {
         '### `.`',
         'Root.',
         '### `.` and more',
-        ' ### `indented`',
+        '### see `elsewhere`',
+        '# `top`',
+        '#### `deeper`',
+        '   ### `indented`',
+        '',
+        '    ### `code`',
+        '',
         '### `spaced`   ',
       ].join('\n');
       expect(guideProblems(text, paths, read)).toEqual([
+        '✗ indented: the section names a folder that no longer exists',
         '✗ spaced: the section names a folder that no longer exists',
       ]);
     });
@@ -112,6 +119,147 @@ describe('guideProblems', () => {
       const { paths, read } = repo({ 'package.json': '{}' });
       const text = `## Flows\n\n### \`not-a-folder\`\n\n## Folders\n\n### \`.\`\n\nRoot.\n\n### Notes\n\nPlain.\n\n## Afterwards\n\n### \`also-not\`\n`;
       expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+  });
+
+  describe('the guide read as Markdown', () => {
+    const answers = [
+      'export const saveVote = 1;',
+      'export const vote = 2;',
+      'export const HOLD_MS = 3;',
+      'export const toggled = 4;',
+    ].join('\n');
+
+    it('reads no name inside an HTML comment, in a block, a paragraph or a table', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              '<!-- `saveVote` is still to describe',
+              '',
+              'nor `HOLD_MS` -->',
+              '',
+              'Keeps <!-- `vote`,',
+              'which --> the answers.',
+              '',
+              '| Name | What |',
+              '| --- | --- |',
+              '| `HOLD_MS` <!-- and `toggled` --> | The wait. |',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([
+        '✗ src: export "saveVote" (answers.ts) is not in the guide',
+        '✗ src: export "vote" (answers.ts) is not in the guide',
+        '✗ src: export "toggled" (answers.ts) is not in the guide',
+      ]);
+    });
+
+    it('reads nothing after an HTML comment that is never closed', () => {
+      expect(
+        problems(
+          { '.': 'Root.\n\n<!-- to finish', src: '`helper`' },
+          { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
+        ),
+      ).toEqual(['✗ src: the folder has no section in the guide']);
+    });
+
+    it('makes no section or part of a heading inside an HTML comment', () => {
+      expect(
+        problems(
+          { '.': 'Root.\n\n<!--\n### `apps/old`\n\nGone.\n\n## Flows\n-->', src: '`helper`' },
+          { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
+        ),
+      ).toEqual([]);
+    });
+
+    it('reads a "<!--" written in code as text, not as the start of a comment', () => {
+      expect(
+        problems(
+          {
+            '.': 'An example:\n\n```html\n<!-- never closed\n```',
+            src: [
+              'Writes `<!--` before `saveVote`, and `-->` after.',
+              '',
+              '```html',
+              '<!-- `vote` -->',
+              '```',
+              '',
+              '    <!-- `HOLD_MS`, `toggled` -->',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([]);
+    });
+
+    it('makes no section or part of a heading written in a code block', () => {
+      expect(
+        problems(
+          { '.': 'An example:\n\n```md\n## Flows\n\n### `apps/old`\n```', src: '`helper`' },
+          { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
+        ),
+      ).toEqual([]);
+    });
+
+    it('reads a heading with an HTML comment beside it as the heading', () => {
+      const { paths, read } = repo({
+        'package.json': '{}',
+        'src/helper.ts': 'export const helper = 1;',
+      });
+      const text = [
+        '## Folders <!-- every one -->',
+        '',
+        '### `.`',
+        '',
+        'Root.',
+        '',
+        '### <!-- the sources --> `src`',
+        '',
+        '`helper`',
+      ].join('\n');
+      expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+
+    it('reads no name in a block of raw HTML, but the Markdown text between tags', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: '<details>\n<summary>`saveVote`</summary>\n</details>\n\n<b>`vote`</b>, `HOLD_MS`, `toggled`',
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual(['✗ src: export "saveVote" (answers.ts) is not in the guide']);
+    });
+
+    it('reads each cell of a table apart, so a comment cannot open in one and close in another', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              '| Name | What |',
+              '| --- | --- |',
+              '| `saveVote` | Writes <!-- before |',
+              '| `vote` | and --> after. |',
+              '| `HOLD_MS`, `toggled` | The rest. |',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([]);
+    });
+
+    it('reads each block of a section apart, so a name that ends one is still whole', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Counts the vote\n\nday by day.' },
+          { 'src/a.ts': 'export const vote = 1;' },
+        ),
+      ).toEqual([]);
     });
   });
 
@@ -528,7 +676,11 @@ describe('guideProblems', () => {
         problems(
           {
             '.': 'Root.',
-            src: '| **`VotePage`** (`vote-page.*`) | `eventId`, `name` (two-way), `sending`, `options` → `choose` | The page. |',
+            src: [
+              '| Component | Inputs → outputs | What |',
+              '| --- | --- | --- |',
+              '| **`VotePage`** (`vote-page.*`) | `eventId`, `name` (two-way), `sending`, `options` → `choose` | The page. |',
+            ].join('\n'),
           },
           { 'src/vote-page.ts': votePage },
         ),
