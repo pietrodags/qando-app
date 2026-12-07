@@ -391,6 +391,27 @@ describe('guideProblems', () => {
       ).toEqual(['✗ src: export "Choice" (a.ts) is not in the guide']);
     });
 
+    it('reads what a file adds to its own module, not to another one', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: '`marker`' },
+          {
+            'src/m.ts': [
+              'export const marker = 1;',
+              "declare module './m.js' {",
+              '  interface Local {',
+              '    id: string;',
+              '  }',
+              '}',
+              "declare module './other.js' {",
+              '  interface Elsewhere {}',
+              '}',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual(['✗ src: export "Local" (m.ts) is not in the guide']);
+    });
+
     it('reads a name declared inside a block that a list exports', () => {
       expect(
         problems(

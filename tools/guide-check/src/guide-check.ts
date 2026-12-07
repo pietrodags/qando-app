@@ -175,9 +175,9 @@ function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
   return {
     getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
     getCanonicalFileName: (name) => name,
+    fileExists: (name) => name === sourceFile.fileName,
     // Stryker disable all: no answer below changes the exports the checker reads; they keep the
     // program off the disk.
-    fileExists: () => false,
     readFile: () => undefined,
     writeFile: () => undefined,
     getDefaultLibFileName: () => 'lib.d.ts',
