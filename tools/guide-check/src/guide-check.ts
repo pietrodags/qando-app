@@ -176,12 +176,12 @@ function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
     getSourceFile: (name) => (name === sourceFile.fileName ? sourceFile : undefined),
     getCanonicalFileName: (name) => name,
     fileExists: (name) => name === sourceFile.fileName,
+    getCurrentDirectory: () => '',
     // Stryker disable all: no answer below changes the exports the checker reads; they keep the
     // program off the disk.
     readFile: () => undefined,
     writeFile: () => undefined,
     getDefaultLibFileName: () => 'lib.d.ts',
-    getCurrentDirectory: () => '',
     useCaseSensitiveFileNames: () => true,
     getNewLine: () => '\n',
     // Stryker restore all
