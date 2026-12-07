@@ -788,10 +788,46 @@ describe('readDates: several times and several days', () => {
       ['2026-07-03 08:00|20:00', '2026-07-10 08:00|20:00'],
       ['a las 8'],
     ],
+    [
+      'los días 3 a las 8 y 10 por la tarde a las 5',
+      ['2026-07-03 08:00|20:00', '2026-07-10 17:00'],
+      ['a las 8'],
+    ],
+    ['los días 3 a las 8 y 10 todo el día', ['2026-07-03 08:00|20:00', '2026-07-10'], ['a las 8']],
+    ['July 3 at 8 or 10 all day', ['2026-07-03 08:00|20:00', '2026-07-10'], ['at 8']],
   ])(
     'reads as a day a number listed after a bare hour that a time of its own follows: "%s"',
     (text, options, asked) => {
       expect(told(text)).toEqual({ options, notices: [], asked });
+    },
+  );
+
+  it.each([
+    ['los días 3 a las 8 y 11 que es sábado', '2026-07-11', 'a las 8'],
+    ['los días 3 a las 8 y 11, que es sábado', '2026-07-11', 'a las 8'],
+    ['July 3 at 8 or 10, which is a friday', '2026-07-10', 'at 8'],
+  ])(
+    'reads as a day a number listed after a bare hour that its weekday follows: "%s"',
+    (text, day, hour) => {
+      expect(told(text)).toEqual({
+        options: ['2026-07-03 08:00|20:00', day],
+        notices: [],
+        asked: [hour],
+      });
+    },
+  );
+
+  it.each([
+    ['Friday at 5, 6 people', 'at 5', '«6 people»'],
+    ['el viernes a las 5 o 6 personas', 'a las 5', '«6 personas»'],
+  ])(
+    'leaves out of a list of hours a number that counts what follows it: "%s"',
+    (text, hour, count) => {
+      expect(told(text)).toEqual({
+        options: ['2026-06-19 05:00|17:00'],
+        notices: [`unclear ${count}`],
+        asked: [hour],
+      });
     },
   );
 
@@ -863,6 +899,11 @@ describe('readDates: several times and several days', () => {
     );
     expect(told('los días 3 a las 20:00, 10 por la tarde')).toEqual({
       options: ['2026-07-03 20:00', '2026-07-10'],
+      notices: ['timeUnclear «por la tarde» 2026-07-10'],
+      asked: [],
+    });
+    expect(told('los días 3 a las 20h30 y 10 por la tarde')).toEqual({
+      options: ['2026-07-03 20:30', '2026-07-10'],
       notices: ['timeUnclear «por la tarde» 2026-07-10'],
       asked: [],
     });
