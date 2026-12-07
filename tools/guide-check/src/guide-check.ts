@@ -25,9 +25,10 @@ const SECTION_TITLE = /^`([^`]+)`$/;
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
- * Every place where the guide and the code disagree, one line each (`✗ <folder>: …`); empty when
- * the guide is up to date. It checks that every folder has its section and every public piece is
- * named there, not that what the guide says of them is true.
+ * Every place where the guide and the code disagree, one line each (`✗ <folder>: …`), after every
+ * HTML comment the guide leaves open (`✗ guide, line <n>: …`); empty when the guide is up to date.
+ * It checks that every folder has its section and every public piece is named there, not that what
+ * the guide says of them is true.
  *
  * @param paths every file of the repository, relative to its root with `/` separators.
  * @param read the contents of one of `paths`; only the TypeScript sources the guide must describe
