@@ -130,24 +130,13 @@ function publicPieces(
 ): { exports: string[]; classes: { name: string; members: SignalMember[] }[] } {
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
   const checker = ts.createProgram([file], {}, singleFileHost(sourceFile)).getTypeChecker();
-  const module = checker.getSymbolAtLocation(sourceFile);
-  if (module === undefined) return { exports: [], classes: [] };
-  const assigned = module.exports?.get(ts.InternalSymbolName.ExportEquals);
-  if (assigned !== undefined) {
-    // `export =` and a name exported as 'export=' share this key, and for both TypeScript lists the
-    // assigned value's members as the module's exports.
-    const named =
-      (assigned.declarations ?? []).some(ts.isExportSpecifier) &&
-      ownDeclarations(checker, assigned).length > 0;
-    return { exports: named ? ['export='] : [], classes: [] };
-  }
+  const symbols = [...(checker.getSymbolAtLocation(sourceFile)?.exports?.values() ?? [])];
   const exports: string[] = [];
   const classes: { name: string; members: SignalMember[] }[] = [];
-  for (const symbol of checker
-    .getExportsOfModule(module)
-    .toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
+  for (const symbol of symbols.toSorted((a, b) => firstPosition(a) - firstPosition(b))) {
+    if (isUnnamed(symbol)) continue;
     const declarations = ownDeclarations(checker, symbol);
-    if (symbol.name === 'default' || declarations.length === 0) continue;
+    if (declarations.length === 0) continue;
     exports.push(symbol.name);
     const declaration = declarations.find(ts.isClassDeclaration);
     const typeOnly = (symbol.declarations ?? []).some(ts.isTypeOnlyImportOrExportDeclaration);
@@ -156,6 +145,19 @@ function publicPieces(
     }
   }
   return { exports, classes };
+}
+
+/**
+ * A default export, `export * from` or `export =`, which the module's own table holds beside its
+ * names; a name exported as 'export=' shares the key of `export =`, not its declaration.
+ */
+function isUnnamed(symbol: ts.Symbol): boolean {
+  const key = symbol.escapedName;
+  return (
+    key === ts.InternalSymbolName.Default ||
+    key === ts.InternalSymbolName.ExportStar ||
+    (symbol.declarations ?? []).some(ts.isExportAssignment)
+  );
 }
 
 /** The program holds this file alone: a name from another module resolves to no declaration. */

@@ -356,6 +356,8 @@ describe('guideProblems', () => {
             'src/b.ts': "const step = 1;\nexport { step as 'export=' };",
             'src/c.ts': "export { value as 'export=' } from './other.ts';",
             'src/d.ts': "import { value } from './other.ts';\nexport { value as 'export=' };",
+            'src/e.ts':
+              "const step = 1;\nexport { step as 'export=' };\nexport const alongside = 2;",
           },
         ),
       ).toEqual(
@@ -366,7 +368,10 @@ describe('guideProblems', () => {
           'export "429" (a.ts)',
           'export "vote-panel" (a.ts)',
           'export "export=" (b.ts)',
-        ].map((name) => `✗ src: ${name} is not an identifier, so the guide cannot name it`),
+          'export "export=" (e.ts)',
+        ]
+          .map((name) => `✗ src: ${name} is not an identifier, so the guide cannot name it`)
+          .concat('✗ src: export "alongside" (e.ts) is not in the guide'),
       );
     });
 
