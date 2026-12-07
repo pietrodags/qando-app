@@ -375,6 +375,22 @@ describe('guideProblems', () => {
       );
     });
 
+    it('reads a declaration of the file that shares its name with a re-export', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Nothing named here.' },
+          {
+            'src/a.ts': [
+              "export { Choice } from './value.ts';",
+              'export interface Choice {',
+              '  id: string;',
+              '}',
+            ].join('\n'),
+          },
+        ),
+      ).toEqual(['✗ src: export "Choice" (a.ts) is not in the guide']);
+    });
+
     it('reads a name declared inside a block that a list exports', () => {
       expect(
         problems(

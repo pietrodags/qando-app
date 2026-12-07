@@ -160,10 +160,21 @@ function isUnnamed(symbol: ts.Symbol): boolean {
   );
 }
 
-/** The program holds this file alone: a name from another module resolves to no declaration. */
+/**
+ * The declarations of the file an export stands for: an alias's target, and any declaration of the
+ * file under the same name (an interface beside a re-exported value). The program holds this file
+ * alone: a name from another module resolves to no declaration.
+ */
 function ownDeclarations(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Declaration[] {
-  const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-  return target.declarations ?? [];
+  const declarations = symbol.declarations ?? [];
+  if (!(symbol.flags & ts.SymbolFlags.Alias)) return declarations;
+  const local = declarations.filter(
+    (declaration) =>
+      !ts.isExportSpecifier(declaration) &&
+      !ts.isImportEqualsDeclaration(declaration) &&
+      !ts.isNamespaceExport(declaration),
+  );
+  return [...local, ...(checker.getAliasedSymbol(symbol).declarations ?? [])];
 }
 
 function singleFileHost(sourceFile: ts.SourceFile): ts.CompilerHost {
