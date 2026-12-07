@@ -756,6 +756,25 @@ describe('readDates: several times and several days', () => {
     });
   });
 
+  it.each(['los días 3 a las 8, 10 y 27', 'los días 3 a las 8, 10, 27'])(
+    'reads as days the numbers listed after a bare hour when one of them is no hour: "%s"',
+    (text) => {
+      expect(told(text)).toEqual({
+        options: ['2026-07-03 08:00|20:00', '2026-07-10', '2026-06-27'],
+        notices: [],
+        asked: ['a las 8'],
+      });
+    },
+  );
+
+  it('reads as a day a number that is no hour listed after a bare hour before a part of the day', () => {
+    expect(told('los días 3 a las 8 y 27 por la tarde')).toEqual({
+      options: ['2026-07-03 08:00|20:00', '2026-06-27'],
+      notices: ['timeUnclear «por la tarde» 2026-06-27'],
+      asked: ['a las 8'],
+    });
+  });
+
   it('reads a number listed after a time written whole as an hour only at the end of the list', () => {
     expect(told('los días 3 a las 20:00, 10 y el 27 de agosto')).toEqual(
       understood(['2026-08-03 20:00', '2026-08-10', '2026-08-27']),

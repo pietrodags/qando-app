@@ -1747,35 +1747,29 @@ export function read(text: string, region?: string): Reading {
       const own = hit.vague ?? (hit.half ? piece(i, hit.next) : null);
       if (own) sayVague(hit.half, own, !open.length);
       const listedHours = (c: number): boolean => {
+        const joiner = (i: number): boolean => is(i, 'AND', 'OR', 'COMMA');
         const ends = (i: number): boolean => i === toks.length || timeTail(i) || is(i, 'COMMA');
         let before = c - 1;
-        while (is(before, 'AND', 'OR', 'COMMA')) before--;
+        while (joiner(before)) before--;
         // "los días 3 a las 20:00, 10 por la tarde": after a time written whole, only a number that
         // ends the list is an hour
         if (is(before, 'TIME')) return ends(c + 1);
         const numbers = [known(num(c))];
         let last = c;
         // "Friday at 5, 6, 7-9pm": the list ends where a time said whole begins
-        while (
-          is(last + 1, 'AND', 'OR', 'COMMA') &&
-          num(last + 2) !== null &&
-          !timeQual(last + 2, true)
-        ) {
+        while (joiner(last + 1) && num(last + 2) !== null && !timeQual(last + 2)) {
           last += 2;
           numbers.push(known(num(last)));
         }
         const after = last + 1;
         // "a las 8 o 30" is reported; "a las 8, 10 y 27" are days
         if (!numbers.every((n) => n <= 24)) return numbers.length === 1 && ends(after);
-        if (timeTail(after) || is(after, 'VAGUE')) return true;
-        const joined = is(after, 'AND', 'OR', 'COMMA');
         // "los días 3 a las 8, 10 a las 9", "… 10 y el 27 de agosto": days
-        if (timeQual(after, true) || (joined && is(after + 1, 'ART') && num(after + 2) !== null)) {
+        if (timeQual(after) || (joiner(after) && is(after + 1, 'ART') && num(after + 2) !== null)) {
           return false;
         }
-        if (joined && timeQual(after + 1, true)) return true;
         // Only words that make a date of the last number make days of the list ("o 6 o 7 de julio",
-        // "6 al 10"); any other ends it ("en casa de Marta", "please").
+        // "6 al 10"); any other ends it ("por la tarde", "en casa de Marta", "please").
         const date = dateAt(last);
         return !date || date.next <= after;
       };
