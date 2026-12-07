@@ -70,7 +70,9 @@ export function guideProblems(
  * top-level ones, and raw HTML (a comment or any tag) is left out, so it names nothing and makes
  * no heading.
  */
-function folderSections(guide: string): Map<string, string[]> {
+function folderSections(text: string): Map<string, string[]> {
+  // micromark skips a leading byte order mark without counting it in the offsets it gives.
+  const guide = text.replace(/^\uFEFF/, '');
   // Of GitHub's extensions, only tables and footnotes change what is read here (a cell or a note is
   // read apart); its autolink literals would be made after the parse, with no place in the source
   // for `place` to read.
@@ -109,7 +111,8 @@ function folderSections(guide: string): Map<string, string[]> {
 }
 
 function shownSource(guide: string, node: Nodes): string {
-  if (node.type === 'html') return '';
+  // A space, not nothing: a tag may break the words on either side (`<br>`).
+  if (node.type === 'html') return ' ';
   const { start, end } = place(node);
   let text = '';
   let from = start;

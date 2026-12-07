@@ -265,6 +265,24 @@ describe('guideProblems', () => {
       ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
     });
 
+    it('reads the words on either side of raw HTML apart, as a tag may break them', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: '| Name |\n| --- |\n| vote<br>toggled, and save<br>Vote |' },
+          {
+            'src/a.ts':
+              'export const vote = 1;\nexport const toggled = 2;\nexport const saveVote = 3;',
+          },
+        ),
+      ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
+    });
+
+    it('reads a guide that starts with a byte order mark', () => {
+      const { paths, read } = repo({ 'package.json': '{}', 'src/helper.ts': '' });
+      const text = '﻿## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nSources.\n';
+      expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+
     it('reads an address written as text as text', () => {
       expect(
         problems(
