@@ -698,12 +698,32 @@ describe('readDates: several times and several days', () => {
       ['2026-06-19 05:00|17:00', '2026-06-19 06:00|18:00', '2026-06-20 07:00|19:00'],
       ['a las 5', '6', 'a las 7'],
     ],
+    ['el viernes a las 5, 6 o 7 tal vez', fiveSixSeven, ['a las 5', '6', '7']],
+    ['el viernes a las 5 o 6 para el vermut', fiveSixSeven.slice(0, 2), ['a las 5', '6']],
+    ['el viernes a las 5 o 6 si puedo', fiveSixSeven.slice(0, 2), ['a las 5', '6']],
+    ['Friday at 5, 6, 7 please', fiveSixSeven, ['at 5', '6', '7']],
   ])(
     'reads as an hour a bare number listed after an hour before what follows: "%s"',
     (text, options, asked) => {
       expect(told(text)).toEqual({ options, notices: [], asked });
     },
   );
+
+  it.each([
+    ['el viernes a las 5 o 6 en casa de Marta', ['a las 5', '6'], 'unclear «casa de Marta»'],
+    ['friday at 5 or 6 at the pub', ['at 5', '6'], 'unclear «pub»'],
+  ])(
+    'reads as hours the numbers listed after an hour before words it does not know: "%s"',
+    (text, asked, notice) => {
+      expect(told(text)).toEqual({ options: fiveSixSeven.slice(0, 2), notices: [notice], asked });
+    },
+  );
+
+  it('ends a list of hours at a time range said with its mark, and gives the mark to the list', () => {
+    expect(told('Friday at 5, 6, 7-9pm')).toEqual(
+      understood(['2026-06-19 17:00', '2026-06-19 18:00', '2026-06-19 19:00–21:00']),
+    );
+  });
 
   it('reads 24 listed after an hour as midnight, as it reads it alone', () => {
     expect(told('el viernes a las 22, 23 o 24')).toEqual({
@@ -713,7 +733,7 @@ describe('readDates: several times and several days', () => {
     });
   });
 
-  it('still reads as days the numbers listed after an hour that end in a month or a range, or are not all hours', () => {
+  it('still reads as days the numbers listed after a bare hour that a date or a time of their own follows', () => {
     expect(told('el viernes a las 5 o 6 o 7 de julio')).toEqual({
       options: ['2026-06-19 05:00|17:00', '2026-07-06', '2026-07-07'],
       notices: [],
@@ -724,8 +744,34 @@ describe('readDates: several times and several days', () => {
       notices: [],
       asked: ['a las 5'],
     });
-    expect(told('los días 3 a las 20:00, 10, 27')).toEqual(
-      understood(['2026-07-03 20:00', '2026-07-10', '2026-06-27']),
+    expect(told('los días 3 a las 8, 10 y el 27 de agosto')).toEqual({
+      options: ['2026-08-03 08:00|20:00', '2026-08-10', '2026-08-27'],
+      notices: [],
+      asked: ['a las 8'],
+    });
+    expect(told('los días 3 a las 8, 10 a las 9')).toEqual({
+      options: ['2026-07-03 08:00|20:00', '2026-07-10 09:00|21:00'],
+      notices: [],
+      asked: ['a las 8', 'a las 9'],
+    });
+  });
+
+  it('reads a number listed after a time written whole as an hour only at the end of the list', () => {
+    expect(told('los días 3 a las 20:00, 10 y el 27 de agosto')).toEqual(
+      understood(['2026-08-03 20:00', '2026-08-10', '2026-08-27']),
+    );
+    expect(told('los días 3 a las 20:00, 10 por la tarde')).toEqual({
+      options: ['2026-07-03 20:00', '2026-07-10'],
+      notices: ['timeUnclear «por la tarde» 2026-07-10'],
+      asked: [],
+    });
+    expect(told('los días 3 a las 20:00 y 27 por la tarde')).toEqual({
+      options: ['2026-07-03 20:00', '2026-06-27'],
+      notices: ['timeUnclear «por la tarde» 2026-06-27'],
+      asked: [],
+    });
+    expect(told('el viernes a las 20:00, 21, 22')).toEqual(
+      understood(['2026-06-19 20:00', '2026-06-19 21:00', '2026-06-19 22:00']),
     );
   });
 
