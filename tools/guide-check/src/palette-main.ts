@@ -1,5 +1,3 @@
-// `npm run check:palette`: prints every read of a palette colour outside the tokens file, and every
-// var() in the palette's own, and fails if there is any.
 import { styleText } from 'node:util';
 
 import { paletteProblems } from './palette-check.ts';
