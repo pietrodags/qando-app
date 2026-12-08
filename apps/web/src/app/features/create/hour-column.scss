@@ -154,7 +154,7 @@
     inset-block-end: 100%;
   }
 
-  &.cut::after {
+  &:not(.edited):has(+ .edited)::after {
     content: none;
   }
 

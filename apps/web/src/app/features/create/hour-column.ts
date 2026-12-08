@@ -206,10 +206,12 @@ export class HourColumn {
         hour,
         part,
         time: markedTime,
-        classes: classesOf(part, own, savedAt(hour), {
-          saved: savedAt(hour + 1).some((each) => each !== 'free'),
-          edited: !own && editedAt(hour + 1).part !== 'free',
-        }),
+        classes: classesOf(
+          part,
+          own,
+          savedAt(hour),
+          savedAt(hour + 1).some((each) => each !== 'free'),
+        ),
         minutes: part === 'between' ? '' : minutes,
         label: `${String(hour)}${minutes}`,
         range: time?.kind === 'range' ? { start: read(time.start), end: read(time.end) } : null,
@@ -534,23 +536,18 @@ function draggedRow(
 }
 
 /**
- * `next`: whether the hour after shows the saved times' band, and whether it shows the saved time
- * being edited. A band crosses the gap to the next hour only where that hour shows it too: beside a
- * time drawn on the saved band the gap stays white above it as under it, and so it does between a
- * marked range and the saved time being edited over its next hours (`cut`).
+ * `goesOn`: the hour after shows the saved times too. Their band crosses the gap to it only then:
+ * beside a time drawn on the band, the gap stays white above it as under it.
  */
 function classesOf(
   part: HourMark['part'],
   edited: boolean,
   saved: readonly HourMark['part'][],
-  next: { readonly saved: boolean; readonly edited: boolean },
+  goesOn: boolean,
 ): string {
-  if (part !== 'free') {
-    const cut = next.edited && (part === 'start' || part === 'between');
-    return `${part} marked${edited ? ' edited' : ''}${cut ? ' cut' : ''}`;
-  }
+  if (part !== 'free') return `${part} marked${edited ? ' edited' : ''}`;
   if (saved.every((each) => each === 'free')) return '';
-  const joined = next.saved && saved.some((each) => each === 'start' || each === 'between');
+  const joined = goesOn && saved.some((each) => each === 'start' || each === 'between');
   return `saved${joined ? ' joined' : ''}`;
 }
 
