@@ -179,7 +179,7 @@ export class HourColumn {
    * column, which nothing here answers; until it is released anywhere.
    */
   private readonly pressElsewhere = signal(false);
-  /** Nothing answers the mouse. */
+  /** The hours under the mouse neither light nor take the tint. */
   protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
   private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
