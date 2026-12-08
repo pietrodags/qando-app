@@ -312,6 +312,20 @@ describe('WizardSummary, correcting a column', () => {
     expect(await focused()).toBe(edit('sábado, 20 de junio'));
   });
 
+  it('leaves the step with no press of its arrow forward for a moment after the arrow closed a column, as the second press of a double click', async () => {
+    await render(withTimes());
+    await click(edit('sábado, 20 de junio'));
+
+    await click(forward());
+    await click(forward());
+
+    expect(open()).toEqual([]);
+    expect(fixture.componentInstance.nexts).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await click(forward());
+    expect(fixture.componentInstance.nexts).toBe(1);
+  });
+
   it('has its arrow forward back, "Siguiente", once the column is closed, and leaves the step with it', async () => {
     await render(withTimes());
     await click(edit('sábado, 20 de junio'));

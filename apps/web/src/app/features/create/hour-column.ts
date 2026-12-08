@@ -239,10 +239,10 @@ export class HourColumn {
   );
 
   /**
-   * The trash's place is kept, with no trash in it yet, where it costs the list no hour, so that
-   * nothing under the columns moves when the first time is marked. The page leaves the place out of
-   * the room it measures, so keeping it never changes the room, and reads the host's class `kept`
-   * to bring what goes under the columns right under the place.
+   * Without `keepsPlace`, the trash's place is kept, with no trash in it yet, where it costs the
+   * list no hour, so that nothing under the columns moves when the first time is marked. The page
+   * leaves the place out of the room it measures, so keeping it never changes the room, and reads
+   * the host's class `kept` to bring what goes under the columns right under the place.
    */
   protected readonly kept = computed<boolean>(() => {
     if (this.keepsPlace()) return true;

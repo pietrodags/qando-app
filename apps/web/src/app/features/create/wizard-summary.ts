@@ -39,6 +39,12 @@ import { today } from './today';
 /** The tablet breakpoint of the stylesheets (`_breakpoints.scss`). */
 const WIDE_QUERY = '(min-width: 650px)';
 
+/**
+ * How long the arrow forward takes no press after it closed a column: the second press of a double
+ * click would otherwise leave the step the first press kept it on.
+ */
+const ARROW_REST_MS = 400;
+
 interface Clock {
   readonly hour: string;
   readonly minutes: string;
@@ -134,7 +140,6 @@ export class WizardSummary {
 
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
   protected readonly opened = signal<string | null>(null);
-  /** A column is open to be corrected. */
   readonly correcting: Signal<boolean> = computed(() => this.opened() !== null);
   private readonly openColumn = viewChild(HourColumn);
   protected readonly editingSaved: WritableSignal<boolean> = linkedSignal<string | null, boolean>({
@@ -159,6 +164,7 @@ export class WizardSummary {
     () => !this.wide() && this.opened() !== null,
   );
   private readonly handover = inject(PartHandover);
+  private arrowClosedAt = Number.NEGATIVE_INFINITY;
 
   constructor() {
     this.handover.arrive(inject(DestroyRef));
@@ -194,9 +200,10 @@ export class WizardSummary {
   /** An open column is closed first, so that the arrow leaves the step from the summary as seen. */
   protected closeOrLeave(): void {
     if (!this.correcting()) {
-      this.next.emit();
+      if (performance.now() - this.arrowClosedAt >= ARROW_REST_MS) this.next.emit();
       return;
     }
+    this.arrowClosedAt = performance.now();
     this.openColumn()?.settle();
     this.closeBack();
   }
