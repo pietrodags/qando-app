@@ -67,9 +67,10 @@ interface Repository {
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
  * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
- * colour of digits goes in backticks). A line is measured as the formatter measures it (a wide
- * character takes two columns); a comment alone on its line that is one word (an address) is left
- * alone, as nothing can wrap it.
+ * colour of digits goes in backticks). A backtick or a double quote, straight or curly, that pairs
+ * with none is reported, as the check cannot tell what it holds. A line is measured as the
+ * formatter measures it (a wide character takes two columns); a comment alone on its line that is
+ * one word (an address) is left alone, as nothing can wrap it.
  */
 export function commentProblems(
   paths: readonly string[],
@@ -232,13 +233,22 @@ function problemsOf({ path, text, comments }: CodeFile, repository: Repository):
         problems.push({ line: lineIn(match.index), place: comment.start + match.index, message });
       }
     }
-    for (const match of historyIn(comment.text)) {
+    const prose = proseOf(comment.text);
+    for (const match of HISTORY.flatMap((pattern) => Array.from(prose.matchAll(pattern)))) {
       const quoted = match[0].replace(/\s+/g, ' ');
       const colour = quoted.startsWith('#') ? '; a colour goes in backticks' : '';
       problems.push({
         line: lineIn(match.index),
         place: comment.start + match.index,
         message: `tells who decided or when (\`${quoted}\`); git and the issues keep that${colour}`,
+      });
+    }
+    for (const match of prose.matchAll(/[`"“”]/g)) {
+      const what = UNPAIRED[match[0] as keyof typeof UNPAIRED];
+      problems.push({
+        line: lineIn(match.index),
+        place: comment.start + match.index,
+        message: `${what} with no pair: the check cannot tell names and quotes from the prose around it; pair it or write it otherwise`,
       });
     }
   }
@@ -256,9 +266,11 @@ function nameProblems(
   { paths, extensions, code }: Repository,
 ): string[] {
   const named = span.replace(/:\d+$/, '');
-  const relative = named.startsWith('./') || named.startsWith('../');
-  const target = relative ? posix.join(posix.dirname(file), named) : named;
-  if (paths.some((path) => path === target || path.endsWith(`/${target}`))) return [];
+  const known =
+    named.startsWith('./') || named.startsWith('../')
+      ? paths.includes(posix.join(posix.dirname(file), named))
+      : paths.some((path) => path === named || path.endsWith(`/${named}`));
+  if (known) return [];
   // Without a folder, a name starting with a dot (`.spec.ts`) reads as a compound selector.
   if (
     /^[\w@.][\w@./-]*\.[A-Za-z0-9]+$/.test(named) &&
@@ -287,10 +299,17 @@ const HISTORY = [
 /** A comment's marker written as a word of its own: `//`, `/**`, a JSDoc line's `*`, `-->`. */
 const MARKER = /(?<=^|\s)(?:\/\/+|\/\*+|\*+\/?|<!--|-->)(?=\s|$)/g;
 
-function historyIn(comment: string): RegExpExecArray[] {
+const UNPAIRED = {
+  '`': 'a backtick',
+  '"': 'a double quote',
+  '“': 'an opening quote',
+  '”': 'a closing quote',
+} as const;
+
+/** The comment with what backticks and quotes hold, and its markers, blanked: its indexes kept. */
+function proseOf(comment: string): string {
   const blank = (found: string) => found.replace(/[^\n]/g, ' ');
-  const prose = comment.replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank).replace(MARKER, blank);
-  return HISTORY.flatMap((pattern) => Array.from(prose.matchAll(pattern)));
+  return comment.replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank).replace(MARKER, blank);
 }
 
 function longLines(

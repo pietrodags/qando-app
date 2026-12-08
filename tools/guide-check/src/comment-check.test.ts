@@ -11,6 +11,8 @@ const noFile = (name: string) =>
 const history = (quoted: string) =>
   `tells who decided or when (\`${quoted}\`); git and the issues keep that`;
 const issue = (quoted: string) => `${history(quoted)}; a colour goes in backticks`;
+const unpaired = (what: string) =>
+  `${what} with no pair: the check cannot tell names and quotes from the prose around it; pair it or write it otherwise`;
 const long = (width: number) => `a line of ${String(width)} columns, over 100; wrap the comment`;
 
 function problems(files: Record<string, string | undefined>): string[] {
@@ -206,12 +208,13 @@ describe('commentProblems', () => {
       expect(
         problems({
           'tools/check/src/a.ts':
-            '// `./b.ts`, `../src/b.ts:3`, `./gone.ts`, `../b.ts`.\nexport const a = 1;\n',
+            '// `./b.ts`, `../src/b.ts:3`, `./gone.ts`, `../b.ts`, `../../../b.ts`.\nexport const a = 1;\n',
           'tools/check/src/b.ts': 'export const b = 1;\n',
         }),
       ).toEqual([
         `tools/check/src/a.ts:1: ${noFile('./gone.ts')}`,
         `tools/check/src/a.ts:1: ${noFile('../b.ts')}`,
+        `tools/check/src/a.ts:1: ${noFile('../../../b.ts')}`,
       ]);
     });
 
@@ -497,6 +500,25 @@ describe('commentProblems', () => {
         `a.scss:2: ${issue('#999')}`,
       ]);
     });
+  });
+
+  it('reports a backtick or a quote with no pair, which would hide what follows from the check', () => {
+    expect(
+      problems({
+        'a.ts': '// A 5" screen,\n// (owner, 2026-11-28) since #558.\nexport const a = 1;\n',
+        'b.ts': '// The “x mark.\nexport const b = 1;\n',
+        'c.ts': '// The x” mark.\nexport const c = 1;\n',
+        'd.ts': '// A ` alone.\nexport const d = 1;\n',
+        'e.ts': '// Paired: `"`, “c”, "two\n// lines".\nexport const e = 1;\n',
+      }),
+    ).toEqual([
+      `a.ts:1: ${unpaired('a double quote')}`,
+      `a.ts:2: ${history('(owner, 2026-11-28)')}`,
+      `a.ts:2: ${issue('#558')}`,
+      `b.ts:1: ${unpaired('an opening quote')}`,
+      `c.ts:1: ${unpaired('a closing quote')}`,
+      `d.ts:1: ${unpaired('a backtick')}`,
+    ]);
   });
 
   describe('long lines', () => {
