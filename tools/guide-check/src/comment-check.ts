@@ -46,10 +46,11 @@ interface Repository {
 }
 
 /**
- * Every comment that names in backticks something the repository does not hold, tells who decided
- * something or when, or has a line wider than the formatter's 100 columns, one line each
- * (`<path>:<line>: …`), by file in the order of `paths`, then by line. The comments read are
- * those of scripts, stylesheets and templates, an Angular component's inline template included.
+ * The problems of the comments, one line each (`<path>:<line>: …`), by file in the order of
+ * `paths`, then by line: every name in backticks the repository does not hold (every part of a
+ * member chain), every piece of history and every line wider than the formatter's 100 columns.
+ * The comments read are those of scripts, stylesheets and templates, an Angular component's
+ * inline template included.
  *
  * `paths` are the repository's files; `read` gives a file's text, or nothing for one with none (an
  * image), and is never called for documentation (`.md`) or npm's lock files, which are no code. A
