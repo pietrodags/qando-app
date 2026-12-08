@@ -171,8 +171,9 @@ export class WizardDates implements OnInit {
   private readonly dragging = computed<boolean>(() => this.pointerDrag() !== null);
   private readonly saving = computed<boolean>(() => this.finish()?.busy === true);
   /**
-   * Nothing else changes the dates or goes on meanwhile, though a key or another finger may press:
-   * the drag's release is built on the dates of its start, and the save has sent them already.
+   * Meanwhile nothing on the step changes the dates, opens the smart calendar (in the tick's place)
+   * or goes on, though a key or another finger may press: a drag's release is built on the dates of
+   * its start, and the save has sent them already.
    */
   private readonly still = computed<boolean>(() => this.dragging() || this.saving());
   private readonly drag = computed<Drag | null>(() => {
@@ -267,6 +268,11 @@ export class WizardDates implements OnInit {
   protected readonly empty = computed<boolean>(
     () => !hasDates(this.drag()?.result ?? this.selection()),
   );
+  /**
+   * The arrow forward cannot go on: the smart calendar's box is open in its place, or no date is
+   * marked.
+   */
+  readonly stopped = computed<boolean>(() => this.asking() || this.empty());
 
   protected readonly timesOffered = computed<boolean>(() => this.selection().singles.length > 0);
   protected readonly timed = computed<boolean>(() => this.selection().timed);
@@ -533,8 +539,7 @@ export class WizardDates implements OnInit {
   }
 
   protected ask(asking: boolean): void {
-    // The box would take the tick's place, and its spinner.
-    if (this.saving()) return;
+    if (this.still()) return;
     this.held.set(null);
     this.asking.set(asking);
   }
@@ -577,8 +582,10 @@ export class WizardDates implements OnInit {
   }
 
   private undo(dates: DateSelection, month: string): void {
-    if (this.still()) return;
     this.held.set(null);
+    // The message is gone once pressed: a drag under way goes on over the dates put back, or its
+    // release would take them away.
+    this.pointerDrag.update((drag) => drag && { ...drag, dates });
     this.selection.set(dates);
     this.month.set(month);
     this.notices.set([]);
@@ -587,7 +594,11 @@ export class WizardDates implements OnInit {
     this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
   }
 
-  protected goOn(): void {
+  /**
+   * What a press on the arrow forward does, for another way on that the page offers: nothing during
+   * a drag or the save, or with no date marked; a day held is taken.
+   */
+  goOn(): void {
     if (this.still()) return;
     this.rereadToday();
     // A day still held is taken as when it is pressed again.

@@ -254,7 +254,6 @@ describe('WizardDates: undoing what a phrase replaced', () => {
         Reflect.deleteProperty(Element.prototype, 'setPointerCapture');
       });
 
-      /** The pointer is over `over`, the event's target unless told. */
       function fire(target: Element, type: string, x: number, buttons = 1, over = target): void {
         under = over;
         target.dispatchEvent(
@@ -268,7 +267,7 @@ describe('WizardDates: undoing what a phrase replaced', () => {
         );
       }
 
-      it('puts nothing back, which its release would take away', async () => {
+      it('puts the dates back, and the drag goes on over them', async () => {
         await render(THREE);
         await ask(days(june(29)));
         fire(day(17), 'pointerdown', 100);
@@ -277,12 +276,14 @@ describe('WizardDates: undoing what a phrase replaced', () => {
         await fixture.whenStable();
 
         await click(undo());
-        expect(selection().singles).toEqual([june(29)]);
+        expect(selection().singles).toEqual([june(20)]);
         fire(document.body, 'pointerup', 200, 0, day(18));
         await fixture.whenStable();
 
-        expect(selection().singles).toEqual([june(29)]);
-        expect(selection().ranges).toEqual([{ start: june(17), end: june(18) }]);
+        expect(selection().singles).toEqual([june(20)]);
+        expect(selection().saved).toEqual(THREE.saved);
+        expect(selection().ranges).toHaveLength(2);
+        expect(selection().ranges).toContainEqual({ start: june(17), end: june(18) });
       });
     });
 

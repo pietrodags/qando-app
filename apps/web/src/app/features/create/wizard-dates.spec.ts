@@ -3257,6 +3257,28 @@ describe('WizardDates', () => {
     });
   });
 
+  it('tells that its arrow cannot go on while the smart calendar is open or no date is marked', async () => {
+    await render();
+    expect(fixture.componentInstance.stopped()).toBe(true);
+
+    await click(day(20));
+    expect(fixture.componentInstance.stopped()).toBe(false);
+
+    await click(button('Generar fechas con IA'));
+    expect(fixture.componentInstance.stopped()).toBe(true);
+  });
+
+  it('opens no smart calendar during a drag, whose release would undo what a phrase marks', async () => {
+    await render('2026-06', NO_DATES);
+    await drag(day(17), day(19));
+
+    await click(button('Generar fechas con IA'));
+    expect(element().querySelector('app-phrase-box')).toBeNull();
+    await drop();
+
+    expect(selection()).toEqual(ranges([17, 19]));
+  });
+
   describe('the "Horario" switch', () => {
     const TOUCH = '(hover: none), (pointer: coarse)';
     const TIMES_SWITCH = ':is(.tools, .nav) > app-switch';
