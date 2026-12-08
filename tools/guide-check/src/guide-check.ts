@@ -1,6 +1,6 @@
-import { micromark } from 'micromark';
+import { compile, parse, postprocess, preprocess } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
-import { type DefaultTreeAdapterTypes, defaultTreeAdapter, html, parseFragment } from 'parse5';
+import { type DefaultTreeAdapterTypes, defaultTreeAdapter, parseFragment } from 'parse5';
 import ts from 'typescript';
 
 /** Folders with no section: generated, local-only or tool data, wherever they are. */
@@ -18,42 +18,11 @@ const GENERATED_NAMES = new Set([
 const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
 /**
- * The elements GitHub keeps and shows apart from the text beside them (a block, a line break, an
- * image, quotes, the box it draws around a code span, a `<tt>` or a `<kbd>`, a ruby's annotation),
- * so they separate words. Every other one is shown within the line or taken out with its text kept
- * (`<b>`, `<abbr>`, `<foo>`), joining the words on either side. `h2` and `h3` end a section before
- * they could separate anything.
+ * The elements that separate the words beside them within a line of GitHub's page: a code span's
+ * box, an image and a footnote's number. micromark writes a line ending between blocks and cells and
+ * after a line break, which separates them too; bold, italics and links join them.
  */
-const APART = new Set([
-  'blockquote',
-  'br',
-  'code',
-  'dd',
-  'details',
-  'div',
-  'dl',
-  'dt',
-  'h1',
-  'h4',
-  'h5',
-  'h6',
-  'hr',
-  'img',
-  'kbd',
-  'li',
-  'ol',
-  'p',
-  'pre',
-  'q',
-  'rt',
-  'section',
-  'summary',
-  'table',
-  'td',
-  'th',
-  'tt',
-  'ul',
-]);
+const APART = new Set(['code', 'img', 'sup']);
 
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
@@ -71,24 +40,20 @@ export function guideProblems(
   paths: readonly string[],
   read: (path: string) => string,
 ): string[] {
-  const sections = readGuide(guide);
+  const { sections, misread } = readGuide(guide);
   const files = paths.filter((path) => !isGenerated(path));
   const folders = foldersOf(files);
-  const problems: string[] = [];
+  const problems = [...misread];
 
   for (const folder of folders) {
-    const parts = sections.get(folder);
-    if (parts === undefined) {
+    const section = sections.get(folder);
+    if (section === undefined) {
       problems.push(`✗ ${folder}: the folder has no section in the guide`);
       continue;
     }
-    if (parts.length > 1) {
+    if (section.headings > 1) {
       problems.push(`✗ ${folder}: the folder has more than one section in the guide`);
     }
-    const section = {
-      text: parts.map((part) => part.text).join('\n'),
-      rows: parts.flatMap((part) => part.rows),
-    };
     for (const path of files.filter((file) => folderOf(file) === folder && isDescribed(file))) {
       problems.push(...sourceProblems(folder, fileName(path), read(path), section));
     }
@@ -103,32 +68,30 @@ export function guideProblems(
 
 type Node = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
+type Event = ReturnType<typeof postprocess>[number];
 
+/** A folder's sections, read together in the order of the page. */
 interface Section {
+  headings: number;
   text: string;
   /** Each table row with a component's name in bold code (`**`VotePage`**`), in order. */
   readonly rows: { readonly name: string; readonly text: string }[];
 }
 
 /**
- * The sections of the guide's page as GitHub shows it: rendered with GitHub's extensions and raw
- * HTML, then read as a browser reads the HTML, so what HTML hides (a comment, a tag left open) is
- * hidden here too.
+ * The sections of the page GitHub shows: the guide rendered with GitHub's extensions, then read as
+ * a browser reads the page.
  */
-function readGuide(guide: string): Map<string, Section[]> {
-  const page = parseFragment(
-    // In a body, as GitHub reads it: the default context, a template's, keeps a cell outside a table.
-    defaultTreeAdapter.createElement('body', html.NS.HTML, []),
-    micromark(guide, {
-      allowDangerousHtml: true,
-      extensions: [gfm()],
-      htmlExtensions: [gfmHtml()],
-    }),
-    {},
+function readGuide(guide: string): { sections: Map<string, Section>; misread: string[] } {
+  const options = { extensions: [gfm()], htmlExtensions: [gfmHtml()] };
+  const events = postprocess(
+    parse(options)
+      .document()
+      .write(preprocess()(guide, undefined, true)),
   );
-  const sections = new Map<string, Section[]>();
+  const sections = new Map<string, Section>();
   let inFolders = false;
-  let current: Section = emptySection();
+  let current = emptySection();
   const visit = (node: Node): void => {
     if (defaultTreeAdapter.isTextNode(node)) {
       current.text += node.value;
@@ -142,8 +105,9 @@ function readGuide(guide: string): Map<string, Section[]> {
     }
     if (node.tagName === 'h3') {
       const folder = inFolders ? onlyCode(node) : undefined;
-      current = emptySection();
-      if (folder !== undefined) sections.set(folder, [...(sections.get(folder) ?? []), current]);
+      current = (folder === undefined ? undefined : sections.get(folder)) ?? emptySection();
+      current.headings += 1;
+      if (folder !== undefined) sections.set(folder, current);
       return;
     }
     const name = node.tagName === 'strong' ? onlyCode(node) : undefined;
@@ -151,15 +115,47 @@ function readGuide(guide: string): Map<string, Section[]> {
     if (name !== undefined && row !== undefined) current.rows.push({ name, text: textIn(row) });
     const apart = APART.has(node.tagName) ? '\n' : '';
     current.text += apart;
-    childrenOf(node).forEach(visit);
+    node.childNodes.forEach(visit);
     current.text += apart;
   };
-  page.childNodes.forEach(visit);
-  return sections;
+  parseFragment(compile(options)(events)).childNodes.forEach(visit);
+  return { sections, misread: misreadLines(guide, events) };
+}
+
+/**
+ * The lines GitHub may show otherwise than this check reads them: HTML (GitHub's sanitizer and its
+ * older CommonMark are not a browser's parser and micromark), and `\\|` outside a code block (its
+ * tables take it for an escaped `|`).
+ */
+function misreadLines(guide: string, events: readonly Event[]): string[] {
+  const tokens = events.flatMap(([kind, token]) => (kind === 'enter' ? [token] : []));
+  const code = tokens.filter(({ type }) => type === 'codeFenced' || type === 'codeIndented');
+  const problems = tokens
+    .filter(({ type }) => type === 'htmlFlow' || type === 'htmlText')
+    .map(({ start }) => ({
+      line: start.line,
+      text: 'HTML, which GitHub shows by rules of its own: write it in Markdown',
+    }));
+  guide.split('\n').forEach((text, index) => {
+    const line = index + 1;
+    if (
+      text.includes('\\\\|') &&
+      !code.some(({ start, end }) => start.line <= line && line <= end.line)
+    ) {
+      problems.push({
+        line,
+        text: '"\\\\|", which a table on GitHub reads as an escaped "|": write it another way',
+      });
+    }
+  });
+  const lines = problems
+    .toSorted((a, b) => a.line - b.line)
+    .map(({ line, text }) => `✗ guide, line ${line}: ${text}`);
+  return [...new Set(lines)];
 }
 
 function emptySection(): Section {
-  return { text: '', rows: [] };
+  return { headings: 0, text: '', rows: [] };
 }
 
 function shownText(node: Node): string {
@@ -170,11 +166,11 @@ function shownText(node: Node): string {
 }
 
 function textIn(element: Element): string {
-  return childrenOf(element).map(shownText).join('');
+  return element.childNodes.map(shownText).join('');
 }
 
 function onlyCode(element: Element): string | undefined {
-  const [code, ...rest] = childrenOf(element).filter(
+  const [code, ...rest] = element.childNodes.filter(
     (child) => defaultTreeAdapter.isElementNode(child) || shownText(child).trim() !== '',
   );
   return code !== undefined &&
@@ -183,12 +179,6 @@ function onlyCode(element: Element): string | undefined {
     code.tagName === 'code'
     ? textIn(code)
     : undefined;
-}
-
-function childrenOf(element: Element): Node[] {
-  // A template's contents are not its children, but GitHub shows them.
-  const { content } = element as Partial<DefaultTreeAdapterTypes.Template>;
-  return (content ?? element).childNodes;
 }
 
 function rowOf(element: Element): Element | undefined {
