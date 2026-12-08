@@ -42,7 +42,6 @@ export function paletteProblems(
     });
 }
 
-/** The text with its comments and strings turned to spaces but their line breaks. */
 function codeOf(text: string): string {
   let code = text;
   for (const { start, end } of styleComments(text)) code = blank(code, start, end);

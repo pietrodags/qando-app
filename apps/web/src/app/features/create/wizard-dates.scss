@@ -209,6 +209,7 @@ app-hold-ring {
     &.marked:hover,
     &.lit {
       background: var(--q-lit);
+      color: var(--q-on-lit);
     }
   }
 
@@ -219,7 +220,7 @@ app-hold-ring {
   &.drag-anchor,
   &.drag-anchor:hover {
     background: var(--q-lit);
-    color: var(--q-on-available);
+    color: var(--q-on-lit);
     font-weight: var(--q-fw-semibold);
   }
 

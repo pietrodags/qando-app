@@ -103,6 +103,8 @@
 
   &.live {
     --band: var(--q-lit);
+
+    color: var(--q-on-lit);
   }
 
   // The colour of its pill, pinned (`saved-pills.scss`).

@@ -28,7 +28,6 @@
   // Translucent: a shade on the card, whatever its colour.
   --q-list-row-hover-bg: rgba(0, 0, 0, 0.035);
   --q-scrim: rgba(0, 0, 0, 0.6);
-  // A mask's layers: only their alpha counts.
   --q-mask-opaque: var(--q-white);
   --q-divider: var(--q-grey-300);
   --q-divider-faint: rgba(0, 0, 0, 0.08);
@@ -67,6 +66,7 @@
 
   --q-on-available: var(--q-teal-900);
   --q-on-preferred: var(--q-teal-950);
+  --q-on-lit: var(--q-teal-950);
   // Deliberately light (2:1): middle days of a range read as secondary. Listed exception.
   --q-on-range-middle: rgba(0, 105, 92, 0.5);
   --q-on-unavailable: var(--q-salmon-900);

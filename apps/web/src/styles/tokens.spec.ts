@@ -17,7 +17,6 @@ function token(name: string): string {
   return value;
 }
 
-/** `<a> over <b>` is the translucent `a` laid on `b`. */
 function stops(name: string): string[] {
   const [top = name, under] = name.split(' over ');
   if (under !== undefined) {
@@ -55,6 +54,7 @@ const textPairs: Record<string, string[]> = {
   '--q-on-unavailable': ['--q-unavailable-bg'],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
+  '--q-on-lit': ['--q-lit'],
   // Under the scrim, white is the worst case for light text.
   '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],
@@ -86,7 +86,6 @@ const indicatorPairs: Record<string, string[]> = {
   '--q-danger': neutralSurfaces,
   // The "+" asked for without a mouse: on its white circle, and on the step card.
   '--q-engaged': neutralSurfaces,
-  // The thank-you icon: its meaning is the white tick, drawn on the green circle.
   '--q-success-check': ['--q-success-icon'],
   '--q-ended-glyph': [
     '--q-ended-cancelled-icon',
