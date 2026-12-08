@@ -3,7 +3,7 @@ import { extname, posix } from 'node:path';
 import { util } from 'prettier';
 import ts from 'typescript';
 
-import { styleComments } from './style-comments.ts';
+import { styleComments } from './stylesheets.ts';
 
 /** The formatter's width, which it keeps for code but never for comments. */
 const MAX_WIDTH = 100;

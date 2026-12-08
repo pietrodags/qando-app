@@ -107,6 +107,27 @@ describe('paletteProblems', () => {
     ]);
   });
 
+  it('reads a string continued on the next line as one, and what follows it as code', () => {
+    const css = `.a {
+  content: "a\\
+var(--q-white)";
+  color: var(--q-red-800);
+  quotes: "b";
+}
+`;
+
+    expect(check({ 'apps/web/src/app/a.scss': css })).toEqual([
+      reads('apps/web/src/app/a.scss', 4, '--q-red-800'),
+    ]);
+  });
+
+  it('reads only the var() function, and a custom property by its whole name', () => {
+    const css =
+      '.a { color: get-var(--q-white); fill: my_var(--q-white); stroke: var(--q-whiteé); }\n';
+
+    expect(check({ 'apps/web/src/app/a.scss': css })).toEqual([]);
+  });
+
   it('reports a palette colour read by another of the palette, which holds raw values only', () => {
     const files: Record<string, string> = {
       [PALETTE]: ':root {\n  --q-white: #fff;\n  --q-paper: var(--q-white);\n}\n',

@@ -1,4 +1,4 @@
-import { styleComments } from './style-comments.ts';
+import { styleCode } from './stylesheets.ts';
 
 const PALETTE = 'apps/web/src/styles/_palette.scss';
 const TOKENS = 'apps/web/src/styles/_tokens.scss';
@@ -21,7 +21,7 @@ export function paletteProblems(
     ];
   }
   const palette = new Set(
-    Array.from(codeOf(declared).matchAll(/(--[\w-]+)\s*:/g), ([, name]) => name),
+    Array.from(styleCode(declared).matchAll(/(--[\p{L}\p{N}_-]+)\s*:/gu), ([, name]) => name),
   );
   return paths
     .filter((path) => /\.s?css$/.test(path) && path !== TOKENS)
@@ -32,25 +32,12 @@ export function paletteProblems(
         path === PALETTE
           ? "; the palette's colours are written as values, never read from another"
           : ', a colour of the palette, which only _tokens.scss reads; read the token there that says what the colour is for';
-      const code = codeOf(text);
-      return Array.from(code.matchAll(/var\(\s*(--[\w-]+)/gi))
+      const code = styleCode(text);
+      return Array.from(code.matchAll(/(?<![\p{L}\p{N}_-])var\(\s*(--[\p{L}\p{N}_-]+)/giu))
         .filter(([, name]) => palette.has(name))
         .map(({ index, 1: name }) => {
           const line = code.slice(0, index).split('\n').length;
           return `${path}:${String(line)}: reads \`${name}\`${why}`;
         });
     });
-}
-
-function codeOf(text: string): string {
-  let code = text;
-  for (const { start, end } of styleComments(text)) code = blank(code, start, end);
-  for (const { index, 0: string } of code.matchAll(/(["'])(?:\\.|(?!\1)[^\\])*\1/g)) {
-    code = blank(code, index, index + string.length);
-  }
-  return code;
-}
-
-function blank(text: string, start: number, end: number): string {
-  return text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, ' ') + text.slice(end);
 }
