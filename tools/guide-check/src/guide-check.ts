@@ -124,7 +124,7 @@ function readGuide(guide: string): Map<string, Section[]> {
   );
   const sections = new Map<string, Section[]>();
   let inFolders = false;
-  let current: Section = { text: '', rows: [] };
+  let current: Section = emptySection();
   const visit = (node: Node): void => {
     if (defaultTreeAdapter.isTextNode(node)) {
       current.text += node.value;
@@ -133,12 +133,12 @@ function readGuide(guide: string): Map<string, Section[]> {
     if (!defaultTreeAdapter.isElementNode(node)) return;
     if (node.tagName === 'h2') {
       inFolders = textIn(node).trim() === 'Folders';
-      current = { text: '', rows: [] };
+      current = emptySection();
       return;
     }
     if (node.tagName === 'h3') {
       const folder = inFolders ? onlyCode(node) : undefined;
-      current = { text: '', rows: [] };
+      current = emptySection();
       if (folder !== undefined) sections.set(folder, [...(sections.get(folder) ?? []), current]);
       return;
     }
@@ -152,6 +152,10 @@ function readGuide(guide: string): Map<string, Section[]> {
   };
   page.childNodes.forEach(visit);
   return sections;
+}
+
+function emptySection(): Section {
+  return { text: '', rows: [] };
 }
 
 function shownText(node: Node): string {

@@ -55,6 +55,16 @@ describe('guideProblems', () => {
       ]);
     });
 
+    it('reads the two sections of a folder apart', () => {
+      const { paths, read } = repo({ 'src/a.ts': 'export const saveVote = 1;' });
+      const text =
+        '## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\n<div><b>save<h3><code>src</code></h3>Vote</b></div>';
+      expect(guideProblems(text, paths, read)).toEqual([
+        '✗ src: the folder has more than one section in the guide',
+        '✗ src: export "saveVote" (a.ts) is not in the guide',
+      ]);
+    });
+
     it('reports a section that is twice in the guide', () => {
       const { paths, read } = repo({ 'package.json': '{}' });
       const twice = `## Folders\n\n### \`.\`\n\nRoot.\n\n### \`.\`\n\nRoot again.\n`;
@@ -88,6 +98,7 @@ describe('guideProblems', () => {
         '### `.` and more',
         '### see `elsewhere`',
         '### **`bold`**',
+        '### <!-- to name -->',
         '# `top`',
         '#### `deeper`',
         '   ### `indented`',
@@ -406,8 +417,8 @@ describe('guideProblems', () => {
         'table',
         'ul',
       ].map((tag) => [tag, `<div>save<${tag}></${tag}>Vote</div>`]),
-      ['td', '| A | B |\n| --- | --- |\n| save | Vote |'],
-      ['th', '| save | Vote |\n| --- | --- |'],
+      ['td', '<table><tr><td>save</td><td>Vote</td></tr></table>'],
+      ['th', '<table><tr><th>save</th><th>Vote</th></tr></table>'],
       ['code', 'Calls save`Vote`.'],
     ])('reads the words on either side of a <%s> apart, as GitHub shows them', (_, src) => {
       expect(problems({ '.': 'Root.', src }, { 'src/a.ts': 'export const saveVote = 1;' })).toEqual(
@@ -908,6 +919,10 @@ describe('guideProblems', () => {
               '`VotePage` with `eventId`, `name`, `choose`, `sending`, `options`.',
               '',
               '- **`VotePage`**: `eventId`, `name`, `choose`, `sending`, `options`.',
+              '',
+              '| Component | Inputs → outputs |',
+              '| --- | --- |',
+              '| `VotePage` | `eventId`, `name`, `choose`, `sending`, `options` |',
             ].join('\n'),
           },
           { 'src/vote-page.ts': votePage },
