@@ -19,10 +19,10 @@ const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
 /**
  * The elements GitHub keeps and shows apart from the text beside them (a block, a line break, an
- * image, quotes, the box it draws around a code span, a `<tt>` or a `<kbd>`), so they separate
- * words. Every other one is shown within the line or taken out with its text kept (`<b>`, `<abbr>`,
- * `<foo>`), joining the words on either side. `h2` and `h3` end a section before they could
- * separate anything.
+ * image, quotes, the box it draws around a code span, a `<tt>` or a `<kbd>`, a ruby's annotation),
+ * so they separate words. Every other one is shown within the line or taken out with its text kept
+ * (`<b>`, `<abbr>`, `<foo>`), joining the words on either side. `h2` and `h3` end a section before
+ * they could separate anything.
  */
 const APART = new Set([
   'blockquote',
@@ -45,6 +45,7 @@ const APART = new Set([
   'p',
   'pre',
   'q',
+  'rt',
   'section',
   'summary',
   'table',

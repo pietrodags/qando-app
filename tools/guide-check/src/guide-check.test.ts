@@ -422,6 +422,7 @@ describe('guideProblems', () => {
       ['td', '<table><tr><td>save</td><td>Vote</td></tr></table>'],
       ['th', '<table><tr><th>save</th><th>Vote</th></tr></table>'],
       ['code', 'Calls save`Vote`.'],
+      ['rt', '<ruby>save<rt>Vote</rt></ruby>'],
     ])('reads the words on either side of a <%s> apart, as GitHub shows them', (_, src) => {
       expect(problems({ '.': 'Root.', src }, { 'src/a.ts': 'export const saveVote = 1;' })).toEqual(
         ['✗ src: export "saveVote" (a.ts) is not in the guide'],
