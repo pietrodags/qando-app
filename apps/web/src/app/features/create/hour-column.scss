@@ -376,10 +376,6 @@
   display: flex;
   align-items: center;
 
-  &:has(.given:not(:empty)) app-ask-first-button {
-    justify-content: flex-start;
-  }
-
   &.kept {
     // The trash's height, which `PLACE_PX` copies in the component.
     min-height: var(--q-space-11);
@@ -389,10 +385,6 @@
 app-ask-first-button {
   flex: 1;
   justify-content: center;
-}
-
-.given {
-  margin-inline-start: auto;
 }
 
 app-tooltip {

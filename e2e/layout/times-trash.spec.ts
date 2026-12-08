@@ -166,5 +166,26 @@ for (const finger of [false, true]) {
         expect(each.x + each.width).toBeLessThanOrEqual(column.x + column.width + 0.5);
       }
     });
+
+    test('the trash of a column opened on the summary is centred under it too', async ({
+      page,
+    }) => {
+      await openTimes(page);
+      await mark(page, columns(page).first(), 10);
+      await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+      const edit = currentStep(page)
+        .getByRole('button', { name: /^Editar / })
+        .first();
+      await (finger ? edit.tap() : edit.click());
+      const open = columns(page);
+      await expect(open).toHaveCount(1);
+      const trash = open.getByRole('button', { name: 'Limpiar horarios' });
+
+      const column = await box(open.locator('.well'));
+      const icon = await box(trash);
+      expect(Math.abs(icon.x + icon.width / 2 - (column.x + column.width / 2))).toBeLessThanOrEqual(
+        1,
+      );
+    });
   });
 }

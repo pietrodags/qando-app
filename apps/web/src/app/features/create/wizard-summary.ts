@@ -173,7 +173,7 @@ export class WizardSummary {
     if (date !== null) this.focusOnceDrawn('.open app-hour-column');
   }
 
-  protected done(): void {
+  protected close(): void {
     this.openColumn()?.settle();
     this.closeBack();
   }

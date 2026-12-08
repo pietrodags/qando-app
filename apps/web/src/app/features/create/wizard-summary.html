@@ -50,26 +50,7 @@
               [touch]="touch"
               [saving]="saving()"
               (editingSaved)="editingSaved.set($event)"
-            >
-              <button
-                type="button"
-                class="done"
-                [title]="'create.summary.done' | transloco"
-                [attr.aria-label]="'create.summary.done' | transloco"
-                (click)="done()"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  aria-hidden="true"
-                >
-                  <!-- Heroicons outline: check -->
-                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                </svg>
-              </button>
-            </app-hour-column>
+            />
           } @else {
             <div class="options" appSwap>
               <!-- Kept in every column, so that all boxes start at the same height. -->
@@ -173,15 +154,21 @@
   <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
 }
 
+@let closes = opened() !== null;
+<!-- The step is left only from the summary with every column closed, its corrections in sight. -->
 <app-step-pager
   [page]="first()"
   [pages]="places()"
   [backLabel]="'create.summary.back' | transloco"
-  [forwardLabel]="finish()?.label ?? ('create.summary.next' | transloco)"
-  [forwardIcon]="finish() ? 'check' : 'arrow'"
+  [forwardLabel]="
+    closes
+      ? ('create.summary.close' | transloco)
+      : (finish()?.label ?? ('create.summary.next' | transloco))
+  "
+  [forwardIcon]="closes ? 'chevron-up' : finish() ? 'check' : 'arrow'"
   [busy]="finish()?.busy ?? false"
   (back)="goBack()"
-  (forward)="next.emit()"
+  (forward)="closes ? close() : next.emit()"
 />
 
 <ng-content />

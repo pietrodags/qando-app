@@ -248,10 +248,6 @@ export class HourColumn {
     () => this.times().marked.length > 0 || this.times().saved.length > 0,
   );
 
-  private readonly trash = viewChild(AskFirstButton);
-  /** The trash asks "¿Borrar?": its question takes the whole row. */
-  protected readonly trashAsks = computed<boolean>(() => this.trash()?.asking() ?? false);
-
   private readonly transloco = inject(TranslocoService);
   protected readonly pills = computed<readonly TimePill[]>(() => {
     const edit = this.editing();

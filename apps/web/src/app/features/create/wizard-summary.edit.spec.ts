@@ -10,6 +10,7 @@ import { restoreWindow, setWindow } from '../../../test/window-values';
 import { type DateSelection, NO_DATES } from './date-selection';
 import type { DayTime, DayTimes } from './day-times';
 import { PartHandover } from './part-handover';
+import type { StepFinish } from '../../shared/ui/step-pager';
 import { WizardSummary } from './wizard-summary';
 import offerStyles from './save-offer.scss' with { loader: 'text' };
 
@@ -20,6 +21,11 @@ const SATURDAY = '2026-06-20';
 const SUNDAY = '2026-06-21';
 
 const STRIDE = 120;
+
+// Heroicons outline.
+const ARROW_RIGHT = 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3';
+const CHECK = 'm4.5 12.75 6 6 9-13.5';
+const CHEVRON_UP = 'm4.5 15.75 7.5-7.5 7.5 7.5';
 
 function precedes(one: Node, other: Node): boolean {
   return (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -60,11 +66,19 @@ function days(count: number): string[] {
   imports: [WizardSummary],
   template: `
     <p class="elsewhere">Fuera del paso</p>
-    <div class="card"><app-wizard-summary [(selection)]="selection" /></div>
+    <div class="card">
+      <app-wizard-summary
+        [(selection)]="selection"
+        [finish]="finish()"
+        (next)="nexts = nexts + 1"
+      />
+    </div>
   `,
 })
 class Host {
   readonly selection = signal<DateSelection>(NO_DATES);
+  readonly finish = signal<StepFinish | null>(null);
+  nexts = 0;
 }
 
 describe('SaveOffer', () => {
@@ -143,8 +157,12 @@ describe('WizardSummary, correcting a column', () => {
     return step().querySelector<HTMLButtonElement>(`button.edit[aria-label="Editar ${name}"]`)!;
   }
 
-  function check(): HTMLButtonElement | null {
-    return step().querySelector<HTMLButtonElement>('app-hour-column button[aria-label="Listo"]');
+  function forward(): HTMLButtonElement {
+    return step().querySelector<HTMLButtonElement>('app-step-pager button:last-of-type')!;
+  }
+
+  function forwardIcon(): string | null {
+    return forward().querySelector('path')?.getAttribute('d') ?? null;
   }
 
   function hour(time: string): HTMLButtonElement {
@@ -268,22 +286,58 @@ describe('WizardSummary, correcting a column', () => {
 
     expect(current().times[SATURDAY]?.marked).toEqual([at('10:00')]);
 
-    await click(check()!);
+    await click(forward());
 
     expect(open()).toEqual([]);
     expect(heard('sábado, 20 de junio')).toEqual(['10:00']);
   });
 
-  it('closes with its check, "Listo", there from the moment it opens, and the focus is back on its "Editar"', async () => {
+  it('has only the trash under the open column', async () => {
+    await render(withTimes({ [SATURDAY]: { marked: [at('10:00')] } }));
+    await click(edit('sábado, 20 de junio'));
+
+    const under = [...step().querySelectorAll('app-hour-column .clear-place button')];
+    expect(under.map((button) => button.getAttribute('aria-label'))).toEqual(['Limpiar horarios']);
+  });
+
+  it('closes with the step’s arrow forward, a chevron up named "Cerrar la edición" while it is open, without leaving the step, and the focus is back on its "Editar"', async () => {
     await render(withTimes());
     await click(edit('sábado, 20 de junio'));
 
-    expect(check()).not.toBeNull();
-    expect(check()?.closest('.clear-place')).not.toBeNull();
-    await click(check()!);
+    expect(forward().getAttribute('aria-label')).toBe('Cerrar la edición');
+    expect(forwardIcon()).toBe(CHEVRON_UP);
+    await click(forward());
 
     expect(open()).toEqual([]);
+    expect(fixture.componentInstance.nexts).toBe(0);
     expect(await focused()).toBe(edit('sábado, 20 de junio'));
+  });
+
+  it('has its arrow forward back, "Siguiente", once the column is closed, and leaves the step with it', async () => {
+    await render(withTimes());
+    await click(edit('sábado, 20 de junio'));
+    await escape();
+
+    expect(forward().getAttribute('aria-label')).toBe('Siguiente');
+    expect(forwardIcon()).toBe(ARROW_RIGHT);
+    await click(forward());
+
+    expect(fixture.componentInstance.nexts).toBe(1);
+  });
+
+  it('closes with the chevron up also where its arrow forward is the tick that ends the steps, and has the tick back once closed', async () => {
+    await render(withTimes());
+    fixture.componentInstance.finish.set({ label: 'Guardar los cambios', busy: false });
+    await click(edit('sábado, 20 de junio'));
+
+    expect(forward().getAttribute('aria-label')).toBe('Cerrar la edición');
+    expect(forwardIcon()).toBe(CHEVRON_UP);
+    await click(forward());
+
+    expect(open()).toEqual([]);
+    expect(fixture.componentInstance.nexts).toBe(0);
+    expect(forward().getAttribute('aria-label')).toBe('Guardar los cambios');
+    expect(forwardIcon()).toBe(CHECK);
   });
 
   it('opens another column pressed instead', async () => {
@@ -384,10 +438,10 @@ describe('WizardSummary, correcting a column', () => {
       await click(step().querySelector('button[aria-label="18:00, quince minutos después"]')!);
     }
 
-    it('keeps the edit when its check closes the column', async () => {
+    it('keeps the edit when the arrow forward closes the column', async () => {
       await editing();
 
-      await click(check()!);
+      await click(forward());
 
       expect(open()).toEqual([]);
       expect(current().times[SATURDAY]?.saved).toEqual([at('18:15')]);
@@ -426,7 +480,7 @@ describe('WizardSummary, correcting a column', () => {
 
     it('closes with one Escape again once the column has closed and opened', async () => {
       await editing();
-      await click(check()!);
+      await click(forward());
       await click(edit('sábado, 20 de junio'));
 
       await escape();

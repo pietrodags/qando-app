@@ -35,7 +35,7 @@ export class AskFirstButton {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly asks = signal(false);
-  readonly asking: Signal<boolean> = this.asks.asReadonly();
+  protected readonly asking: Signal<boolean> = this.asks.asReadonly();
 
   private readonly button = viewChild<ElementRef<HTMLButtonElement>>('button');
   private readonly noButton = viewChild<ElementRef<HTMLButtonElement>>('noButton');

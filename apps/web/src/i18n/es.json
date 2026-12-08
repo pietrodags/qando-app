@@ -325,7 +325,7 @@
       "question": "¿Confirmas?",
       "edit": "Editar",
       "editColumn": "Editar {{day}}",
-      "done": "Listo",
+      "close": "Cerrar la edición",
       "back": "Volver a los horarios",
       "previousColumn": "Día anterior",
       "nextColumn": "Día siguiente",

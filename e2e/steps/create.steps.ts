@@ -1592,10 +1592,6 @@ When("I press the summary's label", async ({ page, hasTouch }) => {
   await press(summaryLabel(page), hasTouch);
 });
 
-When('I press the check of {string}', async ({ page, hasTouch }, dates: string) => {
-  await press(column(page, dates).getByRole('button', { name: 'Listo', exact: true }), hasTouch);
-});
-
 When(
   'I reach the "Editar" of the summary\'s column of {string} with the Tab key',
   async ({ page }, dates: string) => {

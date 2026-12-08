@@ -120,7 +120,7 @@ Feature: Create an event with date and time options
     Then I am on step 3, on its summary
     And the place among the columns reads "3 / 3"
 
-  Scenario: A column of the summary is corrected in place, open on its first time, and its check closes it with what was corrected
+  Scenario: A column of the summary is corrected in place, open on its first time, and the step's arrow forward closes it with what was corrected, without leaving the summary
     Given I have chosen the date "2026-07-10" and the date "2026-07-06" with the times "20:00-22:00" and "18:15"
     When I reach the summary step
     Then I see "¿Confirmas?"
@@ -131,8 +131,9 @@ Feature: Create an event with date and time options
     And the time "18:15" of "2026-07-06" is in sight
     And I see "¿Confirmas?"
     When I press the time "18:15" of "2026-07-06"
-    And I press the check of "2026-07-06"
+    And I press the step's arrow "Cerrar la edición"
     Then no column of the summary is open
+    And I am on step 3, on its summary
     And the summary on screen is:
       | column     | options     |
       | 2026-07-06 | 20:00–22:00 |
@@ -208,12 +209,12 @@ Feature: Create an event with date and time options
     Then no column of the summary is open
     And the focus is on the "Editar" of the summary's column of "2026-07-06"
     When I press the key "Enter"
-    And I press the check of "2026-07-06"
+    And I press the step's arrow "Cerrar la edición"
     Then no column of the summary is open
     And the focus is on the "Editar" of the summary's column of "2026-07-06"
 
   @touch
-  Scenario: With a finger, a column of the summary is tapped, a time is saved with the "+" button, and the check closes it
+  Scenario: With a finger, a column of the summary is tapped, a time is saved with the "+" button, and the step's arrow forward closes it
     Given I have chosen the date "2026-07-10" and the date "2026-07-06" with the times "20:00-22:00" and "18:15"
     When I reach the summary step
     Then I see "¿Confirmas?"
@@ -223,7 +224,7 @@ Feature: Create an event with date and time options
     And I press the button "Guardar una hora" of the times step
     And I save the time "9:00" of "2026-07-10" with its "+"
     Then the saved times of "2026-07-10" are "9:00"
-    When I press the check of "2026-07-10"
+    When I press the step's arrow "Cerrar la edición"
     Then no column of the summary is open
     And the summary on screen is:
       | column     | options            |
