@@ -350,6 +350,16 @@ test('a time marked under a range being made stays drawn as marked until the rel
   await page.mouse.up();
 });
 
+async function stillAll(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
+      ),
+    )
+    .toBe(0);
+}
+
 test.describe('under the mouse', () => {
   async function background(page: Page, token: string): Promise<string> {
     return page.evaluate((name) => {
@@ -421,6 +431,24 @@ test.describe('under the mouse', () => {
     }
   });
 
+  test('a range being made with the keys keeps its look under the mouse', async ({ page }) => {
+    await openTimes(page);
+    const column = columns(page).first();
+    await row(column, 10).locator('button.time').focus();
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(row(column, 12)).toHaveClass(/\bdrag-reached\b/);
+    await stillAll(page);
+
+    for (const hour of [10, 11, 12]) {
+      const time = row(column, hour).locator('button.time');
+      const look = await time.evaluate((element) => getComputedStyle(element).backgroundColor);
+      await time.hover();
+      await expect(time).toHaveCSS('background-color', look);
+    }
+  });
+
   test('a drag in another column lights nothing it passes over, marked or not, until it is released', async ({
     page,
   }) => {
@@ -469,6 +497,9 @@ test.describe('under the mouse', () => {
 
     await row(column, 11).locator('button.time').hover();
     for (const hour of [10, 11, 12]) expect(await onBand(across(column, hour, 3))).toEqual(['lit']);
+    const eleven = await boxOf(row(column, 11));
+    await page.mouse.move(eleven.x + eleven.width / 2, eleven.y + eleven.height + 2);
+    await expect(row(column, 11)).toHaveClass(/\blit\b/);
     for (const hour of [10, 11])
       expect(await onBand(acrossGapUnder(column, hour))).toEqual(['lit']);
     // The "+" of the range lit lies across the gap under it and the top of the hour after: that
@@ -488,16 +519,6 @@ test.describe('under the mouse', () => {
 
 test.describe('fading as the dates’ calendar does', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-
-  async function stillAll(page: Page): Promise<void> {
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
-        ),
-      )
-      .toBe(0);
-  }
 
   async function halfway(column: Locator, hour: number): Promise<void> {
     await row(column, hour)

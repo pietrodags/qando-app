@@ -371,10 +371,12 @@ describe('HourColumn, its saved times', () => {
 
       await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
       expect(rowsWith('lit')).toEqual([]);
+      expect(plus('18:00').classList).not.toContain('offered');
       expect(host().classList).toContain('button-held');
 
       await pointer(document, 'pointerup');
       expect(rowsWith('lit')).toEqual(['18:00']);
+      expect(plus('18:00').classList).toContain('offered');
       expect(host().classList).not.toContain('button-held');
     });
 
