@@ -11,6 +11,7 @@
   "devDependencies": {
     "micromark": "^4.0.3",
     "micromark-extension-gfm": "^3.0.0",
+    "micromark-util-decode-string": "^2.0.1",
     "parse5": "^8.1.1",
     "typescript": "~6.0.2"
   }

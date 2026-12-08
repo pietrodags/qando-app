@@ -246,6 +246,130 @@ describe('guideProblems', () => {
       ).toEqual([escape(24)]);
     });
 
+    const noExports = { 'package.json': '{}', 'src/notes.md': '' };
+
+    it('reports each line with a "[^" outside code, which GitHub may read as a footnote by rules of its own', () => {
+      const footnote = (line: number) =>
+        `✗ guide, line ${line}: "[^", which GitHub may read as a footnote by rules of its own: write the note in the text, or the brackets in code`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Keeps `vote`, then [^x',
+              'saveVote] here.',
+              '',
+              'See the note[^a\\]b].',
+              '',
+              '[^a\\]b]: The note.',
+              '',
+              'Writes `[^1]` in code.',
+              '',
+              '```md',
+              '[^2]: A note in code.',
+              '```',
+              '',
+              '    [^3]: Another.',
+              '',
+              'Then [\\^x and [&#94;y.',
+            ].join('\n'),
+          },
+          noExports,
+        ),
+      ).toEqual([footnote(17), footnote(20), footnote(22), footnote(32)]);
+    });
+
+    it('reports each line with a word between colons outside code, which GitHub may show as an emoji', () => {
+      const emoji = (line: number) =>
+        `✗ guide, line ${line}: a word between colons, which GitHub may show as an emoji (":key:"): write it in code`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Reads :key: first.',
+              'Then the pair id:x:y, and :+1:.',
+              '',
+              'At 20:30, from 20:00–20:30, and :vote alone.',
+              '',
+              'Writes :vote\\: too.',
+              '',
+              'And &#58;to&#103;gled&#x3a; too.',
+              '',
+              'Calls `:key:` in code, and :key`x`: apart.',
+              '',
+              '```',
+              ':key:',
+              '```',
+              '',
+              '| A :t-rex: | B |',
+              '| :---: | --- |',
+            ].join('\n'),
+          },
+          noExports,
+        ),
+      ).toEqual([emoji(17), emoji(18), emoji(22), emoji(24), emoji(32)]);
+    });
+
+    it('reports each line with a "*" or "_" beside a "~", which GitHub reads past the "~"', () => {
+      const tilde = (line: number) =>
+        `✗ guide, line ${line}: "*" or "_" beside "~", which GitHub reads by other rules: put a space between them`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Calls ~~save~~_Vote_.',
+              'Then ~~a~~*b*.',
+              'And _b_~~c~~.',
+              'And *b*~~c~~.',
+              '',
+              'Plain ~~gone~~ and _vote_ apart, `~_x_` in code.',
+            ].join('\n'),
+          },
+          noExports,
+        ),
+      ).toEqual([tilde(17), tilde(18), tilde(19), tilde(20)]);
+    });
+
+    it('reports each line with a "*", "_" or "~" beside a character neither printable ASCII nor a letter, number or mark', () => {
+      const beside = (line: number) =>
+        `✗ guide, line ${line}: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Inputs → outputs, then →_vote_.',
+              'Then x*→vote*.',
+              'And €~~gone~~.',
+              'And _vote_→ too.',
+              '',
+              'Plain _vote_ and *vote* → done, `→_code_` in code, *vote*\tand more.',
+              'Symbols of ASCII: +_vote_ and $*vote*, letters é_vote_, ٣_vote_ and e\u0301_vote_.',
+              '',
+              'An emoji: 🔑_vote_.',
+              'Quotes «_vote_», then ⹒_vote_ and 𐄀_vote_.',
+              'Spaces a\u2028_vote_, a\v_vote_ and a\uFEFF_vote_.',
+              '',
+              '```',
+              '→_x_',
+              '```',
+            ].join('\n'),
+          },
+          noExports,
+        ),
+      ).toEqual([
+        beside(17),
+        beside(18),
+        beside(19),
+        beside(20),
+        beside(25),
+        beside(26),
+        beside(27),
+      ]);
+    });
+
     it('reads a "<!--" written in code as text, not as HTML', () => {
       expect(
         problems(
@@ -275,7 +399,7 @@ describe('guideProblems', () => {
       ).toEqual([]);
     });
 
-    it("reads no link's destination or title, no definition and no footnote nothing refers to", () => {
+    it("reads no link's destination or title and no definition", () => {
       expect(
         problems(
           {
@@ -285,13 +409,9 @@ describe('guideProblems', () => {
               '',
               '[saveVote]: ./save.ts',
               '',
-              '[^vote]: A note no text refers to.',
-              '',
-              'Keeps [`toggled`][HOLD_MS], and more.[^HOLD_MS]',
+              'Keeps [`toggled`][HOLD_MS], and more.',
               '',
               '[HOLD_MS]: ./x.ts',
-              '',
-              '[^HOLD_MS]: A note.',
             ].join('\n'),
           },
           { 'src/answers.ts': answers },
@@ -312,24 +432,13 @@ describe('guideProblems', () => {
       ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
     });
 
-    it("reads a footnote's note where GitHub shows it, at the end of the page, in no section", () => {
-      expect(
-        problems(
-          {
-            '.': 'Root.',
-            src: 'Keeps vote[^1].\n\n[^1]: A note.\n\n    Its second paragraph names `saveVote`.',
-          },
-          { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
-        ),
-      ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
-    });
-
     it.each([
       ['a code span', 'Calls save`Vote`.'],
       ['an image', 'Calls save![a picture](x.png)Vote.'],
       ['a line break', 'Calls save\\\nVote.'],
       ['a cell', '| A | B |\n| --- | --- |\n| save | Vote |'],
       ['a header cell', '| save | Vote |\n| --- | --- |'],
+      ['a byte order mark', 'Calls save\uFEFFVote.'],
       ['a block', 'Calls save\n\nVote.'],
     ])('reads the words on either side of %s apart, as GitHub shows them', (_, src) => {
       expect(problems({ '.': 'Root.', src }, { 'src/a.ts': 'export const saveVote = 1;' })).toEqual(
@@ -356,6 +465,33 @@ describe('guideProblems', () => {
       const { paths, read } = repo({ 'package.json': '{}', 'src/helper.ts': '' });
       const text = '﻿## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nSources.\n';
       expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+
+    it('reads where the code is in a guide that starts with a byte order mark', () => {
+      const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
+      const text =
+        '\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n\nThen `→_vote_`.\n';
+      expect(guideProblems(text, paths, read)).toEqual([
+        '✗ guide, line 9: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+      ]);
+    });
+
+    it('reads a second byte order mark at the start as text, as GitHub shows it', () => {
+      const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
+      const text = '\uFEFF\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
+      expect(guideProblems(text, paths, read)).toEqual([
+        '✗ guide, line 9: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+        '✗ .: the folder has no section in the guide',
+        '✗ src: the folder has no section in the guide',
+      ]);
+    });
+
+    it('reads where the code is after a byte order mark within the guide', () => {
+      expect(
+        problems({ '.': 'Root.', src: 'A\uFEFF mark, then `vote`_→ too.' }, noExports),
+      ).toEqual([
+        '✗ guide, line 17: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+      ]);
     });
 
     it('reads an address written as text as text', () => {

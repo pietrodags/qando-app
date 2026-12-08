@@ -1,5 +1,6 @@
 import { compile, parse, postprocess, preprocess } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
+import { decodeString } from 'micromark-util-decode-string';
 import { type DefaultTreeAdapterTypes, defaultTreeAdapter, parseFragment } from 'parse5';
 import ts from 'typescript';
 
@@ -19,10 +20,56 @@ const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
 /**
  * The elements that separate the words beside them within a line of GitHub's page: a code span's
- * box, an image and a footnote's number. micromark writes a line ending between blocks and cells
- * and after a line break, which separates them too; bold, italics and links join them.
+ * box and an image. micromark writes a line ending between blocks and cells and after a line break,
+ * which separates them too; bold, italics and links join them.
  */
-const APART = new Set(['code', 'img', 'sup']);
+const APART = new Set(['code', 'img']);
+
+/**
+ * What the prose rules leave unread: code, where GitHub reads no Markdown, and a table's delimiter
+ * row, which it does not show (`:---:` is no emoji).
+ */
+const NOT_PROSE = new Set(['codeText', 'codeFenced', 'codeIndented', 'tableDelimiterRow']);
+
+const LINE_ENDING = /\r\n|\r|\n/;
+
+/**
+ * What GitHub may show otherwise in a line of the guide, read without what {@link NOT_PROSE}
+ * names. Each rule is wider than the case it stands for, so that no way of writing the case
+ * escapes it.
+ */
+const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonly text: string }[] =
+  [
+    {
+      // GitHub reads footnotes by cmark-gfm, whose bugs lose text or move a note (a label over two
+      // lines, an escaped "]" in a label), also when the "^" is escaped or a reference.
+      finds: (line) => decodeString(line).includes('[^'),
+      text: '"[^", which GitHub may read as a footnote by rules of its own: write the note in the text, or the brackets in code',
+    },
+    {
+      // GitHub turns a shortcode into its emoji in the text it shows (escapes and references
+      // decoded), with nothing needed around it (`id:x:y` shows "id❌y").
+      finds: (line) => /:[\w+-]+:/.test(decodeString(line)),
+      text: 'a word between colons, which GitHub may show as an emoji (":key:"): write it in code',
+    },
+    {
+      // GitHub's strikethrough makes emphasis look past a "~" to the character beyond, while
+      // micromark lets a "*" or "_" beside a "~" open or close.
+      finds: (line) => /[*_]~|~[*_]/.test(line),
+      text: '"*" or "_" beside "~", which GitHub reads by other rules: put a space between them',
+    },
+    {
+      // Whether a delimiter opens or closes emphasis depends on whether the character beside it is
+      // punctuation or a space, and beyond printable ASCII and the tab micromark and GitHub's older
+      // lists of those characters may disagree (CommonMark 0.31 made symbols punctuation; the
+      // vertical tab and U+2028 are spaces to micromark alone).
+      finds: (line) =>
+        /[*_~](?=[^\t\x20-\x7E\p{L}\p{N}\p{M}])|(?<=[^\t\x20-\x7E\p{L}\p{N}\p{M}])[*_~]/v.test(
+          line,
+        ),
+      text: '"*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+    },
+  ];
 
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
@@ -68,6 +115,7 @@ export function guideProblems(
 type Node = DefaultTreeAdapterTypes.Node;
 type Element = DefaultTreeAdapterTypes.Element;
 type Event = ReturnType<typeof postprocess>[number];
+type Token = Event[1];
 
 /** A folder's sections, read together in the order of the page. */
 interface Section {
@@ -121,19 +169,21 @@ function readGuide(guide: string): { sections: Map<string, Section>; misread: st
     current.text += apart;
   };
   parseFragment(compile(options)(events)).childNodes.forEach(visit);
-  return { sections, misread: misreadLines(guide, events) };
+  // micromark skips the byte order mark the guide starts with (as GitHub does), without counting it
+  // in the offsets that place the code.
+  return { sections, misread: misreadLines(guide.replace(/^\uFEFF/, ''), events) };
 }
 
 /**
  * The lines GitHub may show otherwise than this check reads them: HTML, which the check reads as
  * text and GitHub by rules of its own (an older CommonMark, its sanitizer) that no library
- * reproduces; a `<` that GitHub alone may take for the start of HTML (`<source`); and `\\|` outside
- * a code block, which GitHub's tables take for an escaped `|`.
+ * reproduces; a `<` that GitHub alone may take for the start of HTML (`<source`); `\\|` outside a
+ * code block, which GitHub's tables take for an escaped `|`; and what {@link PROSE_RULES} find.
  */
 function misreadLines(guide: string, events: readonly Event[]): string[] {
-  // Each token is in two events, its start and its end; the lines are kept once.
-  const tokens = events.map(([, token]) => token);
-  const code = tokens.filter(({ type }) => type === 'codeFenced' || type === 'codeIndented');
+  // Each token is in two events, its start and its end.
+  const tokens = [...new Set(events.map(([, token]) => token))];
+  const blocks = tokens.filter(({ type }) => type === 'codeFenced' || type === 'codeIndented');
   const problems = tokens
     .filter(({ type }) => type === 'htmlFlow' || type === 'htmlText')
     .map(({ start }) => ({
@@ -148,11 +198,11 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
       });
     }
   }
-  guide.split(/\r\n|\r|\n/).forEach((text, index) => {
+  guide.split(LINE_ENDING).forEach((text, index) => {
     const line = index + 1;
     if (
       text.includes('\\\\|') &&
-      !code.some(({ start, end }) => start.line <= line && line <= end.line)
+      !blocks.some(({ start, end }) => start.line <= line && line <= end.line)
     ) {
       problems.push({
         line,
@@ -160,10 +210,31 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
       });
     }
   });
+  proseLines(
+    guide,
+    tokens.filter(({ type }) => NOT_PROSE.has(type)),
+  ).forEach((text, index) => {
+    for (const rule of PROSE_RULES) {
+      if (rule.finds(text)) problems.push({ line: index + 1, text: rule.text });
+    }
+  });
+  // A line may hold several of a kind.
   const lines = problems
     .toSorted((a, b) => a.line - b.line)
     .map(({ line, text }) => `✗ guide, line ${line}: ${text}`);
   return [...new Set(lines)];
+}
+
+function proseLines(guide: string, unread: readonly Token[]): string[] {
+  let prose = '';
+  let from = 0;
+  for (const { start, end } of unread) {
+    prose +=
+      guide.slice(from, start.offset) +
+      guide.slice(start.offset, end.offset).replaceAll(/[^\r\n]/g, ' ');
+    from = end.offset;
+  }
+  return (prose + guide.slice(from)).split(LINE_ENDING);
 }
 
 function emptySection(): Section {
