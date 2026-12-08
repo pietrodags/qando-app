@@ -252,6 +252,11 @@
       &::before {
         opacity: 0;
       }
+
+      // The grey of a list with no times falls under 4.5:1 on the tint over the card.
+      .empty & {
+        color: var(--q-text-muted);
+      }
     }
   }
 }

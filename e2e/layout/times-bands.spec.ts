@@ -380,9 +380,18 @@ test.describe('under the mouse', () => {
     await row(column, 11).locator('button.time').hover();
     expect(new Set((await onBand(11)).map(String))).toEqual(new Set([String(tinted)]));
 
-    const empty = row(columns(page).nth(1), 9).locator('button.time');
-    await empty.hover();
-    await expect(empty).toHaveCSS('background-color', tint);
+    // The last column, where the card's light is the faintest, is out of the window on a phone.
+    for (const [list, hour] of [
+      [columns(page).nth(1), 9],
+      [columns(page).last(), 17],
+    ] as const) {
+      const empty = row(list, hour).locator('button.time');
+      const box = await empty.boundingBox();
+      if (!box || box.x + box.width > (page.viewportSize()?.width ?? 0)) continue;
+      await empty.hover();
+      await expect(empty).toHaveCSS('background-color', tint);
+      await expectReadable(page, empty);
+    }
 
     const marked = row(column, 9).locator('button.time');
     await marked.hover();
