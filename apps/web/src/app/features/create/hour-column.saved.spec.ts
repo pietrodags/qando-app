@@ -144,7 +144,7 @@ describe('HourColumn, its saved times', () => {
   }
 
   async function pointer(
-    target: Element,
+    target: EventTarget,
     type: string,
     pointerType = 'mouse',
     buttons = 0,
@@ -366,17 +366,26 @@ describe('HourColumn, its saved times', () => {
       expect(rowsWith('lit')).toEqual([]);
     });
 
-    it('does not light up under a mouse that comes with its button held, until it comes to another hour', async () => {
+    it('does not light up under a mouse that comes with its button held, until it is released anywhere', async () => {
       await render({ marked: [at('18:00'), at('19:00')] });
 
       await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
       expect(rowsWith('lit')).toEqual([]);
       expect(host().classList).toContain('button-held');
 
+      await pointer(document, 'pointerup');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+      expect(host().classList).not.toContain('button-held');
+    });
+
+    it('lights up under a mouse that comes with no button held, after one that came with it', async () => {
+      await render({ marked: [at('18:00'), at('19:00')] });
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
       await pointer(rowOf('18:00'), 'pointerleave');
       await over('19:00');
+
       expect(rowsWith('lit')).toEqual(['19:00']);
-      expect(host().classList).not.toContain('button-held');
     });
 
     it('does not light up under a finger', async () => {

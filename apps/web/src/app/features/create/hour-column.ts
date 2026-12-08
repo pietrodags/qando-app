@@ -97,6 +97,7 @@ const PLACE_PX = 40;
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
     '[class.button-held]': 'buttonHeld()',
+    '(document:pointerup)': 'buttonHeld.set(false)',
     '(focusout)': 'left($event)',
     // Escape undoes the edit: ending it would save it.
     '(document:keydown.escape)': 'edit.set(null)',
@@ -172,9 +173,8 @@ export class HourColumn {
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
   /**
-   * The mouse came to the hour with a button held. Nothing lights meanwhile: the press may be one
-   * this column does not answer, as a drag of another column; a drag of its own clears it on its
-   * release.
+   * The mouse came to the hour with a button held, until it is released anywhere. Nothing lights
+   * meanwhile: the press may be one this column does not answer, as a drag of another column.
    */
   protected readonly buttonHeld = signal(false);
   private readonly lit = computed<DayTime | null>(() => {
@@ -386,7 +386,6 @@ export class HourColumn {
     const under = this.drag() ? span.to : this.hovered();
     this.drag.set(null);
     this.held.set(null);
-    this.buttonHeld.set(false);
     if (drag) this.change(drag.times, under);
   }
 
@@ -399,7 +398,6 @@ export class HourColumn {
 
   protected out(): void {
     this.hovered.set(null);
-    this.buttonHeld.set(false);
     this.rested.set(null);
   }
 
