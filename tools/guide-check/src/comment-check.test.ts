@@ -235,7 +235,7 @@ describe('commentProblems', () => {
       expect(
         problems({
           'apps/web/a.ts':
-            '// `a.ts:12`, `web/a.ts:3-5`, `a.ts:12:5`, `gone.ts:17`, `left.ts:3-5`, `out.ts:12:5`.\nexport const a = 1;\n',
+            '// `a.ts:12`, `web/a.ts:3-5`, `a.ts:12:5`, `gone.ts:17`, `left.ts:3-15`, `out.ts:12:15`.\nexport const a = 1;\n',
         }),
       ).toEqual([
         `apps/web/a.ts:1: ${noFile('gone.ts')}`,
