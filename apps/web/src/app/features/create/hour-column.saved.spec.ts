@@ -143,8 +143,13 @@ describe('HourColumn, its saved times', () => {
     await fixture.whenStable();
   }
 
-  async function pointer(target: Element, type: string, pointerType = 'mouse'): Promise<void> {
-    const event = new PointerEvent(type, { pointerType });
+  async function pointer(
+    target: Element,
+    type: string,
+    pointerType = 'mouse',
+    buttons = 0,
+  ): Promise<void> {
+    const event = new PointerEvent(type, { pointerType, buttons });
     target.dispatchEvent(event);
     await fixture.whenStable();
   }
@@ -359,6 +364,19 @@ describe('HourColumn, its saved times', () => {
 
       await pointer(rowOf('18:00'), 'pointerleave');
       expect(rowsWith('lit')).toEqual([]);
+    });
+
+    it('does not light up under a mouse that comes with its button held, until it comes to another hour', async () => {
+      await render({ marked: [at('18:00'), at('19:00')] });
+
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+      expect(rowsWith('lit')).toEqual([]);
+      expect(host().classList).toContain('button-held');
+
+      await pointer(rowOf('18:00'), 'pointerleave');
+      await over('19:00');
+      expect(rowsWith('lit')).toEqual(['19:00']);
+      expect(host().classList).not.toContain('button-held');
     });
 
     it('does not light up under a finger', async () => {
@@ -896,6 +914,20 @@ describe('HourColumn, its saved times', () => {
         await over('15');
 
         expect(plus('16:00').classList).toContain('offered');
+      });
+
+      it('lights the range it makes under the mouse as soon as it is released', async () => {
+        await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        await pointer(rowOf('16:00'), 'pointerenter', 'mouse', 1);
+
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
+
+        expect(rowsWith('lit')).toEqual(['14:00', '15', '16:00']);
       });
 
       it('ends from another hour, where the range is made all the same', async () => {

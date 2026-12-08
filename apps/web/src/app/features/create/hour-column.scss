@@ -246,17 +246,17 @@
   }
 
   @media (hover: hover) {
-    .row:not(.marked, .drag-anchor, .drag-way, .drag-reached) &:hover {
+    :host(:not(.button-held)) .row:not(.marked, .drag-anchor, .drag-way, .drag-reached) &:hover {
       background-color: var(--q-hover-tint);
 
       &::before {
         opacity: 0;
       }
+    }
 
-      // The grey of a list with no times falls under 4.5:1 on the tint over the card.
-      .empty & {
-        color: var(--q-text-muted);
-      }
+    // The grey of a list with no times falls under 4.5:1 on the tint over the card.
+    :host(:not(.button-held)) .empty &:hover {
+      color: var(--q-text-muted);
     }
   }
 }

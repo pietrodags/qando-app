@@ -399,6 +399,30 @@ test.describe('under the mouse', () => {
     await expectReadable(page, marked);
   });
 
+  test('a drag in another column lights nothing it passes over, marked or not', async ({
+    page,
+  }) => {
+    const column = await markedAndSaved(page);
+    const other = columns(page).nth(1);
+    const band = await background(page, '--q-available-bg');
+    const from = await boxOf(row(other, 10).locator('button.time'));
+    const to = await boxOf(row(other, 12).locator('button.time'));
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+
+    for (const [hour, look] of [
+      [9, band],
+      [15, 'rgba(0, 0, 0, 0)'],
+    ] as const) {
+      const time = row(column, hour).locator('button.time');
+      const box = await boxOf(time);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+      await expect(time).toHaveCSS('background-color', look);
+    }
+    await page.mouse.up();
+  });
+
   test('a marked range lights whole from any of its hours, across the gaps between them; white stays between it and a range it touches', async ({
     page,
   }) => {
