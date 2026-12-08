@@ -97,8 +97,8 @@ const PLACE_PX = 40;
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
     '[class.quiet]': 'quiet()',
-    '(pointerdown)': 'pressedHere = true',
-    '(document:pointerup)': 'released()',
+    '(document:pointerdown)': 'pressed($event)',
+    '(document:pointerup)': 'pressElsewhere.set(false)',
     '(focusout)': 'left($event)',
     // Escape undoes the edit: ending it would save it.
     '(document:keydown.escape)': 'edit.set(null)',
@@ -173,12 +173,12 @@ export class HourColumn {
   private readonly hovered = signal<number | null>(null);
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
-  protected pressedHere = false;
+  private pressedHere = false;
   /**
    * The mouse came to the hour with a button pressed off the column, as for a drag of another
    * column, which nothing here answers; until it is released anywhere.
    */
-  private readonly pressElsewhere = signal(false);
+  protected readonly pressElsewhere = signal(false);
   /** The hours under the mouse neither light nor take the tint. */
   protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
   private readonly lit = computed<DayTime | null>(() => {
@@ -397,9 +397,8 @@ export class HourColumn {
     if (hour !== this.rested()) this.rested.set(null);
   }
 
-  protected released(): void {
-    this.pressedHere = false;
-    this.pressElsewhere.set(false);
+  protected pressed(event: PointerEvent): void {
+    this.pressedHere = event.target instanceof Node && this.host.contains(event.target);
   }
 
   protected out(): void {

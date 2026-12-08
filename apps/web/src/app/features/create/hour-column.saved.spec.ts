@@ -411,6 +411,21 @@ describe('HourColumn, its saved times', () => {
       expect(host().classList).not.toContain('quiet');
     });
 
+    it('does not light up under a press made off the column after one on it that was never released', async () => {
+      await render({ marked: [at('18:00')] });
+      rowOf('18:00').dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+      elsewhere().dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
+      expect(rowsWith('lit')).toEqual([]);
+      expect(host().classList).toContain('quiet');
+    });
+
     it('keeps the "+" of a time pressed on it while the mouse slips off its hour and back', async () => {
       await render({ marked: [at('18:00')] });
       await over('18:00');
