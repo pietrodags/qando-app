@@ -20,6 +20,7 @@ function range(start: string, end: string): DayTime {
       [(times)]="times"
       [full]="full"
       [room]="room()"
+      [keepsPlace]="keepsPlace()"
       (editingSaved)="editing.push($event)"
     />
   `,
@@ -28,6 +29,7 @@ class Host {
   readonly times = signal<DayTimes>(NO_TIMES);
   readonly full = signal(false);
   readonly room = signal<number | null>(null);
+  readonly keepsPlace = signal(false);
   readonly editing: boolean[] = [];
 }
 
@@ -113,6 +115,16 @@ describe('HourColumn, its trash', () => {
       await fixture.whenStable();
 
       expect(kept()).toBe(true);
+    });
+
+    it('is kept whatever the room when the page asks for it', async () => {
+      await render();
+      fixture.componentInstance.keepsPlace.set(true);
+      fixture.componentInstance.room.set(39);
+      await fixture.whenStable();
+
+      expect(kept()).toBe(true);
+      expect(host().classList.contains('kept')).toBe(true);
     });
 
     it('says so on the column, for the page to bring what is under the columns right under it', async () => {

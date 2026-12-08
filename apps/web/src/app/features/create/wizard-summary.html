@@ -47,6 +47,7 @@
               (timesChange)="setTimes(column.date, $event)"
               [full]="full"
               [room]="room()"
+              [keepsPlace]="true"
               [touch]="touch"
               [saving]="saving()"
               (editingSaved)="editingSaved.set($event)"
@@ -154,21 +155,15 @@
   <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
 }
 
-@let closes = opened() !== null;
-<!-- The step is left only from the summary with every column closed, its corrections in sight. -->
 <app-step-pager
   [page]="first()"
   [pages]="places()"
   [backLabel]="'create.summary.back' | transloco"
-  [forwardLabel]="
-    closes
-      ? ('create.summary.close' | transloco)
-      : (finish()?.label ?? ('create.summary.next' | transloco))
-  "
-  [forwardIcon]="closes ? 'chevron-up' : finish() ? 'check' : 'arrow'"
+  [forwardLabel]="forward().label"
+  [forwardIcon]="forward().icon"
   [busy]="finish()?.busy ?? false"
   (back)="goBack()"
-  (forward)="closes ? close() : next.emit()"
+  (forward)="closeOrLeave()"
 />
 
 <ng-content />

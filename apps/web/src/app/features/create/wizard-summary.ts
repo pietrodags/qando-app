@@ -54,6 +54,11 @@ type SummaryOption =
     }
   | { readonly kind: 'whole-day'; readonly key: string };
 
+interface ForwardArrow {
+  readonly label: string;
+  readonly icon: 'arrow' | 'check' | 'chevron-up';
+}
+
 type SummaryColumn = TimeColumn & {
   readonly key: string;
   readonly name: string;
@@ -116,6 +121,15 @@ export class WizardSummary {
     this.window().columns.map((column) => this.viewOf(column)),
   );
   protected readonly years = computed<ColumnYears>(() => this.window().years);
+  protected readonly forward = computed<ForwardArrow>(() => {
+    if (this.opened() !== null) {
+      return { label: this.transloco.translate('create.summary.close'), icon: 'chevron-up' };
+    }
+    const finish = this.finish();
+    return finish
+      ? { label: finish.label, icon: 'check' }
+      : { label: this.transloco.translate('create.summary.next'), icon: 'arrow' };
+  });
 
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
   protected readonly opened = signal<string | null>(null);
@@ -169,11 +183,17 @@ export class WizardSummary {
       ? null
       : target.closest<HTMLElement>('[data-opens]');
     const date = column && this.host.contains(column) ? (column.dataset['opens'] ?? null) : null;
+    if (date !== null && this.finish()?.busy) return;
     this.opened.set(date);
     if (date !== null) this.focusOnceDrawn('.open app-hour-column');
   }
 
-  protected close(): void {
+  /** An open column is closed first, so that the arrow leaves the step from the summary as seen. */
+  protected closeOrLeave(): void {
+    if (this.opened() === null) {
+      this.next.emit();
+      return;
+    }
     this.openColumn()?.settle();
     this.closeBack();
   }

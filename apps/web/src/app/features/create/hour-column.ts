@@ -113,6 +113,11 @@ export class HourColumn {
   readonly full = input.required<Signal<boolean>>();
   /** The most the list may measure, in pixels; `null` sets no limit. */
   readonly room = input<number | null>(null);
+  /**
+   * The trash's place is kept whatever the room: for a page that measures the room with the place
+   * in it, where a place kept by the room would change the room it is kept by.
+   */
+  readonly keepsPlace = input(false);
   readonly touch = input(false);
   /** The "+" of every marked time is shown. */
   readonly saving = input(false);
@@ -240,6 +245,7 @@ export class HourColumn {
    * to bring what goes under the columns right under the place.
    */
   protected readonly kept = computed<boolean>(() => {
+    if (this.keepsPlace()) return true;
     const spare = this.scroller().spare();
     return spare === null || spare >= PLACE_PX;
   });

@@ -22,7 +22,6 @@ const SUNDAY = '2026-06-21';
 
 const STRIDE = 120;
 
-// Heroicons outline.
 const ARROW_RIGHT = 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3';
 const CHECK = 'm4.5 12.75 6 6 9-13.5';
 const CHEVRON_UP = 'm4.5 15.75 7.5-7.5 7.5 7.5';
@@ -340,6 +339,16 @@ describe('WizardSummary, correcting a column', () => {
     expect(forwardIcon()).toBe(CHECK);
   });
 
+  it('opens no column while what its tick set going is under way', async () => {
+    await render(withTimes());
+    fixture.componentInstance.finish.set({ label: 'Guardar los cambios', busy: true });
+    await fixture.whenStable();
+
+    await click(edit('sábado, 20 de junio'));
+
+    expect(open()).toEqual([]);
+  });
+
   it('opens another column pressed instead', async () => {
     await render(withTimes());
     await click(edit('sábado, 20 de junio'));
@@ -601,6 +610,17 @@ describe('WizardSummary, correcting a column', () => {
       // 800 − 10 − 400 − 100 leaves 290 px: seven hours.
       const hours = step().querySelector<HTMLElement>('app-hour-column .hours');
       expect(hours?.style.blockSize).toBe(`${String(7 * ROW + 6 * GAP)}px`);
+    });
+
+    it('keeps the place of the open column’s trash whatever the room, counted in what goes below the hours', async () => {
+      await render(withTimes(), false, { narrow: true });
+
+      await click(edit('sábado, 20 de junio'));
+
+      // 290 px hold seven hours, 281 px, and spare less than the trash's 40 px.
+      const hours = step().querySelector<HTMLElement>('app-hour-column .hours');
+      expect(hours?.style.blockSize).toBe(`${String(7 * ROW + 6 * GAP)}px`);
+      expect(step().querySelector('app-hour-column')?.classList.contains('kept')).toBe(true);
     });
   });
 
