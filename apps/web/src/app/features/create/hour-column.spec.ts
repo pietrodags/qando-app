@@ -383,10 +383,14 @@ describe('HourColumn', () => {
       return hour(time).parentElement!;
     }
 
-    function live(): string[] {
-      return hours()
-        .filter((each) => each.parentElement?.classList.contains('live'))
-        .map((each) => each.textContent.trim());
+    /** The hours of the range being made, as "anchor 10:00", "way 11:00", "reached 12:00". */
+    function drawn(): string[] {
+      return hours().flatMap((each) => {
+        const part = ['anchor', 'way', 'reached'].filter((name) =>
+          each.parentElement?.classList.contains(`drag-${name}`),
+        );
+        return part.map((name) => `${name} ${each.textContent.trim()}`);
+      });
     }
 
     function tip(): string | null {
@@ -500,18 +504,57 @@ describe('HourColumn', () => {
       expect(saved()).toEqual(['09:00']);
     });
 
-    it('is drawn while the mouse is dragged over the hours, and made when it is released', async () => {
+    it('is drawn hour by hour while the mouse is dragged, and made one band when it is released', async () => {
       await render(['12:15']);
 
       await dragTo('10:00', 13);
-      expect(marked()).toEqual(['10:00', '11', '12', '13:00']);
-      expect(live()).toEqual(['10:00', '11', '12', '13:00']);
+      expect(drawn()).toEqual(['anchor 10:00', 'way 11:00', 'way 12:15', 'reached 13:00']);
+      // Nothing is marked by the drag until it is released: a time under it is still itself.
+      expect(marked()).toEqual(['12:15']);
+      expect(rowOf('12:15').classList.contains('single')).toBe(true);
+      expect(rowOf('11:00').classList.contains('single')).toBe(false);
       expect(saved()).toEqual(['12:15']);
 
       await release();
       expect(saved()).toEqual(['10:00→13:00']);
       expect(marked()).toEqual(['10:00', '11', '12', '13:00']);
-      expect(live()).toEqual([]);
+      expect(drawn()).toEqual([]);
+    });
+
+    it('names the hours of a drag by their times alone, and gives them no arrows', async () => {
+      await renderTimes(at('08:00'));
+
+      await dragTo('10:00', 12);
+
+      expect(hour('11:00').getAttribute('aria-label')).toBe('11:00');
+      expect(arrows().map((each) => each.getAttribute('aria-label'))).toEqual([
+        '8:00, quince minutos antes',
+        '8:00, quince minutos después',
+      ]);
+    });
+
+    it('is drawn upwards from the hour pressed, the hour reached first', async () => {
+      await render();
+
+      await dragTo('12:00', 10);
+
+      expect(drawn()).toEqual(['reached 10:00', 'way 11:00', 'anchor 12:00']);
+    });
+
+    it('draws a range dragged by an end from its other end, which stays, with its minutes', async () => {
+      await renderTimes(range('10:30', '12:15'));
+
+      await dragTo('12:15', 14);
+
+      expect(drawn()).toEqual([
+        'anchor 10:30',
+        'way 11:00',
+        'way 12:00',
+        'way 13:00',
+        'reached 14:15',
+      ]);
+      await release();
+      expect(saved()).toEqual(['10:30→14:15']);
     });
 
     it('takes the click that follows the release as the drag’s own', async () => {
@@ -534,7 +577,7 @@ describe('HourColumn', () => {
       pointer(document, 'pointermove', middleOf(10) + 9);
       await fixture.whenStable();
 
-      expect(live()).toEqual(['10:00']);
+      expect(drawn()).toEqual(['anchor 10:00']);
       expect(list().classList.contains('empty')).toBe(false);
     });
 
@@ -543,15 +586,15 @@ describe('HourColumn', () => {
 
       await dragTo('11:00', 12);
 
-      expect(marked()).toEqual(['9:30', '11:00', '12:00', '15:00', '16:00']);
-      expect(live()).toEqual(['11:00', '12:00']);
+      expect(marked()).toEqual(['9:30', '15:00', '16:00']);
+      expect(drawn()).toEqual(['anchor 11:00', 'reached 12:00']);
     });
 
     it('draws nothing dragged from between its ends, and stays as it was', async () => {
       await renderTimes(range('10:00', '13:00'));
 
       await dragTo('11', 15);
-      expect(live()).toEqual([]);
+      expect(drawn()).toEqual([]);
       expect(marked()).toEqual(['10:00', '11', '12', '13:00']);
 
       await release();
@@ -581,44 +624,34 @@ describe('HourColumn', () => {
     });
 
     it('presses, holds and moves nothing while a drag is going on', async () => {
-      await renderTimes(range('10:00', '13:00'));
+      await renderTimes(at('08:00'), range('10:00', '13:00'));
       await dragTo('13:00', 15);
 
-      await click(hour('11'));
-      hour('11').focus();
+      await click(hour('11:00'));
+      hour('11:00').focus();
       await shiftEnter();
       await key('ArrowRight');
-      await click(arrow('10:00, quince minutos después'));
+      await click(arrow('8:00, quince minutos después'));
       expect(tip()).toBeNull();
-      expect(arrows().map((each) => each.getAttribute('aria-disabled'))).toEqual([
-        'true',
-        'true',
-        'true',
-        'true',
-      ]);
+      expect(arrows().map((each) => each.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
 
       await release();
-      expect(saved()).toEqual(['10:00→15:00']);
+      expect(saved()).toEqual(['08:00', '10:00→15:00']);
     });
 
-    it('moves no minutes while an hour is held, of the range drawn or of the times under it', async () => {
-      await render(['12:00']);
+    it('moves no minutes while an hour is held, of the range drawn or of the times beside it', async () => {
+      await render(['12:00', '15:00']);
       hour('10:00').focus();
       await shiftEnter();
       await key('ArrowDown');
       await key('ArrowDown');
 
       await key('ArrowRight');
-      await click(arrow('12:00, quince minutos después'));
-      expect(arrows().map((each) => each.getAttribute('aria-disabled'))).toEqual([
-        'true',
-        'true',
-        'true',
-        'true',
-      ]);
+      await click(arrow('15:00, quince minutos después'));
+      expect(arrows().map((each) => each.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
 
       await key('Escape');
-      expect(saved()).toEqual(['12:00']);
+      expect(saved()).toEqual(['12:00', '15:00']);
       expect(arrow('12:00, quince minutos después').getAttribute('aria-disabled')).toBe('false');
     });
 
@@ -650,12 +683,12 @@ describe('HourColumn', () => {
       it('begins once the finger has rested half a second on an hour, which says it is held', () => {
         restOn('10:00', 499);
         expect(rowOf('10:00').classList.contains('holding')).toBe(true);
-        expect(live()).toEqual([]);
+        expect(drawn()).toEqual([]);
 
         vi.advanceTimersByTime(1);
         fixture.detectChanges();
         expect(rowOf('10:00').classList.contains('holding')).toBe(false);
-        expect(live()).toEqual(['10:00']);
+        expect(drawn()).toEqual(['anchor 10:00']);
       });
 
       it('draws a ring over the row the finger rests on, until it is held', () => {
@@ -692,14 +725,14 @@ describe('HourColumn', () => {
         vi.advanceTimersByTime(300);
         pointer(document, 'pointermove', middleOf(15), 'touch');
         fixture.detectChanges();
-        expect(live()).toEqual([]);
+        expect(drawn()).toEqual([]);
       });
 
       it('follows the finger that slides after its rest, and is made where it lifts', () => {
         restOn('10:00', 500);
         pointer(document, 'pointermove', middleOf(12), 'touch');
         fixture.detectChanges();
-        expect(live()).toEqual(['10:00', '11', '12:00']);
+        expect(drawn()).toEqual(['anchor 10:00', 'way 11:00', 'reached 12:00']);
 
         lift('10:00');
         expect(saved()).toEqual(['10:00→12:00', '14:15']);
@@ -744,7 +777,7 @@ describe('HourColumn', () => {
         expect(tip()).toBe(END_TIP);
         expect(host().querySelector('app-tooltip')?.getAttribute('aria-hidden')).toBe('true');
         expect(heard()).toBe(END_TIP);
-        expect(live()).toEqual(['10:00']);
+        expect(drawn()).toEqual(['anchor 10:00']);
         expect(saved()).toEqual([]);
       });
 
@@ -756,7 +789,7 @@ describe('HourColumn', () => {
         await key('ArrowDown');
         await key('ArrowDown');
 
-        expect(live()).toEqual(['10:00', '11', '12:00']);
+        expect(drawn()).toEqual(['anchor 10:00', 'way 11:00', 'reached 12:00']);
         expect(tip()).toBeNull();
         expect(heard()).toBe(END_TIP);
         expect(saved()).toEqual([]);
@@ -771,7 +804,7 @@ describe('HourColumn', () => {
         await enter();
 
         expect(saved()).toEqual(['09:00→10:00']);
-        expect(live()).toEqual([]);
+        expect(drawn()).toEqual([]);
         expect(heard()).toBe('');
         expect(document.activeElement).toBe(hour('9:00'));
       });
@@ -882,7 +915,7 @@ describe('HourColumn', () => {
         await shiftEnter();
 
         await dragTo('14:00', 15);
-        expect(live()).toEqual(['14:00', '15:00']);
+        expect(drawn()).toEqual(['anchor 14:00', 'reached 15:00']);
         expect(heard()).toBe('');
 
         await release();

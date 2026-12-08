@@ -42,6 +42,8 @@ export interface HourMark {
 export interface HourDrag {
   /** From the hour that stays to the hour reached; a time of its own when they are one. */
   readonly drawn: DayTime;
+  /** The hour that stays: the hour pressed, or the other end of the range dragged by an end. */
+  readonly anchor: number;
   /** The times of the day with `drawn` among the marked ones, in order. */
   readonly times: DayTimes;
 }
@@ -84,7 +86,7 @@ export function dragHours(day: DayTimes, from: number, to: number, full: boolean
     (other) => other.kind === 'range' || hourOf(other.at) < first || hourOf(other.at) > last,
   );
   const drawing = { ...day, marked: inOrder([...kept, drawn]) };
-  return adds(day, drawing, full) ? null : { drawn, times: drawing };
+  return adds(day, drawing, full) ? null : { drawn, anchor, times: drawing };
 }
 
 export function shiftQuarter(day: DayTimes, hour: number, by: -1 | 1, full: boolean): DayTimes {

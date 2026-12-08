@@ -180,8 +180,25 @@ describe('HourColumn, its saved times', () => {
       await render({ marked: [at('11:00')], saved: [range('10:00', '12:15'), at('12:00')] });
 
       expect(rowsWith('saved')).toEqual(['10:00', '12:00']);
-      expect(rowsWith('joined')).toEqual(['10:00']);
+      expect(rowsWith('joined')).toEqual([]);
       expect(pressed()).toEqual(['11:00']);
+    });
+
+    it('leaves a time marked on a saved band as far from the band above it as from the band under it', async () => {
+      await render({ marked: [at('14:00')], saved: [range('13:00', '16:00')] });
+
+      expect(rowsWith('saved')).toEqual(['13:00', '15:00', '16:00']);
+      expect(rowsWith('joined')).toEqual(['15:00']);
+    });
+
+    it('leaves a range being drawn on a saved band as far from the band above it as from the band under it', async () => {
+      await render({ saved: [range('09:00', '14:00')] });
+
+      await shiftEnter('11:00');
+      await key('ArrowDown');
+
+      expect(rowsWith('saved')).toEqual(['9:00', '10:00', '13:00', '14:00']);
+      expect(rowsWith('joined')).toEqual(['9:00', '13:00']);
     });
 
     it('joins the hours of each saved range, and not two saved times that only touch', async () => {
@@ -833,7 +850,7 @@ describe('HourColumn, its saved times', () => {
 
         expect(model()).toEqual(SAVED);
         expect(rowsWith('edited')).toEqual(['10:00', '11', '12:00']);
-        expect(rowsWith('live')).toEqual([]);
+        expect(host().querySelector('.drag-anchor, .drag-way, .drag-reached')).toBeNull();
       });
     });
 

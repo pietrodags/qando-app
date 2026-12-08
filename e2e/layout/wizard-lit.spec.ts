@@ -111,17 +111,18 @@ test('the marked day a drag of the mouse reaches keeps its teal, as when the key
   await expect(reached).toHaveCSS('color', teal);
 });
 
-test('the ends of a range of hours being drawn read at 4.5:1 on their green', async ({ page }) => {
+test('the hours of a range of hours being drawn read at 4.5:1 on their green and on white', async ({
+  page,
+}) => {
   await openTimes(page);
   const column = columns(page).first();
   await column.locator('button.time', { hasText: /^\s*11\s*:/ }).focus();
   // Before the range grows, the hint's shadow falls on the top of the hour held.
   for (const key of ['Shift+Enter', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(key);
-  await expect(column.locator('.row.live')).toHaveCount(3);
-  const ends = column.locator('.row.live:not(.between) button.time');
-  await expect(ends).toHaveCount(2);
-  for (const end of await ends.all()) {
-    await expectReadable(page, end);
+  const drawn = column.locator('.row.drag-anchor, .row.drag-way, .row.drag-reached');
+  await expect(drawn).toHaveCount(3);
+  for (const hour of await drawn.locator('button.time').all()) {
+    await expectReadable(page, hour);
   }
 });
 
