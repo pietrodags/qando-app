@@ -133,7 +133,8 @@
   }
 
   // One band with no gaps: a range fills the gap under each of its hours but the last, and two
-  // ranges that touch fill the gap between them, but for a saved time being edited.
+  // marked ranges that touch fill the gap between them. A saved time being edited is no marked
+  // time: white stays between it and a marked range, as between the saved band and what is marked.
   &.start::after,
   &.between::after,
   &.end:not(.edited) + &.start:not(.edited)::before {

@@ -91,8 +91,8 @@ function extent(line: readonly Rgb[], ink: Rgb): { start: number; end: number } 
 }
 
 /**
- * The runs of the inks along the pixels, as "band 35". Pixels of no ink are left out: the digits and
- * arrows over a band do not cut it in two.
+ * The runs of the inks along the pixels, as "band 35". Pixels of no ink are left out: the digits
+ * and arrows over a band do not cut it in two.
  */
 function runs(line: readonly Rgb[], colours: Record<Ink, Rgb>): string[] {
   const named = line.map(
