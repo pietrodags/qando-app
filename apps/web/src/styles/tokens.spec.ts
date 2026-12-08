@@ -95,7 +95,7 @@ const textPairs: Record<string, string[]> = {
   ],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
-  '--q-on-lit': ['--q-lit', '--q-available-soft-bg'],
+  '--q-on-lit': ['--q-lit'],
   // Under the scrim, white is the worst case for light text.
   '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],

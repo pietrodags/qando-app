@@ -133,3 +133,22 @@ test('a saved time under the mouse reads at 4.5:1 on its green', async ({ page }
   await view.hover();
   await expectReadable(page, view);
 });
+
+test('a saved time pinned by a click keeps its teal under the mouse, as when pinned by the keys', async ({
+  page,
+}) => {
+  await openTimes(page);
+  const column = columns(page).first();
+  await save(page, column, 11);
+  const view = pill(column, '11:00').locator('button.pill-view');
+  await view.click();
+  await expect(view).toHaveAttribute('aria-pressed', 'true');
+  const teal = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--q-on-available)';
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  });
+  await expect(view).toHaveCSS('color', teal);
+});

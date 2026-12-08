@@ -176,7 +176,7 @@ test('the chips of dates that overlap show their focus and pass the checks, in t
   );
 });
 
-test('the days of an overlap, painted for a preferred chip under the mouse, read at 4.5:1', async ({
+test('the days of an overlap, painted for a preferred chip under the mouse, read at 4.5:1, its middle days faint', async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -188,11 +188,22 @@ test('the days of an overlap, painted for a preferred chip under the mouse, read
   await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
   await page.getByRole('button', { name: /^Mar 7 – Vie 10, .*: Disponible$/ }).dblclick();
   await expect(page.getByRole('button', { name: /^Mar 7 – Vie 10, .*: Preferido$/ })).toBeVisible();
-  // Its first and last days: the days between them are faint on purpose.
   const ends = page.locator('.day.outlined.painted.preferred:not(.middle)');
   await expect(ends).toHaveCount(2);
   for (const day of await ends.all()) {
     await expectReadable(page, day);
+  }
+  const faint = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--q-on-range-middle)';
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  });
+  const middles = page.locator('.day.outlined.painted.preferred.middle');
+  await expect(middles).toHaveCount(2);
+  for (const day of await middles.all()) {
+    await expect(day).toHaveCSS('color', faint);
   }
 });
 
