@@ -65,8 +65,8 @@ async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
   return colours;
 }
 
-/** `ink`, translucent or not, as the screen shows it on the opaque `behind`. */
 function laidOn(ink: string, behind: string): string {
+  if (!/^rgba?\(/.test(ink)) throw new Error(`Not read as rgb(): ${ink}`);
   const [red = 0, green = 0, blue = 0, alpha = 1] = (ink.match(/[\d.]+/g) ?? []).map(Number);
   const under = (behind.match(/\d+/g) ?? []).map(Number);
   const shown = [red, green, blue].map((channel, index) =>

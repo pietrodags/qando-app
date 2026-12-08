@@ -24,8 +24,10 @@ function stops(name: string): string[] {
     return stops(top).flatMap((stop) => stops(under).map((below) => over(stop, below)));
   }
   const value = token(name);
-  const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)/gi);
-  return colours ?? [value];
+  const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|\btransparent\b/gi);
+  return (
+    colours?.map((colour) => (colour === 'transparent' ? 'rgba(0, 0, 0, 0)' : colour)) ?? [value]
+  );
 }
 
 const neutralSurfaces = ['--q-page-bg', '--q-surface', '--q-card-bg', '--q-button-bg'];
