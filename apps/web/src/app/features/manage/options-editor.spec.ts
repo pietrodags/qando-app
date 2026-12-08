@@ -519,6 +519,60 @@ describe('OptionsEditor', () => {
       expect(at().url).toBe('/manage/k3Jd9');
     });
 
+    async function failed(): Promise<void> {
+      await click(forward());
+      httpTesting.expectOne(OPTIONS).flush(null, { status: 500, statusText: 'Server Error' });
+      await update();
+    }
+
+    it('saves with "Reintentar" as with the arrow: a day held is taken', async () => {
+      await opened(cena);
+      await failed();
+
+      day(30).focus();
+      day(30).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }),
+      );
+      await update();
+      await click(retry());
+
+      expect(sent().options).toContainEqual({
+        dates: { kind: 'single', date: '2026-11-30' },
+        time: null,
+      });
+    });
+
+    it('hides "Reintentar" while the smart calendar is open or no date is marked, the failure still said', async () => {
+      await opened(cena);
+      await failed();
+      const asker = card().querySelector<HTMLButtonElement>(
+        'button[aria-label="Generar fechas con IA"]',
+      );
+      if (!asker) throw new Error('No button of the smart calendar');
+
+      await click(asker);
+      expect(card().querySelector('.failure button')).toBeNull();
+      expect(alerts()).toContain(FAILED);
+      await click(asker);
+      expect(retry()).not.toBeNull();
+
+      const trash = card().querySelector<HTMLButtonElement>(
+        'button[aria-label="Limpiar selección"]',
+      );
+      if (!trash) throw new Error('No trash');
+      await click(trash);
+      const yes = [...card().querySelectorAll<HTMLButtonElement>('.tools button')].find(
+        (each) => each.textContent.trim() === 'Sí',
+      );
+      if (!yes) throw new Error('No "Sí"');
+      await click(yes);
+      expect(card().querySelector('.failure button')).toBeNull();
+      expect(alerts()).toEqual([FAILED]);
+
+      await click(day(30));
+      expect(retry()).not.toBeNull();
+    });
+
     it('goes nowhere when the answer comes after leaving the editor', async () => {
       await opened(cena);
 
@@ -585,8 +639,10 @@ describe('OptionsEditor', () => {
       expect(alerts()).toEqual([FAILED]);
 
       await click(forward());
-
       expect(retry()).not.toBeNull();
+
+      await click(retry());
+      expect(httpTesting.expectOne(OPTIONS).request.method).toBe('PUT');
     });
 
     it("keeps the page as tall as was seen of it as the times and their summary take each other's place, and lets it go on another card", async () => {

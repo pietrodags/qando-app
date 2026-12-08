@@ -166,6 +166,11 @@ export class OptionsEditor {
     }
   }
 
+  protected retry(replacing: readonly string[], dates: WizardDates | undefined): void {
+    if (dates) dates.goOn();
+    else void this.save(replacing);
+  }
+
   private back(eventId: string, notSaved: OptionsNotSaved | null = null): void {
     if (this.present) backToManagement(this.router, eventId, notSaved, this.trail().back?.state);
   }

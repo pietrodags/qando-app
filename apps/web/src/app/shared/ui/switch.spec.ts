@@ -6,19 +6,24 @@ import switchStyles from './switch.scss' with { loader: 'text' };
 
 @Component({
   imports: [Switch],
-  template: `<app-switch [(on)]="on">Horario</app-switch>`,
+  template: `<app-switch [on]="on()" (pressed)="take($event)">Horario</app-switch>`,
 })
 class Host {
   readonly on = signal(false);
+  taking = true;
+  readonly asked: boolean[] = [];
+
+  take(on: boolean): void {
+    this.asked.push(on);
+    if (this.taking) this.on.set(on);
+  }
 }
 
 @Component({
   imports: [Switch],
-  template: `<app-switch label="Generar fechas con IA" [(on)]="on"><svg /></app-switch>`,
+  template: `<app-switch label="Generar fechas con IA" [on]="false"><svg /></app-switch>`,
 })
-class DrawnHost {
-  readonly on = signal(false);
-}
+class DrawnHost {}
 
 describe('Switch', () => {
   let fixture: ComponentFixture<Host>;
@@ -55,11 +60,23 @@ describe('Switch', () => {
   it('is turned on by a press and off by the next one, and says so each time', async () => {
     await press();
     expect(box().checked).toBe(true);
-    expect(fixture.componentInstance.on()).toBe(true);
+    expect(fixture.componentInstance.asked).toEqual([true]);
 
     await press();
     expect(box().checked).toBe(false);
-    expect(fixture.componentInstance.on()).toBe(false);
+    expect(fixture.componentInstance.asked).toEqual([true, false]);
+  });
+
+  it('stays as it was after a press the page does not take', async () => {
+    fixture.componentInstance.taking = false;
+
+    await press();
+    expect(fixture.componentInstance.asked).toEqual([true]);
+    expect(box().checked).toBe(false);
+
+    await press();
+    expect(fixture.componentInstance.asked).toEqual([true, true]);
+    expect(box().checked).toBe(false);
   });
 
   it('shows what it is told', async () => {

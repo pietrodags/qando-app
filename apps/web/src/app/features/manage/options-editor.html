@@ -1,13 +1,13 @@
 <main class="page">
   @if (view.hasValue()) {
     @if (view.value(); as draft) {
-      <ng-template #ending let-saves let-correcting="correcting">
+      <ng-template #ending let-saves let-stopped="stopped" let-dates="dates">
         @if (saves && failed()) {
           <div class="failure">
             <p role="alert">{{ 'manage.editor.failed' | transloco }}</p>
-            <!-- In the summary it saves only with every column closed, as the arrow forward. -->
-            @if (!correcting) {
-              <button type="button" class="retry" (click)="save(draft.replacing)">
+            <!-- It saves only where the arrow forward could. -->
+            @if (!stopped) {
+              <button type="button" class="retry" (click)="retry(draft.replacing, dates)">
                 {{ 'common.retry' | transloco }}
               </button>
             }
@@ -26,6 +26,7 @@
       <app-step-stack [(current)]="step" [locked]="saving()">
         <ng-template [appStep]="'manage.editor.dates' | transloco">
           <app-wizard-dates
+            #datesStep
             [(selection)]="dates"
             [(month)]="month"
             [(phrase)]="phrase"
@@ -37,7 +38,11 @@
           >
             <ng-container
               [ngTemplateOutlet]="ending"
-              [ngTemplateOutletContext]="{ $implicit: !timesAsked() }"
+              [ngTemplateOutletContext]="{
+                $implicit: !timesAsked(),
+                stopped: datesStep.stopped(),
+                dates: datesStep,
+              }"
             />
           </app-wizard-dates>
         </ng-template>
@@ -54,7 +59,7 @@
               >
                 <ng-container
                   [ngTemplateOutlet]="ending"
-                  [ngTemplateOutletContext]="{ $implicit: true, correcting: summary.correcting() }"
+                  [ngTemplateOutletContext]="{ $implicit: true, stopped: summary.correcting() }"
                 />
               </app-wizard-summary>
             } @else {

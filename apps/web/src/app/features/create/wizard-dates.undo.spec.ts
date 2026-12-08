@@ -240,6 +240,53 @@ describe('WizardDates: undoing what a phrase replaced', () => {
       expect(selection().singles).toEqual([june(20)]);
     });
 
+    describe('during a drag', () => {
+      let under: Element | null = null;
+
+      beforeEach(() => {
+        // jsdom has neither.
+        document.elementFromPoint = () => under;
+        Element.prototype.setPointerCapture = () => undefined;
+      });
+
+      afterEach(() => {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+        Reflect.deleteProperty(Element.prototype, 'setPointerCapture');
+      });
+
+      function fire(target: Element, type: string, x: number, buttons = 1, over = target): void {
+        under = over;
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            clientX: x,
+            buttons,
+            pointerType: 'mouse',
+            pointerId: 1,
+          }),
+        );
+      }
+
+      it('puts the dates back, and the drag goes on over them', async () => {
+        await render(THREE);
+        await ask(days(june(29)));
+        fire(day(17), 'pointerdown', 100);
+        fire(day(18), 'pointerenter', 200);
+        fire(day(18), 'pointermove', 200);
+        await fixture.whenStable();
+
+        await click(undo());
+        expect(selection().singles).toEqual([june(20)]);
+        fire(document.body, 'pointerup', 200, 0, day(18));
+        await fixture.whenStable();
+
+        expect(selection().singles).toEqual([june(20)]);
+        expect(selection().saved).toEqual(THREE.saved);
+        expect(selection().ranges).toHaveLength(2);
+        expect(selection().ranges).toContainEqual({ start: june(17), end: june(18) });
+      });
+    });
+
     it('goes back one phrase only: after two, to what the first one left', async () => {
       await render(THREE);
       await ask(days(june(29)));
@@ -255,6 +302,17 @@ describe('WizardDates: undoing what a phrase replaced', () => {
   });
 
   describe('the message goes', () => {
+    it('when the step goes on: its dates are taken as they are', async () => {
+      await render(THREE);
+      fixture.componentRef.setInput('finish', { label: 'Guardar opciones', busy: false });
+      await ask(days(june(29)));
+
+      await click(button('Guardar opciones'));
+
+      expect(said()).toBeNull();
+      expect(selection().singles).toEqual([june(29)]);
+    });
+
     it('when a day is pressed: the dates are no longer those of the phrase', async () => {
       await render(THREE);
       await ask(days(june(29)));

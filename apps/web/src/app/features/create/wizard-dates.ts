@@ -164,15 +164,18 @@ export class WizardDates implements OnInit {
 
   protected readonly held = signal<string | null>(null);
   /**
-   * `dates`: the selection as it was when the drag began. The drag is made over it, whatever leaves
-   * the selection before the release.
+   * `dates`: what the drag is made over, whatever leaves the selection before the release: the
+   * selection as it was when the drag began, or the dates "Deshacer" has put back since.
    */
   private readonly pointerDrag = signal<{ span: DayDragSpan; dates: DateSelection } | null>(null);
-  /**
-   * Until the release nothing else changes the dates or goes on: a key or another finger may press
-   * meanwhile.
-   */
   private readonly dragging = computed<boolean>(() => this.pointerDrag() !== null);
+  private readonly saving = computed<boolean>(() => this.finish()?.busy === true);
+  /**
+   * Meanwhile nothing on the step changes the dates, opens the smart calendar (in the tick's place)
+   * or goes on, though a key or another finger may press: a drag's release is built on the dates of
+   * its start, and the save has sent them already.
+   */
+  private readonly still = computed<boolean>(() => this.dragging() || this.saving());
   private readonly drag = computed<Drag | null>(() => {
     const pointer = this.pointerDrag();
     if (pointer) return dragDays(pointer.dates, pointer.span.from, pointer.span.to);
@@ -265,6 +268,11 @@ export class WizardDates implements OnInit {
   protected readonly empty = computed<boolean>(
     () => !hasDates(this.drag()?.result ?? this.selection()),
   );
+  /**
+   * The arrow forward cannot go on: the smart calendar's box is open in its place, or no date is
+   * marked.
+   */
+  readonly stopped = computed<boolean>(() => this.asking() || this.empty());
 
   protected readonly timesOffered = computed<boolean>(() => this.selection().singles.length > 0);
   protected readonly timed = computed<boolean>(() => this.selection().timed);
@@ -341,7 +349,7 @@ export class WizardDates implements OnInit {
    * (`clicked`).
    */
   protected press(date: string): void {
-    if (this.dragging() || holds(this.pinned(), date)) return;
+    if (this.still() || holds(this.pinned(), date)) return;
     this.rereadToday();
     // The day was drawn before midnight: it is yesterday now.
     if (date < this.firstDay()) return;
@@ -354,7 +362,7 @@ export class WizardDates implements OnInit {
   }
 
   protected hold(date: string): void {
-    if (this.dragging()) return;
+    if (this.still()) return;
     this.pinned.set(null);
     this.adding.set(false);
     this.rereadToday();
@@ -362,6 +370,8 @@ export class WizardDates implements OnInit {
   }
 
   protected dragged(span: DayDragSpan | null): void {
+    // A press made before the box opened may become a drag under it.
+    if (this.saving() || this.asking()) return;
     this.held.set(null);
     this.pinned.set(null);
     this.adding.set(false);
@@ -391,13 +401,14 @@ export class WizardDates implements OnInit {
   }
 
   protected save(range: DateRange, day: string): void {
+    if (this.still()) return;
     this.rereadToday();
     this.selection.update((selection) => saveRange(selection, range));
     this.focusDay(day);
   }
 
   protected remove(range: DateRange): void {
-    if (this.dragging()) return;
+    if (this.still()) return;
     this.rereadToday();
     this.selection.update((selection) => removeSaved(selection, range));
     // The pills pass the focus on among themselves; with none left on screen it goes to the
@@ -407,11 +418,12 @@ export class WizardDates implements OnInit {
   }
 
   protected setTimed(timed: boolean): void {
+    if (this.still()) return;
     this.selection.update((selection) => withTimesAsked(selection, timed));
   }
 
   protected clear(): void {
-    if (this.dragging()) return;
+    if (this.still()) return;
     this.rereadToday();
     this.held.set(null);
     this.notices.set([]);
@@ -528,6 +540,7 @@ export class WizardDates implements OnInit {
   }
 
   protected ask(asking: boolean): void {
+    if (this.still()) return;
     this.held.set(null);
     this.asking.set(asking);
   }
@@ -571,6 +584,9 @@ export class WizardDates implements OnInit {
 
   private undo(dates: DateSelection, month: string): void {
     this.held.set(null);
+    // The message is gone once pressed: a drag under way goes on over the dates put back, or its
+    // release would take them away.
+    this.pointerDrag.update((drag) => drag && { ...drag, dates });
     this.selection.set(dates);
     this.month.set(month);
     this.notices.set([]);
@@ -579,13 +595,21 @@ export class WizardDates implements OnInit {
     this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
   }
 
-  protected goOn(): void {
-    if (this.dragging() || this.finish()?.busy === true) return;
+  /**
+   * What a press on the arrow forward does, for another way on that the page offers: nothing during
+   * a drag or the save, while the smart calendar's box is open or with no date marked; a day held
+   * is taken.
+   */
+  goOn(): void {
+    if (this.still() || this.asking()) return;
     this.rereadToday();
     // A day still held is taken as when it is pressed again.
     const held = this.held();
     if (held !== null) this.choose(held, held);
-    if (!this.empty()) this.next.emit();
+    if (this.empty()) return;
+    // Going on takes the phrase's dates as they are.
+    this.withdrawUndo();
+    this.next.emit();
   }
 
   private choose(held: string, last: string): void {
