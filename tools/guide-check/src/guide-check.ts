@@ -1,3 +1,6 @@
+import { compile, parse, postprocess, preprocess } from 'micromark';
+import { gfm, gfmHtml } from 'micromark-extension-gfm';
+import { type DefaultTreeAdapterTypes, defaultTreeAdapter, parseFragment } from 'parse5';
 import ts from 'typescript';
 
 /** Folders with no section: generated, local-only or tool data, wherever they are. */
@@ -14,14 +17,18 @@ const GENERATED_NAMES = new Set([
 /** Generated folders that are committed, by path. */
 const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
-const SECTION_HEADING = /^### `([^`]+)`\s*$/;
+/**
+ * The elements that separate the words beside them within a line of GitHub's page: a code span's
+ * box, an image and a footnote's number. micromark writes a line ending between blocks and cells
+ * and after a line break, which separates them too; bold, italics and links join them.
+ */
+const APART = new Set(['code', 'img', 'sup']);
 
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
- * Every place where the guide and the code disagree, one line each (`✗ <folder>: …`); empty when
- * the guide is up to date. It checks that every folder has its section and every public piece is
- * named there, not that what the guide says of them is true.
+ * Empty when the guide is up to date. It checks that every folder has its section and every public
+ * piece is named there, not that what the guide says of them is true.
  *
  * @param paths every file of the repository, relative to its root with `/` separators.
  * @param read the contents of one of `paths`; only the TypeScript sources the guide must describe
@@ -32,21 +39,20 @@ export function guideProblems(
   paths: readonly string[],
   read: (path: string) => string,
 ): string[] {
-  const sections = folderSections(guide);
+  const { sections, misread } = readGuide(guide);
   const files = paths.filter((path) => !isGenerated(path));
   const folders = foldersOf(files);
-  const problems: string[] = [];
+  const problems = [...misread];
 
   for (const folder of folders) {
-    const texts = sections.get(folder);
-    if (texts === undefined) {
+    const section = sections.get(folder);
+    if (section === undefined) {
       problems.push(`✗ ${folder}: the folder has no section in the guide`);
       continue;
     }
-    if (texts.length > 1) {
+    if (section.headings > 1) {
       problems.push(`✗ ${folder}: the folder has more than one section in the guide`);
     }
-    const section = texts.join('\n');
     for (const path of files.filter((file) => folderOf(file) === folder && isDescribed(file))) {
       problems.push(...sourceProblems(folder, fileName(path), read(path), section));
     }
@@ -59,33 +65,139 @@ export function guideProblems(
   return problems;
 }
 
-function folderSections(guide: string): Map<string, string[]> {
-  const found: { folder: string; lines: string[] }[] = [];
-  let inFolders = false;
-  let current: string[] | undefined;
-  for (const line of guide.split('\n')) {
-    if (line.startsWith('## ')) {
-      inFolders = line.trim() === '## Folders';
-      current = undefined;
-    } else if (line.startsWith('### ')) {
-      const folder = inFolders ? SECTION_HEADING.exec(line)?.[1] : undefined;
-      current = undefined;
-      if (folder !== undefined) {
-        current = [];
-        found.push({ folder, lines: current });
-      }
-    } else {
-      current?.push(line);
-    }
-  }
-  const sections = new Map<string, string[]>();
-  for (const { folder, lines } of found) {
-    sections.set(folder, [...(sections.get(folder) ?? []), lines.join('\n')]);
-  }
-  return sections;
+type Node = DefaultTreeAdapterTypes.Node;
+type Element = DefaultTreeAdapterTypes.Element;
+type Event = ReturnType<typeof postprocess>[number];
+
+/** A folder's sections, read together in the order of the page. */
+interface Section {
+  headings: number;
+  text: string;
+  /** Each table row with a component's name in bold code (`**`VotePage`**`), in order. */
+  readonly rows: { readonly name: string; readonly text: string }[];
 }
 
-function sourceProblems(folder: string, file: string, source: string, section: string): string[] {
+/**
+ * The sections of the page GitHub shows: the guide rendered with GitHub's extensions, then read as
+ * a browser reads the page.
+ */
+function readGuide(guide: string): { sections: Map<string, Section>; misread: string[] } {
+  const options = { extensions: [gfm()], htmlExtensions: [gfmHtml()] };
+  const events = postprocess(
+    parse(options)
+      .document()
+      .write(preprocess()(guide, undefined, true)),
+  );
+  const sections = new Map<string, Section>();
+  let inFolders = false;
+  let current = emptySection();
+  const visit = (node: Node): void => {
+    if (defaultTreeAdapter.isTextNode(node)) {
+      current.text += node.value;
+      return;
+    }
+    if (!defaultTreeAdapter.isElementNode(node)) return;
+    if (node.tagName === 'h2') {
+      inFolders = textIn(node) === 'Folders';
+      current = emptySection();
+      return;
+    }
+    if (node.tagName === 'h3') {
+      const folder = inFolders ? onlyCode(node) : undefined;
+      current = emptySection();
+      if (folder !== undefined) {
+        current = sections.get(folder) ?? current;
+        sections.set(folder, current);
+      }
+      current.headings += 1;
+      return;
+    }
+    const name = node.tagName === 'strong' ? onlyCode(node) : undefined;
+    const row = rowOf(node);
+    if (name !== undefined && row !== undefined) current.rows.push({ name, text: textIn(row) });
+    const apart = APART.has(node.tagName) ? '\n' : '';
+    current.text += apart;
+    node.childNodes.forEach(visit);
+    current.text += apart;
+  };
+  parseFragment(compile(options)(events)).childNodes.forEach(visit);
+  return { sections, misread: misreadLines(guide, events) };
+}
+
+/**
+ * The lines GitHub may show otherwise than this check reads them: HTML, which the check reads as
+ * text and GitHub by rules of its own (an older CommonMark, its sanitizer) that no library
+ * reproduces; a `<` that GitHub alone may take for the start of HTML (`<source`); and `\\|` outside
+ * a code block, which GitHub's tables take for an escaped `|`.
+ */
+function misreadLines(guide: string, events: readonly Event[]): string[] {
+  // Each token is in two events, its start and its end; the lines are kept once.
+  const tokens = events.map(([, token]) => token);
+  const code = tokens.filter(({ type }) => type === 'codeFenced' || type === 'codeIndented');
+  const problems = tokens
+    .filter(({ type }) => type === 'htmlFlow' || type === 'htmlText')
+    .map(({ start }) => ({
+      line: start.line,
+      text: 'HTML, which GitHub shows by rules of its own: write it in Markdown',
+    }));
+  for (const [, token, context] of events) {
+    if (token.type === 'data' && /<[a-z/!?]/i.test(context.sliceSerialize(token))) {
+      problems.push({
+        line: token.start.line,
+        text: '"<", which GitHub may take for the start of HTML: write it "\\<"',
+      });
+    }
+  }
+  guide.split(/\r\n|\r|\n/).forEach((text, index) => {
+    const line = index + 1;
+    if (
+      text.includes('\\\\|') &&
+      !code.some(({ start, end }) => start.line <= line && line <= end.line)
+    ) {
+      problems.push({
+        line,
+        text: '"\\\\|", which a table on GitHub reads as an escaped "|": write it another way',
+      });
+    }
+  });
+  const lines = problems
+    .toSorted((a, b) => a.line - b.line)
+    .map(({ line, text }) => `✗ guide, line ${line}: ${text}`);
+  return [...new Set(lines)];
+}
+
+function emptySection(): Section {
+  return { headings: 0, text: '', rows: [] };
+}
+
+function shownText(node: Node): string {
+  if (defaultTreeAdapter.isTextNode(node)) return node.value;
+  if (!defaultTreeAdapter.isElementNode(node)) return '';
+  const text = textIn(node);
+  return APART.has(node.tagName) ? `\n${text}\n` : text;
+}
+
+function textIn(element: Element): string {
+  return element.childNodes.map(shownText).join('');
+}
+
+function onlyCode(element: Element): string | undefined {
+  const [code, ...rest] = element.childNodes;
+  return code !== undefined &&
+    rest.length === 0 &&
+    defaultTreeAdapter.isElementNode(code) &&
+    code.tagName === 'code'
+    ? textIn(code)
+    : undefined;
+}
+
+function rowOf(element: Element): Element | undefined {
+  const parent = element.parentNode;
+  if (parent === null || !defaultTreeAdapter.isElementNode(parent)) return undefined;
+  return parent.tagName === 'tr' ? parent : rowOf(parent);
+}
+
+function sourceProblems(folder: string, file: string, source: string, section: Section): string[] {
   const { exports, classes } = publicPieces(file, source);
   const problems = exports.flatMap((name) => {
     if (!isIdentifier(name)) {
@@ -93,13 +205,13 @@ function sourceProblems(folder: string, file: string, source: string, section: s
         `✗ ${folder}: export ${JSON.stringify(name)} (${file}) is not an identifier, so the guide cannot name it`,
       ];
     }
-    return names(section, name)
+    return names(section.text, name)
       ? []
       : [`✗ ${folder}: export "${name}" (${file}) is not in the guide`];
   });
   for (const { name, members } of classes) {
     if (members.length === 0 || !isIdentifier(name)) continue;
-    const row = section.split('\n').find((line) => line.includes(`**\`${name}\`**`));
+    const row = section.rows.find((candidate) => candidate.name === name)?.text;
     if (row === undefined) {
       problems.push(`✗ ${folder}: component "${name}" (${file}) has no row in the guide`);
       continue;

@@ -21,6 +21,10 @@ function guide(sections: Record<string, string>): string {
   return `# Code guide\n\n## Flows\n\n### Vote\n\nA flow, not a folder.\n\n## Folders\n\n${body}`;
 }
 
+function row(line: string): string {
+  return `| Component | Inputs → outputs | What |\n| --- | --- | --- |\n${line}`;
+}
+
 function problems(sections: Record<string, string>, files: Record<string, string>): string[] {
   const { paths, read } = repo(files);
   return guideProblems(guide(sections), paths, read);
@@ -58,6 +62,16 @@ describe('guideProblems', () => {
       ]);
     });
 
+    it('reads the sections of a folder together', () => {
+      const { paths, read } = repo({
+        'a.ts': 'export const vote = 1;\nexport const saveVote = 2;',
+      });
+      const twice = `## Folders\n\n### \`.\`\n\nSaves \`vote\`.\n\n### \`.\`\n\nAnd \`saveVote\`.\n`;
+      expect(guideProblems(twice, paths, read)).toEqual([
+        '✗ .: the folder has more than one section in the guide',
+      ]);
+    });
+
     it('lists the folders in path order, the root first', () => {
       expect(
         problems(
@@ -73,7 +87,7 @@ describe('guideProblems', () => {
       ]);
     });
 
-    it('takes only a heading that is exactly a path, before or after the Folders heading', () => {
+    it('takes only a heading that is exactly a path, as GitHub shows headings', () => {
       const { paths, read } = repo({ 'package.json': '{}' });
       const text = [
         '### `before-any-part`',
@@ -81,10 +95,23 @@ describe('guideProblems', () => {
         '### `.`',
         'Root.',
         '### `.` and more',
-        ' ### `indented`',
+        '### see `elsewhere`',
+        '### **`bold`**',
+        '###',
+        '### ![a picture](x.png) `pictured`',
+        '# `top`',
+        '#### `deeper`',
+        '   ### `indented`',
+        '',
+        '    ### `code`',
+        '',
+        '> ### `quoted`',
+        '',
         '### `spaced`   ',
       ].join('\n');
       expect(guideProblems(text, paths, read)).toEqual([
+        '✗ indented: the section names a folder that no longer exists',
+        '✗ quoted: the section names a folder that no longer exists',
         '✗ spaced: the section names a folder that no longer exists',
       ]);
     });
@@ -112,6 +139,232 @@ describe('guideProblems', () => {
       const { paths, read } = repo({ 'package.json': '{}' });
       const text = `## Flows\n\n### \`not-a-folder\`\n\n## Folders\n\n### \`.\`\n\nRoot.\n\n### Notes\n\nPlain.\n\n## Afterwards\n\n### \`also-not\`\n`;
       expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+  });
+
+  describe('the guide read as GitHub shows it', () => {
+    const answers = [
+      'export const saveVote = 1;',
+      'export const vote = 2;',
+      'export const HOLD_MS = 3;',
+      'export const toggled = 4;',
+    ].join('\n');
+    const escape = (line: number) =>
+      `✗ guide, line ${line}: "\\\\|", which a table on GitHub reads as an escaped "|": write it another way`;
+    const html = (line: number) =>
+      `✗ guide, line ${line}: HTML, which GitHub shows by rules of its own: write it in Markdown`;
+
+    it('reports each line that holds HTML, once, before what it finds in the folders', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Keeps <!-- `vote`, -->`saveVote`.',
+              '',
+              '<details>',
+              '<summary>`toggled`</summary>',
+              '',
+              '| Name |',
+              '| --- |',
+              '| `HOLD_MS`<br>and <b>more</b> |',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([html(17), html(19), html(24)]);
+    });
+
+    it('reports each line with a "<" outside code that GitHub may take for the start of HTML', () => {
+      const start = (line: number) =>
+        `✗ guide, line ${line}: "<", which GitHub may take for the start of HTML: write it "\\<"`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Reads the',
+              '<source of truth, then `saveVote`.',
+              '',
+              '- <source file, line> and `vote`, < 3 and <? and <!',
+              '',
+              'Writes \\<source, `<source>`, &lt;source and <https://example.com>.',
+              '',
+              '| `HOLD_MS` | a</b |',
+              '| --- | --- |',
+            ].join('\n'),
+          },
+          {
+            'src/a.ts':
+              'export const saveVote = 1;\nexport const vote = 2;\nexport const HOLD_MS = 3;',
+          },
+        ),
+      ).toEqual([start(18), start(20), start(24)]);
+    });
+
+    it('reads no heading after an HTML comment never closed, as Markdown reads none', () => {
+      expect(
+        problems(
+          { '.': 'Root.\n\n<!-- to finish', src: '`helper`' },
+          { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
+        ),
+      ).toEqual([html(15), '✗ src: the folder has no section in the guide']);
+    });
+
+    it('reports a "\\\\|" outside a code block, which a table on GitHub reads apart', () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              '| Name \\\\| more |',
+              '| --- |',
+              '| `vote` | `saveVote` |',
+              '',
+              '```js',
+              "split('a\\\\|b')",
+              '```',
+              '',
+              "    split('a\\\\|b')",
+              '',
+              'Ends with <br>.',
+              '',
+              'And a\\\\|b.',
+            ].join('\n'),
+          },
+          { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
+        ),
+      ).toEqual([escape(17), html(27), escape(29)]);
+    });
+
+    it('counts the lines of a "\\\\|" as Markdown does, a lone carriage return included', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'One\rtwo.\n\n```\ncode\n```\n\n| a \\\\| b |' },
+          { 'package.json': '{}', 'src/notes.md': '' },
+        ),
+      ).toEqual([escape(24)]);
+    });
+
+    it('reads a "<!--" written in code as text, not as HTML', () => {
+      expect(
+        problems(
+          {
+            '.': 'An example:\n\n```html\n<!-- never closed\n```',
+            src: [
+              'Writes `<!--` before `saveVote`, and `-->` after.',
+              '',
+              '```html',
+              '<!-- `vote` -->',
+              '```',
+              '',
+              '    <!-- `HOLD_MS`, `toggled` -->',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([]);
+    });
+
+    it('makes no section or part of a heading written in a code block', () => {
+      expect(
+        problems(
+          { '.': 'An example:\n\n```md\n## Flows\n\n### `apps/old`\n```', src: '`helper`' },
+          { 'package.json': '{}', 'src/helper.ts': 'export const helper = 1;' },
+        ),
+      ).toEqual([]);
+    });
+
+    it("reads no link's destination or title, no definition and no footnote nothing refers to", () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'See [the page](#saveVote "vote") and ![HOLD_MS](x.png "toggled").',
+              '',
+              '[saveVote]: ./save.ts',
+              '',
+              '[^vote]: A note no text refers to.',
+              '',
+              'Keeps [`toggled`][HOLD_MS], and more.[^HOLD_MS]',
+              '',
+              '[HOLD_MS]: ./x.ts',
+              '',
+              '[^HOLD_MS]: A note.',
+            ].join('\n'),
+          },
+          { 'src/answers.ts': answers },
+        ),
+      ).toEqual([
+        '✗ src: export "saveVote" (answers.ts) is not in the guide',
+        '✗ src: export "vote" (answers.ts) is not in the guide',
+        '✗ src: export "HOLD_MS" (answers.ts) is not in the guide',
+      ]);
+    });
+
+    it('reads no cell beyond the header of its table, as GitHub drops it', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: '| Name |\n| --- |\n| `vote` | `saveVote` |' },
+          { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
+        ),
+      ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
+    });
+
+    it("reads a footnote's note where GitHub shows it, at the end of the page, in no section", () => {
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: 'Keeps vote[^1].\n\n[^1]: A note.\n\n    Its second paragraph names `saveVote`.',
+          },
+          { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
+        ),
+      ).toEqual(['✗ src: export "saveVote" (a.ts) is not in the guide']);
+    });
+
+    it.each([
+      ['a code span', 'Calls save`Vote`.'],
+      ['an image', 'Calls save![a picture](x.png)Vote.'],
+      ['a line break', 'Calls save\\\nVote.'],
+      ['a cell', '| A | B |\n| --- | --- |\n| save | Vote |'],
+      ['a header cell', '| save | Vote |\n| --- | --- |'],
+      ['a block', 'Calls save\n\nVote.'],
+    ])('reads the words on either side of %s apart, as GitHub shows them', (_, src) => {
+      expect(problems({ '.': 'Root.', src }, { 'src/a.ts': 'export const saveVote = 1;' })).toEqual(
+        ['✗ src: export "saveVote" (a.ts) is not in the guide'],
+      );
+    });
+
+    it('reads the words on either side of bold, italics or a link as one, as GitHub shows them', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'Calls save**Vote**, vo*te* and [to](#x)ggled.' },
+          {
+            'src/a.ts':
+              'export const save = 1;\nexport const saveVote = 2;\nexport const vote = 3;\nexport const to = 4;',
+          },
+        ),
+      ).toEqual([
+        '✗ src: export "save" (a.ts) is not in the guide',
+        '✗ src: export "to" (a.ts) is not in the guide',
+      ]);
+    });
+
+    it('reads a guide that starts with a byte order mark', () => {
+      const { paths, read } = repo({ 'package.json': '{}', 'src/helper.ts': '' });
+      const text = '﻿## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nSources.\n';
+      expect(guideProblems(text, paths, read)).toEqual([]);
+    });
+
+    it('reads an address written as text as text', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'See "www.example.com" and a/ana@example.com for `vote`.' },
+          { 'src/a.ts': 'export const vote = 1;' },
+        ),
+      ).toEqual([]);
     });
   });
 
@@ -528,7 +781,11 @@ describe('guideProblems', () => {
         problems(
           {
             '.': 'Root.',
-            src: '| **`VotePage`** (`vote-page.*`) | `eventId`, `name` (two-way), `sending`, `options` → `choose` | The page. |',
+            src: [
+              '| Component | Inputs → outputs | What |',
+              '| --- | --- | --- |',
+              '| **`VotePage`** (`vote-page.*`) | `eventId`, `name` (two-way), `sending`, `options` → `choose` | The page. |',
+            ].join('\n'),
           },
           { 'src/vote-page.ts': votePage },
         ),
@@ -540,7 +797,13 @@ describe('guideProblems', () => {
         problems(
           {
             '.': 'Root.',
-            src: '`eventId` is told elsewhere.\n\n| **`VotePage`** (`vote-page.*`) | `sending` | The page. |',
+            src: [
+              '`eventId` is told elsewhere.',
+              '',
+              '| Component | Inputs → outputs | What |',
+              '| --- | --- | --- |',
+              '| **`VotePage`** (`vote-page.*`) | `sending` | The page. |',
+            ].join('\n'),
           },
           { 'src/vote-page.ts': votePage },
         ),
@@ -557,7 +820,15 @@ describe('guideProblems', () => {
         problems(
           {
             '.': 'Root.',
-            src: '`VotePage` with `eventId`, `name`, `choose`, `sending`, `options`.',
+            src: [
+              '`VotePage` with `eventId`, `name`, `choose`, `sending`, `options`.',
+              '',
+              '- **`VotePage`**: `eventId`, `name`, `choose`, `sending`, `options`.',
+              '',
+              '| Component | Inputs → outputs |',
+              '| --- | --- |',
+              '| `VotePage` | `eventId`, `name`, `choose`, `sending`, `options` |',
+            ].join('\n'),
           },
           { 'src/vote-page.ts': votePage },
         ),
@@ -581,6 +852,8 @@ describe('guideProblems', () => {
           {
             '.': 'Root.',
             src: [
+              '| Component | Inputs | What |',
+              '| --- | --- | --- |',
               '| **`StepStack`** | `current`, `appStep` | Steps. |',
               '| **`Step`** directive | `accent` | One step. |',
             ].join('\n'),
@@ -611,7 +884,7 @@ describe('guideProblems', () => {
         '}',
       ].join('\n');
       expect(
-        problems({ '.': 'Root.', src: '| **`Example`** | — | It. |' }, { 'src/e.ts': file }),
+        problems({ '.': 'Root.', src: row('| **`Example`** | — | It. |') }, { 'src/e.ts': file }),
       ).toEqual([
         '✗ src: input "format" of Example (e.ts) is not in its row',
         '✗ src: input "callback" of Example (e.ts) is not in its row',
@@ -631,7 +904,10 @@ describe('guideProblems', () => {
         '}',
       ].join('\n');
       expect(
-        problems({ '.': 'Root.', src: '| **`VoteBox`** | — | The box. |' }, { 'src/box.ts': file }),
+        problems(
+          { '.': 'Root.', src: row('| **`VoteBox`** | — | The box. |') },
+          { 'src/box.ts': file },
+        ),
       ).toEqual(['✗ src: input "eventId" of VoteBox (box.ts) is not in its row']);
     });
 
@@ -645,7 +921,10 @@ describe('guideProblems', () => {
         'export import Box = Panels.Panel;',
       ].join('\n');
       expect(
-        problems({ '.': 'Root.', src: '| **`Box`** | — | The box. |' }, { 'src/box.ts': file }),
+        problems(
+          { '.': 'Root.', src: row('| **`Box`** | — | The box. |') },
+          { 'src/box.ts': file },
+        ),
       ).toEqual(['✗ src: input "eventId" of Box (box.ts) is not in its row']);
     });
 
