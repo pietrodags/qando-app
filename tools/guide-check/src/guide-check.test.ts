@@ -149,6 +149,8 @@ describe('guideProblems', () => {
       'export const HOLD_MS = 3;',
       'export const toggled = 4;',
     ].join('\n');
+    const escape = (line: number) =>
+      `✗ guide, line ${line}: "\\\\|", which a table on GitHub reads as an escaped "|": write it another way`;
     const html = (line: number) =>
       `✗ guide, line ${line}: HTML, which GitHub shows by rules of its own: write it in Markdown`;
 
@@ -197,13 +199,15 @@ describe('guideProblems', () => {
               '```',
               '',
               "    split('a\\\\|b')",
+              '',
+              'Ends with <br>.',
+              '',
+              'And a\\\\|b.',
             ].join('\n'),
           },
           { 'src/a.ts': 'export const vote = 1;\nexport const saveVote = 2;' },
         ),
-      ).toEqual([
-        '✗ guide, line 17: "\\\\|", which a table on GitHub reads as an escaped "|": write it another way',
-      ]);
+      ).toEqual([escape(17), html(27), escape(29)]);
     });
 
     it('reads a "<!--" written in code as text, not as HTML', () => {

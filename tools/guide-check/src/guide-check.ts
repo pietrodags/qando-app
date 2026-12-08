@@ -99,15 +99,18 @@ function readGuide(guide: string): { sections: Map<string, Section>; misread: st
     }
     if (!defaultTreeAdapter.isElementNode(node)) return;
     if (node.tagName === 'h2') {
-      inFolders = textIn(node).trim() === 'Folders';
+      inFolders = textIn(node) === 'Folders';
       current = emptySection();
       return;
     }
     if (node.tagName === 'h3') {
       const folder = inFolders ? onlyCode(node) : undefined;
-      current = (folder === undefined ? undefined : sections.get(folder)) ?? emptySection();
+      current = emptySection();
+      if (folder !== undefined) {
+        current = sections.get(folder) ?? current;
+        sections.set(folder, current);
+      }
       current.headings += 1;
-      if (folder !== undefined) sections.set(folder, current);
       return;
     }
     const name = node.tagName === 'strong' ? onlyCode(node) : undefined;
@@ -128,7 +131,8 @@ function readGuide(guide: string): { sections: Map<string, Section>; misread: st
  * tables take it for an escaped `|`).
  */
 function misreadLines(guide: string, events: readonly Event[]): string[] {
-  const tokens = events.flatMap(([kind, token]) => (kind === 'enter' ? [token] : []));
+  // Each token is in two events, its start and its end; the lines are kept once.
+  const tokens = events.map(([, token]) => token);
   const code = tokens.filter(({ type }) => type === 'codeFenced' || type === 'codeIndented');
   const problems = tokens
     .filter(({ type }) => type === 'htmlFlow' || type === 'htmlText')
@@ -170,9 +174,7 @@ function textIn(element: Element): string {
 }
 
 function onlyCode(element: Element): string | undefined {
-  const [code, ...rest] = element.childNodes.filter(
-    (child) => defaultTreeAdapter.isElementNode(child) || shownText(child).trim() !== '',
-  );
+  const [code, ...rest] = element.childNodes;
   return code !== undefined &&
     rest.length === 0 &&
     defaultTreeAdapter.isElementNode(code) &&
