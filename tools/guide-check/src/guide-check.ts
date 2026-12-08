@@ -34,8 +34,9 @@ const NOT_PROSE = new Set(['codeText', 'codeFenced', 'codeIndented', 'tableDelim
 const LINE_ENDING = /\r\n|\r|\n/;
 
 /**
- * What GitHub may show otherwise in a line of the guide's text outside code. Each rule is wider
- * than the case it stands for, so that no way of writing the case escapes it.
+ * What GitHub may show otherwise in a line of the guide, read without what {@link NOT_PROSE}
+ * names. Each rule is wider than the case it stands for, so that no way of writing the case
+ * escapes it.
  */
 const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonly text: string }[] =
   [
@@ -53,11 +54,14 @@ const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonl
     },
     {
       // Whether a delimiter opens or closes emphasis depends on whether the character beside it is
-      // punctuation or a space, and outside ASCII micromark and GitHub's older tables may disagree
-      // (CommonMark 0.31 made symbols punctuation, and U+2028 is a space to micromark alone).
+      // punctuation or a space, and beyond printable ASCII and the tab micromark and GitHub's older
+      // lists of those characters may disagree (CommonMark 0.31 made symbols punctuation; the
+      // vertical tab and U+2028 are spaces to micromark alone).
       finds: (line) =>
-        /[*_~](?=[^\x20-\x7E\p{L}\p{N}\p{M}])|(?<=[^\x20-\x7E\p{L}\p{N}\p{M}])[*_~]/v.test(line),
-      text: '"*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+        /[*_~](?=[^\t\x20-\x7E\p{L}\p{N}\p{M}])|(?<=[^\t\x20-\x7E\p{L}\p{N}\p{M}])[*_~]/v.test(
+          line,
+        ),
+      text: '"*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
     },
   ];
 
@@ -120,14 +124,11 @@ interface Section {
  * a browser reads the page.
  */
 function readGuide(guide: string): { sections: Map<string, Section>; misread: string[] } {
-  // micromark skips the byte order mark it starts with, without counting it in the offsets that
-  // place the code.
-  const text = guide.replace(/^\uFEFF+/, '');
   const options = { extensions: [gfm()], htmlExtensions: [gfmHtml()] };
   const events = postprocess(
     parse(options)
       .document()
-      .write(preprocess()(text, undefined, true)),
+      .write(preprocess()(guide, undefined, true)),
   );
   const sections = new Map<string, Section>();
   let inFolders = false;
@@ -162,7 +163,9 @@ function readGuide(guide: string): { sections: Map<string, Section>; misread: st
     current.text += apart;
   };
   parseFragment(compile(options)(events)).childNodes.forEach(visit);
-  return { sections, misread: misreadLines(text, events) };
+  // micromark skips the byte order mark the guide starts with (as GitHub does), without counting it
+  // in the offsets that place the code.
+  return { sections, misread: misreadLines(guide.replace(/^\uFEFF/, ''), events) };
 }
 
 /**

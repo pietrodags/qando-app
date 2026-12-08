@@ -311,9 +311,9 @@ describe('guideProblems', () => {
       ).toEqual([emoji(17), emoji(18), emoji(22), emoji(24), emoji(32)]);
     });
 
-    it('reports each line with a "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark', () => {
+    it('reports each line with a "*", "_" or "~" beside a character neither printable ASCII nor a letter, number or mark', () => {
       const beside = (line: number) =>
-        `✗ guide, line ${line}: "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them`;
+        `✗ guide, line ${line}: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them`;
       expect(
         problems(
           {
@@ -324,7 +324,7 @@ describe('guideProblems', () => {
               'And €~~gone~~.',
               'And _vote_→ too.',
               '',
-              'Plain _vote_ and *vote* → done, `→_code_` in code.',
+              'Plain _vote_ and *vote* → done, `→_code_` in code, *vote*\tand more.',
               'Symbols of ASCII: +_vote_ and $*vote*, letters é_vote_, ٣_vote_ and e\u0301_vote_.',
               '',
               'An emoji: 🔑_vote_.',
@@ -446,11 +446,29 @@ describe('guideProblems', () => {
       expect(guideProblems(text, paths, read)).toEqual([]);
     });
 
-    it('reads where the code is in a guide that starts with byte order marks', () => {
+    it('reads where the code is in a guide that starts with a byte order mark', () => {
+      const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
+      const text = '\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
+      expect(guideProblems(text, paths, read)).toEqual([
+        '✗ guide, line 9: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+      ]);
+    });
+
+    it('reads a second byte order mark at the start as text, as GitHub shows it', () => {
       const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
       const text = '\uFEFF\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
       expect(guideProblems(text, paths, read)).toEqual([
-        '✗ guide, line 9: "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+        '✗ guide, line 9: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
+        '✗ .: the folder has no section in the guide',
+        '✗ src: the folder has no section in the guide',
+      ]);
+    });
+
+    it('reads where the code is after a byte order mark within the guide', () => {
+      expect(
+        problems({ '.': 'Root.', src: 'A\uFEFF mark, then `vote`_→ too.' }, noExports),
+      ).toEqual([
+        '✗ guide, line 17: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
       ]);
     });
 
