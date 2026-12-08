@@ -55,7 +55,8 @@ describe('commentProblems', () => {
       expect(
         problems({
           'a.ts':
-            '// `save`, `Vote`, `saveVot`, `$tablet`, `_id` and `before`.\nconst saveVote = $tablet + _id;\n' +
+            '// `save`, `Vote`, `saveVot`, `$tablet`, `_id`, `total` and `before`.\n' +
+            'const saveVote = $tablet + _id - total-1;\n' +
             'before/* apart */after;\n',
         }),
       ).toEqual([
@@ -159,7 +160,8 @@ describe('commentProblems', () => {
           'a.ts': [
             "// `401`, `-1`, `''`, `4xx`, `YYYY-MM-DD`, `HH:MM:SS`, `1px`, `100%`, `x as unknown as T`,",
             '// `--q-on-*`, `/api/public/events/:id`, `https://a.example/b`, `<dialog>`, `aria-label="x"`,',
-            '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `<file>.map`,',
+            '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `<file>.map`, `.done > span`,',
+            '// `node gone.ts`,',
             '// `X-Request-id`,',
             '// `rgb(r, g, b)`, `oklch(0.9 0.1 200 / 0)`.',
             'export const a = 1;',
@@ -216,7 +218,7 @@ describe('commentProblems', () => {
     it('checks a file named with a line as the file', () => {
       expect(
         problems({
-          'apps/web/a.ts': '// `a.ts:12`, `web/a.ts:3`, `gone.ts:7`.\nexport const a = 1;\n',
+          'apps/web/a.ts': '// `a.ts:12`, `web/a.ts:3`, `gone.ts:17`.\nexport const a = 1;\n',
         }),
       ).toEqual([`apps/web/a.ts:1: ${noFile('gone.ts')}`]);
     });
@@ -360,7 +362,7 @@ describe('commentProblems', () => {
             '',
             '// `.kept`, `.kept-too`, `.kept-last`',
           ].join('\n'),
-          'b.css': '/* `five` */\n',
+          'b.css': '/* `five` */\n/*/ `six` */\n',
           'c.scss': "a { content: 'open // `notSix`\n",
         }),
       ).toEqual([
@@ -368,6 +370,7 @@ describe('commentProblems', () => {
         `a.scss:3: ${notInCode('three')}`,
         `a.scss:4: ${notInCode('four')}`,
         `b.css:1: ${notInCode('five')}`,
+        `b.css:2: ${notInCode('six')}`,
       ]);
     });
 
@@ -519,12 +522,15 @@ describe('commentProblems', () => {
             `function b() {\n    // ${address}\n}`,
             `/**\n * First words.\n * ${address}\n * Last words.\n */`,
             `/* ${address} */`,
+            `/// ${address}`,
+            `/** ${address} */`,
+            `/* ${address} **/`,
             `export const c = 1; // ${'y'.repeat(100)}`,
           ].join('\n'),
           'b.scss': `// ${address}\na { color: red; }\n/* ${address} */\n`,
           'c.html': `<!-- ${address} -->\n<p></p>\n`,
         }),
-      ).toEqual([`a.ts:12: ${long(123)}`]);
+      ).toEqual([`a.ts:15: ${long(123)}`]);
     });
 
     it('reports once a line that two comments share', () => {

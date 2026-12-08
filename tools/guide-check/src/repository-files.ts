@@ -28,9 +28,7 @@ export function repositoryFiles(cwd: string): RepositoryFiles {
     },
   )
     .split('\0')
-    .filter(
-      (path) => path !== '' && statSync(join(root, path), { throwIfNoEntry: false })?.isFile(),
-    )
+    .filter((path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile())
     .sort();
   const read = (path: string) => {
     const bytes = readFileSync(join(root, path));
