@@ -368,6 +368,7 @@ describe('HourColumn, its saved times', () => {
 
     it('does not light up under a mouse that comes with its button held, until it is released anywhere', async () => {
       await render({ marked: [at('18:00'), at('19:00')] });
+      expect(host().classList).not.toContain('quiet');
 
       await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
       expect(rowsWith('lit')).toEqual([]);
