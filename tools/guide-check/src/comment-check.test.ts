@@ -244,12 +244,12 @@ describe('commentProblems', () => {
       ]);
     });
 
-    it('takes a dotted name with an extension of the repository for a member chain when the code writes it', () => {
+    it('takes a dotted name with an extension of the repository for a member chain when a script reads it, never a string', () => {
       expect(
         problems({
           'a.ts': [
             '// `express.json`, `response.json`, `Response.json`, `body.json`, `head.json`, `gone.json`,',
-            '// `sponse.json` and `res.json`.',
+            '// `sponse.json`, `res.json`, `result.json` and `mutation.json`.',
             'app.use(express.json());',
             'this.response.json();',
             'Response',
@@ -257,6 +257,8 @@ describe('commentProblems', () => {
             'reply?.body.json();',
             'head!.json();',
             'res.jsonify();',
+            'fetch().result.json();',
+            "read('out/mutation.json');",
           ].join('\n'),
           'package.json': '{}',
         }),
@@ -264,6 +266,7 @@ describe('commentProblems', () => {
         `a.ts:1: ${noFile('gone.json')}`,
         `a.ts:2: ${noFile('sponse.json')}`,
         `a.ts:2: ${noFile('res.json')}`,
+        `a.ts:2: ${noFile('mutation.json')}`,
       ]);
     });
 
@@ -423,6 +426,8 @@ describe('commentProblems', () => {
             '   `three` */ .kept-too { color: red; }',
             'b { color: red; } // `four`',
             'c { content: "\\" // `notFive`"; background: url( https://a.example/y.png ); } .kept-last {}',
+            "d { background: url(  https://a.example/z.png); content: '`notSeven`'; }",
+            "e { background: url(\n    https://a.example/z.png); content: '`notEight`'; }",
             '',
             '// `.kept`, `.kept-too`, `.kept-last`',
           ].join('\n'),

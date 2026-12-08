@@ -35,7 +35,7 @@ interface Problem {
 
 /**
  * The words of the code (the runs of an identifier's characters, and those runs with hyphens) and
- * its member chains, with no space, line break, `?` or `!` before a dot.
+ * the member chains its scripts read, their names joined by plain dots.
  */
 interface Code {
   readonly words: ReadonlySet<string>;
@@ -63,7 +63,7 @@ interface Repository {
  * of the repository, the end of one after a `/` or one relative to the comment's file (`./`,
  * `../`), maybe with a line, a range of lines or a line and column, is accepted whatever its shape;
  * any other name with an extension of the repository is a file that is not (one starting with a
- * dot only when it holds a `/`), unless the code writes it as a member chain (`express.json`). Each
+ * dot only when it holds a `/`), unless a script reads it as a member chain (`express.json`). Each
  * part of a dotted name must be a whole word of the code, with its hyphens when it holds a hyphen
  * or a `$` or is a class: an identifier, a member chain or a call (never the arguments), a class
  * selector (`.notice.warn`), a custom property, a Sass variable or a module's member
@@ -100,12 +100,14 @@ export function commentProblems(
   );
 }
 
+const SCRIPT = /\.[cm]?[jt]s$/;
+
 function isCode(path: string): boolean {
   return !path.endsWith('.md') && path.split('/').at(-1) !== 'package-lock.json';
 }
 
 function commentsOf(path: string, text: string): readonly Comment[] {
-  if (/\.[cm]?[jt]s$/.test(path)) return joined(scriptComments(path, text), text);
+  if (SCRIPT.test(path)) return joined(scriptComments(path, text), text);
   if (/\.s?css$/.test(path)) return joined(styleComments(text), text);
   if (path.endsWith('.html')) return joined(templateComments(text, 0, text), text);
   return [];
@@ -178,7 +180,7 @@ function styleComments(text: string): Comment[] {
       at++;
       while (at < text.length && text[at] !== character) at += text[at] === '\\' ? 2 : 1;
       at++;
-    } else if (/^url\(\s*[^'"\s]/i.test(text.slice(at, at + 6))) {
+    } else if (unquotedUrlAt(text, at)) {
       at = endOf(text, ')', at) + 1;
     } else if (text.startsWith('/*', at)) {
       const end = Math.min(endOf(text, '*/', at + 2) + 2, text.length);
@@ -191,6 +193,13 @@ function styleComments(text: string): Comment[] {
     } else at++;
   }
   return found;
+}
+
+const UNQUOTED_URL = /url\(\s*[^'"\s]/iy;
+
+function unquotedUrlAt(text: string, at: number): boolean {
+  UNQUOTED_URL.lastIndex = at;
+  return UNQUOTED_URL.test(text);
 }
 
 function endOf(text: string, searched: string, from: number): number {
@@ -214,7 +223,7 @@ function codeOf(files: readonly CodeFile[]): Code {
   const words = new Set<string>();
   const kebab = new Set<string>();
   const chains = new Set<string>();
-  for (const { text, comments } of files) {
+  for (const { path, text, comments } of files) {
     const pieces: string[] = [];
     let from = 0;
     for (const { start, end } of comments) {
@@ -224,11 +233,26 @@ function codeOf(files: readonly CodeFile[]): Code {
     const code = [...pieces, text.slice(from)].join(' ');
     for (const [word] of code.matchAll(/[\w$]+/g)) words.add(word);
     for (const [word] of code.matchAll(/[\w$-]+/g)) kebab.add(word);
-    for (const [chain] of code.matchAll(/[\w$]+(?:\s*[?!]?\.[\w$]+)+/g)) {
-      chains.add(chain.replace(/[\s?!]/g, ''));
-    }
+    if (SCRIPT.test(path))
+      chainsOf(ts.createSourceFile(path, text, ts.ScriptTarget.Latest), chains);
   }
   return { words, kebab, chains };
+}
+
+function chainsOf(node: ts.Node, chains: Set<string>): void {
+  if (ts.isPropertyAccessExpression(node)) chains.add(namesOf(node));
+  ts.forEachChild(node, (child) => {
+    chainsOf(child, chains);
+  });
+}
+
+function namesOf(node: ts.Expression): string {
+  if (ts.isPropertyAccessExpression(node)) {
+    const left = namesOf(node.expression);
+    return left === '' ? node.name.text : `${left}.${node.name.text}`;
+  }
+  if (ts.isNonNullExpression(node)) return namesOf(node.expression);
+  return ts.isIdentifier(node) ? node.text : '';
 }
 
 function problemsOf({ path, text, comments }: CodeFile, repository: Repository): Problem[] {
