@@ -2,7 +2,9 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
+import { currentStep } from '../steps/step-card.js';
 import { expectEveryStopShowsFocus, tabTo } from './focus.js';
+import { expectReadable } from './screen-colours.js';
 
 const july6 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null };
 const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
@@ -172,6 +174,45 @@ test('the chips of dates that overlap show their focus and pass the checks, in t
       'Mié 8 – Sáb 11, miércoles, 8 de julio – sábado, 11 de julio: Disponible',
     ]),
   );
+});
+
+test('the days of an overlap, painted for a preferred chip under the mouse, read at 4.5:1', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name === 'layout phone',
+    'the chips are below the calendar from 650 px',
+  );
+  await open(page, overlapping);
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  await page.getByRole('button', { name: /^Mar 7 – Vie 10, .*: Disponible$/ }).dblclick();
+  await expect(page.getByRole('button', { name: /^Mar 7 – Vie 10, .*: Preferido$/ })).toBeVisible();
+  // Its first and last days: the days between them are faint on purpose.
+  const ends = page.locator('.day.outlined.painted.preferred:not(.middle)');
+  await expect(ends).toHaveCount(2);
+  for (const day of await ends.all()) {
+    await expectReadable(page, day);
+  }
+});
+
+test('the months’ pager, on the last month, reads at 4.5:1', async ({ page }) => {
+  const months = ['2026-07-06', '2026-09-10', '2026-11-10'].map((date) => ({
+    id: randomUUID(),
+    dates: { kind: 'single', date },
+    time: null,
+  }));
+  await open(page, { ...event, options: months });
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  const place = currentStep(page).locator('app-step-pager .place');
+  await expect(place).toHaveText(/^1 \/ \d+$/);
+  const pages = Number((await place.textContent())?.split('/')[1]);
+  for (let turned = 1; turned < pages; turned += 1) {
+    await currentStep(page).locator('app-step-pager button.arrow').last().click();
+  }
+  await expect(place).toHaveText(`${String(pages)} / ${String(pages)}`);
+  await expectReadable(page, place);
 });
 
 test('a chip’s times sit on it in a modal scrolled down to it', async ({ page }, testInfo) => {

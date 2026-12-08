@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';
+import { expectReadable } from './screen-colours.js';
 
 /** `count` events of the account, the first with a title long enough to wrap. */
 function events(count: number) {
@@ -104,4 +105,11 @@ test('the date of a row reads in the text colour, darker than the rest of its li
   const [line, date, title] = colours;
   expect(date).toBe(title);
   expect(date).not.toBe(line);
+});
+
+test('the state line of a row under the mouse reads at 4.5:1 on its shade', async ({ page }) => {
+  await open(page, 1);
+  const row = page.getByRole('main').locator('li').first();
+  await row.hover();
+  await expectReadable(page, row.locator('.state'));
 });

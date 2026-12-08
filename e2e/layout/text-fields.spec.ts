@@ -85,6 +85,32 @@ test("the wizard's last step, the organizer's name: typed text and the keyboard-
   await expectTextField(page, page.getByLabel('Tu nombre, para comunicárselo a los demás.'), 'L');
 });
 
+test("the example in the wizard's email field is in the fields' grey, not the browser's own", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/');
+  await page.getByLabel('¿Qué organizamos?').fill('Cena de verano');
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await page.getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  const field = page.getByLabel('Tu email, para recibir un resumen y los resultados.');
+  await expect(field).toHaveAttribute('placeholder', 'tu@email.com');
+  // Chromium's own grey reads at 4.5:1 here; Safari's and Firefox's do not.
+  const [example, grey] = await field.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--q-text-subtle)';
+    document.body.append(probe);
+    const colours = [
+      getComputedStyle(element, '::placeholder').color,
+      getComputedStyle(probe).color,
+    ];
+    probe.remove();
+    return colours;
+  });
+  expect(example).toBe(grey);
+});
+
 test('the sign-in fields: typed text and the keyboard-only ring', async ({ page }) => {
   await page.route('**/api/auth/sign-in-code', (route) =>
     route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),

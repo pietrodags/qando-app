@@ -173,6 +173,12 @@ button.day:not(.outlined) {
 
     &.preferred {
       --outline: var(--q-preferred-bg);
+
+      color: var(--q-on-preferred);
+
+      &.middle {
+        color: var(--q-on-range-middle);
+      }
     }
 
     &.unavailable {

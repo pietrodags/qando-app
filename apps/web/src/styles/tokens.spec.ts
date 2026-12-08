@@ -18,8 +18,9 @@ function token(name: string): string {
 }
 
 function stops(name: string): string[] {
-  const [top = name, under] = name.split(' over ');
-  if (under !== undefined) {
+  const at = name.indexOf(' over ');
+  if (at !== -1) {
+    const [top, under] = [name.slice(0, at), name.slice(at + ' over '.length)];
     return stops(top).flatMap((stop) => stops(under).map((below) => over(stop, below)));
   }
   const value = token(name);
@@ -36,33 +37,64 @@ const successSurfaces = ['--q-success-bg', '--q-button-bg'];
 
 const cancelledSurfaces = ['--q-ended-cancelled-bg'];
 
+/** A field, a bubble or a notice: translucent white on a card. */
+const well = '--q-surface-translucent over --q-card-bg';
+
+const shadedRow = '--q-list-row-hover-bg over --q-card-bg';
+
 /** Each text colour with the surfaces the stylesheets draw it on (WCAG 1.4.3). */
 const textPairs: Record<string, string[]> = {
-  '--q-text': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
-  '--q-text-strong': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
+  '--q-text': [
+    ...neutralSurfaces,
+    ...successSurfaces,
+    ...cancelledSurfaces,
+    well,
+    '--q-surface-translucent over --q-success-bg',
+    '--q-surface-translucent over --q-ended-cancelled-bg',
+    shadedRow,
+    '--q-accent-amber over --q-card-bg',
+  ],
+  '--q-text-strong': [
+    ...neutralSurfaces,
+    ...successSurfaces,
+    ...cancelledSurfaces,
+    '--q-saved-overlay-bg',
+    '--q-hover-tint over --q-surface',
+    '--q-menu-item-hover-bg',
+  ],
   '--q-text-heading': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
-  '--q-text-emph': [...neutralSurfaces, ...successSurfaces],
-  '--q-text-label': neutralSurfaces,
-  '--q-text-muted': neutralSurfaces,
-  '--q-text-subtle': [...cardSurfaces, '--q-tab-bg'],
-  '--q-text-typed': cardSurfaces,
+  '--q-text-emph': [...neutralSurfaces, ...successSurfaces, well],
+  '--q-text-label': [...neutralSurfaces, well],
+  '--q-text-muted': [...neutralSurfaces, shadedRow],
+  '--q-text-subtle': [...cardSurfaces, '--q-tab-bg', well],
+  '--q-text-typed': [...cardSurfaces, well],
   '--q-text-day-header': cardSurfaces,
   '--q-text-option-flexible': ['--q-button-bg'],
   '--q-text-option-choose': ['--q-button-bg'],
-  '--q-on-available': ['--q-available-bg', '--q-available-soft-bg', '--q-card-bg'],
+  '--q-on-available': [
+    '--q-available-bg',
+    '--q-available-soft-bg',
+    '--q-card-bg',
+    '--q-surface',
+    '--q-saved-overlay-bg',
+  ],
   '--q-on-preferred': ['--q-preferred-bg', '--q-available-bg', '--q-available-soft-bg'],
-  '--q-on-unavailable': ['--q-unavailable-bg'],
+  '--q-on-unavailable': [
+    '--q-unavailable-bg',
+    '--q-names-strike over --q-surface',
+    `--q-names-strike over ${well}`,
+  ],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
-  '--q-on-lit': ['--q-lit'],
+  '--q-on-lit': ['--q-lit', '--q-available-soft-bg'],
   // Under the scrim, white is the worst case for light text.
   '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],
   '--q-text-action': ['--q-button-bg'],
-  '--q-text-danger': ['--q-button-bg'],
+  '--q-text-danger': ['--q-button-bg', '--q-surface'],
   '--q-text-confirm-danger': ['--q-surface'],
   '--q-on-notice-info': ['--q-notice-info-bg'],
-  '--q-on-notice-error': ['--q-notice-error-bg'],
+  '--q-on-notice-error': ['--q-notice-error-bg', '--q-card-bg', '--q-surface', well],
 };
 
 /**
@@ -94,6 +126,8 @@ const indicatorPairs: Record<string, string[]> = {
   ],
   '--q-ring-confirm': ['--q-surface', '--q-button-bg'],
   '--q-trash': cardSurfaces,
+  // The arrow at the end of a row of "Mis eventos", on the row's shade under the mouse.
+  '--q-text-subtle': [shadedRow],
   '--q-scrollbar-thumb': ['--q-scrollbar-room'],
 };
 

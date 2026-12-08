@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The colours of the screenshot's pixels inside a box, each as `rgb(r, g, b)`: what is drawn, not
@@ -26,4 +26,50 @@ export async function coloursIn(
     }
     return [...colours];
   }, shot.toString('base64'));
+}
+
+/** WCAG's contrast ratio of two opaque colours as the browser computes them, `rgb(…)`. */
+export function contrast(first: string, second: string): number {
+  const [lighter = 0, darker = 0] = [first, second]
+    .map((colour) => {
+      const [red = 0, green = 0, blue = 0] = (colour.match(/\d+/g) ?? []).map((channel) => {
+        const value = Number(channel) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * What a piece of text is drawn on: the colours under its words, its words and those of the
+ * elements inside it hidden, whatever colour each has of its own.
+ */
+async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
+  const box = await words.evaluate((element: HTMLElement) => {
+    for (const piece of [element, ...element.querySelectorAll<HTMLElement | SVGElement>('*')]) {
+      piece.style.color = 'transparent';
+    }
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const colours = await coloursIn(page, box);
+  await words.evaluate((element: HTMLElement) => {
+    for (const piece of [element, ...element.querySelectorAll<HTMLElement | SVGElement>('*')]) {
+      piece.style.color = '';
+    }
+  });
+  return colours;
+}
+
+/** Fails unless the colour of the words reaches `ratio` on every colour drawn under them. */
+export async function expectReadable(page: Page, words: Locator, ratio = 4.5): Promise<void> {
+  await expect(words).toBeVisible();
+  const text = await words.evaluate((element) => getComputedStyle(element).color);
+  for (const behind of await coloursBehind(page, words)) {
+    expect(contrast(text, behind), `${text} on ${behind}`).toBeGreaterThanOrEqual(ratio);
+  }
 }
