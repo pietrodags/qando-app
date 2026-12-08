@@ -37,6 +37,7 @@ interface Problem {
 interface Code {
   readonly words: ReadonlySet<string>;
   readonly kebab: ReadonlySet<string>;
+  readonly chains: ReadonlySet<string>;
 }
 
 interface Repository {
@@ -59,12 +60,13 @@ interface Repository {
  * of the repository, the end of one after a `/` or one relative to the comment's file (`./`,
  * `../`), maybe with a line, a range of lines or a line and column, is accepted whatever its shape;
  * any other name with an extension of the repository is a file that is not (one starting with a
- * dot only when it holds a `/`). Each part of a dotted name must be a whole word of the code, with
- * its hyphens when it holds a hyphen or a `$` or is a class: an identifier, a member chain or a
- * call (never the arguments), a class selector (`.notice.warn`), a custom property, a Sass variable
- * or a module's member (`controls.$least-target`), a lower-case word with hyphens. Anything else in
- * backticks (a literal, a format, a value, a snippet with spaces) is left alone. A name in
- * backticks inside double quotes is checked too; a lone backtick there is quoted.
+ * dot only when it holds a `/`), unless the code writes it as a member chain (`express.json`). Each
+ * part of a dotted name must be a whole word of the code, with its hyphens when it holds a hyphen
+ * or a `$` or is a class: an identifier, a member chain or a call (never the arguments), a class
+ * selector (`.notice.warn`), a custom property, a Sass variable or a module's member
+ * (`controls.$least-target`), a lower-case word with hyphens. Anything else in backticks (a
+ * literal, a format, a value, a snippet with spaces) is left alone. A name in backticks inside
+ * double quotes is checked too; a lone backtick there is quoted.
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
  * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
@@ -208,6 +210,7 @@ function templateComments(html: string, offset: number, text: string): Comment[]
 function codeOf(files: readonly CodeFile[]): Code {
   const words = new Set<string>();
   const kebab = new Set<string>();
+  const chains = new Set<string>();
   for (const { text, comments } of files) {
     const pieces: string[] = [];
     let from = 0;
@@ -218,8 +221,11 @@ function codeOf(files: readonly CodeFile[]): Code {
     const code = [...pieces, text.slice(from)].join(' ');
     for (const [word] of code.matchAll(/[\w$]+/g)) words.add(word);
     for (const [word] of code.matchAll(/[\w$-]+/g)) kebab.add(word);
+    for (const [chain] of code.matchAll(/[\w$]+(?:\s*[?!]?\.[\w$]+)+/g)) {
+      chains.add(chain.replace(/[\s?!]/g, ''));
+    }
   }
-  return { words, kebab };
+  return { words, kebab, chains };
 }
 
 function problemsOf({ path, text, comments }: CodeFile, repository: Repository): Problem[] {
@@ -282,7 +288,8 @@ function nameProblems(
   if (
     /^[\w@.][\w@./-]*\.[A-Za-z0-9]+$/.test(named) &&
     extensions.has(extname(named)) &&
-    (!named.startsWith('.') || named.includes('/'))
+    (!named.startsWith('.') || named.includes('/')) &&
+    ![...code.chains].some((chain) => `.${chain}.`.includes(`.${named}.`))
   ) {
     return [notAFile(named)];
   }

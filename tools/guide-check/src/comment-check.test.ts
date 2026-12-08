@@ -244,6 +244,29 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it('takes a dotted name with an extension of the repository for a member chain when the code writes it', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// `express.json`, `response.json`, `Response.json`, `body.json`, `head.json`, `gone.json`,',
+            '// `sponse.json` and `res.json`.',
+            'app.use(express.json());',
+            'this.response.json();',
+            'Response',
+            '  .json();',
+            'reply?.body.json();',
+            'head!.json();',
+            'res.jsonify();',
+          ].join('\n'),
+          'package.json': '{}',
+        }),
+      ).toEqual([
+        `a.ts:1: ${noFile('gone.json')}`,
+        `a.ts:2: ${noFile('sponse.json')}`,
+        `a.ts:2: ${noFile('res.json')}`,
+      ]);
+    });
+
     it('takes a dotted name as a file only by an extension of the repository', () => {
       expect(
         problems({
