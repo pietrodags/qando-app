@@ -24,10 +24,17 @@ function stops(name: string): string[] {
     return stops(top).flatMap((stop) => stops(under).map((below) => over(stop, below)));
   }
   const value = token(name);
-  const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|\btransparent\b/gi);
-  return (
-    colours?.map((colour) => (colour === 'transparent' ? 'rgba(0, 0, 0, 0)' : colour)) ?? [value]
-  );
+  const colour = /#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|rgba?\([^)]*\)|\btransparent\b/gi;
+  const gradient =
+    /\b(?:linear-gradient|radial-gradient|calc|to|top|bottom|left|right|circle|ellipse|at)\b|[\d.]+(?:%|deg|px)?|[-+(),\s]/gi;
+  const colours = value.match(colour);
+  const unread = value.replace(colour, '').replace(gradient, '');
+  if (colours === null || unread !== '') {
+    throw new Error(
+      `${name}: not every colour of "${value}" can be read; one left out goes unchecked`,
+    );
+  }
+  return colours.map((stop) => (stop.toLowerCase() === 'transparent' ? 'rgba(0, 0, 0, 0)' : stop));
 }
 
 const neutralSurfaces = ['--q-page-bg', '--q-surface', '--q-card-bg', '--q-button-bg'];

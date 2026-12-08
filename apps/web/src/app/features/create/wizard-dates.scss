@@ -234,6 +234,11 @@ app-hold-ring {
     box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
   }
 
+  // Under the mouse as under the keys: the light of a marked day under the mouse is not for it.
+  &.drag-reached.marked {
+    color: var(--q-on-available);
+  }
+
   // The day is not positioned: the arrow keeps the day's height in the row and is placed across
   // against the grid. Below 650 px it is narrower: past the month's card, it fits in the step
   // card's padding.
@@ -259,11 +264,16 @@ app-hold-ring {
   inset-inline: auto calc(100% - var(--q-space-1));
 }
 
-// While a range is being made a marked day does not darken under the mouse: a press on it would
+// While a range is being made a marked day does not change under the mouse: a press on it would
 // end the new range, not remove what is marked.
 @media (hover: hover) {
   .making .day.marked:hover:not(.drag-anchor, .drag-reached) {
     background: var(--q-available-bg);
+    color: var(--q-on-available);
+
+    &.middle {
+      color: var(--q-on-range-middle);
+    }
   }
 }
 
