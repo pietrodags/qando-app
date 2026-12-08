@@ -270,11 +270,13 @@ describe('guideProblems', () => {
               '```',
               '',
               '    [^3]: Another.',
+              '',
+              'Then [\\^x and [&#94;y.',
             ].join('\n'),
           },
           noExports,
         ),
-      ).toEqual([footnote(17), footnote(20), footnote(22)]);
+      ).toEqual([footnote(17), footnote(20), footnote(22), footnote(32)]);
     });
 
     it('reports each line with a word between colons outside code, which GitHub may show as an emoji', () => {
@@ -301,7 +303,7 @@ describe('guideProblems', () => {
               '```',
               '',
               '| A :t-rex: | B |',
-              '| --- | --- |',
+              '| :---: | --- |',
             ].join('\n'),
           },
           noExports,
@@ -309,9 +311,9 @@ describe('guideProblems', () => {
       ).toEqual([emoji(17), emoji(18), emoji(22), emoji(24), emoji(32)]);
     });
 
-    it('reports each line with a "*", "_" or "~" beside a symbol outside ASCII, which GitHub reads by older rules', () => {
+    it('reports each line with a "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark', () => {
       const beside = (line: number) =>
-        `✗ guide, line ${line}: "*", "_" or "~" beside a symbol outside ASCII ("→"), which GitHub reads by older rules: put a space between them`;
+        `✗ guide, line ${line}: "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them`;
       expect(
         problems(
           {
@@ -323,9 +325,11 @@ describe('guideProblems', () => {
               'And _vote_→ too.',
               '',
               'Plain _vote_ and *vote* → done, `→_code_` in code.',
-              'Symbols of ASCII: +_vote_ and $*vote*, quotes «_vote_».',
+              'Symbols of ASCII: +_vote_ and $*vote*, letters é_vote_, ٣_vote_ and e\u0301_vote_.',
               '',
               'An emoji: 🔑_vote_.',
+              'Quotes «_vote_», then ⹒_vote_ and 𐄀_vote_.',
+              'Spaces a\u2028_vote_, a\v_vote_ and a\uFEFF_vote_.',
               '',
               '```',
               '→_x_',
@@ -334,7 +338,15 @@ describe('guideProblems', () => {
           },
           noExports,
         ),
-      ).toEqual([beside(17), beside(18), beside(19), beside(20), beside(25)]);
+      ).toEqual([
+        beside(17),
+        beside(18),
+        beside(19),
+        beside(20),
+        beside(25),
+        beside(26),
+        beside(27),
+      ]);
     });
 
     it('reads a "<!--" written in code as text, not as HTML', () => {
@@ -434,11 +446,11 @@ describe('guideProblems', () => {
       expect(guideProblems(text, paths, read)).toEqual([]);
     });
 
-    it('reads where the code is in a guide that starts with a byte order mark', () => {
+    it('reads where the code is in a guide that starts with byte order marks', () => {
       const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
-      const text = '\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
+      const text = '\uFEFF\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
       expect(guideProblems(text, paths, read)).toEqual([
-        '✗ guide, line 9: "*", "_" or "~" beside a symbol outside ASCII ("→"), which GitHub reads by older rules: put a space between them',
+        '✗ guide, line 9: "*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
       ]);
     });
 

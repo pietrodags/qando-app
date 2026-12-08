@@ -25,7 +25,11 @@ const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
  */
 const APART = new Set(['code', 'img']);
 
-const CODE = new Set(['codeText', 'codeFenced', 'codeIndented']);
+/**
+ * What the prose rules leave unread: code, where GitHub reads no Markdown, and a table's delimiter
+ * row, which it does not show (`:---:` is no emoji).
+ */
+const NOT_PROSE = new Set(['codeText', 'codeFenced', 'codeIndented', 'tableDelimiterRow']);
 
 const LINE_ENDING = /\r\n|\r|\n/;
 
@@ -37,8 +41,8 @@ const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonl
   [
     {
       // GitHub reads footnotes by cmark-gfm, whose bugs lose text or move a note (a label over two
-      // lines, an escaped "]" in a label).
-      finds: (line) => line.includes('[^'),
+      // lines, an escaped "]" in a label), also when the "^" is escaped or a reference.
+      finds: (line) => decodeString(line).includes('[^'),
       text: '"[^", which GitHub may read as a footnote by rules of its own: write the note in the text, or the brackets in code',
     },
     {
@@ -48,10 +52,12 @@ const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonl
       text: 'a word between colons, which GitHub may show as an emoji (":key:"): write it in code',
     },
     {
-      // CommonMark 0.31 counts a symbol outside ASCII as punctuation and GitHub's older rules do
-      // not, so a delimiter beside one opens or closes emphasis for one of them only.
-      finds: (line) => /[*_~](?=[\p{S}--\p{ASCII}])|(?<=[\p{S}--\p{ASCII}])[*_~]/v.test(line),
-      text: '"*", "_" or "~" beside a symbol outside ASCII ("→"), which GitHub reads by older rules: put a space between them',
+      // Whether a delimiter opens or closes emphasis depends on whether the character beside it is
+      // punctuation or a space, and outside ASCII micromark and GitHub's older tables may disagree
+      // (CommonMark 0.31 made symbols punctuation, and U+2028 is a space to micromark alone).
+      finds: (line) =>
+        /[*_~](?=[^\x20-\x7E\p{L}\p{N}\p{M}])|(?<=[^\x20-\x7E\p{L}\p{N}\p{M}])[*_~]/v.test(line),
+      text: '"*", "_" or "~" beside a character outside ASCII that is no letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
     },
   ];
 
@@ -114,8 +120,9 @@ interface Section {
  * a browser reads the page.
  */
 function readGuide(guide: string): { sections: Map<string, Section>; misread: string[] } {
-  // micromark skips a byte order mark without counting it in the offsets that place the code.
-  const text = guide.replace(/^\uFEFF/, '');
+  // micromark skips the byte order mark it starts with, without counting it in the offsets that
+  // place the code.
+  const text = guide.replace(/^\uFEFF+/, '');
   const options = { extensions: [gfm()], htmlExtensions: [gfmHtml()] };
   const events = postprocess(
     parse(options)
@@ -196,7 +203,7 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
   });
   proseLines(
     guide,
-    tokens.filter(({ type }) => CODE.has(type)),
+    tokens.filter(({ type }) => NOT_PROSE.has(type)),
   ).forEach((text, index) => {
     for (const rule of PROSE_RULES) {
       if (rule.finds(text)) problems.push({ line: index + 1, text: rule.text });
@@ -209,11 +216,10 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
   return [...new Set(lines)];
 }
 
-/** The guide's lines with each code span and block written over with spaces. */
-function proseLines(guide: string, code: readonly Token[]): string[] {
+function proseLines(guide: string, unread: readonly Token[]): string[] {
   let prose = '';
   let from = 0;
-  for (const { start, end } of code) {
+  for (const { start, end } of unread) {
     prose +=
       guide.slice(from, start.offset) +
       guide.slice(start.offset, end.offset).replaceAll(/[^\r\n]/g, ' ');
