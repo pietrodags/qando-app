@@ -12,7 +12,6 @@ const history = (quoted: string) =>
   `tells who decided or when (\`${quoted}\`); git and the issues keep that`;
 const long = (width: number) => `a line of ${String(width)} columns, over 100; wrap the comment`;
 
-/** The files by path; `undefined` stands for a file with no text (an image). */
 function problems(files: Record<string, string | undefined>): string[] {
   return commentProblems(Object.keys(files), (path) => files[path]);
 }

@@ -14,7 +14,6 @@ const notAFile = (span: string) =>
   `\`${span}\` is not a file of this repository; name the file as it is now (one another program writes goes without backticks)`;
 
 interface Comment {
-  /** Where it is in the file's text. */
   readonly start: number;
   readonly end: number;
   /** What it says: an inline template's escaped backticks read as backticks. */
@@ -24,8 +23,7 @@ interface Comment {
 interface CodeFile {
   readonly path: string;
   readonly text: string;
-  /** None for a kind of file whose comments are not read. */
-  readonly comments: readonly Comment[] | undefined;
+  readonly comments: readonly Comment[];
 }
 
 interface Problem {
@@ -82,7 +80,7 @@ export function commentProblems(
     code: codeOf(files),
   };
   return files.flatMap(({ path, text, comments }) =>
-    problemsOf(text, comments ?? [], repository)
+    problemsOf(text, comments, repository)
       .sort((a, b) => a.line - b.line || a.place - b.place)
       .map(({ line, message }) => `${path}:${String(line)}: ${message}`),
   );
@@ -92,11 +90,11 @@ function isCode(path: string): boolean {
   return !path.endsWith('.md') && path.split('/').at(-1) !== 'package-lock.json';
 }
 
-function commentsOf(path: string, text: string): readonly Comment[] | undefined {
+function commentsOf(path: string, text: string): readonly Comment[] {
   if (/\.[cm]?[jt]s$/.test(path)) return joined(scriptComments(path, text), text);
   if (/\.s?css$/.test(path)) return joined(styleComments(text), text);
   if (path.endsWith('.html')) return joined(templateComments(text, 0, text), text);
-  return undefined;
+  return [];
 }
 
 /** Comments on consecutive lines read as one, so that a sentence can run over their lines. */
@@ -184,7 +182,6 @@ function styleComments(text: string): Comment[] {
   return found;
 }
 
-/** Where `searched` starts from `from` on, or the end of the text. */
 function endOf(text: string, searched: string, from: number): number {
   const found = text.indexOf(searched, from);
   return found === -1 ? text.length : found;
@@ -208,7 +205,7 @@ function codeOf(files: readonly CodeFile[]): Code {
   for (const { text, comments } of files) {
     const pieces: string[] = [];
     let from = 0;
-    for (const { start, end } of comments ?? []) {
+    for (const { start, end } of comments) {
       pieces.push(text.slice(from, start));
       from = end;
     }
@@ -244,7 +241,6 @@ function problemsOf(text: string, comments: readonly Comment[], repository: Repo
 }
 
 function nameProblems(span: string, { paths, extensions, code }: Repository): string[] {
-  // A file may be named with a line (`main.ts:12`).
   const file = /^([\w@][\w@./-]*\.[A-Za-z0-9]+)(?::\d+)?$/.exec(span)?.[1];
   if (file !== undefined && extensions.has(extname(file))) {
     return paths.some((path) => path === file || path.endsWith(`/${file}`)) ? [] : [notAFile(file)];
@@ -276,7 +272,6 @@ const HISTORY = [
 /** A comment's marker written as a word of its own: `//`, `/**`, a JSDoc line's `*`, `-->`. */
 const MARKER = /(?<=^|\s)(?:\/\/+|\/\*+|\*+\/?|<!--|-->)(?=\s|$)/g;
 
-/** The history told in a comment's prose: its markers, code spans and quotes are blanked first. */
 function historyIn(comment: string): RegExpExecArray[] {
   const blank = (found: string) => found.replace(/[^\n]/g, ' ');
   const prose = comment.replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank).replace(MARKER, blank);
@@ -313,7 +308,6 @@ function longLines(
   return problems;
 }
 
-/** Whether the comment is alone on its line and says one word there, which no wrapping shortens. */
 function isOneWord(line: string, own: string): boolean {
   return line.trim() === own.trim() && !/\s/.test(own.replace(MARKER, '').trim());
 }

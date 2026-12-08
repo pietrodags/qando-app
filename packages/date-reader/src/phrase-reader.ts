@@ -560,7 +560,6 @@ export function read(text: string, region?: string): Reading {
   const vague: Fragment[] = [];
   // vague times said before their date ("por la noche, el sábado"): they are that date's
   const loose: (Fragment & { half: Half | undefined })[] = [];
-  // a number was left unread: the phrase talks about something that is not a date
   let numbers = false;
   // numbers that count things ("tres opciones"): ignored beside dates, reported when there are none
   // (R30)
@@ -1002,7 +1001,7 @@ export function read(text: string, region?: string): Reading {
   }
   function weekend(i: number): Hit | null {
     let j = skip(i, 'ART', 'EVERY', 'ARTPL');
-    // "any weekend in September", "cualquier fin de semana de septiembre": each of them (R2)
+    // "any weekend in September", "cualquier fin de semana de septiembre": each of them (R26)
     const any = is(j, 'ANY');
     if (any) j++;
     let nth: Nth | null = null;

@@ -1,8 +1,8 @@
 // Components use the semantic tokens (`--q-text`, `--q-available-bg`…), never the palette, the
 // colours named by their hue (`--q-grey-700`, `--q-green-200`…): only this file reads those.
-// `docs/design-tokens.md` lists the groups. `tokens.spec.ts` checks the contrast of every
-// `--q-text*` and `--q-on-*` token on the surfaces listed there, so a new one is added to its
-// lists.
+// `docs/design-tokens.md` lists the groups. `tokens.spec.ts` fails until a new `--q-text*` or
+// `--q-on-*` token, but one for disabled or inactive text, is in its `textPairs`, with the
+// surfaces on which it checks its contrast, or in its `contrastExceptions`.
 
 :root {
   --q-white: #fff;
