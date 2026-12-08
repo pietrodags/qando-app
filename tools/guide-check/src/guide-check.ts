@@ -19,9 +19,10 @@ const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
 /**
  * The elements GitHub keeps and shows apart from the text beside them (a block, a line break, an
- * image, quotes, a code span's box), so they separate words. Every other one is shown within the
- * line or taken out with its text kept (`<b>`, `<abbr>`, `<foo>`), joining the words on either side.
- * `h2` and `h3` end a section before they could separate anything.
+ * image, quotes, the box it draws around a code span, a `<tt>` or a `<kbd>`), so they separate
+ * words. Every other one is shown within the line or taken out with its text kept (`<b>`, `<abbr>`,
+ * `<foo>`), joining the words on either side. `h2` and `h3` end a section before they could
+ * separate anything.
  */
 const APART = new Set([
   'blockquote',
@@ -38,6 +39,7 @@ const APART = new Set([
   'h6',
   'hr',
   'img',
+  'kbd',
   'li',
   'ol',
   'p',
@@ -48,6 +50,7 @@ const APART = new Set([
   'table',
   'td',
   'th',
+  'tt',
   'ul',
 ]);
 
@@ -169,9 +172,10 @@ function textIn(element: Element): string {
   return childrenOf(element).map(shownText).join('');
 }
 
-/** The text of the code element that is all `element` shows, as in `` ### `src` ``. */
 function onlyCode(element: Element): string | undefined {
-  const [code, ...rest] = childrenOf(element).filter((child) => shownText(child).trim() !== '');
+  const [code, ...rest] = childrenOf(element).filter(
+    (child) => defaultTreeAdapter.isElementNode(child) || shownText(child).trim() !== '',
+  );
   return code !== undefined &&
     rest.length === 0 &&
     defaultTreeAdapter.isElementNode(code) &&

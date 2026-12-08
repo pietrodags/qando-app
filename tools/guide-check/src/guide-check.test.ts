@@ -21,7 +21,6 @@ function guide(sections: Record<string, string>): string {
   return `# Code guide\n\n## Flows\n\n### Vote\n\nA flow, not a folder.\n\n## Folders\n\n${body}`;
 }
 
-/** A table of one component's row. */
 function row(line: string): string {
   return `| Component | Inputs → outputs | What |\n| --- | --- | --- |\n${line}`;
 }
@@ -99,6 +98,7 @@ describe('guideProblems', () => {
         '### see `elsewhere`',
         '### **`bold`**',
         '### <!-- to name -->',
+        '### <img src="x.png"> `pictured`',
         '# `top`',
         '#### `deeper`',
         '   ### `indented`',
@@ -407,6 +407,7 @@ describe('guideProblems', () => {
         'h6',
         'hr',
         'img',
+        'kbd',
         'li',
         'ol',
         'p',
@@ -415,6 +416,7 @@ describe('guideProblems', () => {
         'section',
         'summary',
         'table',
+        'tt',
         'ul',
       ].map((tag) => [tag, `<div>save<${tag}></${tag}>Vote</div>`]),
       ['td', '<table><tr><td>save</td><td>Vote</td></tr></table>'],
