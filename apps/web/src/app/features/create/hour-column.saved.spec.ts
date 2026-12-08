@@ -346,6 +346,53 @@ describe('HourColumn, its saved times', () => {
     });
   });
 
+  describe('a marked time under the mouse', () => {
+    it('lights up whole from any of its hours, and goes out as the mouse leaves', async () => {
+      await render({ marked: [range('10:00', '12:00'), at('18:00')] });
+
+      await over('11');
+      expect(rowsWith('lit')).toEqual(['10:00', '11', '12:00']);
+
+      await pointer(rowOf('11'), 'pointerleave');
+      await over('18:00');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+
+      await pointer(rowOf('18:00'), 'pointerleave');
+      expect(rowsWith('lit')).toEqual([]);
+    });
+
+    it('does not light up under a finger', async () => {
+      await render({ marked: [at('18:00')] });
+
+      await over('18:00', 'touch');
+
+      expect(rowsWith('lit')).toEqual([]);
+    });
+
+    it('does not light up while a range is being made, and does once it is let go', async () => {
+      await render({ marked: [at('18:00')] });
+      await shiftEnter('10:00');
+
+      await over('18:00');
+      expect(rowsWith('lit')).toEqual([]);
+
+      await key('Escape');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+    });
+
+    it('is not the saved time being edited, nor a marked time from under its hours', async () => {
+      await render({ marked: [range('12:00', '14:00')], saved: [range('10:00', '12:00')] });
+      await click(pill('10:00→12:00'));
+
+      await over('12:00');
+      expect(rowsWith('lit')).toEqual([]);
+
+      await pointer(rowOf('12:00'), 'pointerleave');
+      await over('13');
+      expect(rowsWith('lit')).toEqual(['13', '14:00']);
+    });
+  });
+
   describe('its pills', () => {
     it('are not there without a saved time', async () => {
       await render({ marked: [at('18:00')] });

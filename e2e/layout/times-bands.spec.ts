@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expectReadable } from './screen-colours.js';
 import { columns, mark, openTimes, pill } from './times-step.js';
 
 /** Every hour has its row, in order, whatever it shows. */
@@ -347,4 +348,167 @@ test('a time marked under a range being made stays drawn as marked until the rel
       .evaluate((time) => getComputedStyle(time).fontWeight);
   expect([await weight(10), await weight(11)]).toEqual(['600', '400']);
   await page.mouse.up();
+});
+
+test.describe('under the mouse', () => {
+  async function background(page: Page, token: string): Promise<string> {
+    return page.evaluate((name) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.backgroundColor = `var(${name})`;
+      const { backgroundColor } = getComputedStyle(probe);
+      probe.remove();
+      return backgroundColor;
+    }, token);
+  }
+
+  test('an hour not marked takes the tint of a day of the dates’ calendar, across its whole band under the saved times’ shadow, and in a column with no times; a marked hour turns the strong green', async ({
+    page,
+  }) => {
+    const column = await markedAndSaved(page);
+    const tint = await background(page, '--q-hover-tint');
+    const band = await bandOf(column, 9);
+    // Inside the band's sides, which the browser may blend with the white beside them.
+    const onBand = async (hour: number): Promise<Rgb[]> =>
+      (await across(column, hour, 3)).slice(band.start + 1, band.end);
+
+    await row(column, 15).locator('button.time').hover();
+    await expect(row(column, 15).locator('button.time')).toHaveCSS('background-color', tint);
+    const [tinted] = await onBand(15);
+    if (!tinted) throw new Error('No pixel read on the band');
+    expect(new Set((await onBand(15)).map(String))).toEqual(new Set([String(tinted)]));
+
+    await row(column, 11).locator('button.time').hover();
+    expect(new Set((await onBand(11)).map(String))).toEqual(new Set([String(tinted)]));
+
+    const empty = row(columns(page).nth(1), 9).locator('button.time');
+    await empty.hover();
+    await expect(empty).toHaveCSS('background-color', tint);
+
+    const marked = row(column, 9).locator('button.time');
+    await marked.hover();
+    await expect(marked).toHaveCSS('background-color', await background(page, '--q-lit'));
+    await expectReadable(page, marked);
+  });
+
+  test('a marked range lights whole from any of its hours, across the gaps between them; white stays between it and a range it touches', async ({
+    page,
+  }) => {
+    await openTimes(page);
+    const column = columns(page).first();
+    await makeRange(page, column, 10, 12);
+    await makeRange(page, column, 13, 14);
+    await blur(page);
+    const colours = await inks(page);
+    const band = await bandOf(column, 10);
+    // Inside the band's sides, which the browser may blend with the white beside them.
+    const onBand = async (line: Promise<Rgb[]>): Promise<string[]> =>
+      runs((await line).slice(band.start + 1, band.end), colours).map(
+        (each) => each.split(' ')[0] ?? '',
+      );
+    expect(await onBand(acrossGapUnder(column, 12))).toEqual(['white']);
+
+    await row(column, 11).locator('button.time').hover();
+    for (const hour of [10, 11, 12]) expect(await onBand(across(column, hour, 3))).toEqual(['lit']);
+    for (const hour of [10, 11])
+      expect(await onBand(acrossGapUnder(column, hour))).toEqual(['lit']);
+    // The "+" of the range lit lies across the gap under it and the top of the hour after: that
+    // hour is read at its bottom.
+    const bottom = (await boxOf(row(column, 13))).height - 3;
+    expect(await onBand(across(column, 13, bottom))).toEqual(['band']);
+    for (const hour of [10, 12])
+      await expectReadable(page, row(column, hour).locator('button.time'));
+
+    await row(column, 14).locator('button.time').hover();
+    expect(await onBand(acrossGapUnder(column, 12))).toEqual(['white']);
+    for (const hour of [13, 14]) expect(await onBand(across(column, hour, 3))).toEqual(['lit']);
+    expect(await onBand(acrossGapUnder(column, 13))).toEqual(['lit']);
+    expect(await onBand(across(column, 12, 3))).toEqual(['band']);
+  });
+});
+
+test.describe('fading as the dates’ calendar does', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  async function stillAll(page: Page): Promise<void> {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
+        ),
+      )
+      .toBe(0);
+  }
+
+  /** Holds every fade of the page halfway, once the fade of the hour's own colour has begun. */
+  async function halfway(column: Locator, hour: number): Promise<void> {
+    await row(column, hour)
+      .locator('button.time')
+      .evaluate(async (time) => {
+        while (time.getAnimations().length === 0) {
+          await new Promise((frame) => requestAnimationFrame(frame));
+        }
+        for (const fade of document.getAnimations()) {
+          fade.pause();
+          fade.currentTime = Number(fade.effect?.getComputedTiming().duration) / 2;
+        }
+      });
+  }
+
+  /** Each hour's colour and the colour of the gap under it, but for the last hour's. */
+  async function down(column: Locator, x: number, first: number, last: number): Promise<Rgb[]> {
+    const read: Rgb[] = [];
+    for (let hour = first; hour <= last; hour += 1) {
+      read.push((await across(column, hour, 3))[x] ?? [0, 0, 0]);
+      if (hour < last) read.push((await acrossGapUnder(column, hour))[x] ?? [0, 0, 0]);
+    }
+    return read;
+  }
+
+  test('a range released under the mouse lights with its gaps, which never come ahead of its hours', async ({
+    page,
+  }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    const colours = await inks(page);
+    const x = (await bandOf(column, 9)).start + 3;
+    const from = await boxOf(row(column, 10).locator('button.time'));
+    const to = await boxOf(row(column, 12).locator('button.time'));
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await stillAll(page);
+
+    await page.mouse.up();
+    await expect(row(column, 11)).toHaveClass(/lit/);
+    await halfway(column, 11);
+
+    // Under the hour held, the gap and the hours after it light together.
+    const [, ...fading] = await down(column, x, 10, 12);
+    const [first] = fading;
+    if (!first) throw new Error('Nothing read');
+    expect(near(first, colours.lit) || near(first, colours.white), 'caught halfway').toBe(false);
+    for (const each of fading) expect(near(each, first), String(each)).toBe(true);
+  });
+
+  test('a range under the mouse lights whole at once, its gaps with its hours', async ({
+    page,
+  }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    await makeRange(page, column, 10, 12);
+    await blur(page);
+    const colours = await inks(page);
+    const x = (await bandOf(column, 10)).start + 3;
+    await stillAll(page);
+
+    await row(column, 11).locator('button.time').hover();
+    await expect(row(column, 11)).toHaveClass(/lit/);
+    await halfway(column, 11);
+
+    const fading = await down(column, x, 10, 12);
+    const [first] = fading;
+    if (!first) throw new Error('Nothing read');
+    expect(near(first, colours.lit) || near(first, colours.band), 'caught halfway').toBe(false);
+    for (const each of fading) expect(near(each, first), String(each)).toBe(true);
+  });
 });

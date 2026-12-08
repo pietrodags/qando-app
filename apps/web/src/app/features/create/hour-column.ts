@@ -170,11 +170,17 @@ export class HourColumn {
   private readonly hovered = signal<number | null>(null);
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
-  private readonly offered = computed<DayTime | null>(() => {
+  private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
-    if (hovered === null || hovered === this.rested()) return null;
+    const edit = this.editing();
+    if (hovered === null || this.making() || (edit && markAt([edit.now], hovered).time)) {
+      return null;
+    }
     return markAt(this.times().marked, hovered).time;
   });
+  private readonly offered = computed<DayTime | null>(() =>
+    this.hovered() === this.rested() ? null : this.lit(),
+  );
 
   protected readonly rows = computed<readonly HourRow[]>(() => {
     const drawing = this.drawing();
@@ -186,6 +192,7 @@ export class HourColumn {
     // No "+" while what is on screen is not the day's marked times.
     const saves = !making && edit === null;
     const offered = this.offered();
+    const lit = this.lit();
     const showAll = this.saving();
     const reachable = markAt(day.marked, this.tabStop()).time;
     const framed = edit || this.elsewhere() ? [] : hoursOf(this.viewed());
@@ -211,12 +218,13 @@ export class HourColumn {
         hour,
         part,
         time: markedTime,
-        classes: classesOf(
-          part,
-          own,
-          savedAt(hour),
-          savedAt(hour + 1).some((each) => each !== 'free'),
-        ),
+        classes:
+          classesOf(
+            part,
+            own,
+            savedAt(hour),
+            savedAt(hour + 1).some((each) => each !== 'free'),
+          ) + (markedTime !== null && markedTime === lit ? ' lit' : ''),
         minutes: part === 'between' ? '' : minutes,
         label: `${String(hour)}${minutes}`,
         range: time?.kind === 'range' ? { start: read(time.start), end: read(time.end) } : null,
