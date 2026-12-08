@@ -2,13 +2,6 @@
 @use 'calendar';
 @use 'controls';
 
-// The colour of the band narrower than the hour's, registered so that it fades as the band's own.
-@property --narrow {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-
 :host {
   --row-size: calc(var(--q-space-10) + var(--q-space-3));
   --list-side: var(--q-space-2);
@@ -152,15 +145,10 @@
   // One band with no gaps: a range fills the gap under each of its hours but the last. A saved time
   // being edited is no marked time: white stays between it and a marked range, as between the saved
   // band and what is marked.
-  &.start::after,
-  &.between::after {
+  &:is(.start, .between):not(:has(+ .edited))::after,
+  &.edited:is(.start, .between)::after {
     background-color: var(--band);
     pointer-events: auto;
-  }
-
-  &:not(.edited):has(+ .edited)::after {
-    background-color: transparent;
-    pointer-events: none;
   }
 
   // Each hour of the time under the mouse.
@@ -192,38 +180,48 @@
 }
 
 .time {
-  // A length, not 0: it is taken from a length.
-  --narrow-in: 0%;
-
+  position: relative;
+  // Its own layer: the narrow band (`::before`) is drawn over its background, under its text.
+  isolation: isolate;
   flex: 1;
   align-items: baseline;
   align-content: center;
   flex-wrap: wrap;
-  background: linear-gradient(var(--narrow), var(--narrow)) center /
-    calc(100% - 2 * var(--narrow-in)) 100% no-repeat;
   transition:
     background-color var(--q-duration-base) var(--q-ease),
-    color var(--q-duration-base) var(--q-ease),
-    --narrow var(--q-duration-base) var(--q-ease);
+    color var(--q-duration-base) var(--q-ease);
+
+  // The narrow band of a saved time, or of the saved time being edited: always there, shown by its
+  // opacity, so that it fades as the bands do.
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calendar.$saved-in;
+    background-color: var(--q-saved-overlay-bg);
+    opacity: 0;
+    transition:
+      opacity var(--q-duration-base) var(--q-ease),
+      background-color var(--q-duration-base) var(--q-ease);
+  }
 
   small {
     font-size: var(--q-fs-xs-plus);
   }
 
-  .marked & {
+  .marked:not(.edited) & {
     background-color: var(--band);
   }
 
-  .edited & {
-    --narrow: var(--band);
-    --narrow-in: #{calendar.$viewed-in};
-
-    background-color: transparent;
+  .edited &::before {
+    inset-inline: calendar.$viewed-in;
+    background-color: var(--band);
+    opacity: 1;
   }
 
-  .saved & {
-    --narrow: var(--q-saved-overlay-bg);
-    --narrow-in: #{calendar.$saved-in};
+  .saved &::before {
+    opacity: 1;
   }
 
   .drag-anchor & {
@@ -249,9 +247,11 @@
 
   @media (hover: hover) {
     .row:not(.marked, .drag-anchor, .drag-way, .drag-reached) &:hover {
-      --narrow: transparent;
-
       background-color: var(--q-hover-tint);
+
+      &::before {
+        opacity: 0;
+      }
     }
   }
 }

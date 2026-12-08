@@ -439,7 +439,6 @@ test.describe('fading as the dates’ calendar does', () => {
       .toBe(0);
   }
 
-  /** Holds every fade of the page halfway, once the fade of the hour's own colour has begun. */
   async function halfway(column: Locator, hour: number): Promise<void> {
     await row(column, hour)
       .locator('button.time')
@@ -454,7 +453,6 @@ test.describe('fading as the dates’ calendar does', () => {
       });
   }
 
-  /** Each hour's colour and the colour of the gap under it, but for the last hour's. */
   async function down(column: Locator, x: number, first: number, last: number): Promise<Rgb[]> {
     const read: Rgb[] = [];
     for (let hour = first; hour <= last; hour += 1) {
