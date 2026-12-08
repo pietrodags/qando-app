@@ -259,7 +259,8 @@ function nameProblems(
   { paths, extensions, code }: Repository,
 ): string[] {
   const named = span.replace(/:\d+$/, '');
-  const target = /^\.\.?\//.test(named) ? posix.join(posix.dirname(file), named) : named;
+  const relative = named.startsWith('./') || named.startsWith('../');
+  const target = relative ? posix.join(posix.dirname(file), named) : named;
   if (paths.some((path) => path === target || path.endsWith(`/${target}`))) return [];
   // Without a folder, a name starting with a dot (`.spec.ts`) reads as a compound selector.
   if (
