@@ -250,6 +250,20 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it('checks a name in backticks inside quotes, and takes a lone backtick there for a quoted one', () => {
+      expect(
+        problems({
+          'a.ts': '// Splits at "`" then calls `missingName`.\nexport const a = 1;\n',
+          'b.ts':
+            '// First line.\n// A "quoted `gone` name" and “`”, `alsoGone`.\nexport const b = 1;\n',
+        }),
+      ).toEqual([
+        `a.ts:1: ${notInCode('missingName')}`,
+        `b.ts:2: ${notInCode('gone')}`,
+        `b.ts:2: ${notInCode('alsoGone')}`,
+      ]);
+    });
+
     it('pairs the backticks across the lines of a comment, a span that holds a line ending being no name', () => {
       expect(
         problems({

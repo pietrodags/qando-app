@@ -63,7 +63,8 @@ interface Repository {
  * or a `$` or is a class: an identifier, a member chain or a call (never the arguments), a class
  * selector (`.notice.warn`), a custom property, a Sass variable or a module's member
  * (`controls.$least-target`), a lower-case word with hyphens. Anything else in backticks (a
- * literal, a format, a value, a snippet with spaces) is left alone.
+ * literal, a format, a value, a snippet with spaces) is left alone. A name in backticks inside
+ * double quotes is checked too; a lone backtick there is quoted.
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
  * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
@@ -228,9 +229,15 @@ function problemsOf({ path, text, comments }: CodeFile, repository: Repository):
   for (const comment of comments) {
     const first = lineAt(comment.start);
     const lineIn = (index: number) => first + (comment.text.slice(0, index).split('\n').length - 1);
-    for (const match of comment.text.matchAll(/`[^`]*`/g)) {
-      for (const message of nameProblems(match[0].slice(1, -1), path, repository)) {
-        problems.push({ line: lineIn(match.index), place: comment.start + match.index, message });
+    for (const quoted of comment.text.matchAll(QUOTED)) {
+      const spans = quoted[0].startsWith('`')
+        ? [quoted]
+        : Array.from(quoted[0].matchAll(/`[^`]*`/g));
+      for (const span of spans) {
+        const at = span === quoted ? span.index : quoted.index + span.index;
+        for (const message of nameProblems(span[0].slice(1, -1), path, repository)) {
+          problems.push({ line: lineIn(at), place: comment.start + at, message });
+        }
       }
     }
     const prose = proseOf(comment.text);
@@ -306,10 +313,16 @@ const UNPAIRED = {
   '”': 'a closing quote',
 } as const;
 
+/**
+ * Backticks and double quotes pair in one pass, so that the names and the prose read the same
+ * pairs: a quote holds its backticks (a lone one is quoted), a span in backticks its quotes.
+ */
+const QUOTED = /`[^`]*`|"[^"]*"|“[^”]*”/g;
+
 /** The comment with what backticks and quotes hold, and its markers, blanked: its indexes kept. */
 function proseOf(comment: string): string {
   const blank = (found: string) => found.replace(/[^\n]/g, ' ');
-  return comment.replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank).replace(MARKER, blank);
+  return comment.replace(QUOTED, blank).replace(MARKER, blank);
 }
 
 function longLines(
