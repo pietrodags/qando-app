@@ -20,6 +20,7 @@ function range(start: string, end: string): DayTime {
       [(times)]="times"
       [full]="full"
       [room]="room()"
+      [keepsPlace]="keepsPlace()"
       (editingSaved)="editing.push($event)"
     />
   `,
@@ -28,6 +29,7 @@ class Host {
   readonly times = signal<DayTimes>(NO_TIMES);
   readonly full = signal(false);
   readonly room = signal<number | null>(null);
+  readonly keepsPlace = signal(false);
   readonly editing: boolean[] = [];
 }
 
@@ -115,6 +117,16 @@ describe('HourColumn, its trash', () => {
       expect(kept()).toBe(true);
     });
 
+    it('is kept whatever the room when the page asks for it', async () => {
+      await render();
+      fixture.componentInstance.keepsPlace.set(true);
+      fixture.componentInstance.room.set(39);
+      await fixture.whenStable();
+
+      expect(kept()).toBe(true);
+      expect(host().classList.contains('kept')).toBe(true);
+    });
+
     it('says so on the column, for the page to bring what is under the columns right under it', async () => {
       await render();
       expect(host().classList.contains('kept')).toBe(true);
@@ -200,73 +212,5 @@ describe('HourColumn, its trash', () => {
 
     expect(times()).toEqual(NO_TIMES);
     expect(fixture.componentInstance.editing).toEqual([true, false]);
-  });
-});
-
-@Component({
-  imports: [HourColumn],
-  template: `
-    <app-hour-column [(times)]="times" [full]="full">
-      <button type="button" class="done">Listo</button>
-    </app-hour-column>
-  `,
-})
-class HostWithEnd {
-  readonly times = signal<DayTimes>(NO_TIMES);
-  readonly full = signal(false);
-}
-
-describe('HourColumn, what the page puts at the end of its trash’s row', () => {
-  let fixture: ComponentFixture<HostWithEnd>;
-
-  beforeEach(() => {
-    installTestScreen();
-    TestBed.configureTestingModule({ imports: [HostWithEnd], providers: [provideI18n()] });
-  });
-
-  async function render(times: Partial<DayTimes> = {}): Promise<void> {
-    fixture = TestBed.createComponent(HostWithEnd);
-    fixture.componentInstance.times.set({ ...NO_TIMES, ...times });
-    await fixture.whenStable();
-  }
-
-  function row(): HTMLElement {
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.clear-place')!;
-  }
-
-  function end(): HTMLElement | null {
-    return row().querySelector<HTMLElement>('.given:last-child');
-  }
-
-  async function click(target: HTMLElement): Promise<void> {
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    await fixture.whenStable();
-  }
-
-  it('is in the row whether the day has times or not, after the trash', async () => {
-    await render();
-    expect(end()?.querySelector('button.done')).not.toBeNull();
-    expect(end()?.hidden).toBe(false);
-
-    fixture.componentInstance.times.set({ ...NO_TIMES, marked: [at('18:00')] });
-    await fixture.whenStable();
-
-    expect(row().querySelector('app-ask-first-button + .given button.done')).not.toBeNull();
-  });
-
-  it('hides while the trash asks "¿Borrar?", and is back with the answer', async () => {
-    await render({ marked: [at('18:00')] });
-
-    await click(row().querySelector<HTMLButtonElement>('button[aria-label="Limpiar horarios"]')!);
-
-    expect(end()?.hidden).toBe(true);
-
-    await click(
-      [...row().querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent.trim() === 'No',
-      )!,
-    );
-
-    expect(end()?.hidden).toBe(false);
   });
 });

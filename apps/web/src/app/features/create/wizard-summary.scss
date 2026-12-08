@@ -1,5 +1,4 @@
 @use 'column-step';
-@use 'controls';
 @use '../vote/time-blocks';
 
 @include time-blocks.rules;
@@ -87,10 +86,4 @@
       opacity: 1;
     }
   }
-}
-
-.done {
-  @include controls.tool-button;
-
-  color: var(--q-on-available);
 }

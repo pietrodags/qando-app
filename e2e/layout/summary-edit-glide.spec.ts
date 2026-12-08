@@ -178,7 +178,7 @@ test('a column opened to correct it, and another after it, glide the card as a w
   expectGlide(moving);
 
   const closing = await framesWhile(page, () =>
-    currentStep(page).getByRole('button', { name: 'Listo', exact: true }).click(),
+    currentStep(page).getByRole('button', { name: 'Cerrar la edición', exact: true }).click(),
   );
   await expect(currentStep(page).locator('app-hour-column')).toHaveCount(0);
   expect(closing.after).toBeLessThan(closing.before - 10);

@@ -113,6 +113,11 @@ export class HourColumn {
   readonly full = input.required<Signal<boolean>>();
   /** The most the list may measure, in pixels; `null` sets no limit. */
   readonly room = input<number | null>(null);
+  /**
+   * The trash's place is kept whatever the room: for a page that measures the room with the place
+   * in it, where a place kept by the room would change the room it is kept by.
+   */
+  readonly keepsPlace = input(false);
   readonly touch = input(false);
   /** The "+" of every marked time is shown. */
   readonly saving = input(false);
@@ -234,12 +239,13 @@ export class HourColumn {
   );
 
   /**
-   * The trash's place is kept, with no trash in it yet, where it costs the list no hour, so that
-   * nothing under the columns moves when the first time is marked. The page leaves the place out of
-   * the room it measures, so keeping it never changes the room, and reads the host's class `kept`
-   * to bring what goes under the columns right under the place.
+   * Without `keepsPlace`, the trash's place is kept, with no trash in it yet, where it costs the
+   * list no hour, so that nothing under the columns moves when the first time is marked. The page
+   * leaves the place out of the room it measures, so keeping it never changes the room, and reads
+   * the host's class `kept` to bring what goes under the columns right under the place.
    */
   protected readonly kept = computed<boolean>(() => {
+    if (this.keepsPlace()) return true;
     const spare = this.scroller().spare();
     return spare === null || spare >= PLACE_PX;
   });
@@ -247,10 +253,6 @@ export class HourColumn {
   protected readonly clearable = computed<boolean>(
     () => this.times().marked.length > 0 || this.times().saved.length > 0,
   );
-
-  private readonly trash = viewChild(AskFirstButton);
-  /** The trash asks "¿Borrar?": its question takes the whole row. */
-  protected readonly trashAsks = computed<boolean>(() => this.trash()?.asking() ?? false);
 
   private readonly transloco = inject(TranslocoService);
   protected readonly pills = computed<readonly TimePill[]>(() => {

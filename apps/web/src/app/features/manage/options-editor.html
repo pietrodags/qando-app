@@ -1,13 +1,16 @@
 <main class="page">
   @if (view.hasValue()) {
     @if (view.value(); as draft) {
-      <ng-template #ending let-saves>
+      <ng-template #ending let-saves let-correcting="correcting">
         @if (saves && failed()) {
           <div class="failure">
             <p role="alert">{{ 'manage.editor.failed' | transloco }}</p>
-            <button type="button" class="retry" (click)="save(draft.replacing)">
-              {{ 'common.retry' | transloco }}
-            </button>
+            <!-- In the summary it saves only with every column closed, as the arrow forward. -->
+            @if (!correcting) {
+              <button type="button" class="retry" (click)="save(draft.replacing)">
+                {{ 'common.retry' | transloco }}
+              </button>
+            }
           </div>
         }
         <a
@@ -42,6 +45,7 @@
           <ng-template [appStep]="'manage.editor.times' | transloco">
             @if (summary()) {
               <app-wizard-summary
+                #summary
                 [(selection)]="dates"
                 [(place)]="place"
                 [finish]="{ label: saveLabel, busy: saving() }"
@@ -50,7 +54,7 @@
               >
                 <ng-container
                   [ngTemplateOutlet]="ending"
-                  [ngTemplateOutletContext]="{ $implicit: true }"
+                  [ngTemplateOutletContext]="{ $implicit: true, correcting: summary.correcting() }"
                 />
               </app-wizard-summary>
             } @else {

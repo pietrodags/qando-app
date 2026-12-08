@@ -10,6 +10,7 @@ const CHEVRON_LEFT = 'M15.75 19.5 8.25 12l7.5-7.5';
 const ARROW_RIGHT = 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3';
 const CHEVRON_RIGHT = 'm8.25 4.5 7.5 7.5-7.5 7.5';
 const CHECK = 'm4.5 12.75 6 6 9-13.5';
+const CHEVRON_UP = 'm4.5 15.75 7.5-7.5 7.5 7.5';
 
 @Component({
   imports: [StepPager],
@@ -28,7 +29,7 @@ const CHECK = 'm4.5 12.75 6 6 9-13.5';
 class Host {
   readonly page = signal(0);
   readonly pages = signal(1);
-  readonly icon = signal<'arrow' | 'check'>('arrow');
+  readonly icon = signal<'arrow' | 'check' | 'chevron-up'>('arrow');
   readonly turns = signal(true);
   readonly busy = signal(false);
   readonly went: string[] = [];
@@ -106,6 +107,14 @@ describe('StepPager', () => {
       await fixture.whenStable();
 
       expect(icons()).toEqual([ARROW_LEFT, CHECK]);
+    });
+
+    it('draws a chevron up on the second arrow when asked to', async () => {
+      await render(1);
+      fixture.componentInstance.icon.set('chevron-up');
+      await fixture.whenStable();
+
+      expect(icons()).toEqual([ARROW_LEFT, CHEVRON_UP]);
     });
   });
 

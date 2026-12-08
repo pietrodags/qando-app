@@ -3,6 +3,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  type Signal,
   type WritableSignal,
   afterNextRender,
   computed,
@@ -38,6 +39,12 @@ import { today } from './today';
 /** The tablet breakpoint of the stylesheets (`_breakpoints.scss`). */
 const WIDE_QUERY = '(min-width: 650px)';
 
+/**
+ * How long the arrow forward takes no press after it closed a column: the second press of a double
+ * click would otherwise leave the step the first press kept it on.
+ */
+const ARROW_REST_MS = 400;
+
 interface Clock {
   readonly hour: string;
   readonly minutes: string;
@@ -53,6 +60,11 @@ type SummaryOption =
       readonly end: Clock;
     }
   | { readonly kind: 'whole-day'; readonly key: string };
+
+interface ForwardArrow {
+  readonly label: string;
+  readonly icon: 'arrow' | 'check' | 'chevron-up';
+}
 
 type SummaryColumn = TimeColumn & {
   readonly key: string;
@@ -116,9 +128,19 @@ export class WizardSummary {
     this.window().columns.map((column) => this.viewOf(column)),
   );
   protected readonly years = computed<ColumnYears>(() => this.window().years);
+  protected readonly forward = computed<ForwardArrow>(() => {
+    if (this.correcting()) {
+      return { label: this.transloco.translate('create.summary.close'), icon: 'chevron-up' };
+    }
+    const finish = this.finish();
+    return finish
+      ? { label: finish.label, icon: 'check' }
+      : { label: this.transloco.translate('create.summary.next'), icon: 'arrow' };
+  });
 
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
   protected readonly opened = signal<string | null>(null);
+  readonly correcting: Signal<boolean> = computed(() => this.opened() !== null);
   private readonly openColumn = viewChild(HourColumn);
   protected readonly editingSaved: WritableSignal<boolean> = linkedSignal<string | null, boolean>({
     source: this.opened,
@@ -142,6 +164,7 @@ export class WizardSummary {
     () => !this.wide() && this.opened() !== null,
   );
   private readonly handover = inject(PartHandover);
+  private arrowClosedAt = Number.NEGATIVE_INFINITY;
 
   constructor() {
     this.handover.arrive(inject(DestroyRef));
@@ -169,11 +192,18 @@ export class WizardSummary {
       ? null
       : target.closest<HTMLElement>('[data-opens]');
     const date = column && this.host.contains(column) ? (column.dataset['opens'] ?? null) : null;
+    if (date !== null && this.finish()?.busy) return;
     this.opened.set(date);
     if (date !== null) this.focusOnceDrawn('.open app-hour-column');
   }
 
-  protected done(): void {
+  /** An open column is closed first, so that the arrow leaves the step from the summary as seen. */
+  protected closeOrLeave(): void {
+    if (!this.correcting()) {
+      if (performance.now() - this.arrowClosedAt >= ARROW_REST_MS) this.next.emit();
+      return;
+    }
+    this.arrowClosedAt = performance.now();
     this.openColumn()?.settle();
     this.closeBack();
   }

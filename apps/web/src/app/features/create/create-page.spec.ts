@@ -570,7 +570,7 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       await press(fixture, /^Editar sábado, 20 de junio$/);
       await press(fixture, /^\s*18:00\s*$/);
-      await press(fixture, /^Listo$/);
+      await press(fixture, /^Cerrar la edición$/);
 
       await press(fixture, /^Volver a los horarios$/);
 

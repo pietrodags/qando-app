@@ -6,6 +6,7 @@ const CHEVRON_LEFT = 'M15.75 19.5 8.25 12l7.5-7.5';
 const ARROW_RIGHT = 'M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3';
 const CHEVRON_RIGHT = 'm8.25 4.5 7.5 7.5-7.5 7.5';
 const CHECK = 'm4.5 12.75 6 6 9-13.5';
+const CHEVRON_UP = 'm4.5 15.75 7.5-7.5 7.5 7.5';
 
 /**
  * How a step that ends the steps ends: its arrow forward is a tick named `label`, with a spinner in
@@ -22,6 +23,8 @@ export interface PageTurning {
   /** The name of the second arrow on any page before the last. */
   readonly next: string;
 }
+
+const FORWARD_ICONS = { arrow: ARROW_RIGHT, check: CHECK, 'chevron-up': CHEVRON_UP };
 
 interface Arrow {
   readonly label: string;
@@ -46,7 +49,7 @@ export class StepPager {
   readonly turning = input<PageTurning | null>(null);
   /** The name of the second arrow where it leaves the step. */
   readonly forwardLabel = input.required<string>();
-  readonly forwardIcon = input<'arrow' | 'check'>('arrow');
+  readonly forwardIcon = input<'arrow' | 'check' | 'chevron-up'>('arrow');
   /** What leaving the step forward set going is under way: neither arrow acts. */
   readonly busy = input(false);
   /** The first arrow was pressed where it leaves the step. */
@@ -76,10 +79,7 @@ export class StepPager {
   protected readonly second = computed<Arrow>(() => {
     const next = this.turns().forward;
     if (next !== null) return { label: next, icon: CHEVRON_RIGHT };
-    return {
-      label: this.forwardLabel(),
-      icon: this.forwardIcon() === 'check' ? CHECK : ARROW_RIGHT,
-    };
+    return { label: this.forwardLabel(), icon: FORWARD_ICONS[this.forwardIcon()] };
   });
 
   protected goBack(): void {
