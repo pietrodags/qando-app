@@ -510,6 +510,7 @@ describe('commentProblems', () => {
         'c.ts': '// The x” mark.\nexport const c = 1;\n',
         'd.ts': '// A ` alone.\nexport const d = 1;\n',
         'e.ts': '// Paired: `"`, “c”, "two\n// lines".\nexport const e = 1;\n',
+        'f.ts': '// `gone`, a 5" screen.\nexport const f = 1;\n',
       }),
     ).toEqual([
       `a.ts:1: ${unpaired('a double quote')}`,
@@ -518,6 +519,8 @@ describe('commentProblems', () => {
       `b.ts:1: ${unpaired('an opening quote')}`,
       `c.ts:1: ${unpaired('a closing quote')}`,
       `d.ts:1: ${unpaired('a backtick')}`,
+      `f.ts:1: ${notInCode('gone')}`,
+      `f.ts:1: ${unpaired('a double quote')}`,
     ]);
   });
 
