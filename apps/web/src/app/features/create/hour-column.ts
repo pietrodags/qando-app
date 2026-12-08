@@ -49,7 +49,10 @@ import { type SavedPill, SavedPills } from './saved-pills';
 interface HourRow {
   readonly hour: number;
   readonly part: HourMark['part'];
-  /** The marked time it is of; `null` for a free hour and under the saved time being edited. */
+  /**
+   * The marked time it is of; `null` for a free hour, under the saved time being edited and on the
+   * hours of a range being made.
+   */
   readonly time: DayTime | null;
   readonly classes: string;
   readonly minutes: string;
@@ -181,12 +184,18 @@ export class HourColumn {
     const showAll = this.saving();
     const reachable = markAt(day.marked, this.tabStop()).time;
     const framed = edit || this.elsewhere() ? [] : hoursOf(this.viewed());
-    return Array.from({ length: 24 }, (_, hour) => {
-      const edited = markAt(edit ? [edit.now] : [], hour);
+    const editedAt = (hour: number): HourMark => markAt(edit ? [edit.now] : [], hour);
+    const savedAt = (hour: number): readonly HourMark['part'][] =>
+      editedAt(hour).part === 'free' && markAt(times, hour).part === 'free'
+        ? day.saved.map((each) => markAt([each], hour).part)
+        : [];
+    return Array.from({ length: 24 }, (_, hour): HourRow => {
+      const framedHere = framed[0] === hour ? framed.length : 0;
+      const dragged = drawing && dragPartOf(drawing, hour);
+      if (dragged) return draggedRow(hour, dragged, markAt(day.marked, hour), drawing, framedHere);
+      const edited = editedAt(hour);
       const own = edit !== null && edited.part !== 'free';
       const { part, time, minutes } = own ? edited : markAt(times, hour);
-      const live = time !== null && time === drawing?.drawn;
-      const saved = day.saved.map((each) => markAt([each], hour).part);
       const markedTime = own ? null : time;
       // A time at its stop is not moved: the same list, or the same edit, comes back.
       const stops = (by: -1 | 1): boolean =>
@@ -197,7 +206,12 @@ export class HourColumn {
         hour,
         part,
         time: markedTime,
-        classes: classesOf(part, live, own, saved),
+        classes: classesOf(
+          part,
+          own,
+          savedAt(hour),
+          savedAt(hour + 1).some((each) => each !== 'free'),
+        ),
         minutes: part === 'between' ? '' : minutes,
         label: `${String(hour)}${minutes}`,
         range: time?.kind === 'range' ? { start: read(time.start), end: read(time.end) } : null,
@@ -208,14 +222,15 @@ export class HourColumn {
         savable: saves && (part === 'single' || part === 'end'),
         offered: markedTime !== null && (showAll || markedTime === offered),
         reachable: markedTime !== null && markedTime === reachable,
-        framed: framed[0] === hour ? framed.length : 0,
+        framed: framedHere,
       };
     });
   });
 
-  /** Read from the rows, not from the day's times: a time being drawn counts too. */
   protected readonly empty = computed<boolean>(
-    () => this.times().saved.length === 0 && this.rows().every((row) => !row.marked),
+    () =>
+      this.times().saved.length === 0 &&
+      (this.drawing()?.times ?? this.times()).marked.length === 0,
   );
 
   /**
@@ -479,15 +494,61 @@ function hoursOf(time: DayTime | null): readonly number[] {
   return time ? hours.filter((hour) => markAt([time], hour).part !== 'free') : [];
 }
 
+type DragPart = 'anchor' | 'way' | 'reached';
+
+function dragPartOf(drag: HourDrag, hour: number): DragPart | null {
+  const { part } = markAt([drag.drawn], hour);
+  if (part === 'free') return null;
+  if (hour === drag.anchor) return 'anchor';
+  return part === 'between' ? 'way' : 'reached';
+}
+
+/**
+ * Until it is released, a range being made is no time yet: its hours are drawn one by one, with no
+ * arrows, and a time marked under it is still marked. Its ends read the minutes the release gives
+ * them; an hour between, those of a time marked on it.
+ */
+function draggedRow(
+  hour: number,
+  part: DragPart,
+  before: HourMark,
+  drag: HourDrag,
+  framed: number,
+): HourRow {
+  const single = before.part === 'single';
+  const { minutes } = single && part === 'way' ? before : markAt([drag.drawn], hour);
+  return {
+    hour,
+    part: single ? 'single' : 'free',
+    time: null,
+    classes: `drag-${part}${single ? ' single' : ''}`,
+    minutes,
+    label: `${String(hour)}${minutes}`,
+    range: null,
+    marked: single,
+    moves: false,
+    atFirstQuarter: true,
+    atLastQuarter: true,
+    savable: false,
+    offered: false,
+    reachable: false,
+    framed,
+  };
+}
+
+/**
+ * `goesOn`: the hour after shows the saved times too. Their band crosses the gap to it only then:
+ * beside a time drawn on the band, the gap stays white above it as under it.
+ */
 function classesOf(
   part: HourMark['part'],
-  live: boolean,
   edited: boolean,
   saved: readonly HourMark['part'][],
+  goesOn: boolean,
 ): string {
-  if (part !== 'free') return `${part} marked${live ? ' live' : ''}${edited ? ' edited' : ''}`;
+  if (part !== 'free') return `${part} marked${edited ? ' edited' : ''}`;
   if (saved.every((each) => each === 'free')) return '';
-  const joined = saved.some((each) => each === 'start' || each === 'between');
+  const joined = goesOn && saved.some((each) => each === 'start' || each === 'between');
   return `saved${joined ? ' joined' : ''}`;
 }
 

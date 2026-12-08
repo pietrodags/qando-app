@@ -160,6 +160,15 @@ describe('a time range', () => {
     expect(dragHours(times, 10, 12, false)?.times).toEqual(day([range('12:15', '13:30')]));
   });
 
+  it('is drawn from the hour that stays: the hour pressed, or the other end of a range', () => {
+    const times = day([...at('08:00'), range('10:15', '13:30')]);
+
+    expect(dragHours(times, 16, 14, false)?.anchor).toBe(16);
+    expect(dragHours(times, 8, 9, false)?.anchor).toBe(8);
+    expect(dragHours(times, 13, 15, false)?.anchor).toBe(10);
+    expect(dragHours(times, 10, 8, false)?.anchor).toBe(13);
+  });
+
   it('turns around when an end is dragged past the other, each end with its minutes', () => {
     const times = day([range('10:15', '13:30')]);
 

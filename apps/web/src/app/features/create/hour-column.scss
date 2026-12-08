@@ -1,5 +1,10 @@
 @use 'breakpoints' as bp;
+@use 'calendar';
 @use 'controls';
+
+@mixin narrow-band($colour, $in) {
+  background: linear-gradient($colour, $colour) center / calc(100% - 2 * #{$in}) 100% no-repeat;
+}
 
 :host {
   --row-size: calc(var(--q-space-10) + var(--q-space-3));
@@ -98,13 +103,12 @@
 
   &.marked {
     padding-inline: 0;
-    font-weight: var(--q-fw-semibold);
   }
 
-  &.live {
-    --band: var(--q-lit);
-
-    color: var(--q-on-lit);
+  // `single` without `marked`: a time under a range being made.
+  &.marked,
+  &.single {
+    font-weight: var(--q-fw-semibold);
   }
 
   // The colour of its pill, pinned (`saved-pills.scss`).
@@ -115,7 +119,7 @@
   &.joined::after {
     content: '';
     position: absolute;
-    inset-inline: var(--band-inset);
+    inset-inline: calc(var(--band-inset) + calendar.$saved-in);
     inset-block-start: 100%;
     block-size: var(--row-gap);
     background: var(--q-saved-overlay-bg);
@@ -129,10 +133,11 @@
   }
 
   // One band with no gaps: a range fills the gap under each of its hours but the last, and two
-  // ranges that touch fill the gap between them.
+  // marked ranges that touch fill the gap between them. A saved time being edited is no marked
+  // time: white stays between it and a marked range, as between the saved band and what is marked.
   &.start::after,
   &.between::after,
-  &.end + &.start::before {
+  &.end:not(.edited) + &.start:not(.edited)::before {
     content: '';
     position: absolute;
     inset-inline: var(--band-inset);
@@ -145,8 +150,16 @@
     inset-block-start: 100%;
   }
 
-  &.end + &.start::before {
+  &.end:not(.edited) + &.start:not(.edited)::before {
     inset-block-end: 100%;
+  }
+
+  &:not(.edited):has(+ .edited)::after {
+    content: none;
+  }
+
+  &.edited::after {
+    inset-inline: calc(var(--band-inset) + calendar.$viewed-in);
   }
 }
 
@@ -178,8 +191,28 @@
     background: var(--band);
   }
 
+  .edited & {
+    @include narrow-band(var(--band), calendar.$viewed-in);
+  }
+
   .saved & {
-    background: var(--q-saved-overlay-bg);
+    @include narrow-band(var(--q-saved-overlay-bg), calendar.$saved-in);
+  }
+
+  .drag-anchor & {
+    @include calendar.drag-anchor;
+  }
+
+  .drag-way & {
+    @include calendar.drag-way;
+  }
+
+  .drag-way.single & {
+    background: var(--q-available-bg);
+  }
+
+  .drag-reached & {
+    @include calendar.drag-reached;
   }
 
   // Small and faint, over a band as strong as the ends'.
@@ -239,11 +272,11 @@
 .frame {
   position: absolute;
   z-index: 1;
-  inset-inline: var(--band-inset);
+  inset-inline: calc(var(--band-inset) + calendar.$viewed-in);
   inset-block-start: 0;
   box-sizing: border-box;
   block-size: calc(var(--n) * var(--row-size) + (var(--n) - 1) * var(--row-gap));
-  border: var(--q-space-2) solid var(--q-available-soft-bg);
+  border: calendar.$viewed-side solid var(--q-available-soft-bg);
   pointer-events: none;
 }
 
@@ -307,17 +340,10 @@
 
 @media (hover: none), (pointer: coarse) {
   .row {
-    --band-inset: 0;
+    // A length, not 0: it is added to lengths.
+    --band-inset: 0%;
 
     padding-inline: 0;
-
-    &.marked {
-      background: var(--band);
-    }
-  }
-
-  .marked .time {
-    background: none;
   }
 
   .quarter {

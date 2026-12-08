@@ -1,0 +1,350 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { columns, mark, openTimes, pill } from './times-step.js';
+
+/** Every hour has its row, in order, whatever it shows. */
+const row = (column: Locator, hour: number): Locator => column.locator('.hours > .row').nth(hour);
+
+type Rgb = readonly [number, number, number];
+
+const TOKENS = {
+  band: '--q-available-bg',
+  shadow: '--q-saved-overlay-bg',
+  frame: '--q-available-soft-bg',
+  lit: '--q-lit',
+  white: '--q-surface',
+} as const;
+
+type Ink = keyof typeof TOKENS;
+
+async function inks(page: Page): Promise<Record<Ink, Rgb>> {
+  return page.evaluate((tokens) => {
+    const read = (token: string): [number, number, number] => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.color = `var(${token})`;
+      const [red = 0, green = 0, blue = 0] = (
+        getComputedStyle(probe).color.match(/\d+/g) ?? []
+      ).map(Number);
+      probe.remove();
+      return [red, green, blue];
+    };
+    return {
+      band: read(tokens.band),
+      shadow: read(tokens.shadow),
+      frame: read(tokens.frame),
+      lit: read(tokens.lit),
+      white: read(tokens.white),
+    };
+  }, TOKENS);
+}
+
+/** The colour of each pixel of a box of the page one pixel wide or one pixel high, in order. */
+async function pixels(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+): Promise<Rgb[]> {
+  const shot = await page.screenshot({ clip, scale: 'css' });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No canvas to read the screenshot');
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const read: [number, number, number][] = [];
+    for (let index = 0; index < data.length; index += 4) {
+      read.push([data[index] ?? 0, data[index + 1] ?? 0, data[index + 2] ?? 0]);
+    }
+    return read;
+  }, shot.toString('base64'));
+}
+
+async function boxOf(
+  locator: Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Not on screen');
+  return {
+    x: Math.round(box.x),
+    y: Math.round(box.y),
+    width: Math.round(box.width),
+    height: Math.round(box.height),
+  };
+}
+
+async function across(column: Locator, hour: number, down: number): Promise<Rgb[]> {
+  const box = await boxOf(row(column, hour));
+  return pixels(column.page(), { x: box.x, y: box.y + down, width: box.width, height: 1 });
+}
+
+const near = (pixel: Rgb, ink: Rgb): boolean =>
+  pixel.every((channel, index) => Math.abs(channel - (ink[index] ?? 0)) <= 2);
+
+function extent(line: readonly Rgb[], ink: Rgb): { start: number; end: number } {
+  const start = line.findIndex((pixel) => near(pixel, ink));
+  const end = line.findLastIndex((pixel) => near(pixel, ink));
+  expect(start, 'the colour is not drawn there').toBeGreaterThanOrEqual(0);
+  return { start, end };
+}
+
+/**
+ * The runs of the inks along the pixels, as "band 35". Pixels of no ink are left out: the digits
+ * and arrows over a band do not cut it in two.
+ */
+function runs(line: readonly Rgb[], colours: Record<Ink, Rgb>): string[] {
+  const named = line.map(
+    (pixel) => (Object.keys(colours) as Ink[]).find((ink) => near(pixel, colours[ink])) ?? 'other',
+  );
+  const found: { ink: string; length: number }[] = [];
+  for (const ink of named.filter((each) => each !== 'other')) {
+    const last = found.at(-1);
+    if (last?.ink === ink) last.length += 1;
+    else found.push({ ink, length: 1 });
+  }
+  return found.map(({ ink, length }) => `${ink} ${String(length)}`);
+}
+
+/** Off by one pixel at most, where a band of an odd width is centred. */
+function expectAbout(actual: number, expected: number, what: string): void {
+  expect(Math.abs(actual - expected), `${what}: ${String(actual)}`).toBeLessThanOrEqual(1);
+}
+
+/**
+ * Where a marked time's band is across its row: on its hour's button. Not read from the pixels: by
+ * the list's side, where a finger's band begins, the well's shadow darkens it.
+ */
+async function bandOf(column: Locator, hour: number): Promise<{ start: number; end: number }> {
+  const [box, time] = await Promise.all([
+    boxOf(row(column, hour)),
+    boxOf(row(column, hour).locator('button.time')),
+  ]);
+  return { start: time.x - box.x, end: time.x - box.x + time.width - 1 };
+}
+
+async function blur(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await page.mouse.move(0, 0);
+}
+
+async function acrossGapUnder(column: Locator, hour: number): Promise<Rgb[]> {
+  const box = await boxOf(row(column, hour));
+  return across(column, hour, box.height + 2);
+}
+
+async function makeRange(page: Page, column: Locator, first: number, last: number): Promise<void> {
+  await row(column, first).locator('button.time').focus();
+  await page.keyboard.press('Shift+Enter');
+  for (let hour = first; hour < last; hour += 1) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+}
+
+async function saveRange(page: Page, column: Locator, first: number, last: number): Promise<void> {
+  await makeRange(page, column, first, last);
+  await row(column, last).locator('button.save').focus();
+  await page.keyboard.press('Enter');
+  await expect(pill(column, `${String(first)}:00`)).toHaveCount(1);
+}
+
+async function markedAndSaved(page: Page): Promise<Locator> {
+  await openTimes(page);
+  const column = columns(page).first();
+  await saveRange(page, column, 11, 12);
+  await mark(page, column, 9);
+  await blur(page);
+  return column;
+}
+
+for (const finger of [false, true]) {
+  test.describe(finger ? 'with a finger' : 'with a mouse', () => {
+    test.use({ hasTouch: finger });
+
+    test('the saved times’ shadow is narrower than a marked time’s band, by 10 px on each side, across the gaps of a saved range too', async ({
+      page,
+    }) => {
+      const column = await markedAndSaved(page);
+      const colours = await inks(page);
+
+      const band = await bandOf(column, 9);
+      const shadow = extent(await across(column, 11, 3), colours.shadow);
+      const gap = extent(await acrossGapUnder(column, 11), colours.shadow);
+
+      expectAbout(shadow.start - band.start, 10, 'left');
+      expectAbout(band.end - shadow.end, 10, 'right');
+      expectAbout(gap.start, shadow.start, 'gap left');
+      expectAbout(gap.end, shadow.end, 'gap right');
+    });
+
+    test('a saved time pinned by a press on its pill is narrower than a marked time’s band, by 5 px on each side, across its gaps too', async ({
+      page,
+    }) => {
+      const column = await markedAndSaved(page);
+      const colours = await inks(page);
+      const band = await bandOf(column, 9);
+
+      await pill(column, '11:00').locator('button.pill-view').click();
+      await page.mouse.move(0, 0);
+
+      const pinned = extent(await across(column, 11, 3), colours.frame);
+      const gap = extent(await acrossGapUnder(column, 11), colours.frame);
+      expectAbout(pinned.start - band.start, 5, 'left');
+      expectAbout(band.end - pinned.end, 5, 'right');
+      expectAbout(gap.start, pinned.start, 'gap left');
+      expectAbout(gap.end, pinned.end, 'gap right');
+    });
+
+    test('a time marked on a saved band has as much white above it as under it', async ({
+      page,
+    }) => {
+      await openTimes(page);
+      const column = columns(page).first();
+      await saveRange(page, column, 9, 11);
+      await mark(page, column, 10);
+      await blur(page);
+      const colours = await inks(page);
+      const shadow = extent(await across(column, 9, 3), colours.shadow);
+      const top = await boxOf(row(column, 9));
+      const bottom = await boxOf(row(column, 11));
+
+      // Down the left of the shadow, clear of the hours' digits.
+      const line = await pixels(page, {
+        x: top.x + shadow.start + 1,
+        y: top.y,
+        width: 1,
+        height: bottom.y + bottom.height - top.y,
+      });
+
+      const drawn = runs(line, colours);
+      expect(drawn.map((each) => each.split(' ')[0])).toEqual([
+        'shadow',
+        'white',
+        'band',
+        'white',
+        'shadow',
+      ]);
+      expect(drawn[1]).toBe(drawn[3]);
+    });
+
+    for (const { marked, where } of [
+      { marked: 10, where: 'right under' },
+      { marked: 11, where: 'over the end of' },
+    ]) {
+      test(`a saved time pinned ${where} a marked range is apart from it, white between them`, async ({
+        page,
+      }) => {
+        await openTimes(page);
+        const column = columns(page).first();
+        await saveRange(page, column, 11, 12);
+        await makeRange(page, column, 9, marked);
+        await pill(column, '11:00').locator('button.pill-view').click();
+        await page.mouse.move(0, 0);
+        const colours = await inks(page);
+        const pinned = extent(await across(column, 11, 3), colours.frame);
+        const top = await boxOf(row(column, 10));
+        const bottom = await boxOf(row(column, 11));
+
+        const line = await pixels(page, {
+          x: top.x + pinned.start + 1,
+          y: top.y,
+          width: 1,
+          height: bottom.y + bottom.height - top.y,
+        });
+
+        expect(runs(line, colours).map((each) => each.split(' ')[0])).toEqual([
+          'band',
+          'white',
+          'frame',
+        ]);
+      });
+    }
+  });
+}
+
+test('the frame of a saved time under the mouse lies around its shadow, 5 px in from a marked time’s band', async ({
+  page,
+}) => {
+  const column = await markedAndSaved(page);
+  const colours = await inks(page);
+  const band = await bandOf(column, 9);
+
+  await pill(column, '11:00').locator('button.pill-view').hover();
+
+  const frame = extent(await across(column, 11, 2), colours.frame);
+  expectAbout(frame.start - band.start, 5, 'left');
+  expectAbout(band.end - frame.end, 5, 'right');
+  // Under its top side, its left side ends where the shadow begins.
+  const inside = await across(column, 11, 12);
+  expectAbout(extent(inside, colours.shadow).start - frame.start, 5, 'side');
+});
+
+test('a range being made is drawn as the dates’ calendar draws a drag, and one band once released', async ({
+  page,
+}) => {
+  await openTimes(page);
+  const column = columns(page).first();
+  const colours = await inks(page);
+  const from = await boxOf(row(column, 9).locator('button.time'));
+  const to = await boxOf(row(column, 11).locator('button.time'));
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+
+  const anchor = extent(await across(column, 9, 3), colours.lit);
+  const way = await across(column, 10, 5);
+  const outline = extent(way, colours.band);
+  expect([outline.start, outline.end]).toEqual([anchor.start, anchor.end]);
+  expect(runs(way.slice(anchor.start, anchor.end + 1), colours)).toEqual([
+    'band 2',
+    expect.stringMatching(/^white \d+$/),
+    'band 2',
+  ]);
+  const reached = await across(column, 11, 6);
+  expect(runs(reached.slice(anchor.start, anchor.end + 1), colours)).toEqual([
+    'lit 4',
+    expect.stringMatching(/^white \d+$/),
+    'lit 4',
+  ]);
+
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
+  const band = extent(await across(column, 10, 3), colours.band);
+  expect([band.start, band.end]).toEqual([anchor.start, anchor.end]);
+});
+
+test('a time marked under a range being made stays drawn as marked until the release', async ({
+  page,
+}) => {
+  await openTimes(page);
+  const column = columns(page).first();
+  await mark(page, column, 10);
+  await blur(page);
+  const colours = await inks(page);
+  const band = await bandOf(column, 9);
+  const from = await boxOf(row(column, 9).locator('button.time'));
+  const to = await boxOf(row(column, 12).locator('button.time'));
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+
+  const under = (await across(column, 10, 5)).slice(band.start + 1, band.end);
+  expect(runs(under, colours).map((each) => each.split(' ')[0])).toEqual(['band']);
+  const free = await across(column, 11, 5);
+  const outline = extent(free, colours.band);
+  expect(runs(free.slice(outline.start, outline.end + 1), colours)).toEqual([
+    'band 2',
+    expect.stringMatching(/^white \d+$/),
+    'band 2',
+  ]);
+  const weight = (hour: number): Promise<string> =>
+    row(column, hour)
+      .locator('button.time')
+      .evaluate((time) => getComputedStyle(time).fontWeight);
+  expect([await weight(10), await weight(11)]).toEqual(['600', '400']);
+  await page.mouse.up();
+});

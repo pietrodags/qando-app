@@ -218,20 +218,17 @@ app-hold-ring {
   }
 
   &.drag-way {
-    box-shadow: inset 0 0 0 var(--q-space-1) var(--q-available-bg);
+    @include calendar.drag-way;
   }
 
   &.drag-anchor,
   &.drag-anchor:hover {
-    background: var(--q-lit);
-    color: var(--q-on-lit);
-    font-weight: var(--q-fw-semibold);
+    @include calendar.drag-anchor;
   }
 
   &.drag-reached,
   &.drag-reached:hover {
-    background: var(--q-surface);
-    box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
+    @include calendar.drag-reached;
   }
 
   // Under the mouse as under the keys: the light of a marked day under the mouse is not for it.
@@ -284,7 +281,7 @@ app-hold-ring {
 }
 
 .day.saved::after {
-  @include strip(var(--q-space-5));
+  @include strip(calendar.$saved-in);
 
   // Under the outline of the saved range under the mouse's pill, whose sides it would hide
   // otherwise.
@@ -309,21 +306,21 @@ app-hold-ring {
 }
 
 .window:not(.pinning) .day.viewed:not(.drag-reached)::before {
-  @include strip(var(--q-space-3));
+  @include strip(calendar.$viewed-in);
 
-  border-block: var(--q-space-3) solid var(--q-available-soft-bg);
+  border-block: calendar.$viewed-side solid var(--q-available-soft-bg);
 }
 
 .window:not(.pinning) .day.viewed:not(.drag-reached, .viewed-before)::before {
   @include strip-start;
 
-  border-inline-start: var(--q-space-3) solid var(--q-available-soft-bg);
+  border-inline-start: calendar.$viewed-side solid var(--q-available-soft-bg);
 }
 
 .window:not(.pinning) .day.viewed:not(.drag-reached, .viewed-after)::before {
   @include strip-end;
 
-  border-inline-end: var(--q-space-3) solid var(--q-available-soft-bg);
+  border-inline-end: calendar.$viewed-side solid var(--q-available-soft-bg);
 }
 
 .pinning .day.viewed {
@@ -339,7 +336,7 @@ app-hold-ring {
 }
 
 .pinning .day.viewed::after {
-  @include strip(var(--q-space-3));
+  @include strip(calendar.$viewed-in);
 
   border-radius: var(--q-radius-none);
   background: var(--q-available-soft-bg);
