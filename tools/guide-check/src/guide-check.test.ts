@@ -175,6 +175,33 @@ describe('guideProblems', () => {
       ).toEqual([html(17), html(19), html(24)]);
     });
 
+    it('reports each line with a "<" outside code that GitHub may take for the start of HTML', () => {
+      const start = (line: number) =>
+        `✗ guide, line ${line}: "<", which GitHub may take for the start of HTML: write it "\\<"`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Reads the',
+              '<source of truth, then `saveVote`.',
+              '',
+              '- <source file, line> and `vote`, < 3 and <? and <!',
+              '',
+              'Writes \\<source, `<source>`, &lt;source and <https://example.com>.',
+              '',
+              '| `HOLD_MS` | a</b |',
+              '| --- | --- |',
+            ].join('\n'),
+          },
+          {
+            'src/a.ts':
+              'export const saveVote = 1;\nexport const vote = 2;\nexport const HOLD_MS = 3;',
+          },
+        ),
+      ).toEqual([start(18), start(20), start(24)]);
+    });
+
     it('reads no heading after an HTML comment never closed, as Markdown reads none', () => {
       expect(
         problems(

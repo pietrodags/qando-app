@@ -27,9 +27,10 @@ const APART = new Set(['code', 'img', 'sup']);
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
- * Every place where the guide and the code disagree, one line each (`✗ <folder>: …`); empty when the
- * guide is up to date. It checks that every folder has its section and every public piece is named
- * there, not that what the guide says of them is true.
+ * Every line of the guide that GitHub may show otherwise than this check reads it (`✗ guide, line
+ * <n>: …`), then every place where the guide and the code disagree (`✗ <folder>: …`), one line
+ * each; empty when the guide is up to date. It checks that every folder has its section and every
+ * public piece is named there, not that what the guide says of them is true.
  *
  * @param paths every file of the repository, relative to its root with `/` separators.
  * @param read the contents of one of `paths`; only the TypeScript sources the guide must describe
@@ -126,9 +127,10 @@ function readGuide(guide: string): { sections: Map<string, Section>; misread: st
 }
 
 /**
- * The lines GitHub may show otherwise than this check reads them: HTML (GitHub's sanitizer and its
- * older CommonMark are not a browser's parser and micromark), and `\\|` outside a code block (its
- * tables take it for an escaped `|`).
+ * The lines GitHub may show otherwise than this check reads them: HTML, which the check reads as
+ * text and GitHub by rules of its own (an older CommonMark, its sanitizer) that no library
+ * reproduces; a `<` that GitHub alone may take for the start of HTML (`<source`); and `\\|` outside
+ * a code block, which GitHub's tables take for an escaped `|`.
  */
 function misreadLines(guide: string, events: readonly Event[]): string[] {
   // Each token is in two events, its start and its end; the lines are kept once.
@@ -140,6 +142,14 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
       line: start.line,
       text: 'HTML, which GitHub shows by rules of its own: write it in Markdown',
     }));
+  for (const [, token, context] of events) {
+    if (token.type === 'data' && /<[a-z/!?]/i.test(context.sliceSerialize(token))) {
+      problems.push({
+        line: token.start.line,
+        text: '"<", which GitHub may take for the start of HTML: write it "\\<"',
+      });
+    }
+  }
   guide.split('\n').forEach((text, index) => {
     const line = index + 1;
     if (
