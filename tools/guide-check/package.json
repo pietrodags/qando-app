@@ -9,12 +9,9 @@
     "mutation": "stryker run"
   },
   "devDependencies": {
-    "@types/mdast": "^4.0.4",
-    "mdast-util-from-markdown": "^2.1.0",
-    "mdast-util-gfm-footnote": "^2.1.0",
-    "mdast-util-gfm-table": "^2.0.1",
-    "micromark-extension-gfm-footnote": "^2.1.0",
-    "micromark-extension-gfm-table": "^2.1.2",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0",
+    "parse5": "^8.1.1",
     "typescript": "~6.0.2"
   }
 }
