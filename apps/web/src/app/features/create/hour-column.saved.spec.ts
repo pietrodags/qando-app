@@ -512,6 +512,24 @@ describe('HourColumn, its saved times', () => {
       expect(arrow('12:15, quince minutos antes')).toBeTruthy();
     });
 
+    it('cuts the band of a marked range over its hours, which crosses no gap to it', async () => {
+      await render({ marked: [range('09:00', '11:00')], saved: [range('11:00', '13:00')] });
+      await click(pill('11:00→13:00'));
+      expect(rowsWith('cut')).toEqual(['10']);
+
+      await click(pill('11:00→13:00'));
+      expect(rowsWith('cut')).toEqual([]);
+    });
+
+    it('cuts the band of a marked range around a saved time of its own hour', async () => {
+      await render({ marked: [range('09:00', '13:00')], saved: [at('11:00')] });
+
+      await click(pill('11:00'));
+
+      expect(rowsWith('cut')).toEqual(['10']);
+      expect(rowsWith('edited')).toEqual(['11:00']);
+    });
+
     it('moves by quarters with its arrows: its pill reads it at once, the day’s times wait', async () => {
       await render(SAVED);
       await click(pill('10:00→12:00'));

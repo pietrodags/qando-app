@@ -154,6 +154,10 @@
     inset-block-end: 100%;
   }
 
+  &.cut::after {
+    content: none;
+  }
+
   &.edited::after {
     inset-inline: calc(var(--band-inset) + calendar.$viewed-in);
   }

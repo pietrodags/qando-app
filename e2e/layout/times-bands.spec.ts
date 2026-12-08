@@ -229,33 +229,38 @@ for (const finger of [false, true]) {
       expect(drawn[1]).toBe(drawn[3]);
     });
 
-    test('a saved time pinned right under a marked range is apart from it, white between them', async ({
-      page,
-    }) => {
-      await openTimes(page);
-      const column = columns(page).first();
-      await saveRange(page, column, 11, 12);
-      await makeRange(page, column, 9, 10);
-      await pill(column, '11:00').locator('button.pill-view').click();
-      await page.mouse.move(0, 0);
-      const colours = await inks(page);
-      const pinned = extent(await across(column, 11, 3), colours.frame);
-      const top = await boxOf(row(column, 10));
-      const bottom = await boxOf(row(column, 11));
+    for (const { marked, where } of [
+      { marked: 10, where: 'right under' },
+      { marked: 11, where: 'over the end of' },
+    ]) {
+      test(`a saved time pinned ${where} a marked range is apart from it, white between them`, async ({
+        page,
+      }) => {
+        await openTimes(page);
+        const column = columns(page).first();
+        await saveRange(page, column, 11, 12);
+        await makeRange(page, column, 9, marked);
+        await pill(column, '11:00').locator('button.pill-view').click();
+        await page.mouse.move(0, 0);
+        const colours = await inks(page);
+        const pinned = extent(await across(column, 11, 3), colours.frame);
+        const top = await boxOf(row(column, 10));
+        const bottom = await boxOf(row(column, 11));
 
-      const line = await pixels(page, {
-        x: top.x + pinned.start + 1,
-        y: top.y,
-        width: 1,
-        height: bottom.y + bottom.height - top.y,
+        const line = await pixels(page, {
+          x: top.x + pinned.start + 1,
+          y: top.y,
+          width: 1,
+          height: bottom.y + bottom.height - top.y,
+        });
+
+        expect(runs(line, colours).map((each) => each.split(' ')[0])).toEqual([
+          'band',
+          'white',
+          'frame',
+        ]);
       });
-
-      expect(runs(line, colours).map((each) => each.split(' ')[0])).toEqual([
-        'band',
-        'white',
-        'frame',
-      ]);
-    });
+    }
   });
 }
 
@@ -309,4 +314,32 @@ test('a range being made is drawn as the dates’ calendar draws a drag, and one
   await page.mouse.move(0, 0);
   const band = extent(await across(column, 10, 3), colours.band);
   expect([band.start, band.end]).toEqual([anchor.start, anchor.end]);
+});
+
+test('a time marked under a range being made stays drawn as marked until the release', async ({
+  page,
+}) => {
+  await openTimes(page);
+  const column = columns(page).first();
+  await mark(page, column, 10);
+  await blur(page);
+  const colours = await inks(page);
+  const band = await bandOf(column, 9);
+  const from = await boxOf(row(column, 9).locator('button.time'));
+  const to = await boxOf(row(column, 12).locator('button.time'));
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+
+  const under = (await across(column, 10, 5)).slice(band.start + 1, band.end);
+  expect(runs(under, colours).map((each) => each.split(' ')[0])).toEqual(['band']);
+  const free = await across(column, 11, 5);
+  const outline = extent(free, colours.band);
+  expect(runs(free.slice(outline.start, outline.end + 1), colours)).toEqual([
+    'band 2',
+    expect.stringMatching(/^white \d+$/),
+    'band 2',
+  ]);
+  await page.mouse.up();
 });
