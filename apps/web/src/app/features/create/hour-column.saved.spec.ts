@@ -201,6 +201,15 @@ describe('HourColumn, its saved times', () => {
       expect(rowsWith('joined')).toEqual(['9:00', '13:00']);
     });
 
+    it('leaves a saved time being edited on a saved band as far from the band above it as from the band under it', async () => {
+      await render({ saved: [range('09:00', '14:00'), at('11:00')] });
+
+      await click(pill('11:00'));
+
+      expect(rowsWith('edited')).toEqual(['11:00']);
+      expect(rowsWith('joined')).toEqual(['9:00', '12:00', '13:00']);
+    });
+
     it('joins the hours of each saved range, and not two saved times that only touch', async () => {
       await render({ saved: [range('09:00', '10:00'), range('10:00', '11:00'), at('12:00')] });
 
@@ -429,6 +438,20 @@ describe('HourColumn, its saved times', () => {
 
       await pointer(pill('10:00→13:15').parentElement!, 'pointerleave');
       expect(frames()).toEqual([]);
+    });
+
+    it('outline a saved time on the hours of a range being drawn over it', async () => {
+      await render({ saved: [range('10:00', '13:15')] });
+      await pointer(pill('10:00→13:15').parentElement!, 'pointerenter');
+
+      await shiftEnter('10:00');
+      await key('ArrowDown');
+
+      const frames = [...host().querySelectorAll<HTMLElement>('.frame')];
+      expect(rowsWith('drag-anchor')).toEqual(['10:00']);
+      expect(frames).toHaveLength(1);
+      expect(frames[0]!.parentElement).toBe(rowOf('10:00'));
+      expect(frames[0]!.style.getPropertyValue('--n')).toBe('4');
     });
 
     it('outline nothing once the saved time under the mouse is deleted with its "−"', async () => {
