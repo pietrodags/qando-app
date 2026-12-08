@@ -47,7 +47,9 @@
   {{ 'vote.' + ended().kind + '.message' | transloco: { organizer: organizer() } }}
 </p>
 @if (ended().kind !== 'cancelled') {
-  <!-- Always there on the closed and confirmed cards: a notice that arrives after it is read out. -->
+  <!--
+  Always there on the closed and confirmed cards: a notice that arrives after it is read out.
+  -->
   <div role="status">
     @if (notice(); as notice) {
       <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->

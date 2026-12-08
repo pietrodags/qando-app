@@ -280,7 +280,7 @@ Then(
 Then(
   'the "voting closed" email is sent on {string}',
   async ({ request, baseURL, address, clock, mailbox, events }, date: string) => {
-    // A few minutes after the closing, the same day: past `votingClosedDelayMs` (outbox.ts).
+    // A few minutes after the closing, the same day: past `votingClosedDelayMs` (`outbox.ts`).
     await clock.advance(5 * 60_000);
     const sent = await votingClosedSent({ request, baseURL, address, clock, mailbox }, events);
     expect(sent).toHaveLength(1);
@@ -412,8 +412,8 @@ When('the SMTP server is back and I press {string}', async ({ page, mailbox }, b
 
 Then('my management page shows it as sent', async ({ page }) => {
   const row = emailRow(page, 'Resumen del evento');
-  // The page reads the event again every `READ_AGAIN_MS` (event-emails.ts) while an email is being
-  // sent.
+  // The page reads the event again every `READ_AGAIN_MS` (`event-emails.ts`) while an email is
+  // being sent.
   await expect(row).toContainText('Enviado el', { timeout: 25_000 });
   await expect(row.getByRole('button')).toHaveCount(0);
 });

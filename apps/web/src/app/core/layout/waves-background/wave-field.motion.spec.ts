@@ -51,8 +51,9 @@ const composition: WaveComposition = {
 
 type Curves = readonly [top: readonly Point[], bottom: readonly Point[]];
 
-// The points were computed from the motion the owner approved, before it was ported: the pointer
-// seen and moved before the first frame, moved again after the third and the sixth, then still.
+// Reference points, not computed from this code (computed from it, they would test nothing): the
+// pointer seen and moved before the first frame, moved again after the third and the sixth, then
+// still.
 const afterFrame2: readonly Curves[] = [
   [
     [

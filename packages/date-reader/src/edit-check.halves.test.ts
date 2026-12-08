@@ -87,7 +87,8 @@ describe('keepsWhen: the half of the day the edit settles', () => {
 
   it('"mañana" alone is tomorrow, never the morning', () => {
     breaks('mañana a las 8', 'mañana a las 8 de la mañana');
-    breaks('el sábado mañana', 'el sábado por la mañana'); // accepted cost: it is read well as written
+    // accepted cost: it is read well as written
+    breaks('el sábado mañana', 'el sábado por la mañana');
     breaks('mñn a las 8', 'mañana a las 8 de la mañana');
     breaks('pasado mñn a las 8', 'pasado mañana a las 8 de la mañana');
     keeps('mañana x la mñn a las 8', 'mañana por la mañana a las 8');

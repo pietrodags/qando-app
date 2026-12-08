@@ -69,7 +69,8 @@ describe('a request that fails unexpectedly', () => {
     const logged: unknown[] = [];
     const app = createApp({
       ...testDependencies(),
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test
+      // the case under test
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       publicEvents: { find: () => Promise.reject('k3P9x') },
       logError: (entry) => logged.push(entry),
     });

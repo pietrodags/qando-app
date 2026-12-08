@@ -31,7 +31,7 @@ export default strykerConfig({
   // CI runs the API's mutation testing in three parallel parts (`strykerConfig` in
   // `stryker.base.mjs` says how): the connector, then sign-in and the HTTP layer, then
   // everything else. They are balanced by the time of each mutant measured in CI (its
-  // `duration` in the part's `mutation.json`, attached to the run): about 1,300 to 1,600
+  // `duration` in the part's mutation.json, attached to the run): about 1,300 to 1,600
   // seconds each in a run from scratch, where a value built when its module loads costs the
   // time of every test of the API. To rebalance when one part's job nears 20 minutes of the 30
   // it is held to, move folders between these lists or add a list after them; CI starts each

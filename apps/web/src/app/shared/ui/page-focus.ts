@@ -10,7 +10,7 @@ import { NavigationStart, Router } from '@angular/router';
 
 /**
  * Moves the focus to what a page shows of its own accord (its content arrived, or took the place
- * of what the person used) only while the focus is free, as the browser's own `autofocus` does:
+ * of what the person used) only while the focus is free, as the browser's own autofocus does:
  * on nothing (the page itself), on what holds that element (its card, which a change of step
  * focused), or still where it was as the person asked for what arrives: a navigation (the link
  * pressed: the header's logo outlives the navigation and keeps the focus in most browsers), or

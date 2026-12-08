@@ -26,7 +26,9 @@ async function framesWhileGliding(page: Page): Promise<Frame[]> {
       new Promise<Frame[]>((resolve, reject) => {
         const frames: Frame[] = [];
         const start = performance.now();
-        /** How far below its box a shadow reaches: its offset, blur and spread, if it is outside. */
+        /**
+         * How far below its box a shadow reaches: its offset, blur and spread, if it is outside.
+         */
         const below = (shadow: string): number => {
           if (shadow.includes('inset')) return 0;
           const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(

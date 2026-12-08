@@ -79,7 +79,7 @@ export class StoredEvents {
 /**
  * The scenario's time, read alike by the browser and the API: every API request from the scenario's
  * browsers names it in `X-Test-Now`, which the API honours only when started with
- * `QANDO_TEST_CLOCK=on` (api-process.ts). Until a step sets it, both read the real time.
+ * `QANDO_TEST_CLOCK=on` (`api-process.ts`). Until a step sets it, both read the real time.
  */
 export class ScenarioClock {
   readonly #pages: Page[] = [];
@@ -305,7 +305,8 @@ export const test = base.extend<
   { seeder: Seeder }
 >({
   seeder: [
-    // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+    // Playwright reads the fixtures a fixture needs from this pattern.
+    // eslint-disable-next-line no-empty-pattern
     async ({}, use) => {
       if (process.env.E2E_BASE_URL) {
         throw new Error('Scenarios that store events run only locally and in CI, never deployed');
@@ -324,7 +325,8 @@ export const test = base.extend<
   events: async ({ seeder, clock }, use) => {
     await use(new StoredEvents(seeder, clock));
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   address: async ({}, use) => {
     await use(scenarioAddress());
   },
@@ -354,23 +356,28 @@ export const test = base.extend<
   myVote: async ({ page }, use) => {
     await use(new MyVote(page));
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   apiAnswer: async ({}, use) => {
     await use(new ApiAnswer());
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   myConfirmation: async ({}, use) => {
     await use(new MyConfirmation());
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   mailbox: async ({}, use) => {
     await use(new Mailbox());
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   mySignIn: async ({}, use) => {
     await use(new MySignIn());
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   mySession: async ({}, use) => {
     await use(new MySession());
   },
@@ -390,11 +397,13 @@ export const test = base.extend<
     await assistants.serveIn(context);
     await use(assistants);
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   myEvent: async ({}, use) => {
     await use(new MyEvent());
   },
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures a fixture needs from this pattern.
+  // Playwright reads the fixtures a fixture needs from this pattern.
+  // eslint-disable-next-line no-empty-pattern
   restartedApi: async ({}, use) => {
     const api = new RestartedApi();
     await use(api);

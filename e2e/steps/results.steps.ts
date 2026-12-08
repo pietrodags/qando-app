@@ -57,7 +57,7 @@ When('I let the updates go on', async ({ page }) => {
 Then(
   'the page still counts {int} voter(s) after a few seconds',
   async ({ page }, voters: number) => {
-    // Longer than one `READ_AGAIN_EVERY_MS` (results-page.ts) and the time a read takes.
+    // Longer than one `READ_AGAIN_EVERY_MS` (`results-page.ts`) and the time a read takes.
     await page.waitForTimeout(8_000);
     await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`);
   },
@@ -66,7 +66,7 @@ Then(
 Then(
   'the page counts {int} voters within a few seconds, without reloading it',
   async ({ page }, voters: number) => {
-    // One read every `READ_AGAIN_EVERY_MS` (results-page.ts), plus the time the read takes.
+    // One read every `READ_AGAIN_EVERY_MS` (`results-page.ts`), plus the time the read takes.
     await expect(counter(page, 'Votantes')).toHaveText(`${String(voters)} Votantes`, {
       timeout: 8_000,
     });

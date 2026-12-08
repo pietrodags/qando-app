@@ -18,7 +18,7 @@ const screens = WIDTHS.filter(({ name }) => !only || name === only);
 if (screens.length === 0) throw new Error(`E2E_SCREEN names no screen: "${only}"`);
 
 const testDir = defineBddConfig({
-  // Scenarios not built yet carry @wip and run as expected to fail (steps/pending.hooks.ts); a
+  // Scenarios not built yet carry @wip and run as expected to fail (`steps/pending.hooks.ts`); a
   // feature not listed is a story still to build.
   // Against a deployed URL only the smoke feature runs: the others store their events in the
   // database and move the API's clock, which only local and CI runs allow.

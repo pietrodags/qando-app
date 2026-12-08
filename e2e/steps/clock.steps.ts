@@ -10,7 +10,7 @@ When('{int} seconds have passed', async ({ clock }, seconds: number) => {
 Given(
   'today is {string} in {string}',
   async ({ clock, $testInfo }, date: string, timeZone: string) => {
-    // The browser's zone is the project's (playwright.config.ts): a scenario in another zone
+    // The browser's zone is the project's (`playwright.config.ts`): a scenario in another zone
     // would read its dates in Madrid's.
     const browserZone = $testInfo.project.use.timezoneId;
     if (timeZone !== browserZone) {
@@ -33,7 +33,7 @@ When(
 
 /**
  * The instant the clocks of `timeZone` show `time` on `date`. A time the clocks skip or show twice
- * when they change is refused rather than guessed. (`Temporal` would say it in one line, but
+ * when they change is refused rather than guessed. (Temporal would say it in one line, but
  * `engines` allows Node 24, which lacks it.)
  */
 export function localInstant(date: string, time: string, timeZone: string): Date {

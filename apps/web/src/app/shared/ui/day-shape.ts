@@ -1,4 +1,6 @@
-/** How a day joins its neighbours in a band of days in a row: a range, an overlap, a painted choice. */
+/**
+ * How a day joins its neighbours in a band of days in a row: a range, an overlap, a painted choice.
+ */
 export interface Shape {
   /** Drawn joined to the day before / after: both are in the same band and on the same row. */
   readonly joinsPrevious: boolean;

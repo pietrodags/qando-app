@@ -1,0 +1,494 @@
+import { describe, expect, it } from 'vitest';
+
+import { commentProblems } from './comment-check.ts';
+
+const OTHER = "(another program's name goes without backticks)";
+const notInCode = (name: string) => `\`${name}\` is not in the code; name it as it is now ${OTHER}`;
+const partNotInCode = (span: string, part: string) =>
+  `\`${span}\` names \`${part}\`, which is not in the code; name it as it is now ${OTHER}`;
+const noFile = (name: string) =>
+  `\`${name}\` is not a file of this repository; name the file as it is now (one another program writes goes without backticks)`;
+const history = (quoted: string) =>
+  `tells who decided or when (\`${quoted}\`); git and the issues keep that`;
+const long = (width: number) => `a line of ${String(width)} columns, over 100; wrap the comment`;
+
+/** The files by path; `undefined` stands for a file with no text (an image). */
+function problems(files: Record<string, string | undefined>): string[] {
+  return commentProblems(Object.keys(files), (path) => files[path]);
+}
+
+/** A comment line of exactly `width` columns, made of words. */
+function line(width: number, start = '// '): string {
+  const words = 'word '.repeat(width).slice(0, width - start.length - 1);
+  return `${start}${words}.`;
+}
+
+describe('commentProblems', () => {
+  it('finds nothing without files', () => {
+    expect(commentProblems([], () => '')).toEqual([]);
+  });
+
+  describe('names in backticks', () => {
+    it('accepts a name used or declared in the code of any file', () => {
+      expect(
+        problems({
+          'apps/web/a.ts':
+            '// Calls `saveVote` and then `toISOString` on `Date`.\nexport const a = 1;\n',
+          'packages/b.ts': 'export function saveVote() {\n  return new Date().toISOString();\n}\n',
+        }),
+      ).toEqual([]);
+    });
+
+    it('reports a name that is only in comments, with its line', () => {
+      expect(
+        problems({
+          'a.ts':
+            'export const a = 1;\n/**\n * Read by `saveVote`,\n * and by `saveVote` too.\n */\n',
+          'b.ts': '// saveVote\n/* saveVote */\nexport const b = 1;\n',
+          'c.html': '<!-- saveVote --><p></p>\n',
+          'd.scss': '// saveVote\na { color: red; }\n',
+        }),
+      ).toEqual([`a.ts:3: ${notInCode('saveVote')}`, `a.ts:4: ${notInCode('saveVote')}`]);
+    });
+
+    it('takes a name as a whole word of the code', () => {
+      expect(
+        problems({
+          'a.ts':
+            '// `save`, `Vote`, `saveVot`, `$tablet`, `_id` and `before`.\nconst saveVote = $tablet + _id;\n' +
+            'before/* apart */ + after;\n',
+        }),
+      ).toEqual([
+        `a.ts:1: ${notInCode('save')}`,
+        `a.ts:1: ${notInCode('Vote')}`,
+        `a.ts:1: ${notInCode('saveVot')}`,
+      ]);
+    });
+
+    it('finds a name in strings, templates, styles and every text file but the documentation and the lock file', () => {
+      const named = (name: string) => `// \`${name}\`\n`;
+      expect(
+        problems({
+          'a.ts': ['inString', 'inTemplate', 'inStyle', 'engines', 'onlyInGuide', 'onlyInLock']
+            .map(named)
+            .join(''),
+          'b.ts': "const b = 'inString';\n",
+          'c.html': '<p (click)="inTemplate()"></p>\n',
+          'd.scss': '@include inStyle;\n',
+          'package.json': '{ "engines": { "node": ">=24" } }\n',
+          'docs/guide.md': 'onlyInGuide\n',
+          'package-lock.json': '{ "onlyInLock": 1 }\n',
+          'apps/web/package-lock.json': '{ "onlyInLock": 1 }\n',
+        }),
+      ).toEqual([`a.ts:5: ${notInCode('onlyInGuide')}`, `a.ts:6: ${notInCode('onlyInLock')}`]);
+    });
+
+    it('reads no documentation or lock file, and no file whose text is missing', () => {
+      const read = (path: string): string | undefined => {
+        if (path.endsWith('.md') || path.endsWith('package-lock.json')) {
+          throw new Error(`read ${path}`);
+        }
+        return path === 'logo.png' ? undefined : '// `logo`\nconst logo = 1;\n';
+      };
+
+      expect(commentProblems(['a.ts', 'README.md', 'package-lock.json', 'logo.png'], read)).toEqual(
+        [],
+      );
+    });
+
+    it('checks every part of a member chain or a call, not its arguments, written with no space', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// `LongPress.holding`, `time.toISOString()`, `vote.save(gone)`, `power1.out`, `gone()`,',
+            '// `missing.save(arg)`.',
+            'class LongPress { holding = true; }',
+            'const time = new Date(); time.toISOString(); vote.save(1);',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:1: ${partNotInCode('power1.out', 'power1')}`,
+        `a.ts:1: ${partNotInCode('power1.out', 'out')}`,
+        `a.ts:1: ${partNotInCode('gone()', 'gone')}`,
+        `a.ts:2: ${partNotInCode('missing.save(arg)', 'missing')}`,
+      ]);
+    });
+
+    it('checks a class selector, a custom property, a Sass variable and a word in kebab case as whole words', () => {
+      expect(
+        problems({
+          'a.scss': [
+            '// `.retry`, `.failure`, `--q-text`, `$tablet`, `room-for-back`, `no-store`, `gone-for-good`.',
+            '.retry-button { color: var(--q-text-strong); }',
+            '.failure { margin: $tablet-wide; }',
+          ].join('\n'),
+          'b.html': '<p class="room-for-back"></p>\n',
+        }),
+      ).toEqual([
+        `a.scss:1: ${notInCode('.retry')}`,
+        `a.scss:1: ${notInCode('--q-text')}`,
+        `a.scss:1: ${notInCode('$tablet')}`,
+        `a.scss:1: ${notInCode('no-store')}`,
+        `a.scss:1: ${notInCode('gone-for-good')}`,
+      ]);
+    });
+
+    it('leaves alone what is not a name: literals, formats, values (a function of CSS), snippets, wildcards and routes', () => {
+      expect(
+        problems({
+          'a.ts': [
+            "// `401`, `-1`, `''`, `4xx`, `YYYY-MM-DD`, `HH:MM:SS`, `1px`, `100%`, `x as unknown as T`,",
+            '// `--q-on-*`, `/api/public/events/:id`, `https://a.example/b`, `<dialog>`, `aria-label="x"`,',
+            '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `.spec.ts`, `<file>.map`,',
+            '// `rgb(r, g, b)`, `oklch(0.9 0.1 200 / 0)`.',
+            'export const a = 1;',
+          ].join('\n'),
+        }),
+      ).toEqual([]);
+    });
+
+    it('accepts a file of the repository, named by its whole name or the end of its path', () => {
+      expect(
+        problems({
+          'apps/web/src/styles/wizard-finish.scss':
+            '// `wizard-finish.scss`, `src/styles/wizard-finish.scss`.\n',
+          'apps/web/src/favicon.ico': undefined,
+          'apps/web/a.ts':
+            '// `favicon.ico`, `apps/web/a.ts`, `docs/notes.md`.\nexport const a = 1;\n',
+          'docs/notes.md': '# Notes\n',
+        }),
+      ).toEqual([]);
+    });
+
+    it('reports a file name that is no file of the repository, or not the end of a path', () => {
+      expect(
+        problems({
+          'apps/web/wizard-finish.scss': '// `finish.scss`, `web/finish.scss`, `mutation.json`.\n',
+          'apps/web/a.json': '{}\n',
+        }),
+      ).toEqual([
+        `apps/web/wizard-finish.scss:1: ${noFile('finish.scss')}`,
+        `apps/web/wizard-finish.scss:1: ${noFile('web/finish.scss')}`,
+        `apps/web/wizard-finish.scss:1: ${noFile('mutation.json')}`,
+      ]);
+    });
+
+    it('checks a file named with a line as the file', () => {
+      expect(
+        problems({
+          'apps/web/a.ts': '// `a.ts:12`, `web/a.ts:3`, `gone.ts:7`.\nexport const a = 1;\n',
+        }),
+      ).toEqual([`apps/web/a.ts:1: ${noFile('gone.ts')}`]);
+    });
+
+    it('takes a dotted name as a file only by an extension of the repository', () => {
+      expect(
+        problems({
+          'a.ts': '// `animate.leave` and `config.yaml`.\nanimate.leave();\n',
+        }),
+      ).toEqual([
+        `a.ts:1: ${partNotInCode('config.yaml', 'config')}`,
+        `a.ts:1: ${partNotInCode('config.yaml', 'yaml')}`,
+      ]);
+    });
+
+    it('pairs the backticks across the lines of a comment, a span that holds a line ending being no name', () => {
+      expect(
+        problems({
+          'a.ts': '/**\n * The `first\n * second` and `gone`.\n */\nexport const a = 1;\n',
+        }),
+      ).toEqual([`a.ts:3: ${notInCode('gone')}`]);
+    });
+  });
+
+  describe('where the comments are', () => {
+    it('reads the comments of a script, beside code, inside empty blocks and at its end', () => {
+      expect(
+        problems({
+          'a.mjs': [
+            'export const a = 1; // `one`',
+            'function b() {',
+            '  // `two`',
+            '}',
+            'const c = `${a} // not a comment`;',
+            "const d = '/* not a comment */';",
+            'const e = /\\/\\/ not a comment/;',
+            '/* `three` */',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.mjs:1: ${notInCode('one')}`,
+        `a.mjs:3: ${notInCode('two')}`,
+        `a.mjs:8: ${notInCode('three')}`,
+      ]);
+    });
+
+    it('reads a JSDoc once, whatever it holds', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '/**',
+            ' * Calls `gone` as https://a.example/x says, and {@link f}.',
+            ' * @param value `gone` again // and /* not */ another comment',
+            ' */',
+            'export function f(value: number) {',
+            '  return value;',
+            '}',
+            '/** `gone` at the end */',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:2: ${notInCode('gone')}`,
+        `a.ts:3: ${notInCode('gone')}`,
+        `a.ts:8: ${notInCode('gone')}`,
+      ]);
+      expect(
+        problems({
+          'b.ts': [
+            '/** @returns // `one` */',
+            'export function f() { return 1; }',
+            '/** {@link f} // `two` */',
+            'export const g = 1;',
+            '/**',
+            ' * @see // `three`',
+            ' * @param x - // `four`',
+            ' */',
+            'export function h(x: number) { return x; }',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `b.ts:1: ${notInCode('one')}`,
+        `b.ts:3: ${notInCode('two')}`,
+        `b.ts:6: ${notInCode('three')}`,
+        `b.ts:7: ${notInCode('four')}`,
+      ]);
+    });
+
+    it('reads apart the comments that a blank line or code separates', () => {
+      expect(
+        problems({
+          'a.ts': '// (since\n\n// 2026-11-28)\nexport const a = 1;\n',
+          'b.ts': '// (since\ncall();/* 2026-11-28) */\n',
+          'c.ts': '/* (since */call();\n// 2026-11-28)\n',
+          'd.ts': '/* (since */ /* 2026-11-28) */\n',
+        }),
+      ).toEqual([]);
+    });
+
+    it("reads the HTML comments of a component's inline template, which are no code", () => {
+      expect(
+        problems({
+          'a.ts': [
+            "@Component({ selector: 'app-a', template: `<!-- \\`gone\\` --><p></p>` })",
+            'export class A {}',
+            'const html = `<!-- \\`kept\\` -->`;',
+            "@Component({ selector: 'app-b', template: '<!-- `quoted` -->' })",
+            'export class B {}',
+            "@Component({ selector: 'app-c', styles: '<!-- `notTemplate` -->' })",
+            'export class C {}',
+            "configure({ template: '<!-- `notDecorator` -->' });",
+            "@Other({ template: '<!-- `notComponent` -->' })",
+            'export class D {}',
+            "const e = { template: '<!-- `notCall` -->' };",
+          ].join('\n'),
+          'b.ts': '// `gone`\nexport const b = 1;\n',
+        }),
+      ).toEqual([
+        `a.ts:1: ${notInCode('gone')}`,
+        `a.ts:4: ${notInCode('quoted')}`,
+        `b.ts:1: ${notInCode('gone')}`,
+      ]);
+    });
+
+    it('reads the comments of a stylesheet, not what only looks like one in a string or an address', () => {
+      expect(
+        problems({
+          'a.scss': [
+            "a { content: '// `notOne`'; background: url(https://a.example/x.png); } .kept { color: red; }",
+            '/* `two`',
+            '   `three` */ .kept-too { color: red; }',
+            'b { color: red; } // `four`',
+            'c { content: "\\" // `notFive`"; background: url( https://a.example/y.png ); } .kept-last {}',
+            '',
+            '// `.kept`, `.kept-too`, `.kept-last`',
+          ].join('\n'),
+          'b.css': '/* `five` */\n',
+        }),
+      ).toEqual([
+        `a.scss:2: ${notInCode('two')}`,
+        `a.scss:3: ${notInCode('three')}`,
+        `a.scss:4: ${notInCode('four')}`,
+        `b.css:1: ${notInCode('five')}`,
+      ]);
+    });
+
+    it('reads the comments of a template', () => {
+      expect(problems({ 'a.html': '<p>`notOne`</p>\n<!--\n  `two`\n-->\n' })).toEqual([
+        `a.html:3: ${notInCode('two')}`,
+      ]);
+    });
+
+    it('reads no comment of any other kind of file', () => {
+      expect(
+        problems({
+          '.github/workflows/ci.yml': '# `gone`\non: push\n',
+          'apps/api/drizzle/0001.sql': '-- `gone`\nSELECT 1;\n',
+          'e2e/features/a.feature': '# `gone`\nFeature: A\n',
+          'apps/web/main.js.map': '// `gone`\n',
+          'notes.scss.txt': '// `gone`\n',
+          'logo.svg': '<svg><!-- `gone` --></svg>\n',
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('history', () => {
+    it('reports a date between brackets in the prose', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// Kept apart (since',
+            '// 2026-11-28, by the',
+            '// owner).',
+            'export const a = 1;',
+            '// Kept apart (owner, 2026-11-28).',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:1: ${history('(since 2026-11-28, by the owner)')}`,
+        `a.ts:5: ${history('(owner, 2026-11-28)')}`,
+      ]);
+    });
+
+    it('takes a date in backticks or quotes, or outside brackets, for an example', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// An ISO date (`2026-07-01`) is read as UTC: "(2026-07-01)" and “(2026-07-01)” too.',
+            '// In Madrid the night of 2026-10-25 has 25 hours; the 2026-07-28 revision answers.',
+            'export const a = 1;',
+          ].join('\n'),
+        }),
+      ).toEqual([]);
+    });
+
+    it('reports the owner followed by a verb of deciding', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// The motion the owner approved, before it was ported.',
+            '// As the owner decided; as the Owner chose; the owner has asked; the owner wanted;',
+            '// the owner agreed; the owner preferred; the owner said.',
+            "// The owner's session; the owner confirms it; its owners asked for nothing.",
+            'export const a = 1;',
+          ].join('\n'),
+          'b.ts': [
+            '// Kept as the owner',
+            '// approved it.',
+            'export const b = 1;',
+            '/**',
+            ' * As the owner has',
+            ' * asked.',
+            ' */',
+            'export const c = 1;',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:1: ${history('owner approved')}`,
+        `a.ts:2: ${history('owner decided')}`,
+        `a.ts:2: ${history('Owner chose')}`,
+        `a.ts:2: ${history('owner has asked')}`,
+        `a.ts:2: ${history('owner wanted')}`,
+        `a.ts:3: ${history('owner agreed')}`,
+        `a.ts:3: ${history('owner preferred')}`,
+        `a.ts:3: ${history('owner said')}`,
+        `b.ts:1: ${history('owner approved')}`,
+        `b.ts:5: ${history('owner has asked')}`,
+      ]);
+    });
+
+    it('reports an issue or pull request number, not a colour or a character reference', () => {
+      expect(
+        problems({
+          'a.scss': [
+            '// Fixed in #558 (see #12).',
+            '// #853928 at 50 %, `#123`, &#123; and a#1.',
+            'a { color: red; }',
+          ].join('\n'),
+        }),
+      ).toEqual([`a.scss:1: ${history('#558')}`, `a.scss:1: ${history('#12')}`]);
+    });
+  });
+
+  describe('long lines', () => {
+    it('reports a comment line over 100 columns, whole or beside code', () => {
+      const code = 'export const a = 1;';
+      expect(
+        problems({
+          'a.ts': [
+            line(100),
+            line(101),
+            `${code} ${line(101 - code.length - 1)}`,
+            `${code} ${line(100 - code.length - 1)}`,
+            `/**`,
+            line(102, ' * '),
+            ' */',
+            `const tooLongForPrettier = '${'x'.repeat(100)}';`,
+            'const a = 1;',
+          ].join('\n'),
+          'b.html': `<!-- ${'word '.repeat(20)}-->\n`,
+        }),
+      ).toEqual([
+        `a.ts:2: ${long(101)}`,
+        `a.ts:3: ${long(101)}`,
+        `a.ts:6: ${long(102)}`,
+        `b.html:1: ${long(108)}`,
+      ]);
+    });
+
+    it('measures a line as the formatter does, a wide character taking two columns', () => {
+      expect(problems({ 'a.html': `<!-- ${'word '.repeat(17)}ab︿ ﹀ -->\n` })).toEqual([
+        `a.html:1: ${long(101)}`,
+      ]);
+    });
+
+    it('leaves alone a comment line of one word, which cannot be wrapped', () => {
+      const address = `https://a.example/${'x'.repeat(100)}`;
+      expect(
+        problems({
+          'a.ts': [
+            `// ${address}`,
+            'export const a = 1;',
+            `function b() {\n    // ${address}\n}`,
+            `/**\n * First words.\n * ${address}\n * Last words.\n */`,
+            `/* ${address} */`,
+            `export const c = 1; // ${'y'.repeat(100)}`,
+          ].join('\n'),
+          'b.scss': `// ${address}\na { color: red; }\n`,
+          'c.html': `<!-- ${address} -->\n<p></p>\n`,
+        }),
+      ).toEqual([`a.ts:12: ${long(123)}`]);
+    });
+
+    it('reports once a line that two comments share', () => {
+      expect(
+        problems({ 'a.ts': `/* one */ export const a = 1; // ${'word '.repeat(20)}\n` }),
+      ).toEqual([`a.ts:1: ${long(133)}`]);
+    });
+  });
+
+  it('lists the problems by file, then by line and place in the line', () => {
+    expect(
+      problems({
+        'b.ts': `// (owner, 2026-11-28) \`gone\` ${'word '.repeat(20)}\n// \`gone\` too.\nexport const b = 1;\n`,
+        'a.ts': '// `gone`\nexport const a = 1;\n',
+      }),
+    ).toEqual([
+      `b.ts:1: ${history('(owner, 2026-11-28)')}`,
+      `b.ts:1: ${notInCode('gone')}`,
+      `b.ts:1: ${long(130)}`,
+      `b.ts:2: ${notInCode('gone')}`,
+      `a.ts:1: ${notInCode('gone')}`,
+    ]);
+  });
+});

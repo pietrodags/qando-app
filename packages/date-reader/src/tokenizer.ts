@@ -60,7 +60,10 @@ const typoOf = (word: string): Omit<Token, 'start' | 'end'> | null => {
 };
 
 const MONTH_FIRST = new Set(['US']);
-/** "7/4": day/month, month/day in a month-first region; the other order when one cannot be a date (R34). */
+/**
+ * "7/4": day/month, month/day in a month-first region; the other order when one cannot be a date
+ * (R34).
+ */
 const figures = (a: number, b: number, region: string | undefined) => {
   const monthFirst =
     region !== undefined && MONTH_FIRST.has(region) ? !(a > 12 && b <= 12) : a <= 12 && b > 12;
@@ -69,11 +72,14 @@ const figures = (a: number, b: number, region: string | undefined) => {
 
 /** The years the reader works with: no range of days is longer than the century between them. */
 const [FIRST_YEAR, LAST_YEAR] = [2000, 2100];
-/** A number written after a date is its year only within those years ("el 20 de julio de 2027", not "de 1999"). */
+/**
+ * A number written after a date is its year only within those years ("el 20 de julio de 2027", not
+ * "de 1999").
+ */
 export const isYear = (year: number): boolean => year >= FIRST_YEAR && year <= LAST_YEAR;
 /**
- * The year of a date in figures: one outside those years is read as the nearest of them ("20/7/1999",
- * "31/12/9998"), which is past, or beyond the latest option date, all the same.
+ * The year of a date in figures: one outside those years is read as the nearest of them
+ * ("20/7/1999", "31/12/9998"), which is past, or beyond the latest option date, all the same.
  */
 const nearYear = (year: number): number => Math.min(Math.max(year, FIRST_YEAR), LAST_YEAR);
 
@@ -81,7 +87,10 @@ const oneOf = (type: TokenType | undefined, ...types: TokenType[]): boolean =>
   type !== undefined && types.includes(type);
 const valueOf = (token: Token): number => known(token.v);
 
-/** `region`: the region of the organizer's browser ("ES", "US"…), which orders a date in figures (R34). */
+/**
+ * `region`: the region of the organizer's browser ("ES", "US"…), which orders a date in figures
+ * (R34).
+ */
 export function tokenize(text: string, region?: string): Token[] {
   const pieces = [...text.matchAll(PIECE)].map((m) => ({
     raw: m[0],
@@ -194,8 +203,9 @@ const ASIDE_AFTER = new Set<TokenType>([
   'UNK',
 ]);
 /**
- * A bare hour from 1 to 4 right beside the lunch word: before it ("a la 1 al migdia"; `step` -1, `k` the
- * hour's place) or after it ("al mediodía, a las 2"; `step` 1, `k` the place after the word).
+ * A bare hour from 1 to 4 right beside the lunch word: before it ("a la 1 al migdia"; `step` -1,
+ * `k` the hour's place) or after it ("al mediodía, a las 2"; `step` 1, `k` the place after the
+ * word).
  */
 function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): boolean {
   const type = (n: number) => tokens[n]?.t;
@@ -207,7 +217,8 @@ function lunchHour(tokens: readonly (Token | null)[], k: number, step: number): 
   }
   const token = tokens[at];
   const hour = token?.t === 'NUM' && valueOf(token) >= 1 && valueOf(token) <= 4;
-  const dated = oneOf(type(at + 1), 'MO', 'DE', 'DEL', 'PM', 'AM'); // a date, or a half already said
+  // a date, or a half already said
+  const dated = oneOf(type(at + 1), 'MO', 'DE', 'DEL', 'PM', 'AM');
   return hour && (step > 0 ? !dated : oneOf(type(at - 1), 'AT', 'ABOUT'));
 }
 
@@ -261,8 +272,9 @@ function chatAndGames(tokens: (Token | null)[]): Token[] {
 }
 
 /**
- * "dm o dc", "dv 26": a Catalan two-letter weekday is one where a weekday can stand, joined to another weekday or
- * followed by its day, time or week; elsewhere it is a word like any other ("música con dj el sábado").
+ * "dm o dc", "dv 26": a Catalan two-letter weekday is one where a weekday can stand, joined to
+ * another weekday or followed by its day, time or week; elsewhere it is a word like any other
+ * ("música con dj el sábado").
  */
 function weekdayAbbreviations(tokens: readonly Token[]): Token[] {
   const type = (k: number) => tokens[k]?.t;

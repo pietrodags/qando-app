@@ -11,7 +11,8 @@
  * number of parts is another: with fewer than here, some files would be left out and nothing
  * would fail.
  * @param {{ breakAt: number, mutate: string[], vitestConfig?: string, parts?: string[][] }} options
- * @param {Record<string, string | undefined>} [env] where `STRYKER_PART` and `STRYKER_PARTS` are read
+ * @param {Record<string, string | undefined>} [env] where `STRYKER_PART` and `STRYKER_PARTS` are
+ * read
  * @returns {import('@stryker-mutator/api/core').PartialStrykerOptions}
  */
 export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = process.env) {

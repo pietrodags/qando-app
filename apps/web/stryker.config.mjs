@@ -15,7 +15,7 @@ const mutate = [
 // CI runs the web's mutation testing in parallel parts (`strykerConfig` in `stryker.base.mjs` says
 // how): the lists below and a last part, which takes everything else. They are balanced by time,
 // measured in CI: a file costs about its mutants plus the time of the tests that run against them
-// (each mutant's `duration` in the part's `mutation.json`, attached to the run), so a component
+// (each mutant's `duration` in the part's mutation.json, attached to the run), so a component
 // with slow tests weighs more than its mutants say; the estimate is rough, so read the jobs' times
 // after a change. To rebalance when one part's job nears 20 minutes of the 30 it is held to, move
 // files between these lists or add a list after them, keeping hundreds of mutants in every part; CI

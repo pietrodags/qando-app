@@ -442,7 +442,8 @@ describe('"Confirmar la fecha" (confirm_option)', () => {
     it('confirms nothing when a vote is changed while it confirms, which makes another date recommended, and asks again', async () => {
       const app = connector({
         around: (managedEvents) => {
-          // Luis can come on 6 July and no longer on 10 July, changed just before the lock is taken.
+          // Luis can come on 6 July and no longer on 10 July, changed just before the lock is
+          // taken.
           let changed = false;
           const withIt = (votes: StoredManagedEvent['votes']) =>
             changed

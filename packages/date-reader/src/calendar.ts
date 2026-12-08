@@ -20,7 +20,10 @@ import type {
   Time,
 } from './reading.js';
 
-/** A day this many days away is beyond the latest option date, as is any day further ("dentro de 4294967296 días"). */
+/**
+ * A day this many days away is beyond the latest option date, as is any day further ("dentro de
+ * 4294967296 días").
+ */
 const FAR_AWAY = 1000;
 /** A day and month this many days back (or fewer) is a past date, not next year's (R4). */
 const PAST_GRACE_DAYS = 30;
@@ -83,7 +86,10 @@ const justPast = ({ day, month, year }: DayRef, today: string) =>
     const date = ymd(y, month, day);
     return date !== null && date < today && plus(date, PAST_GRACE_DAYS) >= today;
   });
-/** A day and month that do not exist in the years they can mean: the year written, or this year and the next (R4, R19: "31 de junio", "29 de febrero"). */
+/**
+ * A day and month that do not exist in the years they can mean: the year written, or this year and
+ * the next (R4, R19: "31 de junio", "29 de febrero").
+ */
 const impossible = ({ day, month, year }: DayRef, today: string) =>
   day !== undefined &&
   month !== undefined &&
@@ -144,11 +150,13 @@ function underway(s: DayRef, e: DayRef, today: string): Stretch[] | Failure | nu
 
 function shareMonth(s: DayRef, e: DayRef): void {
   if (s.month === undefined && s.day !== undefined && e.month !== undefined) {
-    s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month; // "del 28 al 3 de enero": from December
+    // "del 28 al 3 de enero": from December
+    s.month = e.day !== undefined && s.day > e.day ? ((e.month + 10) % 12) + 1 : e.month;
     if (e.year !== undefined) s.year = s.month > e.month ? e.year - 1 : e.year;
   }
   if (e.month === undefined && e.day !== undefined && s.month !== undefined) {
-    e.month = s.day !== undefined && e.day < s.day ? (s.month % 12) + 1 : s.month; // "del 28 de julio al 3": to August
+    // "del 28 de julio al 3": to August
+    e.month = s.day !== undefined && e.day < s.day ? (s.month % 12) + 1 : s.month;
   }
 }
 
@@ -175,8 +183,10 @@ function resolveRange(
   const to = from ? resolveDay(e, from) : null;
   if (!from || !to) return null;
   if (clashes(s, from) || clashes(e, to)) return fail('mismatch');
-  if (to < from) return fail(to < today ? 'past' : 'mismatch'); // written backwards: "del 20 de agosto de 2026 al 10 de agosto de 2026"
-  return [[from < today && to >= today ? today : from, to]]; // under way with its year written (R31)
+  // written backwards: "del 20 de agosto de 2026 al 10 de agosto de 2026"
+  if (to < from) return fail(to < today ? 'past' : 'mismatch');
+  // under way with its year written (R31)
+  return [[from < today && to >= today ? today : from, to]];
 }
 
 /**
@@ -205,7 +215,8 @@ function spans(period: Period, today: string, whole = false): Stretch[] | Failur
   if (period.before) {
     const limit = resolveDay(period.before, today);
     if (!limit) return null;
-    return limit > today ? [[today, plus(limit, -1)]] : fail('past'); // "antes del 15 de junio" said on the 15th
+    // "antes del 15 de junio" said on the 15th
+    return limit > today ? [[today, plus(limit, -1)]] : fail('past');
   }
   const { from, to = {} } = period;
   if (from) return resolveRange(from, to, today, undefined);
@@ -241,7 +252,8 @@ function nthWeekdays(
   today: string,
 ): string[] | null {
   if (monthOffset !== undefined) {
-    const index = monthOf(today) - 1 + monthOffset; // a past day is dropped by R19, never moved to the next month
+    // a past day is dropped by R19, never moved to the next month
+    const index = monthOf(today) - 1 + monthOffset;
     return whole(nthDays(nth, weekday, yearOf(today) + Math.floor(index / 12), (index % 12) + 1));
   }
   const each = known(months).map(({ month, year }) =>
@@ -256,7 +268,10 @@ const one = (day: string | null): Stretch[] | null => (day ? [[day, day]] : null
 const eachDay = (days: string[]): Stretch[] => days.map((day) => [day, day]);
 const weekendOf = (saturday: string): Stretch => [saturday, plus(saturday, 1)];
 const thisSaturday = (today: string) => (dow(today) === 6 ? today : comingWeekday(today, 6));
-/** The day that names a week ("la semana del 15 de junio"): one earlier in this week is this week's, never next year's. */
+/**
+ * The day that names a week ("la semana del 15 de junio"): one earlier in this week is this week's,
+ * never next year's.
+ */
 const dayOfWeekNamed = (ref: DayRef, today: string) => resolveDay(ref, monday(today));
 
 function expand(expr: Expr, today: string): Stretch[] | Failure | null {
@@ -265,7 +280,8 @@ function expand(expr: Expr, today: string): Stretch[] | Failure | null {
       const { ref } = expr;
       const numberOnly =
         ref.day !== undefined && ref.month === undefined && ref.weekday === undefined;
-      if (numberOnly && ref.day === dateOf(today)) return null; // R7: today's own number is never guessed
+      // R7: today's own number is never guessed
+      if (numberOnly && ref.day === dateOf(today)) return null;
       if (impossible(ref, today)) return fail('mismatch');
       if (justPast(ref, today)) return fail('past');
       const day = resolveDay(ref, expr.following ? plus(today, 1) : today);
@@ -425,14 +441,16 @@ function meanings(
   half: HalfSaid | null,
 ): [number] | [number, number] | null {
   if (h > 24 || m > 59) return null;
-  // hour 24 stays past the day's end (R29); minutes before 00:00 are of the last hour of the day named ("a las 0 menos cuarto": 23:45)
+  // hour 24 stays past the day's end (R29); minutes before 00:00 are of the last hour of the day
+  // named ("a las 0 menos cuarto": 23:45)
   const at = (hour: number) => {
     const minutes = (hour === 0 && m < 0 ? 24 : hour) * 60 + m;
     return minutes - (minutes % 15);
   };
   if (mark === 'PM') return [at(h < 12 ? h + 12 : h)];
   if (mark === 'AM') return [at(h === 12 ? 0 : h)];
-  const before12 = h === 12 && m < 0 && !zero; // "a las 12 menos cuarto": before noon or before midnight, as an hour of the 11
+  // "a las 12 menos cuarto": before noon or before midnight, as an hour of the 11
+  const before12 = h === 12 && m < 0 && !zero;
   if (!before12 && (zero || h === 0 || h >= 12)) return [at(h)];
   const said = before12 ? 11 : h;
   if (half && said >= half.hours[0] && said <= half.hours[1]) {
@@ -486,9 +504,11 @@ function timeOf(time: Time, half: HalfSaid | null): ClockTime | Pending | typeof
   const start = { ...time.start };
   const end = { ...time.end };
   if (end.h === 0 && end.m === 0) end.h = 24; // "de 22:00 a 00:00" ends at midnight
-  if (end.h === 24 && !end.mark && !start.mark && start.h < 12) start.mark = 'PM'; // "de 10 a medianoche"
+  // "de 10 a medianoche"
+  if (end.h === 24 && !end.mark && !start.mark && start.h < 12) start.mark = 'PM';
   if (!start.mark && end.mark) {
-    // "de 5 a 7 de la tarde" and "de 5 a 5:30 de la tarde" mark both; "de 10 a 2 de la tarde" leaves 10 as written
+    // "de 5 a 7 de la tarde" and "de 5 a 5:30 de la tarde" mark both; "de 10 a 2 de la tarde"
+    // leaves 10 as written
     const earlier = start.h < end.h || (start.h === end.h && start.m < end.m);
     if (earlier && start.h < 12) start.mark = end.mark;
     else if (end.mark === 'AM' && start.h < 12)
@@ -498,7 +518,8 @@ function timeOf(time: Time, half: HalfSaid | null): ClockTime | Pending | typeof
       !start.zero && // "de mediodía a 1 de la madrugada": noon said in words is noon
       (end.mark === 'AM' || (end.h === 24 && start.m < end.m))
     )
-      start.h = 24; // "de las 12 a las 3 de la madrugada", "de 12 a 12:30 de la noche" start at midnight (R29)
+      // "de las 12 a las 3 de la madrugada", "de 12 a 12:30 de la noche" start at midnight (R29)
+      start.h = 24;
     else start.zero = true;
   }
   const from = meanings(start, half);

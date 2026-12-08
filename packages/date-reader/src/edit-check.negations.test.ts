@@ -11,7 +11,8 @@ const breaks = (original: string, edited: string) => {
 };
 
 describe('keepsWhen: order and negations', () => {
-  // Kept first in the file: the words of "can't" are built once, in the first test that reads a phrase.
+  // Kept first in the file: the words of "can't" are built once, in the first test that reads a
+  // phrase.
   it('"can\'t" rules out the dates of its clause, from comma to comma; a phrase without it rules out none', () => {
     keeps('holaa gente!! quedamos el sábado a las 8, porfa confirmad', 'el sábado a las 8');
     breaks("Friday I can't, Saturday at 8", 'Friday or Saturday at 8');

@@ -14,7 +14,9 @@ const TRAIL = 'backTrail';
 /** What a navigation carries in the history's state. */
 export type CarriedState = Readonly<Record<string, unknown>>;
 
-/** Where a back arrow goes: the page's address, and what to carry there for that page's own arrow. */
+/**
+ * Where a back arrow goes: the page's address, and what to carry there for that page's own arrow.
+ */
 export interface BackStep {
   readonly url: string;
   readonly state: CarriedState;
@@ -23,7 +25,9 @@ export interface BackStep {
 export interface BackTrail {
   /** Where the page's back arrow goes; null when it was not opened from the page it would go to. */
   readonly back: BackStep | null;
-  /** What a link from the page to one below it carries (its `state`), for that page to come back. */
+  /**
+   * What a link from the page to one below it carries (its `state`), for that page to come back.
+   */
   readonly onward: CarriedState;
 }
 

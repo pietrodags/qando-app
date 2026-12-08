@@ -87,7 +87,9 @@ function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] 
   );
 }
 
-/** How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds). */
+/**
+ * How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds).
+ */
 function heightOf(element: HTMLElement): number {
   return element.getBoundingClientRect().height;
 }

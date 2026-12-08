@@ -1,7 +1,8 @@
 // Components use the semantic tokens (`--q-text`, `--q-available-bg`…), never the palette, the
 // colours named by their hue (`--q-grey-700`, `--q-green-200`…): only this file reads those.
-// docs/design-tokens.md lists the groups. `tokens.spec.ts` checks the contrast of every `--q-text*`
-// and `--q-on-*` token on the surfaces listed there, so a new one is added to its lists.
+// `docs/design-tokens.md` lists the groups. `tokens.spec.ts` checks the contrast of every
+// `--q-text*` and `--q-on-*` token on the surfaces listed there, so a new one is added to its
+// lists.
 
 :root {
   --q-white: #fff;
@@ -433,7 +434,7 @@
   --q-step-tab-scale: 0.05;
 
   --q-arrive-duration: 400ms;
-  // GSAP's `power1.out` written for CSS: a page's card shows before the motion's engine has loaded.
+  // GSAP's power1.out written for CSS: a page's card shows before the motion's engine has loaded.
   --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;

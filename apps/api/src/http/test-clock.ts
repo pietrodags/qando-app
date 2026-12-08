@@ -10,7 +10,7 @@ export interface TestClock {
  * The clock of the acceptance tests: each request may name the time the API reads with
  * `X-Test-Now: <UTC instant>`, so scenarios running at once in parallel workers each keep their
  * own day without touching the system clock. Mounted only when the API starts under
- * `QANDO_TEST_CLOCK=on` (main.ts); a deployed API never reads the header.
+ * `QANDO_TEST_CLOCK=on` (`main.ts`); a deployed API never reads the header.
  */
 export function testClock(realNow: () => Date): TestClock {
   const requestTime = new AsyncLocalStorage<Date>();

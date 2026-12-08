@@ -449,7 +449,8 @@ describe('demoVotes', () => {
 
   it('says what the network threw when it is not an error', async () => {
     const code = await demoVotes([LINK], {
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the case under test
+      // the case under test
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       fetch: () => Promise.reject('offline'),
       print: (line) => printed.push(line),
       wait: () => Promise.resolve(),

@@ -9,7 +9,9 @@ export interface EndpointResponse {
   readonly headers?: z.ZodObject;
 }
 
-/** One HTTP endpoint of the API: the single source for validation, types and the OpenAPI document. */
+/**
+ * One HTTP endpoint of the API: the single source for validation, types and the OpenAPI document.
+ */
 export interface Endpoint {
   readonly method: HttpMethod;
   /** OpenAPI style: parameters are written `{name}`, e.g. `/api/public/events/{id}`. */

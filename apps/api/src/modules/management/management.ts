@@ -178,7 +178,10 @@ function answerContractBroken(response: ManagementResponse, problems: FieldProbl
   response.status(400).json(contractBroken(problems));
 }
 
-/** A confirmation names one option ID, a deadline one date: far below this, so nothing larger is read. */
+/**
+ * A confirmation names one option ID, a deadline one date: far below this, so nothing larger is
+ * read.
+ */
 const bodyLimit = '1kb';
 
 /** Sixty options and the IDs they replace: far below this, as a new event's limit. */

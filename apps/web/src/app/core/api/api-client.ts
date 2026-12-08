@@ -15,7 +15,9 @@ export interface ApiRequest<E extends Endpoint> {
   readonly params: ParamsOf<E>;
   readonly headers?: HeadersOf<E>;
   readonly body?: RequestBodyOf<E>;
-  /** The milliseconds the answer is waited for before the request is given up; no limit when absent. */
+  /**
+   * The milliseconds the answer is waited for before the request is given up; no limit when absent.
+   */
   readonly within?: number;
 }
 

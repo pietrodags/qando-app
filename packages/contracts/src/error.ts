@@ -5,7 +5,8 @@ import type { EndpointResponse } from './endpoint.js';
  * `code` is the stable value clients branch on; `message` is for people reading logs, never shown
  * as UI copy. `shape` adds an error's own fields, or narrows `details` to the problems it lists.
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- `const Code` keeps the literal code in the schema's type
+// `const Code` keeps the literal code in the schema's type
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 export function errorBodySchema<const Code extends string, Shape extends z.ZodRawShape>(
   code: Code,
   shape: Shape,

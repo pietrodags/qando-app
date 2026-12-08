@@ -1,7 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { settled } from '../settled.js';
 
-/** How far around an element its focus ring may be drawn: the ring's offset and width, rounded up. */
+/**
+ * How far around an element its focus ring may be drawn: the ring's offset and width, rounded up.
+ */
 const RING_MARGIN = 8;
 
 /**

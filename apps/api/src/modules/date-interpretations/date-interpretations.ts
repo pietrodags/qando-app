@@ -14,7 +14,9 @@ import type { InterpretPhrase } from './interpret-phrase.js';
 /** Phrases one address may send in any hour: the wizard has no event yet to count by. */
 const phrasesPerHour = 20;
 
-/** A phrase of 120 characters, a time zone and a region are below this, so nothing larger is read. */
+/**
+ * A phrase of 120 characters, a time zone and a region are below this, so nothing larger is read.
+ */
 const bodyLimit = '2kb';
 
 /**

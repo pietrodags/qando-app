@@ -11,7 +11,8 @@ const breaks = (original: string, edited: string) => {
 };
 
 describe('keepsWhen: numbers', () => {
-  // Kept first: the check lists its number words once per file, during the first test that reads a mistyped or glued word.
+  // Kept first: the check lists its number words once per file, during the first test that reads a
+  // mistyped or glued word.
   it('a number or minutes word of the original with a typo, or glued in a run of words, is that number', () => {
     keeps('el jueves a las 7 y meida', 'el jueves a las 7 y media');
     keeps('dissabte a les 7 i mitaj', 'dissabte a les 7 i mitja');
