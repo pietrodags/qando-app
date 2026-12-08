@@ -381,7 +381,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `tools/`: scripts that check the repository, and one that fills an event with a demonstration's votes.
 - `docs/`: planning and design documents, including this guide.
 - `.github/`: continuous integration.
-- `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`) and the demonstration's votes (`demo:votes`).
+- `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`, `check:comments`, `check:palette`) and the demonstration's votes (`demo:votes`).
 - `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends; `strykerConfig` also splits a workspace's mutation testing in the parts CI runs in parallel (`parts`: each list of patterns is a part, and one more takes every other file). The tests of the lint rules and of the parts: `eslint.config.test.js`, `stryker.base.test.mjs` (`npm run test:config`).
 - `render.yaml`: the deployment on Render.
 
