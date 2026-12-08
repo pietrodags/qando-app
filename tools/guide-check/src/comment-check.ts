@@ -317,7 +317,7 @@ function historyOf(prose: string): { index: number; text: string }[] {
 
 const HISTORY = [
   /\bowner\s+(?:[a-z]+\s+)?(?:approved|decided|chose|asked|wanted|agreed|preferred|said)\b/gi,
-  /(?<![\w&#])#\d+(?!\w)/g,
+  /(?<!&)#\d+(?!\w)/g,
 ];
 
 /** A comment's marker written as a word of its own: `//`, `/**`, a JSDoc line's `*`, `-->`. */

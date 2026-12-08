@@ -523,18 +523,20 @@ describe('commentProblems', () => {
       ]);
     });
 
-    it('reports an issue or pull request number, any colour of digits outside backticks too, not a character reference', () => {
+    it('reports an issue or pull request number, after a word too, any colour of digits outside backticks too, not a character reference', () => {
       expect(
         problems({
           'a.scss': [
-            '// Fixed in #558 (see #12).',
-            '// #853928 and #999 at 50 %, `#000`, #fff, #0a0a0a, &#123; and a#1.',
+            '// Fixed in #558 (see #12, owner/repo#34 and PR#56).',
+            '// #853928 and #999 at 50 %, `#000`, #fff, #0a0a0a and &#123;.',
             'a { color: red; }',
           ].join('\n'),
         }),
       ).toEqual([
         `a.scss:1: ${issue('#558')}`,
         `a.scss:1: ${issue('#12')}`,
+        `a.scss:1: ${issue('#34')}`,
+        `a.scss:1: ${issue('#56')}`,
         `a.scss:2: ${issue('#853928')}`,
         `a.scss:2: ${issue('#999')}`,
       ]);
