@@ -27,9 +27,9 @@ const APART = new Set(['code', 'img', 'sup']);
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
- * Every line of the guide that GitHub may show otherwise than this check reads it (`✗ guide, line
- * <n>: …`), then every place where the guide and the code disagree (`✗ <folder>: …`), one line
- * each; empty when the guide is up to date. It checks that every folder has its section and every
+ * The problems, one line each: every place where GitHub may show the guide otherwise than this
+ * check reads it, at the line where it starts (`✗ guide, line <n>: …`), then every place where the
+ * guide and the code disagree (`✗ <folder>: …`); empty when the guide is up to date. It checks that every folder has its section and every
  * public piece is named there, not that what the guide says of them is true.
  *
  * @param paths every file of the repository, relative to its root with `/` separators.
