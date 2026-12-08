@@ -2,6 +2,7 @@
 // and the sign-in code and the voting page's event are answered here.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
+import { openDates } from './times-step.js';
 
 const participationId = 'p'.repeat(22);
 
@@ -67,6 +68,22 @@ async function expectTextField(page: Page, field: Locator, firstCharacter: strin
   expect(await ring(field), 'no ring after a click that follows the keyboard').toBe('none');
 }
 
+// Chromium's own grey reads at 4.5:1 on these fields; Safari's and Firefox's do not.
+async function expectExampleInFieldsGrey(field: Locator): Promise<void> {
+  const [example, grey] = await field.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--q-text-subtle)';
+    document.body.append(probe);
+    const colours = [
+      getComputedStyle(element, '::placeholder').color,
+      getComputedStyle(probe).color,
+    ];
+    probe.remove();
+    return colours;
+  });
+  expect(example).toBe(grey);
+}
+
 test("the wizard's title: typed text and the keyboard-only ring", async ({ page }) => {
   await page.goto('/');
   await expectTextField(page, page.getByLabel('¿Qué organizamos?'), 'C');
@@ -96,19 +113,19 @@ test("the example in the wizard's email field is in the fields' grey, not the br
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   const field = page.getByLabel('Tu email, para recibir un resumen y los resultados.');
   await expect(field).toHaveAttribute('placeholder', 'tu@email.com');
-  // Chromium's own grey reads at 4.5:1 here; Safari's and Firefox's do not.
-  const [example, grey] = await field.evaluate((element) => {
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--q-text-subtle)';
-    document.body.append(probe);
-    const colours = [
-      getComputedStyle(element, '::placeholder').color,
-      getComputedStyle(probe).color,
-    ];
-    probe.remove();
-    return colours;
-  });
-  expect(example).toBe(grey);
+  await expectExampleInFieldsGrey(field);
+});
+
+test("the example in the phrase box is in the fields' grey, not the browser's own", async ({
+  page,
+}) => {
+  await openDates(page);
+  await currentStep(page)
+    .getByRole('button', { name: 'Generar fechas con IA', exact: true })
+    .click();
+  const box = currentStep(page).locator('app-phrase-box').getByRole('textbox');
+  await expect(box).toHaveAttribute('placeholder', /\S/);
+  await expectExampleInFieldsGrey(box);
 });
 
 test('the sign-in fields: typed text and the keyboard-only ring', async ({ page }) => {
@@ -123,7 +140,9 @@ test('the sign-in fields: typed text and the keyboard-only ring', async ({ page 
   await email.fill('ana@example.com');
   await page.getByRole('button', { name: 'Enviar código' }).click();
   await expect(page.getByRole('heading', { name: 'Escribe el código' })).toBeVisible();
-  await expectTextField(page, page.getByLabel('Código'), '4');
+  const code = page.getByLabel('Código');
+  await expectExampleInFieldsGrey(code);
+  await expectTextField(page, code, '4');
 });
 
 test("the voter's name: typed text and the keyboard-only ring", async ({ page }) => {

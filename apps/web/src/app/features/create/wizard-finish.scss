@@ -204,10 +204,6 @@
   box-shadow: var(--q-shadow-well);
   font-size: var(--q-fs-base);
 
-  &::placeholder {
-    color: var(--q-text-subtle);
-  }
-
   &:focus {
     background: var(--q-surface);
   }

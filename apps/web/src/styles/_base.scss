@@ -69,6 +69,10 @@ textarea {
   font-family: var(--q-font-ui);
   font-weight: var(--q-fw-semibold);
 
+  &::placeholder {
+    color: var(--q-text-subtle);
+  }
+
   // Browsers treat a text field as :focus-visible however it got the focus (on load, by a click,
   // by a tap): its ring shows only when a key brought the focus there (`provideKeyboardFocusRing`,
   // app/core/layout).

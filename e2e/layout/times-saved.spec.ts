@@ -1,28 +1,13 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
-import { columns, openTimes } from './times-step.js';
+import { columns, openTimes, pill, save } from './times-step.js';
 
 /**
  * The last column the window shows: with a mouse on a phone only two of the three are on screen.
  */
 const lastOnScreen = (page: Page): Locator =>
   currentStep(page).locator('.column:not([inert])').last().getByRole('group');
-
-const pill = (column: Locator, time: string): Locator =>
-  column.locator('app-saved-pills li.pill').filter({ hasText: time });
-
-/** Marks an hour and saves it, with the keyboard: the same at every width, mouse or finger. */
-async function save(page: Page, column: Locator, hour: number): Promise<void> {
-  const row = column.locator('.row').filter({
-    has: page.locator('button.time', { hasText: new RegExp(`^\\s*${hour}\\s*:`) }),
-  });
-  await row.locator('button.time').focus();
-  await page.keyboard.press('Enter');
-  await row.locator('button.save').focus();
-  await page.keyboard.press('Enter');
-  await expect(pill(column, `${hour}:00`)).toHaveCount(1);
-}
 
 /** Brings the "−" of a pill: the mouse over the pill, or a finger's press on it. */
 async function showRemove(page: Page, saved: Locator, finger: boolean): Promise<Locator> {

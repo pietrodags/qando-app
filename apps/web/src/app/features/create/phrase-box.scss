@@ -90,7 +90,6 @@ app-dictation {
   resize: none;
 
   &::placeholder {
-    color: var(--q-text-subtle);
     font-weight: var(--q-fw-regular);
   }
 }
