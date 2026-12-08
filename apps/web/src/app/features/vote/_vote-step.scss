@@ -32,7 +32,7 @@
   width: calc(var(--q-space-8) - var(--q-space-2));
   height: var(--q-space-6);
   border-radius: var(--q-radius-pill);
-  box-shadow: 0 0 0 var(--q-radius-hair) var(--q-white);
+  box-shadow: 0 0 0 var(--q-radius-hair) var(--q-swatch-ring);
 
   &.available {
     background: var(--q-available-soft-bg);

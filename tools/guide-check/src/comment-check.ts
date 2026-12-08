@@ -3,6 +3,8 @@ import { extname, posix } from 'node:path';
 import { util } from 'prettier';
 import ts from 'typescript';
 
+import { styleComments } from './style-comments.ts';
+
 /** The formatter's width, which it keeps for code but never for comments. */
 const MAX_WIDTH = 100;
 
@@ -108,7 +110,14 @@ function isCode(path: string): boolean {
 
 function commentsOf(path: string, text: string): readonly Comment[] {
   if (SCRIPT.test(path)) return joined(scriptComments(path, text), text);
-  if (/\.s?css$/.test(path)) return joined(styleComments(text), text);
+  if (/\.s?css$/.test(path)) {
+    const comments = styleComments(text).map(({ start, end }) => ({
+      start,
+      end,
+      text: text.slice(start, end),
+    }));
+    return joined(comments, text);
+  }
   if (path.endsWith('.html')) return joined(templateComments(text, 0, text), text);
   return [];
 }
@@ -169,37 +178,6 @@ function isInlineTemplate(node: ts.Node, source: ts.SourceFile): node is ts.Prop
     ts.isDecorator(call.parent) &&
     call.expression.getText(source) === 'Component'
   );
-}
-
-function styleComments(text: string): Comment[] {
-  const found: Comment[] = [];
-  let at = 0;
-  while (at < text.length) {
-    const character = text[at];
-    if (character === '"' || character === "'") {
-      at++;
-      while (at < text.length && text[at] !== character) at += text[at] === '\\' ? 2 : 1;
-      at++;
-    } else if (unquotedUrlAt(text, at)) {
-      at = endOf(text, ')', at) + 1;
-    } else if (text.startsWith('/*', at)) {
-      const end = Math.min(endOf(text, '*/', at + 2) + 2, text.length);
-      found.push({ start: at, end, text: text.slice(at, end) });
-      at = end;
-    } else if (text.startsWith('//', at)) {
-      const end = endOf(text, '\n', at);
-      found.push({ start: at, end, text: text.slice(at, end) });
-      at = end;
-    } else at++;
-  }
-  return found;
-}
-
-const UNQUOTED_URL = /url\(\s*[^'"\s]/iy;
-
-function unquotedUrlAt(text: string, at: number): boolean {
-  UNQUOTED_URL.lastIndex = at;
-  return UNQUOTED_URL.test(text);
 }
 
 function endOf(text: string, searched: string, from: number): number {

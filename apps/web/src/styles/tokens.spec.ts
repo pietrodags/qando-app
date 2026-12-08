@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseColor, readCustomProperties } from './contrast';
+import { contrastRatio, over, parseColor, readCustomProperties } from './contrast';
+import paletteSource from './_palette.scss' with { loader: 'text' };
 import tokensSource from './_tokens.scss' with { loader: 'text' };
 
 // Read inside each test, never when the file loads: a value built at load time turns the
 // helpers' mutants static, which mutation testing can only check by running every test.
 function tokens(): Map<string, string> {
-  return readCustomProperties(tokensSource);
+  return readCustomProperties(paletteSource + tokensSource);
 }
 
 function token(name: string): string {
@@ -16,7 +17,12 @@ function token(name: string): string {
   return value;
 }
 
+/** `<a> over <b>` is the translucent `a` laid on `b`. */
 function stops(name: string): string[] {
+  const [top = name, under] = name.split(' over ');
+  if (under !== undefined) {
+    return stops(top).flatMap((stop) => stops(under).map((below) => over(stop, below)));
+  }
   const value = token(name);
   const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)/gi);
   return colours ?? [value];
@@ -49,9 +55,12 @@ const textPairs: Record<string, string[]> = {
   '--q-on-unavailable': ['--q-unavailable-bg'],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
+  // Under the scrim, white is the worst case for light text.
+  '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],
   '--q-text-action': ['--q-button-bg'],
   '--q-text-danger': ['--q-button-bg'],
+  '--q-text-confirm-danger': ['--q-surface'],
   '--q-on-notice-info': ['--q-notice-info-bg'],
   '--q-on-notice-error': ['--q-notice-error-bg'],
 };
@@ -79,8 +88,11 @@ const indicatorPairs: Record<string, string[]> = {
   '--q-engaged': neutralSurfaces,
   // The thank-you icon: its meaning is the white tick, drawn on the green circle.
   '--q-success-check': ['--q-success-icon'],
-  // The cancelled card's icon: the white crossed-out calendar on its coral circle.
-  '--q-white': ['--q-ended-cancelled-icon'],
+  '--q-ended-glyph': [
+    '--q-ended-cancelled-icon',
+    '--q-ended-closed-icon',
+    '--q-ended-confirmed-icon',
+  ],
   '--q-ring-confirm': ['--q-surface', '--q-button-bg'],
   '--q-trash': cardSurfaces,
   '--q-scrollbar-thumb': ['--q-scrollbar-room'],

@@ -198,17 +198,17 @@ app-hold-ring {
   }
 
   &.cut-before {
-    border-inline-start: var(--q-space-1) dashed var(--q-white);
+    border-inline-start: var(--q-space-1) dashed var(--q-range-cut);
   }
 
   &.cut-after {
-    border-inline-end: var(--q-space-1) dashed var(--q-white);
+    border-inline-end: var(--q-space-1) dashed var(--q-range-cut);
   }
 
   @media (hover: hover) {
     &.marked:hover,
     &.lit {
-      background: var(--q-preferred-bg);
+      background: var(--q-lit);
     }
   }
 
@@ -218,7 +218,7 @@ app-hold-ring {
 
   &.drag-anchor,
   &.drag-anchor:hover {
-    background: var(--q-preferred-bg);
+    background: var(--q-lit);
     color: var(--q-on-available);
     font-weight: var(--q-fw-semibold);
   }
@@ -226,7 +226,7 @@ app-hold-ring {
   &.drag-reached,
   &.drag-reached:hover {
     background: var(--q-surface);
-    box-shadow: inset 0 0 0 var(--q-space-2) var(--q-preferred-bg);
+    box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
   }
 
   // The day is not positioned: the arrow keeps the day's height in the row and is placed across
@@ -274,7 +274,7 @@ app-hold-ring {
   // Under the outline of the saved range under the mouse's pill, whose sides it would hide
   // otherwise.
   z-index: -2;
-  background: var(--q-green-50);
+  background: var(--q-saved-overlay-bg);
   transition: opacity var(--q-duration-fast) var(--q-ease);
 }
 
