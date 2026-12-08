@@ -263,6 +263,9 @@
 
 .quarter {
   position: relative;
+  // Over the hour's button, also positioned: the target of ‹, which comes first in the row,
+  // reaches over the band.
+  z-index: 1;
   flex: none;
   inline-size: var(--arrow-size);
   color: var(--q-text-muted);

@@ -399,6 +399,28 @@ test.describe('under the mouse', () => {
     await expectReadable(page, marked);
   });
 
+  test('the arrows of a marked time take a press on their target over its band, before its hour', async ({
+    page,
+  }) => {
+    await openTimes(page);
+    const column = columns(page).first();
+    await mark(page, column, 10);
+    await blur(page);
+
+    for (const [name, toward] of [
+      ['earlier', 1],
+      ['later', -1],
+    ] as const) {
+      const arrow = row(column, 10).locator(`button.${name}`);
+      const taken = await arrow.evaluate((element, side) => {
+        const { left, right, top, height } = element.getBoundingClientRect();
+        const found = document.elementFromPoint(side > 0 ? right + 2 : left - 2, top + height / 2);
+        return found !== null && element.contains(found);
+      }, toward);
+      expect(taken, name).toBe(true);
+    }
+  });
+
   test('a drag in another column lights nothing it passes over, marked or not', async ({
     page,
   }) => {

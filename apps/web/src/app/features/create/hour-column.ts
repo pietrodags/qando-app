@@ -172,8 +172,9 @@ export class HourColumn {
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
   /**
-   * The mouse came to the hour with its button held: a press made elsewhere, a drag of another
-   * column, which nothing here answers.
+   * The mouse came to the hour with a button held. Nothing lights meanwhile: the press may be one
+   * this column does not answer, as a drag of another column; a drag of its own clears it on its
+   * release.
    */
   protected readonly buttonHeld = signal(false);
   private readonly lit = computed<DayTime | null>(() => {
