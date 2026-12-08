@@ -126,9 +126,9 @@ function scriptComments(path: string, text: string): Comment[] {
   const found = new Map<number, Comment>();
   const visit = (node: ts.Node): void => {
     if (isInlineTemplate(node, source)) {
-      const literal = node.initializer;
-      const start = literal.getStart(source);
-      for (const comment of templateComments(literal.getText(source), start, text)) {
+      const value = node.initializer;
+      const start = value.getStart(source);
+      for (const comment of templateComments(value.getText(source), start, text)) {
         found.set(comment.start, { ...comment, text: comment.text.replaceAll('\\`', '`') });
       }
     }
@@ -151,13 +151,8 @@ function scriptComments(path: string, text: string): Comment[] {
   return [...found.values()].sort((a, b) => a.start - b.start);
 }
 
-function isInlineTemplate(
-  node: ts.Node,
-  source: ts.SourceFile,
-): node is ts.PropertyAssignment & { initializer: ts.StringLiteralLike | ts.TemplateExpression } {
+function isInlineTemplate(node: ts.Node, source: ts.SourceFile): node is ts.PropertyAssignment {
   if (!ts.isPropertyAssignment(node)) return false;
-  const value = node.initializer;
-  if (!ts.isStringLiteralLike(value) && !ts.isTemplateExpression(value)) return false;
   const call = node.parent.parent;
   return (
     node.name.getText(source) === 'template' &&

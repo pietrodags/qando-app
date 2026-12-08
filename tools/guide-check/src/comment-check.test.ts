@@ -338,7 +338,7 @@ describe('commentProblems', () => {
       ).toEqual([]);
     });
 
-    it("reads the HTML comments of a component's inline template, substitutions or not, which are no code", () => {
+    it("reads the HTML comments of a component's inline template however it is written, which are no code", () => {
       expect(
         problems({
           'a.ts': [
@@ -355,6 +355,8 @@ describe('commentProblems', () => {
             "const e = { template: '<!-- `notCall` -->' };",
             "@Component({ selector: 'app-f', template: `<!-- \\`substituted\\` -->${tail}` })",
             'export class F {}',
+            "@Component({ selector: 'app-g', template: '<!-- `joined` -->' + tail })",
+            'export class G {}',
           ].join('\n'),
           'b.ts': '// `gone`\nexport const b = 1;\n',
         }),
@@ -362,6 +364,7 @@ describe('commentProblems', () => {
         `a.ts:1: ${notInCode('gone')}`,
         `a.ts:4: ${notInCode('quoted')}`,
         `a.ts:12: ${notInCode('substituted')}`,
+        `a.ts:14: ${notInCode('joined')}`,
         `b.ts:1: ${notInCode('gone')}`,
       ]);
     });
