@@ -1,64 +1,11 @@
-// Components use the semantic tokens (`--q-text`, `--q-available-bg`…), never the palette, the
-// colours named by their hue (`--q-grey-700`, `--q-green-200`…): only this file reads those.
-// `docs/design-tokens.md` lists the groups. `tokens.spec.ts` fails until a new `--q-text*` or
-// `--q-on-*` token, but one for disabled or inactive text, is in its `textPairs`, with the
-// surfaces on which it checks its contrast, or in its `contrastExceptions`.
+// Components use these semantic tokens (`--q-text`, `--q-available-bg`…), never the palette
+// (`_palette.scss`). `docs/design-tokens.md` lists the groups. `tokens.spec.ts` fails until a new
+// `--q-text*` or `--q-on-*` token, but one for disabled or inactive text, is in its `textPairs`,
+// with the surfaces on which it checks its contrast, or in its `contrastExceptions`.
+
+@use 'palette';
 
 :root {
-  --q-white: #fff;
-
-  --q-grey-950: #222;
-  --q-grey-900: #2d3436;
-  --q-grey-850: #333;
-  --q-grey-800: #444;
-  --q-grey-700: #555;
-  --q-grey-650: #666;
-  --q-grey-600: #6c6c6c;
-  --q-grey-400: #b2bec3;
-  --q-grey-300: #c1c1c1;
-  --q-grey-200: #ccc;
-  --q-grey-100: #f3f3f3;
-  --q-paper: #ebe8da;
-  --q-slate-600: #5e6b7d;
-
-  --q-green-50: #eefaf5;
-  --q-green-75: #dcf5ec;
-  --q-green-100: #cbf0e2;
-  --q-green-200: #a8e6cf;
-  --q-green-300: #74d7b2;
-  --q-green-accent: #83c3ab;
-  --q-green-700: #28813a;
-  --q-green-tint: rgba(81, 205, 159, 0.1);
-
-  --q-teal-900: #00695c;
-  --q-teal-950: #005c51;
-  --q-mint-100: #d5eceb;
-
-  --q-salmon-100: #fdd8d0;
-  --q-salmon-150: #fbccc0;
-  --q-salmon-300: #fab1a0;
-  --q-salmon-900: #853928;
-  --q-red-500: #e74c3c;
-  --q-red-800: #9c1f1f;
-  --q-red-alert: #fb0000;
-  --q-red-alert-dark: #e60000;
-  --q-peach-300: #f5c4a0;
-  --q-peach-800: #ad5412;
-
-  --q-blue-300: rgba(95, 165, 182, 0.9);
-  --q-blue-700: #3c7583;
-  --q-sky-50: #d4ecff;
-  --q-sky-100: #b8e0ff;
-
-  --q-amber-300: rgba(249, 214, 120, 0.9);
-  --q-amber-50: #fff9e6;
-  --q-amber-100: #fff3cd;
-  --q-amber-900: #665520;
-
-  --q-rose-50: #fff0f0;
-  --q-rose-100: #ffe4e4;
-  --q-rose-900: #8b3a3a;
-
   // Seen until the drawing behind every page is drawn (core/layout/waves-background), and past the
   // page's ends where the scrollbars take no room (`_base.scss`).
   --q-page-bg: var(--q-paper);
@@ -81,6 +28,7 @@
   // Translucent: a shade on the card, whatever its colour.
   --q-list-row-hover-bg: rgba(0, 0, 0, 0.035);
   --q-scrim: rgba(0, 0, 0, 0.6);
+  --q-mask-opaque: var(--q-white);
   --q-divider: var(--q-grey-300);
   --q-divider-faint: rgba(0, 0, 0, 0.08);
   --q-divider-results: var(--q-mint-100);
@@ -91,8 +39,12 @@
   --q-unavailable-bg: var(--q-salmon-300);
   --q-unavailable-strike: var(--q-salmon-150);
   --q-saved-overlay-bg: var(--q-green-50);
+  // What the hand is on in the wizard: the green of a preferred answer, which it does not mean.
+  --q-lit: var(--q-green-300);
+  --q-range-cut: var(--q-white);
   --q-row-cross-marker: var(--q-green-75);
   --q-hover-tint: var(--q-green-tint);
+  --q-swatch-ring: var(--q-white);
 
   --q-notice-info-bg: linear-gradient(135deg, var(--q-amber-50) 0%, var(--q-amber-100) 100%);
   --q-notice-error-bg: linear-gradient(135deg, var(--q-rose-50) 0%, var(--q-rose-100) 100%);
@@ -114,6 +66,7 @@
 
   --q-on-available: var(--q-teal-900);
   --q-on-preferred: var(--q-teal-950);
+  --q-on-lit: var(--q-teal-950);
   // Deliberately light (2:1): middle days of a range read as secondary. Listed exception.
   --q-on-range-middle: rgba(0, 105, 92, 0.5);
   --q-on-unavailable: var(--q-salmon-900);
@@ -121,6 +74,7 @@
   --q-on-unavailable-range-middle: rgba(133, 57, 40, 0.5);
   --q-on-unavailable-bar: var(--q-red-800);
   --q-on-toast: var(--q-white);
+  --q-on-scrim: var(--q-white);
   // Quiet text on the green cards ("Hora de Madrid" under a confirmed date): --q-text-subtle
   // reads below 4.5:1 on their green.
   --q-on-success-subtle: var(--q-grey-700);
@@ -144,6 +98,7 @@
   // A coral that goes with the cream paper and the greens, not the red of "Cancelar evento".
   --q-ended-cancelled-icon: #d96c4f;
   --q-ended-cancelled-bg: linear-gradient(180deg, #f9d3c2, #fdf0e8);
+  --q-ended-glyph: var(--q-white);
   --q-success-check: var(--q-white);
   --q-spinner-arc: var(--q-green-accent);
   // The loading spinner lies straight on the drawing: its arc reaches 3:1 on every colour of it,
@@ -159,6 +114,7 @@
   --q-chatgpt-logo: var(--q-text);
   // --q-danger darkened just enough to read at 4.5:1 as the text of a white button.
   --q-text-danger: var(--q-red-alert-dark);
+  --q-text-confirm-danger: var(--q-red-800);
   --q-engaged: var(--q-red-500);
 
   --q-busy-opacity: 0.55;

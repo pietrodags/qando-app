@@ -208,7 +208,7 @@ $circle-link-size: calc(var(--q-space-11) + var(--q-space-8));
 }
 
 @mixin count-pill-at-end {
-  color: var(--q-danger);
+  color: var(--q-text-danger);
   font-weight: var(--q-fw-bold);
 }
 

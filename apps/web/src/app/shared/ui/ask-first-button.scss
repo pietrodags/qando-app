@@ -48,7 +48,7 @@
   padding: 0 var(--q-space-5);
   border: 0;
   border-radius: var(--q-radius-pill);
-  background: var(--q-white);
+  background: var(--q-surface);
   box-shadow: var(--q-shadow-thumb);
   color: var(--q-on-available);
   font-family: var(--q-font-ui);
@@ -60,6 +60,6 @@
   @include controls.raised-hover;
 
   &.yes {
-    color: var(--q-red-800);
+    color: var(--q-text-confirm-danger);
   }
 }

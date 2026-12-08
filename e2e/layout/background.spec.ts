@@ -1,7 +1,7 @@
 // The API is answered here, so these run against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
-import { coloursIn } from './screen-colours.js';
+import { coloursIn, contrast, expectReadable } from './screen-colours.js';
 
 // With motion: it watches the waves and their button, which reduced motion leaves out.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -15,45 +15,12 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
 });
 
-/** WCAG's contrast ratio of two opaque colours as the browser computes them, `rgb(…)`. */
-function contrast(first: string, second: string): number {
-  const [lighter = 0, darker = 0] = [first, second]
-    .map((colour) => {
-      const [red = 0, green = 0, blue = 0] = (colour.match(/\d+/g) ?? []).map((channel) => {
-        const value = Number(channel) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    })
-    .sort((a, b) => b - a);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** What a piece of text is drawn on: the colours under its words, the words hidden. */
-async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
-  const box = await words.evaluate((element: HTMLElement) => {
-    element.style.color = 'transparent';
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const { x, y, width, height } = range.getBoundingClientRect();
-    return { x, y, width, height };
-  });
-  const colours = await coloursIn(page, box);
-  await words.evaluate((element: HTMLElement) => {
-    element.style.color = '';
-  });
-  return colours;
-}
-
 async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise<void> {
   for (const piece of words) {
     await expect(piece).toBeVisible();
-    // Once its card has arrived: while the card fades in, the drawing shows through it.
+    // Once the page's card has arrived: while it fades in, the drawing shows through it.
     await expect(page.locator('.arriving')).toHaveCount(0);
-    const text = await piece.evaluate((element) => getComputedStyle(element).color);
-    for (const behind of await coloursBehind(page, piece)) {
-      expect(contrast(text, behind), `${text} on ${behind}`).toBeGreaterThanOrEqual(4.5);
-    }
+    await expectReadable(page, piece);
   }
 }
 
@@ -78,13 +45,24 @@ for (const screen of textScreens) {
       await page.route('**/api/auth/session', (route) =>
         route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
       );
-      // "Perfil" is still a page being built.
       await page.goto('/profile');
       await drawn(page);
       await expectReadableOnTheDrawing(page, [
         page.getByRole('heading', { name: 'Perfil' }),
         page.getByText('Esta página está en construcción.'),
+        page.locator('app-account-menu .account'),
       ]);
+    });
+
+    test(`At ${screen.width}×${screen.height}, on the drawing, "Entrar" reads at 4.5:1 and the waves' button, where shown, at 3:1`, async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await drawn(page);
+      await expectReadableOnTheDrawing(page, [page.getByRole('link', { name: 'Entrar' })]);
+      const button = page.locator('app-waves-background button.motion');
+      test.skip(!(await button.isVisible()), 'shown only with a mouse and room beside the card');
+      await expectReadable(page, button, 3);
     });
 
     test(`At ${screen.width}×${screen.height}, a page loading shows its spinner alone on the drawing, its arc at 3:1 on every colour behind it`, async ({

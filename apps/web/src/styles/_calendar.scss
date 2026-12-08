@@ -73,8 +73,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
     var(--q-divider) var(--hold-progress)
   );
   mask:
-    linear-gradient(var(--q-white) 0 0) content-box exclude,
-    linear-gradient(var(--q-white) 0 0);
+    linear-gradient(var(--q-mask-opaque) 0 0) content-box exclude,
+    linear-gradient(var(--q-mask-opaque) 0 0);
   animation: hold-fill var(--hold-duration) linear forwards;
 }
 

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseColor, readCustomProperties } from './contrast';
+import { contrastRatio, over, parseColor, readCustomProperties } from './contrast';
+import paletteSource from './_palette.scss' with { loader: 'text' };
 import tokensSource from './_tokens.scss' with { loader: 'text' };
 
 // Read inside each test, never when the file loads: a value built at load time turns the
 // helpers' mutants static, which mutation testing can only check by running every test.
 function tokens(): Map<string, string> {
-  return readCustomProperties(tokensSource);
+  return readCustomProperties(paletteSource + tokensSource);
 }
 
 function token(name: string): string {
@@ -17,9 +18,23 @@ function token(name: string): string {
 }
 
 function stops(name: string): string[] {
+  const at = name.indexOf(' over ');
+  if (at !== -1) {
+    const [top, under] = [name.slice(0, at), name.slice(at + ' over '.length)];
+    return stops(top).flatMap((stop) => stops(under).map((below) => over(stop, below)));
+  }
   const value = token(name);
-  const colours = value.match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)/gi);
-  return colours ?? [value];
+  const colour = /#[0-9a-f]{3}(?:[0-9a-f]{3})?\b|rgba?\([^)]*\)|\btransparent\b/gi;
+  const gradient =
+    /\b(?:linear-gradient|radial-gradient|calc|to|top|bottom|left|right|circle|ellipse|at)\b|[\d.]+(?:%|deg|px)?|[-+(),\s]/gi;
+  const colours = value.match(colour);
+  const unread = value.replace(colour, '').replace(gradient, '');
+  if (colours === null || unread !== '') {
+    throw new Error(
+      `${name}: not every colour of "${value}" can be read; one left out goes unchecked`,
+    );
+  }
+  return colours.map((stop) => (stop.toLowerCase() === 'transparent' ? 'rgba(0, 0, 0, 0)' : stop));
 }
 
 const neutralSurfaces = ['--q-page-bg', '--q-surface', '--q-card-bg', '--q-button-bg'];
@@ -31,29 +46,64 @@ const successSurfaces = ['--q-success-bg', '--q-button-bg'];
 
 const cancelledSurfaces = ['--q-ended-cancelled-bg'];
 
+/** A field, a bubble or a notice: translucent white on a card. */
+const well = '--q-surface-translucent over --q-card-bg';
+
+const shadedRow = '--q-list-row-hover-bg over --q-card-bg';
+
 /** Each text colour with the surfaces the stylesheets draw it on (WCAG 1.4.3). */
 const textPairs: Record<string, string[]> = {
-  '--q-text': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
-  '--q-text-strong': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
+  '--q-text': [
+    ...neutralSurfaces,
+    ...successSurfaces,
+    ...cancelledSurfaces,
+    well,
+    '--q-surface-translucent over --q-success-bg',
+    '--q-surface-translucent over --q-ended-cancelled-bg',
+    shadedRow,
+    '--q-accent-amber over --q-card-bg',
+  ],
+  '--q-text-strong': [
+    ...neutralSurfaces,
+    ...successSurfaces,
+    ...cancelledSurfaces,
+    '--q-saved-overlay-bg',
+    '--q-hover-tint over --q-surface',
+    '--q-menu-item-hover-bg',
+  ],
   '--q-text-heading': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
-  '--q-text-emph': [...neutralSurfaces, ...successSurfaces],
-  '--q-text-label': neutralSurfaces,
-  '--q-text-muted': neutralSurfaces,
-  '--q-text-subtle': [...cardSurfaces, '--q-tab-bg'],
-  '--q-text-typed': cardSurfaces,
+  '--q-text-emph': [...neutralSurfaces, ...successSurfaces, well],
+  '--q-text-label': [...neutralSurfaces, well],
+  '--q-text-muted': [...neutralSurfaces, shadedRow],
+  '--q-text-subtle': [...cardSurfaces, '--q-tab-bg', well],
+  '--q-text-typed': [...cardSurfaces, well],
   '--q-text-day-header': cardSurfaces,
   '--q-text-option-flexible': ['--q-button-bg'],
   '--q-text-option-choose': ['--q-button-bg'],
-  '--q-on-available': ['--q-available-bg', '--q-available-soft-bg', '--q-card-bg'],
+  '--q-on-available': [
+    '--q-available-bg',
+    '--q-available-soft-bg',
+    '--q-card-bg',
+    '--q-surface',
+    '--q-saved-overlay-bg',
+  ],
   '--q-on-preferred': ['--q-preferred-bg', '--q-available-bg', '--q-available-soft-bg'],
-  '--q-on-unavailable': ['--q-unavailable-bg'],
+  '--q-on-unavailable': [
+    '--q-unavailable-bg',
+    '--q-names-strike over --q-surface',
+    `--q-names-strike over ${well}`,
+  ],
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
+  '--q-on-lit': ['--q-lit'],
+  // Under the scrim, white is the worst case for light text.
+  '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],
   '--q-text-action': ['--q-button-bg'],
-  '--q-text-danger': ['--q-button-bg'],
+  '--q-text-danger': ['--q-button-bg', '--q-surface'],
+  '--q-text-confirm-danger': ['--q-surface'],
   '--q-on-notice-info': ['--q-notice-info-bg'],
-  '--q-on-notice-error': ['--q-notice-error-bg'],
+  '--q-on-notice-error': ['--q-notice-error-bg', '--q-card-bg', '--q-surface', well],
 };
 
 /**
@@ -77,12 +127,16 @@ const indicatorPairs: Record<string, string[]> = {
   '--q-danger': neutralSurfaces,
   // The "+" asked for without a mouse: on its white circle, and on the step card.
   '--q-engaged': neutralSurfaces,
-  // The thank-you icon: its meaning is the white tick, drawn on the green circle.
   '--q-success-check': ['--q-success-icon'],
-  // The cancelled card's icon: the white crossed-out calendar on its coral circle.
-  '--q-white': ['--q-ended-cancelled-icon'],
+  '--q-ended-glyph': [
+    '--q-ended-cancelled-icon',
+    '--q-ended-closed-icon',
+    '--q-ended-confirmed-icon',
+  ],
   '--q-ring-confirm': ['--q-surface', '--q-button-bg'],
   '--q-trash': cardSurfaces,
+  // The arrow at the end of a row of "Mis eventos", on the row's shade under the mouse.
+  '--q-text-subtle': [shadedRow],
   '--q-scrollbar-thumb': ['--q-scrollbar-room'],
 };
 

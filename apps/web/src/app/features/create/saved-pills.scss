@@ -53,13 +53,15 @@
 
   @media (hover: hover) {
     &:hover {
-      background: var(--q-preferred-bg);
+      background: var(--q-lit);
+      color: var(--q-on-lit);
     }
   }
 
   // The colour of the band its page draws for the pinned item.
   .pinned & {
     background: var(--q-available-soft-bg);
+    color: var(--q-on-available);
     transform: scale(0.9);
   }
 }

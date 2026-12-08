@@ -59,10 +59,25 @@ export async function rangeWithTheKeyboard(page: Page): Promise<void> {
   await expect(saveRange(page)).toHaveCount(1);
 }
 
+const row = (column: Locator, hour: number): Locator =>
+  column.locator('.row').filter({
+    has: column.page().locator('button.time', { hasText: new RegExp(`^\\s*${String(hour)}\\s*:`) }),
+  });
+
 /** Marks an hour of a column with the keyboard: the same at every width, mouse or finger. */
 export async function mark(page: Page, column: Locator, hour: number): Promise<void> {
-  await column.locator('button.time', { hasText: new RegExp(`^\\s*${String(hour)}\\s*:`) }).focus();
+  await row(column, hour).locator('button.time').focus();
   await page.keyboard.press('Enter');
+}
+
+export const pill = (column: Locator, time: string): Locator =>
+  column.locator('app-saved-pills li.pill').filter({ hasText: time });
+
+export async function save(page: Page, column: Locator, hour: number): Promise<void> {
+  await mark(page, column, hour);
+  await row(column, hour).locator('button.save').focus();
+  await page.keyboard.press('Enter');
+  await expect(pill(column, `${String(hour)}:00`)).toHaveCount(1);
 }
 
 export const saveRange = (page: Page): Locator =>

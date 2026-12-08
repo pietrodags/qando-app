@@ -41,15 +41,26 @@ function blend(top: Rgba, bottom: Rgba): Rgba {
   return { r: mix(top.r, bottom.r), g: mix(top.g, bottom.g), b: mix(top.b, bottom.b), a: 1 };
 }
 
-/** Contrast ratio (1–21) of a text colour, translucent or not, over an opaque background. */
-export function contrastRatio(text: string, background: string): number {
+function opaque(background: string): Rgba {
   const bg = parseColor(background);
   if (bg.a !== 1) {
     throw new Error(`Background must be opaque: ${background.trim()}`);
   }
+  return bg;
+}
+
+/** Contrast ratio (1–21) of a text colour, translucent or not, over an opaque background. */
+export function contrastRatio(text: string, background: string): number {
+  const bg = opaque(background);
   const a = luminance(blend(parseColor(text), bg));
   const b = luminance(bg);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** The colour `top`, translucent or not, laid over the opaque `bottom`, as `rgb()`. */
+export function over(top: string, bottom: string): string {
+  const { r, g, b } = blend(parseColor(top), opaque(bottom));
+  return `rgb(${[r, g, b].map((channel) => String(Math.round(channel))).join(', ')})`;
 }
 
 /**

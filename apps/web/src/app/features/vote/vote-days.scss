@@ -109,11 +109,11 @@ button.day:not(.outlined) {
   }
 
   &.cut-before {
-    border-inline-start: var(--q-space-1) dashed var(--q-white);
+    border-inline-start: var(--q-space-1) dashed var(--q-range-cut);
   }
 
   &.cut-after {
-    border-inline-end: var(--q-space-1) dashed var(--q-white);
+    border-inline-end: var(--q-space-1) dashed var(--q-range-cut);
   }
 
   @media (hover: hover) {
@@ -173,6 +173,12 @@ button.day:not(.outlined) {
 
     &.preferred {
       --outline: var(--q-preferred-bg);
+
+      color: var(--q-on-preferred);
+
+      &.middle {
+        color: var(--q-on-range-middle);
+      }
     }
 
     &.unavailable {

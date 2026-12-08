@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, parseColor, readCustomProperties } from './contrast';
+import { contrastRatio, over, parseColor, readCustomProperties } from './contrast';
 
 describe('parseColor', () => {
   it('reads six-digit hex colours', () => {
@@ -47,6 +47,27 @@ describe('contrastRatio', () => {
 
   it('needs an opaque background', () => {
     expect(() => contrastRatio('#000', 'rgba(255,255,255,0.5)')).toThrow(
+      'Background must be opaque: rgba(255,255,255,0.5)',
+    );
+  });
+});
+
+describe('over', () => {
+  it('is the opaque colour of a translucent one laid over another', () => {
+    expect(over('rgba(0, 0, 0, 0.6)', '#fff')).toBe('rgb(102, 102, 102)');
+    expect(over('rgba(255, 255, 255, 0.25)', 'rgb(0, 40, 80)')).toBe('rgb(64, 94, 124)');
+  });
+
+  it('rounds each channel to a whole number, as a screen shows it', () => {
+    expect(over('rgba(255, 0, 0, 0.5)', '#000')).toBe('rgb(128, 0, 0)');
+  });
+
+  it('keeps an opaque colour as it is', () => {
+    expect(over('#123456', '#fff')).toBe('rgb(18, 52, 86)');
+  });
+
+  it('needs an opaque colour under it', () => {
+    expect(() => over('#000', 'rgba(255,255,255,0.5)')).toThrow(
       'Background must be opaque: rgba(255,255,255,0.5)',
     );
   });
