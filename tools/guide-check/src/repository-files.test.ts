@@ -62,7 +62,9 @@ describe('repositoryFiles', () => {
     write('a.ts', 'main\n');
     commit();
 
-    expect(() => git('merge', '--quiet', 'other')).toThrow();
+    expect(() => {
+      git('merge', '--quiet', 'other');
+    }).toThrow();
     expect(repositoryFiles(root).paths).toEqual(['a.ts']);
   });
 
