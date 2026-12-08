@@ -319,7 +319,10 @@ const UNPAIRED = {
  */
 const QUOTED = /`[^`]*`|"[^"]*"|“[^”]*”/g;
 
-/** The comment with what backticks and quotes hold, and its markers, blanked: its indexes kept. */
+/**
+ * The comment with each pair of backticks or quotes, marks and all, and its markers blanked: its
+ * indexes kept.
+ */
 function proseOf(comment: string): string {
   const blank = (found: string) => found.replace(/[^\n]/g, ' ');
   return comment.replace(QUOTED, blank).replace(MARKER, blank);
