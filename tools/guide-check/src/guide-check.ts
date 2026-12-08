@@ -53,6 +53,12 @@ const PROSE_RULES: readonly { readonly finds: (line: string) => boolean; readonl
       text: 'a word between colons, which GitHub may show as an emoji (":key:"): write it in code',
     },
     {
+      // GitHub's strikethrough makes emphasis look past a "~" to the character beyond, while
+      // micromark lets a "*" or "_" beside a "~" open or close.
+      finds: (line) => /[*_]~|~[*_]/.test(line),
+      text: '"*" or "_" beside "~", which GitHub reads by other rules: put a space between them',
+    },
+    {
       // Whether a delimiter opens or closes emphasis depends on whether the character beside it is
       // punctuation or a space, and beyond printable ASCII and the tab micromark and GitHub's older
       // lists of those characters may disagree (CommonMark 0.31 made symbols punctuation; the

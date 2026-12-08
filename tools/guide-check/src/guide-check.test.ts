@@ -311,6 +311,27 @@ describe('guideProblems', () => {
       ).toEqual([emoji(17), emoji(18), emoji(22), emoji(24), emoji(32)]);
     });
 
+    it('reports each line with a "*" or "_" beside a "~", which GitHub reads past the "~"', () => {
+      const tilde = (line: number) =>
+        `✗ guide, line ${line}: "*" or "_" beside "~", which GitHub reads by other rules: put a space between them`;
+      expect(
+        problems(
+          {
+            '.': 'Root.',
+            src: [
+              'Calls ~~save~~_Vote_.',
+              'Then ~~a~~*b*.',
+              'And _b_~~c~~.',
+              'And *b*~~c~~.',
+              '',
+              'Plain ~~gone~~ and _vote_ apart, `~_x_` in code.',
+            ].join('\n'),
+          },
+          noExports,
+        ),
+      ).toEqual([tilde(17), tilde(18), tilde(19), tilde(20)]);
+    });
+
     it('reports each line with a "*", "_" or "~" beside a character neither printable ASCII nor a letter, number or mark', () => {
       const beside = (line: number) =>
         `✗ guide, line ${line}: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them`;
@@ -448,7 +469,8 @@ describe('guideProblems', () => {
 
     it('reads where the code is in a guide that starts with a byte order mark', () => {
       const { paths, read } = repo({ 'package.json': '{}', 'src/notes.md': '' });
-      const text = '\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n';
+      const text =
+        '\uFEFF## Folders\n\n### `.`\n\nRoot.\n\n### `src`\n\nCalls →_`vote`.\n\nThen `→_vote_`.\n';
       expect(guideProblems(text, paths, read)).toEqual([
         '✗ guide, line 9: "*", "_" or "~" beside a character that is neither printable ASCII nor a letter, number or mark ("→"), which GitHub may read by other rules: put a space between them',
       ]);
