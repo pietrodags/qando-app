@@ -173,10 +173,8 @@ for (const finger of [false, true]) {
       await openTimes(page);
       await mark(page, columns(page).first(), 10);
       await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-      const edit = currentStep(page)
-        .getByRole('button', { name: /^Editar / })
-        .first();
-      await (finger ? edit.tap() : edit.click());
+      const options = currentStep(page).getByRole('list').first();
+      await (finger ? options.tap() : options.click());
       const open = columns(page);
       await expect(open).toHaveCount(1);
       const trash = open.getByRole('button', { name: 'Limpiar horarios' });
