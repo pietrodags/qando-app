@@ -231,12 +231,17 @@ describe('commentProblems', () => {
       ]);
     });
 
-    it('checks a file named with a line as the file', () => {
+    it('checks a file named with a line, a range of lines or a line and column as the file', () => {
       expect(
         problems({
-          'apps/web/a.ts': '// `a.ts:12`, `web/a.ts:3`, `gone.ts:17`.\nexport const a = 1;\n',
+          'apps/web/a.ts':
+            '// `a.ts:12`, `web/a.ts:3-5`, `a.ts:12:5`, `gone.ts:17`, `left.ts:3-5`, `out.ts:12:5`.\nexport const a = 1;\n',
         }),
-      ).toEqual([`apps/web/a.ts:1: ${noFile('gone.ts')}`]);
+      ).toEqual([
+        `apps/web/a.ts:1: ${noFile('gone.ts')}`,
+        `apps/web/a.ts:1: ${noFile('left.ts')}`,
+        `apps/web/a.ts:1: ${noFile('out.ts')}`,
+      ]);
     });
 
     it('takes a dotted name as a file only by an extension of the repository', () => {
@@ -451,12 +456,32 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it('reports once the innermost brackets around a date, whatever pairs they hold', () => {
+      expect(
+        problems({
+          'a.ts': [
+            '// Kept (owner, 2026-11-28 (second reading)) and (see (the reading) 2026-11-29).',
+            '// 1) Kept (see the reading (2026-11-30) again) and (2026-12-01, 2026-12-02).',
+            '// (A bracket left open (since 2026-12-03).',
+            'export const a = 1;',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:1: ${history('(owner, 2026-11-28 (second reading))')}`,
+        `a.ts:1: ${history('(see (the reading) 2026-11-29)')}`,
+        `a.ts:2: ${history('(2026-11-30)')}`,
+        `a.ts:2: ${history('(2026-12-01, 2026-12-02)')}`,
+        `a.ts:3: ${history('(since 2026-12-03)')}`,
+      ]);
+    });
+
     it('takes a date in backticks or quotes, or outside brackets, for an example', () => {
       expect(
         problems({
           'a.ts': [
             '// An ISO date (`2026-07-01`) is read as UTC: "(2026-07-01)" and “(2026-07-01)” too.',
             '// In Madrid the night of 2026-10-25 has 25 hours; the 2026-07-28 revision answers.',
+            '// Between (one) 2026-10-25 (and another), or after one left open (from 2026-10-25.',
             'export const a = 1;',
           ].join('\n'),
         }),

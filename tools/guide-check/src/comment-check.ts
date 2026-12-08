@@ -57,14 +57,14 @@ interface Repository {
  * comments of `notCode` are checked, but its text is no code (a test's strings, which name anything
  * to try the check). A name is checked against the code: every text read, comments left out. A path
  * of the repository, the end of one after a `/` or one relative to the comment's file (`./`,
- * `../`), maybe with a line, is accepted whatever its shape; any other name with an extension of
- * the repository is a file that is not (one starting with a dot only when it holds a `/`). Each
- * part of a dotted name must be a whole word of the code, with its hyphens when it holds a hyphen
- * or a `$` or is a class: an identifier, a member chain or a call (never the arguments), a class
- * selector (`.notice.warn`), a custom property, a Sass variable or a module's member
- * (`controls.$least-target`), a lower-case word with hyphens. Anything else in backticks (a
- * literal, a format, a value, a snippet with spaces) is left alone. A name in backticks inside
- * double quotes is checked too; a lone backtick there is quoted.
+ * `../`), maybe with a line, a range of lines or a line and column, is accepted whatever its shape;
+ * any other name with an extension of the repository is a file that is not (one starting with a
+ * dot only when it holds a `/`). Each part of a dotted name must be a whole word of the code, with
+ * its hyphens when it holds a hyphen or a `$` or is a class: an identifier, a member chain or a
+ * call (never the arguments), a class selector (`.notice.warn`), a custom property, a Sass variable
+ * or a module's member (`controls.$least-target`), a lower-case word with hyphens. Anything else in
+ * backticks (a literal, a format, a value, a snippet with spaces) is left alone. A name in
+ * backticks inside double quotes is checked too; a lone backtick there is quoted.
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
  * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
@@ -241,12 +241,12 @@ function problemsOf({ path, text, comments }: CodeFile, repository: Repository):
       }
     }
     const prose = proseOf(comment.text);
-    for (const match of HISTORY.flatMap((pattern) => Array.from(prose.matchAll(pattern)))) {
-      const quoted = match[0].replace(/\s+/g, ' ');
+    for (const { index, text } of historyOf(prose)) {
+      const quoted = text.replace(/\s+/g, ' ');
       const colour = quoted.startsWith('#') ? '; a colour goes in backticks' : '';
       problems.push({
-        line: lineIn(match.index),
-        place: comment.start + match.index,
+        line: lineIn(index),
+        place: comment.start + index,
         message: `tells who decided or when (\`${quoted}\`); git and the issues keep that${colour}`,
       });
     }
@@ -272,7 +272,7 @@ function nameProblems(
   file: string,
   { paths, extensions, code }: Repository,
 ): string[] {
-  const named = span.replace(/:\d+$/, '');
+  const named = span.replace(/:\d+(?:[-:]\d+)*$/, '');
   const known =
     named.startsWith('./') || named.startsWith('../')
       ? paths.includes(posix.join(posix.dirname(file), named))
@@ -297,8 +297,25 @@ function nameProblems(
     );
 }
 
+function historyOf(prose: string): { index: number; text: string }[] {
+  const found = HISTORY.flatMap((pattern) =>
+    Array.from(prose.matchAll(pattern), (match) => ({ index: match.index, text: match[0] })),
+  );
+  const open: { index: number; dated: boolean }[] = [];
+  for (const { 0: token, index } of prose.matchAll(/[()]|\b\d{4}-\d{2}-\d{2}\b/g)) {
+    if (token === '(') open.push({ index, dated: false });
+    else if (token === ')') {
+      const pair = open.pop();
+      if (pair?.dated) found.push({ index: pair.index, text: prose.slice(pair.index, index + 1) });
+    } else {
+      const innermost = open.at(-1);
+      if (innermost) innermost.dated = true;
+    }
+  }
+  return found;
+}
+
 const HISTORY = [
-  /\([^()]*\b\d{4}-\d{2}-\d{2}\b[^()]*\)/g,
   /\bowner\s+(?:[a-z]+\s+)?(?:approved|decided|chose|asked|wanted|agreed|preferred|said)\b/gi,
   /(?<![\w&#])#\d+(?!\w)/g,
 ];
