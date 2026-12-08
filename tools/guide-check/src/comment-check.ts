@@ -247,10 +247,7 @@ function chainsOf(node: ts.Node, chains: Set<string>): void {
 }
 
 function namesOf(node: ts.Expression): string {
-  if (ts.isPropertyAccessExpression(node)) {
-    const left = namesOf(node.expression);
-    return left === '' ? node.name.text : `${left}.${node.name.text}`;
-  }
+  if (ts.isPropertyAccessExpression(node)) return `${namesOf(node.expression)}.${node.name.text}`;
   if (ts.isNonNullExpression(node)) return namesOf(node.expression);
   return ts.isIdentifier(node) ? node.text : '';
 }

@@ -249,7 +249,7 @@ describe('commentProblems', () => {
         problems({
           'a.ts': [
             '// `express.json`, `response.json`, `Response.json`, `body.json`, `head.json`, `gone.json`,',
-            '// `sponse.json`, `res.json`, `result.json` and `mutation.json`.',
+            '// `sponse.json`, `res.json`, `result.json`, `mutation.json` and `data.json`.',
             'app.use(express.json());',
             'this.response.json();',
             'Response',
@@ -261,12 +261,14 @@ describe('commentProblems', () => {
             "read('out/mutation.json');",
           ].join('\n'),
           'package.json': '{}',
+          'b.scss': 'a { background: url(data.json); }\n',
         }),
       ).toEqual([
         `a.ts:1: ${noFile('gone.json')}`,
         `a.ts:2: ${noFile('sponse.json')}`,
         `a.ts:2: ${noFile('res.json')}`,
         `a.ts:2: ${noFile('mutation.json')}`,
+        `a.ts:2: ${noFile('data.json')}`,
       ]);
     });
 
