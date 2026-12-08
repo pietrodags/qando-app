@@ -3144,6 +3144,119 @@ describe('WizardDates', () => {
     });
   });
 
+  describe('while its tick saves', () => {
+    const SAVE = 'Guardar opciones';
+
+    async function saving(dates: DateSelection): Promise<void> {
+      await render('2026-06', dates);
+      fixture.componentRef.setInput('finish', { label: SAVE, busy: true });
+      await fixture.whenStable();
+    }
+
+    it('marks no day pressed', async () => {
+      await saving(ranges([17, 19]));
+
+      await click(day(24));
+
+      expect(selection()).toEqual(ranges([17, 19]));
+    });
+
+    it('holds no day from the keyboard', async () => {
+      await saving(NO_DATES);
+
+      await hold(day(20));
+      expect(hint()).toBe('');
+
+      await click(day(22));
+      expect(selection()).toEqual(NO_DATES);
+    });
+
+    it('makes nothing of a finger resting on a day and sliding on', () => {
+      fixture = TestBed.createComponent(WizardDates);
+      fixture.componentRef.setInput('month', '2026-06');
+      fixture.componentRef.setInput('selection', NO_DATES);
+      fixture.componentRef.setInput('phrase', '');
+      fixture.componentRef.setInput('finish', { label: SAVE, busy: true });
+      fixture.detectChanges();
+
+      rest(day(20));
+      expect(marked()).toEqual([]);
+      slide(day(20), day(22));
+      lift();
+
+      expect(selection()).toEqual(NO_DATES);
+    });
+
+    it('draws no drag of the mouse and drops nothing', async () => {
+      await saving(NO_DATES);
+
+      await drag(day(17), day(19));
+      expect(marked()).toEqual([]);
+      await drop();
+
+      expect(selection()).toEqual(NO_DATES);
+    });
+
+    it('saves no range with its "+"', async () => {
+      await saving(ranges([17, 19]));
+      await enter(day(18));
+      const plus = plusOn(19);
+      if (!plus) throw new Error('No "+" on the range');
+
+      await click(plus);
+
+      expect(selection()).toEqual(ranges([17, 19]));
+    });
+
+    it('removes no saved range', async () => {
+      await saving(saved([22, 24]));
+      const remove = pill(0).remove;
+      if (!remove) throw new Error('No "−" on the pill');
+
+      await click(remove);
+
+      expect(selection()).toEqual(saved([22, 24]));
+    });
+
+    it('clears nothing', async () => {
+      await saving(ranges([17, 19]));
+
+      await clearAll();
+
+      expect(selection()).toEqual(ranges([17, 19]));
+    });
+
+    it('leaves the "Horario" switch as it is', async () => {
+      await saving({ ...NO_DATES, singles: [june(20)] });
+      const times = element().querySelector<HTMLInputElement>('input[role="switch"]');
+      if (!times) throw new Error('No "Horario" switch');
+
+      await click(times);
+
+      expect(times.checked).toBe(false);
+      expect(selection().timed).toBe(false);
+    });
+
+    it('opens no smart calendar, which would take the spinner away', async () => {
+      await saving(ranges([17, 19]));
+
+      await click(button('Generar fechas con IA'));
+
+      expect(element().querySelector('app-phrase-box')).toBeNull();
+      expect(button(SAVE).querySelector('.spinner')).not.toBeNull();
+    });
+
+    it('takes presses again once the save is over', async () => {
+      await saving(ranges([17, 19]));
+      fixture.componentRef.setInput('finish', { label: SAVE, busy: false });
+      await fixture.whenStable();
+
+      await click(day(24));
+
+      expect(selection().singles).toEqual([june(24)]);
+    });
+  });
+
   describe('the "Horario" switch', () => {
     const TOUCH = '(hover: none), (pointer: coarse)';
     const TIMES_SWITCH = ':is(.tools, .nav) > app-switch';
@@ -3187,6 +3300,18 @@ describe('WizardDates', () => {
 
       await click(timesSwitch() as HTMLElement);
       expect(selection().timed).toBe(false);
+    });
+
+    it('is left as it is while a drag goes on, whose release would undo it', async () => {
+      await render('2026-06', single(20));
+      await drag(day(22), day(23));
+
+      await click(timesSwitch() as HTMLElement);
+      expect(timesSwitch()?.checked).toBe(false);
+      await drop();
+
+      expect(selection()).toEqual({ ...single(20), ranges: ranges([22, 23]).ranges });
+      expect(timesSwitch()?.checked).toBe(false);
     });
 
     it('forgets the times marked when it is turned off', async () => {

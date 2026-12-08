@@ -249,7 +249,7 @@
     </button>
   }
   @if (!touch && timesOffered()) {
-    <app-switch [on]="timed()" (onChange)="setTimed($event)">{{
+    <app-switch [on]="timed()" (pressed)="setTimed($event)">{{
       'create.dates.times' | transloco
     }}</app-switch>
   }
@@ -293,7 +293,7 @@
   <!-- Without a mouse the row under the calendar ends in the button of the "+": the switch is
        here. -->
   @if (touch && timesOffered()) {
-    <app-switch [on]="timed()" (onChange)="setTimed($event)">{{
+    <app-switch [on]="timed()" (pressed)="setTimed($event)">{{
       'create.dates.times' | transloco
     }}</app-switch>
   }

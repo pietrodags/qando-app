@@ -77,7 +77,7 @@
               />
             </svg>
           </button>
-          <app-switch [on]="ending().anonymous" (onChange)="setAnonymous($event)">{{
+          <app-switch [on]="ending().anonymous" (pressed)="setAnonymous($event)">{{
             'create.finish.anonymous' | transloco
           }}</app-switch>
           @if (helpOpen()) {
