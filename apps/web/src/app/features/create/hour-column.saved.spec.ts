@@ -916,11 +916,36 @@ describe('HourColumn, its saved times', () => {
 
       it('leaves no "+" shown on the range it makes until the mouse goes to another hour', async () => {
         await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 15);
+        await fixture.whenStable();
+        await pointer(rowOf('15:00'), 'pointerenter', 'mouse', 1);
+        // The list scrolls under a still mouse: 16 comes under it before its pointerenter.
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
 
-        await dragged('14:00', 14, 16);
         await over('16:00');
         expect(plus('16:00').classList).not.toContain('offered');
         await over('15');
+
+        expect(plus('16:00').classList).toContain('offered');
+      });
+
+      it('offers the "+" of the range it makes to a mouse that left the column before the release and comes back', async () => {
+        await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        await pointer(rowOf('16:00'), 'pointerenter', 'mouse', 1);
+        await pointer(rowOf('16:00'), 'pointerleave');
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
+
+        await over('16:00');
 
         expect(plus('16:00').classList).toContain('offered');
       });

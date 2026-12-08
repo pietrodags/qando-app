@@ -382,8 +382,10 @@ export class HourColumn {
     const drag = this.inEdit(span.from)
       ? null
       : dragHours(this.times(), span.from, span.to, this.isFull());
-    // A drag leaves the mouse on the hour it reached.
-    const under = this.drag() ? span.to : this.hovered();
+    const hovered = this.hovered();
+    // The mouse rests on the hour the drag reached, which the list may have scrolled under it since
+    // the last hour it came to; on none if it is off the hours.
+    const under = this.drag() && hovered !== null ? span.to : hovered;
     this.drag.set(null);
     this.held.set(null);
     if (drag) this.change(drag.times, under);
