@@ -33,7 +33,10 @@ interface Problem {
   readonly message: string;
 }
 
-/** The words of the code: the runs of an identifier's characters, and those runs with hyphens. */
+/**
+ * The words of the code (the runs of an identifier's characters, and those runs with hyphens) and
+ * its member chains, with no space, line break, `?` or `!` before a dot.
+ */
 interface Code {
   readonly words: ReadonlySet<string>;
   readonly kebab: ReadonlySet<string>;
