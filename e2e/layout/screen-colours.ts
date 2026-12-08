@@ -65,11 +65,39 @@ async function coloursBehind(page: Page, words: Locator): Promise<string[]> {
   return colours;
 }
 
-/** Fails unless the colour of the words reaches `ratio` on every colour drawn under them. */
+/** `ink`, translucent or not, as the screen shows it on the opaque `behind`. */
+function laidOn(ink: string, behind: string): string {
+  const [red = 0, green = 0, blue = 0, alpha = 1] = (ink.match(/[\d.]+/g) ?? []).map(Number);
+  const under = (behind.match(/\d+/g) ?? []).map(Number);
+  const shown = [red, green, blue].map((channel, index) =>
+    Math.round(channel * alpha + (under[index] ?? 0) * (1 - alpha)),
+  );
+  return `rgb(${shown.join(', ')})`;
+}
+
+/**
+ * Fails unless each colour the words are drawn in (theirs, and that of every element inside them
+ * holding text of its own) reaches `ratio` on every colour the screen shows under them.
+ */
 export async function expectReadable(page: Page, words: Locator, ratio = 4.5): Promise<void> {
   await expect(words).toBeVisible();
-  const text = await words.evaluate((element) => getComputedStyle(element).color);
+  const inks = await words.evaluate((element) => [
+    ...new Set(
+      [element, ...element.querySelectorAll('*')]
+        .filter(
+          (piece) =>
+            piece === element ||
+            [...piece.childNodes].some(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+            ),
+        )
+        .map((piece) => getComputedStyle(piece).color),
+    ),
+  ]);
   for (const behind of await coloursBehind(page, words)) {
-    expect(contrast(text, behind), `${text} on ${behind}`).toBeGreaterThanOrEqual(ratio);
+    for (const ink of inks) {
+      const shown = laidOn(ink, behind);
+      expect(contrast(shown, behind), `${ink} on ${behind}`).toBeGreaterThanOrEqual(ratio);
+    }
   }
 }

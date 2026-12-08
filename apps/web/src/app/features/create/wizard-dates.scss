@@ -210,6 +210,10 @@ app-hold-ring {
     &.lit {
       background: var(--q-lit);
       color: var(--q-on-lit);
+
+      &.middle {
+        color: var(--q-on-range-middle);
+      }
     }
   }
 

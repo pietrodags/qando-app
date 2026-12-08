@@ -128,14 +128,16 @@ var(--q-white)";
     expect(check({ 'apps/web/src/app/a.scss': css })).toEqual([]);
   });
 
-  it('reports a palette colour read by another of the palette, which holds raw values only', () => {
+  it('reports every custom property the palette reads, of its own or a token, as it holds raw values only', () => {
     const files: Record<string, string> = {
-      [PALETTE]: ':root {\n  --q-white: #fff;\n  --q-paper: var(--q-white);\n}\n',
+      [PALETTE]:
+        ':root {\n  --q-white: #fff;\n  --q-paper: var(--q-white);\n  --q-mist: var(--q-surface);\n}\n',
       [TOKENS]: tokens,
     };
 
     expect(paletteProblems(Object.keys(files), (path) => files[path])).toEqual([
-      `${PALETTE}:3: reads \`--q-white\`; the palette's colours are written as values, never read from another`,
+      `${PALETTE}:3: reads \`--q-white\`; the palette's colours are written as values, never read from a custom property`,
+      `${PALETTE}:4: reads \`--q-surface\`; the palette's colours are written as values, never read from a custom property`,
     ]);
   });
 

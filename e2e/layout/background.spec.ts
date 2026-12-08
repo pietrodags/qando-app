@@ -17,7 +17,8 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 async function expectReadableOnTheDrawing(page: Page, words: Locator[]): Promise<void> {
   for (const piece of words) {
-    // Once its card has arrived: while the card fades in, the drawing shows through it.
+    await expect(piece).toBeVisible();
+    // Once the page's card has arrived: while it fades in, the drawing shows through it.
     await expect(page.locator('.arriving')).toHaveCount(0);
     await expectReadable(page, piece);
   }
@@ -44,7 +45,6 @@ for (const screen of textScreens) {
       await page.route('**/api/auth/session', (route) =>
         route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
       );
-      // "Perfil" is still a page being built.
       await page.goto('/profile');
       await drawn(page);
       await expectReadableOnTheDrawing(page, [
