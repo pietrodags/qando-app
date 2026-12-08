@@ -519,6 +519,18 @@ describe('HourColumn', () => {
       expect(drawn()).toEqual([]);
     });
 
+    it('reads at its ends the times it will have, a time marked on one still pressed until the release', async () => {
+      await render(['12:15']);
+
+      await dragTo('10:00', 12);
+      expect(drawn()).toEqual(['anchor 10:00', 'way 11:00', 'reached 12:00']);
+      expect(hour('12:00').getAttribute('aria-label')).toBe('12:00');
+      expect(marked()).toEqual(['12:00']);
+
+      await release();
+      expect(saved()).toEqual(['10:00→12:00']);
+    });
+
     it('names the hours of a drag by their times alone, and gives them no arrows', async () => {
       await renderTimes(at('08:00'));
 

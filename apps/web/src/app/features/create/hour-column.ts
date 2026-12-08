@@ -504,8 +504,9 @@ function dragPartOf(drag: HourDrag, hour: number): DragPart | null {
 }
 
 /**
- * Until it is released, a range being made is no time yet: its hours are drawn one by one, with
- * their minutes and no arrows, and a time marked under it is still itself.
+ * Until it is released, a range being made is no time yet: its hours are drawn one by one, with no
+ * arrows, and a time marked under it is still marked. Its ends read the minutes the release gives
+ * them; an hour between, those of a time marked on it.
  */
 function draggedRow(
   hour: number,
@@ -515,7 +516,7 @@ function draggedRow(
   framed: number,
 ): HourRow {
   const single = before.part === 'single';
-  const { minutes } = single ? before : markAt([drag.drawn], hour);
+  const { minutes } = single && part === 'way' ? before : markAt([drag.drawn], hour);
   return {
     hour,
     part: single ? 'single' : 'free',

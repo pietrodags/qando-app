@@ -341,5 +341,10 @@ test('a time marked under a range being made stays drawn as marked until the rel
     expect.stringMatching(/^white \d+$/),
     'band 2',
   ]);
+  const weight = (hour: number): Promise<string> =>
+    row(column, hour)
+      .locator('button.time')
+      .evaluate((time) => getComputedStyle(time).fontWeight);
+  expect([await weight(10), await weight(11)]).toEqual(['600', '400']);
   await page.mouse.up();
 });
