@@ -64,7 +64,6 @@ export function dragHours(day: DayTimes, from: number, to: number, full: boolean
   const times = day.marked;
   const { part, time, minutes } = markAt(times, from);
   if (part === 'between') return null;
-  // A range dragged from one end is made again from its other end, which stays.
   const staying = time?.kind === 'range' ? (part === 'start' ? time.end : time.start) : null;
   const anchor = staying === null ? from : hourOf(staying);
   // Each end keeps its minutes, also when the range turns around; an end the drag makes is on the

@@ -846,11 +846,16 @@ describe('HourColumn, its saved times', () => {
         await render(SAVED);
         await click(pill('10:00→12:00'));
 
-        await dragged('12:00', 12, 14);
+        layOut();
+        drag(hour('12:00'), 'pointerdown', 12);
+        drag(document, 'pointermove', 14);
+        await fixture.whenStable();
+        expect(host().querySelector('.drag-anchor, .drag-way, .drag-reached')).toBeNull();
+        drag(document, 'pointerup', 14);
+        await fixture.whenStable();
 
         expect(model()).toEqual(SAVED);
         expect(rowsWith('edited')).toEqual(['10:00', '11', '12:00']);
-        expect(host().querySelector('.drag-anchor, .drag-way, .drag-reached')).toBeNull();
       });
     });
 

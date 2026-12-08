@@ -383,7 +383,6 @@ describe('HourColumn', () => {
       return hour(time).parentElement!;
     }
 
-    /** The hours of the range being made, as "anchor 10:00", "way 11:00", "reached 12:00". */
     function drawn(): string[] {
       return hours().flatMap((each) => {
         const part = ['anchor', 'way', 'reached'].filter((name) =>
@@ -509,7 +508,6 @@ describe('HourColumn', () => {
 
       await dragTo('10:00', 13);
       expect(drawn()).toEqual(['anchor 10:00', 'way 11:00', 'way 12:15', 'reached 13:00']);
-      // Nothing is marked by the drag until it is released: a time under it is still itself.
       expect(marked()).toEqual(['12:15']);
       expect(rowOf('12:15').classList.contains('single')).toBe(true);
       expect(rowOf('11:00').classList.contains('single')).toBe(false);

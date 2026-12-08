@@ -49,7 +49,10 @@ import { type SavedPill, SavedPills } from './saved-pills';
 interface HourRow {
   readonly hour: number;
   readonly part: HourMark['part'];
-  /** The marked time it is of; `null` for a free hour and under the saved time being edited. */
+  /**
+   * The marked time it is of; `null` for a free hour, under the saved time being edited and on the
+   * hours of a range being made.
+   */
   readonly time: DayTime | null;
   readonly classes: string;
   readonly minutes: string;
@@ -182,7 +185,6 @@ export class HourColumn {
     const reachable = markAt(day.marked, this.tabStop()).time;
     const framed = edit || this.elsewhere() ? [] : hoursOf(this.viewed());
     const editedAt = (hour: number): HourMark => markAt(edit ? [edit.now] : [], hour);
-    // The saved times show only on the hours where nothing else is drawn.
     const savedAt = (hour: number): readonly HourMark['part'][] =>
       editedAt(hour).part === 'free' && markAt(times, hour).part === 'free'
         ? day.saved.map((each) => markAt([each], hour).part)
@@ -225,7 +227,6 @@ export class HourColumn {
     });
   });
 
-  /** A time being drawn counts too. */
   protected readonly empty = computed<boolean>(
     () =>
       this.times().saved.length === 0 &&
@@ -495,7 +496,6 @@ function hoursOf(time: DayTime | null): readonly number[] {
 
 type DragPart = 'anchor' | 'way' | 'reached';
 
-/** The hour's part in the range being made, as the dates' calendar draws one; `null` outside it. */
 function dragPartOf(drag: HourDrag, hour: number): DragPart | null {
   const { part } = markAt([drag.drawn], hour);
   if (part === 'free') return null;

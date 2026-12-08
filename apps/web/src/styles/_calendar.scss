@@ -173,3 +173,27 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
     }
   }
 }
+
+// A range being made, drawn alike by the dates' calendar and the times step's hours: the end that
+// stays filled, the end reached ringed on white, what lies between outlined.
+@mixin drag-anchor {
+  background: var(--q-lit);
+  color: var(--q-on-lit);
+  font-weight: var(--q-fw-semibold);
+}
+
+@mixin drag-way {
+  box-shadow: inset 0 0 0 var(--q-space-1) var(--q-available-bg);
+}
+
+@mixin drag-reached {
+  background: var(--q-surface);
+  box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
+}
+
+// How far in from a marked day's or hour's own band, on each side across the way the marks run, the
+// saved times' band is drawn, and the frame of the saved time looked at (its inner side on that
+// band's) and the band of the one pinned.
+$saved-in: var(--q-space-5);
+$viewed-in: var(--q-space-3);
+$viewed-side: calc($saved-in - $viewed-in);
