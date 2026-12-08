@@ -3268,6 +3268,29 @@ describe('WizardDates', () => {
     expect(fixture.componentInstance.stopped()).toBe(true);
   });
 
+  it('begins no drag while the smart calendar is open, from a press made before it opened', async () => {
+    await render('2026-06', NO_DATES);
+    fire(day(17), 'pointerdown', { x: 100 });
+    await click(button('Generar fechas con IA'));
+
+    fire(day(19), 'pointerenter', { x: 200 });
+    fire(day(19), 'pointermove', { x: 200 });
+    await fixture.whenStable();
+    expect(marked()).toEqual([]);
+    await drop();
+
+    expect(selection()).toEqual(NO_DATES);
+  });
+
+  it('goes on from no way but its arrow while the smart calendar is open', async () => {
+    await render('2026-06', ranges([17, 19]));
+    await click(button('Generar fechas con IA'));
+
+    fixture.componentInstance.goOn();
+
+    expect(went).toEqual([]);
+  });
+
   it('opens no smart calendar during a drag, whose release would undo what a phrase marks', async () => {
     await render('2026-06', NO_DATES);
     await drag(day(17), day(19));

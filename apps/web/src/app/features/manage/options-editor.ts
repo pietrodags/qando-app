@@ -167,8 +167,6 @@ export class OptionsEditor {
   }
 
   protected retry(replacing: readonly string[], dates: WizardDates | undefined): void {
-    // On the dates step as its arrow forward, which takes a day held, saves nothing during a drag
-    // and takes away the undo of a phrase.
     if (dates) dates.goOn();
     else void this.save(replacing);
   }

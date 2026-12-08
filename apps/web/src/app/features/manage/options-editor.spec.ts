@@ -639,8 +639,10 @@ describe('OptionsEditor', () => {
       expect(alerts()).toEqual([FAILED]);
 
       await click(forward());
-
       expect(retry()).not.toBeNull();
+
+      await click(retry());
+      expect(httpTesting.expectOne(OPTIONS).request.method).toBe('PUT');
     });
 
     it("keeps the page as tall as was seen of it as the times and their summary take each other's place, and lets it go on another card", async () => {

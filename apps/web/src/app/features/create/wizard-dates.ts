@@ -164,8 +164,8 @@ export class WizardDates implements OnInit {
 
   protected readonly held = signal<string | null>(null);
   /**
-   * `dates`: the selection as it was when the drag began. The drag is made over it, whatever leaves
-   * the selection before the release.
+   * `dates`: what the drag is made over, whatever leaves the selection before the release: the
+   * selection as it was when the drag began, or the dates "Deshacer" has put back since.
    */
   private readonly pointerDrag = signal<{ span: DayDragSpan; dates: DateSelection } | null>(null);
   private readonly dragging = computed<boolean>(() => this.pointerDrag() !== null);
@@ -370,7 +370,8 @@ export class WizardDates implements OnInit {
   }
 
   protected dragged(span: DayDragSpan | null): void {
-    if (this.saving()) return;
+    // A press made before the box opened may become a drag under it.
+    if (this.saving() || this.asking()) return;
     this.held.set(null);
     this.pinned.set(null);
     this.adding.set(false);
@@ -596,10 +597,11 @@ export class WizardDates implements OnInit {
 
   /**
    * What a press on the arrow forward does, for another way on that the page offers: nothing during
-   * a drag or the save, or with no date marked; a day held is taken.
+   * a drag or the save, while the smart calendar's box is open or with no date marked; a day held
+   * is taken.
    */
   goOn(): void {
-    if (this.still()) return;
+    if (this.still() || this.asking()) return;
     this.rereadToday();
     // A day still held is taken as when it is pressed again.
     const held = this.held();
