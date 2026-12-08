@@ -27,7 +27,8 @@ describe('keepsWhen: today, tomorrow and the day after', () => {
     keeps('tmrw at 8', 'tomorrow at 8');
     keeps('tmr at 8', 'tomorrow at 8');
     breaks('2moro at 8', 'tomorrow at 8');
-    breaks('tmro at 8', 'tomorrow at 8'); // a short form of three letters is not looked for inside a word
+    // a short form of three letters is not looked for inside a word
+    breaks('tmro at 8', 'tomorrow at 8');
   });
 
   it('reads a day word of the original with a typo: one letter apart, two in a long word', () => {
@@ -73,6 +74,7 @@ describe('keepsWhen: today, tomorrow and the day after', () => {
   it('a "pasado" after a date ("el viernes pasado"), or said before tomorrow, is not the day after', () => {
     breaks('mañana a las 9 como el viernes pasado', 'mañana a las 9 o pasado mañana');
     breaks('pasado el viernes, mañana a las 9', 'mañana a las 9 o pasado mañana');
-    breaks('el viernes a las 9 y si no pasado', 'el viernes a las 9 o pasado mañana'); // no tomorrow said
+    // no tomorrow said
+    breaks('el viernes a las 9 y si no pasado', 'el viernes a las 9 o pasado mañana');
   });
 });

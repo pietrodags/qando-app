@@ -3,7 +3,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 import { columns, openTimes } from './times-step.js';
 
-/** The last column the window shows: with a mouse on a phone only two of the three are on screen. */
+/**
+ * The last column the window shows: with a mouse on a phone only two of the three are on screen.
+ */
 const lastOnScreen = (page: Page): Locator =>
   currentStep(page).locator('.column:not([inert])').last().getByRole('group');
 

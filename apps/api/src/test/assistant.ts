@@ -52,7 +52,7 @@ export function callTool(
 }
 
 /**
- * The connector answers one JSON document (the 2026-07-28 revision) or an event stream of one
+ * The connector answers one JSON document (the `2026-07-28` revision) or an event stream of one
  * message (the 2025 ones). Undefined when the answer is not a result.
  */
 export function resultOf(response: request.Response): unknown {

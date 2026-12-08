@@ -27,7 +27,9 @@ export interface CodeActions {
    * code is a refusal of the code; any other failure is a check without an answer.
    */
   use(code: string): Promise<void>;
-  /** Sends a new code, replacing the last one: resolves with the seconds until another may be asked. */
+  /**
+   * Sends a new code, replacing the last one: resolves with the seconds until another may be asked.
+   */
   send(): Promise<number>;
 }
 

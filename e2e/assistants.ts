@@ -36,7 +36,7 @@ export interface AccessClaims {
 
 /**
  * Its document is published nowhere: the API of a run answers the one of any
- * `https://<host>.example/<name>.json` itself (`QANDO_TEST_APPLICATIONS`, api-process.ts).
+ * `https://<host>.example/<name>.json` itself (`QANDO_TEST_APPLICATIONS`, `api-process.ts`).
  */
 export class Assistant {
   readonly address: string;

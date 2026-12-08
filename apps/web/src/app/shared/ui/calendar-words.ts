@@ -7,13 +7,13 @@ export interface CalendarWords {
   /** "Julio 2026": the name of a month (`YYYY-MM`), capitalised as a title, and its year. */
   monthTitle(month: string): string;
   /**
-   * "lunes, 6 de julio": the full name of a date (`YYYY-MM-DD`); given `today`, with its year when it
-   * is not today's ("viernes, 8 de enero de 2027").
+   * "lunes, 6 de julio": the full name of a date (`YYYY-MM-DD`); given `today`, with its year when
+   * it is not today's ("viernes, 8 de enero de 2027").
    */
   dayName(date: string, today?: string): string;
   /**
-   * "6 de julio": a date (`YYYY-MM-DD`) without its weekday; given `today`, with its year when it is
-   * not today's ("8 de enero de 2027").
+   * "6 de julio": a date (`YYYY-MM-DD`) without its weekday; given `today`, with its year when it
+   * is not today's ("8 de enero de 2027").
    */
   dayOfMonth(date: string, today?: string): string;
   /** "Lun 6": a date (`YYYY-MM-DD`) as its short weekday, capitalised, and its day. */

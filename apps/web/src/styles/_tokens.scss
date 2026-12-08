@@ -1,7 +1,8 @@
 // Components use the semantic tokens (`--q-text`, `--q-available-bg`…), never the palette, the
 // colours named by their hue (`--q-grey-700`, `--q-green-200`…): only this file reads those.
-// docs/design-tokens.md lists the groups. `tokens.spec.ts` checks the contrast of every `--q-text*`
-// and `--q-on-*` token on the surfaces listed there, so a new one is added to its lists.
+// `docs/design-tokens.md` lists the groups. `tokens.spec.ts` fails until a new `--q-text*` or
+// `--q-on-*` token, but one for disabled or inactive text, is in its `textPairs`, with the
+// surfaces on which it checks its contrast, or in its `contrastExceptions`.
 
 :root {
   --q-white: #fff;
@@ -116,7 +117,7 @@
   // Deliberately light (2:1): middle days of a range read as secondary. Listed exception.
   --q-on-range-middle: rgba(0, 105, 92, 0.5);
   --q-on-unavailable: var(--q-salmon-900);
-  // The same for a range answered "No puedo": #853928 at 50 %. Listed exception.
+  // The same for a range answered "No puedo": `#853928` at 50 %. Listed exception.
   --q-on-unavailable-range-middle: rgba(133, 57, 40, 0.5);
   --q-on-unavailable-bar: var(--q-red-800);
   --q-on-toast: var(--q-white);
@@ -433,7 +434,7 @@
   --q-step-tab-scale: 0.05;
 
   --q-arrive-duration: 400ms;
-  // GSAP's `power1.out` written for CSS: a page's card shows before the motion's engine has loaded.
+  // GSAP's power1.out written for CSS: a page's card shows before the motion's engine has loaded.
   --q-arrive-easing: cubic-bezier(0.333, 0.667, 0.667, 1);
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;

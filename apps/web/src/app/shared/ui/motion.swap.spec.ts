@@ -44,7 +44,8 @@ describe('Swap', () => {
   let clock: MotionClock;
 
   beforeEach(() => {
-    // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+    // A part that leaves is held on the page by Angular's leave animations, off in tests by
+    // default.
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     clock = installMotionClock();

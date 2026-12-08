@@ -42,8 +42,8 @@ const answer = (text: string, region = 'ES'): Answer => {
 const understood = (options: string[]): Answer => ({ options, notices: [] });
 
 describe('tokenizer: the words a mistyped word may be', () => {
-  // Kept first in the file: the vocabulary's lookups are built once, in the first test that reads a phrase, and a
-  // mutant inside them is only run against that test.
+  // Kept first in the file: the vocabulary's lookups are built once, in the first test that reads a
+  // phrase, and a mutant inside them is only run against that test.
   it('reads a mistyped word as the first word one letter away, never as a short word, a noise word or a word that only looks mistyped', () => {
     // "vienes" looks like "viernes" and is listed as no typo of it
     expect(answer('el sábado, vienes')).toEqual({

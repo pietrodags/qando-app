@@ -213,7 +213,8 @@ describe('keepsWhen', () => {
     breaks('el 3 de julio', 'el 3 de agosto');
     keeps('dic: ls sab 5, 12 y 19', 'diciembre: los sábados 5, 12 y 19');
     keeps('el 3 de setembre o el 5 doct', "el 3 de setembre o el 5 d'octubre");
-    // a phrase with two months may lose one, as with any dropped day; lowercase English "may" is no month
+    // a phrase with two months may lose one, as with any dropped day; lowercase English "may" is no
+    // month
     keeps('el 3 de julio, no, mejor el 3 de agosto', 'el 3 de agosto');
     keeps('we may meet on friday at 8', 'meet on Friday at 8');
     // a word that only looks like a month is no month: "jo dic" (I say), "match", "la mayoría"
@@ -349,7 +350,8 @@ describe('keepsWhen', () => {
     breaks('el sábado a las 4 de la madrugada', 'el sábado a las 4');
     breaks('drinks at 8pm', 'drinks at 8');
     keeps('dinner at 8pm', 'dinner at 8'); // the meal word still settles it
-    keeps('dsp d cenar el jue sobre ls 11', 'después de cenar el jueves sobre las 11'); // the meal word inside a longer phrase
+    // the meal word inside a longer phrase
+    keeps('dsp d cenar el jue sobre ls 11', 'después de cenar el jueves sobre las 11');
     breaks('drinks at 9 tonight', 'drinks at 9');
     // kept with another spelling or form
     keeps('el viernes x la tarde', 'el viernes por la tarde');

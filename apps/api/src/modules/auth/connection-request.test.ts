@@ -50,7 +50,8 @@ describe('a request to connect asked again after signing in', () => {
     ['sig', 'signature=kept&sig=s', [['signature', 'kept']]],
     ['exp', 'expires=kept&exp=1', [['expires', 'kept']]],
     ['max_age', 'max_age_of=kept&max_age=0', [['max_age_of', 'kept']]],
-    ['a ba_ parameter', 'iba_t=kept&ba=kept&ba_new=1', [['iba_t', 'kept'], ['ba', 'kept']]], // prettier-ignore
+    // prettier-ignore
+    ['a ba_ parameter', 'iba_t=kept&ba=kept&ba_new=1', [['iba_t', 'kept'], ['ba', 'kept']]],
   ])('leaves out %s by its whole name only', (_, signed, asked) => {
     expect(parametersOf(askedAgain(signed))).toEqual(asked);
   });

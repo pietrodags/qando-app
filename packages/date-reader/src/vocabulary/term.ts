@@ -105,22 +105,34 @@ export interface Term {
    * for it once (R13).
    */
   readonly also?: true;
-  /** "Si no": "or else" before a date ("si no el martes"), a condition elsewhere ("si no llueve"; R27). */
+  /**
+   * "Si no": "or else" before a date ("si no el martes"), a condition elsewhere ("si no llueve";
+   * R27).
+   */
   readonly cond?: true;
   /**
    * "Siguiente": alone the coming one ("el siguiente sábado"); joined by "o" to a named weekend,
    * its day of the weekend after (R25).
    */
   readonly after?: true;
-  /** A weekend said whole ("todo el fin de semana"); after a weekend already named it is that one (R2). */
+  /**
+   * A weekend said whole ("todo el fin de semana"); after a weekend already named it is that one
+   * (R2).
+   */
   readonly whole?: true;
   /** "Mañana": right after a weekday it is the morning ("sábado mañana"). */
   readonly morning?: true;
-  /** "Al mediodía": noon alone; beside a bare hour from 1 to 4, a lunch word that settles its half (R28). */
+  /**
+   * "Al mediodía": noon alone; beside a bare hour from 1 to 4, a lunch word that settles its half
+   * (R28).
+   */
   readonly lunch?: true;
   /** "Y cuarto": also the end of a list of ordinals ("el segundo y cuarto sábado"). */
   readonly fourth?: true;
-  /** What "12" means with this word: noon (12: "las 12 de la mañana") or midnight (24: "las 12 de la noche"; R29). */
+  /**
+   * What "12" means with this word: noon (12: "las 12 de la mañana") or midnight (24: "las 12 de la
+   * noche"; R29).
+   */
   readonly twelve?: 12 | 24;
   /** A vague time that is also a vague part of a month ("late July"). */
   readonly part?: true;
@@ -152,9 +164,15 @@ export interface Term {
   readonly side?: true;
   /** A word that says what a plan is for ("para el vermut", "for the quiz"; R27). */
   readonly purpose?: true;
-  /** A month that is also another word ("we may meet"): alone it is the month only with a capital ("May"). */
+  /**
+   * A month that is also another word ("we may meet"): alone it is the month only with a capital
+   * ("May").
+   */
   readonly capital?: true;
-  /** A word that glued to a number from 1 to 5 ends an ordinal ("2do", "4to", "1o"), as an ordinal ending does. */
+  /**
+   * A word that glued to a number from 1 to 5 ends an ordinal ("2do", "4to", "1o"), as an ordinal
+   * ending does.
+   */
   readonly ordinal?: true;
   /** The month and the day of a fixed holiday. */
   readonly month?: number;

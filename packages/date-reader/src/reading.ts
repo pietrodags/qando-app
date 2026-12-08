@@ -72,8 +72,8 @@ export interface WeekExpr {
   containing?: DayRef;
 }
 /**
- * A weekend: the coming one (`after`: that many later), the one `containing` a day, the nth of some months, or
- * the one of the week `week` weeks from this one.
+ * A weekend: the coming one (`after`: that many later), the one `containing` a day, the nth of some
+ * months, or the one of the week `week` weeks from this one.
  */
 export interface WeekendExpr {
   kind: 'weekend';
@@ -84,7 +84,10 @@ export interface WeekendExpr {
   after?: number;
   week?: number;
 }
-/** Several weekends: those of a period (`take`: the first or the last n of them) or the coming `count`. */
+/**
+ * Several weekends: those of a period (`take`: the first or the last n of them) or the coming
+ * `count`.
+ */
 export interface WeekendsExpr {
   kind: 'weekends';
   period?: Period;
@@ -190,11 +193,17 @@ export interface Item extends Fragment {
   joined: boolean;
   /** Added with "y también" to the item before: a bare weekday then belongs to its week (R5). */
   also?: true;
-  /** Joined by "o" to the item before: a bare weekday after a dated day is the first one after it (R5). */
+  /**
+   * Joined by "o" to the item before: a bare weekday after a dated day is the first one after it
+   * (R5).
+   */
   orElse?: true;
   /** The weekday said again of a one-day item ("que es martes"): the day must fall on it (R24). */
   restated?: number;
-  /** The days said again of a weekend ("el primer finde de agosto, el 1 y el 2"): they must be its days (R2). */
+  /**
+   * The days said again of a weekend ("el primer finde de agosto, el 1 y el 2"): they must be its
+   * days (R2).
+   */
   dates?: number[];
   /** Its times were said before it: they are also for the days joined after it (R13). */
   timesFirst?: true;

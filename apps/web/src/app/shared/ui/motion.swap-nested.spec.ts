@@ -57,7 +57,8 @@ describe('Swap, of parts inside another part', () => {
   let resizes: TestResizeObserver;
 
   beforeEach(() => {
-    // A part that leaves is held on the page by Angular's leave animations, off in tests by default.
+    // A part that leaves is held on the page by Angular's leave animations, off in tests by
+    // default.
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     clock = installMotionClock();
@@ -124,7 +125,10 @@ describe('Swap, of parts inside another part', () => {
     return translate === '' ? null : parseFloat(translate.split(' ')[1] ?? '0');
   }
 
-  /** How far up from its bottom `element` is cut off, in px (a reach past it when negative); null when it is not. */
+  /**
+   * How far up from its bottom `element` is cut off, in px (a reach past it when negative); null
+   * when it is not.
+   */
   function cutBelow(element: HTMLElement): number | null {
     const bottom = /^inset\(-100vh -100vw (-?[\d.]+)px -100vw\)$/.exec(element.style.clipPath)?.[1];
     return bottom === undefined ? null : parseFloat(bottom);

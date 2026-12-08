@@ -28,9 +28,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:guide && npm run check:references",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:guide && npm run check:references && npm run check:comments",
     "check:guide": "node tools/guide-check/src/main.ts",
     "check:references": "node tools/guide-check/src/references-main.ts",
+    "check:comments": "node tools/guide-check/src/comments-main.ts",
     "start:api": "npm run start --workspace @qando/api",
     "start:web": "npm run start --workspace @qando/web",
     "demo:votes": "tsx --conditions=@qando/source tools/demo-votes/src/main.ts"
