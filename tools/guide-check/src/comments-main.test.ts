@@ -98,14 +98,20 @@ describe('npm run check:comments', () => {
     );
   });
 
-  it("reads its own unit tests' files as no code, as their strings hold names of every kind", () => {
-    write('tools/guide-check/src/comment-check.test.ts', "const named = 'onlyInTests';\n");
+  it("checks its own unit tests' comments but takes no word of theirs for code, as their strings hold names of every kind", () => {
+    write(
+      'tools/guide-check/src/comment-check.test.ts',
+      "// `missing`\nconst named = 'onlyInTests';\n",
+    );
     write('tools/guide-check/src/comments-main.test.ts', "const named = 'onlyInTests';\n");
     write('src/named.ts', '// `onlyInTests`, `comment-check.test.ts`\nexport const named = 1;\n');
 
     expect(check()).toEqual({
       status: 1,
-      output: `src/named.ts:1: \`onlyInTests\` ${NOT_IN_CODE}\n1 problem(s) in the comments.\n`,
+      output:
+        `src/named.ts:1: \`onlyInTests\` ${NOT_IN_CODE}` +
+        `tools/guide-check/src/comment-check.test.ts:1: \`missing\` ${NOT_IN_CODE}` +
+        '\n2 problem(s) in the comments.\n',
     });
   });
 

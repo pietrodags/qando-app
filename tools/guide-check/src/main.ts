@@ -1,25 +1,14 @@
 // `npm run check:guide`: prints where the code guide and the code disagree and fails if they do.
-// The files are those git knows (tracked, or new and not ignored), so ignored output never counts.
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { styleText } from 'node:util';
 
 import { guideProblems } from './guide-check.ts';
+import { repositoryFiles } from './repository-files.ts';
 
-const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-const paths = execFileSync(
-  'git',
-  ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-  { cwd: root, encoding: 'utf8' },
-)
-  .split('\0')
-  .filter((path) => path !== '');
-const read = (path: string) => readFileSync(join(root, path), 'utf8');
-// A file deleted but not yet staged is still listed by git: it no longer counts.
-const present = paths.filter((path) => existsSync(join(root, path)));
+const { paths, read } = repositoryFiles(process.cwd());
+// Only the guide and the TypeScript sources are read, none of them binary.
+const text = (path: string) => read(path) ?? '';
 
-const problems = guideProblems(read('docs/code-guide.md'), present, read);
+const problems = guideProblems(text('docs/code-guide.md'), paths, text);
 // Colours only where the stream shows them: a terminal without NO_COLOR, or FORCE_COLOR.
 if (problems.length > 0) {
   const red = (text: string) => styleText('red', text, { stream: process.stderr });

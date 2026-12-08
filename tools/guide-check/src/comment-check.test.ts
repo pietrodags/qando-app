@@ -10,6 +10,7 @@ const noFile = (name: string) =>
   `\`${name}\` is not a file of this repository; name the file as it is now (one another program writes goes without backticks)`;
 const history = (quoted: string) =>
   `tells who decided or when (\`${quoted}\`); git and the issues keep that`;
+const issue = (quoted: string) => `${history(quoted)}; a colour goes in backticks`;
 const long = (width: number) => `a line of ${String(width)} columns, over 100; wrap the comment`;
 
 function problems(files: Record<string, string | undefined>): string[] {
@@ -132,13 +133,33 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it('checks each part of a compound selector or a Sass module member, as whole words with hyphens', () => {
+      expect(
+        problems({
+          'a.scss': [
+            '// `.notice.warn`, `.notice.gone`, `.room.back`, `.spec.ts`, `controls.fold-arrow`,',
+            '// `controls.$least-target`, `controls.$least`, `controls.gone-for-good`.',
+            '.notice { &.warn { color: red; } }',
+            '.room-back { width: #{controls.$least-target}; @include controls.fold-arrow; }',
+          ].join('\n'),
+          'b.ts': "export const specs = '**/*.spec.ts';\n",
+        }),
+      ).toEqual([
+        `a.scss:1: ${partNotInCode('.notice.gone', 'gone')}`,
+        `a.scss:1: ${partNotInCode('.room.back', 'room')}`,
+        `a.scss:1: ${partNotInCode('.room.back', 'back')}`,
+        `a.scss:2: ${partNotInCode('controls.$least', '$least')}`,
+        `a.scss:2: ${partNotInCode('controls.gone-for-good', 'gone-for-good')}`,
+      ]);
+    });
+
     it('leaves alone what is not a name: literals, formats, values (a function of CSS), snippets, wildcards and routes', () => {
       expect(
         problems({
           'a.ts': [
             "// `401`, `-1`, `''`, `4xx`, `YYYY-MM-DD`, `HH:MM:SS`, `1px`, `100%`, `x as unknown as T`,",
             '// `--q-on-*`, `/api/public/events/:id`, `https://a.example/b`, `<dialog>`, `aria-label="x"`,',
-            '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `.spec.ts`, `<file>.map`,',
+            '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `<file>.map`,',
             '// `X-Request-id`,',
             '// `rgb(r, g, b)`, `oklch(0.9 0.1 200 / 0)`.',
             'export const a = 1;',
@@ -158,6 +179,25 @@ describe('commentProblems', () => {
           'docs/notes.md': '# Notes\n',
         }),
       ).toEqual([]);
+    });
+
+    it('accepts a path of the repository whatever its shape, and checks one under a folder with a dot as a file', () => {
+      expect(
+        problems({
+          '.prettierrc': '{}\n',
+          '.prettierignore': undefined,
+          LICENSE: undefined,
+          '.github/workflows/ci.yml': undefined,
+          'a.ts': [
+            '// `.prettierrc`, `.prettierignore`, `LICENSE`, `LICENSE:3`, `.github/workflows/ci.yml`,',
+            '// `workflows/ci.yml`, `.github/workflows/gone.yml`, `.gone/a.ts`.',
+            'export const a = 1;',
+          ].join('\n'),
+        }),
+      ).toEqual([
+        `a.ts:2: ${noFile('.github/workflows/gone.yml')}`,
+        `a.ts:2: ${noFile('.gone/a.ts')}`,
+      ]);
     });
 
     it('reports a file name that is no file of the repository, or not the end of a path', () => {
@@ -419,16 +459,21 @@ describe('commentProblems', () => {
       ]);
     });
 
-    it('reports an issue or pull request number, not a colour or a character reference', () => {
+    it('reports an issue or pull request number, any colour of digits outside backticks too, not a character reference', () => {
       expect(
         problems({
           'a.scss': [
             '// Fixed in #558 (see #12).',
-            '// #853928 at 50 %, `#123`, &#123; and a#1.',
+            '// #853928 and #999 at 50 %, `#000`, #fff, #0a0a0a, &#123; and a#1.',
             'a { color: red; }',
           ].join('\n'),
         }),
-      ).toEqual([`a.scss:1: ${history('#558')}`, `a.scss:1: ${history('#12')}`]);
+      ).toEqual([
+        `a.scss:1: ${issue('#558')}`,
+        `a.scss:1: ${issue('#12')}`,
+        `a.scss:2: ${issue('#853928')}`,
+        `a.scss:2: ${issue('#999')}`,
+      ]);
     });
   });
 
@@ -487,6 +532,21 @@ describe('commentProblems', () => {
         problems({ 'a.ts': `/* one */ export const a = 1; // ${'word '.repeat(20)}\n` }),
       ).toEqual([`a.ts:1: ${long(133)}`]);
     });
+  });
+
+  it('reads the comments of the paths whose text is no code, never taking their words for code', () => {
+    const files: Record<string, string> = {
+      'a.test.ts': "// `kept`, `gone` (owner decided).\nit('`gone`', () => kept);\n",
+      'b.ts': '// `gone`.\nexport const kept = 1;\n',
+    };
+
+    expect(
+      commentProblems(Object.keys(files), (path) => files[path], new Set(['a.test.ts'])),
+    ).toEqual([
+      `a.test.ts:1: ${notInCode('gone')}`,
+      `a.test.ts:1: ${history('owner decided')}`,
+      `b.ts:1: ${notInCode('gone')}`,
+    ]);
   });
 
   it('lists the problems by file, then by line and place in the line', () => {

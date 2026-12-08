@@ -117,7 +117,7 @@
   // Deliberately light (2:1): middle days of a range read as secondary. Listed exception.
   --q-on-range-middle: rgba(0, 105, 92, 0.5);
   --q-on-unavailable: var(--q-salmon-900);
-  // The same for a range answered "No puedo": #853928 at 50 %. Listed exception.
+  // The same for a range answered "No puedo": `#853928` at 50 %. Listed exception.
   --q-on-unavailable-range-middle: rgba(133, 57, 40, 0.5);
   --q-on-unavailable-bar: var(--q-red-800);
   --q-on-toast: var(--q-white);

@@ -48,27 +48,33 @@ interface Repository {
 /**
  * The problems of the comments, one line each (`<path>:<line>: …`), by file in the order of
  * `paths`, then by line: every name in backticks the repository does not hold (every part of a
- * member chain), every piece of history and every line wider than the formatter's 100 columns.
+ * dotted name), every piece of history and every line wider than the formatter's 100 columns.
  * The comments read are those of scripts, stylesheets and templates, an Angular component's
  * inline template included.
  *
  * `paths` are the repository's files; `read` gives a file's text, or nothing for one with none (an
- * image), and is never called for documentation (`.md`) or npm's lock files, which are no code. A
- * name is checked against the code: every text read, comments left out. A file name (a name with
- * an extension of the repository, maybe with a line) must be a path or the end of one after a
- * `/`; an identifier, a member chain or a call (each part, never the arguments), a class selector,
- * a custom property, a Sass variable or a lower-case word with hyphens must be a whole word of the
- * code. Anything else in backticks (a literal, a format, a value, a snippet with spaces) is left
- * alone.
+ * image), and is never called for documentation (`.md`) or npm's lock files, which are no code.
+ * The comments of `notCode` are checked, but its text is no code (a test's strings, which name
+ * anything to try the check). A name is checked against the code: every text read, comments left
+ * out. A path of the repository or the end of one after a `/`, maybe with a line, is accepted
+ * whatever its shape; any other name with an extension of the repository is a file that is not
+ * (one starting with a dot only when it holds a `/`). Each part of a dotted name must be a whole
+ * word of the code, with its hyphens when it holds a hyphen or a `$` or is a class: an identifier,
+ * a member chain or a call (never the arguments), a class selector (`.notice.warn`), a custom
+ * property, a Sass variable or a module's member (`controls.$least-target`), a lower-case word
+ * with hyphens. Anything else in backticks (a literal, a format, a value, a snippet with spaces) is
+ * left alone.
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
- * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and up to five
- * digits). A line is measured as the formatter measures it (a wide character takes two columns);
- * a comment alone on its line that is one word (an address) is left alone, as nothing can wrap it.
+ * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
+ * colour of digits goes in backticks). A line is measured as the formatter measures it (a wide
+ * character takes two columns); a comment alone on its line that is one word (an address) is left
+ * alone, as nothing can wrap it.
  */
 export function commentProblems(
   paths: readonly string[],
   read: (path: string) => string | undefined,
+  notCode: ReadonlySet<string> = new Set(),
 ): string[] {
   const files: CodeFile[] = [];
   for (const path of paths) {
@@ -78,7 +84,7 @@ export function commentProblems(
   const repository: Repository = {
     paths,
     extensions: new Set(paths.map((path) => extname(path))),
-    code: codeOf(files),
+    code: codeOf(files.filter(({ path }) => !notCode.has(path))),
   };
   return files.flatMap(({ path, text, comments }) =>
     problemsOf(text, comments, repository)
@@ -231,43 +237,49 @@ function problemsOf(text: string, comments: readonly Comment[], repository: Repo
     }
     for (const match of historyIn(comment.text)) {
       const quoted = match[0].replace(/\s+/g, ' ');
+      const colour = quoted.startsWith('#') ? '; a colour goes in backticks' : '';
       problems.push({
         line: lineIn(match.index),
         place: comment.start + match.index,
-        message: `tells who decided or when (\`${quoted}\`); git and the issues keep that`,
+        message: `tells who decided or when (\`${quoted}\`); git and the issues keep that${colour}`,
       });
     }
   }
   return [...problems, ...longLines(text, starts, comments)];
 }
 
-function nameProblems(span: string, { paths, extensions, code }: Repository): string[] {
-  const file = /^([\w@][\w@./-]*\.[A-Za-z0-9]+)(?::\d+)?$/.exec(span)?.[1];
-  if (file !== undefined && extensions.has(extname(file))) {
-    return paths.some((path) => path === file || path.endsWith(`/${file}`)) ? [] : [notAFile(file)];
-  }
-  const kebab = /^\.([A-Za-z_-][\w-]*)$/.exec(span)?.[1] ?? (isKebab(span) ? span : undefined);
-  if (kebab !== undefined) {
-    return code.kebab.has(kebab) ? [] : [notInCode(span)];
-  }
-  // With a space in its brackets it is a function of CSS (`rgb(r, g, b)`), a value.
-  const chain = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?:\(\S*\))?$/.exec(span)?.[1];
-  if (chain === undefined) return [];
-  return chain
-    .split('.')
-    .filter((part) => !code.words.has(part))
-    .map((part) => (part === span ? notInCode(span) : partNotInCode(span, part)));
-}
+/** A part of a name: an identifier, a custom property, a Sass variable, a word with hyphens. */
+const PART = String.raw`(?:[A-Za-z_$][\w$]*|(?:--|\$)[A-Za-z_][\w-]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)`;
+/** With a space in its brackets it is a function of CSS (`rgb(r, g, b)`), a value. */
+const NAME = new RegExp(String.raw`^(${PART}(?:\.${PART})*)(?:\(\S*\))?$`);
+const SELECTOR = /^(?:\.[A-Za-z_-][\w-]*)+$/;
 
-/** A custom property, a Sass variable, or a lower-case word with hyphens (not a format). */
-function isKebab(span: string): boolean {
-  return /^(?:--|\$)[A-Za-z_][\w-]*$/.test(span) || /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(span);
+function nameProblems(span: string, { paths, extensions, code }: Repository): string[] {
+  const named = span.replace(/:\d+$/, '');
+  if (paths.some((path) => path === named || path.endsWith(`/${named}`))) return [];
+  // Without a folder, a name starting with a dot (`.spec.ts`) reads as a compound selector.
+  if (
+    /^[\w@.][\w@./-]*\.[A-Za-z0-9]+$/.test(named) &&
+    extensions.has(extname(named)) &&
+    (!named.startsWith('.') || named.includes('/'))
+  ) {
+    return [notAFile(named)];
+  }
+  const selector = SELECTOR.test(span);
+  const name = selector ? span.slice(1) : NAME.exec(span)?.[1];
+  if (name === undefined) return [];
+  return name
+    .split('.')
+    .filter((part) => !(selector || /[-$]/.test(part) ? code.kebab : code.words).has(part))
+    .map((part) =>
+      span.replace(/^\./, '') === part ? notInCode(span) : partNotInCode(span, part),
+    );
 }
 
 const HISTORY = [
   /\([^()]*\b\d{4}-\d{2}-\d{2}\b[^()]*\)/g,
   /\bowner\s+(?:[a-z]+\s+)?(?:approved|decided|chose|asked|wanted|agreed|preferred|said)\b/gi,
-  /(?<![\w&#])#\d{1,5}(?!\w)/g,
+  /(?<![\w&#])#\d+(?!\w)/g,
 ];
 
 /** A comment's marker written as a word of its own: `//`, `/**`, a JSDoc line's `*`, `-->`. */
