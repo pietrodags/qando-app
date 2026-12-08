@@ -96,6 +96,9 @@ const PLACE_PX = 40;
   host: {
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
+    '[class.quiet]': 'quiet()',
+    '(document:pointerdown)': 'pressed($event)',
+    '(document:pointerup)': 'pressElsewhere.set(false)',
     '(focusout)': 'left($event)',
     // Escape undoes the edit: ending it would save it.
     '(document:keydown.escape)': 'edit.set(null)',
@@ -170,11 +173,25 @@ export class HourColumn {
   private readonly hovered = signal<number | null>(null);
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
-  private readonly offered = computed<DayTime | null>(() => {
+  private pressedHere = false;
+  /**
+   * The mouse came to the hour with a button pressed off the column, as for a drag of another
+   * column, which nothing here answers; until it is released anywhere.
+   */
+  protected readonly pressElsewhere = signal(false);
+  /** The hours under the mouse neither light nor take the tint. */
+  protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
+  private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
-    if (hovered === null || hovered === this.rested()) return null;
+    const edit = this.editing();
+    if (hovered === null || this.quiet() || (edit && markAt([edit.now], hovered).time)) {
+      return null;
+    }
     return markAt(this.times().marked, hovered).time;
   });
+  private readonly offered = computed<DayTime | null>(() =>
+    this.hovered() === this.rested() ? null : this.lit(),
+  );
 
   protected readonly rows = computed<readonly HourRow[]>(() => {
     const drawing = this.drawing();
@@ -186,6 +203,7 @@ export class HourColumn {
     // No "+" while what is on screen is not the day's marked times.
     const saves = !making && edit === null;
     const offered = this.offered();
+    const lit = this.lit();
     const showAll = this.saving();
     const reachable = markAt(day.marked, this.tabStop()).time;
     const framed = edit || this.elsewhere() ? [] : hoursOf(this.viewed());
@@ -211,12 +229,13 @@ export class HourColumn {
         hour,
         part,
         time: markedTime,
-        classes: classesOf(
-          part,
-          own,
-          savedAt(hour),
-          savedAt(hour + 1).some((each) => each !== 'free'),
-        ),
+        classes:
+          classesOf(
+            part,
+            own,
+            savedAt(hour),
+            savedAt(hour + 1).some((each) => each !== 'free'),
+          ) + (markedTime !== null && markedTime === lit ? ' lit' : ''),
         minutes: part === 'between' ? '' : minutes,
         label: `${String(hour)}${minutes}`,
         range: time?.kind === 'range' ? { start: read(time.start), end: read(time.end) } : null,
@@ -362,8 +381,10 @@ export class HourColumn {
     const drag = this.inEdit(span.from)
       ? null
       : dragHours(this.times(), span.from, span.to, this.isFull());
-    // A drag leaves the mouse on the hour it reached.
-    const under = this.drag() ? span.to : this.hovered();
+    const hovered = this.hovered();
+    // The mouse rests on the hour the drag reached, which the list may have scrolled under it since
+    // the last hour it came to; on none if it is off the hours.
+    const under = this.drag() && hovered !== null ? span.to : hovered;
     this.drag.set(null);
     this.held.set(null);
     if (drag) this.change(drag.times, under);
@@ -372,7 +393,12 @@ export class HourColumn {
   protected over(event: PointerEvent, hour: number): void {
     if (event.pointerType === 'touch') return;
     this.hovered.set(hour);
+    this.pressElsewhere.set(event.buttons !== 0 && !this.pressedHere);
     if (hour !== this.rested()) this.rested.set(null);
+  }
+
+  protected pressed(event: PointerEvent): void {
+    this.pressedHere = event.target instanceof Node && this.host.contains(event.target);
   }
 
   protected out(): void {

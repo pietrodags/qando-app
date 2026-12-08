@@ -74,7 +74,7 @@ const textPairs: Record<string, string[]> = {
   '--q-text-heading': [...neutralSurfaces, ...successSurfaces, ...cancelledSurfaces],
   '--q-text-emph': [...neutralSurfaces, ...successSurfaces, well],
   '--q-text-label': [...neutralSurfaces, well],
-  '--q-text-muted': [...neutralSurfaces, shadedRow],
+  '--q-text-muted': [...neutralSurfaces, shadedRow, '--q-hover-tint over --q-card-bg'],
   '--q-text-subtle': [...cardSurfaces, '--q-tab-bg', well],
   '--q-text-typed': [...cardSurfaces, well],
   '--q-text-day-header': cardSurfaces,
@@ -86,6 +86,7 @@ const textPairs: Record<string, string[]> = {
     '--q-card-bg',
     '--q-surface',
     '--q-saved-overlay-bg',
+    '--q-hover-tint over --q-surface',
   ],
   '--q-on-preferred': ['--q-preferred-bg', '--q-available-bg', '--q-available-soft-bg'],
   '--q-on-unavailable': [

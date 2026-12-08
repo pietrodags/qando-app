@@ -143,8 +143,13 @@ describe('HourColumn, its saved times', () => {
     await fixture.whenStable();
   }
 
-  async function pointer(target: Element, type: string, pointerType = 'mouse'): Promise<void> {
-    const event = new PointerEvent(type, { pointerType });
+  async function pointer(
+    target: EventTarget,
+    type: string,
+    pointerType = 'mouse',
+    buttons = 0,
+  ): Promise<void> {
+    const event = new PointerEvent(type, { pointerType, buttons });
     target.dispatchEvent(event);
     await fixture.whenStable();
   }
@@ -343,6 +348,110 @@ describe('HourColumn, its saved times', () => {
       expect(pluses()).toHaveLength(1);
       await click(pill('20:00'));
       expect(pluses()).toEqual([]);
+    });
+  });
+
+  describe('a marked time under the mouse', () => {
+    it('lights up whole from any of its hours, and goes out as the mouse leaves', async () => {
+      await render({ marked: [range('10:00', '12:00'), at('18:00')] });
+
+      await over('11');
+      expect(rowsWith('lit')).toEqual(['10:00', '11', '12:00']);
+
+      await pointer(rowOf('11'), 'pointerleave');
+      await over('18:00');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+
+      await pointer(rowOf('18:00'), 'pointerleave');
+      expect(rowsWith('lit')).toEqual([]);
+    });
+
+    it('does not light up under a mouse that comes with its button held, until it is released anywhere', async () => {
+      await render({ marked: [at('18:00'), at('19:00')] });
+      expect(host().classList).not.toContain('quiet');
+
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+      expect(rowsWith('lit')).toEqual([]);
+      expect(plus('18:00').classList).not.toContain('offered');
+      expect(host().classList).toContain('quiet');
+
+      await pointer(document, 'pointerup');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+      expect(plus('18:00').classList).toContain('offered');
+      expect(host().classList).not.toContain('quiet');
+    });
+
+    it('lights up under a mouse that comes with no button held, after one that came with it', async () => {
+      await render({ marked: [at('18:00'), at('19:00')] });
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
+      await pointer(rowOf('18:00'), 'pointerleave');
+      await over('19:00');
+
+      expect(rowsWith('lit')).toEqual(['19:00']);
+    });
+
+    it('does not light up under a finger', async () => {
+      await render({ marked: [at('18:00')] });
+
+      await over('18:00', 'touch');
+
+      expect(rowsWith('lit')).toEqual([]);
+    });
+
+    it('does not light up while a range is being made, and does once it is let go', async () => {
+      await render({ marked: [at('18:00')] });
+      await shiftEnter('10:00');
+
+      await over('18:00');
+      expect(rowsWith('lit')).toEqual([]);
+      expect(host().classList).toContain('quiet');
+
+      await key('Escape');
+      expect(rowsWith('lit')).toEqual(['18:00']);
+      expect(host().classList).not.toContain('quiet');
+    });
+
+    it('does not light up under a press made off the column after one on it that was never released', async () => {
+      await render({ marked: [at('18:00')] });
+      rowOf('18:00').dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+      elsewhere().dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
+      expect(rowsWith('lit')).toEqual([]);
+      expect(host().classList).toContain('quiet');
+    });
+
+    it('keeps the "+" of a time pressed on it while the mouse slips off its hour and back', async () => {
+      await render({ marked: [at('18:00')] });
+      await over('18:00');
+
+      plus('18:00').dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+      await pointer(rowOf('18:00'), 'pointerleave');
+      await pointer(rowOf('19:00'), 'pointerenter', 'mouse', 1);
+      await pointer(rowOf('19:00'), 'pointerleave');
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
+      expect(plus('18:00').classList).toContain('offered');
+    });
+
+    it('is not the saved time being edited, nor a marked time from under its hours', async () => {
+      await render({ marked: [range('12:00', '14:00')], saved: [range('10:00', '12:00')] });
+      await click(pill('10:00→12:00'));
+
+      await over('12:00');
+      expect(rowsWith('lit')).toEqual([]);
+
+      await pointer(rowOf('12:00'), 'pointerleave');
+      await over('13');
+      expect(rowsWith('lit')).toEqual(['13', '14:00']);
     });
   });
 
@@ -842,13 +951,52 @@ describe('HourColumn, its saved times', () => {
 
       it('leaves no "+" shown on the range it makes until the mouse goes to another hour', async () => {
         await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 15);
+        await fixture.whenStable();
+        await pointer(rowOf('15:00'), 'pointerenter', 'mouse', 1);
+        // The list scrolls under a still mouse: 16 comes under it before its pointerenter.
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
 
-        await dragged('14:00', 14, 16);
         await over('16:00');
         expect(plus('16:00').classList).not.toContain('offered');
         await over('15');
 
         expect(plus('16:00').classList).toContain('offered');
+      });
+
+      it('offers the "+" of the range it makes to a mouse that left the column before the release and comes back', async () => {
+        await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        await pointer(rowOf('16:00'), 'pointerenter', 'mouse', 1);
+        await pointer(rowOf('16:00'), 'pointerleave');
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
+
+        await over('16:00');
+
+        expect(plus('16:00').classList).toContain('offered');
+      });
+
+      it('lights the range it makes under the mouse as soon as it is released', async () => {
+        await render();
+        layOut();
+        drag(hour('14:00'), 'pointerdown', 14);
+        drag(document, 'pointermove', 16);
+        await fixture.whenStable();
+        await pointer(rowOf('16:00'), 'pointerenter', 'mouse', 1);
+
+        drag(document, 'pointerup', 16);
+        await fixture.whenStable();
+
+        expect(rowsWith('lit')).toEqual(['14:00', '15', '16:00']);
       });
 
       it('ends from another hour, where the range is made all the same', async () => {
