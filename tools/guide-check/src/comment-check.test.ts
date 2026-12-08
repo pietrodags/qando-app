@@ -56,7 +56,7 @@ describe('commentProblems', () => {
         problems({
           'a.ts':
             '// `save`, `Vote`, `saveVot`, `$tablet`, `_id` and `before`.\nconst saveVote = $tablet + _id;\n' +
-            'before/* apart */ + after;\n',
+            'before/* apart */after;\n',
         }),
       ).toEqual([
         `a.ts:1: ${notInCode('save')}`,
@@ -140,6 +140,7 @@ describe('commentProblems', () => {
             "// `401`, `-1`, `''`, `4xx`, `YYYY-MM-DD`, `HH:MM:SS`, `1px`, `100%`, `x as unknown as T`,",
             '// `--q-on-*`, `/api/public/events/:id`, `https://a.example/b`, `<dialog>`, `aria-label="x"`,',
             '// `@if`, `**`, `src/db`, `npm run check`, `Europe/Madrid`, `.spec.ts`, `<file>.map`,',
+            '// `X-Request-id`,',
             '// `rgb(r, g, b)`, `oklch(0.9 0.1 200 / 0)`.',
             'export const a = 1;',
           ].join('\n'),
@@ -264,6 +265,14 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it('reads a comment beside code and the one under it as one, after the code', () => {
+      expect(
+        problems({
+          'a.ts': 'call(); // Kept (since\n// 2026-11-28).\n// `gone`\ncall();\n',
+        }),
+      ).toEqual([`a.ts:1: ${history('(since 2026-11-28)')}`, `a.ts:3: ${notInCode('gone')}`]);
+    });
+
     it('reads apart the comments that a blank line or code separates', () => {
       expect(
         problems({
@@ -313,6 +322,7 @@ describe('commentProblems', () => {
             '// `.kept`, `.kept-too`, `.kept-last`',
           ].join('\n'),
           'b.css': '/* `five` */\n',
+          'c.scss': "a { content: 'open // `notSix`\n",
         }),
       ).toEqual([
         `a.scss:2: ${notInCode('two')}`,
@@ -331,12 +341,12 @@ describe('commentProblems', () => {
     it('reads no comment of any other kind of file', () => {
       expect(
         problems({
-          '.github/workflows/ci.yml': '# `gone`\non: push\n',
-          'apps/api/drizzle/0001.sql': '-- `gone`\nSELECT 1;\n',
-          'e2e/features/a.feature': '# `gone`\nFeature: A\n',
-          'apps/web/main.js.map': '// `gone`\n',
-          'notes.scss.txt': '// `gone`\n',
-          'logo.svg': '<svg><!-- `gone` --></svg>\n',
+          '.github/workflows/ci.yml': '# `inYaml`\non: push\n',
+          'apps/api/drizzle/0001.sql': '-- `inSql`\nSELECT 1;\n',
+          'e2e/features/a.feature': '# `inFeature`\nFeature: A\n',
+          'apps/web/main.js.map': '// `inMap`\n',
+          'notes.scss.txt': '// `inText`\n',
+          'logo.svg': '<svg><!-- `inPicture` --></svg>\n',
         }),
       ).toEqual([]);
     });
@@ -353,10 +363,13 @@ describe('commentProblems', () => {
             'export const a = 1;',
             '// Kept apart (owner, 2026-11-28).',
           ].join('\n'),
+          'b.ts':
+            '// After `a rather long snippet with spaces` and "a quote",\n// (decided 2026-11-28).\n',
         }),
       ).toEqual([
         `a.ts:1: ${history('(since 2026-11-28, by the owner)')}`,
         `a.ts:5: ${history('(owner, 2026-11-28)')}`,
+        `b.ts:2: ${history('(decided 2026-11-28)')}`,
       ]);
     });
 
@@ -464,7 +477,7 @@ describe('commentProblems', () => {
             `/* ${address} */`,
             `export const c = 1; // ${'y'.repeat(100)}`,
           ].join('\n'),
-          'b.scss': `// ${address}\na { color: red; }\n`,
+          'b.scss': `// ${address}\na { color: red; }\n/* ${address} */\n`,
           'c.html': `<!-- ${address} -->\n<p></p>\n`,
         }),
       ).toEqual([`a.ts:12: ${long(123)}`]);

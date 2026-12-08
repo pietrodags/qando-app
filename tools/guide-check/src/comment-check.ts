@@ -104,8 +104,8 @@ function joined(comments: readonly Comment[], text: string): Comment[] {
   const blocks: Comment[] = [];
   for (const comment of comments) {
     const last = blocks.at(-1);
-    const between = last && text.slice(last.end, comment.start);
-    if (last && between !== undefined && /^[ \t]*\n[ \t]*$/.test(between)) {
+    const between = text.slice(last?.end, comment.start);
+    if (last && /^[ \t]*\n[ \t]*$/.test(between)) {
       blocks[blocks.length - 1] = {
         start: last.start,
         end: comment.end,
@@ -128,7 +128,7 @@ function scriptComments(path: string, text: string): Comment[] {
       }
     }
     // A token can carry a JSDoc as its child (the end of the file does): it is still a leaf.
-    const children = node.getChildren(source).filter((child) => !isJSDoc(child));
+    const children = node.getChildren(source).filter((child) => !ts.isJSDoc(child));
     if (children.length > 0) {
       children.forEach(visit);
       return;
@@ -144,10 +144,6 @@ function scriptComments(path: string, text: string): Comment[] {
   };
   visit(source);
   return [...found.values()].sort((a, b) => a.start - b.start);
-}
-
-function isJSDoc(node: ts.Node): boolean {
-  return node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode;
 }
 
 function isInlineTemplate(
@@ -277,16 +273,13 @@ const HISTORY = [
   /(?<![\w&#])#\d{1,5}(?!\w)/g,
 ];
 
+/** A comment's marker written as a word of its own: `//`, `/**`, a JSDoc line's `*`, `-->`. */
+const MARKER = /(?<=^|\s)(?:\/\/+|\/\*+|\*+\/?|<!--|-->)(?=\s|$)/g;
+
 /** The history told in a comment's prose: its markers, code spans and quotes are blanked first. */
 function historyIn(comment: string): RegExpExecArray[] {
   const blank = (found: string) => found.replace(/[^\n]/g, ' ');
-  const prose = comment
-    .replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank)
-    .replace(
-      /^([ \t]*)(\/\/+|\/\*+|\*+(?!\/)|<!--)/gm,
-      (_, indent: string, marker: string) => indent + blank(marker),
-    )
-    .replace(/\*+\/|-->/g, blank);
+  const prose = comment.replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, blank).replace(MARKER, blank);
   return HISTORY.flatMap((pattern) => Array.from(prose.matchAll(pattern)));
 }
 
@@ -322,11 +315,7 @@ function longLines(
 
 /** Whether the comment is alone on its line and says one word there, which no wrapping shortens. */
 function isOneWord(line: string, own: string): boolean {
-  const words = own
-    .replace(/^\s*(?:\/\/+|\/\*+|\*+(?!\/)|<!--)/, '')
-    .replace(/(?:\*+\/|-->)\s*$/, '')
-    .trim();
-  return line.trim() === own.trim() && !/\s/.test(words);
+  return line.trim() === own.trim() && !/\s/.test(own.replace(MARKER, '').trim());
 }
 
 function lineStarts(text: string): number[] {
