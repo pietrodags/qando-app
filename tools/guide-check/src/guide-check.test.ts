@@ -237,6 +237,15 @@ describe('guideProblems', () => {
       ).toEqual([escape(17), html(27), escape(29)]);
     });
 
+    it('counts the lines of a "\\\\|" as Markdown does, a lone carriage return included', () => {
+      expect(
+        problems(
+          { '.': 'Root.', src: 'One\rtwo.\n\n```\ncode\n```\n\n| a \\\\| b |' },
+          { 'package.json': '{}', 'src/notes.md': '' },
+        ),
+      ).toEqual([escape(24)]);
+    });
+
     it('reads a "<!--" written in code as text, not as HTML', () => {
       expect(
         problems(

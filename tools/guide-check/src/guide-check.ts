@@ -19,18 +19,16 @@ const GENERATED_PATHS = new Set(['apps/api/drizzle/meta']);
 
 /**
  * The elements that separate the words beside them within a line of GitHub's page: a code span's
- * box, an image and a footnote's number. micromark writes a line ending between blocks and cells and
- * after a line break, which separates them too; bold, italics and links join them.
+ * box, an image and a footnote's number. micromark writes a line ending between blocks and cells
+ * and after a line break, which separates them too; bold, italics and links join them.
  */
 const APART = new Set(['code', 'img', 'sup']);
 
 const SIGNAL_FUNCTIONS = new Set(['input', 'output', 'model']);
 
 /**
- * The problems, one line each: every place where GitHub may show the guide otherwise than this
- * check reads it, at the line where it starts (`✗ guide, line <n>: …`), then every place where the
- * guide and the code disagree (`✗ <folder>: …`); empty when the guide is up to date. It checks that every folder has its section and every
- * public piece is named there, not that what the guide says of them is true.
+ * Empty when the guide is up to date. It checks that every folder has its section and every public
+ * piece is named there, not that what the guide says of them is true.
  *
  * @param paths every file of the repository, relative to its root with `/` separators.
  * @param read the contents of one of `paths`; only the TypeScript sources the guide must describe
@@ -150,7 +148,7 @@ function misreadLines(guide: string, events: readonly Event[]): string[] {
       });
     }
   }
-  guide.split('\n').forEach((text, index) => {
+  guide.split(/\r\n|\r|\n/).forEach((text, index) => {
     const line = index + 1;
     if (
       text.includes('\\\\|') &&
