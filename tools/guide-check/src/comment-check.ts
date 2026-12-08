@@ -1,4 +1,4 @@
-import { extname } from 'node:path';
+import { extname, posix } from 'node:path';
 
 import { util } from 'prettier';
 import ts from 'typescript';
@@ -53,17 +53,17 @@ interface Repository {
  * inline template included.
  *
  * `paths` are the repository's files; `read` gives a file's text, or nothing for one with none (an
- * image), and is never called for documentation (`.md`) or npm's lock files, which are no code.
- * The comments of `notCode` are checked, but its text is no code (a test's strings, which name
- * anything to try the check). A name is checked against the code: every text read, comments left
- * out. A path of the repository or the end of one after a `/`, maybe with a line, is accepted
- * whatever its shape; any other name with an extension of the repository is a file that is not
- * (one starting with a dot only when it holds a `/`). Each part of a dotted name must be a whole
- * word of the code, with its hyphens when it holds a hyphen or a `$` or is a class: an identifier,
- * a member chain or a call (never the arguments), a class selector (`.notice.warn`), a custom
- * property, a Sass variable or a module's member (`controls.$least-target`), a lower-case word
- * with hyphens. Anything else in backticks (a literal, a format, a value, a snippet with spaces) is
- * left alone.
+ * image), and is never called for documentation (`.md`) or npm's lock files, which are no code. The
+ * comments of `notCode` are checked, but its text is no code (a test's strings, which name anything
+ * to try the check). A name is checked against the code: every text read, comments left out. A path
+ * of the repository, the end of one after a `/` or one relative to the comment's file (`./`,
+ * `../`), maybe with a line, is accepted whatever its shape; any other name with an extension of
+ * the repository is a file that is not (one starting with a dot only when it holds a `/`). Each
+ * part of a dotted name must be a whole word of the code, with its hyphens when it holds a hyphen
+ * or a `$` or is a class: an identifier, a member chain or a call (never the arguments), a class
+ * selector (`.notice.warn`), a custom property, a Sass variable or a module's member
+ * (`controls.$least-target`), a lower-case word with hyphens. Anything else in backticks (a
+ * literal, a format, a value, a snippet with spaces) is left alone.
  *
  * History is found in the prose, outside backticks and double quotes: a `YYYY-MM-DD` date between
  * brackets, "owner" followed by a verb of deciding, and an issue number (`#` and digits, so a
@@ -87,7 +87,7 @@ export function commentProblems(
     code: codeOf(files.filter(({ path }) => !notCode.has(path))),
   };
   return files.flatMap(({ path, text, comments }) =>
-    problemsOf(text, comments, repository)
+    problemsOf({ path, text, comments }, repository)
       .sort((a, b) => a.line - b.line || a.place - b.place)
       .map(({ line, message }) => `${path}:${String(line)}: ${message}`),
   );
@@ -223,7 +223,7 @@ function codeOf(files: readonly CodeFile[]): Code {
   return { words, kebab };
 }
 
-function problemsOf(text: string, comments: readonly Comment[], repository: Repository): Problem[] {
+function problemsOf({ path, text, comments }: CodeFile, repository: Repository): Problem[] {
   const starts = lineStarts(text);
   const lineAt = (offset: number) => lineOf(starts, offset);
   const problems: Problem[] = [];
@@ -231,7 +231,7 @@ function problemsOf(text: string, comments: readonly Comment[], repository: Repo
     const first = lineAt(comment.start);
     const lineIn = (index: number) => first + (comment.text.slice(0, index).split('\n').length - 1);
     for (const match of comment.text.matchAll(/`[^`]*`/g)) {
-      for (const message of nameProblems(match[0].slice(1, -1), repository)) {
+      for (const message of nameProblems(match[0].slice(1, -1), path, repository)) {
         problems.push({ line: lineIn(match.index), place: comment.start + match.index, message });
       }
     }
@@ -248,15 +248,19 @@ function problemsOf(text: string, comments: readonly Comment[], repository: Repo
   return [...problems, ...longLines(text, starts, comments)];
 }
 
-/** A part of a name: an identifier, a custom property, a Sass variable, a word with hyphens. */
 const PART = String.raw`(?:[A-Za-z_$][\w$]*|(?:--|\$)[A-Za-z_][\w-]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)`;
 /** With a space in its brackets it is a function of CSS (`rgb(r, g, b)`), a value. */
 const NAME = new RegExp(String.raw`^(${PART}(?:\.${PART})*)(?:\(\S*\))?$`);
 const SELECTOR = /^(?:\.[A-Za-z_-][\w-]*)+$/;
 
-function nameProblems(span: string, { paths, extensions, code }: Repository): string[] {
+function nameProblems(
+  span: string,
+  file: string,
+  { paths, extensions, code }: Repository,
+): string[] {
   const named = span.replace(/:\d+$/, '');
-  if (paths.some((path) => path === named || path.endsWith(`/${named}`))) return [];
+  const target = /^\.\.?\//.test(named) ? posix.join(posix.dirname(file), named) : named;
+  if (paths.some((path) => path === target || path.endsWith(`/${target}`))) return [];
   // Without a folder, a name starting with a dot (`.spec.ts`) reads as a compound selector.
   if (
     /^[\w@.][\w@./-]*\.[A-Za-z0-9]+$/.test(named) &&

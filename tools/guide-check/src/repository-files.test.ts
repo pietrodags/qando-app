@@ -14,7 +14,15 @@ function write(path: string, contents: string | Uint8Array): void {
 }
 
 function git(...args: string[]): void {
-  execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+  execFileSync('git', [...identity, '-c', 'commit.gpgsign=false', ...args], {
+    cwd: root,
+    stdio: 'ignore',
+  });
+}
+
+function commit(): void {
+  git('commit', '--quiet', '--all', '--message', 'commit');
 }
 
 beforeEach(() => {
@@ -34,7 +42,6 @@ describe('repositoryFiles', () => {
     write('out/built.js', 'x');
     git('add', '.gitignore', 'src/b.ts', 'gone.ts');
     write('a-new.md', 'n');
-    // Deleted but not staged: git still lists it.
     rmSync(join(root, 'gone.ts'));
 
     expect(repositoryFiles(join(root, 'src')).paths).toEqual([
@@ -42,6 +49,21 @@ describe('repositoryFiles', () => {
       'a-new.md',
       'src/b.ts',
     ]);
+  });
+
+  it('lists once a file in conflict, which git lists once for each side', () => {
+    write('a.ts', 'base\n');
+    git('add', 'a.ts');
+    commit();
+    git('checkout', '--quiet', '-b', 'other');
+    write('a.ts', 'other\n');
+    commit();
+    git('checkout', '--quiet', '-');
+    write('a.ts', 'main\n');
+    commit();
+
+    expect(() => git('merge', '--quiet', 'other')).toThrow();
+    expect(repositoryFiles(root).paths).toEqual(['a.ts']);
   });
 
   it('reads a file by its path from the root, and nothing of one with a zero byte', () => {

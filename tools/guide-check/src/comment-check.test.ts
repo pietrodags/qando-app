@@ -202,6 +202,19 @@ describe('commentProblems', () => {
       ]);
     });
 
+    it("accepts a path relative to the comment's file, and reports one that leads to no file", () => {
+      expect(
+        problems({
+          'tools/check/src/a.ts':
+            '// `./b.ts`, `../src/b.ts:3`, `./gone.ts`, `../b.ts`.\nexport const a = 1;\n',
+          'tools/check/src/b.ts': 'export const b = 1;\n',
+        }),
+      ).toEqual([
+        `tools/check/src/a.ts:1: ${noFile('./gone.ts')}`,
+        `tools/check/src/a.ts:1: ${noFile('../b.ts')}`,
+      ]);
+    });
+
     it('reports a file name that is no file of the repository, or not the end of a path', () => {
       expect(
         problems({

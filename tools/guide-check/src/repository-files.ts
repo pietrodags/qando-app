@@ -21,7 +21,7 @@ export function repositoryFiles(cwd: string): RepositoryFiles {
   }).trim();
   const paths = execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+    ['ls-files', '--cached', '--others', '--exclude-standard', '--deduplicate', '-z'],
     {
       cwd: root,
       encoding: 'utf8',
