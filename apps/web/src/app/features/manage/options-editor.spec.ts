@@ -569,6 +569,26 @@ describe('OptionsEditor', () => {
       expect(at().url).toBe('/manage/k3Jd9');
     });
 
+    it('hides "Reintentar" while a column of the summary is open, the failure still said, and shows it again once the column is closed', async () => {
+      await opened(timed);
+      await toSummary();
+      await click(forward());
+      httpTesting.expectOne(OPTIONS).flush(null, { status: 500, statusText: 'Server Error' });
+      await update();
+      expect(retry()).not.toBeNull();
+
+      const edit = card().querySelector<HTMLButtonElement>('app-wizard-summary button.edit');
+      if (!edit) throw new Error('No "Editar"');
+      await click(edit);
+
+      expect(card().querySelector('.failure button')).toBeNull();
+      expect(alerts()).toEqual([FAILED]);
+
+      await click(forward());
+
+      expect(retry()).not.toBeNull();
+    });
+
     it("keeps the page as tall as was seen of it as the times and their summary take each other's place, and lets it go on another card", async () => {
       const pageHeight = installTestPage(120, 800);
       await opened(timed);
