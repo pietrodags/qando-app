@@ -154,8 +154,10 @@ function scriptComments(path: string, text: string): Comment[] {
 function isInlineTemplate(
   node: ts.Node,
   source: ts.SourceFile,
-): node is ts.PropertyAssignment & { initializer: ts.StringLiteralLike } {
-  if (!ts.isPropertyAssignment(node) || !ts.isStringLiteralLike(node.initializer)) return false;
+): node is ts.PropertyAssignment & { initializer: ts.StringLiteralLike | ts.TemplateExpression } {
+  if (!ts.isPropertyAssignment(node)) return false;
+  const value = node.initializer;
+  if (!ts.isStringLiteralLike(value) && !ts.isTemplateExpression(value)) return false;
   const call = node.parent.parent;
   return (
     node.name.getText(source) === 'template' &&
