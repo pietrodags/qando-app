@@ -96,8 +96,9 @@ const PLACE_PX = 40;
   host: {
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
-    '[class.button-held]': 'buttonHeld()',
-    '(document:pointerup)': 'buttonHeld.set(false)',
+    '[class.quiet]': 'quiet()',
+    '(pointerdown)': 'pressedHere = true',
+    '(document:pointerup)': 'released()',
     '(focusout)': 'left($event)',
     // Escape undoes the edit: ending it would save it.
     '(document:keydown.escape)': 'edit.set(null)',
@@ -172,20 +173,18 @@ export class HourColumn {
   private readonly hovered = signal<number | null>(null);
   /** The hour the mouse was on when `change` last set the times, until it leaves it. */
   private readonly rested = signal<number | null>(null);
+  protected pressedHere = false;
   /**
-   * The mouse came to the hour with a button held, until it is released anywhere. Nothing lights
-   * meanwhile: the press may be one this column does not answer, as a drag of another column.
+   * The mouse came to the hour with a button pressed off the column, as for a drag of another
+   * column, which nothing here answers; until it is released anywhere.
    */
-  protected readonly buttonHeld = signal(false);
+  private readonly pressElsewhere = signal(false);
+  /** Nothing answers the mouse. */
+  protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
   private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
     const edit = this.editing();
-    if (
-      hovered === null ||
-      this.buttonHeld() ||
-      this.making() ||
-      (edit && markAt([edit.now], hovered).time)
-    ) {
+    if (hovered === null || this.quiet() || (edit && markAt([edit.now], hovered).time)) {
       return null;
     }
     return markAt(this.times().marked, hovered).time;
@@ -394,8 +393,13 @@ export class HourColumn {
   protected over(event: PointerEvent, hour: number): void {
     if (event.pointerType === 'touch') return;
     this.hovered.set(hour);
-    this.buttonHeld.set(event.buttons !== 0);
+    this.pressElsewhere.set(event.buttons !== 0 && !this.pressedHere);
     if (hour !== this.rested()) this.rested.set(null);
+  }
+
+  protected released(): void {
+    this.pressedHere = false;
+    this.pressElsewhere.set(false);
   }
 
   protected out(): void {

@@ -372,12 +372,12 @@ describe('HourColumn, its saved times', () => {
       await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
       expect(rowsWith('lit')).toEqual([]);
       expect(plus('18:00').classList).not.toContain('offered');
-      expect(host().classList).toContain('button-held');
+      expect(host().classList).toContain('quiet');
 
       await pointer(document, 'pointerup');
       expect(rowsWith('lit')).toEqual(['18:00']);
       expect(plus('18:00').classList).toContain('offered');
-      expect(host().classList).not.toContain('button-held');
+      expect(host().classList).not.toContain('quiet');
     });
 
     it('lights up under a mouse that comes with no button held, after one that came with it', async () => {
@@ -404,9 +404,26 @@ describe('HourColumn, its saved times', () => {
 
       await over('18:00');
       expect(rowsWith('lit')).toEqual([]);
+      expect(host().classList).toContain('quiet');
 
       await key('Escape');
       expect(rowsWith('lit')).toEqual(['18:00']);
+      expect(host().classList).not.toContain('quiet');
+    });
+
+    it('keeps the "+" of a time pressed on it while the mouse slips off its hour and back', async () => {
+      await render({ marked: [at('18:00')] });
+      await over('18:00');
+
+      plus('18:00').dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', buttons: 1 }),
+      );
+      await pointer(rowOf('18:00'), 'pointerleave');
+      await pointer(rowOf('19:00'), 'pointerenter', 'mouse', 1);
+      await pointer(rowOf('19:00'), 'pointerleave');
+      await pointer(rowOf('18:00'), 'pointerenter', 'mouse', 1);
+
+      expect(plus('18:00').classList).toContain('offered');
     });
 
     it('is not the saved time being edited, nor a marked time from under its hours', async () => {

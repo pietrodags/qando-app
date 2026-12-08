@@ -431,7 +431,9 @@ test.describe('under the mouse', () => {
     }
   });
 
-  test('a range being made with the keys keeps its look under the mouse', async ({ page }) => {
+  test('a range being made with the keys, and the hours around it, keep their look under the mouse', async ({
+    page,
+  }) => {
     await openTimes(page);
     const column = columns(page).first();
     await row(column, 10).locator('button.time').focus();
@@ -441,7 +443,7 @@ test.describe('under the mouse', () => {
     await expect(row(column, 12)).toHaveClass(/\bdrag-reached\b/);
     await stillAll(page);
 
-    for (const hour of [10, 11, 12]) {
+    for (const hour of [10, 11, 12, 13]) {
       const time = row(column, hour).locator('button.time');
       const look = await time.evaluate((element) => getComputedStyle(element).backgroundColor);
       await time.hover();
