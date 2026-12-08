@@ -83,7 +83,7 @@ describe('paletteProblems', () => {
   background: url(https://a.example/x.png), var(--q-red-800);
 }
 `;
-    const commentedPalette = `:root {\n  // --q-text: #555;\n  --q-white: #fff;\n  --q-red-800: #9c1f1f;\n}\n`;
+    const commentedPalette = `:root {\n  // --q-text: #555;\n  --q-white: #fff;\n  --q-red-800 : #9c1f1f;\n}\n`;
 
     expect(
       paletteProblems([PALETTE, 'apps/web/src/app/a.scss'], (path) =>
@@ -92,12 +92,39 @@ describe('paletteProblems', () => {
     ).toEqual([reads('apps/web/src/app/a.scss', 5, '--q-red-800')]);
   });
 
+  it('leaves out what strings say, and reads var() written in any case', () => {
+    const css = `.a {
+  content: "var(--q-white)";
+  quotes: 'var(--q-red-800)' "\\"var(--q-white)";
+  color: VAR(--q-green-300);
+  background: Var(--q-white);
+}
+`;
+
+    expect(check({ 'apps/web/src/app/a.scss': css })).toEqual([
+      reads('apps/web/src/app/a.scss', 4, '--q-green-300'),
+      reads('apps/web/src/app/a.scss', 5, '--q-white'),
+    ]);
+  });
+
+  it('reports a palette colour read by another of the palette, which holds raw values only', () => {
+    const files: Record<string, string> = {
+      [PALETTE]: ':root {\n  --q-white: #fff;\n  --q-paper: var(--q-white);\n}\n',
+      [TOKENS]: tokens,
+    };
+
+    expect(paletteProblems(Object.keys(files), (path) => files[path])).toEqual([
+      `${PALETTE}:3: reads \`--q-white\`; the palette's colours are written as values, never read from another`,
+    ]);
+  });
+
   it('reads no file but the stylesheets, and leaves a binary one alone', () => {
     const files: Record<string, string | undefined> = {
       [PALETTE]: palette,
       [TOKENS]: tokens,
       'apps/web/src/app/a.ts': "host.style.color = 'var(--q-white)';\n",
       'apps/web/src/app/a.html': '<p style="color: var(--q-white)"></p>\n',
+      'apps/web/src/app/a.scss.ts': "export const tip = 'var(--q-white)';\n",
       'docs/design-tokens.md': '`var(--q-white)`\n',
       'apps/web/src/app/odd.scss': undefined,
     };
