@@ -1,0 +1,122 @@
+// The landing's own tokens, on top of the app's (`_tokens.scss`): included by its page alone, so that
+// no other page downloads them.
+@mixin tokens {
+  --q-on-cta: #5a2413;
+  --q-cta-bg: var(--q-step-dot);
+  --q-cta-hover-bg: #ff8763;
+  --q-cta-edge:
+    inset 2px 2px 3px rgba(255, 255, 255, 0.5), inset -2px -2px 4px rgba(190, 80, 40, 0.18);
+  --q-cta-shadow: var(--q-cta-edge), 8px 10px 18px rgba(0, 0, 0, 0.13);
+  --q-cta-hover-shadow:
+    var(--q-cta-edge), 0 0 0 6px rgba(255, 154, 121, 0.32), 12px 18px 30px rgba(0, 0, 0, 0.2);
+  --q-cta-hover-move: translateY(-3px) scale(1.06);
+  --q-cta-press-move: translateY(1px);
+  --q-cta-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --q-cta-padding: 17px 34px;
+  --q-cta-size: 88px;
+  --q-cta-icon-size: 40px;
+
+  --q-landing-title-size: clamp(2.25rem, 6.2vw, 4.25rem);
+  --q-landing-heading-size: clamp(1.75rem, 4vw, 2.75rem);
+  --q-landing-heading-leading: 1.12;
+  --q-landing-heading-tracking: -0.01em;
+  --q-landing-lead-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  --q-landing-lead-leading: 1.65;
+  --q-landing-lead-max: 36em;
+  --q-landing-hero-padding: 9svh var(--q-space-8) 4svh;
+  // Where the wizard's first step card starts.
+  --q-landing-now-top: 62px;
+  --q-landing-now-height: 36px;
+  --q-landing-hint-drop: 60px;
+  --q-landing-hint-icon-drop: -4px;
+  --q-landing-header-height: calc(var(--q-logo-height) + 2 * var(--q-space-8));
+  --q-landing-corner-size: calc(var(--q-icon-size) + 2 * var(--q-space-2));
+  --q-landing-corner-top: calc(
+    var(--q-space-8) + (var(--q-logo-height) - var(--q-landing-corner-size)) / 2
+  );
+
+  --q-landing-band: rgba(255, 255, 255, 0.3);
+  --q-landing-connect-max: 1080px;
+  --q-landing-connect-gap: var(--q-space-11);
+  --q-landing-connect-padding: 5svh 0 8svh;
+  --q-landing-connect-logo-size: 1.35em;
+  --q-landing-connect-logo-gap: 0.5em;
+  --q-landing-help-width: min(440px, 100%);
+  --q-landing-help-indent: 1.3em;
+  --q-landing-chat-mark-size: 1.75em;
+
+  --q-landing-foot-logo-height: 16px;
+  --q-landing-foot-logo-opacity: 0.8;
+  --q-landing-foot-height: calc(64px + var(--q-landing-now-height) + var(--q-space-7));
+  --q-landing-ending-height: calc(
+    100svh - var(--q-landing-foot-height) - var(--q-landing-header-height)
+  );
+  --q-landing-ending-margin: 0;
+  --q-landing-closing-padding: 2svh var(--q-space-8) 12svh;
+  // As low as the button stands under the words where they are not on one line.
+  --q-landing-closing-drop: calc(49px + var(--q-space-11));
+
+  @media (min-width: 650px) {
+    --q-landing-now-top: 67px;
+  }
+
+  @media (min-width: 760px) {
+    --q-landing-closing-padding: calc(2svh + var(--q-landing-closing-drop)) var(--q-space-8) 12svh;
+  }
+
+  // Both blocks of the last screen fit under the account's corner: on a window too short for them
+  // with their margins, the margins shrink together. 668px is what that screen holds without them.
+  @media (min-width: 900px) {
+    --q-landing-end-room: clamp(100px, 100svh - 668px, 27svh);
+    --q-landing-ending-margin: clamp(0px, 895px - 100svh, 32px);
+    --q-landing-connect-gap: 64px;
+    --q-landing-connect-padding: calc(var(--q-landing-end-room) * 5 / 27) 0
+      calc(var(--q-landing-end-room) * 8 / 27);
+    --q-landing-closing-padding: calc(
+        var(--q-landing-end-room) * 2 / 27 + var(--q-landing-closing-drop)
+      )
+      var(--q-space-8) calc(var(--q-landing-end-room) * 12 / 27);
+  }
+
+  @media (min-width: 1024px) {
+    --q-landing-foot-height: 64px;
+  }
+
+  @include sand;
+}
+
+// The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons that
+// stay green (the mid mint and the two at the bottom, with their lines) keep the app's colours.
+@mixin sand {
+  --q-waves-pale-sage-1: rgb(245 242 237);
+  --q-waves-pale-sage-2: rgb(246 243 238);
+  --q-waves-pale-sage-3: rgb(244 241 235);
+  --q-waves-pale-sage-4: rgb(244 242 236);
+  --q-waves-upper-green-1: rgb(237 232 223);
+  --q-waves-upper-green-2: rgb(233 228 216);
+  --q-waves-upper-green-3: rgb(240 236 228);
+  --q-waves-upper-green-4: rgb(231 224 212);
+  --q-waves-right-mist-1: rgb(244 241 236);
+  --q-waves-right-mist-2: rgb(242 239 233);
+  --q-waves-right-mist-3: rgb(238 233 225);
+  --q-waves-deep-emerald-1: rgb(238 233 224);
+  --q-waves-deep-emerald-2: rgb(237 232 222);
+  --q-waves-deep-emerald-3: rgb(238 234 225);
+  --q-waves-deep-emerald-4: rgb(237 233 224);
+  --q-waves-deep-emerald-5: rgb(239 235 226);
+  --q-waves-left-lobe-1: rgb(236 231 221);
+  --q-waves-left-lobe-2: rgb(231 225 212);
+  --q-waves-left-lobe-3: rgb(228 220 206);
+  --q-waves-left-mint-1: rgb(244 242 236);
+  --q-waves-left-mint-2: rgb(242 238 231);
+  --q-waves-left-mint-3: rgb(239 235 226);
+  --q-waves-line-1: rgb(120 100 70 / 14%);
+  --q-waves-line-2: rgb(120 100 70 / 9%);
+  --q-waves-line-3: rgb(120 100 70 / 13%);
+  --q-waves-line-4: rgb(120 100 70 / 10%);
+  --q-waves-line-5: rgb(120 100 70 / 18%);
+  --q-waves-line-6: rgb(120 100 70 / 14%);
+  --q-waves-line-7: rgb(120 100 70 / 11%);
+  --q-waves-line-8: rgb(120 100 70 / 13%);
+  --q-waves-line-10: rgb(120 100 70 / 13%);
+}

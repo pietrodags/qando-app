@@ -1,0 +1,16 @@
+.logo {
+  display: inline-block;
+  width: var(--q-assistant-logo-size);
+  height: var(--q-assistant-logo-size);
+  margin-inline-end: var(--q-assistant-logo-gap);
+  vertical-align: var(--q-assistant-logo-drop);
+}
+
+.claude,
+.claude-code {
+  fill: var(--q-claude-logo);
+}
+
+.chatgpt {
+  fill: var(--q-chatgpt-logo);
+}

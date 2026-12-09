@@ -654,5 +654,34 @@
       "content": "Lo que escribes en tus eventos es responsabilidad tuya.",
       "changes": "Esta página puede cambiar. La fecha de arriba dice cuándo cambió por última vez."
     }
+  },
+  "landing": {
+    "now": "{weekday} {day} {month} - {time}",
+    "toConnect": "Conectar una IA",
+    "title": "¿Cuándo quedamos?",
+    "lead": "qando encuentra la fecha que le va bien a todo el grupo: propones días y horas, compartes un enlace y cada uno vota.",
+    "free": "Sin contraseñas y sin instalar nada.",
+    "create": "Crear un evento",
+    "hint": "Sigue bajando para ver cómo funciona",
+    "connect": {
+      "title": "O pídeselo a tu IA",
+      "lead": "Conecta qando y organiza con tus palabras: la IA propone las fechas, crea el evento y te da el enlace para compartir.",
+      "claude": "Conectar con Claude",
+      "chatgpt": "Conectar con ChatGPT",
+      "help": {
+        "title": "Cómo añadir qando a ChatGPT",
+        "add": "Abre ChatGPT, pulsa + y elige «Añadir servidor MCP personalizado».",
+        "pasteCopied": "Ponle de nombre «qando» y pega esta dirección, que ya está copiada:",
+        "paste": "Ponle de nombre «qando» y pega esta dirección:",
+        "copy": "Copiar",
+        "copied": "Copiada",
+        "open": "Abrir ChatGPT"
+      },
+      "example": {
+        "asked": "Organiza una cena con los del equipo la semana que viene, de martes a jueves por la noche.",
+        "answered": "Hecho. He creado «Cena del equipo» con el martes 14, el miércoles 15 y el jueves 16, a las 21:00. Comparte este enlace para que voten:"
+      }
+    },
+    "closing": "Pon fecha a tu próximo plan"
   }
 }

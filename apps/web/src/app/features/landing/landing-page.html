@@ -1,0 +1,78 @@
+<header class="top">
+  <a class="home" routerLink="/">
+    <img
+      class="logo"
+      ngSrc="/logo.svg"
+      width="2768"
+      height="609"
+      priority
+      [alt]="'common.logoAlt' | transloco"
+    />
+  </a>
+  <nav class="links">
+    <a [href]="toConnect">{{ 'landing.toConnect' | transloco }}</a>
+  </nav>
+  <app-account-corner />
+</header>
+
+<main>
+  <section class="hero">
+    <app-now-pill />
+    <h1>{{ 'landing.title' | transloco }}</h1>
+    <p class="lead"><app-brand-text [text]="'landing.lead' | transloco" /></p>
+    <p class="lead free">{{ 'landing.free' | transloco }}</p>
+    <a class="cta icon" routerLink="/new">
+      <!-- Lucide: calendar-arrow-right -->
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M16 2v3" />
+        <path d="m18 21 3-3h-6" />
+        <path d="M21 12.34V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7.35" />
+        <path d="m21 18-3-3" />
+        <path d="M3 9h18" />
+        <path d="M8 2v3" />
+      </svg>
+      <span class="visually-hidden">{{ 'landing.create' | transloco }}</span>
+    </a>
+    <p class="hint">
+      {{ 'landing.hint' | transloco }}
+      <!-- Heroicons outline: chevron-double-down, its line as thick as the bold text's -->
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        aria-hidden="true"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="m4.5 5.25 7.5 7.5 7.5-7.5m-15 6 7.5 7.5 7.5-7.5"
+        />
+      </svg>
+    </p>
+  </section>
+
+  <div class="ending">
+    <app-connect-block />
+    <section class="closing">
+      <h2>{{ 'landing.closing' | transloco }}</h2>
+      <a class="cta" routerLink="/new">{{ 'landing.create' | transloco }}</a>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <img class="foot-logo" ngSrc="/logo.svg" width="2768" height="609" alt="" />
+  <a routerLink="/privacy">{{ 'shell.privacy' | transloco }}</a>
+  <app-now-pill />
+</footer>
+
+<app-waves-background [alwaysMoving]="true" />

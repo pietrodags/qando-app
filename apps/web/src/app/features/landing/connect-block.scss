@@ -1,0 +1,199 @@
+@use 'controls';
+
+// Over the block that follows it: the help for ChatGPT may reach it.
+.block {
+  position: relative;
+  z-index: var(--q-z-cell);
+  padding: var(--q-landing-connect-padding);
+  background: var(--q-landing-band);
+  // Where the header leads: under the account's corner, which stays over the page.
+  scroll-margin-top: var(--q-landing-header-height);
+
+  // It takes the focus as what a link leads to, not as a control.
+  &:focus {
+    outline: none;
+  }
+}
+
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--q-landing-connect-gap);
+  align-items: center;
+  max-width: var(--q-landing-connect-max);
+  margin: 0 auto;
+  padding: 0 var(--q-space-8);
+
+  @media (min-width: 900px) {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+}
+
+// Over the chat, which follows it on a phone: the help for ChatGPT reaches it there.
+.words {
+  position: relative;
+  z-index: var(--q-z-cell);
+}
+
+h2 {
+  margin: 0;
+  color: var(--q-text-heading);
+  font-size: var(--q-landing-heading-size);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-landing-heading-leading);
+  letter-spacing: var(--q-landing-heading-tracking);
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: var(--q-landing-lead-max);
+  margin: var(--q-space-9) 0 0;
+  color: var(--q-text-emph);
+  font-size: var(--q-landing-lead-size);
+  font-weight: var(--q-fw-medium);
+  line-height: var(--q-landing-lead-leading);
+  text-wrap: pretty;
+}
+
+.connect {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--q-space-6);
+  margin-top: var(--q-space-10);
+}
+
+.connect-with,
+.copy {
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-raised);
+  color: var(--q-text);
+  font-family: var(--q-font-brand);
+  cursor: pointer;
+  @include controls.raised-hover;
+}
+
+.connect-with {
+  --q-assistant-logo-size: var(--q-landing-connect-logo-size);
+  --q-assistant-logo-gap: var(--q-landing-connect-logo-gap);
+
+  display: inline-flex;
+  align-items: center;
+  padding: var(--q-space-6) var(--q-space-7);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-bold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+app-assistant-logo {
+  display: inline-flex;
+}
+
+.help {
+  position: absolute;
+  top: calc(100% + var(--q-space-6));
+  left: 0;
+  width: var(--q-landing-help-width);
+  padding: var(--q-space-8);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-card);
+  background: var(--q-card-highlight), var(--q-card-bg);
+  box-shadow: var(--q-shadow-card);
+}
+
+.help-title {
+  margin: 0 0 var(--q-space-6);
+  font-weight: var(--q-fw-bold);
+}
+
+.steps {
+  margin: 0 0 var(--q-space-7);
+  padding-left: var(--q-landing-help-indent);
+  font-family: var(--q-font-ui);
+  font-size: var(--q-fs-md);
+  line-height: var(--q-lh-relaxed);
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--q-space-3);
+  margin-bottom: var(--q-space-8);
+  padding: var(--q-space-4) var(--q-space-4) var(--q-space-4) var(--q-space-7);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface-translucent);
+  box-shadow: var(--q-shadow-well);
+}
+
+code {
+  overflow: hidden;
+  color: var(--q-text-typed);
+  font-family: var(--q-font-ui);
+  font-size: var(--q-fs-md);
+  font-weight: var(--q-fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy {
+  flex: none;
+  padding: var(--q-space-4) var(--q-space-6);
+  font-size: var(--q-fs-md);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--q-space-7);
+  padding: var(--q-space-10);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-card);
+  background: var(--q-card-highlight), var(--q-card-bg);
+  box-shadow: var(--q-shadow-card);
+}
+
+.mark {
+  align-self: flex-end;
+  width: var(--q-landing-chat-mark-size);
+  height: var(--q-landing-chat-mark-size);
+  font-size: var(--q-fs-md);
+}
+
+.bubble {
+  max-width: 88%;
+  margin: 0;
+  padding: var(--q-space-6) var(--q-space-8);
+  border-radius: var(--q-radius-lg);
+  font-family: var(--q-font-ui);
+  font-size: var(--q-fs-base);
+}
+
+.asked {
+  align-self: flex-end;
+  border-bottom-right-radius: var(--q-radius-xs);
+  background: var(--q-available-bg);
+  color: var(--q-on-available);
+}
+
+.answered {
+  align-self: flex-start;
+  border-bottom-left-radius: var(--q-radius-xs);
+  background: var(--q-surface-translucent);
+  box-shadow: var(--q-shadow-well);
+}
+
+.link {
+  display: block;
+  width: fit-content;
+  margin-top: var(--q-space-5);
+  padding: var(--q-space-3) var(--q-space-6);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-raised);
+  color: var(--q-on-available);
+  font-weight: var(--q-fw-semibold);
+}

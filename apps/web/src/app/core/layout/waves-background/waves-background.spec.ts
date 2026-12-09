@@ -523,6 +523,32 @@ describe('WavesBackground', () => {
     expect(drawn()).not.toEqual(rest);
   });
 
+  it('always moving, follows the mouse from the start, with no button to pause it', async () => {
+    await start();
+    fixture.componentRef.setInput('alwaysMoving', true);
+    await fixture.whenStable();
+    const rest = drawn();
+
+    stir();
+    frames(10);
+
+    expect(toggle()).toBeNull();
+    expect(drawn()).not.toEqual(rest);
+  });
+
+  it('always moving, keeps still all the same for reduced motion', async () => {
+    await start({ [REDUCED_MOTION]: true });
+    fixture.componentRef.setInput('alwaysMoving', true);
+    await fixture.whenStable();
+    const rest = drawn();
+
+    stir();
+    frames(10);
+
+    expect(toggle()).toBeNull();
+    expect(drawn()).toEqual(rest);
+  });
+
   it('once gone, stops drawing and listening', async () => {
     await startMoving();
     const shown = paths();
