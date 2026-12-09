@@ -11,9 +11,8 @@ const ROUNDS = 3;
 
 /**
  * A page whose markup has not changed since its last check is not checked again. One that changes
- * while axe reads it (a toast that comes in once a request answers, after the step has ended) may
- * have been read mid-animation, so it is read again at rest; one that keeps changing is judged by
- * its last reading.
+ * while axe reads it (a toast that comes in once a request answers, after the step has ended) is
+ * read again; one that keeps changing is judged by its last reading.
  */
 export async function expectAccessible(page: Page): Promise<void> {
   if (page.isClosed() || page.url() === 'about:blank') return;
