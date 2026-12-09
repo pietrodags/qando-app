@@ -23,7 +23,9 @@ export async function expectAccessible(page: Page): Promise<void> {
     await settled(page);
     markup = await page.content();
     if (lastChecked.get(page) === markup) return;
+    await showPaper(page);
     ({ violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze());
+    await hidePaper(page);
     if ((await page.content()) === markup) break;
   }
   lastChecked.set(page, markup);
@@ -33,4 +35,22 @@ export async function expectAccessible(page: Page): Promise<void> {
       `${id} (${impact ?? 'unknown'}): ${help} — ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
   );
   expect(found, `accessibility violations on ${page.url()}`).toEqual([]);
+}
+
+/**
+ * Where the scrollbars take room, axe takes the grey that frames the page for what is behind the
+ * words drawn straight on the drawing: while it reads, the page's paper is there instead.
+ */
+async function showPaper(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const paper = new CSSStyleSheet();
+    paper.replaceSync('html[data-scrollbar-room] { background: var(--q-page-bg); }');
+    document.adoptedStyleSheets.push(paper);
+  });
+}
+
+async function hidePaper(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.adoptedStyleSheets.pop();
+  });
 }
