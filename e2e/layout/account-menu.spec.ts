@@ -50,7 +50,7 @@ test('the trash beside the email is the wizard’s: grey, red under the mouse, n
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
-  await page.goto('/');
+  await page.goto('/new');
   await page.locator('app-account-menu button.account').click();
   const trash = page.getByRole('button', { name: 'Eliminar mi cuenta' });
 
@@ -111,7 +111,7 @@ test('the trash’s tooltip stays before it when its text widens late, and the t
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
-  await page.goto('/');
+  await page.goto('/new');
   await page.locator('app-account-menu button.account').click();
   await page.getByText('ana@example.com').hover();
   const trash = page.getByRole('button', { name: 'Eliminar mi cuenta' });
@@ -149,7 +149,7 @@ test('opened before the first step’s card arrives, it stays open, the cursor l
   );
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
   const release = await holdCodeOf(page, 'app-wizard-details');
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/new', { waitUntil: 'domcontentloaded' });
   const toggle = page.locator('app-account-menu button.account');
   await toggle.click();
   await expect(page.locator('#account-menu')).toBeVisible();
@@ -173,7 +173,7 @@ test('pressed on its email before the first step’s card arrives, it stays open
   );
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: ana }));
   const release = await holdCodeOf(page, 'app-wizard-details');
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/new', { waitUntil: 'domcontentloaded' });
   await page.locator('app-account-menu button.account').click();
   const menu = page.locator('#account-menu');
   // The email cannot take the cursor: the press is on the menu itself.

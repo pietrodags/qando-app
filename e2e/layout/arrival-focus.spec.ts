@@ -61,7 +61,7 @@ async function writePhrase(page: Page, reading: object = ONE_QUESTION): Promise<
     await route.fulfill({ json: reading });
   });
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await currentStep(page)

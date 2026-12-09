@@ -76,7 +76,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test("the wizard's lists of hours come in at the size they keep", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   for (const day of ['sábado, 20 de junio', 'domingo, 21 de junio', 'martes, 23 de junio']) {

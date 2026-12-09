@@ -37,8 +37,7 @@ export class NewEventButton {
   }
 
   protected goOn(): void {
-    // Stryker disable next-line StringLiteral: an empty address is the home page too.
-    void this.router.navigateByUrl('/');
+    void this.router.navigateByUrl('/new');
   }
 
   protected startAnother(): void {

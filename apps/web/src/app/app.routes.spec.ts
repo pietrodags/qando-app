@@ -35,10 +35,17 @@ describe('appRoutes', () => {
     return harness.routeNativeElement?.querySelector('h1')?.textContent.trim();
   }
 
-  it('opens the event wizard at the home page', async () => {
+  it('opens the event wizard at its own address', async () => {
+    await harness.navigateByUrl('/new', CreatePage);
+
+    expect(TestBed.inject(Router).url).toBe('/new');
+    expect(TestBed.inject(Title).getTitle()).toBe('qando');
+  });
+
+  it('leads from the home page to the event wizard', async () => {
     await harness.navigateByUrl('/', CreatePage);
 
-    expect(TestBed.inject(Title).getTitle()).toBe('qando');
+    expect(TestBed.inject(Router).url).toBe('/new');
   });
 
   it('opens the step motion playground in development', async () => {

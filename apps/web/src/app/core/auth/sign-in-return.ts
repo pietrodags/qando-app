@@ -11,7 +11,7 @@ const SIGN_IN_PATH = '/sign-in';
  */
 export function signInFrom(url: string): Params {
   const { pathname } = new URL(url, 'http://qando');
-  if (pathname === '/') return {};
+  if (isStart(pathname)) return {};
   return pathname === SIGN_IN_PATH
     ? new DefaultUrlSerializer().parse(url).queryParams
     : { returnTo: url };
@@ -22,5 +22,10 @@ export function returnTarget(returnTo: string | undefined): string {
   // A path of this site: one slash, then anything but a second slash or a backslash.
   if (returnTo === undefined || !/^\/(?![/\\])/.test(returnTo)) return DEFAULT_TARGET;
   const { pathname } = new URL(returnTo, 'http://qando');
-  return pathname === '/' || pathname === SIGN_IN_PATH ? DEFAULT_TARGET : returnTo;
+  return isStart(pathname) || pathname === SIGN_IN_PATH ? DEFAULT_TARGET : returnTo;
+}
+
+/** The home page and the wizard: whoever signs in there goes on to "Mis eventos". */
+function isStart(pathname: string): boolean {
+  return pathname === '/' || pathname === '/new';
 }

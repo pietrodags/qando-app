@@ -7,8 +7,12 @@ Feature: The service is up
     When I ask the web how the service is
     Then it answers that the API and the database are up
 
-  Scenario: The home page opens the creation wizard
+  Scenario: The home page leads to the creation wizard
     When I open the home page
+    Then I am on step 1
+
+  Scenario: The creation wizard opens at its own address
+    When I open "/new"
     Then I am on step 1
 
   Scenario: The home page names its icon, qando's symbol as a picture search engines take

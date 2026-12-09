@@ -82,7 +82,7 @@ const DAYS = [
 
 /** The wizard up to `step`: 1 the title, 2 the calendar, 3 the times of four days, 4 the last. */
 async function wizard(page: Page, step: number): Promise<void> {
-  await page.goto('/');
+  await page.goto('/new');
   if (step === 1) return;
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
@@ -126,7 +126,7 @@ async function leave(page: Page, last: string): Promise<void> {
 }
 
 const pages: [string, (page: Page) => Promise<void>][] = [
-  ['the home page', (page) => wizard(page, 1)],
+  ["the wizard's first step", (page) => wizard(page, 1)],
   ["the wizard's dates step", (page) => wizard(page, 2)],
   ["the wizard's times step", (page) => wizard(page, 3)],
   ["the wizard's last step", (page) => wizard(page, 4)],

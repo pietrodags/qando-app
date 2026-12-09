@@ -57,7 +57,7 @@ for (const screen of textScreens) {
     test(`At ${screen.width}×${screen.height}, on the drawing, "Entrar" reads at 4.5:1 and the waves' button, where shown, at 3:1`, async ({
       page,
     }) => {
-      await page.goto('/');
+      await page.goto('/new');
       await drawn(page);
       await expectReadableOnTheDrawing(page, [page.getByRole('link', { name: 'Entrar' })]);
       const button = page.locator('app-waves-background button.motion');
@@ -141,7 +141,7 @@ test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test("Until the drawing is drawn, the page shows its paper's colour", async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await expect(page.locator('app-waves-background .drawing')).toHaveCSS(
       'background-color',
       'rgb(235, 232, 218)',
@@ -149,7 +149,7 @@ test.describe('on a laptop', () => {
   });
 
   test('The drawing is as tall as the window', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await drawn(page);
     const box = await page.locator('app-waves-background .drawing').boundingBox();
     expect(box?.height).toBe(await page.evaluate(() => window.innerHeight));
@@ -158,7 +158,7 @@ test.describe('on a laptop', () => {
   test('With a mouse, a button in the lower left corner starts the waves and pauses them', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await drawn(page);
     const button = page.locator('app-waves-background button.motion');
     await expect(button).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('on a laptop', () => {
     // A short window: the wizard's card reaches the screen's bottom.
     const height = 300;
     await page.setViewportSize({ width: 1280, height });
-    await page.goto('/');
+    await page.goto('/new');
     await drawn(page);
     const button = page.locator('app-waves-background button.motion');
     const card = currentStep(page);
@@ -225,7 +225,7 @@ test.describe('on a laptop', () => {
   });
 
   test('The drawing stays still while the page scrolls', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await drawn(page);
     // A page long enough to scroll; the strip at the left edge shows only the drawing.
     await page.evaluate(() => {

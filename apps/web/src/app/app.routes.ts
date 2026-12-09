@@ -9,8 +9,9 @@ import { openMyVoteLink } from './features/vote/my-vote-link';
 export function appRoutes(): Routes {
   const placeholder = () => import('./shared/ui/placeholder-page').then((m) => m.PlaceholderPage);
   return [
+    { path: '', pathMatch: 'full', redirectTo: 'new' },
     {
-      path: '',
+      path: 'new',
       loadComponent: () => import('./features/create/create-page').then((m) => m.CreatePage),
     },
     {

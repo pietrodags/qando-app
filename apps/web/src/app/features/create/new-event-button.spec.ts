@@ -45,7 +45,7 @@ describe('NewEventButton', () => {
       providers: [
         provideI18n(),
         provideRouter([
-          { path: '', component: Elsewhere },
+          { path: 'new', component: Elsewhere },
           { path: 'my-events', component: Elsewhere },
         ]),
       ],
@@ -119,7 +119,7 @@ describe('NewEventButton', () => {
       await render();
       await press(plus());
       expect(dialog()).toBeNull();
-      expect(url()).toBe('/');
+      expect(url()).toBe('/new');
       expect(openingDraft()).toEqual(newDraft());
     });
 
@@ -129,7 +129,7 @@ describe('NewEventButton', () => {
       expect(plus().hasAttribute('aria-haspopup')).toBe(false);
       await press(plus());
       expect(dialog()).toBeNull();
-      expect(url()).toBe('/');
+      expect(url()).toBe('/new');
       expect(openingDraft()).toEqual(newDraft());
     });
 
@@ -196,7 +196,7 @@ describe('NewEventButton', () => {
         'Tu evento aún no está creado. Si empiezas otro, se borrará lo que llevas hecho.',
       );
       await press(answer('Empezar otro'));
-      expect(url()).toBe('/');
+      expect(url()).toBe('/new');
       expect(openingDraft()).toEqual(newDraft());
     });
 
@@ -205,7 +205,7 @@ describe('NewEventButton', () => {
       await press(plus());
       await press(answer('Acabarlo'));
 
-      expect(url()).toBe('/');
+      expect(url()).toBe('/new');
       expect(openingDraft()).toEqual(halfMade());
     });
 
@@ -214,7 +214,7 @@ describe('NewEventButton', () => {
       await press(plus());
       await press(answer('Empezar otro'));
 
-      expect(url()).toBe('/');
+      expect(url()).toBe('/new');
       expect(halfMadeEvent()).toBeNull();
       expect(openingDraft()).toEqual(newDraft());
     });

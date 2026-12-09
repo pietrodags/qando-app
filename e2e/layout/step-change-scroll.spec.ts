@@ -174,7 +174,7 @@ test.describe('under a finger', () => {
 
   test('the tab of the step left behind is not lifted', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'layout phone', 'once, on a phone');
-    await page.goto('/');
+    await page.goto('/new');
     await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
 
     await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).tap();

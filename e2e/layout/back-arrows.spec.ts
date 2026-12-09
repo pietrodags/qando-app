@@ -189,7 +189,7 @@ test.beforeEach(async ({ page }) => {
 test("the pages' corner labels stand where the steps' do, as large, each with its dot", async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await stepsSettled(page);
   const step = currentStep(page);
   const steps = await cornerOf(step, step.locator('.step-label'));
