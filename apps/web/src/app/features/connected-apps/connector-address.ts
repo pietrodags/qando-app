@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { connectorPath } from '@qando/contracts';
+import { connectorAddress } from '../../core/api/connector-address';
 import { LinkCopier } from '../../shared/ui/link-copier';
 
 @Component({
@@ -23,7 +23,7 @@ import { LinkCopier } from '../../shared/ui/link-copier';
 })
 export class ConnectorAddress {
   private readonly copier = inject(LinkCopier);
-  protected readonly address = `${location.origin}${connectorPath}`;
+  protected readonly address = connectorAddress();
 
   protected copy(): Promise<void> {
     return this.copier.copy(this.address);

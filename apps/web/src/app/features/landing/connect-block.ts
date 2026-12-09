@@ -1,7 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, DestroyRef, type ElementRef, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { connectorPath } from '@qando/contracts';
+import { connectorAddress } from '../../core/api/connector-address';
 import { AssistantLogo } from '../../shared/ui/assistant-logo';
 import { copyText } from '../../shared/ui/link-copier';
 import { BrandText } from './brand-text';
@@ -28,7 +28,7 @@ export class ConnectBlock {
   private readonly ask = viewChild.required<ElementRef<HTMLElement>>('ask');
   private readonly help = viewChild<ElementRef<HTMLElement>>('help');
 
-  protected readonly address = `${location.origin}${connectorPath}`;
+  protected readonly address = connectorAddress();
   protected readonly claudeForm = `https://claude.ai/customize/connectors?${new URLSearchParams({
     modal: 'add-custom-connector',
     connectorName: 'qando',
