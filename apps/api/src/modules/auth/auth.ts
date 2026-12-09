@@ -44,6 +44,7 @@ import {
   type SignInCodeEmailData,
 } from './sign-in-code-email.js';
 import type { CodeDelivery, CodeRefusal, SignInCodes } from './sign-in.js';
+import { sessionDays } from './signed-in-mark.js';
 import { wholeRequests, type Queries } from './whole-requests.js';
 
 export interface AuthDependencies {
@@ -94,8 +95,6 @@ const cookiePrefix = 'qando';
 /** Wrong tries a code allows; the next try, even with the right code, finds it void. */
 const allowedAttempts = 5;
 
-/** From a session's last use, which renews it at most once a day. */
-const sessionDays = 90;
 const day = 24 * 60 * 60;
 
 const basePath = '/api/auth';

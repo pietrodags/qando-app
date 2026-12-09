@@ -16,6 +16,7 @@ import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
 import { quota } from '../../http/quota.js';
 import { ownPagesOnly, type Sessions } from '../../http/session.js';
+import { markSignedIn } from './signed-in-mark.js';
 
 export type CodeDelivery = 'sent' | 'not-delivered';
 
@@ -154,6 +155,7 @@ export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => 
       if (outcome.status === 'signed-in') {
         const { cookies, continueTo } = outcome;
         response.append('Set-Cookie', [...cookies]);
+        markSignedIn(response);
         response
           .status(200)
           .json({ signedIn: true, ...(continueTo !== undefined && { continueTo }) });

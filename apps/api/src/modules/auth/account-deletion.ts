@@ -15,6 +15,7 @@ import { routePath } from '../../http/route-path.js';
 import { quota } from '../../http/quota.js';
 import { signedInAccountId, signedInOnly, type Sessions } from '../../http/session.js';
 import { codeRefusalBody, type CodeDelivery, type CodeRefusal } from './sign-in.js';
+import { unmarkSignedIn } from './signed-in-mark.js';
 
 export type DeletionOutcome =
   | {
@@ -110,6 +111,7 @@ export function accountDeletionRouter(
       // clear it does not undo the answer.
       const cleared = await sessions.end(request.headers).catch(() => []);
       response.append('Set-Cookie', [...cleared]);
+      unmarkSignedIn(response);
       response.status(200).json({ deleted: true, events: outcome.events });
     },
   );

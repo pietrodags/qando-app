@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
 import type { Sessions } from '../../http/session.js';
 import { movingClock } from '../../test/moving-clock.js';
+import { markCleared } from '../../test/signed-in-mark.js';
 import {
   testDependencies,
   testSessionCookie,
@@ -166,7 +167,10 @@ describe('POST /api/me/deletion', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ deleted: true, events: 2 });
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(response.headers['set-cookie']).toEqual([`${testSessionCookie}=; Max-Age=0`]);
+    expect(response.headers['set-cookie']).toEqual([
+      `${testSessionCookie}=; Max-Age=0`,
+      markCleared,
+    ]);
     expect(tried).toEqual([{ accountId: 'ana', code: '482913' }]);
   });
 
@@ -181,6 +185,7 @@ describe('POST /api/me/deletion', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ deleted: true, events: 2 });
+    expect(response.headers['set-cookie']).toEqual([markCleared]);
   });
 
   it.each([

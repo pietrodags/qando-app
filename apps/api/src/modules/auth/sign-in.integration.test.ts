@@ -11,6 +11,7 @@ import { runMigrations } from '../../db/migrate.js';
 import { sessions, users } from '../../db/schema.js';
 import { smtpEmail } from '../../email/email.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { markSet } from '../../test/signed-in-mark.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from './auth.js';
 
@@ -168,6 +169,7 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
       expect.stringMatching(
         /^qando\.session_token=[^;]+; Max-Age=7776000; Path=\/; HttpOnly; SameSite=Lax$/,
       ),
+      markSet,
     ]);
     const [account] = await db.select().from(users).where(eq(users.email, 'hugo@example.com'));
     expect(account).toMatchObject({ emailVerified: true, name: '' });
