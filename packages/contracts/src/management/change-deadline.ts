@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { calendarDate } from '../calendar-values.js';
 import { defineEndpoint } from '../endpoint.js';
 import {

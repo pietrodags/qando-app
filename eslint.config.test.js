@@ -32,7 +32,7 @@ const forbidden = [
 ];
 
 const allowed = [
-  "import { z } from 'zod';",
+  "import * as z from 'zod';",
   "import { describe } from 'vitest';",
   "export const load = () => import('zod');",
 ];
@@ -57,6 +57,13 @@ describe.each(sharedFiles)('imports in %s', (filePath) => {
   it.each(allowed)('allows %s', async (code) => {
     expect(await restrictedImports(code, filePath)).toEqual([]);
   });
+
+  it.each(["import { z } from 'zod';", "import z from 'zod';"])(
+    'rejects the import that puts all of zod in the web: %s',
+    async (code) => {
+      expect(await restrictedImports(code, filePath)).toHaveLength(1);
+    },
+  );
 });
 
 it.each(["import express from 'express';", "export const load = () => import('pg');"])(

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /** A calendar date, `YYYY-MM-DD`, with no zone: whoever carries it says where it is read. */
 export const calendarDate = z.iso.date();

@@ -51,6 +51,13 @@ const moduleMocks = ['mock', 'doMock', 'unstable_mockModule'].map((property) => 
     'Do not mock modules: inject the collaborator instead, and replace only the edges (ports, clock, external services).',
 }));
 
+const wholeZod = {
+  selector:
+    "ImportDeclaration[source.value='zod'] > :matches(ImportSpecifier[imported.name='z'], ImportDefaultSpecifier)",
+  message:
+    "Write `import * as z from 'zod'`: with any other import the web downloads the whole of Zod, with its error messages in every language.",
+};
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -98,6 +105,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...chainedAssertions,
+        wholeZod,
         ...sharedPackageBoundaries.map(({ regex, message }) => ({
           selector: `ImportExpression[source.value=/${regex.replaceAll('/', '\\/')}/]`,
           message,
