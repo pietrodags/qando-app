@@ -32,7 +32,12 @@ export {
   type ConnectionNotFoundBody,
   type Disconnected,
 } from './auth/connected-applications.js';
-export { sessionEndpoint, signedInAccountSchema, type SignedInAccount } from './auth/session.js';
+export {
+  sessionEndpoint,
+  signedInAccountSchema,
+  signedInMark,
+  type SignedInAccount,
+} from './auth/session.js';
 export {
   crossSiteSessionSchema,
   signedOutSchema,

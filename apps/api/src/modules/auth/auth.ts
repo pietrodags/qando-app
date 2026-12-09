@@ -15,7 +15,7 @@ import type { Database } from '../../db/database.js';
 import type { EmailContent, SendEmail } from '../../email/email.js';
 import { describeError, type ErrorLogEntry } from '../../http/error-boundary.js';
 import { requestLimit } from '../../http/rate-limit.js';
-import type { Sessions } from '../../http/session.js';
+import { sessionDays, type Sessions } from '../../http/session.js';
 import {
   accounts,
   oauthAccessTokens,
@@ -94,8 +94,6 @@ const cookiePrefix = 'qando';
 /** Wrong tries a code allows; the next try, even with the right code, finds it void. */
 const allowedAttempts = 5;
 
-/** From a session's last use, which renews it at most once a day. */
-const sessionDays = 90;
 const day = 24 * 60 * 60;
 
 const basePath = '/api/auth';

@@ -6,7 +6,7 @@ The full contract is **generated**: Zod schemas in the shared `contracts` packag
 
 - REST over HTTPS, JSON bodies, base path `/api`.
 - **Credentials**:
-  - *Session*: the cookie `__Secure-qando.session_token` set by Better Auth (`qando.session_token` over plain HTTP, locally): HttpOnly, Secure, SameSite=Lax, valid 90 days from its last use and renewed at most once a day (the renewed cookie is sent back on any request that reads it). A change (any method but `GET`, `HEAD`, `OPTIONS`) that carries the cookie with a missing `Origin` or one other than qando's (`BETTER_AUTH_URL`) is refused `403 FORBIDDEN` before the session is read (CSRF); Better Auth's own routes check the same.
+  - *Session*: the cookie `__Secure-qando.session_token` set by Better Auth (`qando.session_token` over plain HTTP, locally): HttpOnly, Secure, SameSite=Lax, valid 90 days from its last use and renewed at most once a day (the renewed cookie is sent back on any request that reads it). A change (any method but `GET`, `HEAD`, `OPTIONS`) that carries the cookie with a missing `Origin` or one other than qando's (`BETTER_AUTH_URL`) is refused `403 FORBIDDEN` before the session is read (CSRF); Better Auth's own routes check the same. Beside it, `qando.signed_in`, which the pages can read and which opens nothing, says that the browser is signed in: set by signing in and by `GET /api/auth/session` with a session, cleared by that route without one, by signing out and by deleting the account.
   - *Management token*: header `X-Management-Token`.
   - *Vote-edit token*: header `X-Vote-Token`.
   - The participation and results IDs travel in the path.

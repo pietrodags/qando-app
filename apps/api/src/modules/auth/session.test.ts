@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { errorBoundary } from '../../http/error-boundary.js';
 import type { Sessions } from '../../http/session.js';
+import { markCleared, markSet } from '../../test/signed-in-mark.js';
 import { testSessionCookie, testSessions } from '../../test/test-dependencies.js';
 import { sessionRouter } from './session.js';
 
@@ -29,6 +30,7 @@ function readSessions(fail = false): Sessions & { reads: number } {
 
 function appWith(sessions: Sessions, logged: unknown[] = []) {
   return express()
+    .set('trust proxy', true)
     .use(sessionRouter(sessions))
     .use(errorBoundary((entry) => logged.push(entry)));
 }
@@ -49,7 +51,18 @@ describe('GET /api/auth/session', () => {
       .get('/api/auth/session')
       .set('Cookie', `${testSessionCookie}=ana`);
 
-    expect(response.headers['set-cookie']).toEqual(renewed);
+    expect(response.headers['set-cookie']).toEqual([...renewed, markSet]);
+  });
+
+  it('marks the browser as signed in, for its pages to read, over HTTPS alone where qando is', async () => {
+    const response = await request(appWith(readSessions()))
+      .get('/api/auth/session')
+      .set('X-Forwarded-Proto', 'https')
+      .set('Cookie', `${testSessionCookie}=ana`);
+
+    expect(response.headers['set-cookie']).toContainEqual(
+      expect.stringMatching(/^qando\.signed_in=1; .*; Secure; SameSite=Lax$/),
+    );
   });
 
   it('answers null to a browser without a session, reading nothing', async () => {
@@ -60,8 +73,18 @@ describe('GET /api/auth/session', () => {
     expect(response.status).toBe(200);
     expect(response.body).toBeNull();
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(response.headers['set-cookie']).toBeUndefined();
     expect(sessions.reads).toBe(0);
+  });
+
+  it.each([
+    ['without a session', 'qando.signed_in=1'],
+    ['whose session ended', `qando.signed_in=1; ${testSessionCookie}=ended`],
+  ])('takes the mark from a browser %s', async (_name, cookie) => {
+    const response = await request(appWith(readSessions()))
+      .get('/api/auth/session')
+      .set('Cookie', cookie);
+
+    expect(response.headers['set-cookie']).toEqual([markCleared]);
   });
 
   it('answers null to a session that expired or was signed out', async () => {
@@ -81,6 +104,7 @@ describe('GET /api/auth/session', () => {
       .set('Cookie', `${testSessionCookie}=ana`);
 
     expect(response.status).toBe(500);
+    expect(response.headers['set-cookie']).toBeUndefined();
     expect(response.headers['cache-control']).toBe('no-store');
     expect(logged).toHaveLength(1);
   });

@@ -602,7 +602,7 @@
     }
   },
   "privacy": {
-    "updated": "Última actualización: 27 de noviembre de 2026",
+    "updated": "Última actualización: 9 de diciembre de 2026",
     "intro": "qando lo ofrece <strong>Pietro D’Agostino</strong>. Para cualquier pregunta sobre tus datos, escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>.",
     "privacy": "Privacidad",
     "kept": {
@@ -638,7 +638,7 @@
     },
     "cookies": {
       "title": "Cookies",
-      "text": "qando usa una sola cookie: la de tu sesión, cuando entras con tu email, para no pedirte el código cada vez. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos."
+      "text": "qando usa dos cookies cuando entras con tu email: la de tu sesión, para no pedirte el código cada vez, y otra que solo dice que has entrado, para abrirte qando sin pasar por la página de presentación. Las dos se borran al cerrar sesión. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos."
     },
     "rights": {
       "title": "Ver o borrar tus datos",

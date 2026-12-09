@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import { movingClock } from '../../test/moving-clock.js';
+import { markSet } from '../../test/signed-in-mark.js';
 import { testDependencies, testTrustedOrigin } from '../../test/test-dependencies.js';
 import type { CodeDelivery, SignInCodes, SignInOutcome } from './sign-in.js';
 
@@ -278,7 +279,10 @@ describe('POST /api/auth/sign-in', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
-    expect(response.headers['set-cookie']).toEqual(['qando.session_token=abc; Path=/; HttpOnly']);
+    expect(response.headers['set-cookie']).toEqual([
+      'qando.session_token=abc; Path=/; HttpOnly',
+      markSet,
+    ]);
     expect(response.body).toEqual({ signedIn: true });
     expect(tried).toEqual([{ email: 'ana@example.com', code: '482915' }]);
   });
@@ -368,7 +372,10 @@ describe('POST /api/auth/sign-in', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.headers['set-cookie']).toEqual(['qando.session_token=abc; Path=/; HttpOnly']);
+    expect(response.headers['set-cookie']).toEqual([
+      'qando.session_token=abc; Path=/; HttpOnly',
+      markSet,
+    ]);
     expect(response.body).toEqual({ signedIn: true, continueTo });
     expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', connectionRequest }]);
   });

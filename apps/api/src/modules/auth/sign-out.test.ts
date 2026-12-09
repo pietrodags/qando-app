@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { errorBoundary } from '../../http/error-boundary.js';
 import type { Sessions } from '../../http/session.js';
+import { markCleared } from '../../test/signed-in-mark.js';
 import {
   testSessionCookie,
   testSessions,
@@ -44,7 +45,7 @@ describe('POST /api/auth/sign-out', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ signedOut: true });
-    expect(response.headers['set-cookie']).toEqual(cleared);
+    expect(response.headers['set-cookie']).toEqual([...cleared, markCleared]);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(sessions.ended).toEqual([session]);
   });
@@ -55,7 +56,7 @@ describe('POST /api/auth/sign-out', () => {
     const response = await request(appWith(sessions)).post('/api/auth/sign-out');
 
     expect(response.status).toBe(200);
-    expect(response.headers['set-cookie']).toEqual(cleared);
+    expect(response.headers['set-cookie']).toEqual([...cleared, markCleared]);
     expect(sessions.ended).toEqual([undefined]);
   });
 

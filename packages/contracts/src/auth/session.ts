@@ -13,6 +13,12 @@ export const signedInAccountSchema = z
 
 export type SignedInAccount = z.infer<typeof signedInAccountSchema>;
 
+/**
+ * The cookie, readable by the pages, of a browser signed in: a hint for what cannot wait for
+ * `sessionEndpoint`, whose answer is the truth. It opens nothing.
+ */
+export const signedInMark = 'qando.signed_in';
+
 export const sessionEndpoint = defineEndpoint({
   method: 'get',
   path: '/api/auth/session',
