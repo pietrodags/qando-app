@@ -45,6 +45,17 @@ test('Shift+Tab from what follows the "+" of a range comes back to it, then to i
   );
 });
 
+test('the "+" of a range, shown by the keys, saves it when the mouse presses it', async ({
+  page,
+}) => {
+  await rangeWithTheKeyboard(page);
+  await saveRange(page).click();
+
+  await expect(
+    currentStep(page).getByRole('button', { name: 'Lun 29 a Mar 30', exact: true }),
+  ).toHaveCount(1);
+});
+
 test('the "+" of a range, not shown, lets the mouse find what is under it', async ({ page }) => {
   await rangeWithTheKeyboard(page);
   await page.locator('body').click({ position: { x: 1, y: 1 } });

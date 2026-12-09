@@ -26,7 +26,7 @@ test('the day where a range begins reads at 4.5:1 on its green', async ({ page }
   await expectReadable(page, anchor);
 });
 
-test('a saved range of days under the mouse keeps its middle days faint, its ends at 4.5:1', async ({
+test('a range of days under the mouse keeps its middle days faint, its ends at 4.5:1', async ({
   page,
 }) => {
   await openDates(page);
@@ -36,9 +36,6 @@ test('a saved range of days under the mouse keeps its middle days faint, its end
   }
   await expect(focusedDay).toHaveAccessibleName(/^jueves, 25 de junio/);
   await page.keyboard.press('Enter');
-  await currentStep(page)
-    .getByRole('button', { name: 'Guardar el rango del 22 de junio al 25 de junio' })
-    .click();
 
   await currentStep(page)
     .getByRole('button', { name: /^lunes, 22 de junio/ })
