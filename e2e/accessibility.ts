@@ -11,9 +11,8 @@ const ROUNDS = 3;
 
 /**
  * A page whose markup has not changed since its last check is not checked again. One that changes
- * while axe reads it (a toast that comes in once a request answers, after the step has ended) may
- * have been read mid-animation, so it is read again at rest; one that keeps changing is judged by
- * its last reading.
+ * while axe reads it (a toast that comes in once a request answers, after the step has ended) is
+ * read again; one that keeps changing is judged by its last reading.
  */
 export async function expectAccessible(page: Page): Promise<void> {
   if (page.isClosed() || page.url() === 'about:blank') return;
@@ -23,7 +22,9 @@ export async function expectAccessible(page: Page): Promise<void> {
     await settled(page);
     markup = await page.content();
     if (lastChecked.get(page) === markup) return;
+    await showPaper(page);
     ({ violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze());
+    await hidePaper(page);
     if ((await page.content()) === markup) break;
   }
   lastChecked.set(page, markup);
@@ -33,4 +34,22 @@ export async function expectAccessible(page: Page): Promise<void> {
       `${id} (${impact ?? 'unknown'}): ${help} — ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
   );
   expect(found, `accessibility violations on ${page.url()}`).toEqual([]);
+}
+
+/**
+ * Where the scrollbars take room, axe takes the grey that frames the page for what is behind the
+ * words drawn straight on the drawing: while it reads, the page's paper is there instead.
+ */
+async function showPaper(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const paper = new CSSStyleSheet();
+    paper.replaceSync('html[data-scrollbar-room] { background: var(--q-page-bg); }');
+    document.adoptedStyleSheets.push(paper);
+  });
+}
+
+async function hidePaper(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.adoptedStyleSheets.pop();
+  });
 }

@@ -1,5 +1,4 @@
 @use 'breakpoints' as bp;
-@use 'controls';
 
 .header {
   display: flex;
@@ -22,17 +21,4 @@
   // `width`/`height` in the template are the intrinsic size (aspect ratio); the token sets it.
   width: auto;
   height: var(--q-logo-height);
-}
-
-.sign-in {
-  display: inline-flex;
-  padding: var(--q-space-2);
-  border-radius: var(--q-radius-2xs);
-  color: var(--q-text);
-  @include controls.line-icon-hover;
-}
-
-.icon {
-  width: var(--q-icon-size);
-  height: var(--q-icon-size);
 }

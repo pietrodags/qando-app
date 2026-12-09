@@ -1,0 +1,201 @@
+@use 'breakpoints' as bp;
+@use 'landing';
+
+:host {
+  @include landing.tokens;
+
+  position: relative;
+  display: block;
+  font-family: var(--q-font-brand);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--q-space-8);
+}
+
+.home {
+  display: inline-flex;
+  border-radius: var(--q-radius-2xs);
+}
+
+.logo {
+  display: block;
+  width: auto;
+  height: var(--q-logo-height);
+}
+
+.links {
+  display: flex;
+  margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
+  // Together, the size and the weight draw the letters as thick as the corner's icon (1.5 px).
+  font-size: var(--q-fs-md-plus);
+  font-weight: var(--q-fw-bold);
+}
+
+app-account-corner {
+  position: fixed;
+  top: var(--q-landing-corner-top);
+  right: var(--q-space-8);
+  z-index: var(--q-z-background-toggle);
+}
+
+.links a,
+.foot a {
+  color: var(--q-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--q-text-strong);
+  }
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--q-landing-hero-padding);
+  text-align: center;
+
+  app-now-pill {
+    position: absolute;
+    top: var(--q-landing-now-top);
+  }
+}
+
+h1 {
+  @include landing.heading(var(--q-landing-title-size));
+}
+
+h2 {
+  @include landing.heading;
+}
+
+.lead {
+  @include landing.lead;
+}
+
+.free {
+  margin: 0;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--q-cta-padding);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-cta-bg);
+  box-shadow: var(--q-cta-shadow);
+  color: var(--q-on-cta);
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-fw-bold);
+  text-decoration: none;
+  transition:
+    transform var(--q-duration-base) var(--q-cta-ease),
+    box-shadow var(--q-duration-base) var(--q-ease-out),
+    background-color var(--q-duration-base) var(--q-ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--q-cta-hover-bg);
+      box-shadow: var(--q-cta-hover-shadow);
+      transform: var(--q-cta-hover-move);
+    }
+  }
+
+  &:active {
+    transform: var(--q-cta-press-move);
+  }
+}
+
+.icon {
+  justify-content: center;
+  width: var(--q-cta-size);
+  height: var(--q-cta-size);
+  margin-top: var(--q-space-11);
+  padding: 0;
+
+  svg {
+    width: var(--q-cta-icon-size);
+    height: var(--q-cta-icon-size);
+  }
+}
+
+.hint {
+  margin: var(--q-landing-hint-drop) 0 0;
+  color: var(--q-text-emph);
+  font-weight: var(--q-fw-bold);
+  text-wrap: balance;
+
+  // In the text's flow: it follows the last word when the line wraps.
+  svg {
+    width: var(--q-icon-size-sm);
+    height: var(--q-icon-size-sm);
+    margin-left: var(--q-space-2);
+    vertical-align: var(--q-landing-hint-icon-drop);
+  }
+}
+
+.ending {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--q-landing-ending-height);
+  margin-top: var(--q-landing-ending-margin);
+}
+
+.closing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--q-space-11);
+  padding: var(--q-landing-closing-padding);
+  text-align: center;
+
+  @media (min-width: 760px) {
+    flex-direction: row;
+  }
+}
+
+// The date and the time in the middle of the line, or on a line of their own over it where they
+// would stand on the link.
+.foot {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--q-space-7) var(--q-space-9);
+  min-height: var(--q-landing-foot-height);
+  padding: var(--q-space-8);
+  font-size: var(--q-fs-md);
+
+  app-now-pill {
+    grid-column: 1 / -1;
+    justify-self: center;
+    order: -1;
+  }
+
+  @include bp.from-desktop {
+    display: flex;
+
+    app-now-pill {
+      position: absolute;
+      left: 50%;
+      order: 0;
+      translate: -50% 0;
+    }
+  }
+}
+
+.foot a {
+  color: var(--q-text-strong);
+}
+
+.foot-logo {
+  width: auto;
+  height: var(--q-landing-foot-logo-height);
+  opacity: var(--q-landing-foot-logo-opacity);
+}

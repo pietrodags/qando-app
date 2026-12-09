@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -42,6 +43,9 @@ interface DrawnLayer {
   styleUrl: './waves-background.scss',
 })
 export class WavesBackground {
+  /** The waves follow the mouse from the start, with no button. */
+  readonly alwaysMoving = input<boolean>(false);
+
   private readonly reducedMotion = screenMatches('(prefers-reduced-motion: reduce)');
   private readonly touch = screenMatches(TOUCH_QUERY);
   private readonly drawing = viewChild.required<ElementRef<HTMLElement>>('drawing');
@@ -49,11 +53,13 @@ export class WavesBackground {
   private readonly motion = viewChild<ElementRef<HTMLElement>>('motion');
 
   protected readonly playing = signal(remembered());
-  protected readonly hasButton = computed(() => !this.touch() && !this.reducedMotion());
+  protected readonly hasButton = computed(
+    () => !this.alwaysMoving() && !this.touch() && !this.reducedMotion(),
+  );
   protected readonly crowded = signal(false);
   protected readonly viewBox = `0 0 ${wideWaves.width} ${wideWaves.height}`;
   private readonly moving = computed(
-    () => !this.reducedMotion() && (this.touch() || this.playing()),
+    () => !this.reducedMotion() && (this.alwaysMoving() || this.touch() || this.playing()),
   );
 
   private readonly field = new WaveField(wideWaves);

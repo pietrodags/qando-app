@@ -4,11 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { installTestScreen } from '../test/media-queries';
 import { appRoutes } from './app.routes';
 import { provideI18n } from './core/i18n/provide-i18n';
 import { StepStackPlayground } from './dev/step-stack-playground';
 import { ConnectPage } from './features/connect/connect-page';
 import { CreatePage } from './features/create/create-page';
+import { LandingPage } from './features/landing/landing-page';
 import { ManagePage } from './features/manage/manage-page';
 import { OptionsEditor } from './features/manage/options-editor';
 import { NotFoundPage } from './features/not-found/not-found-page';
@@ -52,6 +54,17 @@ describe('appRoutes', () => {
     await harness.navigateByUrl('/dev/step-stack', StepStackPlayground);
 
     expect(harness.routeNativeElement?.querySelector('app-step-stack')).not.toBeNull();
+  });
+
+  it('opens the landing in development, with a header and a background of its own', async () => {
+    installTestScreen();
+    await harness.navigateByUrl('/dev/landing', LandingPage);
+
+    expect(heading()).toBe('¿Cuándo quedamos?');
+    expect(TestBed.inject(Title).getTitle()).toBe('qando');
+    expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.data).toEqual({
+      ownFrame: true,
+    });
   });
 
   it('opens the voting page on the event of the participation link', async () => {

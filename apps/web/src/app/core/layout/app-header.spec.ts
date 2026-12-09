@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { literalValues } from '../../../styles/token-usage';
 import { provideI18n } from '../i18n/provide-i18n';
+import accountCornerStyles from './account-corner.scss' with { loader: 'text' };
 import { AppHeader } from './app-header';
 import headerStyles from './app-header.scss' with { loader: 'text' };
 
@@ -34,6 +35,7 @@ describe('AppHeader', () => {
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(headerStyles)).toEqual([]);
+    expect(literalValues(accountCornerStyles)).toEqual([]);
   });
 
   it('is the page banner', async () => {

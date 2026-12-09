@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, over, parseColor, readCustomProperties } from './contrast';
+import landingSource from './_landing.scss' with { loader: 'text' };
 import paletteSource from './_palette.scss' with { loader: 'text' };
 import tokensSource from './_tokens.scss' with { loader: 'text' };
 
 // Read inside each test, never when the file loads: a value built at load time turns the
 // helpers' mutants static, which mutation testing can only check by running every test.
 function tokens(): Map<string, string> {
-  return readCustomProperties(paletteSource + tokensSource);
+  // The landing's last: of a token with two values, the first is the one read.
+  return readCustomProperties(paletteSource + tokensSource + landingSource);
 }
 
 function token(name: string): string {
@@ -97,6 +99,7 @@ const textPairs: Record<string, string[]> = {
   '--q-on-unavailable-bar': ['--q-unavailable-bg'],
   '--q-on-toast': ['--q-toast-bg'],
   '--q-on-lit': ['--q-lit'],
+  '--q-on-cta': ['--q-cta-bg', '--q-cta-hover-bg'],
   // Under the scrim, white is the worst case for light text.
   '--q-on-scrim': ['--q-scrim over --q-surface'],
   '--q-on-success-subtle': ['--q-success-bg'],

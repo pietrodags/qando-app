@@ -4,6 +4,7 @@ import type { ConnectingApplication } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { AssistantName } from './assistant-name';
+import logoStyles from './assistant-logo.scss' with { loader: 'text' };
 import nameStyles from './assistant-name.scss' with { loader: 'text' };
 
 describe('AssistantName', () => {
@@ -29,6 +30,7 @@ describe('AssistantName', () => {
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(nameStyles)).toEqual([]);
+    expect(literalValues(logoStyles)).toEqual([]);
   });
 
   it("shows Claude's logo, then the name, for Claude", async () => {
@@ -37,7 +39,7 @@ describe('AssistantName', () => {
     expect(logos(host)).toEqual(['logo claude']);
     expect(text(host)).toBe('Claude');
     const named = host.querySelector('.named')!;
-    expect(named.firstElementChild?.tagName).toBe('svg');
+    expect(named.firstElementChild?.querySelector('svg')).not.toBeNull();
     expect(text(named.lastChild)).toBe('Claude');
   });
 

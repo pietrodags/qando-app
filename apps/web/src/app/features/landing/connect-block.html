@@ -1,0 +1,68 @@
+<section class="block" id="ia" tabindex="-1" aria-labelledby="ia-title">
+  <div class="inside">
+    <div class="words">
+      <h2 id="ia-title">{{ 'landing.connect.title' | transloco }}</h2>
+      <p class="lead"><app-brand-text [text]="'landing.connect.lead' | transloco" /></p>
+      <div class="connect">
+        <a class="connect-with" target="_blank" rel="noopener" [href]="claudeForm">
+          <app-assistant-logo assistant="claude" />{{ 'landing.connect.claude' | transloco }}
+        </a>
+        <button
+          #ask
+          class="connect-with"
+          type="button"
+          aria-controls="chatgpt-help"
+          [attr.aria-expanded]="helping()"
+          (click)="toggleHelp()"
+        >
+          <app-assistant-logo assistant="chatgpt" />{{ 'landing.connect.chatgpt' | transloco }}
+        </button>
+        <span class="visually-hidden" role="status">{{
+          copied() ? ('landing.connect.help.copied' | transloco) : ''
+        }}</span>
+        @if (helping()) {
+          <div #help class="help" id="chatgpt-help">
+            <p class="help-title">
+              <app-brand-text [text]="'landing.connect.help.title' | transloco" />
+            </p>
+            <ol class="steps">
+              <li>{{ 'landing.connect.help.add' | transloco }}</li>
+              <li>
+                <app-brand-text
+                  [text]="
+                    (refused() ? 'landing.connect.help.paste' : 'landing.connect.help.pasteCopied')
+                      | transloco
+                  "
+                />
+              </li>
+            </ol>
+            <div class="address">
+              <code>{{ address }}</code>
+              <button class="copy" type="button" (click)="copy()">
+                {{
+                  (copied() ? 'landing.connect.help.copied' : 'landing.connect.help.copy')
+                    | transloco
+                }}
+              </button>
+            </div>
+            <a
+              class="connect-with"
+              target="_blank"
+              rel="noopener"
+              href="https://chatgpt.com/plugins"
+              >{{ 'landing.connect.help.open' | transloco }}</a
+            >
+          </div>
+        }
+      </div>
+    </div>
+    <div class="chat" aria-hidden="true">
+      <img class="mark" ngSrc="/icon.png" width="192" height="192" alt="" />
+      <p class="bubble asked">{{ 'landing.connect.example.asked' | transloco }}</p>
+      <p class="bubble answered">
+        {{ 'landing.connect.example.answered' | transloco }}
+        <span class="link">qando.app/vote/…</span>
+      </p>
+    </div>
+  </div>
+</section>

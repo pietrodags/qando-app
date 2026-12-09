@@ -1,0 +1,18 @@
+@use 'controls';
+
+:host {
+  display: inline-flex;
+}
+
+.sign-in {
+  display: inline-flex;
+  padding: var(--q-space-2);
+  border-radius: var(--q-radius-2xs);
+  color: var(--q-text);
+  @include controls.line-icon-hover;
+}
+
+.icon {
+  width: var(--q-icon-size);
+  height: var(--q-icon-size);
+}

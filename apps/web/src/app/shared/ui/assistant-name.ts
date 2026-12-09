@@ -1,14 +1,14 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type { ConnectingApplication } from '@qando/contracts';
-
-type Assistant = 'claude' | 'claude-code' | 'chatgpt';
+import { type Assistant, AssistantLogo } from './assistant-logo';
 
 /** Where the name goes in a sentence of the catalogue: a character no sentence holds. */
 const NAME = '';
 
 @Component({
   selector: 'app-assistant-name',
+  imports: [AssistantLogo],
   styleUrl: './assistant-name.scss',
   templateUrl: './assistant-name.html',
 })
