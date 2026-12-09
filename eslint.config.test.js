@@ -1,6 +1,3 @@
-// The shared packages hold qando's rules and the shape on the wire, so they must not depend on a
-// framework, the database or an app. These tests lint code through the real `eslint.config.js`,
-// placed at an existing file of each package so the type-aware rules can resolve it.
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -46,7 +43,7 @@ beforeAll(() => {
 
 async function restrictedImports(code, filePath) {
   const [result] = await eslint.lintText(`${code}\nexport {};\n`, { filePath });
-  return result.messages.filter((message) => boundaryRules.has(message.ruleId));
+  return result.messages.filter(({ fatal, ruleId }) => fatal || boundaryRules.has(ruleId));
 }
 
 describe.each(sharedFiles)('imports in %s', (filePath) => {

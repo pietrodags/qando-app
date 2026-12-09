@@ -95,9 +95,6 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
 
-  // Shared packages: qando's rules and the shape on the wire, free of frameworks, the database
-  // and the apps, so both apps can use them and the domain stays pure. Static imports, re-exports,
-  // `import x = require()` and dynamic `import()` are all checked against the same groups.
   {
     files: ['packages/**/*.ts'],
     rules: {
