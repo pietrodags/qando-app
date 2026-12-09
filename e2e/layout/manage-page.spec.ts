@@ -70,7 +70,6 @@ test('the token leaves the address bar and the history', async ({ page }) => {
   await open(page);
 
   expect(new URL(page.url()).hash).toBe('');
-  // Back goes to the page before the link, never to the link with its token.
   await page.goBack();
   expect(page.url()).not.toContain('#t=');
   expect(new URL(page.url()).pathname).toBe('/new');

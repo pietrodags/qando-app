@@ -25,7 +25,6 @@ export function returnTarget(returnTo: string | undefined): string {
   return isStart(pathname) || pathname === SIGN_IN_PATH ? DEFAULT_TARGET : returnTo;
 }
 
-/** The home page and the wizard: whoever signs in there goes on to "Mis eventos". */
 function isStart(pathname: string): boolean {
   return pathname === '/' || pathname === '/new';
 }

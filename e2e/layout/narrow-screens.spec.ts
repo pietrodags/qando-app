@@ -80,7 +80,10 @@ const DAYS = [
   'jueves, 25 de junio',
 ];
 
-/** The wizard up to `step`: 1 the title, 2 the calendar, 3 the times of four days, 4 the last. */
+/**
+ * The wizard up to `step`: 1 the title, 2 the calendar, 3 the times of four days, 4 their summary,
+ * 5 the last.
+ */
 async function wizard(page: Page, step: number): Promise<void> {
   await page.goto('/new');
   if (step === 1) return;
@@ -93,6 +96,10 @@ async function wizard(page: Page, step: number): Promise<void> {
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   if (step === 3) return;
   await leave(page, 'Siguiente');
+  await expect(currentStep(page).getByText('¿Confirmas?', { exact: true })).toBeVisible();
+  if (step === 4) return;
+  await leave(page, 'Siguiente');
+  await expect(currentStep(page)).toHaveAccessibleName('último paso');
 }
 
 /** The voting page up to `step`: 1 the name, 2 the days, 3 the times, 4 the end. */
@@ -129,7 +136,8 @@ const pages: [string, (page: Page) => Promise<void>][] = [
   ["the wizard's first step", (page) => wizard(page, 1)],
   ["the wizard's dates step", (page) => wizard(page, 2)],
   ["the wizard's times step", (page) => wizard(page, 3)],
-  ["the wizard's last step", (page) => wizard(page, 4)],
+  ["the wizard's summary of the times", (page) => wizard(page, 4)],
+  ["the wizard's last step", (page) => wizard(page, 5)],
   ["the voting page's name step", (page) => voting(page, 1)],
   ["the voting page's days step", (page) => voting(page, 2)],
   ["the voting page's times step", (page) => voting(page, 3)],

@@ -50,7 +50,6 @@ describe('NewEventButton', () => {
         ]),
       ],
     });
-    // On "Mis eventos", so that a press is what brings the wizard.
     await TestBed.inject(Router).navigateByUrl('/my-events');
   });
 
