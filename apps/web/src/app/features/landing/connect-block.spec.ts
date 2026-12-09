@@ -271,4 +271,13 @@ describe('ConnectBlock', () => {
 
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('gone while the address is being copied, starts no wait', async () => {
+    chatGpt().click();
+
+    fixture.destroy();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
