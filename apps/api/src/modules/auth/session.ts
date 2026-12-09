@@ -18,7 +18,6 @@ export function sessionRouter(sessions: Sessions): Router {
         return;
       }
       const { account, renewedCookies } = await sessions.read(request.headers);
-      // Appending none sends no header.
       response.append('Set-Cookie', [...renewedCookies]);
       if (account) markSignedIn(response);
       else unmarkSignedIn(response);

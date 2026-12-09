@@ -15,7 +15,7 @@ import type { Database } from '../../db/database.js';
 import type { EmailContent, SendEmail } from '../../email/email.js';
 import { describeError, type ErrorLogEntry } from '../../http/error-boundary.js';
 import { requestLimit } from '../../http/rate-limit.js';
-import type { Sessions } from '../../http/session.js';
+import { sessionDays, type Sessions } from '../../http/session.js';
 import {
   accounts,
   oauthAccessTokens,
@@ -44,7 +44,6 @@ import {
   type SignInCodeEmailData,
 } from './sign-in-code-email.js';
 import type { CodeDelivery, CodeRefusal, SignInCodes } from './sign-in.js';
-import { sessionDays } from './signed-in-mark.js';
 import { wholeRequests, type Queries } from './whole-requests.js';
 
 export interface AuthDependencies {

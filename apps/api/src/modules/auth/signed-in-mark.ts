@@ -1,8 +1,6 @@
 import { signedInMark } from '@qando/contracts';
 import type { CookieOptions, Response } from 'express';
-
-/** From a session's last use, which renews it at most once a day. */
-export const sessionDays = 90;
+import { sessionDays } from '../../http/session.js';
 
 export function markSignedIn(response: Response): void {
   response.cookie(signedInMark, '1', {
