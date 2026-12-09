@@ -376,7 +376,10 @@ app-hold-ring {
     @include controls.corner-control-in-tab-order;
   }
 
+  // `:active`: a "+" shown only by its day's focus loses it to the press, and the release would
+  // land on what is under it.
   &.offered,
+  &:active,
   &:focus-visible,
   .adding &,
   .grid:has(.day:focus-visible) &.reachable {
