@@ -42,6 +42,7 @@ describe('MyEventsPage', () => {
           { path: 'sign-in', component: Elsewhere },
           { path: 'manage/:eventId', component: Elsewhere },
           { path: '', component: Elsewhere },
+          { path: 'new', component: Elsewhere },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -184,7 +185,7 @@ describe('MyEventsPage', () => {
     return button instanceof HTMLButtonElement ? button : null;
   }
 
-  it('ends the card, under the list, with a round "+" leading to the start page', async () => {
+  it('ends the card, under the list, with a round "+" leading to the wizard', async () => {
     const fixture = await listed([excursion, dinner]);
     expect(plus(fixture)?.previousElementSibling?.tagName).toBe('UL');
     expect(plus(fixture)?.classList).toContain('create');
@@ -194,13 +195,11 @@ describe('MyEventsPage', () => {
     expect(create?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('opens the start page from the "+"', async () => {
+  it('opens the wizard from the "+"', async () => {
     const fixture = await listed([excursion]);
-    // Somewhere else first, so the press is what brings the start page.
-    await TestBed.inject(Router).navigateByUrl('/manage/ExcUrs10n');
     createLink(fixture)?.click();
     await fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/');
+    expect(TestBed.inject(Router).url).toBe('/new');
   });
 
   it('says there are no events yet, the same "+" under it', async () => {

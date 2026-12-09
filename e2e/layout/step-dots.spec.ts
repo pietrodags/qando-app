@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test('every step of the wizard has the same salmon dot beside its label', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   expect(await dotOf(currentStep(page))).toBe(DOT);
 
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');

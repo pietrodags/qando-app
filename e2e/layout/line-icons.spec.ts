@@ -8,7 +8,7 @@ const account = { name: 'Ana', email: 'ana@example.com' };
 
 async function open(page: Page, session: typeof account | null): Promise<void> {
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: session }));
-  await page.goto('/');
+  await page.goto('/new');
 }
 
 function opacity(icon: Locator): Promise<string> {

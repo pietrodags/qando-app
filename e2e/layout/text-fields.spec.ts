@@ -85,7 +85,7 @@ async function expectExampleInFieldsGrey(field: Locator): Promise<void> {
 }
 
 test("the wizard's title: typed text and the keyboard-only ring", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await expectTextField(page, page.getByLabel('¿Qué organizamos?'), 'C');
 });
 
@@ -93,7 +93,7 @@ test("the wizard's last step, the organizer's name: typed text and the keyboard-
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await page.getByLabel('¿Qué organizamos?').fill('Cena de verano');
   // The step's own "Siguiente": the step before keeps its own on screen while it folds away.
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
@@ -106,7 +106,7 @@ test("the example in the wizard's email field is in the fields' grey, not the br
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await page.getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await page.getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();

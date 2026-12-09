@@ -52,7 +52,7 @@ async function roomUnderLabel(page: Page, first: Locator): Promise<number> {
 
 async function toLastStep(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();
@@ -61,7 +61,7 @@ async function toLastStep(page: Page): Promise<void> {
 }
 
 test('step 1 asks its question with room under its label', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
 
   const room = await roomUnderLabel(page, page.getByText('¿Qué organizamos?', { exact: true }));
 
@@ -228,7 +228,7 @@ test("every step's question is bold in the brand's typeface, in the text's grey"
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   const question = (text: string): Locator => currentStep(page).getByText(text, { exact: true });
   const expectQuestion = async (text: Locator): Promise<void> => {
     await expectBrandBold(text);
@@ -253,7 +253,7 @@ test("every step's question is bold in the brand's typeface, in the text's grey"
 
 async function toDatesWithADay(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).focus();

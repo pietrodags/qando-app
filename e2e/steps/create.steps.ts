@@ -67,11 +67,11 @@ Then("the API answers with the authorization server's metadata", async () => {
 });
 
 When('I open the creation wizard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
 });
 
 Given('I have opened the creation wizard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(currentStep(page)).toHaveAccessibleName('paso 1');
 });
 
@@ -160,7 +160,7 @@ Then('the title field holds {string}', async ({ page }, title: string) => {
 });
 
 async function goOnToLastStep(page: Page, title: string, date: string): Promise<void> {
-  if (page.url() === 'about:blank') await page.goto('/');
+  if (page.url() === 'about:blank') await page.goto('/new');
   await onStep(page, 1);
   await titleField(page).fill(title);
   await next(page).click();
@@ -184,7 +184,7 @@ When(
 Given(
   'I have gone on to the last step with the name {string} proposed',
   async ({ page }, name: string) => {
-    await page.goto('/');
+    await page.goto('/new');
     await goOnToLastStep(page, 'Cena de verano', '2026-07-06');
     // Typed only once the name proposed has arrived: it is never typed over.
     await expect(nameField(page)).toHaveValue(name);
@@ -236,7 +236,7 @@ When('I type the title {string} and press Enter', async ({ page }, title: string
 });
 
 Given('I am on the dates step of the creation wizard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await titleField(page).fill('Cena de verano');
   await next(page).click();
   await onStep(page, 2);
@@ -743,7 +743,7 @@ When('I go on to the times step', async ({ page, hasTouch }) => {
 Given(
   'I am on the times step with the dates {string} and {string}',
   async ({ page }, first: string, second: string) => {
-    await page.goto('/');
+    await page.goto('/new');
     await titleField(page).fill('Cena de verano');
     await next(page).click();
     await day(page, first).click();
@@ -1455,7 +1455,7 @@ async function markTime(
 Given(
   'I have chosen the date {string} and the date {string} with the times {string} and {string}',
   async ({ page, hasTouch }, first: string, second: string, time: string, other: string) => {
-    await page.goto('/');
+    await page.goto('/new');
     await titleField(page).fill('Cena de verano');
     await next(page).click();
     await onStep(page, 2);
@@ -1511,7 +1511,7 @@ export async function reachLastStep(
   name = 'Ana',
   { nameProposed = false } = {},
 ): Promise<void> {
-  await page.goto('/');
+  await page.goto('/new');
   await titleField(page).fill(title);
   await next(page).click();
   await onStep(page, 2);

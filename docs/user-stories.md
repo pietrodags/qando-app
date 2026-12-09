@@ -65,7 +65,7 @@ A story is done when:
 **Rules and permissions**
 - No passwords and no sign-up form: verifying the email *is* the registration. Participants never need an account.
 - The first time a browser creates an event, "Crear" sends a 6-digit code to the email given in the last step. Verifying it is two steps: the code signs in through the sign-in route (creating the account if new and opening the session), then the event is created with that session. If the second step fails, the organizer stays signed in and the wizard keeps the draft, so retrying needs no new code.
-- "Entrar" in the header: email → code → back to the page where it was pressed ("Mis eventos" from the home page). It also creates the account if none exists.
+- "Entrar" in the header: email → code → back to the page where it was pressed ("Mis eventos" from the home page or the wizard). It also creates the account if none exists.
 - Session in an HttpOnly, Secure, SameSite cookie, validated by the API on every private request, with CSRF protection.
 - Codes are stored hashed, expire after about 10 minutes and allow 5 attempts. Sending is limited per email and per IP. A new code cancels the previous one.
 

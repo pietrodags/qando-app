@@ -14,7 +14,7 @@ async function toLastStep(page: Page): Promise<void> {
   // A clock that runs from that day: the motion counts its time by the clock, so a clock stopped
   // at a time would hold it at its start.
   await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();

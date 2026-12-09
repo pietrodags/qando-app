@@ -30,7 +30,7 @@ export async function onToTimes(page: Page, count: number): Promise<void> {
 export async function openDates(page: Page, { running = false } = {}): Promise<void> {
   const now = new Date('2026-06-15T10:00:00+02:00');
   await (running ? page.clock.setSystemTime(now) : page.clock.setFixedTime(now));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await stepsSettled(page);
