@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ json: null }));
 });
 
-for (const path of ['/', '/privacy']) {
+for (const path of ['/new', '/privacy']) {
   test(`${path} keeps the room of its scrollbars on both sides, whether or not it is taller than the screen`, async ({
     page,
   }) => {
@@ -43,7 +43,7 @@ test('where the scrollbars take room, frames the page in grey on both sides and 
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'layout desktop', "a computer's browser keeps the room");
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.locator('app-waves-background svg.scene g path').first()).toBeAttached();
   const { room, marked, background, scrollbar, inside, drawing } = await measure(page);
   const height = page.viewportSize()?.height ?? 0;
@@ -68,7 +68,7 @@ test('where the scrollbars take no room, marks nothing and keeps the paper past 
     testInfo.project.name === 'layout desktop',
     'phones and tablets float their scrollbars',
   );
-  await page.goto('/');
+  await page.goto('/new');
 
   expect(await measure(page)).toMatchObject({
     room: 0,

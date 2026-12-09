@@ -70,7 +70,7 @@ test('a tap on an answer as the question opens answers nothing; once the wait is
 
   // Pressed as any button, once it can be: it answers.
   await startAnother.click();
-  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(page).toHaveURL((url) => url.pathname === '/new');
 });
 
 test('a tap on the scrim as the question opens leaves it open; once the wait is over it closes it', async ({

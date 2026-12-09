@@ -14,7 +14,7 @@ async function toTimes(
   today = new Date(`${first}T10:00:00Z`).getTime() - 5 * DAY_MS,
 ): Promise<void> {
   await page.clock.setFixedTime(today);
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   // The calendar opens on today's month: on to the first day's.

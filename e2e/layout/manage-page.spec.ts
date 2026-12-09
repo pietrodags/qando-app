@@ -66,14 +66,13 @@ test('the management page never scrolls sideways, nor its question', async ({ pa
 });
 
 test('the token leaves the address bar and the history', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await open(page);
 
   expect(new URL(page.url()).hash).toBe('');
-  // Back goes to the page before the link, never to the link with its token.
   await page.goBack();
   expect(page.url()).not.toContain('#t=');
-  expect(new URL(page.url()).pathname).toBe('/');
+  expect(new URL(page.url()).pathname).toBe('/new');
 });
 
 test('a date is chosen, asked about and confirmed with the keyboard alone', async ({ page }) => {

@@ -6,9 +6,11 @@ describe('signInFrom', () => {
     expect(signInFrom('/results/Qw7p2?x=1')).toEqual({ returnTo: '/results/Qw7p2?x=1' });
   });
 
-  it('asks for nothing from the home page', () => {
+  it('asks for nothing from the home page or the wizard', () => {
     expect(signInFrom('/')).toEqual({});
     expect(signInFrom('/?x=1')).toEqual({});
+    expect(signInFrom('/new')).toEqual({});
+    expect(signInFrom('/new?x=1')).toEqual({});
   });
 
   it('keeps what the sign-in page was already asked, never itself', () => {
@@ -37,10 +39,11 @@ describe('returnTarget', () => {
     expect(returnTarget('/manage/k3Jd9/options?x=1')).toBe('/manage/k3Jd9/options?x=1');
   });
 
-  it('is "Mis eventos" when no page asked, or the home page did', () => {
+  it('is "Mis eventos" when no page asked, or the home page or the wizard did', () => {
     expect(returnTarget(undefined)).toBe('/my-events');
     expect(returnTarget('')).toBe('/my-events');
     expect(returnTarget('/')).toBe('/my-events');
+    expect(returnTarget('/new')).toBe('/my-events');
   });
 
   it('never leaves qando: an address of another site goes to "Mis eventos"', () => {

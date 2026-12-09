@@ -66,7 +66,7 @@ test('the sparkles’ tip, above them, can be read with the mouse on it and goes
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'layout desktop', ONCE);
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   const step = currentStep(page);
@@ -84,7 +84,7 @@ test("a tip's words are at the least size of the page's text, 14 px", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'layout desktop', ONCE);
-  await page.goto('/');
+  await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   const step = currentStep(page);
@@ -104,7 +104,7 @@ test('the trash’s tip, before it on the email’s row, can be read with the mo
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
-  await page.goto('/');
+  await page.goto('/new');
   await page.locator('app-account-menu button.account').click();
   await page.getByText('ana@example.com').hover();
 
