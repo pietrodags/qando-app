@@ -25,6 +25,6 @@ import { NowPill } from './now-pill';
   templateUrl: './landing-page.html',
 })
 export class LandingPage {
-  /** With the page's own address: the document's base is the root, so a bare `#ia` would leave it. */
+  /** With the page's address: the document's base is the root, so a bare `#ia` would leave it. */
   protected readonly toConnect = `${inject(Location).path()}#ia`;
 }

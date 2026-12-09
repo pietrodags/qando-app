@@ -1,5 +1,3 @@
-// The API is answered here, so nothing is stored. The landing is still at its development address,
-// so these run on the development build alone.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';
@@ -10,6 +8,11 @@ import { expectReadable } from './screen-colours.js';
 const LARGE = 3;
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+test.skip(
+  ({ baseURL }) => !baseURL?.includes('localhost'),
+  'the landing is still at an address that only the development build has',
+);
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
@@ -126,6 +129,37 @@ test('The date and the time never stand on anything else', async ({ page }) => {
   const privacy = await box(page.getByRole('link', { name: 'Privacidad y condiciones' }));
   const apart = foot.y + foot.height <= privacy.y || foot.x >= privacy.x + privacy.width;
   expect(apart).toBe(true);
+});
+
+test('On a phone on its side, the date and the time stay over the title', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+
+  await expect(async () => {
+    const date = await box(page.locator('.hero time'));
+    const title = await box(page.getByRole('heading', { name: '¿Cuándo quedamos?' }));
+    expect(date.y + date.height).toBeLessThan(title.y);
+  }).toPass({ timeout: 2000 });
+});
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  for (const words of ['¿Cuándo quedamos?', 'O pídeselo a tu IA']) {
+    test(`The waves move under the pointer on "${words}"`, async ({ page }) => {
+      const waves = page.locator('app-waves-background svg.scene path');
+      await expect(waves.first()).toBeAttached();
+      const heading = page.getByRole('heading', { name: words });
+      await heading.scrollIntoViewIfNeeded();
+      const drawing = () =>
+        waves.evaluateAll((paths) => paths.map((path) => path.getAttribute('d')).join());
+      const still = await drawing();
+
+      await heading.hover();
+      await heading.hover({ position: { x: 4, y: 4 } });
+
+      await expect.poll(drawing).not.toBe(still);
+    });
+  }
 });
 
 test('The help for ChatGPT comes whole over what follows, and stays while its words are pressed', async ({

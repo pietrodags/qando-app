@@ -14,7 +14,6 @@ import { Component, computed, input } from '@angular/core';
 export class BrandText {
   readonly text = input.required<string>();
 
-  /** The odd parts are the name. */
   protected readonly parts = computed<readonly string[]>(() =>
     this.text().split(/\b(qando)\b(?!\.\w)/),
   );

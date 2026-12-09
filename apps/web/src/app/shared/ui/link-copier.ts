@@ -17,10 +17,6 @@ export class LinkCopier {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
 
-  /**
-   * Copies `text` (`copyText`), and then says `said`, a key of the catalogue; nothing when it could
-   * not.
-   */
   async copy(text: string, said = 'common.toast.linkCopied'): Promise<void> {
     if (await copyText(text)) this.toaster.show(this.transloco.translate(said));
   }

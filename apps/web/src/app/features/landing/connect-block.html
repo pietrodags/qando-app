@@ -17,6 +17,9 @@
         >
           <app-assistant-logo assistant="chatgpt" />{{ 'landing.connect.chatgpt' | transloco }}
         </button>
+        <span class="visually-hidden" role="status">{{
+          copied() ? ('landing.connect.help.copied' | transloco) : ''
+        }}</span>
         @if (helping()) {
           <div #help class="help" id="chatgpt-help">
             <p class="help-title">
@@ -36,10 +39,10 @@
             <div class="address">
               <code>{{ address }}</code>
               <button class="copy" type="button" (click)="copy()">
-                <span aria-live="polite">{{
+                {{
                   (copied() ? 'landing.connect.help.copied' : 'landing.connect.help.copy')
                     | transloco
-                }}</span>
+                }}
               </button>
             </div>
             <a

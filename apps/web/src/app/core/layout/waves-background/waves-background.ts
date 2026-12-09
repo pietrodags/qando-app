@@ -43,7 +43,7 @@ interface DrawnLayer {
   styleUrl: './waves-background.scss',
 })
 export class WavesBackground {
-  /** With a mouse too the waves move from the start, with no button. */
+  /** The waves follow the mouse from the start, with no button. */
   readonly alwaysMoving = input<boolean>(false);
 
   private readonly reducedMotion = screenMatches('(prefers-reduced-motion: reduce)');

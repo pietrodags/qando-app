@@ -27,7 +27,6 @@
   height: var(--q-logo-height);
 }
 
-// Beside the account's corner, which stays at the top of the screen.
 .links {
   display: flex;
   margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
@@ -66,33 +65,16 @@ app-account-corner {
   }
 }
 
-h1,
-h2 {
-  margin: 0;
-  color: var(--q-text-heading);
-  font-weight: var(--q-fw-bold);
-  line-height: var(--q-landing-heading-leading);
-  letter-spacing: var(--q-landing-heading-tracking);
-  text-wrap: balance;
-}
-
 h1 {
-  font-size: var(--q-landing-title-size);
+  @include landing.heading(var(--q-landing-title-size));
 }
 
 h2 {
-  font-size: var(--q-landing-heading-size);
+  @include landing.heading;
 }
 
-// Darker than the app's text, as the hint and the other block's: the green ribbons pass behind them.
 .lead {
-  max-width: var(--q-landing-lead-max);
-  margin: var(--q-space-9) 0 0;
-  color: var(--q-text-emph);
-  font-size: var(--q-landing-lead-size);
-  font-weight: var(--q-fw-medium);
-  line-height: var(--q-landing-lead-leading);
-  text-wrap: pretty;
+  @include landing.lead;
 }
 
 .free {
@@ -163,7 +145,6 @@ h2 {
   margin-top: var(--q-landing-ending-margin);
 }
 
-// It takes the room that a tall screen leaves under the block before it.
 .closing {
   display: flex;
   flex: 1;

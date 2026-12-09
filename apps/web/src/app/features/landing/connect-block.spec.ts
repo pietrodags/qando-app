@@ -128,7 +128,7 @@ describe('ConnectBlock', () => {
     expect(open.rel).toBe('noopener');
   });
 
-  it('offers to copy the address again a moment later, and says so to a screen reader', async () => {
+  it('offers to copy the address again a moment later', async () => {
     await press(chatGpt());
 
     vi.advanceTimersByTime(1799);
@@ -141,7 +141,21 @@ describe('ConnectBlock', () => {
     await press(copyButton());
     expect(writeText).toHaveBeenCalledTimes(2);
     expect(writeText).toHaveBeenLastCalledWith(ADDRESS);
-    expect(said(copyButton().querySelector('[aria-live="polite"]'))).toBe('Copiada');
+    expect(said(copyButton())).toBe('Copiada');
+  });
+
+  it('tells a screen reader of each copy, in a place that is there before the help', async () => {
+    const status = element().querySelector('[role="status"]');
+    expect(said(status)).toBe('');
+
+    await press(chatGpt());
+    expect(said(status)).toBe('Copiada');
+
+    vi.advanceTimersByTime(1800);
+    fixture.detectChanges();
+    expect(said(status)).toBe('');
+    await press(copyButton());
+    expect(said(status)).toBe('Copiada');
   });
 
   it('counts the moment from the last copy', async () => {
@@ -203,6 +217,15 @@ describe('ConnectBlock', () => {
 
     await press(help()!.querySelector('code')!);
     copyButton().focus();
+    fixture.detectChanges();
+
+    expect(help()).not.toBeNull();
+  });
+
+  it('keeps the help when a press on its words gives the focus to the section', async () => {
+    await press(chatGpt());
+
+    element().querySelector<HTMLElement>('section')!.focus();
     fixture.detectChanges();
 
     expect(help()).not.toBeNull();

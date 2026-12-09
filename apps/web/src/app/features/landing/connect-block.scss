@@ -1,13 +1,22 @@
 @use 'controls';
+@use 'landing';
 
 // Over the block that follows it: the help for ChatGPT may reach it.
 .block {
   position: relative;
   z-index: var(--q-z-cell);
   padding: var(--q-landing-connect-padding);
-  background: var(--q-landing-band);
   // Where the header leads: under the account's corner, which stays over the page.
   scroll-margin-top: var(--q-landing-header-height);
+
+  // Not the block's own background: the waves keep still under the mouse where an element has one.
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: var(--q-z-below);
+    inset: 0;
+    background: var(--q-landing-band);
+  }
 
   // It takes the focus as what a link leads to, not as a control.
   &:focus {
@@ -29,30 +38,12 @@
   }
 }
 
-// Over the chat, which follows it on a phone: the help for ChatGPT reaches it there.
-.words {
-  position: relative;
-  z-index: var(--q-z-cell);
-}
-
 h2 {
-  margin: 0;
-  color: var(--q-text-heading);
-  font-size: var(--q-landing-heading-size);
-  font-weight: var(--q-fw-bold);
-  line-height: var(--q-landing-heading-leading);
-  letter-spacing: var(--q-landing-heading-tracking);
-  text-wrap: balance;
+  @include landing.heading;
 }
 
 .lead {
-  max-width: var(--q-landing-lead-max);
-  margin: var(--q-space-9) 0 0;
-  color: var(--q-text-emph);
-  font-size: var(--q-landing-lead-size);
-  font-weight: var(--q-fw-medium);
-  line-height: var(--q-landing-lead-leading);
-  text-wrap: pretty;
+  @include landing.lead;
 }
 
 .connect {

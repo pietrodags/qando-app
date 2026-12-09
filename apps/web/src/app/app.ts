@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import {
   type ActivatedRouteSnapshot,
   NavigationEnd,
+  NavigationError,
   Router,
   RouterOutlet,
   RoutesRecognized,
@@ -12,7 +13,6 @@ import { AppHeader } from './core/layout/app-header';
 import { WavesBackground } from './core/layout/waves-background/waves-background';
 import { Toast } from './shared/ui/toast';
 
-/** A route with `ownFrame` in its data brings its own header and background. */
 @Component({
   selector: 'app-root',
   imports: [AppHeader, RouterOutlet, Toast, WavesBackground],
@@ -38,6 +38,7 @@ export class App {
       filter(
         (event) =>
           event instanceof NavigationEnd ||
+          event instanceof NavigationError ||
           (event instanceof RoutesRecognized && !this.router.navigated),
       ),
       map((event) =>

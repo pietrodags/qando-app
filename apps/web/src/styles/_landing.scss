@@ -1,5 +1,5 @@
-// The landing's own tokens, on top of the app's (`_tokens.scss`): included by its page alone, so that
-// no other page downloads them.
+// On top of the app's tokens (`_tokens.scss`): included by the landing's page alone, so that no
+// other page downloads them.
 @mixin tokens {
   --q-on-cta: #5a2413;
   --q-cta-bg: var(--q-step-dot);
@@ -23,7 +23,13 @@
   --q-landing-lead-size: clamp(1.0625rem, 1.5vw, 1.25rem);
   --q-landing-lead-leading: 1.65;
   --q-landing-lead-max: 36em;
-  --q-landing-hero-padding: 9svh var(--q-space-8) 4svh;
+  // The title starts under the date and the time on a window too short for 9svh of room.
+  --q-landing-hero-padding: max(
+      9svh,
+      var(--q-landing-now-top) + var(--q-landing-now-height) +
+        var(--q-space-5) - var(--q-landing-header-height)
+    )
+    var(--q-space-8) 4svh;
   // Where the wizard's first step card starts.
   --q-landing-now-top: 62px;
   --q-landing-now-height: 36px;
@@ -53,7 +59,8 @@
   );
   --q-landing-ending-margin: 0;
   --q-landing-closing-padding: 2svh var(--q-space-8) 12svh;
-  // As low as the button stands under the words where they are not on one line.
+  // On one line, the words and the button are as low as the button would be under the words: one
+  // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
 
   @media (min-width: 650px) {
@@ -64,8 +71,8 @@
     --q-landing-closing-padding: calc(2svh + var(--q-landing-closing-drop)) var(--q-space-8) 12svh;
   }
 
-  // Both blocks of the last screen fit under the account's corner: on a window too short for them
-  // with their margins, the margins shrink together. 668px is what that screen holds without them.
+  // From 1024px wide and 768px tall, both blocks of the last screen fit under the account's corner:
+  // on a short window the room around them is what the rest of that screen, 668px, leaves.
   @media (min-width: 900px) {
     --q-landing-end-room: clamp(100px, 100svh - 668px, 27svh);
     --q-landing-ending-margin: clamp(0px, 895px - 100svh, 32px);
@@ -85,8 +92,30 @@
   @include sand;
 }
 
-// The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons that
-// stay green (the mid mint and the two at the bottom, with their lines) keep the app's colours.
+@mixin heading($size: var(--q-landing-heading-size)) {
+  margin: 0;
+  color: var(--q-text-heading);
+  font-size: $size;
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-landing-heading-leading);
+  letter-spacing: var(--q-landing-heading-tracking);
+  text-wrap: balance;
+}
+
+// Darker than the app's text: the green ribbons pass behind it.
+@mixin lead {
+  max-width: var(--q-landing-lead-max);
+  margin: var(--q-space-9) 0 0;
+  color: var(--q-text-emph);
+  font-size: var(--q-landing-lead-size);
+  font-weight: var(--q-fw-medium);
+  line-height: var(--q-landing-lead-leading);
+  text-wrap: pretty;
+}
+
+// The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons
+// that stay green (the mid mint and the two at the bottom, with their lines) keep the app's
+// colours.
 @mixin sand {
   --q-waves-pale-sage-1: rgb(245 242 237);
   --q-waves-pale-sage-2: rgb(246 243 238);

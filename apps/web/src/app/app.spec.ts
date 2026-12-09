@@ -65,6 +65,11 @@ describe('App', () => {
               data: { ownFrame: true },
               loadComponent: () => downloaded.then(() => FramedPage),
             },
+            {
+              path: 'broken-framed',
+              data: { ownFrame: true },
+              loadComponent: () => Promise.reject(new Error('not downloaded')),
+            },
             { path: 'slow-page', loadComponent: () => downloaded.then(() => AppPage) },
           ]),
         ],
@@ -114,6 +119,13 @@ describe('App', () => {
       arrive();
       await opened;
       expect(frame()).toEqual([]);
+    });
+
+    it('shows them when the first page opened could not be downloaded', async () => {
+      await expect(open('/broken-framed')).rejects.toThrow('not downloaded');
+      await fixture.whenStable();
+
+      expect(frame()).toEqual(['app-header', 'app-waves-background']);
     });
 
     it('leaves the page on screen as it is until the one that follows it has been downloaded', async () => {
