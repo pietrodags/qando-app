@@ -31,7 +31,9 @@
 .links {
   display: flex;
   margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
-  font-size: var(--q-fs-md);
+  // Together, the size and the weight draw the letters as thick as the corner's icon (1.5 px).
+  font-size: var(--q-fs-md-plus);
+  font-weight: var(--q-fw-bold);
 }
 
 app-account-corner {

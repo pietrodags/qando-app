@@ -80,6 +80,30 @@ test('"Conectar una IA" leads to the last screen, under the account\'s corner, a
   await expect(page.getByRole('heading', { name: '¿Cuándo quedamos?' })).not.toBeInViewport();
 });
 
+test('The words of the header are drawn as thick as the line of the icon beside them', async ({
+  page,
+}) => {
+  const line = await page
+    .getByRole('link', { name: 'Entrar' })
+    .locator('svg')
+    .evaluate((icon) => parseFloat(getComputedStyle(icon).strokeWidth));
+
+  const thickness = await toConnect(page).evaluate(async (link) => {
+    const { fontFamily, fontSize, fontWeight } = getComputedStyle(link);
+    // The stem of an "l" a thousand pixels tall, in the thousandths of its size.
+    const font = `${fontWeight} 1000px ${fontFamily}`;
+    await document.fonts.load(font, 'l');
+    const drawing = new OffscreenCanvas(1000, 1000).getContext('2d')!;
+    drawing.font = font;
+    drawing.fillText('l', 200, 1000);
+    const { data } = drawing.getImageData(0, 650, 1000, 1);
+    const inked = data.filter((value, at) => at % 4 === 3 && value >= 128).length;
+    return (inked / 1000) * parseFloat(fontSize);
+  });
+
+  expect(Math.abs(thickness - line)).toBeLessThan(0.05);
+});
+
 test('"Entrar" stays where it is as the page scrolls', async ({ page }) => {
   const signIn = page.getByRole('link', { name: 'Entrar' });
   const before = await box(signIn);
