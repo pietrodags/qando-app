@@ -1,6 +1,7 @@
 import type { ElementRef } from '@angular/core';
 import {
   Component,
+  DOCUMENT,
   DestroyRef,
   afterNextRender,
   afterRenderEffect,
@@ -10,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Hand, type Spot } from './hand';
 
 const START_MS = 150;
 const LOOP_PAUSE_MS = 900;
@@ -21,12 +23,6 @@ const STOPPED = Symbol('stopped');
 /** `rest`: what the card shows as a tile. `pause`: as it is, on its way from or to a tile. */
 export type Turn = 'play' | 'pause' | 'rest';
 
-/** Where in an element's box, as shares of its width and height. */
-export interface Spot {
-  readonly x: number;
-  readonly y: number;
-}
-
 /** What a demo's script can do; once the demo stops, whatever it waits for rejects and ends it. */
 export interface Actor {
   wait(ms: number): Promise<void>;
@@ -34,7 +30,6 @@ export interface Actor {
   moveTo(target: Element, spot?: Spot, ms?: number): Promise<void>;
   down(): Promise<void>;
   up(): Promise<void>;
-  /** Moves to the target and presses it; what the press does is the script's own next line. */
   click(target: Element, spot?: Spot): Promise<void>;
 }
 
@@ -55,28 +50,35 @@ interface Run {
 @Component({
   selector: 'app-demo-card',
   styleUrl: './demo-card.scss',
-  template: `<div #face class="face" inert aria-hidden="true">
+  // The app's own handlers of a press anywhere on the page are the visitor's, not the demo's.
+  template: `<div
+    #face
+    class="face"
+    inert
+    aria-hidden="true"
+    (pointerdown)="$event.stopPropagation()"
+    (pointerup)="$event.stopPropagation()"
+    (pointercancel)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()"
+  >
     <ng-content />
-    <div #pointer class="pointer"></div>
+    <div class="pointer"></div>
   </div>`,
+  providers: [Hand, { provide: DOCUMENT, useFactory: () => inject(Hand).page }],
 })
 export class DemoCard {
   readonly turn = input.required<Turn>();
 
   private readonly demo = contentChild.required(Demo);
   private readonly face = viewChild.required<ElementRef<HTMLElement>>('face');
-  private readonly pointer = viewChild.required<ElementRef<HTMLElement>>('pointer');
+  private readonly hand = inject(Hand);
   private run: Run | null = null;
   private rested = true;
 
   constructor() {
     afterNextRender(() => {
       untracked(this.demo).reset();
-      const card = this.face().nativeElement;
-      this.pointer().nativeElement.style.transform = translate(
-        card.offsetWidth * 0.72,
-        card.offsetHeight + 30,
-      );
+      this.hand.park();
     });
     afterRenderEffect(() => {
       const turn = this.turn();
@@ -104,7 +106,7 @@ export class DemoCard {
     if (this.run === null) return;
     this.run.stopped = true;
     this.run = null;
-    this.pointer().nativeElement.classList.remove('shown', 'down');
+    this.hand.withdraw();
   }
 
   private rest(): void {
@@ -141,8 +143,7 @@ export class DemoCard {
   }
 
   private actorOf(run: Run): Actor {
-    const card = this.face().nativeElement;
-    const pointer = this.pointer().nativeElement;
+    const hand = this.hand;
     const wait = (ms: number): Promise<void> =>
       new Promise((resolve, reject) => {
         setTimeout(() => {
@@ -157,25 +158,16 @@ export class DemoCard {
       spot: Spot = { x: 0.5, y: 0.5 },
       ms = 650,
     ): Promise<void> => {
-      // The card may be drawn at another size: back to its own pixels.
-      const box = card.getBoundingClientRect();
-      const scale = box.width / card.offsetWidth || 1;
-      const at = target.getBoundingClientRect();
-      pointer.classList.add('shown');
-      // The first is the move's, the second its fade's.
-      pointer.style.transitionDuration = `${ms}ms, 250ms`;
-      pointer.style.transform = translate(
-        (at.left + at.width * spot.x - box.left) / scale,
-        (at.top + at.height * spot.y - box.top) / scale,
-      );
+      hand.moveTo(target, spot, ms);
       await wait(ms);
+      hand.arrive();
     };
     const down = async (): Promise<void> => {
-      pointer.classList.add('down');
+      hand.press();
       await wait(PRESS_MS);
     };
     const up = async (): Promise<void> => {
-      pointer.classList.remove('down');
+      hand.release();
       await wait(PRESS_MS);
     };
     return {
@@ -196,8 +188,4 @@ export class DemoCard {
       },
     };
   }
-}
-
-function translate(x: number, y: number): string {
-  return `translate(${x}px, ${y}px)`;
 }
