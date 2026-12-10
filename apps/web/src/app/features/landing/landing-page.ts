@@ -3,9 +3,9 @@ import { Component, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AccountCorner } from '../../core/layout/account-corner';
-import { WavesBackground } from '../../core/layout/waves-background/waves-background';
 import { BrandText } from './brand-text';
 import { ConnectBlock } from './connect-block';
+import { LandingWaves } from './landing-waves';
 import { NowPill } from './now-pill';
 import { Tour } from './tour';
 
@@ -16,12 +16,12 @@ import { Tour } from './tour';
     AccountCorner,
     BrandText,
     ConnectBlock,
+    LandingWaves,
     NgOptimizedImage,
     NowPill,
     RouterLink,
     Tour,
     TranslocoPipe,
-    WavesBackground,
   ],
   styleUrl: './landing-page.scss',
   templateUrl: './landing-page.html',

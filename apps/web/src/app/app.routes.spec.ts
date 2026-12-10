@@ -60,8 +60,10 @@ describe('appRoutes', () => {
   it('opens the landing in development, with a header and a background of its own', async () => {
     installTestScreen();
     const observer = installResizeObserver();
-    onTestFinished(() => {
+    onTestFinished(async () => {
       observer.uninstall();
+      // What plays the landing's pills: loading once the file has ended, it fails the run.
+      await vi.dynamicImportSettled();
     });
     await harness.navigateByUrl('/dev/landing', LandingPage);
 

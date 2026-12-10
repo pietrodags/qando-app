@@ -37,10 +37,11 @@ describe('StepPill', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     fixture.destroy();
-    clock.uninstall();
     vi.restoreAllMocks();
+    await ready();
+    clock.uninstall();
   });
 
   function text(): HTMLElement {

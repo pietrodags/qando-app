@@ -123,7 +123,10 @@
     --q-landing-foot-height: 64px;
   }
 
-  @include greens;
+  @media (prefers-reduced-motion: reduce) {
+    --q-demo-caret-blink: 0ms;
+    --q-demo-pointer-press: 0ms;
+  }
 }
 
 @mixin heading($size: var(--q-landing-heading-size)) {

@@ -22,18 +22,20 @@
             [asking]="asking() === $index"
           />
         </h3>
-        <app-card-lens [shot]="step.shot">
-          <app-demo-card [turn]="turns()[$index] ?? 'rest'">
-            @switch (step.key) {
-              @case ('details') {
-                <app-details-demo />
+        <div #card>
+          <app-card-lens [shot]="step.shot">
+            <app-demo-card [turn]="turns()[$index] ?? 'rest'">
+              @switch (step.key) {
+                @case ('details') {
+                  <app-details-demo />
+                }
+                @default {
+                  <app-empty-demo [question]="asks" />
+                }
               }
-              @default {
-                <app-empty-demo [question]="asks" />
-              }
-            }
-          </app-demo-card>
-        </app-card-lens>
+            </app-demo-card>
+          </app-card-lens>
+        </div>
       </article>
     }
     <div class="dots" aria-hidden="true" [class.shown]="dotted()">

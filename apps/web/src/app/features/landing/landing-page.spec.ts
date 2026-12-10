@@ -10,6 +10,7 @@ import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { LandingPage } from './landing-page';
+import { LandingWaves } from './landing-waves';
 import { Tour } from './tour';
 import styles from './landing-page.scss' with { loader: 'text' };
 
@@ -39,9 +40,11 @@ describe('LandingPage', () => {
     page = harness.routeNativeElement!;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
     observer.uninstall();
+    // What plays the tour's pills: loading once the file has ended, it fails the run.
+    await vi.dynamicImportSettled();
   });
 
   function said(found: Element | null | undefined): string {
@@ -162,7 +165,7 @@ describe('LandingPage', () => {
     tour.green.set(0.25);
     harness.detectChanges();
 
-    const waves = page.querySelector<HTMLElement>('app-waves-background')!;
-    expect(waves.style.getPropertyValue('--green')).toBe('0.25');
+    const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
+    expect((waves.componentInstance as LandingWaves).green()).toBe(0.25);
   });
 });

@@ -63,7 +63,7 @@ describe('Tour', () => {
         return of(this);
       });
     };
-    const isCard = (element: HTMLElement): boolean => element.matches('app-card-lens');
+    const isCard = (element: HTMLElement): boolean => cards().includes(element);
     lay('clientWidth', (element) => (element.matches('.stage') ? size.width : 0));
     lay('clientHeight', (element) => (element.matches('.stage') ? size.height : 0));
     lay('offsetWidth', (element) => (isCard(element) ? size.cardWidth : 0));
@@ -80,10 +80,11 @@ describe('Tour', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
+    await vi.dynamicImportSettled();
     Reflect.deleteProperty(window, 'ScrollTimeline');
     restoreWindow();
     observer.uninstall();
@@ -127,7 +128,7 @@ describe('Tour', () => {
   }
 
   function cards(): HTMLElement[] {
-    return all('app-card-lens');
+    return all('.step > div');
   }
 
   function turns(): string[] {
@@ -195,7 +196,9 @@ describe('Tour', () => {
   });
 
   it('follows its own move over what comes before it', () => {
-    show();
+    fixture = TestBed.createComponent(Tour);
+    drawn.push([]);
+    fixture.detectChanges();
     top = TOP - 29;
 
     frame();
@@ -295,7 +298,7 @@ describe('Tour', () => {
     expect(places()).toEqual(placesOf(row(-TOP / 900)));
   });
 
-  it.each(['.stage', 'app-card-lens'])('is placed again when its %s changes', (selector) => {
+  it.each(['.stage', '.step > div'])('is placed again when its %s changes', (selector) => {
     const observed = vi.spyOn(window.ResizeObserver.prototype, 'observe');
     show();
     expect(observed).toHaveBeenCalledWith(one(selector));

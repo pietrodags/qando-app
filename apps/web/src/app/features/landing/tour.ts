@@ -1,7 +1,7 @@
+import type { ElementRef } from '@angular/core';
 import {
   Component,
   DestroyRef,
-  ElementRef,
   afterNextRender,
   inject,
   signal,
@@ -109,9 +109,7 @@ export class Tour {
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly places = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly lenses = viewChildren(CardLens);
-  private readonly cards = viewChildren<unknown, ElementRef<HTMLElement>>(CardLens, {
-    read: ElementRef,
-  });
+  private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
   private frame: number | null = null;
   private opening: Opening = { key: '', moves: [] };
 

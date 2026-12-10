@@ -7,8 +7,10 @@ import tokensSource from './_tokens.scss' with { loader: 'text' };
 // Read inside each test, never when the file loads: a value built at load time turns the
 // helpers' mutants static, which mutation testing can only check by running every test.
 function tokens(): Map<string, string> {
+  // Its other mixins' properties are no tokens: some have their value from a component's script.
+  const landingTokens = /^@mixin tokens \{.*?^\}/ms.exec(landingSource)?.[0] ?? '';
   // The landing's last: of a token with two values, the first is the one read.
-  return readCustomProperties(paletteSource + tokensSource + landingSource);
+  return readCustomProperties(paletteSource + tokensSource + landingTokens);
 }
 
 function token(name: string): string {
@@ -232,9 +234,10 @@ describe('design tokens', () => {
   });
 
   it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn, and its wait, which is not motion", () => {
-    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(
-      tokensSource,
-    )?.[1];
+    const block = /@media \(prefers-reduced-motion: reduce\)\s*\{(?:\s*:root\s*\{)?([^}]*)\}/;
+    const reduced = [tokensSource, landingSource]
+      .map((source) => block.exec(source)?.[1] ?? '')
+      .join('');
     const kept = { '--q-loading-pulse-duration': '2s', '--q-loading-delay-duration': '1000ms' };
     const durations = [...tokens()]
       .filter(

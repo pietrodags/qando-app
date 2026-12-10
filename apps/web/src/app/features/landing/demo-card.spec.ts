@@ -175,16 +175,13 @@ describe('DemoCard', () => {
   it('waits below its card for its first move', () => {
     const face = element('.face');
     fixture.destroy();
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { value: 100, configurable: true });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { value: 50, configurable: true });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50);
 
     fixture = show(Host);
 
     expect(element('.face')).not.toBe(face);
     expect(element('.pointer').style.transform).toBe('translate(72px, 80px)');
-    for (const size of ['offsetWidth', 'offsetHeight']) {
-      Reflect.deleteProperty(HTMLElement.prototype, size);
-    }
   });
 
   it('stops where it is when paused, and its pointer goes', async () => {

@@ -36,10 +36,6 @@
   font-weight: var(--q-fw-bold);
 }
 
-app-waves-background {
-  @include landing.sand;
-}
-
 app-account-corner {
   position: fixed;
   top: var(--q-landing-corner-top);
