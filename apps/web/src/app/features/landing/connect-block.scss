@@ -143,8 +143,9 @@ code {
 }
 
 .chat {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  // As much room under the bubbles as over them.
+  grid-template-rows: 1fr auto auto 1fr;
   gap: var(--q-space-7);
   padding: var(--q-space-10);
   border: var(--q-border-edge);
@@ -154,7 +155,7 @@ code {
 }
 
 .mark {
-  align-self: flex-end;
+  justify-self: end;
   width: var(--q-landing-chat-mark-size);
   height: var(--q-landing-chat-mark-size);
   font-size: var(--q-fs-md);
@@ -170,14 +171,14 @@ code {
 }
 
 .asked {
-  align-self: flex-end;
+  justify-self: end;
   border-bottom-right-radius: var(--q-radius-xs);
   background: var(--q-available-bg);
   color: var(--q-on-available);
 }
 
 .answered {
-  align-self: flex-start;
+  justify-self: start;
   border-bottom-left-radius: var(--q-radius-xs);
   background: var(--q-surface-translucent);
   box-shadow: var(--q-shadow-well);

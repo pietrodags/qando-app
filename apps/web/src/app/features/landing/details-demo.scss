@@ -1,4 +1,10 @@
-// The look of the wizard's first step (`WizardDetails`).
+// The look of the wizard's first step (`WizardDetails`), but with as much room under the field as
+// over it.
+:host {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+}
+
 .question {
   margin: 0 0 var(--q-space-8);
   font-size: var(--q-fs-2xl);

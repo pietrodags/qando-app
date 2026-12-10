@@ -565,6 +565,27 @@ test.describe('with motion', () => {
   }
 });
 
+test('The first step’s field and the chat are in the middle of their cards, from top to bottom', async ({
+  page,
+}) => {
+  // Once the card that opens is at rest.
+  const expectCentred = (whole: Locator, first: Locator, last: Locator) =>
+    expect(async () => {
+      const [outer, top, bottom] = [await box(whole), await box(first), await box(last)];
+      const over = top.y - outer.y;
+      const under = outer.y + outer.height - (bottom.y + bottom.height);
+      expect(over).toBeGreaterThan(60);
+      expect(Math.abs(over - under)).toBeLessThan(1);
+    }).toPass();
+  await toStep(page, 0);
+  const field = card(page, 0).locator('.field');
+  await expectCentred(card(page, 0).locator('.face'), field, field);
+
+  await toConnect(page).click();
+  const bubbles = connecting(page).locator('.bubble');
+  await expectCentred(connecting(page).locator('.chat'), bubbles.first(), bubbles.last());
+});
+
 test('The help for ChatGPT comes whole over what follows, and stays while its words are pressed', async ({
   page,
 }) => {
