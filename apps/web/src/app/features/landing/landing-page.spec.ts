@@ -163,7 +163,7 @@ describe('LandingPage', () => {
     const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
     const green = (): number => (waves.componentInstance as LandingWaves).green();
     expect(green()).toBe(0);
-    // Laid out, so that the tour is placed: on the screen already, as nothing is over it.
+    // Laid out, so that the tour is placed: at the page's top, as jsdom gives nothing a height.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(630);
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(900);
 

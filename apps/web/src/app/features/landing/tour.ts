@@ -28,9 +28,7 @@ import {
   rowAt,
 } from './tour-row';
 
-// How much of its way into focus a step has come when its pill turns.
 const ASKS_FROM = 0.6;
-// How far past its end, in pixels, the tour still shows its dots.
 const END_SLACK = 4;
 const STACK = 5;
 
