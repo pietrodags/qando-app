@@ -11,9 +11,6 @@ const MOVE = 0.75;
 /** How tall the tour is, in screen heights: the last of them leaves with the page. */
 export const TOUR_SCREENS = STEPS * HOLD + LAST * MOVE + 1;
 
-// How long the steps beside the last one take to fade, at the end of its hold.
-const FADE = 0.3;
-
 // How near the focus, in steps, a card is whole.
 const WHOLE_WITHIN = 0.15;
 
@@ -34,6 +31,7 @@ const HEADING_TOP = 0.05;
 // On a narrow screen the heading, nearly as wide as it, starts under the account's corner.
 const UNDER_CORNER = 59;
 const HEADING_GAP = 36;
+const LOGO_FOOT = 40;
 const DROP = 0.08;
 const DOTS_ROOM = 36;
 // A page zoomed in can leave a card less than no room, which would draw it upside down.
@@ -68,8 +66,8 @@ export interface Moment {
   readonly open: number;
   /** The step in focus, from 0; between two, how far from one to the next. */
   readonly focus: number;
-  /** How near its end the tour is, as its last step is held, from 0 to 1. */
-  readonly ending?: number;
+  /** How far up the stage has gone with the page, in screen heights. */
+  readonly gone?: number;
 }
 
 export interface RowStep {
@@ -81,7 +79,7 @@ export interface RowStep {
   readonly morph: number;
   readonly tile: number;
   readonly whole: number;
-  /** The last one alone leaves with the page: the others would go by under the logo. */
+  /** Only the last step leaves with the page: the others would go by under its logo. */
   readonly opacity: number;
 }
 
@@ -109,7 +107,7 @@ export function momentAt(screens: number, opening: number): Moment {
     if (left < MOVE) return { open: 1, focus: step + easeInOut(left / MOVE) };
     left -= MOVE;
   }
-  return { open: 1, focus: LAST, ending: shareOf(left, HOLD - FADE, HOLD) };
+  return { open: 1, focus: LAST, gone: Math.max(0, left - HOLD) };
 }
 
 /** How green the page's background is, from 0 to 1; as for `momentAt`. */
@@ -126,7 +124,7 @@ export function greenAt(screens: number, opening: number): number {
  */
 export function rowAt(
   screen: RowScreen,
-  { open, focus, ending = 0 }: Moment,
+  { open, focus, gone = 0 }: Moment,
   swelled: readonly number[] = [],
 ): Row {
   const { width, height, headingHeight, cardWidth, cardTop, cardHeights } = screen;
@@ -169,9 +167,10 @@ export function rowAt(
     const drop = Math.min(DROP * height, (room - opened.height) / 2);
     const closedMiddle = (step - LAST / 2) * (cardWidth * small + gap);
     const drawn = mix(cardWidth * small, opened.width, open);
+    const y = top + (drop + lowered * (1 - grown)) * open;
     return {
       x: mix(closedMiddle, (middles[step] ?? 0) - inFocus, open) - cardWidth / 2,
-      y: top + (drop + lowered * (1 - grown)) * open,
+      y,
       push: cards.reduce((push, other, index) => {
         const extra = cardWidth * other.swells * other.grown * open;
         return push + (Math.sign(step - index) * extra) / 2;
@@ -180,7 +179,7 @@ export function rowAt(
       // Such that what is drawn, from the tile to the card by `morph`, is as wide as `drawn`.
       tile: morph < 1 ? (drawn - cardWidth * arrives * morph) / (1 - morph) : cardWidth * aside,
       whole: arrives + swells,
-      opacity: step === LAST ? 1 : 1 - ending,
+      opacity: step === LAST ? 1 : 1 - shareOf(gone * height, 0, y - LOGO_FOOT),
     };
   });
 

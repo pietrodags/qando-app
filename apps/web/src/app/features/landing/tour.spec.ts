@@ -333,13 +333,13 @@ describe('Tour', () => {
     expect(placings).toBe(0);
   });
 
-  it('has only its last step left as it leaves the screen', () => {
+  it('has only its last step left once it has gone up to the logo', () => {
     const opacities = () => all('.step').map(({ style }) => style.opacity);
     show();
-    scroll(3 * (HOLD + MOVE));
+    scroll(TOUR_SCREENS - 1);
     expect(opacities()).toEqual(['1', '1', '1', '1']);
 
-    scroll(TOUR_SCREENS - 1);
+    scroll(TOUR_SCREENS - 0.7);
     expect(opacities()).toEqual(['0', '0', '0', '1']);
 
     scroll(0);

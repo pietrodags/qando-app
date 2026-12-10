@@ -243,20 +243,22 @@ describe('rowAt', () => {
     expect(rowAt(LAPTOP, CLOSED).lift).toBe(45 - 16);
   });
 
-  it('fades out the steps beside the last one as it is held, before the stage leaves with them', () => {
-    const opacities = (screens: number) =>
-      rowAt(LAPTOP, momentAt(screens, 0.8)).steps.map(({ opacity }) => opacity);
-    const leaves = TOUR_SCREENS - 1;
+  it.each([LAPTOP, PHONE])(
+    'fades out the steps beside the last one as it all goes up, before they reach the logo',
+    (screen) => {
+      const at = (up: number) =>
+        rowAt(screen, momentAt(TOUR_SCREENS - 1 + up / screen.height, 0.8)).steps;
+      const opacities = (up: number) =>
+        at(up).map(({ opacity }) => expect.closeTo(opacity) as number);
+      const toTheLogo = at(0)[2]!.y - 40;
 
-    expect(opacities(-0.8)).toEqual([1, 1, 1, 1]);
-    expect(opacities(3.6)).toEqual([1, 1, 1, 1]);
-    expect(opacities(leaves - 0.3)).toEqual([1, 1, 1, 1]);
-    expect(opacities(leaves - 0.15)).toEqual(
-      [0.5, 0.5, 0.5, 1].map((at) => expect.closeTo(at) as number),
-    );
-    expect(opacities(leaves)).toEqual([0, 0, 0, 1].map((at) => expect.closeTo(at) as number));
-    expect(opacities(leaves + 0.5)).toEqual([0, 0, 0, 1]);
-  });
+      expect(rowAt(screen, CLOSED).steps.map(({ opacity }) => opacity)).toEqual([1, 1, 1, 1]);
+      expect([1, 1, 1, 1]).toEqual(opacities(0));
+      expect([0.5, 0.5, 0.5, 1]).toEqual(opacities(toTheLogo / 2));
+      expect([0, 0, 0, 1]).toEqual(opacities(toTheLogo));
+      expect([0, 0, 0, 1]).toEqual(opacities(screen.height));
+    },
+  );
 
   it('has a band behind the heading and the tiles, gone before the row is open', () => {
     const { band, steps } = rowAt(LAPTOP, CLOSED);
