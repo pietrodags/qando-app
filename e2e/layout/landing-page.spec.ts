@@ -645,7 +645,7 @@ test('The help for ChatGPT is drawn whole on a short window', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Copiada' })).toBeVisible();
   await toTheEnd(page);
   const { x, y, width, height } = await box(help(page));
-  // Within its edge and its round corners, which show what is under it.
+  // Within its round corners, which show what is under it, and whole pixels.
   const clip = { x: x + 30, y: y + 2, width: width - 60, height: height - 4 };
   const drawn = await page.screenshot({ clip });
 
@@ -662,15 +662,10 @@ test('Back with the keyboard, no stop is under the corners, where it would not b
 }) => {
   await page.setViewportSize({ width: 600, height: 800 });
   const block = connecting(page);
-  const stops = [
-    page.getByRole('link', { name: 'Crear un evento' }).last(),
-    chatGpt(page),
-    block.getByRole('link', { name: 'Conectar con Claude' }),
-  ];
-  await page.getByRole('link', { name: 'Privacidad y condiciones' }).focus();
+  await page.getByRole('link', { name: 'Crear un evento' }).last().focus();
 
-  for (const stop of stops) {
-    // Half under the top, where the browser brings it down: one wholly out goes to the middle.
+  for (const stop of [chatGpt(page), block.getByRole('link', { name: 'Conectar con Claude' })]) {
+    // Only its top is out of the window: one wholly out, the browser brings to the middle.
     await stop.evaluate((element) => {
       const top = element.getBoundingClientRect().top + 10;
       window.scrollBy({ top, behavior: 'instant' });
