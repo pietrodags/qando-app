@@ -180,6 +180,20 @@ describe('providePageScroll', () => {
     expect(page.y()).toBe(250);
   });
 
+  it('takes the place of a page scrolled just before the browser goes back, still to tell', async () => {
+    await follow('/second');
+    page.scroll(300);
+    // Moves the page with no event.
+    page.reaches(250);
+    await go(-1);
+    page.reaches(TALL);
+
+    await go(1);
+    observer.draw();
+
+    expect(page.y()).toBe(250);
+  });
+
   it('keeps the place of each time a page was opened', async () => {
     page.scroll(300);
     await follow('/second');

@@ -37,11 +37,15 @@ class PageScroll {
   private entry: string | null = null;
   private path: string | null = null;
   private goingBack = false;
+  private lastSeenAt = 0;
   private returning: Returning = { waits: () => false, stop: () => undefined };
 
   constructor() {
     this.location.subscribe(({ type }) => {
       if (type !== 'popstate') return;
+      // The browser tells of a scroll only with its next frame. A page not scrolled keeps its
+      // place, which it may not have been tall enough for.
+      if (window.scrollY !== this.lastSeenAt) this.record();
       // The router starts no navigation to another entry at the same address.
       this.returning.stop();
       // The browser scrolls the page it leaves before the router starts a navigation.
@@ -89,8 +93,9 @@ class PageScroll {
   }
 
   private record(): void {
+    this.lastSeenAt = window.scrollY;
     if (this.entry !== null && !this.returning.waits()) {
-      this.leftAt.set(this.entry, { path: this.path, top: window.scrollY });
+      this.leftAt.set(this.entry, { path: this.path, top: this.lastSeenAt });
     }
   }
 
