@@ -192,20 +192,24 @@ describe('providePageScroll', () => {
     expect(page.y()).toBe(250);
   });
 
-  it('keeps the place of a page the browser scrolls to a part of it before it tells', async () => {
-    await follow('/first#block');
-    await go(-1);
-    page.scroll(300);
-    page.reaches(250);
-    await go(1);
-    page.reaches(TALL);
-    await follow('/second');
+  it.each(['/first', '/'])(
+    'keeps the place of a page the browser scrolls to a part of it before it tells (%s)',
+    async (url) => {
+      await follow(url);
+      await follow(`${url}#block`);
+      await go(-1);
+      page.scroll(300);
+      page.reaches(250);
+      await go(1);
+      page.reaches(TALL);
+      await follow('/second');
 
-    await go(-2);
-    observer.draw();
+      await go(-2);
+      observer.draw();
 
-    expect(page.y()).toBe(300);
-  });
+      expect(page.y()).toBe(300);
+    },
+  );
 
   it('takes the place of a page scrolled just before the browser goes back to a part of another', async () => {
     await follow('/first#block');

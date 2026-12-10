@@ -149,8 +149,9 @@ function returnTo(top: number, stopped: () => void): Returning {
   return { waits: () => waiting, stop };
 }
 
+/** Angular's `Location` writes the first page's address with no slash when it has a fragment. */
 function pathOf(url: string): string {
-  return url.replace(/[?#].*/, '');
+  return url.replace(/[?#].*/, '') || '/';
 }
 
 function scrollPage(top: number): void {
