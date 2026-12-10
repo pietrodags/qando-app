@@ -31,7 +31,8 @@ export function providePageScroll(): EnvironmentProviders {
 @Service()
 class PageScroll {
   private readonly location = inject(Location);
-  private readonly leftAt = new Map<string, number>();
+  /** By the history's entry: one gone back to may lead to another page now. */
+  private readonly leftAt = new Map<string, { path: string | null; top: number }>();
   /** The history's entry of the page that shows; null while the browser goes to another. */
   private entry: string | null = null;
   private path: string | null = null;
@@ -76,22 +77,20 @@ class PageScroll {
     const before = this.path;
     this.path = urlAfterRedirects.replace(/[?#].*/, '');
     this.entry = this.entryNow(id);
-    if (before !== null && before !== this.path) this.open(this.entry);
+    const left = this.goingBack ? this.leftAt.get(this.entry) : undefined;
+    const sentOn = left !== undefined && left.path !== this.path;
+    if (before !== null && (before !== this.path || sentOn)) this.open(sentOn ? 0 : left?.top);
     this.record();
   }
 
-  private open(entry: string): void {
-    if (!this.goingBack) {
-      scrollPage(0);
-      return;
-    }
-    const top = this.leftAt.get(entry);
-    if (top !== undefined) this.returning = returnTo(top);
+  private open(top: number | undefined): void {
+    if (!this.goingBack) scrollPage(0);
+    else if (top !== undefined) this.returning = returnTo(top);
   }
 
   private record(): void {
     if (this.entry !== null && !this.returning.waits()) {
-      this.leftAt.set(this.entry, window.scrollY);
+      this.leftAt.set(this.entry, { path: this.path, top: window.scrollY });
     }
   }
 

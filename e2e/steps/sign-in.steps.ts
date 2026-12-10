@@ -431,7 +431,7 @@ When('I choose {string} in the header menu', async ({ page }, name: string) => {
 });
 
 Then('I see {string} on the home page', async ({ page }, text: string) => {
-  await expect(page).toHaveURL(({ pathname }) => pathname === '/new');
+  await expect(page).toHaveURL(({ pathname }) => pathname === '/');
   await expect(page.getByText(text, { exact: true })).toBeVisible();
 });
 

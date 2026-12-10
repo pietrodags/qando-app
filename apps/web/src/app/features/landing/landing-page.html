@@ -1,5 +1,5 @@
-<header class="top">
-  <a class="home" routerLink="/">
+<header class="top" appEnters="fade">
+  <a class="home" routerLink="/" (click)="toTop($event)">
     <img
       class="logo"
       ngSrc="/logo.svg"
@@ -18,31 +18,35 @@
 
 <main>
   <section class="hero" appClearCorners>
-    <app-now-pill />
-    <h1>{{ 'landing.title' | transloco }}</h1>
-    <p class="lead"><app-brand-text [text]="'landing.lead' | transloco" /></p>
-    <p class="lead free">{{ 'landing.free' | transloco }}</p>
-    <a class="cta icon" routerLink="/new">
-      <!-- Lucide: calendar-arrow-right -->
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M16 2v3" />
-        <path d="m18 21 3-3h-6" />
-        <path d="M21 12.34V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7.35" />
-        <path d="m21 18-3-3" />
-        <path d="M3 9h18" />
-        <path d="M8 2v3" />
-      </svg>
-      <span class="visually-hidden">{{ 'landing.create' | transloco }}</span>
-    </a>
-    <p class="hint">
+    <app-now-pill appEnters="drop" />
+    <h1><app-letters move="spring" [text]="'landing.title' | transloco" [at]="0.05" /></h1>
+    <p class="lead" appEnters="rise" [at]="0.55">
+      <app-brand-text [text]="'landing.lead' | transloco" />
+    </p>
+    <p class="lead free" appEnters="rise" [at]="0.55">{{ 'landing.free' | transloco }}</p>
+    <div class="start" appEnters="pop" [at]="0.8">
+      <a class="cta icon" routerLink="/new">
+        <!-- Lucide: calendar-arrow-right -->
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M16 2v3" />
+          <path d="m18 21 3-3h-6" />
+          <path d="M21 12.34V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7.35" />
+          <path d="m21 18-3-3" />
+          <path d="M3 9h18" />
+          <path d="M8 2v3" />
+        </svg>
+        <span class="visually-hidden">{{ 'landing.create' | transloco }}</span>
+      </a>
+    </div>
+    <p class="hint" appEnters="rise" [at]="1.05">
       {{ 'landing.hint' | transloco }}
       <!-- Heroicons outline: chevron-double-down, its line as thick as the bold text's -->
       <svg
@@ -64,10 +68,12 @@
   <app-tour #tour />
 
   <div class="ending" appClearCorners>
-    <app-connect-block />
-    <section class="closing">
-      <h2>{{ 'landing.closing' | transloco }}</h2>
-      <a class="cta" routerLink="/new">{{ 'landing.create' | transloco }}</a>
+    <app-connect-block appEntrance />
+    <section class="closing" appEntrance>
+      <h2 appEnters="rise">{{ 'landing.closing' | transloco }}</h2>
+      <div appEnters="pop" [at]="0.25">
+        <a class="cta" routerLink="/new">{{ 'landing.create' | transloco }}</a>
+      </div>
     </section>
   </div>
 </main>

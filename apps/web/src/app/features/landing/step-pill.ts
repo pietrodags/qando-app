@@ -2,18 +2,19 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   afterRenderEffect,
   inject,
   input,
   viewChild,
 } from '@angular/core';
-import type { gsap } from 'gsap';
+import { gsap } from 'gsap';
+import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { lessMotion } from './less-motion';
+
+gsap.registerPlugin(ScrambleTextPlugin);
 
 const TURN_S = 0.7;
 
-/** Reads the step's number; while `asking`, what the step asks for. One turns into the other. */
 @Component({
   selector: 'app-step-pill',
   styleUrl: './step-pill.scss',
@@ -26,48 +27,31 @@ export class StepPill {
 
   private readonly pill = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly text = viewChild.required<ElementRef<HTMLElement>>('text');
-  private engine: typeof gsap | null = null;
 
   constructor() {
-    afterNextRender(() => {
-      this.load().catch(() => {
-        // One text still takes the place of the other, at once.
-      });
-    });
     afterRenderEffect(() => {
       const asking = this.asking();
       this.read(asking ? this.asks() : this.label(), asking);
     });
     inject(DestroyRef).onDestroy(() => {
-      this.engine?.killTweensOf(this.text().nativeElement);
+      gsap.killTweensOf(this.text().nativeElement);
     });
-  }
-
-  private async load(): Promise<void> {
-    const [{ gsap }, { ScrambleTextPlugin }] = await Promise.all([
-      import('gsap'),
-      import('gsap/ScrambleTextPlugin'),
-    ]);
-    gsap.registerPlugin(ScrambleTextPlugin);
-    this.engine = gsap;
   }
 
   private read(words: string, asking: boolean): void {
     const text = this.text().nativeElement;
-    const { engine } = this;
-    const still = lessMotion();
-    engine?.killTweensOf(text);
+    gsap.killTweensOf(text);
     const before = text.textContent;
     const from = text.offsetWidth;
     // Its class draws it bolder: what it will read is measured with it.
     this.pill.classList.toggle('asking', asking);
     text.style.width = '';
     text.textContent = words;
-    if (engine === null || still) return;
+    if (before === '' || lessMotion()) return;
     const to = text.offsetWidth;
     text.textContent = before;
     text.style.width = `${from}px`;
-    engine.to(text, {
+    gsap.to(text, {
       width: to,
       duration: TURN_S,
       ease: 'power2.inOut',

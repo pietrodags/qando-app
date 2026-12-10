@@ -36,7 +36,7 @@ export const MOTION_CURVES: readonly MotionCurve[] = ['smooth', 'subtle', 'bounc
  * The motion's tokens, GSAP's: its eases are JavaScript, not CSS. `back.out(s)` passes its end by
  * 4s³ / 27(s + 1)².
  */
-const EASES: Readonly<Record<MotionCurve, string>> = {
+export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
   smooth: 'power2.out',
   subtle: 'back.out(0.83)',
   bouncy: 'back.out(1.39)',
@@ -177,7 +177,7 @@ export class Motion {
         paddingBottom: own.paddingBottom,
         overflowY: 'clip',
         duration: MOTION_SECONDS,
-        ease: EASES[this.curve()],
+        ease: MOTION_EASES[this.curve()],
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: ends.unfolded,
@@ -362,7 +362,7 @@ export class Motion {
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,
-      ease: EASES[this.curve()],
+      ease: MOTION_EASES[this.curve()],
       onUpdate: follow,
       onComplete: () => {
         for (const written of GLIDE_WRITES) box.style.removeProperty(written);

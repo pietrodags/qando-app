@@ -1,3 +1,4 @@
+import { signedInMark } from '@qando/contracts';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -367,6 +368,18 @@ describe('Session', () => {
       await expect(sent).resolves.toBeNull();
       expect(session.account()).toBeNull();
       expect(tokens.of('k3Jd9')).toBeNull();
+    });
+
+    it('takes away the mark of a signed-in browser when the server knew no session any more', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      const session = await sessionAnswered(ana);
+      expect(document.cookie).toContain(signedInMark);
+
+      const sent = session.sendDeletionCode();
+      signedOut(httpTesting.expectOne(deletionCodeUrl));
+      await sent;
+
+      expect(document.cookie).not.toContain(signedInMark);
     });
 
     it('forgets nothing when the answer without a session comes after a newer answer about it', async () => {

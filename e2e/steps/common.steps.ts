@@ -8,6 +8,10 @@ When('I open the home page', async ({ page }) => {
   await page.goto('/');
 });
 
+When('I choose to create an event on the first screen', async ({ page }) => {
+  await page.getByRole('link', { name: 'Crear un evento', exact: true }).first().click();
+});
+
 When('I open {string}', async ({ page }, path: string) => {
   await page.goto(path);
 });

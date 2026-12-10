@@ -45,33 +45,58 @@ describe('appRoutes', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('qando');
   });
 
-  it('leads from the home page to the event wizard', async () => {
-    await harness.navigateByUrl('/', CreatePage);
+  describe('the home page', () => {
+    beforeEach(() => {
+      installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+      const observer = installResizeObserver();
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+        observer.uninstall();
+      });
+    });
 
-    expect(TestBed.inject(Router).url).toBe('/new');
+    it('is the landing, with a header and a background of its own', async () => {
+      await harness.navigateByUrl('/', LandingPage);
+
+      expect(heading()).toBe('¿Cuándo quedamos?');
+      expect(TestBed.inject(Title).getTitle()).toBe('qando');
+      expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.data).toEqual({
+        ownFrame: true,
+      });
+    });
+
+    it('stays the landing for a browser that signs in meanwhile, in another tab', async () => {
+      await harness.navigateByUrl('/', LandingPage);
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('qando.signed_in=1');
+
+      await harness.navigateByUrl('/#ia', LandingPage);
+
+      expect(TestBed.inject(Router).url).toBe('/#ia');
+    });
+
+    it('leads a browser that signed in since it left the landing to the event wizard', async () => {
+      await harness.navigateByUrl('/', LandingPage);
+      await harness.navigateByUrl('/privacy');
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('qando.signed_in=1');
+
+      await harness.navigateByUrl('/', CreatePage);
+
+      expect(TestBed.inject(Router).url).toBe('/new');
+    });
+
+    it('leads a signed-in browser to the event wizard', async () => {
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('qando.signed_in=1');
+
+      await harness.navigateByUrl('/', CreatePage);
+
+      expect(TestBed.inject(Router).url).toBe('/new');
+    });
   });
 
   it('opens the step motion playground in development', async () => {
     await harness.navigateByUrl('/dev/step-stack', StepStackPlayground);
 
     expect(harness.routeNativeElement?.querySelector('app-step-stack')).not.toBeNull();
-  });
-
-  it('opens the landing in development, with a header and a background of its own', async () => {
-    installTestScreen();
-    const observer = installResizeObserver();
-    onTestFinished(async () => {
-      observer.uninstall();
-      // What plays the landing's pills: loading once the file has ended, it fails the run.
-      await vi.dynamicImportSettled();
-    });
-    await harness.navigateByUrl('/dev/landing', LandingPage);
-
-    expect(heading()).toBe('¿Cuándo quedamos?');
-    expect(TestBed.inject(Title).getTitle()).toBe('qando');
-    expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.data).toEqual({
-      ownFrame: true,
-    });
   });
 
   it('opens the voting page on the event of the participation link', async () => {

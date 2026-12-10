@@ -92,11 +92,10 @@ describe('Tour', () => {
     );
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
-    await vi.dynamicImportSettled();
     Reflect.deleteProperty(window, 'ScrollTimeline');
     restoreWindow();
     observer.uninstall();
@@ -203,7 +202,7 @@ describe('Tour', () => {
     show();
 
     const heading = one('h2');
-    expect(heading.textContent).toBe('Un evento en cuatro pasos');
+    expect(heading.textContent.trim()).toBe('Un evento en cuatro pasos');
     expect(one('section').getAttribute('aria-labelledby')).toBe(heading.id);
     expect(
       all('h3 .visually-hidden').map((name) => name.textContent.replace(/\s+/g, ' ').trim()),
@@ -302,6 +301,7 @@ describe('Tour', () => {
     scroll(0);
 
     expect(turns()).toEqual(['play', 'rest', 'rest', 'rest']);
+    clock.advance(700);
     expect(pills()).toEqual(['Ponle nombre', 'paso 2', 'paso 3', 'paso 4']);
   });
 
@@ -503,6 +503,7 @@ describe('Tour', () => {
     expect(pills()[0]).toBe('paso 1');
 
     scroll((-0.43 * TOP) / 900);
+    clock.advance(700);
     expect(pills()[0]).toBe('Ponle nombre');
   });
 

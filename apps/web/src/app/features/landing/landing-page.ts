@@ -6,7 +6,9 @@ import { AccountCorner } from '../../core/layout/account-corner';
 import { BrandText } from './brand-text';
 import { ClearCorners } from './clear-corners';
 import { ConnectBlock } from './connect-block';
+import { Entrance, Enters } from './entrance';
 import { LandingWaves } from './landing-waves';
+import { Letters } from './letters';
 import { NowPill } from './now-pill';
 import { Tour } from './tour';
 
@@ -18,7 +20,10 @@ import { Tour } from './tour';
     BrandText,
     ClearCorners,
     ConnectBlock,
+    Entrance,
+    Enters,
     LandingWaves,
+    Letters,
     NgOptimizedImage,
     NowPill,
     RouterLink,
@@ -27,6 +32,7 @@ import { Tour } from './tour';
   ],
   styleUrl: './landing-page.scss',
   templateUrl: './landing-page.html',
+  hostDirectives: [Entrance],
 })
 export class LandingPage {
   private readonly tour = viewChild.required(Tour);
@@ -36,9 +42,19 @@ export class LandingPage {
   protected readonly toTour = `${this.path}#como-funciona`;
   protected readonly toConnect = `${this.path}#ia`;
 
+  /** A link to the page that shows does not scroll it. */
+  protected toTop(press: MouseEvent): void {
+    if (opensElsewhere(press)) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   protected startTour(press: MouseEvent): void {
-    if (press.ctrlKey || press.metaKey || press.shiftKey || press.altKey) return;
+    if (opensElsewhere(press)) return;
     press.preventDefault();
     this.tour().start();
   }
+}
+
+function opensElsewhere({ ctrlKey, metaKey, shiftKey, altKey }: MouseEvent): boolean {
+  return ctrlKey || metaKey || shiftKey || altKey;
 }

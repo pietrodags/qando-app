@@ -1,4 +1,5 @@
 import type { Routes } from '@angular/router';
+import { unmarkedOnly } from './core/auth/signed-in-mark';
 import { signedInOnly } from './core/auth/signed-in-only';
 import { devRoutes } from './dev/dev-routes';
 import { openManagementLink } from './features/manage/management-link';
@@ -9,6 +10,13 @@ import { openMyVoteLink } from './features/vote/my-vote-link';
 export function appRoutes(): Routes {
   const placeholder = () => import('./shared/ui/placeholder-page').then((m) => m.PlaceholderPage);
   return [
+    {
+      path: '',
+      pathMatch: 'full',
+      canMatch: [unmarkedOnly],
+      data: { ownFrame: true },
+      loadComponent: () => import('./features/landing/landing-page').then((m) => m.LandingPage),
+    },
     { path: '', pathMatch: 'full', redirectTo: 'new' },
     {
       path: 'new',

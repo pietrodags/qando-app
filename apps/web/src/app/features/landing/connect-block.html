@@ -1,9 +1,12 @@
 <section class="block" id="ia" tabindex="-1" aria-labelledby="ia-title">
+  <div class="band" appEnters="fade"></div>
   <div class="inside">
     <div class="words">
-      <h2 id="ia-title">{{ 'landing.connect.title' | transloco }}</h2>
-      <p class="lead"><app-brand-text [text]="'landing.connect.lead' | transloco" /></p>
-      <div class="connect">
+      <h2 id="ia-title" appEnters="rise">{{ 'landing.connect.title' | transloco }}</h2>
+      <p class="lead" appEnters="rise" [at]="0.08">
+        <app-brand-text [text]="'landing.connect.lead' | transloco" />
+      </p>
+      <div class="connect" appEnters="rise" [at]="0.16">
         <a class="connect-with" target="_blank" rel="noopener" [href]="claudeForm">
           <app-assistant-logo assistant="claude" />{{ 'landing.connect.claude' | transloco }}
         </a>
@@ -58,10 +61,16 @@
     </div>
     <div class="chat" aria-hidden="true">
       <img class="mark" ngSrc="/icon.png" width="192" height="192" alt="" />
-      <p class="bubble asked">{{ 'landing.connect.example.asked' | transloco }}</p>
-      <p class="bubble answered">
-        {{ 'landing.connect.example.answered' | transloco }}
-        <span class="link">qando.app/vote/…</span>
+      <p class="bubble asked" appEnters="settle" [at]="0.3">
+        <app-letters move="type" [text]="'landing.connect.example.asked' | transloco" at="<0.15" />
+      </p>
+      <p class="bubble answered" appEnters="settle" at="+=0.4">
+        <app-letters
+          move="type"
+          [text]="'landing.connect.example.answered' | transloco"
+          at="<0.15"
+        />
+        <span class="link" appEnters="settle" at="+=0.1">qando.app/vote/…</span>
       </p>
     </div>
   </div>

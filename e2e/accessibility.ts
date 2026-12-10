@@ -23,7 +23,9 @@ export async function expectAccessible(page: Page): Promise<void> {
     markup = await page.content();
     if (lastChecked.get(page) === markup) return;
     await showPaper(page);
+    await restOnToast(page, 'pointerenter');
     ({ violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze());
+    await restOnToast(page, 'pointerleave');
     await hidePaper(page);
     if ((await page.content()) === markup) break;
   }
@@ -52,4 +54,11 @@ async function hidePaper(page: Page): Promise<void> {
   await page.evaluate(() => {
     document.adoptedStyleSheets.pop();
   });
+}
+
+/** A toast lasts less than axe may take, and the next step may look for it. */
+async function restOnToast(page: Page, event: 'pointerenter' | 'pointerleave'): Promise<void> {
+  await page.evaluate((type) => {
+    document.querySelector('.toast')?.dispatchEvent(new PointerEvent(type));
+  }, event);
 }

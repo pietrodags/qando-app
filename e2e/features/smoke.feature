@@ -7,8 +7,10 @@ Feature: The service is up
     When I ask the web how the service is
     Then it answers that the API and the database are up
 
-  Scenario: The home page leads to the creation wizard
+  Scenario: The home page tells a visitor what qando is and leads to the creation wizard
     When I open the home page
+    Then I see the heading "¿Cuándo quedamos?"
+    When I choose to create an event on the first screen
     Then I am on step 1
 
   Scenario: The creation wizard opens at its own address

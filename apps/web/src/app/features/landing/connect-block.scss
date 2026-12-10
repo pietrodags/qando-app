@@ -9,19 +9,19 @@
   // Where the header leads: under the account's corner, which stays over the page.
   scroll-margin-top: var(--q-landing-header-height);
 
-  // Not the block's own background: the waves keep still under the mouse where an element has one.
-  &::before {
-    content: '';
-    position: absolute;
-    z-index: var(--q-z-below);
-    inset: 0;
-    background: var(--q-landing-band);
-  }
-
   // It takes the focus as what a link leads to, not as a control.
   &:focus {
     outline: none;
   }
+}
+
+// Not the block's own background: the waves keep still under the mouse where an element has one.
+.band {
+  position: absolute;
+  z-index: var(--q-z-below);
+  inset: 0;
+  background: var(--q-landing-band);
+  pointer-events: none;
 }
 
 .inside {
@@ -36,6 +36,12 @@
   @media (min-width: 900px) {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   }
+}
+
+// Its help over the example chat, whose bubbles come in above what is level with them.
+.words {
+  position: relative;
+  z-index: var(--q-z-cell);
 }
 
 h2 {
@@ -172,6 +178,7 @@ code {
 
 .asked {
   justify-self: end;
+  transform-origin: right bottom;
   border-bottom-right-radius: var(--q-radius-xs);
   background: var(--q-available-bg);
   color: var(--q-on-available);
@@ -179,6 +186,7 @@ code {
 
 .answered {
   justify-self: start;
+  transform-origin: left bottom;
   border-bottom-left-radius: var(--q-radius-xs);
   background: var(--q-surface-translucent);
   box-shadow: var(--q-shadow-well);
