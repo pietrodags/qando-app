@@ -149,7 +149,7 @@ function returnTo(top: number, stopped: () => void): Returning {
   return { waits: () => waiting, stop };
 }
 
-/** Angular's `Location` writes the first page's address with no slash when it has a fragment. */
+/** Angular's `Location` gives the address `/` without its slash. */
 function pathOf(url: string): string {
   return url.replace(/[?#].*/, '') || '/';
 }
