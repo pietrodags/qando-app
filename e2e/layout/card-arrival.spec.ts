@@ -1,4 +1,3 @@
-// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 
@@ -14,7 +13,7 @@ interface Moment {
 }
 
 interface Arrival {
-  /** The frames the computer drew while the motions were held at their start. */
+  /** Every frame drawn with the card on the page, until its motions are played. */
   readonly drawn: readonly Moment[];
   /** Every 10 ms of the motions, from when the first entered the page. */
   readonly played: readonly Moment[];
@@ -94,7 +93,9 @@ async function holdArrival(
       new MutationObserver(() => {
         const now = Number(document.timeline.currentTime);
         const motions = document.querySelector(card)?.getAnimations({ subtree: true }) ?? [];
-        for (const motion of motions.filter((motion) => !entered.has(motion))) {
+        for (const motion of motions) {
+          // One the stylesheet itself left paused would never play: it stays so here too.
+          if (motion.playState !== 'running' || entered.has(motion)) continue;
           motion.pause();
           entered.set(motion, now);
         }
@@ -118,7 +119,6 @@ async function holdArrival(
   );
 }
 
-/** The arrival of the card held, which then goes on. */
 async function arrival(page: Page): Promise<Arrival> {
   return page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -141,8 +141,6 @@ function expectArrives({ drawn, played }: Arrival, atLeast: number): void {
   const apart = shown.slice(1).map((at, index) => at - (shown[index] ?? Number.NaN));
   expect(apart).toEqual(apart.map((_, index) => (index < 5 ? 60 : 0)));
 
-  // Every piece fades in where it stays: only the card moves, so what is placed against a piece's
-  // edge (the arrow back beside a title) stays where it is.
   for (const { below } of played.flatMap(({ pieces }) => pieces)) expect(below).toBe(0);
 }
 
@@ -224,8 +222,6 @@ test.describe('with motion', () => {
   });
 });
 
-// The answers of the app's server take 0.4 to 0.75 s: the spinner would only flash. The wait is
-// the same with reduced motion, as a wait is not motion; only the fade is left out.
 for (const { motion, title } of [
   { motion: 'no-preference', title: 'fading in' },
   { motion: 'reduce', title: 'whole at once with reduced motion' },
