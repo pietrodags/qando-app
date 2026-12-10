@@ -5,6 +5,8 @@ import { connectorAddress } from '../../core/api/connector-address';
 import { AssistantLogo } from '../../shared/ui/assistant-logo';
 import { copyText } from '../../shared/ui/link-copier';
 import { BrandText } from './brand-text';
+import { Enters } from './entrance';
+import { Letters } from './letters';
 
 const COPIED_MS = 1800;
 
@@ -14,7 +16,7 @@ const COPIED_MS = 1800;
  */
 @Component({
   selector: 'app-connect-block',
-  imports: [AssistantLogo, BrandText, NgOptimizedImage, TranslocoPipe],
+  imports: [AssistantLogo, BrandText, Enters, Letters, NgOptimizedImage, TranslocoPipe],
   styleUrl: './connect-block.scss',
   templateUrl: './connect-block.html',
   host: {

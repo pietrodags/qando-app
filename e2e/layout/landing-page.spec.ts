@@ -9,15 +9,10 @@ const LARGE = 3;
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-test.skip(
-  ({ baseURL }) => !baseURL?.includes('localhost'),
-  'the landing is still at an address that only the development build has',
-);
-
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
-  await page.goto('/dev/landing');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: '¿Cuándo quedamos?' })).toBeVisible();
 });
 
@@ -321,7 +316,7 @@ test('The logo and "Entrar" are exactly where the wizard has them', async ({ pag
     await page.goto('/new');
     const wizard = await places();
 
-    await page.goto('/dev/landing');
+    await page.goto('/');
     expect(await places(), `${at} px`).toEqual(wizard);
   }
 });
@@ -363,8 +358,87 @@ test('On a phone on its side, the date and the time stay over the title', async 
   }).toPass({ timeout: 2000 });
 });
 
+test('A signed-in browser opens the wizard, and the landing never shows', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'qando.signed_in', value: '1', url: baseURL! }]);
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('app-landing-page')) sessionStorage.setItem('landing', 'shown');
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+  await page.goto('/');
+
+  await expect(page.getByRole('textbox', { name: '¿Qué organizamos?' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/new');
+  expect(await page.evaluate(() => sessionStorage.getItem('landing'))).toBeNull();
+});
+
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  /** Where each piece of the first screen is, the letters of its title too. */
+  function firstScreen(page: Page): Promise<string[]> {
+    return page.evaluate(async () => {
+      await document.fonts.ready;
+      const pieces = 'nav a, .hero > *, .hero a, #tour-title, app-step-pill, app-card-lens .rim';
+      return [...document.querySelectorAll(pieces)].map((piece) => {
+        const { x, y, width, height } = piece.getBoundingClientRect();
+        const opacity = getComputedStyle(piece).opacity;
+        return [x, y, width, height].map(Math.round).join(' ') + ` at ${opacity}`;
+      });
+    });
+  }
+
+  test('The first screen comes in, and ends as it is with less motion', async ({ page }) => {
+    const title = page.getByRole('heading', { name: '¿Cuándo quedamos?' });
+    await expect(title.locator('.letter').first()).toBeAttached();
+    await expect(
+      page.locator('h1 .letter, :is(.top, .hero, app-tour) [appenters][style*="opacity"]'),
+    ).toHaveCount(0);
+    // The cards swing for longest.
+    await expect(page.locator('.hung[style*="rotate("]')).toHaveCount(0);
+    const cameIn = await firstScreen(page);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    await expect(title).toBeVisible();
+    await expect(page.locator('h1 .letter')).toHaveCount(0);
+
+    await expect(async () => {
+      expect(await firstScreen(page)).toEqual(cameIn);
+    }).toPass();
+  });
+
+  test('The keyboard reaches what has not come in yet, which then does', async ({ page }) => {
+    const claude = page.getByRole('link', { name: 'Conectar con Claude' });
+    const opacity = (): Promise<string> =>
+      claude.evaluate((link) => getComputedStyle(link.closest('.connect')!).opacity);
+    expect(await opacity()).toBe('0');
+
+    await claude.focus();
+
+    await expect(claude).toBeFocused();
+    await expect.poll(opacity).toBe('1');
+  });
+
+  test('Gone back to further down the page, all is in its place at once', async ({ page }) => {
+    await toStep(page, 1);
+    await expect(page.locator('app-demo-card').nth(1)).toBeVisible();
+    await page.getByRole('link', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/sign-in/);
+
+    await page.goBack();
+    await expect(page.locator('app-landing-page')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+
+    await expect(
+      page.locator('app-tour [style*="opacity: 0;"]:is(.hung, app-step-pill, h2)'),
+    ).toHaveCount(0, { timeout: 500 });
+  });
 
   test('The days play on the calendar, again and again, their card always in its place', async ({
     page,

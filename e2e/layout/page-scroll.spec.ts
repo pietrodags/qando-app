@@ -50,15 +50,10 @@ async function toTheEnd(page: Page): Promise<number> {
 }
 
 test.describe('From the landing', () => {
-  test.skip(
-    ({ baseURL }) => !baseURL?.includes('localhost'),
-    'the landing is still at an address that only the development build has',
-  );
-
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
     await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
-    await page.goto('/dev/landing');
+    await page.goto('/');
     await expect(page.getByRole('heading', { name: '¿Cuándo quedamos?' })).toBeVisible();
   });
 

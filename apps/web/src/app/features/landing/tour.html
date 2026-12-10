@@ -7,8 +7,10 @@
   [style.height]="height"
 >
   <div #stage class="stage" appClearCorners [from]="0">
-    <div #band class="band"></div>
-    <h2 #heading id="tour-title">{{ 'landing.tour.title' | transloco }}</h2>
+    <div appEnters="fade" [at]="1.05"><div #band class="band"></div></div>
+    <h2 #heading id="tour-title" appEnters="rise" [at]="1.15">
+      {{ 'landing.tour.title' | transloco }}
+    </h2>
     @for (step of steps; track step.key) {
       @let label = 'landing.tour.steps.' + step.key + '.label' | transloco;
       @let asks = 'landing.tour.steps.' + step.key + '.asks' | transloco;
@@ -16,13 +18,20 @@
         <h3>
           <span class="visually-hidden">{{ label }}: {{ asks }}</span>
           <app-step-pill
+            appEnters="spread"
             aria-hidden="true"
+            [at]="pillsAt[$index] ?? 0"
             [label]="label"
             [asks]="asks"
             [asking]="asking() === $index"
           />
         </h3>
-        <div #card>
+        <div
+          #card
+          class="hung"
+          [appEnters]="$even ? 'swing-left' : 'swing-right'"
+          [at]="cardsAt + $index * 0.12"
+        >
           <app-card-lens [shot]="step.shot">
             <app-demo-card [turn]="turns()[$index] ?? 'rest'">
               @switch (step.key) {

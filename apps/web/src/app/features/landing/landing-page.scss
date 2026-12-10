@@ -105,8 +105,12 @@ a {
   scroll-margin-top: var(--q-landing-header-height);
 }
 
+.start {
+  margin-top: var(--q-space-11);
+}
+
 .cta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   padding: var(--q-cta-padding);
   border-radius: var(--q-radius-pill);
@@ -138,7 +142,6 @@ a {
   justify-content: center;
   width: var(--q-cta-size);
   height: var(--q-cta-size);
-  margin-top: var(--q-space-11);
   padding: 0;
 
   svg {

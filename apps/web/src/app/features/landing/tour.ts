@@ -14,6 +14,7 @@ import { ClearCorners } from './clear-corners';
 import { DatesDemo } from './dates-demo';
 import { Demo, DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
+import { Enters } from './entrance';
 import { FinishDemo } from './finish-demo';
 import { type Shot, px } from './lens-pose';
 import { lessMotion } from './less-motion';
@@ -106,6 +107,7 @@ interface Opening {
     DatesDemo,
     DemoCard,
     DetailsDemo,
+    Enters,
     FinishDemo,
     StepPill,
     TimesDemo,
@@ -133,6 +135,9 @@ export class Tour {
   private opening: Opening = { key: '', moves: [] };
 
   protected readonly steps = STEPS;
+  /** The moments of the pills and of the first card in the page's entrance, in seconds. */
+  protected readonly pillsAt = [1.37, 1.3, 1.3, 1.37];
+  protected readonly cardsAt = 1.65;
   protected readonly height = `${TOUR_SCREENS * 100}svh`;
   protected readonly turns = signal<readonly Turn[]>(
     STEPS.map(() => 'rest'),

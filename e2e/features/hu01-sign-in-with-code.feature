@@ -50,6 +50,11 @@ Feature: Sign in with an email code
     When I press "Entrar" and sign in with "ana@example.com" and the emailed code
     Then I see "Mis eventos" listing "Cena de verano" and "Excursión"
 
+  Scenario: A signed-in organizer's home page is the wizard
+    Given I am signed in as "ana@example.com"
+    When I open the home page
+    Then I am on step 1
+
   Scenario: A private page asks to sign in and then continues to it
     When I open "Mis eventos" without a session
     Then I am asked to sign in

@@ -203,7 +203,7 @@ describe('Tour', () => {
     show();
 
     const heading = one('h2');
-    expect(heading.textContent).toBe('Un evento en cuatro pasos');
+    expect(heading.textContent.trim()).toBe('Un evento en cuatro pasos');
     expect(one('section').getAttribute('aria-labelledby')).toBe(heading.id);
     expect(
       all('h3 .visually-hidden').map((name) => name.textContent.replace(/\s+/g, ' ').trim()),
