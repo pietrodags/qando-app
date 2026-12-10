@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { type TestScreen, installTestScreen } from '../../../test/media-queries';
@@ -48,16 +49,18 @@ describe('Tour', () => {
   let size: RowScreen;
   let top: number;
   let placings: number;
+  let toGrow: number;
 
   beforeEach(() => {
     screen = installTestScreen();
     clock = installMotionClock();
     observer = installResizeObserver();
-    TestBed.configureTestingModule({ providers: [provideI18n()] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([])] });
     vi.useFakeTimers();
     size = SCREEN;
     top = TOP;
     placings = 0;
+    toGrow = 0;
     setWindow('scrollY', 0);
     const lay = (
       property: 'clientWidth' | 'clientHeight' | 'offsetWidth' | 'offsetHeight' | 'offsetTop',
@@ -81,6 +84,7 @@ describe('Tour', () => {
     lay('offsetTop', (element) => (isCard(element) ? size.cardTop : 0));
     lay('offsetHeight', (element) => {
       if (element.matches('h2')) return size.headingHeight;
+      if (element.matches('.note-to-come')) return toGrow;
       return isCard(element) ? size.cardHeights[cards().indexOf(element)]! : 0;
     });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
@@ -235,12 +239,17 @@ describe('Tour', () => {
     expect(one('.dots').classList.contains('shown')).toBe(false);
   });
 
-  it('looks in each tile at its own detail of its step', () => {
+  it.each([
+    ['', false, '.nav-button'],
+    [', the last one at the link with less motion', true, 'app-create-done .link'],
+  ])('looks in each tile at its own detail of its step%s', (_, reduced, last) => {
+    screen.set('(prefers-reduced-motion: reduce)', reduced);
     const lay = (property: 'offsetLeft' | 'offsetTop', value: number): void => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.question, .weekdays, app-column-header') ? value : 0;
+        const details = `.question, .weekdays, app-column-header, ${last}`;
+        return this.matches(details) ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -252,13 +261,17 @@ describe('Tour', () => {
     lay('offsetTop', 40);
 
     show();
+    // The last one's card has another size with less motion.
+    size = { ...SCREEN, cardHeights: [300, 301, 302, 400] };
+    observer.draw();
+    frame();
 
-    // All but the last look aside of their own.
+    // Each looks aside of its own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
       '309.45px 65.20px',
       '457.50px 147.10px',
       '268.50px 121.90px',
-      '300.00px 40.00px',
+      '230.70px -23.00px',
     ]);
   });
 
@@ -318,6 +331,33 @@ describe('Tour', () => {
     vi.advanceTimersByTime(3000);
 
     expect(placings).toBe(0);
+  });
+
+  it('shows its four steps, then the one in focus alone', () => {
+    const opacities = () => all('.step').map(({ style }) => style.opacity);
+    show();
+    expect(opacities()).toEqual(['1', '1', '1', '1']);
+
+    scroll(0);
+    expect(opacities()).toEqual(['1', '0', '0', '0']);
+
+    scroll(HOLD + MOVE);
+    expect(opacities()).toEqual(['0', '1', '0', '0']);
+
+    scroll(TOUR_SCREENS);
+    expect(opacities()).toEqual(['0', '0', '0', '1']);
+  });
+
+  it('places a card from the start for what it will grow as it plays', () => {
+    toGrow = 300;
+    show();
+
+    scroll(3 * (HOLD + MOVE));
+    vi.advanceTimersByTime(3000);
+
+    const grown = { ...SCREEN, cardHeights: [300, 301, 302, 603] };
+    const moment = momentAt(3 * (HOLD + MOVE), TOP / size.height);
+    expect(places()).toEqual(placesOf(rowAt(grown, moment, [0, 0, 0, 1])));
   });
 
   describe('with a card that grows as it plays', () => {

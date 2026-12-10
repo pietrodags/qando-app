@@ -30,8 +30,8 @@ const EDGE = 16;
 const HEADING_TOP = 0.05;
 // On a narrow screen the heading, nearly as wide as it, starts under the account's corner.
 const UNDER_CORNER = 59;
-const HEADING_GAP = 36;
-const DROP = 0.08;
+const HEADING_GAP = 28;
+const DROP = 0.04;
 const DOTS_ROOM = 36;
 // A page zoomed in can leave a card less than no room, which would draw it upside down.
 const ROOM_LEAST = 160;
@@ -76,6 +76,7 @@ export interface RowStep {
   readonly morph: number;
   readonly tile: number;
   readonly whole: number;
+  readonly opacity: number;
 }
 
 export interface Row {
@@ -173,6 +174,7 @@ export function rowAt(
       // Such that what is drawn, from the tile to the card by `morph`, is as wide as `drawn`.
       tile: morph < 1 ? (drawn - cardWidth * arrives * morph) / (1 - morph) : cardWidth * aside,
       whole: arrives + swells,
+      opacity: mix(1, grown, open),
     };
   });
 

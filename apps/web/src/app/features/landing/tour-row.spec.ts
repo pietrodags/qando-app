@@ -220,8 +220,8 @@ describe('rowAt', () => {
 
   it('stands an open step a little under its first place, or in the middle of a tight room', () => {
     const top = rowAt(LAPTOP, CLOSED).steps[0]!.y;
-    expect(rowAt(LAPTOP, { open: 1, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.08 * 900);
-    expect(rowAt(LAPTOP, { open: 0.5, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.04 * 900);
+    expect(rowAt(LAPTOP, { open: 1, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.04 * 900);
+    expect(rowAt(LAPTOP, { open: 0.5, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.02 * 900);
 
     const tight = { ...LAPTOP, height: 870 };
     const step = rowAt(tight, { open: 1, focus: 3 }, SWELLED).steps[3]!;
@@ -236,11 +236,24 @@ describe('rowAt', () => {
     expect(rowAt({ ...LAPTOP, height: 200 }, CLOSED).headingTop).toBe(16);
     expect(rowAt(PHONE, CLOSED).headingTop).toBe(59);
     expect(rowAt({ ...PHONE, height: 1400 }, CLOSED).headingTop).toBe(70);
-    expect(rowAt(LAPTOP, CLOSED).steps[0]!.y).toBe(45 + 40 + 36);
+    expect(rowAt(LAPTOP, CLOSED).steps[0]!.y).toBe(45 + 40 + 28);
   });
 
   it('starts the stage higher by what the heading stands lower', () => {
     expect(rowAt(LAPTOP, CLOSED).lift).toBe(45 - 16);
+  });
+
+  it('shows only the step in focus once it is open, and both on the way from one to the next', () => {
+    const opacities = (open: number, focus: number) =>
+      rowAt(LAPTOP, { open, focus }).steps.map(({ opacity }) => opacity);
+    const about = (at: number) => expect.closeTo(at) as number;
+
+    expect(opacities(0, 0)).toEqual([1, 1, 1, 1]);
+    expect(opacities(0.5, 0)).toEqual([1, 0.5, 0.5, 0.5]);
+    expect(opacities(1, 0)).toEqual([1, 0, 0, 0]);
+    expect(opacities(1, 3)).toEqual([0, 0, 0, 1]);
+    expect(opacities(1, 1.15)).toEqual([0, about(1), about(0.15 / 0.85), 0]);
+    expect(opacities(1, 1.5)).toEqual([0, about(0.5 / 0.85), about(0.5 / 0.85), 0]);
   });
 
   it('has a band behind the heading and the tiles, gone before the row is open', () => {

@@ -11,12 +11,16 @@
 
 .top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--q-space-8);
+  justify-content: flex-end;
+  height: var(--q-landing-header-height);
+  padding: var(--q-header-top) var(--q-header-side) 0;
 }
 
 .home {
+  position: fixed;
+  top: var(--q-landing-logo-top);
+  left: var(--q-header-side);
+  z-index: var(--q-z-background-toggle);
   display: inline-flex;
   border-radius: var(--q-radius-2xs);
 }
@@ -29,8 +33,10 @@
 
 .links {
   display: flex;
+  align-items: center;
+  height: var(--q-account-corner-size);
   gap: var(--q-space-9);
-  margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
+  margin-right: calc(var(--q-account-corner-size) + var(--q-space-9));
   // Together, the size and the weight draw the letters as thick as the corner's icon (1.5 px).
   font-size: var(--q-fs-md-plus);
   font-weight: var(--q-fw-bold);
@@ -38,8 +44,8 @@
 
 app-account-corner {
   position: fixed;
-  top: var(--q-landing-corner-top);
-  right: var(--q-space-8);
+  top: var(--q-header-top);
+  right: var(--q-header-side);
   z-index: var(--q-z-background-toggle);
 }
 
@@ -58,6 +64,11 @@ app-account-corner {
   &:hover {
     color: var(--q-text-strong);
   }
+}
+
+.hero,
+.ending {
+  @include landing.clear-corners;
 }
 
 .hero {
@@ -87,6 +98,11 @@ h2 {
 
 .free {
   margin: 0;
+}
+
+// The browser brings a control that takes the focus no higher.
+a {
+  scroll-margin-top: var(--q-landing-header-height);
 }
 
 .cta {
@@ -147,10 +163,20 @@ h2 {
 }
 
 .ending {
+  position: relative;
+  z-index: var(--q-z-cell);
   display: flex;
   flex-direction: column;
-  min-height: var(--q-landing-ending-height);
+  min-height: calc(var(--q-landing-ending-height) + var(--q-landing-foot-height));
   margin-top: var(--q-landing-ending-margin);
+  // Over the foot too, which the help for ChatGPT may reach, and which takes its own presses.
+  margin-bottom: calc(-1 * var(--q-landing-foot-height));
+  padding-bottom: var(--q-landing-foot-height);
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
 .closing {
@@ -168,20 +194,17 @@ h2 {
   }
 }
 
-// The date and the time in the middle of the line, or on a line of their own over it where they
-// would stand on the link.
 .foot {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: var(--q-space-7) var(--q-space-9);
+  justify-items: start;
+  gap: var(--q-space-7);
   min-height: var(--q-landing-foot-height);
   padding: var(--q-space-8);
   font-size: var(--q-fs-md);
 
   app-now-pill {
-    grid-column: 1 / -1;
     justify-self: center;
     order: -1;
   }
@@ -200,10 +223,4 @@ h2 {
 
 .foot a {
   color: var(--q-text-strong);
-}
-
-.foot-logo {
-  width: auto;
-  height: var(--q-landing-foot-logo-height);
-  opacity: var(--q-landing-foot-logo-opacity);
 }

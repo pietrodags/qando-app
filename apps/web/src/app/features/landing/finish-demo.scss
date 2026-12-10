@@ -1,0 +1,13 @@
+.finish-demo {
+  // On the card's lower edge: a short screen has no room for it under the card.
+  app-toast .toast {
+    position: absolute;
+    top: calc(100% - var(--q-space-6));
+    bottom: auto;
+  }
+
+  // What the page draws under a real mouse.
+  app-share-links .channel.pointed {
+    transform: scale(1.1);
+  }
+}

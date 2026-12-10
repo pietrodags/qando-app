@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';
 import { sidewaysOverflow } from './page-overflow.js';
-import { expectReadable } from './screen-colours.js';
+import { expectReadable, furthestApart } from './screen-colours.js';
 
 /** What large words need (WCAG 1.4.3). */
 const LARGE = 3;
@@ -147,6 +147,12 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
+test('With less motion the last step shows the link to share', async ({ page }) => {
+  await toStep(page, 3);
+  await expect(card(page, 3).locator('app-create-done .link')).toHaveText(/\/vote\//);
+  await expect(card(page, 3).locator('.note-toggle')).toHaveCount(0);
+});
+
 test('With less motion the days and the hours stay as they start, with some marked', async ({
   page,
 }) => {
@@ -232,13 +238,104 @@ test('The words of the header are drawn as thick as the line of the icon beside 
   expect(Math.abs(thickness - line)).toBeLessThan(0.05);
 });
 
-test('"Entrar" stays where it is as the page scrolls', async ({ page }) => {
+test('The logo and "Entrar" stay where they are as the page scrolls, over all that goes under them', async ({
+  page,
+}) => {
   const signIn = page.getByRole('link', { name: 'Entrar' });
-  const before = await box(signIn);
+  const logo = page.locator('header').getByRole('link', { name: 'qando' });
+  const before = [await box(logo), await box(signIn)];
 
   await toTheEnd(page);
+  expect([await box(logo), await box(signIn)]).toEqual(before);
 
-  expect(await box(signIn)).toEqual(before);
+  await toStep(page, 0);
+  expect([await box(logo), await box(signIn)]).toEqual(before);
+  await logo.click({ trial: true });
+  await signIn.click({ trial: true });
+});
+
+test('Nothing shows behind the logo and "Entrar" as it goes by under them', async ({ page }) => {
+  const shown = async (): Promise<string[]> => {
+    const marks = page.locator('header .logo, app-account-corner .icon');
+    const pictures: string[] = [];
+    for (const mark of await marks.all()) {
+      const clip = await box(mark);
+      pictures.push((await page.screenshot({ clip })).toString('base64'));
+    }
+    return pictures;
+  };
+  const behind = [
+    page.locator('main time'),
+    page.locator('h1'),
+    page.locator('.hero .lead').first(),
+    tour(page).getByRole('heading', { name: 'Un evento en cuatro pasos' }),
+    card(page, 3),
+    page.locator('app-connect-block h2'),
+    page.locator('app-connect-block .lead'),
+    page.locator('app-connect-block .chat'),
+  ];
+  for (const piece of behind) {
+    await piece.evaluate((element) => {
+      const go = (by: number) => {
+        window.scrollBy({ top: by, behavior: 'instant' });
+      };
+      // What is in the tour goes up with the page only once the tour ends.
+      const tour = element.closest('section.tour');
+      if (tour) go(tour.getBoundingClientRect().bottom - window.innerHeight);
+      const { top, height } = element.getBoundingClientRect();
+      go(top + height / 2 - 30);
+    });
+    await page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
+    const pictures = await shown();
+    await page.evaluate(() => (document.querySelector('main')!.style.visibility = 'hidden'));
+    expect(pictures, String(piece)).toEqual(await shown());
+    await page.evaluate(() => (document.querySelector('main')!.style.visibility = ''));
+  }
+});
+
+test('What is under the corners before anything scrolls is drawn whole', async ({ page }) => {
+  for (const step of [null, 0, 3]) {
+    if (step !== null) await toStep(page, step);
+    const clip = { x: 0, y: 0, width: page.viewportSize()!.width, height: 110 };
+    const drawn = await page.screenshot({ clip });
+
+    const whole = await page.addStyleTag({ content: 'main * { mask-image: none !important }' });
+    expect(drawn.equals(await page.screenshot({ clip })), `step ${step}`).toBe(true);
+    await whole.evaluate((style: Element) => {
+      style.remove();
+    });
+  }
+});
+
+test('The logo and "Entrar" are exactly where the wizard has them', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  // Each side of the width where the header changes, too.
+  for (const at of [width, 320, 649, 650]) {
+    await page.setViewportSize({ width: at, height });
+    const places = async () => [
+      await box(page.getByRole('img', { name: 'qando' })),
+      await box(page.getByRole('link', { name: 'Entrar' }).locator('svg')),
+    ];
+    await page.goto('/new');
+    const wizard = await places();
+
+    await page.goto('/dev/landing');
+    expect(await places(), `${at} px`).toEqual(wizard);
+  }
+});
+
+test('The way to the privacy page is as wide as its words', async ({ page }) => {
+  const [link, words] = await page
+    .getByRole('link', { name: 'Privacidad y condiciones' })
+    .evaluate((link) => {
+      const words = document.createRange();
+      words.selectNodeContents(link);
+      return [link, words].map((box) => box.getBoundingClientRect().width);
+    });
+
+  expect(link).toBeCloseTo(words!, 0);
 });
 
 test('The date and the time never stand on anything else', async ({ page }) => {
@@ -322,10 +419,92 @@ test.describe('with motion', () => {
     expect(await height()).toBe(before);
   });
 
+  test("The last step is filled in and sent, as large all along, and its link copied without the visitor's clipboard", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.evaluate(() => navigator.clipboard.writeText('the visitor'));
+    const last = card(page, 3);
+    const width = async () => (await box(last.locator('.face'))).width;
+    await toStep(page, 3);
+
+    await expect(last.locator('[data-field="note"]')).toHaveText('¡Puntuales, por favor!');
+    const large = await width();
+    await expect(last.locator('[data-field="email"]')).toHaveText('marta@example.com');
+    await expect(last.getByText('Enlace copiado')).toBeVisible();
+    expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
+
+    const copied = last.getByText('Enlace copiado');
+    await last
+      .locator('.toast')
+      .evaluate((notice) => Promise.all(notice.getAnimations().map(({ finished }) => finished)));
+    const whole = await box(last.locator('app-create-done'));
+    const toast = await box(copied);
+    expect(toast.y + toast.height).toBeGreaterThan(whole.y + whole.height);
+    expect(toast.y + toast.height).toBeLessThan(page.viewportSize()!.height);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('the visitor');
+
+    await expect(last.locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
+  });
+
+  test('Gone back to the first screen once the last step is sent, its tile fades out what it showed, still and whole', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const last = card(page, 3);
+    await toStep(page, 3);
+    await expect(last.getByText('Enlace copiado')).toBeVisible({ timeout: 40_000 });
+
+    const seen = await last.evaluate(async (playing) => {
+      const tile = playing.closest('app-card-lens')!;
+      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+      const copied = () => tile.querySelector('.before app-create-done .link');
+      window.scrollTo(0, 0);
+      while (copied() === null) await frame();
+      const all: { x: number; y: number; opacity: string }[] = [];
+      for (let link = copied(); link !== null; link = copied()) {
+        const { x, y } = link.getBoundingClientRect();
+        const { left, top } = tile.getBoundingClientRect();
+        all.push({ x: x - left, y: y - top, opacity: getComputedStyle(link).opacity });
+        await frame();
+      }
+      return all;
+    });
+
+    expect(seen.length).toBeGreaterThan(10);
+    for (const { x, y, opacity } of seen) {
+      expect(Math.abs(x - seen[0]!.x)).toBeLessThan(2);
+      expect(Math.abs(y - seen[0]!.y)).toBeLessThan(2);
+      expect(opacity).toBe('1');
+    }
+  });
+
+  test('The last step is drawn from the start as large as with its note unfolded', async ({
+    page,
+  }) => {
+    const face = card(page, 3).locator('.face');
+    await toStep(page, 3);
+
+    const widths = await face.evaluate(async (playing) => {
+      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+      const unfolded = () => playing.querySelector('[data-field="note"]') !== null;
+      let before = 0;
+      while (!unfolded()) {
+        before = playing.getBoundingClientRect().width;
+        await frame();
+      }
+      for (let frames = 0; frames < 60; frames++) await frame();
+      return [before, playing.getBoundingClientRect().width];
+    });
+    expect(Math.abs(widths[1]! / widths[0]! - 1)).toBeLessThan(0.02);
+  });
+
   test('The hours fade where they were as their card turns into a tile again', async ({ page }) => {
     const hours = card(page, 2);
     await toStep(page, 2);
-    await expect(hours.locator('.row.marked')).toHaveCount(1);
+    // At rest the one marked is on another column.
+    await expect(hours.locator('.column').first().locator('.row.marked')).toHaveCount(1);
     const scrolled = await hours
       .locator('.hours')
       .first()
@@ -333,7 +512,8 @@ test.describe('with motion', () => {
     expect(scrolled).toBeGreaterThan(0);
 
     const fading = hours.evaluate(async (playing) => {
-      const copied = () => playing.querySelector('.before .hours');
+      const tile = playing.closest('app-card-lens')!;
+      const copied = () => tile.querySelector('.before .hours');
       while (copied() === null) await new Promise((drawn) => requestAnimationFrame(drawn));
       return copied()?.scrollTop;
     });
@@ -385,6 +565,27 @@ test.describe('with motion', () => {
   }
 });
 
+test('The first step’s field and the chat are in the middle of their cards, from top to bottom', async ({
+  page,
+}) => {
+  // Once the card that opens is at rest.
+  const expectCentred = (whole: Locator, first: Locator, last: Locator) =>
+    expect(async () => {
+      const [outer, top, bottom] = [await box(whole), await box(first), await box(last)];
+      const over = top.y - outer.y;
+      const under = outer.y + outer.height - (bottom.y + bottom.height);
+      expect(over).toBeGreaterThan(60);
+      expect(Math.abs(over - under)).toBeLessThan(1);
+    }).toPass();
+  await toStep(page, 0);
+  const field = card(page, 0).locator('.field');
+  await expectCentred(card(page, 0).locator('.face'), field, field);
+
+  await toConnect(page).click();
+  const bubbles = connecting(page).locator('.bubble');
+  await expectCentred(connecting(page).locator('.chat'), bubbles.first(), bubbles.last());
+});
+
 test('The help for ChatGPT comes whole over what follows, and stays while its words are pressed', async ({
   page,
 }) => {
@@ -419,6 +620,61 @@ test('The landing is used with the keyboard alone, every stop showing the focus'
     'Crear un evento',
     'Privacidad y condiciones',
   ]);
+});
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+] as const) {
+  test(`The last screen is whole, from under the corners to the foot, at ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await toTheEnd(page);
+
+    const { y } = await box(connecting(page));
+    expect(y).toBeGreaterThan(59);
+  });
+}
+
+test('The help for ChatGPT is drawn whole on a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await toConnect(page).click();
+  await chatGpt(page).click();
+  await expect(page.getByRole('button', { name: 'Copiada' })).toBeVisible();
+  await toTheEnd(page);
+  const { x, y, width, height } = await box(help(page));
+  // Within its round corners, which show what is under it, and whole pixels.
+  const clip = { x: x + 30, y: y + 2, width: width - 60, height: height - 4 };
+  const drawn = await page.screenshot({ clip });
+
+  await page.addStyleTag({
+    content: 'main * { mask-image: none !important } footer { visibility: hidden }',
+  });
+
+  // A mask that hides nothing still rounds a colour otherwise here and there.
+  expect(await furthestApart(page, drawn, await page.screenshot({ clip }))).toBeLessThan(4);
+});
+
+test('Back with the keyboard, no stop is under the corners, where it would not be drawn', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  const block = connecting(page);
+  await page.getByRole('link', { name: 'Crear un evento' }).last().focus();
+
+  for (const stop of [chatGpt(page), block.getByRole('link', { name: 'Conectar con Claude' })]) {
+    // Only its top is out of the window: one wholly out, the browser brings to the middle.
+    await stop.evaluate((element) => {
+      const top = element.getBoundingClientRect().top + 10;
+      window.scrollBy({ top, behavior: 'instant' });
+    });
+    await page.keyboard.press('Shift+Tab');
+    await expect(stop).toBeFocused();
+    // The browser scrolls by whole pixels.
+    expect((await box(stop)).y).toBeGreaterThan(59);
+  }
 });
 
 test('The help for ChatGPT is reached right after its button, and Escape puts it away', async ({

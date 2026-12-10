@@ -3,21 +3,23 @@ import {
   DOCUMENT,
   DestroyRef,
   ElementRef,
+  type Signal,
   afterNextRender,
   afterRenderEffect,
   contentChild,
   inject,
   input,
+  signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { HOLD_MS } from '../../shared/ui/long-press';
+import { CardLens } from './card-lens';
 import { Hand, type Spot } from './hand';
+import { lessMotion } from './less-motion';
 
 const START_MS = 150;
 const LOOP_PAUSE_MS = 900;
 const PRESS_MS = 140;
-const REST_FADE_MS = 500;
 
 const STOPPED = Symbol('stopped');
 
@@ -40,6 +42,9 @@ export interface Actor {
 export abstract class Demo {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  /** Whether what it shows is a card itself, which takes the place of the one that holds it. */
+  readonly ownCard: Signal<boolean> = signal(false).asReadonly();
+
   /** As each play starts. */
   abstract reset(): void;
   /** As the card's tile shows it, and as it stays with less motion. */
@@ -47,6 +52,10 @@ export abstract class Demo {
     this.reset();
   }
   abstract play(actor: Actor): Promise<void>;
+  /** How much taller than now the card will be as it plays, in pixels. */
+  toGrow(): number {
+    return 0;
+  }
 
   protected part(selector: string): HTMLElement {
     const part = this.find(selector);
@@ -72,8 +81,8 @@ interface Run {
   styleUrl: './demo-card.scss',
   // The app's own handlers of a press anywhere on the page are the visitor's, not the demo's.
   template: `<div
-    #face
     class="face"
+    [class.bare]="demo().ownCard()"
     inert
     aria-hidden="true"
     (pointerdown)="$event.stopPropagation()"
@@ -93,9 +102,9 @@ interface Run {
 export class DemoCard {
   readonly turn = input.required<Turn>();
 
-  private readonly demo = contentChild.required(Demo);
-  private readonly face = viewChild.required<ElementRef<HTMLElement>>('face');
+  protected readonly demo = contentChild.required(Demo);
   private readonly hand = inject(Hand);
+  private readonly lens = inject(CardLens, { optional: true });
   private run: Run | null = null;
   private rested = true;
 
@@ -119,7 +128,7 @@ export class DemoCard {
 
   private play(): void {
     if (this.run !== null) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (lessMotion()) return;
     const run = { stopped: false };
     this.run = run;
     this.rested = false;
@@ -136,20 +145,11 @@ export class DemoCard {
   private rest(): void {
     if (this.rested) return;
     this.rested = true;
-    const card = this.face().nativeElement;
-    const before = card.cloneNode(true) as HTMLElement;
-    before.classList.add('before');
-    card.after(before);
-    scrollAlike(card, before);
-    this.demo().rest();
-    const fade = before.animate(
-      { opacity: [1, 0] },
-      { duration: REST_FADE_MS, easing: 'ease-in-out' },
-    );
-    const gone = (): void => {
-      before.remove();
+    const rest = (): void => {
+      this.demo().rest();
     };
-    fade.finished.then(gone, gone);
+    if (this.lens) this.lens.dissolve(rest);
+    else rest();
   }
 
   private async loop(run: Run): Promise<void> {
@@ -221,13 +221,5 @@ export class DemoCard {
         await up();
       },
     };
-  }
-}
-
-/** A copy of an element on the page starts with nothing scrolled. */
-function scrollAlike(element: Element, copy: Element): void {
-  const copies = copy.querySelectorAll('*');
-  for (const [place, { scrollTop }] of element.querySelectorAll('*').entries()) {
-    copies.item(place).scrollTop = scrollTop;
   }
 }

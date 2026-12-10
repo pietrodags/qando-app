@@ -20,6 +20,8 @@
   height: var(--q-tour-stage-height);
   overflow: clip;
   pointer-events: none;
+
+  @include landing.clear-corners;
 }
 
 .band {

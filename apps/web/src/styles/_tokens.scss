@@ -185,6 +185,9 @@
   --q-account-menu-trash-size: 32px;
   --q-help-tip-width: 288px;
   --q-logo-height: 20px;
+  --q-account-corner-size: calc(var(--q-icon-size) + 2 * var(--q-space-2));
+  --q-header-top: var(--q-space-5);
+  --q-header-side: var(--q-page-gutter);
   --q-icon-size: 24px;
   --q-icon-size-sm: 18px;
   --q-icon-size-xs: 16px;
@@ -402,6 +405,13 @@
   --q-mic-listening-duration: 1200ms;
   --q-mic-hearing-duration: 600ms;
   --q-mic-bar-beat: 50ms;
+}
+
+@media (min-width: 650px) {
+  :root {
+    --q-header-top: var(--q-space-7);
+    --q-header-side: var(--q-space-8);
+  }
 }
 
 // Reduced motion: every duration token is zero here but the loading's pulse and wait, which

@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { gsap } from 'gsap';
+import { lessMotion } from './less-motion';
 
 const TURN_S = 0.7;
 
@@ -54,7 +55,7 @@ export class StepPill {
   private read(words: string, asking: boolean): void {
     const text = this.text().nativeElement;
     const { engine } = this;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = lessMotion();
     engine?.killTweensOf(text);
     const before = text.textContent;
     const from = text.offsetWidth;

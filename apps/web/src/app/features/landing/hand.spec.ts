@@ -264,7 +264,7 @@ describe('Hand', () => {
     expect(element('.pointer').classList).not.toContain('down');
   });
 
-  it('presses nothing that it has left before it lets go', async () => {
+  it('clicks what holds both where it pressed and where it let go, as a browser does', async () => {
     await play(async (actor) => {
       await actor.moveTo(element('.first'));
       await actor.down();
@@ -275,7 +275,7 @@ describe('Hand', () => {
 
     expect(heard).toContain('pointerdown first');
     expect(heard).toContain('pointerup second');
-    expect(heard.some((each) => each.startsWith('click'))).toBe(false);
+    expect(heard.filter((each) => each.startsWith('click'))).toEqual(['click list']);
   });
 
   it('presses neither what is hidden, nor what lets a press through, nor what is cut', async () => {

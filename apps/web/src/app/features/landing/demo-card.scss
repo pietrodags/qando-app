@@ -25,9 +25,15 @@
   }
 }
 
-.before {
-  position: absolute;
-  inset: 0 0 auto;
+.bare {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+
+  @include bp.from-tablet {
+    padding: 0;
+  }
 }
 
 // A point: its dot is drawn around it, so that a press, a smaller dot, does not move it.

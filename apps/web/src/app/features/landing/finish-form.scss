@@ -1,0 +1,34 @@
+// On top of the last step's own styles (`WizardFinish`).
+
+// The text area's three rows.
+.note {
+  min-height: calc(3lh + 2 * var(--q-space-6));
+  color: var(--q-text-typed);
+}
+
+.note-to-come {
+  position: absolute;
+  // Its room over it counts as its own, as no margin does.
+  margin-top: 0;
+  padding-top: var(--q-space-4);
+  visibility: hidden;
+}
+
+.email-field {
+  color: var(--q-text-typed);
+  font-family: var(--q-font-ui);
+  font-weight: var(--q-fw-semibold);
+  white-space: nowrap;
+}
+
+.writing {
+  background: var(--q-surface);
+}
+
+.placeholder {
+  color: var(--q-text-subtle);
+}
+
+.nav {
+  justify-content: flex-end;
+}

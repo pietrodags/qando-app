@@ -1,14 +1,8 @@
-@use 'breakpoints' as bp;
-
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--q-space-5) var(--q-page-gutter) 0;
-
-  @include bp.from-tablet {
-    padding: var(--q-space-7) var(--q-space-8) 0;
-  }
+  padding: var(--q-header-top) var(--q-header-side) 0;
 }
 
 .logo-link {

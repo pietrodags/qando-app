@@ -679,7 +679,12 @@
         "Entrevistas de diseño",
         "Partido de pádel",
         "Comité de dirección"
-      ]
+      ],
+      "finish": {
+        "note": "¡Puntuales, por favor!",
+        "name": "Marta",
+        "email": "marta@example.com"
+      }
     },
     "connect": {
       "title": "O pídeselo a tu IA",

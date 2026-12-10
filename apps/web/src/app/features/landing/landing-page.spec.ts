@@ -143,7 +143,7 @@ describe('LandingPage', () => {
 
     expect(said(link)).toBe('Privacidad y condiciones');
     expect(link?.getAttribute('href')).toBe('/privacy');
-    expect(page.querySelector('footer img')?.getAttribute('alt')).toBe('');
+    expect(page.querySelector('footer img')).toBeNull();
   });
 
   it('says the date and the time at its start and at its end', () => {

@@ -118,7 +118,6 @@ describe('DetailsDemo', () => {
   });
 
   it('goes back to its first title at rest', async () => {
-    HTMLElement.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
     await play(PRESSED + 800);
 
     fixture.componentInstance.turn.set('rest');
@@ -127,6 +126,5 @@ describe('DetailsDemo', () => {
 
     expect(title()).toBe('Escapada a la nieve');
     expect(element('.field').classList).not.toContain('focused');
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   });
 });

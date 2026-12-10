@@ -11,6 +11,8 @@ const LAYERS = [
   { radius: '4.5px', clear: 0.34, whole: 0.5 },
 ];
 
+const DISSOLVE: KeyframeAnimationOptions = { duration: 500, easing: 'ease-in-out' };
+
 interface Layer {
   readonly radius: string;
   readonly wholeBefore: string;
@@ -101,6 +103,22 @@ export class CardLens {
     style.transform = pose.transform;
   }
 
+  /** Makes `change` in the card it holds, and fades out over it what it drew before. */
+  dissolve(change: () => void): void {
+    const card = this.posed().nativeElement;
+    const before = card.cloneNode(true) as HTMLElement;
+    before.classList.add('before');
+    card.after(before);
+    scrollAlike(card, before);
+    // A copy starts the entrances of its pieces again.
+    for (const entrance of before.getAnimations({ subtree: true })) entrance.cancel();
+    change();
+    const gone = (): void => {
+      before.remove();
+    };
+    before.animate({ opacity: [1, 0] }, DISSOLVE).finished.then(gone, gone);
+  }
+
   // By layout alone, which the card's pose does not change.
   private detailIn({ width, height }: LensView): Point {
     const box = `${width}x${height}`;
@@ -120,5 +138,13 @@ export class CardLens {
     }
     this.detail = { x, y };
     return this.detail;
+  }
+}
+
+/** A copy of an element on the page starts with nothing scrolled. */
+function scrollAlike(element: Element, copy: Element): void {
+  const copies = copy.querySelectorAll('*');
+  for (const [place, { scrollTop }] of element.querySelectorAll('*').entries()) {
+    copies.item(place).scrollTop = scrollTop;
   }
 }

@@ -10,11 +10,13 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CardLens } from './card-lens';
+import { ClearCorners } from './clear-corners';
 import { DatesDemo } from './dates-demo';
-import { DemoCard, type Turn } from './demo-card';
+import { Demo, DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
-import { EmptyDemo } from './empty-demo';
+import { FinishDemo } from './finish-demo';
 import { type Shot, px } from './lens-pose';
+import { lessMotion } from './less-motion';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
 import { Tallest } from './tallest';
@@ -77,7 +79,8 @@ const STEPS: readonly Step[] = [
   {
     key: 'finish',
     shot: {
-      focus: '.question',
+      focus: '.nav-button, app-create-done .link',
+      nudge: { x: -0.11, y: -0.1 },
       at: 0.44,
       zoom: 1.08,
       tilt: { x: 40, y: 20, z: -20 },
@@ -99,10 +102,11 @@ interface Opening {
   selector: 'app-tour',
   imports: [
     CardLens,
+    ClearCorners,
     DatesDemo,
     DemoCard,
     DetailsDemo,
-    EmptyDemo,
+    FinishDemo,
     StepPill,
     TimesDemo,
     TranslocoPipe,
@@ -122,6 +126,7 @@ export class Tour {
   private readonly places = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly lenses = viewChildren(CardLens);
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+  private readonly demos = viewChildren(Demo);
   private readonly swells = STEPS.map(() => new Swell());
   private readonly tallest = new Tallest();
   private frame: number | null = null;
@@ -202,7 +207,9 @@ export class Tour {
 
   private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
     if (lessMotion()) return cardHeights;
-    if (this.tallest.follow(cardHeights, cardWidth, performance.now())) this.placeSoon();
+    const demos = this.demos();
+    const grown = cardHeights.map((height, card) => height + (demos[card]?.toGrow() ?? 0));
+    if (this.tallest.follow(grown, cardWidth, performance.now())) this.placeSoon();
     return this.tallest.heights;
   }
 
@@ -246,6 +253,7 @@ export class Tour {
         place.transform = placeOf(step);
         // Apart from the place, which the browser may be playing from the scroll.
         place.translate = px(step.push);
+        place.opacity = String(Number(step.opacity.toFixed(3)));
         place.zIndex = String(Math.round((1 - Math.min(Math.abs(index - focus), 1)) * STACK));
       }
       this.lenses()[index]?.show({
@@ -295,10 +303,6 @@ export class Tour {
       ],
     };
   }
-}
-
-function lessMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function placeOf({ x, y }: RowStep): string {
