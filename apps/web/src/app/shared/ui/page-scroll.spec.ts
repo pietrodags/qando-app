@@ -25,7 +25,6 @@ describe('providePageScroll', () => {
   let observer: TestResizeObserver;
   let router: Router;
   let location: Location;
-  /** What the page at `/slow` waits for to open. */
   let slow: Promise<boolean>;
 
   beforeEach(async () => {
@@ -376,6 +375,18 @@ describe('providePageScroll', () => {
       expect(page.y()).toBe(300);
     },
   );
+
+  it('keeps the place of a page not scrolled since another did not open', async () => {
+    await follow('/second');
+    page.scroll(300);
+    await follow('/broken');
+
+    await go(-1);
+    await go(1);
+    observer.draw();
+
+    expect(page.y()).toBe(300);
+  });
 
   describe('back on a page still too short for the place it was left at', () => {
     beforeEach(async () => {

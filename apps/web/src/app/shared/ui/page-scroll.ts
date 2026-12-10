@@ -41,8 +41,9 @@ class PageScroll {
   constructor() {
     this.location.subscribe(({ type }) => {
       if (type !== 'popstate') return;
-      // Now, not as the router's navigation starts: the browser scrolls the page left in between.
+      // The router starts no navigation to another entry at the same address.
       this.returning.stop();
+      // The browser scrolls the page it leaves before the router starts a navigation.
       this.entry = null;
     });
     inject(Router).events.subscribe((event) => {
@@ -55,6 +56,7 @@ class PageScroll {
       } else if (event instanceof NavigationSkipped || event instanceof NavigationError) {
         // The same page, though its entry may be another one at its address, or lose its mark.
         this.entry = this.entryNow(event.id);
+        this.record();
       }
     });
     const listening = new AbortController();
