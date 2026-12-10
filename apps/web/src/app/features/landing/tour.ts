@@ -10,12 +10,15 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CardLens } from './card-lens';
+import { DatesDemo } from './dates-demo';
 import { DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
 import { EmptyDemo } from './empty-demo';
 import { type Shot, px } from './lens-pose';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
+import { Tallest } from './tallest';
+import { LAST_COLUMN, TimesDemo } from './times-demo';
 import {
   BAND_GONE_BY,
   OPENING_EASE,
@@ -52,7 +55,8 @@ const STEPS: readonly Step[] = [
   {
     key: 'dates',
     shot: {
-      focus: '.question',
+      focus: '.weekdays',
+      nudge: { x: 0.25, y: 0.17 },
       at: 0.4,
       zoom: 1.12,
       tilt: { x: 42, y: 14, z: -13 },
@@ -62,7 +66,8 @@ const STEPS: readonly Step[] = [
   {
     key: 'times',
     shot: {
-      focus: '.question',
+      focus: LAST_COLUMN,
+      nudge: { x: -0.05, y: 0.13 },
       at: 0.42,
       zoom: 1.2,
       tilt: { x: 40, y: -12, z: -24 },
@@ -92,7 +97,16 @@ interface Opening {
  */
 @Component({
   selector: 'app-tour',
-  imports: [CardLens, DemoCard, DetailsDemo, EmptyDemo, StepPill, TranslocoPipe],
+  imports: [
+    CardLens,
+    DatesDemo,
+    DemoCard,
+    DetailsDemo,
+    EmptyDemo,
+    StepPill,
+    TimesDemo,
+    TranslocoPipe,
+  ],
   styleUrl: './tour.scss',
   templateUrl: './tour.html',
 })
@@ -109,6 +123,7 @@ export class Tour {
   private readonly lenses = viewChildren(CardLens);
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
   private readonly swells = STEPS.map(() => new Swell());
+  private readonly tallest = new Tallest();
   private frame: number | null = null;
   private opening: Opening = { key: '', moves: [] };
 
@@ -161,8 +176,9 @@ export class Tour {
   };
 
   private place(): void {
-    const screen = this.measure();
-    if (screen.cardWidth === 0) return;
+    const measured = this.measure();
+    if (measured.cardWidth === 0) return;
+    const screen = { ...measured, cardHeights: this.heightsFor(measured) };
     const top = this.top();
     const screens = (window.scrollY - top) / screen.height;
     const opening = top / screen.height;
@@ -172,7 +188,7 @@ export class Tour {
     const row = rowAt(screen, moment, this.swelled(turns));
 
     this.playOpening(focus === 0 ? screen : null, top);
-    this.draw(row, screen, focus);
+    this.draw(row, measured, focus);
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
@@ -182,6 +198,12 @@ export class Tour {
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
     this.dotted.set(open > 0.5 && left <= END_SLACK);
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
+  }
+
+  private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
+    if (lessMotion()) return cardHeights;
+    if (this.tallest.follow(cardHeights, cardWidth, performance.now())) this.placeSoon();
+    return this.tallest.heights;
   }
 
   private swelled(turns: readonly Turn[]): number[] {

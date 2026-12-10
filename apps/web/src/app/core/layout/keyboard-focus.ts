@@ -5,6 +5,7 @@ import {
   inject,
   provideEnvironmentInitializer,
 } from '@angular/core';
+import { byPerson } from '../../shared/ui/page-input';
 
 /**
  * Each time the focus moves, `<html>` gets `data-keyboard-focus` when a key brought it there;
@@ -20,8 +21,8 @@ export function provideKeyboardFocusRing(): EnvironmentProviders {
     const onKey = (): void => {
       byKeyboard = true;
     };
-    const onPointer = (): void => {
-      byKeyboard = false;
+    const onPointer = (event: Event): void => {
+      if (byPerson(event)) byKeyboard = false;
     };
     const onFocus = (): void => {
       root.toggleAttribute('data-keyboard-focus', byKeyboard);

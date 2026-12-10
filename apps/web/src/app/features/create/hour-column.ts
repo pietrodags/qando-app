@@ -19,6 +19,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
@@ -412,8 +413,18 @@ export class HourColumn {
    */
   protected save(row: HourRow, event: MouseEvent): void {
     if (row.time === null || (event.detail > 0 && !row.offered)) return;
+    const hours = hoursOf(row.time);
     this.change(saveTime(this.times(), row.time));
     this.focus(row.hour);
+    // Fading behind the saved time's, the wide band of the marks would be cut into its hours.
+    afterNextRender(
+      () => {
+        const rows = [...this.host.querySelectorAll('.row')];
+        // The gap above the first hour is drawn by the hour before.
+        endFades(rows.filter((_, hour) => hours.includes(hour) || hours.includes(hour + 1)));
+      },
+      { injector: this.injector },
+    );
   }
 
   /** `null` for a press on the pill of the time being edited, which only ends the edit. */

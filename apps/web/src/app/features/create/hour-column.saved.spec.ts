@@ -274,6 +274,21 @@ describe('HourColumn, its saved times', () => {
       expect(document.activeElement).toBe(hour('18:00'));
     });
 
+    it('turns the hours of its time into saved ones at once, with the gap above them, and no other', async () => {
+      const ended: string[] = [];
+      await render({ marked: [range('10:00', '12:15'), at('18:00')] });
+      for (const each of hours()) {
+        const finish = (): number => ended.push(each.textContent.trim());
+        Object.defineProperty(each.parentElement, 'getAnimations', { value: () => [{ finish }] });
+      }
+      await click(hour('20:00'));
+      expect(ended).toEqual([]);
+
+      await click(plus('12:15'));
+
+      expect(ended).toEqual(['9:00', '10:00', '11:00', '12:00']);
+    });
+
     it('is hidden again once the mouse leaves its time', async () => {
       await render({ marked: [at('18:00')] });
       await over('18:00');
@@ -1059,13 +1074,17 @@ describe('HourColumn, its saved times', () => {
       function laidOut(): { list: HTMLElement; scrolls: ScrollToOptions[] } {
         const list = host().querySelector<HTMLElement>('.hours')!;
         const top = 100;
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
           this: HTMLElement,
         ) {
-          if (this === list) return { top, bottom: top + list.clientHeight } as DOMRect;
           const index = Array.from(list.children).indexOf(this);
-          const start = top + Math.max(index, 0) * (ROW + GAP) - list.scrollTop;
-          return { top: start, bottom: start + ROW } as DOMRect;
+          return index === -1 ? 0 : top + index * (ROW + GAP);
+        });
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          const index = Array.from(list.children).indexOf(this);
+          return index === -1 ? 0 : ROW;
         });
         Object.defineProperty(list, 'scrollHeight', { value: 24 * ROW + 23 * GAP });
         Object.defineProperty(list, 'clientHeight', { value: 9 * ROW + 8 * GAP });

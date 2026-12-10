@@ -27,6 +27,20 @@ describe('onPageInput', () => {
     expect(told).toHaveBeenCalledTimes(2);
   });
 
+  it.each(inputs)('tells of nothing done to what is inert, as no person does (%s)', (input) => {
+    const told = vi.fn();
+    const stop = onPageInput(told);
+    const inside = document.createElement('p');
+    box.append(inside);
+    box.setAttribute('inert', '');
+
+    inside.dispatchEvent(new Event(input, { bubbles: true }));
+    expect(told).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event(input, { bubbles: true }));
+    expect(told).toHaveBeenCalledOnce();
+    stop();
+  });
+
   it.each(inputs)('tells of nothing once stopped (%s)', (input) => {
     const told = vi.fn();
     onPageInput(told)();

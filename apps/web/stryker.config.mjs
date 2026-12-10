@@ -24,6 +24,7 @@ const mutate = [
 const vote = 'src/app/features/vote';
 const create = 'src/app/features/create';
 const ui = 'src/app/shared/ui';
+const landing = 'src/app/features/landing';
 const parts = [
   [`${vote}/{vote-days,vote-times,hour-preview,display,my-votes}.ts`],
   // Alone: its tests wait long.
@@ -44,9 +45,9 @@ const parts = [
   // Alone: its component has many mutants.
   [`${create}/wizard-dates.ts`],
   [`${create}/{month-grid,day-drag,date-selection,days-from,today}.ts`],
-  // A column of hours is the slowest file of the web.
-  [`${create}/{hour-column,saved-pills}.ts`],
-  [`${create}/{day-times,row-drag}.ts`],
+  // Alone: its component has many mutants.
+  [`${create}/hour-column.ts`],
+  [`${create}/{day-times,row-drag,saved-pills}.ts`],
   [
     `${create}/{wizard-times,wizard-summary,time-columns,column-strip,time-questions,save-offer,option-counter}.ts`,
   ],
@@ -55,20 +56,34 @@ const parts = [
   ['src/app/core/layout/waves-background/**/*.ts'],
   ['src/app/core/**/*.ts'],
   ['src/app/features/manage/**/*.ts'],
+  // The landing's tests build its whole tour, or play a demo to its end.
+  [`${landing}/{hand,dates-demo,demo-days,take}.ts`],
+  [`${landing}/{tour,times-demo,tallest}.ts`],
+  [`${landing}/{tour-row,card-lens}.ts`],
+  [`${landing}/**/*.ts`],
 ];
 
 const config = strykerConfig({
   breakAt: 70,
   mutate,
   parts,
-  vitestConfig: 'vitest-stryker.config.mts',
 });
+// The landing's tests play its demos on the wizard's own steps: run against the other folders'
+// mutants, they take more time than all the rest and kill hardly any.
+const withLanding =
+  process.env.STRYKER_PART === undefined ||
+  config.mutate.some((pattern) => pattern.startsWith(landing));
 
 export default {
   ...config,
   testRunner: 'vitest-spec-files',
   plugins: [...(config.plugins ?? []), './stryker-spec-files.mjs'],
-  // The compiled specs are bundles, so Vitest cannot tell which tests import a mutated file.
-  vitest: { ...config.vitest, related: false },
+  vitest: {
+    configFile: withLanding
+      ? 'vitest-stryker.config.mts'
+      : 'vitest-stryker-without-landing.config.mts',
+    // The compiled specs are bundles, so Vitest cannot tell which tests import a mutated file.
+    related: false,
+  },
   buildCommand: 'ng test --watch=false --dump-virtual-files',
 };

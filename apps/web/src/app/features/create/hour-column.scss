@@ -224,6 +224,10 @@
     opacity: 1;
   }
 
+  :host(:not(.quiet)) .marked & {
+    @include calendar.outline-fades;
+  }
+
   .drag-anchor & {
     @include calendar.drag-anchor;
   }

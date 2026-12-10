@@ -42,6 +42,38 @@ class Host {
   readonly turn = signal<Turn>('rest');
 }
 
+@Component({
+  selector: 'app-still-demo',
+  template: `<p class="target">{{ shown() }}</p>`,
+  providers: [{ provide: Demo, useExisting: forwardRef(() => StillDemo) }],
+})
+class StillDemo extends Demo {
+  static actor: Actor;
+  readonly shown = signal('');
+
+  override reset(): void {
+    this.shown.set('first');
+  }
+
+  override rest(): void {
+    this.shown.set('at rest');
+  }
+
+  override play(actor: Actor): Promise<void> {
+    StillDemo.actor = actor;
+    return new Promise(() => undefined);
+  }
+}
+
+@Component({
+  selector: 'app-still-host',
+  imports: [DemoCard, StillDemo],
+  template: `<app-demo-card [turn]="turn()"><app-still-demo /></app-demo-card>`,
+})
+class StillHost {
+  readonly turn = signal<Turn>('rest');
+}
+
 function target(): Element {
   return document.querySelector('.target')!;
 }
@@ -103,6 +135,92 @@ describe('DemoCard', () => {
 
     expect(target().textContent).toBe('first');
     expect(demo().resets).toBe(1);
+  });
+
+  it('shows at rest what its demo has for it, and starts each play from its own', async () => {
+    fixture.destroy();
+    const still = show(StillHost);
+    const shown = (): string | null =>
+      (still.nativeElement as HTMLElement).querySelector('.target')!.textContent;
+    still.detectChanges();
+    expect(shown()).toBe('at rest');
+
+    still.componentInstance.turn.set('play');
+    still.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    still.detectChanges();
+    expect(shown()).toBe('first');
+    still.destroy();
+  });
+
+  it.each([
+    ['a mouse', 0, false],
+    ['a finger, which rests on what it drags first', 500, true],
+  ])('drags with %s', async (_, rests, touch) => {
+    installTestScreen({ '(hover: none), (pointer: coarse)': touch });
+    fixture.destroy();
+    fixture = show(StillHost);
+    await turn('play');
+    await pass(150);
+    const { actor } = StillDemo;
+    expect(actor.touch).toBe(touch);
+    const pointer = element('.pointer');
+    const dragged = vi.fn();
+    void actor.drag(target(), element('app-still-demo'), 300, { x: 0.5, y: 0.5 }).then(dragged);
+
+    expect(pointer.style.transitionDuration).toBe('480ms, 250ms');
+    await pass(479);
+    expect(pointer.classList).not.toContain('down');
+    await pass(1);
+    expect(pointer.classList).toContain('down');
+    await pass(140 + rests - 1);
+    expect(pointer.style.transitionDuration).toBe('480ms, 250ms');
+    await pass(1);
+    expect(pointer.style.transitionDuration).toBe('300ms, 250ms');
+    await pass(300 + 139);
+    expect(pointer.classList).toContain('down');
+    await pass(1);
+    expect(pointer.classList).not.toContain('down');
+    await pass(140);
+    expect(dragged).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the touches of its finger from the visitor’s page', async () => {
+    const types = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+    const inside: string[] = [];
+    const outside: string[] = [];
+    const listening = new AbortController();
+    for (const type of types) {
+      window.addEventListener(type, () => outside.push(type), { signal: listening.signal });
+    }
+    installTestScreen({ '(hover: none), (pointer: coarse)': true });
+    fixture.destroy();
+    fixture = show(StillHost);
+    for (const type of types) target().addEventListener(type, () => inside.push(type));
+    vi.spyOn(target(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 20));
+    await turn('play');
+    await pass(150);
+
+    void StillDemo.actor.drag(target(), target(), 300);
+    await pass(480 + 140 + 500 + 300 + 140);
+    void StillDemo.actor.moveTo(target(), undefined, 0);
+    await pass(140);
+    void StillDemo.actor.down();
+    await turn('pause');
+
+    expect(new Set(inside)).toEqual(new Set(types));
+    expect(outside).toEqual([]);
+    listening.abort();
+  });
+
+  it('presses as slowly as it is asked to', async () => {
+    fixture.destroy();
+    fixture = show(StillHost);
+    await turn('play');
+    await pass(150);
+    void StillDemo.actor.click(target(), undefined, 200);
+
+    expect(element('.pointer').style.transitionDuration).toBe('200ms, 250ms');
   });
 
   it('plays what a person would do, letter by letter, again and again', async () => {
@@ -245,6 +363,17 @@ describe('DemoCard', () => {
       fade?.end();
       await pass(0);
       expect(document.querySelectorAll('.face')).toHaveLength(1);
+    });
+
+    it('fades it out as far down as it was scrolled', async () => {
+      await turn('play');
+      await pass(250);
+      target().scrollTop = 120;
+
+      await turn('rest');
+
+      const [, before] = [...document.querySelectorAll('.target')];
+      expect(before?.scrollTop).toBe(120);
     });
 
     it('stops playing too when it was not paused before', async () => {

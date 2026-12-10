@@ -2220,6 +2220,21 @@ describe('WizardDates', () => {
       expect(tabStops()).toEqual(['19']);
     });
 
+    it('turns the days of its range into saved ones at once, and no other', async () => {
+      const ended: string[] = [];
+      await render('2026-06', ranges([17, 19], [22, 23]));
+      for (const each of all('.day')) {
+        const finish = (): number => ended.push(each.textContent.trim());
+        Object.defineProperty(each, 'getAnimations', { value: () => [{ finish }] });
+      }
+      await click(day(25));
+      expect(ended).toEqual([]);
+
+      await click(plusOn(19)!);
+
+      expect(ended).toEqual(['17', '18', '19']);
+    });
+
     it('is on the month’s last day when its range goes on, and saves the whole range', async () => {
       const across = { start: '2026-06-29', end: '2026-07-02' };
       await render('2026-06', { ...NO_DATES, ranges: [across] });

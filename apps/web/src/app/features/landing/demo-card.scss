@@ -17,6 +17,8 @@
   font-family: var(--q-font-brand);
   cursor: default;
   user-select: none;
+  // For the demo's pointer (`Hand`): the tour lets every press through, and the card is inert.
+  pointer-events: auto;
 
   @include bp.from-tablet {
     padding: var(--q-space-11) var(--q-space-10);
@@ -60,6 +62,11 @@
 
   &.shown {
     opacity: 1;
+  }
+
+  // A drag at a steadier pace than a move, for each day or hour on its way to last as long.
+  &.down {
+    transition-timing-function: ease-in-out, var(--q-ease);
   }
 
   &.down::after {

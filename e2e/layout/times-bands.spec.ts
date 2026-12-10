@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { fadesOf, fadesOnPress, holdFades, stillAll } from './held-fades.js';
 import { expectReadable } from './screen-colours.js';
 import { columns, mark, openTimes, pill } from './times-step.js';
 
@@ -350,16 +351,6 @@ test('a time marked under a range being made stays drawn as marked until the rel
   await page.mouse.up();
 });
 
-async function stillAll(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
-      ),
-    )
-    .toBe(0);
-}
-
 test.describe('under the mouse', () => {
   async function background(page: Page, token: string): Promise<string> {
     return page.evaluate((name) => {
@@ -523,17 +514,7 @@ test.describe('fading as the dates’ calendar does', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
   async function halfway(column: Locator, hour: number): Promise<void> {
-    await row(column, hour)
-      .locator('button.time')
-      .evaluate(async (time) => {
-        while (time.getAnimations().length === 0) {
-          await new Promise((frame) => requestAnimationFrame(frame));
-        }
-        for (const fade of document.getAnimations()) {
-          fade.pause();
-          fade.currentTime = Number(fade.effect?.getComputedTiming().duration) / 2;
-        }
-      });
+    await holdFades(row(column, hour).locator('button.time'), 0.5);
   }
 
   async function down(column: Locator, x: number, first: number, last: number): Promise<Rgb[]> {
@@ -569,6 +550,82 @@ test.describe('fading as the dates’ calendar does', () => {
     if (!first) throw new Error('Nothing read');
     expect(near(first, colours.lit) || near(first, colours.white), 'caught halfway').toBe(false);
     for (const each of fading) expect(near(each, first), String(each)).toBe(true);
+  });
+
+  test('a range released keeps the outlines of its hours as their band comes: they are never bare', async ({
+    page,
+  }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    const colours = await inks(page);
+    const band = await bandOf(column, 9);
+    const from = await boxOf(row(column, 10).locator('button.time'));
+    const to = await boxOf(row(column, 12).locator('button.time'));
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await stillAll(page);
+
+    await page.mouse.up();
+    await holdFades(row(column, 11).locator('button.time'), 0);
+
+    for (const [hour, outline] of [
+      [11, 'band 2'],
+      [12, 'lit 4'],
+    ] as const) {
+      const drawn = runs((await across(column, hour, 6)).slice(band.start, band.end + 1), colours);
+      expect(drawn).toEqual([outline, expect.stringMatching(/^white \d+$/), outline]);
+    }
+  });
+
+  // `fadesOnPress` counts at the first match: the hour has to be one that is `saved` only after the
+  // press.
+  const hoursWithSaved = (hour: number): string =>
+    `.hours:has(> .row.saved:nth-child(${String(hour + 1)})) .row.saved`;
+
+  test('an hour that a drag goes back from loses its outline at once', async ({ page }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    const time = (hour: number) => row(column, hour).locator('button.time');
+    const to = async (hour: number, steps = 1): Promise<void> => {
+      const { x, y, width, height } = await boxOf(time(hour));
+      await page.mouse.move(x + width / 2, y + height / 2, { steps });
+    };
+    await to(10);
+    await page.mouse.down();
+    await to(13, 10);
+    await expect(row(column, 12)).toHaveClass(/\bdrag-way\b/);
+
+    await to(11);
+
+    await expect(row(column, 12)).not.toHaveClass(/\bdrag-/);
+    expect(await fadesOf(time(12))).not.toContain('box-shadow');
+  });
+
+  test('a range saved turns into its shadow at once: no piece of its band is left behind', async ({
+    page,
+  }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    await saveRange(page, column, 8, 10);
+    await makeRange(page, column, 10, 12);
+    await blur(page);
+    await stillAll(page);
+
+    const plus = row(column, 12).locator('button.save');
+    expect(await fadesOnPress(plus, hoursWithSaved(11))).toBe(0);
+  });
+
+  test('a range taken away fades whole, its saved hours too', async ({ page }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    await saveRange(page, column, 10, 12);
+    await makeRange(page, column, 12, 14);
+    await blur(page);
+    await stillAll(page);
+
+    const last = row(column, 14).locator('button.time');
+    expect(await fadesOnPress(last, hoursWithSaved(12))).toBeGreaterThan(0);
   });
 
   test('a range under the mouse lights whole at once, its gaps with its hours', async ({

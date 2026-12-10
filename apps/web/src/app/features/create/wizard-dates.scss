@@ -274,6 +274,10 @@ app-hold-ring {
   }
 }
 
+.window:not(.making) .day.marked {
+  @include calendar.outline-fades;
+}
+
 .day.saved,
 .day.viewed {
   position: relative;

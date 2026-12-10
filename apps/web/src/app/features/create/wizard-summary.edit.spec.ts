@@ -591,6 +591,19 @@ describe('WizardSummary, correcting a column', () => {
         const set = Number.parseFloat(list.style.blockSize);
         return Number.isNaN(set) ? 24 * ROW + 23 * GAP : set;
       };
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const list = this.parentElement;
+        return list?.classList.contains('hours')
+          ? LIST_TOP + [...list.children].indexOf(this) * (ROW + GAP)
+          : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.parentElement?.classList.contains('hours') ? ROW : 0;
+      });
       const placed = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
       const columns = placed.getMockImplementation();
       placed.mockImplementation(function (this: HTMLElement) {
@@ -600,11 +613,6 @@ describe('WizardSummary, correcting a column', () => {
         if (this.classList.contains('card')) {
           const lists = [...document.querySelectorAll<HTMLElement>('.hours')];
           return { bottom: LIST_TOP + Math.max(0, ...lists.map(height)) + 100 } as DOMRect;
-        }
-        const list = this.parentElement;
-        if (list?.classList.contains('hours')) {
-          const top = LIST_TOP + [...list.children].indexOf(this) * (ROW + GAP) - list.scrollTop;
-          return { top, bottom: top + ROW } as DOMRect;
         }
         return columns?.call(this) ?? new DOMRect();
       });

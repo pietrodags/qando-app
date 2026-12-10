@@ -1,0 +1,72 @@
+@use 'breakpoints' as bp;
+
+.dates-demo {
+  // More than one class each, over the step's own styles.
+  .top app-smart-calendar-toggle,
+  .tools app-ask-first-button,
+  .nav .nav-button,
+  .nav:not(:has(app-switch)) {
+    display: none;
+  }
+
+  // With the room of what comes while it plays, the list of the range saved and "Horario": the
+  // card is always as tall, and so drawn as large, where the taller the smaller.
+  @media (width < #{bp.$tablet}) and ((hover: none) or (pointer: coarse)) {
+    app-wizard-dates {
+      --list: calc(
+        var(--q-space-8) + var(--q-fs-sm) * var(--q-lh-normal) + var(--q-space-4) +
+          var(--q-space-6) + var(--q-space-11) + var(--q-space-7)
+      );
+      --switch: calc(var(--q-space-6) + var(--q-space-11));
+
+      padding-block-end: calc(var(--list) + var(--switch));
+
+      &:has(.saved-title) {
+        --list: 0px;
+      }
+
+      &:has(.nav app-switch) {
+        --switch: 0px;
+      }
+    }
+  }
+
+  // Into the day it joins: the card is drawn at fractions of a pixel, and a line would show
+  // between them. The bands come from white and not from nothing: where they overlap, what is half
+  // come would be drawn twice.
+  .grid .day.joins-next {
+    margin-inline-end: -1px;
+  }
+
+  .grid .day.saved-after::after {
+    inset-inline-end: calc(var(--day-margin) * -1 - 1px);
+  }
+
+  .day.drag-way:not(.marked) {
+    background: var(--q-surface);
+  }
+
+  // What the step draws under a real mouse.
+  .day.pointed:not(.marked, .drag-anchor, .drag-way, .drag-reached) {
+    background: var(--q-hover-tint);
+
+    &::after {
+      opacity: 0;
+    }
+  }
+
+  .day.lit,
+  .day.marked.pointed:not(.drag-anchor, .drag-way, .drag-reached) {
+    background: var(--q-lit);
+    color: var(--q-on-lit);
+  }
+
+  .day.marked.middle:is(.lit, .pointed):not(.drag-anchor, .drag-way, .drag-reached) {
+    color: var(--q-on-range-middle);
+  }
+
+  .save.pointed {
+    color: var(--q-danger);
+    transform: scale(1.08);
+  }
+}

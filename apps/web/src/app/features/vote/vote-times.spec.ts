@@ -798,6 +798,17 @@ describe('VoteTimes', () => {
         disconnect(): void {}
       };
       setWindow('innerHeight', () => innerHeight);
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const box = this.parentElement;
+        return box?.classList.contains('blocks') ? 9 + [...box.children].indexOf(this) * 40 : 0;
+      });
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.parentElement?.classList.contains('blocks') ? 32 : 0;
+      });
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
@@ -811,11 +822,6 @@ describe('VoteTimes', () => {
           return { top, bottom: top + boxHeight(this) } as DOMRect;
         }
         if (this.classList.contains('nav')) return { bottom: lowest + row + BELOW } as DOMRect;
-        const box = this.parentElement;
-        if (box?.classList.contains('blocks')) {
-          const time = top + 9 + Array.from(box.children).indexOf(this) * 40 - box.scrollTop;
-          return { top: time, bottom: time + 32 } as DOMRect;
-        }
         return { top: 0, bottom: 0 } as DOMRect;
       });
     });

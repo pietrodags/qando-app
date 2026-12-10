@@ -6,6 +6,7 @@ import { type TestScreen, installTestScreen } from '../../../test/media-queries'
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
+import { CardLens } from './card-lens';
 import { DemoCard } from './demo-card';
 import { Tour } from './tour';
 import {
@@ -234,12 +235,12 @@ describe('Tour', () => {
     expect(one('.dots').classList.contains('shown')).toBe(false);
   });
 
-  it("looks in each tile at its step's question", () => {
+  it('looks in each tile at its own detail of its step', () => {
     const lay = (property: 'offsetLeft' | 'offsetTop', value: number): void => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.question') ? value : 0;
+        return this.matches('.question, .weekdays, app-column-header') ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -252,11 +253,11 @@ describe('Tour', () => {
 
     show();
 
-    // The first looks a little aside of its own.
+    // All but the last look aside of their own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
       '309.45px 65.20px',
-      '300.00px 40.00px',
-      '300.00px 40.00px',
+      '457.50px 147.10px',
+      '268.50px 121.90px',
       '300.00px 40.00px',
     ]);
   });
@@ -318,6 +319,99 @@ describe('Tour', () => {
 
     expect(placings).toBe(0);
   });
+
+  describe('with a card that grows as it plays', () => {
+    const SHORT = { ...SCREEN, cardHeights: [600, 301, 302, 303] };
+    const TALL = { ...SCREEN, cardHeights: [900, 301, 302, 303] };
+
+    function become(screen: RowScreen): void {
+      size = screen;
+      observer.draw();
+      frame();
+    }
+
+    // The card's place is its tallest's, and it is drawn as tall as it is.
+    function expectPlacedBy(screen: RowScreen): void {
+      const tallest = rowAt(screen, momentAt(0, top / size.height), [1, 0, 0, 0]);
+      expect(places()).toEqual(placesOf(tallest));
+      expect(boxes()).toEqual(boxesOf(tallest));
+    }
+
+    beforeEach(() => {
+      size = SHORT;
+      show();
+      scroll(0);
+      vi.advanceTimersByTime(3000);
+      expectPlacedBy(SHORT);
+    });
+
+    it('takes it to where it fits, gliding', () => {
+      const before = places()[0];
+
+      become(TALL);
+      expect(places()[0]).toBe(before);
+      frame();
+      expect([before, placesOf(rowAt(TALL, momentAt(0, 1)))[0]]).not.toContain(places()[0]);
+
+      vi.advanceTimersByTime(3000);
+      expectPlacedBy(TALL);
+      placings = 0;
+      vi.advanceTimersByTime(3000);
+      expect(placings).toBe(0);
+    });
+
+    it('leaves it there when it shrinks back', () => {
+      become(TALL);
+      vi.advanceTimersByTime(3000);
+
+      become(SHORT);
+      vi.advanceTimersByTime(3000);
+
+      expectPlacedBy(TALL);
+    });
+
+    it('places it anew when the cards get another width', () => {
+      become(TALL);
+      vi.advanceTimersByTime(3000);
+      const narrow = { ...SHORT, cardWidth: 500 };
+
+      become(narrow);
+
+      expectPlacedBy(narrow);
+    });
+
+    it('places it at once by its own height with less motion', () => {
+      screen.set('(prefers-reduced-motion: reduce)', true);
+
+      become(TALL);
+      expectPlacedBy(TALL);
+      become(SHORT);
+      expectPlacedBy(SHORT);
+    });
+  });
+
+  it.each([
+    [2, { '(max-width: 319.98px)': true }],
+    [3, {}],
+    [4, { '(min-width: 650px)': true }],
+  ])(
+    'looks at the last of the %i columns of hours on screen at rest, also when others are',
+    (count, queries) => {
+      installTestScreen(queries);
+      show();
+      const columns = all('app-times-demo .column');
+
+      for (const [place, column] of columns.entries()) {
+        column.toggleAttribute('inert', place < columns.length - count);
+      }
+
+      const lens = fixture.debugElement.queryAll(By.directive(CardLens))[2]!;
+      const { focus } = (lens.componentInstance as CardLens).shot();
+      expect((lens.nativeElement as HTMLElement).querySelector(focus)).toBe(
+        columns[count - 1]!.querySelector('app-column-header'),
+      );
+    },
+  );
 
   it('shrinks a card that stops playing', () => {
     show();
@@ -449,6 +543,7 @@ describe('Tour', () => {
   it('follows nothing once it goes', () => {
     const asked = vi.spyOn(window, 'requestAnimationFrame');
     const forgotten = vi.spyOn(window, 'cancelAnimationFrame');
+    const observed = vi.spyOn(window.ResizeObserver.prototype, 'observe');
     const disconnected = vi.spyOn(window.ResizeObserver.prototype, 'disconnect');
     show();
     window.dispatchEvent(new Event('scroll'));
@@ -463,7 +558,10 @@ describe('Tour', () => {
 
     expect(placings).toBe(0);
     expect(forgotten).toHaveBeenCalledWith(frame);
-    expect(disconnected).toHaveBeenCalledOnce();
+    const observers = observed.mock.contexts.filter((_, call) =>
+      observed.mock.calls[call]![0].matches('.stage'),
+    );
+    for (const each of observers) expect(disconnected.mock.contexts).toContain(each);
   });
 
   it('says how green the page is by how far it has come', () => {

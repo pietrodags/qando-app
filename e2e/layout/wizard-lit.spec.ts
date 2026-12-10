@@ -1,10 +1,12 @@
 // The wizard writes nothing to the database until "Crear" is pressed. `tokens.spec.ts` reads
-// `--q-on-lit` on `--q-lit`; these read the colours each state of the wizard draws.
+// `--q-on-lit` on `--q-lit`; these read the colours each state of the wizard draws, and how they
+// fade.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { day } from '../steps/dates-calendar.js';
 import { currentStep } from '../steps/step-card.js';
+import { fadesOf, fadesOnPress, holdFades, stillAll } from './held-fades.js';
 import { expectReadable } from './screen-colours.js';
-import { columns, openDates, openTimes, pill, save } from './times-step.js';
+import { columns, openDates, openTimes, pill, save, saveRange } from './times-step.js';
 
 async function focusADay(page: Page): Promise<Locator> {
   const focusedDay = currentStep(page).locator(
@@ -106,6 +108,75 @@ test('the marked day a drag of the mouse reaches keeps its teal, as when the key
     return color;
   });
   await expect(reached).toHaveCSS('color', teal);
+});
+
+test.describe('fading', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  async function drag(page: Page, first: string, last: string): Promise<void> {
+    const from = await day(page, first).boundingBox();
+    const to = await day(page, last).boundingBox();
+    await page.mouse.move((from?.x ?? NaN) + 10, (from?.y ?? NaN) + 10);
+    await page.mouse.down();
+    await page.mouse.move((to?.x ?? NaN) + 10, (to?.y ?? NaN) + 10, { steps: 10 });
+  }
+
+  test('a range of days released keeps the outlines of its days as their band comes: they are never bare', async ({
+    page,
+  }) => {
+    await openDates(page, { running: true });
+    await drag(page, '2026-06-17', '2026-06-19');
+    const way = day(page, '2026-06-18');
+    const outline = () => way.evaluate((element) => getComputedStyle(element).boxShadow);
+    await expect(way).toHaveClass(/\bdrag-way\b/);
+    const drawn = await outline();
+
+    await page.mouse.up();
+    await holdFades(way, 0);
+
+    expect(await outline()).toBe(drawn);
+  });
+
+  test('a day that a drag goes back from loses its outline at once', async ({ page }) => {
+    await openDates(page, { running: true });
+    await drag(page, '2026-06-16', '2026-06-19');
+    const left = day(page, '2026-06-18');
+    await expect(left).toHaveClass(/\bdrag-way\b/);
+    const back = await day(page, '2026-06-17').boundingBox();
+
+    await page.mouse.move((back?.x ?? NaN) + 10, (back?.y ?? NaN) + 10);
+
+    await expect(left).not.toHaveClass(/\bdrag-/);
+    expect(await fadesOf(left)).not.toContain('box-shadow');
+  });
+
+  test('a range of days saved turns into its shadow at once: no piece of its band is left behind', async ({
+    page,
+  }) => {
+    await openDates(page, { running: true });
+    await drag(page, '2026-06-29', '2026-06-30');
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+    await expect(saveRange(page)).toHaveCount(1);
+
+    expect(await fadesOnPress(saveRange(page), '.day.saved')).toBe(0);
+  });
+
+  test('a range of days taken away fades whole, its saved days too', async ({ page }) => {
+    await openDates(page, { running: true });
+    await drag(page, '2026-06-29', '2026-06-30');
+    await page.mouse.up();
+    await saveRange(page).dispatchEvent('click');
+    await drag(page, '2026-06-30', '2026-06-28');
+    await page.mouse.up();
+    await page.mouse.move(0, 0);
+    await expect(day(page, '2026-06-28')).toHaveClass(/\bmarked\b/);
+    await stillAll(page);
+
+    expect(
+      await fadesOnPress(day(page, '2026-06-28'), '.window:not(:has(.marked)) .day.saved'),
+    ).toBeGreaterThan(0);
+  });
 });
 
 test('the hours of a range of hours being drawn read at 4.5:1 on their green and on white', async ({

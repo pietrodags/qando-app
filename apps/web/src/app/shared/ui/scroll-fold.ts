@@ -153,11 +153,10 @@ export class ScrollFold {
       return Math.max(stops.filter((stop) => stop < scrollTop - TOLERANCE_PX).length - 1, 0);
     }
     const bottom = scrollTop + this.sight();
-    const children = Array.from(this.box.children);
-    const cut = children.findIndex((child, index) => {
-      const { top, bottom: end } = child.getBoundingClientRect();
-      return (stops[index] ?? 0) + end - top > bottom + TOLERANCE_PX;
-    });
+    const children = this.children();
+    const cut = children.findIndex(
+      ({ offsetHeight }, index) => (stops[index] ?? 0) + offsetHeight > bottom + TOLERANCE_PX,
+    );
     return cut === -1 ? children.length - 1 : cut;
   }
 
@@ -182,14 +181,13 @@ export class ScrollFold {
   }
 
   private bring(first: number, last: number, atOnce: boolean): void {
-    const children = Array.from(this.box.children);
+    const children = this.children();
     const within = (place: number): number => Math.min(Math.max(place, 0), children.length - 1);
     const lastChild = children[within(last)];
     if (lastChild === undefined) return;
     const stops = this.stops();
-    const rect = lastChild.getBoundingClientRect();
     const top = stops[within(first)] ?? 0;
-    const bottom = (stops[within(last)] ?? 0) + rect.bottom - rect.top;
+    const bottom = (stops[within(last)] ?? 0) + lastChild.offsetHeight;
     const from = this.from();
     const sight = this.sight();
     const startsAbove = top < from - TOLERANCE_PX;
@@ -238,27 +236,26 @@ export class ScrollFold {
   }
 
   private heightOf(count: number): number {
-    const last = this.box.children[count - 1];
-    if (last === undefined) return 0;
-    const { paddingBottom, borderBottomWidth } = getComputedStyle(this.box);
-    return (
-      last.getBoundingClientRect().bottom -
-      this.box.getBoundingClientRect().top +
-      this.box.scrollTop +
-      pixels(paddingBottom) +
-      pixels(borderBottomWidth)
+    const last = this.children()[count - 1];
+    const stop = this.stops()[count - 1];
+    if (last === undefined || stop === undefined) return 0;
+    const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(
+      this.box,
     );
+    const edges = [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth].map(pixels);
+    return edges.reduce((height, edge) => height + edge, stop + last.offsetHeight);
   }
 
   /** The scroll positions that put each child at the top, below the padding. */
   private stops(): number[] {
-    const { paddingTop, borderTopWidth } = getComputedStyle(this.box);
-    const origin =
-      this.box.getBoundingClientRect().top -
-      this.box.scrollTop +
-      pixels(borderTopWidth) +
-      pixels(paddingTop);
-    return Array.from(this.box.children, (child) => child.getBoundingClientRect().top - origin);
+    const children = this.children();
+    const origin = children[0]?.offsetTop ?? 0;
+    return children.map(({ offsetTop }) => offsetTop - origin);
+  }
+
+  // Measured by their layout: the box may be inside something drawn at another size.
+  private children(): HTMLElement[] {
+    return Array.from(this.box.children) as HTMLElement[];
   }
 
   private sight(): number {

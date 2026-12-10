@@ -46,14 +46,27 @@ describe('ScrollFold', () => {
   function layOut(): void {
     const top = 100;
     blockHeight = BLOCK;
+    const startOf = (block: HTMLElement): number =>
+      top + BORDER + PADDING + Array.from(box.children).indexOf(block) * (blockHeight + GAP);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (box.hidden) return 0;
+      return this === box ? top : startOf(this);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box.hidden ? 0 : blockHeight;
+    });
+    // As inside something drawn at half its size, whatever the box itself measures.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
       if (box.hidden) return { top: 0, bottom: 0 } as DOMRect;
       if (this === box) return { top } as DOMRect;
-      const index = Array.from(box.children).indexOf(this);
-      const start = top + BORDER + PADDING + index * (blockHeight + GAP) - box.scrollTop;
-      return { top: start, bottom: start + blockHeight } as DOMRect;
+      const start = top + (startOf(this) - top - box.scrollTop) / 2;
+      return { top: start, bottom: start + blockHeight / 2 } as DOMRect;
     });
     Object.defineProperty(box, 'scrollHeight', {
       configurable: true,

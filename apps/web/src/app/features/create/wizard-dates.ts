@@ -21,6 +21,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { latestOptionDate } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { AskFirstButton } from '../../shared/ui/ask-first-button';
+import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
@@ -405,6 +406,14 @@ export class WizardDates implements OnInit {
     this.rereadToday();
     this.selection.update((selection) => saveRange(selection, range));
     this.focusDay(day);
+    // Fading behind the saved range's, the band of the marks would be cut into its days.
+    afterNextRender(
+      () => {
+        const days = this.dayButtons().map(({ nativeElement }) => nativeElement);
+        endFades(days.filter(({ dataset }) => holds(range, dataset['date'] ?? '')));
+      },
+      { injector: this.injector },
+    );
   }
 
   protected remove(range: DateRange): void {
