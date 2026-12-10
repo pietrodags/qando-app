@@ -448,7 +448,7 @@ test.describe('with motion', () => {
     expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
   });
 
-  test('Gone back from the last step once sent, its tile fades out what it showed, still and whole', async ({
+  test('Gone back to the first screen once the last step is sent, its tile fades out what it showed, still and whole', async ({
     page,
   }) => {
     test.setTimeout(60_000);
@@ -460,7 +460,7 @@ test.describe('with motion', () => {
       const tile = playing.closest('app-card-lens')!;
       const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
       const copied = () => tile.querySelector('.before app-create-done .link');
-      window.scrollBy(0, -(0.45 + 0.75) * window.innerHeight);
+      window.scrollTo(0, 0);
       while (copied() === null) await frame();
       const all: { x: number; y: number; opacity: string }[] = [];
       for (let link = copied(); link !== null; link = copied()) {
@@ -599,6 +599,38 @@ test('The landing is used with the keyboard alone, every stop showing the focus'
     'Crear un evento',
     'Privacidad y condiciones',
   ]);
+});
+
+test('The help for ChatGPT is drawn whole on a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await toConnect(page).click();
+  await chatGpt(page).click();
+  await expect(page.getByRole('button', { name: 'Copiada' })).toBeVisible();
+  await toTheEnd(page);
+  const { x, y, width, height } = await box(help(page));
+  // Within its round corners, which show what is under it.
+  const clip = { x: x + 30, y, width: width - 60, height: Math.min(height, 600 - y) };
+  const drawn = await page.screenshot({ clip });
+
+  await page.addStyleTag({
+    content: 'main * { mask-image: none !important } footer { visibility: hidden }',
+  });
+
+  expect(drawn.equals(await page.screenshot({ clip }))).toBe(true);
+});
+
+test('Back with the keyboard, no stop is under the corners, where it would not be drawn', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.getByRole('link', { name: 'Privacidad y condiciones' }).focus();
+
+  for (const name of ['Crear un evento', 'Conectar con ChatGPT', 'Conectar con Claude']) {
+    await page.keyboard.press('Shift+Tab');
+    const stop = page.locator(':focus');
+    await expect(stop).toContainText(name);
+    expect((await box(stop)).y, name).toBeGreaterThanOrEqual(60);
+  }
 });
 
 test('The help for ChatGPT is reached right after its button, and Escape puts it away', async ({

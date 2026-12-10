@@ -62,7 +62,7 @@ describe('momentAt', () => {
 
   it('holds the last card as long as the others, until the stage leaves with the page', () => {
     expect(TOUR_SCREENS).toBeCloseTo(3.6 + 0.45 + 1);
-    expect(momentAt(9, 0.8)).toMatchObject({ open: 1, focus: 3 });
+    expect(momentAt(9, 0.8)).toEqual({ open: 1, focus: 3 });
   });
 });
 
@@ -220,8 +220,8 @@ describe('rowAt', () => {
 
   it('stands an open step a little under its first place, or in the middle of a tight room', () => {
     const top = rowAt(LAPTOP, CLOSED).steps[0]!.y;
-    expect(rowAt(LAPTOP, { open: 1, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.08 * 900);
-    expect(rowAt(LAPTOP, { open: 0.5, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.04 * 900);
+    expect(rowAt(LAPTOP, { open: 1, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.04 * 900);
+    expect(rowAt(LAPTOP, { open: 0.5, focus: 0 }).steps[0]!.y).toBeCloseTo(top + 0.02 * 900);
 
     const tight = { ...LAPTOP, height: 870 };
     const step = rowAt(tight, { open: 1, focus: 3 }, SWELLED).steps[3]!;
@@ -236,29 +236,25 @@ describe('rowAt', () => {
     expect(rowAt({ ...LAPTOP, height: 200 }, CLOSED).headingTop).toBe(16);
     expect(rowAt(PHONE, CLOSED).headingTop).toBe(59);
     expect(rowAt({ ...PHONE, height: 1400 }, CLOSED).headingTop).toBe(70);
-    expect(rowAt(LAPTOP, CLOSED).steps[0]!.y).toBe(45 + 40 + 36);
+    expect(rowAt(LAPTOP, CLOSED).steps[0]!.y).toBe(45 + 40 + 28);
   });
 
   it('starts the stage higher by what the heading stands lower', () => {
     expect(rowAt(LAPTOP, CLOSED).lift).toBe(45 - 16);
   });
 
-  it.each([LAPTOP, PHONE])(
-    'fades out the steps beside the last one as it all goes up, before they reach the logo',
-    (screen) => {
-      const at = (up: number) =>
-        rowAt(screen, momentAt(TOUR_SCREENS - 1 + up / screen.height, 0.8)).steps;
-      const opacities = (up: number) =>
-        at(up).map(({ opacity }) => expect.closeTo(opacity) as number);
-      const toTheLogo = at(0)[2]!.y - 41;
+  it('shows only the step in focus once it is open, and both on the way from one to the next', () => {
+    const opacities = (open: number, focus: number) =>
+      rowAt(LAPTOP, { open, focus }).steps.map(({ opacity }) => opacity);
+    const about = (at: number) => expect.closeTo(at) as number;
 
-      expect(rowAt(screen, CLOSED).steps.map(({ opacity }) => opacity)).toEqual([1, 1, 1, 1]);
-      expect([1, 1, 1, 1]).toEqual(opacities(0));
-      expect([0.5, 0.5, 0.5, 1]).toEqual(opacities(toTheLogo / 2));
-      expect([0, 0, 0, 1]).toEqual(opacities(toTheLogo));
-      expect([0, 0, 0, 1]).toEqual(opacities(screen.height));
-    },
-  );
+    expect(opacities(0, 0)).toEqual([1, 1, 1, 1]);
+    expect(opacities(0.5, 0)).toEqual([1, 0.5, 0.5, 0.5]);
+    expect(opacities(1, 0)).toEqual([1, 0, 0, 0]);
+    expect(opacities(1, 3)).toEqual([0, 0, 0, 1]);
+    expect(opacities(1, 1.15)).toEqual([0, about(1), about(0.15 / 0.85), 0]);
+    expect(opacities(1, 1.5)).toEqual([0, about(0.5 / 0.85), about(0.5 / 0.85), 0]);
+  });
 
   it('has a band behind the heading and the tiles, gone before the row is open', () => {
     const { band, steps } = rowAt(LAPTOP, CLOSED);

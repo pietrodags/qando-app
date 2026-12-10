@@ -100,6 +100,11 @@ h2 {
   margin: 0;
 }
 
+// The browser brings a control that takes the focus no higher.
+a {
+  scroll-margin-top: var(--q-landing-header-height);
+}
+
 .cta {
   display: inline-flex;
   align-items: center;
@@ -158,10 +163,20 @@ h2 {
 }
 
 .ending {
+  position: relative;
+  z-index: var(--q-z-cell);
   display: flex;
   flex-direction: column;
-  min-height: var(--q-landing-ending-height);
+  min-height: calc(var(--q-landing-ending-height) + var(--q-landing-foot-height));
   margin-top: var(--q-landing-ending-margin);
+  // Over the foot too, which the help for ChatGPT may reach, and which takes its own presses.
+  margin-bottom: calc(-1 * var(--q-landing-foot-height));
+  padding-bottom: var(--q-landing-foot-height);
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
 .closing {

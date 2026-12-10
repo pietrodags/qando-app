@@ -7,7 +7,10 @@ import { px } from './lens-pose';
  */
 @Directive({ selector: '[appClearCorners]' })
 export class ClearCorners {
-  /** How near the top of the screen it starts, in pixels, once any of it may be under a corner. */
+  /**
+   * How near the top of the screen it starts, in pixels, once any of it may be under a corner: by
+   * default, as the page's header ends.
+   */
   readonly from = input<number>(60);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

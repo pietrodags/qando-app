@@ -48,6 +48,7 @@ describe('FinishDemo', () => {
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -186,7 +187,6 @@ describe('FinishDemo', () => {
   });
 
   it('is the empty form again at rest', async () => {
-    HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() }) as never;
     await play(() => text('[data-field="name"]') === 'Marta');
     const unfolded = find('.finish');
 
@@ -201,7 +201,6 @@ describe('FinishDemo', () => {
     expect(text('[data-field="name"]')).toBe('');
     expect(text('[data-field="email"]')).toBe('tu@email.com');
     expect(find('.blinking')).toBeNull();
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   });
 
   it('shows the link with less motion, as it never plays', () => {

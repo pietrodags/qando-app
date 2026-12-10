@@ -54,6 +54,12 @@ h2 {
   margin-top: var(--q-space-10);
 }
 
+// The browser brings a control that takes the focus no higher.
+a,
+button {
+  scroll-margin-top: var(--q-landing-header-height);
+}
+
 .connect-with,
 .copy {
   border: var(--q-border-edge);

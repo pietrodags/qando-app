@@ -333,17 +333,19 @@ describe('Tour', () => {
     expect(placings).toBe(0);
   });
 
-  it('has only its last step left once it has gone up to the logo', () => {
+  it('shows its four steps, then the one in focus alone', () => {
     const opacities = () => all('.step').map(({ style }) => style.opacity);
     show();
-    scroll(TOUR_SCREENS - 1);
     expect(opacities()).toEqual(['1', '1', '1', '1']);
-
-    scroll(TOUR_SCREENS - 0.7);
-    expect(opacities()).toEqual(['0', '0', '0', '1']);
 
     scroll(0);
-    expect(opacities()).toEqual(['1', '1', '1', '1']);
+    expect(opacities()).toEqual(['1', '0', '0', '0']);
+
+    scroll(HOLD + MOVE);
+    expect(opacities()).toEqual(['0', '1', '0', '0']);
+
+    scroll(TOUR_SCREENS);
+    expect(opacities()).toEqual(['0', '0', '0', '1']);
   });
 
   it('places a card from the start for what it will grow as it plays', () => {
