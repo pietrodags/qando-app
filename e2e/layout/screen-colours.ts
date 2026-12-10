@@ -28,6 +28,32 @@ export async function coloursIn(
   }, shot.toString('base64'));
 }
 
+/** The most that a channel of any pixel differs, of 255, between two screenshots of one size. */
+export function furthestApart(page: Page, first: Buffer, second: Buffer): Promise<number> {
+  return page.evaluate(
+    async ({ one, other }) => {
+      const pixels = async (png: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('No canvas to read the screenshot');
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [drawn, against] = [await pixels(one), await pixels(other)];
+      return drawn.reduce(
+        (most, value, at) => Math.max(most, Math.abs(value - (against[at] ?? 0))),
+        0,
+      );
+    },
+    { one: first.toString('base64'), other: second.toString('base64') },
+  );
+}
+
 /** WCAG's contrast ratio of two opaque colours as the browser computes them, `rgb(…)`. */
 export function contrast(first: string, second: string): number {
   const [lighter = 0, darker = 0] = [first, second]

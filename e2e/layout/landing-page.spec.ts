@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { expectEveryStopShowsFocus } from './focus.js';
 import { sidewaysOverflow } from './page-overflow.js';
-import { expectReadable } from './screen-colours.js';
+import { expectReadable, furthestApart } from './screen-colours.js';
 
 /** What large words need (WCAG 1.4.3). */
 const LARGE = 3;
@@ -645,15 +645,16 @@ test('The help for ChatGPT is drawn whole on a short window', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Copiada' })).toBeVisible();
   await toTheEnd(page);
   const { x, y, width, height } = await box(help(page));
-  // Within its round corners, which show what is under it.
-  const clip = { x: x + 30, y, width: width - 60, height: Math.min(height, 600 - y) };
+  // Within its edge and its round corners, which show what is under it.
+  const clip = { x: x + 30, y: y + 2, width: width - 60, height: height - 4 };
   const drawn = await page.screenshot({ clip });
 
   await page.addStyleTag({
     content: 'main * { mask-image: none !important } footer { visibility: hidden }',
   });
 
-  expect(drawn.equals(await page.screenshot({ clip }))).toBe(true);
+  // A mask that hides nothing still rounds a colour otherwise here and there.
+  expect(await furthestApart(page, drawn, await page.screenshot({ clip }))).toBeLessThan(4);
 });
 
 test('Back with the keyboard, no stop is under the corners, where it would not be drawn', async ({
