@@ -39,16 +39,10 @@
   --q-landing-hint-drop: 60px;
   --q-landing-hint-icon-drop: -4px;
   --q-landing-header-height: calc(var(--q-logo-height) + 2 * var(--q-space-8));
-  --q-landing-corner-size: calc(var(--q-icon-size) + 2 * var(--q-space-2));
-  --q-landing-corner-top: calc(
-    var(--q-space-8) + (var(--q-logo-height) - var(--q-landing-corner-size)) / 2
+  --q-landing-logo-top: calc(
+    var(--q-header-top) + (var(--q-account-corner-size) - var(--q-logo-height)) / 2
   );
 
-  --q-landing-veil-mask: linear-gradient(#000 75%, transparent 95%);
-  // The header's two corners alone: the tour's title may be as high as the logo.
-  --q-landing-veil:
-    linear-gradient(to right, var(--q-page-bg) 125px, transparent 190px),
-    linear-gradient(to left, var(--q-page-bg) 60px, transparent 110px);
   --q-landing-band: rgba(255, 255, 255, 0.3);
   --q-landing-connect-max: 1080px;
   --q-landing-connect-gap: var(--q-space-11);
@@ -96,11 +90,6 @@
   --q-lens-light:
     radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
     radial-gradient(130% 120% at 45% 45%, transparent 55%, rgba(70, 60, 40, 0.16) 100%);
-
-  // A phone held upright has that title lower, and no room between the corners.
-  @media (width < 650px) and (orientation: portrait) {
-    --q-landing-veil: var(--q-page-bg);
-  }
 
   @media (min-width: 650px) {
     --q-landing-now-top: 67px;

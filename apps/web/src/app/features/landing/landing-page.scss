@@ -11,28 +11,15 @@
 
 .top {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
   height: var(--q-landing-header-height);
-  padding: var(--q-space-8);
-}
-
-// What goes by under the logo and the account's corner fades before it reaches them.
-.top::before {
-  content: '';
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: var(--q-z-background-toggle);
-  height: var(--q-landing-header-height);
-  background: var(--q-landing-veil);
-  mask-image: var(--q-landing-veil-mask);
-  pointer-events: none;
+  padding: var(--q-header-top) var(--q-header-side) 0;
 }
 
 .home {
   position: fixed;
-  top: var(--q-space-8);
-  left: var(--q-space-8);
+  top: var(--q-landing-logo-top);
+  left: var(--q-header-side);
   z-index: var(--q-z-background-toggle);
   display: inline-flex;
   border-radius: var(--q-radius-2xs);
@@ -45,11 +32,11 @@
 }
 
 .links {
-  position: relative;
-  z-index: var(--q-z-background-toggle);
   display: flex;
+  align-items: center;
+  height: var(--q-account-corner-size);
   gap: var(--q-space-9);
-  margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
+  margin-right: calc(var(--q-account-corner-size) + var(--q-space-9));
   // Together, the size and the weight draw the letters as thick as the corner's icon (1.5 px).
   font-size: var(--q-fs-md-plus);
   font-weight: var(--q-fw-bold);
@@ -57,8 +44,8 @@
 
 app-account-corner {
   position: fixed;
-  top: var(--q-landing-corner-top);
-  right: var(--q-space-8);
+  top: var(--q-header-top);
+  right: var(--q-header-side);
   z-index: var(--q-z-background-toggle);
 }
 

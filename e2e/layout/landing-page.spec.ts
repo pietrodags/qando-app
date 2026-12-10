@@ -254,45 +254,21 @@ test('The logo and "Entrar" stay where they are as the page scrolls, over all th
   await signIn.click({ trial: true });
 });
 
-test('Nothing shows behind the logo and "Entrar" as it goes by under them', async ({ page }) => {
-  const shown = async (): Promise<string[]> => {
-    const marks = page.locator('header .logo, app-account-corner .icon');
-    const pictures = (await marks.all()).map(async (mark) => {
-      const clip = await box(mark);
-      return (await page.screenshot({ clip })).toString('base64');
-    });
-    return Promise.all(pictures);
-  };
-  const before = await shown();
-  expect(before).toHaveLength(2);
+test('The logo and "Entrar" are exactly where the wizard has them', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  // Each side of the width where the header changes, too.
+  for (const at of [width, 320, 649, 650]) {
+    await page.setViewportSize({ width: at, height });
+    const places = async () => [
+      await box(page.getByRole('img', { name: 'qando' })),
+      await box(page.getByRole('link', { name: 'Entrar' }).locator('svg')),
+    ];
+    await page.goto('/new');
+    const wizard = await places();
 
-  for (const behind of ['.hero .lead', 'section.tour .face', 'app-connect-block .chat']) {
-    await page
-      .locator(behind)
-      .last()
-      .evaluate((element) => {
-        const { top, height } = element.getBoundingClientRect();
-        window.scrollTo({ top: window.scrollY + top + height / 2 - 30, behavior: 'instant' });
-      });
-    expect(await shown(), behind).toEqual(before);
+    await page.goto('/dev/landing');
+    expect(await places(), `${at} px`).toEqual(wizard);
   }
-});
-
-test('The tour’s title is drawn whole at the top of its screen', async ({ page }) => {
-  await toStep(page, 0);
-  const clip = await tour(page)
-    .getByRole('heading', { name: 'Un evento en cuatro pasos' })
-    .evaluate((title) => {
-      const words = document.createRange();
-      words.selectNodeContents(title);
-      const { x, y, width, height } = words.getBoundingClientRect();
-      return { x, y, width, height };
-    });
-  const drawn = await page.screenshot({ clip });
-
-  await page.addStyleTag({ content: 'header { visibility: hidden }' });
-
-  expect(drawn.equals(await page.screenshot({ clip }))).toBe(true);
 });
 
 test('The date and the time never stand on anything else', async ({ page }) => {

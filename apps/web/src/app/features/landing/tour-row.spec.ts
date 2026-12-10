@@ -250,7 +250,7 @@ describe('rowAt', () => {
         rowAt(screen, momentAt(TOUR_SCREENS - 1 + up / screen.height, 0.8)).steps;
       const opacities = (up: number) =>
         at(up).map(({ opacity }) => expect.closeTo(opacity) as number);
-      const toTheLogo = at(0)[2]!.y - 40;
+      const toTheLogo = at(0)[2]!.y - 41;
 
       expect(rowAt(screen, CLOSED).steps.map(({ opacity }) => opacity)).toEqual([1, 1, 1, 1]);
       expect([1, 1, 1, 1]).toEqual(opacities(0));

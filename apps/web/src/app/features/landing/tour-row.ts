@@ -31,7 +31,7 @@ const HEADING_TOP = 0.05;
 // On a narrow screen the heading, nearly as wide as it, starts under the account's corner.
 const UNDER_CORNER = 59;
 const HEADING_GAP = 36;
-const LOGO_FOOT = 40;
+const LOGO_FOOT = 41;
 const DROP = 0.08;
 const DOTS_ROOM = 36;
 // A page zoomed in can leave a card less than no room, which would draw it upside down.
