@@ -309,6 +309,20 @@ describe('providePageScroll', () => {
     expect(page.y()).toBe(0);
   });
 
+  it('shows from its top the page that shows, when another gone back to sends on to it', async () => {
+    await follow('/third');
+    page.scroll(300);
+    location.replaceState('/old-first', '', location.getState());
+    await follow('/first');
+    page.scroll(120);
+
+    await go(-1);
+    observer.draw();
+
+    expect(router.url).toBe('/first');
+    expect(page.y()).toBe(0);
+  });
+
   it.each(['', 'keydown'])(
     'keeps the place of a page gone back through before it was tall enough for it (%s)',
     async (input) => {

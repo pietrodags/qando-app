@@ -77,17 +77,15 @@ class PageScroll {
     const before = this.path;
     this.path = urlAfterRedirects.replace(/[?#].*/, '');
     this.entry = this.entryNow(id);
-    if (before !== null && before !== this.path) this.open(this.entry);
+    const left = this.goingBack ? this.leftAt.get(this.entry) : undefined;
+    const sentOn = left !== undefined && left.path !== this.path;
+    if (before !== null && (before !== this.path || sentOn)) this.open(sentOn ? 0 : left?.top);
     this.record();
   }
 
-  private open(entry: string): void {
-    if (!this.goingBack) {
-      scrollPage(0);
-      return;
-    }
-    const left = this.leftAt.get(entry);
-    if (left) this.returning = returnTo(left.path === this.path ? left.top : 0);
+  private open(top: number | undefined): void {
+    if (!this.goingBack) scrollPage(0);
+    else if (top !== undefined) this.returning = returnTo(top);
   }
 
   private record(): void {
