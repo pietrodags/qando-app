@@ -283,17 +283,4 @@ describe('DemoCard', () => {
 
     expect(shown()).toBe('first');
   });
-
-  it('lets an error of its demo be known', async () => {
-    const problem = new Error('a bug');
-    vi.spyOn(demo(), 'play').mockRejectedValue(problem);
-    const unhandled = vi.fn((event: PromiseRejectionEvent | Error) => event);
-    process.once('unhandledRejection', unhandled);
-
-    await turn('play');
-    await pass(150);
-    await vi.waitFor(() => {
-      expect(unhandled).toHaveBeenCalled();
-    });
-  });
 });

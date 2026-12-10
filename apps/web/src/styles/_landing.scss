@@ -63,6 +63,15 @@
   // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
 
+  --q-demo-pointer-size: 26px;
+  --q-demo-pointer-edge: 2px solid #fff;
+  --q-demo-pointer-bg: rgba(255, 154, 121, 0.5);
+  --q-demo-pointer-down-bg: rgba(255, 154, 121, 0.85);
+  --q-demo-pointer-down-size: 0.76;
+  --q-demo-pointer-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --q-demo-pointer-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --q-demo-pointer-press: 140ms;
+
   --q-lens-plate-shadow: 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-lens-rim-shadow: inset 2px 2px 3px #fff;
   // A lamp over the far corner and the picture's darker edges.
