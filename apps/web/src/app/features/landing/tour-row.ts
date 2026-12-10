@@ -22,6 +22,12 @@ const ROW_SIDE = 0.04;
 // A tile's width, as a share of a card's: at most, and at least beside the card in focus.
 const TILE_MOST = 0.55;
 const TILE_LEAST = 0.42;
+// A tile's size once one of the cards is in focus, as a share of what it was before, and how far
+// down it stands then, as a share of the height that it loses.
+const ASIDE = 0.8;
+const ASIDE_LOWERED = 0.35;
+// The size a card comes to the focus at, as a share of its own, before it swells.
+const ARRIVES_AT = 0.94;
 
 const EDGE = 16;
 // Where the heading stands, as a share of the screen's height.
@@ -69,6 +75,8 @@ export interface RowStep {
   /** From the middle of the screen to the left of a whole card's box, whatever is drawn in it. */
   readonly x: number;
   readonly y: number;
+  /** How far the cards that swell push it aside, over `x`. */
+  readonly push: number;
   /** 0 the tile, 1 the card. */
   readonly morph: number;
   /** The tile's width. */
@@ -112,10 +120,15 @@ export function greenAt(screens: number, opening: number): number {
 }
 
 /**
- * Where everything in the row is. With the focus on the first step, every place is linear in
- * `open`, so its two ends make the whole move; the band's opacity is, up to `BAND_GONE_BY`.
+ * Where everything in the row is. With the focus on the first step, every place but its `push` is
+ * linear in `open`, so its two ends make the whole move; the band's opacity is, up to
+ * `BAND_GONE_BY`. `swelled` is how far each card has grown as it plays, as a `Swell` says.
  */
-export function rowAt(screen: RowScreen, { open, focus }: Moment): Row {
+export function rowAt(
+  screen: RowScreen,
+  { open, focus }: Moment,
+  swelled: readonly number[] = [],
+): Row {
   const { width, height, headingHeight, cardWidth, cardTop, cardHeights } = screen;
   const headingTop = Math.max(width < NARROW ? UNDER_CORNER : EDGE, HEADING_TOP * height);
   const top = headingTop + headingHeight + HEADING_GAP;
@@ -125,17 +138,21 @@ export function rowAt(screen: RowScreen, { open, focus }: Moment): Row {
   const across = (width * (1 - 2 * ROW_SIDE) - LAST * gap) / (STEPS * cardWidth);
   const lowest = room / (cardWidth * TILE_RATIO);
   const small = Math.min(TILE_MOST, across, lowest);
-  const aside = Math.min(Math.max(small, TILE_LEAST), lowest);
+  const beside = Math.min(Math.max(small, TILE_LEAST), lowest);
+  const aside = beside * ASIDE;
+  const lowered = cardWidth * (beside - aside) * TILE_RATIO * ASIDE_LOWERED;
 
   const cards = cardHeights.map((tall, step) => {
     const near = Math.min(Math.abs(step - focus), 1);
     const grown = Math.min(1, (1 - near) / (1 - WHOLE_WITHIN));
-    const whole = Math.min(1, room / tall);
+    const fits = Math.min(1, room / tall);
+    const arrives = fits * ARRIVES_AT;
+    const swells = (fits - arrives) * (swelled[step] ?? 0);
     const opened = {
-      width: cardWidth * mix(aside, whole, grown),
-      height: mix(cardWidth * aside * TILE_RATIO, tall * whole, grown),
+      width: cardWidth * mix(aside, arrives, grown),
+      height: mix(cardWidth * aside * TILE_RATIO, tall * fits, grown),
     };
-    return { grown, whole, opened };
+    return { grown, arrives, swells, opened };
   });
 
   const middles: number[] = [];
@@ -147,18 +164,22 @@ export function rowAt(screen: RowScreen, { open, focus }: Moment): Row {
   const from = Math.floor(focus);
   const inFocus = mix(middles[from] ?? 0, middles[Math.min(from + 1, LAST)] ?? 0, focus - from);
 
-  const steps = cards.map(({ grown, whole, opened }, step) => {
+  const steps = cards.map(({ grown, arrives, swells, opened }, step) => {
     const morph = grown * open;
     const drop = Math.min(DROP * height, (room - opened.height) / 2);
     const closedMiddle = (step - LAST / 2) * (cardWidth * small + gap);
     const drawn = mix(cardWidth * small, opened.width, open);
     return {
       x: mix(closedMiddle, (middles[step] ?? 0) - inFocus, open) - cardWidth / 2,
-      y: top + drop * open,
+      y: top + (drop + lowered * (1 - grown)) * open,
+      push: cards.reduce((push, other, index) => {
+        const extra = cardWidth * other.swells * other.grown * open;
+        return push + (Math.sign(step - index) * extra) / 2;
+      }, 0),
       morph,
       // Such that what is drawn, from the tile to the card by `morph`, is as wide as `drawn`.
-      tile: morph < 1 ? (drawn - cardWidth * whole * morph) / (1 - morph) : cardWidth * aside,
-      whole,
+      tile: morph < 1 ? (drawn - cardWidth * arrives * morph) / (1 - morph) : cardWidth * aside,
+      whole: arrives + swells,
     };
   });
 

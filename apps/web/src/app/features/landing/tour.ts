@@ -15,6 +15,7 @@ import { DetailsDemo } from './details-demo';
 import { EmptyDemo } from './empty-demo';
 import { type Shot, px } from './lens-pose';
 import { StepPill } from './step-pill';
+import { Swell } from './swell';
 import {
   BAND_GONE_BY,
   type Row,
@@ -110,6 +111,7 @@ export class Tour {
   private readonly places = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly lenses = viewChildren(CardLens);
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+  private readonly swells = STEPS.map(() => new Swell());
   private frame: number | null = null;
   private opening: Opening = { key: '', moves: [] };
 
@@ -144,8 +146,7 @@ export class Tour {
 
   /** Glides the page to where the first step plays, at once with less motion. */
   start(): void {
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: this.top(), behavior: still ? 'instant' : 'smooth' });
+    window.scrollTo({ top: this.top(), behavior: lessMotion() ? 'instant' : 'smooth' });
     this.section().nativeElement.focus({ preventScroll: true });
   }
 
@@ -167,20 +168,30 @@ export class Tour {
     const top = this.top();
     const screens = (window.scrollY - top) / screen.height;
     const opening = top / screen.height;
-    const { open, focus } = momentAt(screens, opening);
-    const row = rowAt(screen, { open, focus });
+    const moment = momentAt(screens, opening);
+    const { open, focus } = moment;
+    const turns = rowAt(screen, moment).steps.map(({ morph }) => turnAt(morph));
+    const row = rowAt(screen, moment, this.swelled(turns));
 
     this.playOpening(focus === 0 ? screen : null, top);
     this.draw(row, screen, focus);
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
-    this.turns.set(row.steps.map(({ morph }) => turnAt(morph)));
+    this.turns.set(turns);
     this.asking.set(come > ASKS_FROM ? nearest : null);
     this.current.set(nearest);
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
     this.dotted.set(open > 0.5 && left <= END_SLACK);
     this.green.set(Number(greenAt(screens, opening).toFixed(3)));
+  }
+
+  private swelled(turns: readonly Turn[]): number[] {
+    if (lessMotion()) return turns.map(() => 1);
+    const now = performance.now();
+    const moving = this.swells.map((swell, step) => swell.follow(turns[step] === 'play', now));
+    if (moving.includes(true)) this.placeSoon();
+    return this.swells.map(({ at }) => at);
   }
 
   private measure(): RowScreen {
@@ -213,6 +224,8 @@ export class Tour {
       const place = this.places()[index]?.nativeElement.style;
       if (place) {
         place.transform = placeOf(step);
+        // Apart from the place, which the browser may be playing from the scroll.
+        place.translate = px(step.push);
         place.zIndex = String(Math.round((1 - Math.min(Math.abs(index - focus), 1)) * STACK));
       }
       this.lenses()[index]?.show({
@@ -262,6 +275,10 @@ export class Tour {
       ],
     };
   }
+}
+
+function lessMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function placeOf({ x, y }: RowStep): string {

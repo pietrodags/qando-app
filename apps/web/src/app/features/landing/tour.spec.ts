@@ -11,6 +11,7 @@ import { DemoCard } from './demo-card';
 import type { LensView } from './lens-pose';
 import { Tour } from './tour';
 import { type Row, type RowScreen, TOUR_SCREENS, greenAt, momentAt, rowAt } from './tour-row';
+import { Swell } from './swell';
 import styles from './tour.scss' with { loader: 'text' };
 
 const SCREEN: RowScreen = {
@@ -111,8 +112,8 @@ describe('Tour', () => {
     frame();
   }
 
-  function row(screens: number): Row {
-    return rowAt(size, momentAt(screens, top / size.height));
+  function row(screens: number, swelled?: readonly number[]): Row {
+    return rowAt(size, momentAt(screens, top / size.height), swelled);
   }
 
   function tour(): HTMLElement {
@@ -143,6 +144,14 @@ describe('Tour', () => {
 
   function places(): string[] {
     return all('.step').map(({ style }) => style.transform);
+  }
+
+  function pushes(): number[] {
+    return all('.step').map(({ style }) => parseFloat(style.translate));
+  }
+
+  function pushesOf({ steps }: Row): number[] {
+    return steps.map(({ push }) => Number(push.toFixed(2)));
   }
 
   function placesOf({ steps }: Row): string[] {
@@ -234,6 +243,68 @@ describe('Tour', () => {
     expect(pills()).toEqual(['Ponle nombre', 'paso 2', 'paso 3', 'paso 4']);
   });
 
+  it('grows the card that plays with a bounce, the others making room for it', () => {
+    show();
+    scroll(0);
+    const playing = new Swell();
+    playing.follow(true, 0);
+
+    for (const at of [16, 32, 48]) {
+      frame();
+      playing.follow(true, at);
+      const { steps } = row(0, [playing.at, 0, 0, 0]);
+      expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual(
+        steps.map(({ whole }) => expect.closeTo(whole, 6) as number),
+      );
+      expect(pushes()).toEqual(pushesOf(row(0, [playing.at, 0, 0, 0])));
+    }
+  });
+
+  it('is placed no more once nothing moves', () => {
+    show();
+    scroll(0);
+
+    vi.advanceTimersByTime(3000);
+    expect(drawn.at(-1)!.slice(-4)[0]!.whole).toBe(1);
+    expect(pushes()).toEqual(pushesOf(row(0, [1, 0, 0, 0])));
+    drawn = [[]];
+    vi.advanceTimersByTime(3000);
+
+    expect(drawn.flat()).toEqual([]);
+  });
+
+  it('shrinks a card that stops playing', () => {
+    show();
+    scroll(0);
+    vi.advanceTimersByTime(3000);
+
+    scroll(HOLD + MOVE / 2);
+    vi.advanceTimersByTime(3000);
+
+    const { steps } = row(HOLD + MOVE / 2);
+    expect(
+      drawn
+        .at(-1)!
+        .slice(-4)
+        .map(({ whole }) => whole),
+    ).toEqual(steps.map(({ whole }) => whole));
+    expect(pushes()).toEqual([0, 0, 0, 0]);
+  });
+
+  it('has its cards at their own size all along with less motion', () => {
+    screen.set('(prefers-reduced-motion: reduce)', true);
+    show();
+
+    scroll(-0.4);
+    expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual([1, 1, 1, 1]);
+    expect(pushes()).toEqual(pushesOf(row(-0.4, [1, 1, 1, 1])));
+    scroll(0);
+    expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual([1, 1, 1, 1]);
+    drawn = [[]];
+    vi.advanceTimersByTime(3000);
+    expect(drawn.flat()).toEqual([]);
+  });
+
   it('goes from one step to the next', () => {
     show();
 
@@ -268,7 +339,7 @@ describe('Tour', () => {
         .join('');
     const shown = (): boolean => one('.dots').classList.contains('shown');
 
-    scroll((-0.51 * TOP) / 900);
+    scroll((-0.5 * TOP) / 900);
     expect(shown()).toBe(false);
     scroll((-0.49 * TOP) / 900);
     expect(shown()).toBe(true);
@@ -335,8 +406,12 @@ describe('Tour', () => {
   });
 
   it('follows nothing once it goes', () => {
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    const forgotten = vi.spyOn(window, 'cancelAnimationFrame');
+    const disconnected = vi.spyOn(window.ResizeObserver.prototype, 'disconnect');
     show();
     window.dispatchEvent(new Event('scroll'));
+    const frame = asked.mock.results.at(-1)!.value as number;
     fixture.destroy();
     drawn = [[]];
 
@@ -346,6 +421,8 @@ describe('Tour', () => {
     vi.advanceTimersToNextFrame();
 
     expect(drawn.flat()).toEqual([]);
+    expect(forgotten).toHaveBeenCalledWith(frame);
+    expect(disconnected).toHaveBeenCalledOnce();
   });
 
   it('says how green the page is by how far it has come', () => {
