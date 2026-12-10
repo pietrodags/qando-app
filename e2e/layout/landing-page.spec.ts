@@ -238,13 +238,61 @@ test('The words of the header are drawn as thick as the line of the icon beside 
   expect(Math.abs(thickness - line)).toBeLessThan(0.05);
 });
 
-test('"Entrar" stays where it is as the page scrolls', async ({ page }) => {
+test('The logo and "Entrar" stay where they are as the page scrolls, over all that goes under them', async ({
+  page,
+}) => {
   const signIn = page.getByRole('link', { name: 'Entrar' });
-  const before = await box(signIn);
+  const logo = page.locator('header').getByRole('link', { name: 'qando' });
+  const before = [await box(logo), await box(signIn)];
 
   await toTheEnd(page);
+  expect([await box(logo), await box(signIn)]).toEqual(before);
 
-  expect(await box(signIn)).toEqual(before);
+  await toStep(page, 0);
+  expect([await box(logo), await box(signIn)]).toEqual(before);
+  await logo.click({ trial: true });
+  await signIn.click({ trial: true });
+});
+
+test('Nothing shows behind the logo and "Entrar" as it goes by under them', async ({ page }) => {
+  const shown = async (): Promise<string[]> => {
+    const marks = page.locator('header .logo, app-account-corner .icon');
+    const pictures = (await marks.all()).map(async (mark) => {
+      const clip = await box(mark);
+      return (await page.screenshot({ clip })).toString('base64');
+    });
+    return Promise.all(pictures);
+  };
+  const before = await shown();
+  expect(before).toHaveLength(2);
+
+  for (const behind of ['.hero .lead', 'section.tour .face', 'app-connect-block .chat']) {
+    await page
+      .locator(behind)
+      .last()
+      .evaluate((element) => {
+        const { top, height } = element.getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + top + height / 2 - 30, behavior: 'instant' });
+      });
+    expect(await shown(), behind).toEqual(before);
+  }
+});
+
+test('The tour’s title is drawn whole at the top of its screen', async ({ page }) => {
+  await toStep(page, 0);
+  const clip = await tour(page)
+    .getByRole('heading', { name: 'Un evento en cuatro pasos' })
+    .evaluate((title) => {
+      const words = document.createRange();
+      words.selectNodeContents(title);
+      const { x, y, width, height } = words.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const drawn = await page.screenshot({ clip });
+
+  await page.addStyleTag({ content: 'header { visibility: hidden }' });
+
+  expect(drawn.equals(await page.screenshot({ clip }))).toBe(true);
 });
 
 test('The date and the time never stand on anything else', async ({ page }) => {
@@ -343,14 +391,50 @@ test.describe('with motion', () => {
     await expect(last.getByText('Enlace copiado')).toBeVisible();
     expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
 
+    const copied = last.getByText('Enlace copiado');
+    await last
+      .locator('.toast')
+      .evaluate((notice) => Promise.all(notice.getAnimations().map(({ finished }) => finished)));
     const whole = await box(last.locator('app-create-done'));
-    const toast = await box(last.getByText('Enlace copiado'));
+    const toast = await box(copied);
     expect(toast.y + toast.height).toBeGreaterThan(whole.y + whole.height);
     expect(toast.y + toast.height).toBeLessThan(page.viewportSize()!.height);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('the visitor');
 
     await expect(last.locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
     expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
+  });
+
+  test('Gone back from the last step once sent, its tile fades out what it showed, still and whole', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const last = card(page, 3);
+    await toStep(page, 3);
+    await expect(last.getByText('Enlace copiado')).toBeVisible({ timeout: 40_000 });
+
+    const seen = await last.evaluate(async (playing) => {
+      const tile = playing.closest('app-card-lens')!;
+      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+      const copied = () => tile.querySelector('.before app-create-done .link');
+      window.scrollBy(0, -(0.45 + 0.75) * window.innerHeight);
+      while (copied() === null) await frame();
+      const all: { x: number; y: number; opacity: string }[] = [];
+      for (let link = copied(); link !== null; link = copied()) {
+        const { x, y } = link.getBoundingClientRect();
+        const { left, top } = tile.getBoundingClientRect();
+        all.push({ x: x - left, y: y - top, opacity: getComputedStyle(link).opacity });
+        await frame();
+      }
+      return all;
+    });
+
+    expect(seen.length).toBeGreaterThan(10);
+    for (const { x, y, opacity } of seen) {
+      expect(Math.abs(x - seen[0]!.x)).toBeLessThan(2);
+      expect(Math.abs(y - seen[0]!.y)).toBeLessThan(2);
+      expect(opacity).toBe('1');
+    }
   });
 
   test('The last step is drawn from the start as large as with its note unfolded', async ({
@@ -385,7 +469,8 @@ test.describe('with motion', () => {
     expect(scrolled).toBeGreaterThan(0);
 
     const fading = hours.evaluate(async (playing) => {
-      const copied = () => playing.querySelector('.before .hours');
+      const tile = playing.closest('app-card-lens')!;
+      const copied = () => tile.querySelector('.before .hours');
       while (copied() === null) await new Promise((drawn) => requestAnimationFrame(drawn));
       return copied()?.scrollTop;
     });

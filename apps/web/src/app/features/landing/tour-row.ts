@@ -11,6 +11,9 @@ const MOVE = 0.75;
 /** How tall the tour is, in screen heights: the last of them leaves with the page. */
 export const TOUR_SCREENS = STEPS * HOLD + LAST * MOVE + 1;
 
+// How long the steps beside the last one take to fade, at the end of its hold.
+const FADE = 0.3;
+
 // How near the focus, in steps, a card is whole.
 const WHOLE_WITHIN = 0.15;
 
@@ -65,6 +68,8 @@ export interface Moment {
   readonly open: number;
   /** The step in focus, from 0; between two, how far from one to the next. */
   readonly focus: number;
+  /** How near its end the tour is, as its last step is held, from 0 to 1. */
+  readonly ending?: number;
 }
 
 export interface RowStep {
@@ -76,6 +81,8 @@ export interface RowStep {
   readonly morph: number;
   readonly tile: number;
   readonly whole: number;
+  /** The last one alone leaves with the page: the others would go by under the logo. */
+  readonly opacity: number;
 }
 
 export interface Row {
@@ -102,7 +109,7 @@ export function momentAt(screens: number, opening: number): Moment {
     if (left < MOVE) return { open: 1, focus: step + easeInOut(left / MOVE) };
     left -= MOVE;
   }
-  return { open: 1, focus: LAST };
+  return { open: 1, focus: LAST, ending: shareOf(left, HOLD - FADE, HOLD) };
 }
 
 /** How green the page's background is, from 0 to 1; as for `momentAt`. */
@@ -119,7 +126,7 @@ export function greenAt(screens: number, opening: number): number {
  */
 export function rowAt(
   screen: RowScreen,
-  { open, focus }: Moment,
+  { open, focus, ending = 0 }: Moment,
   swelled: readonly number[] = [],
 ): Row {
   const { width, height, headingHeight, cardWidth, cardTop, cardHeights } = screen;
@@ -173,6 +180,7 @@ export function rowAt(
       // Such that what is drawn, from the tile to the card by `morph`, is as wide as `drawn`.
       tile: morph < 1 ? (drawn - cardWidth * arrives * morph) / (1 - morph) : cardWidth * aside,
       whole: arrives + swells,
+      opacity: step === LAST ? 1 : 1 - ending,
     };
   });
 

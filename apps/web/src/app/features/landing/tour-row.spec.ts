@@ -62,7 +62,7 @@ describe('momentAt', () => {
 
   it('holds the last card as long as the others, until the stage leaves with the page', () => {
     expect(TOUR_SCREENS).toBeCloseTo(3.6 + 0.45 + 1);
-    expect(momentAt(9, 0.8)).toEqual({ open: 1, focus: 3 });
+    expect(momentAt(9, 0.8)).toMatchObject({ open: 1, focus: 3 });
   });
 });
 
@@ -241,6 +241,21 @@ describe('rowAt', () => {
 
   it('starts the stage higher by what the heading stands lower', () => {
     expect(rowAt(LAPTOP, CLOSED).lift).toBe(45 - 16);
+  });
+
+  it('fades out the steps beside the last one as it is held, before the stage leaves with them', () => {
+    const opacities = (screens: number) =>
+      rowAt(LAPTOP, momentAt(screens, 0.8)).steps.map(({ opacity }) => opacity);
+    const leaves = TOUR_SCREENS - 1;
+
+    expect(opacities(-0.8)).toEqual([1, 1, 1, 1]);
+    expect(opacities(3.6)).toEqual([1, 1, 1, 1]);
+    expect(opacities(leaves - 0.3)).toEqual([1, 1, 1, 1]);
+    expect(opacities(leaves - 0.15)).toEqual(
+      [0.5, 0.5, 0.5, 1].map((at) => expect.closeTo(at) as number),
+    );
+    expect(opacities(leaves)).toEqual([0, 0, 0, 1].map((at) => expect.closeTo(at) as number));
+    expect(opacities(leaves + 0.5)).toEqual([0, 0, 0, 1]);
   });
 
   it('has a band behind the heading and the tiles, gone before the row is open', () => {

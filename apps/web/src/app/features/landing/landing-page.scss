@@ -12,11 +12,28 @@
 .top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  height: var(--q-landing-header-height);
   padding: var(--q-space-8);
 }
 
+// What goes by under the logo and the account's corner fades before it reaches them.
+.top::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--q-z-background-toggle);
+  height: var(--q-landing-header-height);
+  background: var(--q-landing-veil);
+  mask-image: var(--q-landing-veil-mask);
+  pointer-events: none;
+}
+
 .home {
+  position: fixed;
+  top: var(--q-space-8);
+  left: var(--q-space-8);
+  z-index: var(--q-z-background-toggle);
   display: inline-flex;
   border-radius: var(--q-radius-2xs);
 }
@@ -28,6 +45,8 @@
 }
 
 .links {
+  position: relative;
+  z-index: var(--q-z-background-toggle);
   display: flex;
   gap: var(--q-space-9);
   margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
@@ -173,15 +192,13 @@ h2 {
 .foot {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: var(--q-space-7) var(--q-space-9);
+  gap: var(--q-space-7);
   min-height: var(--q-landing-foot-height);
   padding: var(--q-space-8);
   font-size: var(--q-fs-md);
 
   app-now-pill {
-    grid-column: 1 / -1;
     justify-self: center;
     order: -1;
   }
@@ -200,10 +217,4 @@ h2 {
 
 .foot a {
   color: var(--q-text-strong);
-}
-
-.foot-logo {
-  width: auto;
-  height: var(--q-landing-foot-logo-height);
-  opacity: var(--q-landing-foot-logo-opacity);
 }

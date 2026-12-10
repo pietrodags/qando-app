@@ -251,6 +251,7 @@ export class Tour {
         place.transform = placeOf(step);
         // Apart from the place, which the browser may be playing from the scroll.
         place.translate = px(step.push);
+        place.opacity = String(Number(step.opacity.toFixed(3)));
         place.zIndex = String(Math.round((1 - Math.min(Math.abs(index - focus), 1)) * STACK));
       }
       this.lenses()[index]?.show({
