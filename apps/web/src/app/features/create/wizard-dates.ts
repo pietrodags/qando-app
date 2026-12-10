@@ -409,6 +409,8 @@ export class WizardDates implements OnInit {
     if (this.still()) return;
     this.rereadToday();
     this.selection.update((selection) => saveRange(selection, range));
+    // Its press would unpin it all the same (`clicked`), and end `justSaved` as it does.
+    this.pinned.set(null);
     this.justSaved.set(true);
     this.focusDay(day);
   }

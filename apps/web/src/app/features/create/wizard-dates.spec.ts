@@ -2238,6 +2238,17 @@ describe('WizardDates', () => {
       expect(atOnce()).toBe(false);
     });
 
+    it('turns its range into a saved one at once, also when another one is pinned', async () => {
+      await render('2026-06', { ...ranges([17, 19]), saved: ranges([22, 23]).ranges });
+      await click(all('.pill-view')[0]!);
+      expect(viewed().pinned).toBe(true);
+
+      await click(plusOn(19)!);
+
+      expect(viewed().pinned).toBe(false);
+      expect(grid().classList).toContain('just-saved');
+    });
+
     it('is on the month’s last day when its range goes on, and saves the whole range', async () => {
       const across = { start: '2026-06-29', end: '2026-07-02' };
       await render('2026-06', { ...NO_DATES, ranges: [across] });
