@@ -17,6 +17,7 @@ import { EmptyDemo } from './empty-demo';
 import { type Shot, px } from './lens-pose';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
+import { Tallest } from './tallest';
 import { TimesDemo } from './times-demo';
 import {
   BAND_GONE_BY,
@@ -125,6 +126,7 @@ export class Tour {
   private readonly lenses = viewChildren(CardLens);
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
   private readonly swells = STEPS.map(() => new Swell());
+  private readonly tallest = new Tallest();
   private frame: number | null = null;
   private opening: Opening = { key: '', moves: [] };
 
@@ -177,8 +179,9 @@ export class Tour {
   };
 
   private place(): void {
-    const screen = this.measure();
-    if (screen.cardWidth === 0) return;
+    const measured = this.measure();
+    if (measured.cardWidth === 0) return;
+    const screen = { ...measured, cardHeights: this.heightsFor(measured) };
     const top = this.top();
     const screens = (window.scrollY - top) / screen.height;
     const opening = top / screen.height;
@@ -188,7 +191,7 @@ export class Tour {
     const row = rowAt(screen, moment, this.swelled(turns));
 
     this.playOpening(focus === 0 ? screen : null, top);
-    this.draw(row, screen, focus);
+    this.draw(row, measured, focus);
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
@@ -198,6 +201,13 @@ export class Tour {
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
     this.dotted.set(open > 0.5 && left <= END_SLACK);
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
+  }
+
+  /** The heights that the cards are placed by. */
+  private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
+    if (lessMotion()) return cardHeights;
+    if (this.tallest.follow(cardHeights, cardWidth, performance.now())) this.placeSoon();
+    return this.tallest.heights;
   }
 
   private swelled(turns: readonly Turn[]): number[] {

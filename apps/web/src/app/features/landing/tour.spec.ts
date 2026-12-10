@@ -319,6 +319,76 @@ describe('Tour', () => {
     expect(placings).toBe(0);
   });
 
+  describe('with a card that grows as it plays', () => {
+    const SHORT = { ...SCREEN, cardHeights: [600, 301, 302, 303] };
+    const TALL = { ...SCREEN, cardHeights: [900, 301, 302, 303] };
+
+    function become(screen: RowScreen): void {
+      size = screen;
+      observer.draw();
+      frame();
+    }
+
+    // The card's place is its tallest's, and it is drawn as tall as it is.
+    function expectPlacedBy(screen: RowScreen): void {
+      const tallest = rowAt(screen, momentAt(0, top / size.height), [1, 0, 0, 0]);
+      expect(places()).toEqual(placesOf(tallest));
+      expect(boxes()).toEqual(boxesOf(tallest));
+    }
+
+    beforeEach(() => {
+      size = SHORT;
+      show();
+      scroll(0);
+      vi.advanceTimersByTime(3000);
+      expectPlacedBy(SHORT);
+    });
+
+    it('takes it to where it fits, gliding', () => {
+      const before = places()[0];
+
+      become(TALL);
+      expect(places()[0]).toBe(before);
+      frame();
+      expect([before, placesOf(rowAt(TALL, momentAt(0, 1)))[0]]).not.toContain(places()[0]);
+
+      vi.advanceTimersByTime(3000);
+      expectPlacedBy(TALL);
+      placings = 0;
+      vi.advanceTimersByTime(3000);
+      expect(placings).toBe(0);
+    });
+
+    it('leaves it there when it shrinks back', () => {
+      become(TALL);
+      vi.advanceTimersByTime(3000);
+
+      become(SHORT);
+      vi.advanceTimersByTime(3000);
+
+      expectPlacedBy(TALL);
+    });
+
+    it('places it anew when the cards get another width', () => {
+      become(TALL);
+      vi.advanceTimersByTime(3000);
+      const narrow = { ...SHORT, cardWidth: 500 };
+
+      become(narrow);
+
+      expectPlacedBy(narrow);
+    });
+
+    it('places it at once by its own height with less motion', () => {
+      screen.set('(prefers-reduced-motion: reduce)', true);
+
+      become(TALL);
+      expectPlacedBy(TALL);
+      become(SHORT);
+      expectPlacedBy(SHORT);
+    });
+  });
+
   it('shrinks a card that stops playing', () => {
     show();
     scroll(0);
