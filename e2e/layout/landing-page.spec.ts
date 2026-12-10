@@ -346,8 +346,8 @@ test.describe('with motion', () => {
 
     const whole = await box(last.locator('app-create-done'));
     const toast = await box(last.getByText('Enlace copiado'));
-    expect(toast.y).toBeGreaterThan(whole.y + whole.height);
-    expect(toast.y).toBeLessThan(whole.y + whole.height + 30);
+    expect(toast.y + toast.height).toBeGreaterThan(whole.y + whole.height);
+    expect(toast.y + toast.height).toBeLessThan(page.viewportSize()!.height);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('the visitor');
 
     await expect(last.locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');

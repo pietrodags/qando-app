@@ -1,8 +1,8 @@
 .finish-demo {
-  // Under the card, and not at the foot of the page.
+  // On the card's lower edge, and not at the foot of the page: under it there may be no room.
   app-toast .toast {
     position: absolute;
-    top: calc(100% + var(--q-space-5));
+    top: calc(100% - var(--q-space-6));
     bottom: auto;
   }
 
