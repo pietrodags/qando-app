@@ -1,38 +1,29 @@
 import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input } from '@angular/core';
 import { gsap } from 'gsap';
+import { MOTION_EASES } from '../../shared/ui/motion';
 import { lessMotion } from './less-motion';
 
 type Timeline = ReturnType<typeof gsap.timeline>;
 
-/** One change of a piece on its way in. */
 interface Change {
   readonly from: gsap.TweenVars;
-  readonly to: gsap.TweenVars & { readonly duration: number };
+  readonly to: gsap.TweenVars;
 }
 
 export type EntranceMove =
-  | 'fade'
-  | 'rise'
-  | 'drop'
-  | 'pop'
-  | 'settle'
-  | 'swing-left'
-  | 'swing-right'
-  /** Out of the middle of the screen, to where it goes. */
-  | 'spread';
+  'fade' | 'rise' | 'drop' | 'pop' | 'settle' | 'swing-left' | 'swing-right' | 'spread';
 
 const FADE_S = 0.4;
-const SMOOTH = 'power2.out';
-const BOUNCY = 'back.out(1.39)';
+const { smooth, bouncy } = MOTION_EASES;
 
 function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
   switch (move) {
     case 'fade':
       return [];
     case 'rise':
-      return [{ from: { y: 18 }, to: { y: 0, duration: 0.7, ease: SMOOTH } }];
+      return [{ from: { y: 18 }, to: { y: 0, duration: 0.7, ease: smooth } }];
     case 'drop':
-      return [{ from: { y: -10 }, to: { y: 0, duration: 0.6, ease: SMOOTH } }];
+      return [{ from: { y: -10 }, to: { y: 0, duration: 0.6, ease: smooth } }];
     case 'pop':
       return [
         { from: { scale: 0.3 }, to: { scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.55)' } },
@@ -53,7 +44,7 @@ function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
       return [
         {
           from: { x: window.innerWidth / 2 - (left + width / 2), y: -28, scale: 0.6 },
-          to: { x: 0, y: 0, scale: 1, duration: 0.8, ease: BOUNCY },
+          to: { x: 0, y: 0, scale: 1, duration: 0.8, ease: bouncy },
         },
       ];
     }
@@ -62,7 +53,7 @@ function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
 
 function swing(degrees: number): readonly Change[] {
   return [
-    { from: { y: -36 }, to: { y: 0, duration: 0.5, ease: BOUNCY } },
+    { from: { y: -36 }, to: { y: 0, duration: 0.5, ease: bouncy } },
     {
       from: { rotation: degrees },
       to: { rotation: 0, duration: 2, ease: 'elastic.out(1, 0.3)' },
@@ -71,8 +62,8 @@ function swing(degrees: number): readonly Change[] {
 }
 
 /**
- * Its pieces (`Enters`, `Letters`) come in one after the other, once, when its top is well into the
- * screen. Until then they are hidden to the eye alone: the keyboard and screen readers reach them.
+ * Its pieces (`Enters`, `Letters`) come in once, when any of it is well into the screen. Until then
+ * they are hidden to the eye alone: the keyboard and screen readers reach them.
  */
 @Directive({ selector: '[appEntrance]' })
 export class Entrance {
@@ -88,13 +79,18 @@ export class Entrance {
         this.finishOnceGoneBy(timeline);
       },
     });
+    let opening = true;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+        // "Back" may open the page at its middle, or its end: it has been seen already.
+        const seenAlready = opening && window.scrollY > window.innerHeight / 2;
+        opening = false;
+        if (!seenAlready && !entries.some(({ isIntersecting }) => isIntersecting)) return;
         observer.disconnect();
         this.waiting = false;
         for (const part of this.parts) part(timeline);
         timeline.play();
+        if (seenAlready) timeline.progress(1);
       },
       { rootMargin: '0px 0px -12% 0px' },
     );
@@ -116,9 +112,7 @@ export class Entrance {
     return this.waiting;
   }
 
-  /** Who is taken further down the page (by "back", a link) does not wait for what plays above. */
   private finishOnceGoneBy(timeline: Timeline): void {
-    if (timeline.progress() === 1) return;
     if (this.host.getBoundingClientRect().top < -window.innerHeight / 2) timeline.progress(1);
   }
 }
@@ -130,18 +124,21 @@ export class Entrance {
 @Directive({ selector: '[appEnters]' })
 export class Enters {
   readonly appEnters = input.required<EntranceMove>();
-  /** Its moment, in seconds from the start of the entrance. */
-  readonly at = input<number>(0);
+  /** Its moment: GSAP's `Position`, in seconds from the start or from the piece before (`+=0.4`). */
+  readonly at = input<number | string>(0);
 
   constructor() {
     const piece = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const joined = inject(Entrance, { optional: true })?.join((timeline) => {
-      const at = this.at();
-      const changes = changesOf(this.appEnters(), piece);
-      timeline.to(piece, { opacity: 1, duration: FADE_S, ease: SMOOTH }, at);
-      for (const { from, to } of changes) timeline.fromTo(piece, from, to, at);
-      const lasts = Math.max(FADE_S, ...changes.map(({ to }) => to.duration));
-      timeline.set(piece, { clearProps: 'opacity,transform' }, at + lasts);
+      const move = gsap.timeline({
+        onComplete: () => {
+          gsap.set(piece, { clearProps: 'opacity,transform' });
+        },
+      });
+      move.to(piece, { opacity: 1, duration: FADE_S, ease: smooth }, 0);
+      for (const { from, to } of changesOf(this.appEnters(), piece))
+        move.fromTo(piece, from, to, 0);
+      timeline.add(move, this.at());
     });
     if (joined) piece.style.opacity = '0';
   }

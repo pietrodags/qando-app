@@ -380,7 +380,7 @@ test('A signed-in browser opens the wizard, and the landing never shows', async 
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  /** Where each piece of the first screen is, the letters of its title too. */
+  /** Where each piece of the first screen is, and how much of it shows. */
   function firstScreen(page: Page): Promise<string[]> {
     return page.evaluate(async () => {
       await document.fonts.ready;
@@ -413,6 +413,15 @@ test.describe('with motion', () => {
     }).toPass();
   });
 
+  test('The help for ChatGPT is over the example chat as it comes in', async ({ page }) => {
+    await toConnect(page).click();
+    await chatGpt(page).click();
+
+    const open = help(page).getByRole('link', { name: 'Abrir ChatGPT' });
+    await open.click({ trial: true, timeout: 1500 });
+    await expect(page.locator('app-connect-block .letter').last()).toBeAttached();
+  });
+
   test('The keyboard reaches what has not come in yet, which then does', async ({ page }) => {
     const claude = page.getByRole('link', { name: 'Conectar con Claude' });
     const opacity = (): Promise<string> =>
@@ -423,6 +432,23 @@ test.describe('with motion', () => {
 
     await expect(claude).toBeFocused();
     await expect.poll(opacity).toBe('1');
+  });
+
+  test('Gone back to the end of the page, all is in its place at once', async ({ page }) => {
+    const closing = page.getByRole('heading', { name: 'Pon fecha a tu próximo plan' });
+    const opacity = (): Promise<string> =>
+      closing.evaluate((heading) => getComputedStyle(heading).opacity);
+    const privacy = page.getByRole('link', { name: 'Privacidad y condiciones' });
+    await privacy.scrollIntoViewIfNeeded();
+    await expect.poll(opacity).toBe('1');
+    await privacy.click();
+    await expect(page).toHaveURL(/privacy/);
+
+    await page.goBack();
+    await closing.waitFor();
+
+    expect(await opacity()).toBe('1');
+    await expect(page.locator('app-connect-block .letter')).toHaveCount(0);
   });
 
   test('Gone back to further down the page, all is in its place at once', async ({ page }) => {

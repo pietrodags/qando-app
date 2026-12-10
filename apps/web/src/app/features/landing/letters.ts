@@ -34,8 +34,8 @@ const MOVES = {
 export class Letters {
   readonly text = input.required<string>();
   readonly move = input.required<keyof typeof MOVES>();
-  /** Its first letter's moment, in seconds from the start of the entrance. */
-  readonly at = input<number>(0);
+  /** Its first letter's moment, as `Enters` takes a piece's. */
+  readonly at = input<number | string>(0);
 
   private readonly letters = viewChildren<ElementRef<HTMLElement>>('letter');
   protected readonly apart = signal<boolean>(false);

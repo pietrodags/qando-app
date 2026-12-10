@@ -49,11 +49,9 @@ describe('appRoutes', () => {
     beforeEach(() => {
       installTestScreen({ '(prefers-reduced-motion: reduce)': true });
       const observer = installResizeObserver();
-      onTestFinished(async () => {
+      onTestFinished(() => {
         vi.restoreAllMocks();
         observer.uninstall();
-        // What plays the landing's pills: loading once the file has ended, it fails the run.
-        await vi.dynamicImportSettled();
       });
     });
 
@@ -65,6 +63,25 @@ describe('appRoutes', () => {
       expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.data).toEqual({
         ownFrame: true,
       });
+    });
+
+    it('stays the landing for a browser that signs in meanwhile, in another tab', async () => {
+      await harness.navigateByUrl('/', LandingPage);
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('qando.signed_in=1');
+
+      await harness.navigateByUrl('/#ia', LandingPage);
+
+      expect(TestBed.inject(Router).url).toBe('/#ia');
+    });
+
+    it('leads a browser that signed in since it left the landing to the event wizard', async () => {
+      await harness.navigateByUrl('/', LandingPage);
+      await harness.navigateByUrl('/privacy');
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue('qando.signed_in=1');
+
+      await harness.navigateByUrl('/', CreatePage);
+
+      expect(TestBed.inject(Router).url).toBe('/new');
     });
 
     it('leads a signed-in browser to the event wizard', async () => {

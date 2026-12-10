@@ -41,12 +41,10 @@ describe('LandingPage', () => {
     });
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     observer.uninstall();
-    // What plays the tour's pills: loading once the file has ended, it fails the run.
-    await vi.dynamicImportSettled();
   });
 
   async function open({ lessMotion = true } = {}): Promise<void> {
@@ -113,6 +111,29 @@ describe('LandingPage', () => {
           expect(scrolled).not.toHaveBeenCalled();
         },
       );
+    });
+
+    describe('its logo', () => {
+      function press(held: MouseEventInit = {}): void {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...held });
+        page.querySelector('header a:has(img)')!.dispatchEvent(event);
+      }
+
+      it('leads back to its top', () => {
+        const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+        press();
+
+        expect(scrolled).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' });
+      });
+
+      it('leaves it where it is when pressed to open another tab', () => {
+        const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+        press({ ctrlKey: true });
+
+        expect(scrolled).not.toHaveBeenCalled();
+      });
     });
 
     it('keeps the place of the account, the same as in the app', () => {

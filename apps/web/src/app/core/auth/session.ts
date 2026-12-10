@@ -9,6 +9,7 @@ import {
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
+import { removeSignedInMark } from './signed-in-mark';
 
 type SessionChange = 'signed-in' | 'signed-out';
 
@@ -125,6 +126,7 @@ export class Session {
     this.turn++;
     this.hasAnswer.set(true);
     this.managementTokens.forgetAll();
+    removeSignedInMark();
     this.known.set(null);
   }
 

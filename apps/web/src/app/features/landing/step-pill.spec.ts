@@ -36,19 +36,14 @@ describe('StepPill', () => {
     });
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     fixture.destroy();
     vi.restoreAllMocks();
-    await ready();
     clock.uninstall();
   });
 
   function text(): HTMLElement {
     return pill.querySelector('.text')!;
-  }
-
-  async function ready(): Promise<void> {
-    await vi.dynamicImportSettled();
   }
 
   function ask(asking: boolean): void {
@@ -62,12 +57,11 @@ describe('StepPill', () => {
 
   it("reads the step's number", () => {
     expect(text().textContent).toBe('paso 1');
+    expect(text().style.width).toBe('');
     expect(pill.classList.contains('asking')).toBe(false);
   });
 
-  it('turns into what the step asks for and back, letter by letter', async () => {
-    await ready();
-
+  it('turns into what the step asks for and back, letter by letter', () => {
     ask(true);
     expect(pill.classList.contains('asking')).toBe(true);
     expect(text().textContent).not.toBe('Ponle nombre');
@@ -83,9 +77,7 @@ describe('StepPill', () => {
     expect(text().textContent).toBe('paso 1');
   });
 
-  it("goes from one text's width to the other's, then has its own again", async () => {
-    await ready();
-
+  it("goes from one text's width to the other's, then has its own again", () => {
     ask(true);
     expect(text().style.width).toBe('60px');
     clock.advance(350);
@@ -94,8 +86,7 @@ describe('StepPill', () => {
     expect(text().style.width).toBe('');
   });
 
-  it('turns back from where it is when its turn ends before it has read it all', async () => {
-    await ready();
+  it('turns back from where it is when its turn ends before it has read it all', () => {
     ask(true);
     clock.advance(350);
 
@@ -107,9 +98,7 @@ describe('StepPill', () => {
     expect(text().style.width).toBe('');
   });
 
-  it('does not turn again into what it reads already', async () => {
-    await ready();
-
+  it('does not turn again into what it reads already', () => {
     fixture.componentInstance.asks.set('Ponle título');
     fixture.detectChanges();
 
@@ -117,15 +106,7 @@ describe('StepPill', () => {
     expect(text().style.width).toBe('');
   });
 
-  it('changes at once until what plays its turns has loaded', () => {
-    ask(true);
-
-    expect(text().textContent).toBe('Ponle nombre');
-    expect(text().style.width).toBe('');
-  });
-
-  it('changes at once with less motion', async () => {
-    await ready();
+  it('changes at once with less motion', () => {
     screen.set('(prefers-reduced-motion: reduce)', true);
 
     ask(true);
@@ -134,8 +115,7 @@ describe('StepPill', () => {
     expect(text().style.width).toBe('');
   });
 
-  it('stops turning when it goes', async () => {
-    await ready();
+  it('stops turning when it goes', () => {
     const left = text();
     ask(true);
     clock.advance(100);

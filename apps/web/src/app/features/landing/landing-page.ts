@@ -42,9 +42,19 @@ export class LandingPage {
   protected readonly toTour = `${this.path}#como-funciona`;
   protected readonly toConnect = `${this.path}#ia`;
 
+  /** The router does nothing on a link to the page that shows. */
+  protected toTop(press: MouseEvent): void {
+    if (opensElsewhere(press)) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   protected startTour(press: MouseEvent): void {
-    if (press.ctrlKey || press.metaKey || press.shiftKey || press.altKey) return;
+    if (opensElsewhere(press)) return;
     press.preventDefault();
     this.tour().start();
   }
+}
+
+function opensElsewhere({ ctrlKey, metaKey, shiftKey, altKey }: MouseEvent): boolean {
+  return ctrlKey || metaKey || shiftKey || altKey;
 }

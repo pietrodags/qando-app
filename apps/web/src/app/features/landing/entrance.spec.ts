@@ -13,7 +13,7 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
     <p class="outside" appEnters="rise">Fuera</p>
     <section class="outer" appEntrance>
       <p class="first" [appEnters]="move()">Primero</p>
-      <p class="second" appEnters="fade" [at]="1">Segundo</p>
+      <p class="second" appEnters="fade" [at]="second()">Segundo</p>
       @if (late()) {
         <p class="late" appEnters="rise">Tarde</p>
       }
@@ -23,6 +23,7 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 })
 class Page {
   readonly move = signal<EntranceMove>('rise');
+  readonly second = signal<number | string>(1);
   readonly late = signal(false);
 }
 
@@ -89,7 +90,20 @@ describe('Entrance', () => {
     screen.see(piece('outer'));
     clock.advance(100);
 
-    expect(shown('first')).toBe(1);
+    expect(piece('first').style.cssText).toBe('');
+  });
+
+  it('brings a piece in after the ones before it', async () => {
+    await open();
+    fixture.componentInstance.second.set('+=0.5');
+    await fixture.whenStable();
+
+    screen.see(piece('outer'));
+    clock.advance(1150);
+    expect(shown('second')).toBe(0);
+
+    clock.advance(150);
+    expect(shown('second')).toBeGreaterThan(0);
   });
 
   it.each<[EntranceMove, RegExp]>([
@@ -187,6 +201,31 @@ describe('Entrance', () => {
 
     expect(piece('first').style.cssText).toBe('');
     expect(piece('second').style.cssText).toBe('');
+  });
+
+  it('is in place at once where the page opens further down than half a screen', async () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(401);
+    await open();
+
+    screen.see(piece('outer'), false);
+
+    expect(piece('first').style.cssText).toBe('');
+    expect(piece('second').style.cssText).toBe('');
+  });
+
+  it('comes in when the page is scrolled down to it', async () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const scrolled = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(400);
+    await open();
+    screen.see(piece('outer'), false);
+
+    scrolled.mockReturnValue(3000);
+    screen.see(piece('outer'));
+    clock.advance(100);
+
+    expect(shown('first')).toBeGreaterThan(0);
+    expect(shown('second')).toBe(0);
   });
 
   it('leaves everything in its place with less motion', async () => {

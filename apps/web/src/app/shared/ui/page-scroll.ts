@@ -31,7 +31,8 @@ export function providePageScroll(): EnvironmentProviders {
 @Service()
 class PageScroll {
   private readonly location = inject(Location);
-  private readonly leftAt = new Map<string, number>();
+  /** By the history's entry: one gone back to may lead to another page now. */
+  private readonly leftAt = new Map<string, { path: string | null; top: number }>();
   /** The history's entry of the page that shows; null while the browser goes to another. */
   private entry: string | null = null;
   private path: string | null = null;
@@ -85,13 +86,13 @@ class PageScroll {
       scrollPage(0);
       return;
     }
-    const top = this.leftAt.get(entry);
-    if (top !== undefined) this.returning = returnTo(top);
+    const left = this.leftAt.get(entry);
+    if (left) this.returning = returnTo(left.path === this.path ? left.top : 0);
   }
 
   private record(): void {
     if (this.entry !== null && !this.returning.waits()) {
-      this.leftAt.set(this.entry, window.scrollY);
+      this.leftAt.set(this.entry, { path: this.path, top: window.scrollY });
     }
   }
 

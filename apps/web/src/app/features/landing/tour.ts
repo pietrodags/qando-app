@@ -135,7 +135,6 @@ export class Tour {
   private opening: Opening = { key: '', moves: [] };
 
   protected readonly steps = STEPS;
-  /** The moments of the pills and of the first card in the page's entrance, in seconds. */
   protected readonly pillsAt = [1.37, 1.3, 1.3, 1.37];
   protected readonly cardsAt = 1.65;
   protected readonly height = `${TOUR_SCREENS * 100}svh`;

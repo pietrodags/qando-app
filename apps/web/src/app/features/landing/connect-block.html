@@ -62,15 +62,15 @@
     <div class="chat" aria-hidden="true">
       <img class="mark" ngSrc="/icon.png" width="192" height="192" alt="" />
       <p class="bubble asked" appEnters="settle" [at]="0.3">
-        <app-letters move="type" [text]="'landing.connect.example.asked' | transloco" [at]="0.45" />
+        <app-letters move="type" [text]="'landing.connect.example.asked' | transloco" at="<0.15" />
       </p>
-      <p class="bubble answered" appEnters="settle" [at]="1.75">
+      <p class="bubble answered" appEnters="settle" at="+=0.4">
         <app-letters
           move="type"
           [text]="'landing.connect.example.answered' | transloco"
-          [at]="1.9"
+          at="<0.15"
         />
-        <span class="link" appEnters="settle" [at]="3.35">qando.app/vote/…</span>
+        <span class="link" appEnters="settle" at="+=0.1">qando.app/vote/…</span>
       </p>
     </div>
   </div>

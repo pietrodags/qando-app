@@ -38,6 +38,12 @@
   }
 }
 
+// Its help over the example chat, whose bubbles come in above what is level with them.
+.words {
+  position: relative;
+  z-index: var(--q-z-cell);
+}
+
 h2 {
   @include landing.heading;
 }
