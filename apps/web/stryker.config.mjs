@@ -45,9 +45,9 @@ const parts = [
   // Alone: its component has many mutants.
   [`${create}/wizard-dates.ts`],
   [`${create}/{month-grid,day-drag,date-selection,days-from,today}.ts`],
-  // A column of hours is the slowest file of the web.
-  [`${create}/{hour-column,saved-pills}.ts`],
-  [`${create}/{day-times,row-drag}.ts`],
+  // Alone: a column of hours is the slowest file of the web.
+  [`${create}/hour-column.ts`],
+  [`${create}/{day-times,row-drag,saved-pills}.ts`],
   [
     `${create}/{wizard-times,wizard-summary,time-columns,column-strip,time-questions,save-offer,option-counter}.ts`,
   ],
@@ -56,7 +56,10 @@ const parts = [
   ['src/app/core/layout/waves-background/**/*.ts'],
   ['src/app/core/**/*.ts'],
   ['src/app/features/manage/**/*.ts'],
-  // The tests of its demos play them whole.
+  // The landing's tests build its whole tour, or play a demo to its end.
+  [`${landing}/{hand,dates-demo,demo-days,take}.ts`],
+  [`${landing}/{tour,times-demo,tallest}.ts`],
+  [`${landing}/{tour-row,card-lens}.ts`],
   [`${landing}/**/*.ts`],
 ];
 
