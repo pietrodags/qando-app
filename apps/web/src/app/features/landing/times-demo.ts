@@ -8,6 +8,13 @@ import { dayOf, demoMonth } from './demo-days';
 import type { Spot } from './hand';
 import { Take } from './take';
 
+/** The header that the demo's tile looks at: of the last column on screen at rest. */
+export const LAST_COLUMN = `
+  [data-columns='2'] .column:nth-child(2) app-column-header,
+  [data-columns='3'] .column:nth-child(3) app-column-header,
+  [data-columns='4'] .column:nth-child(4) app-column-header
+`;
+
 const MIDDLE: Spot = { x: 0.5, y: 0.5 };
 const ON_PILL: Spot = { x: 0.4, y: 0.5 };
 
@@ -15,7 +22,6 @@ const MS_PER_HOUR = 260;
 // In columns.
 const SLIDE = 0.7;
 
-/** Each one's week in the month and day in the week, as `dayOf` takes them. */
 const DAYS = [
   [0, 2],
   [0, 4],
@@ -25,22 +31,18 @@ const DAYS = [
 
 const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] };
 
-/**
- * The wizard's step of the hours, with four days: hours pressed, ranges dragged over each other,
- * and times moved by quarters.
- */
 @Component({
   selector: 'app-times-demo',
   imports: [Take, WizardTimes],
   // Its styles take out parts of the step, and draw what the hand is over as under a mouse.
   encapsulation: ViewEncapsulation.None,
-  host: { class: 'times-demo' },
+  host: { class: 'times-demo', '[attr.data-columns]': 'onScreen()' },
   styleUrl: './times-demo.scss',
   template: `<app-wizard-times *appTake="take()" [(selection)]="selection" [(place)]="place" />`,
   providers: [{ provide: Demo, useExisting: forwardRef(() => TimesDemo) }],
 })
 export class TimesDemo extends Demo {
-  private readonly onScreen = columnsOnScreen();
+  protected readonly onScreen = columnsOnScreen();
   private readonly resting = signal<boolean>(true);
   protected readonly take = signal<number>(0);
   protected readonly place = linkedSignal<number, number>({
@@ -98,7 +100,6 @@ export class TimesDemo extends Demo {
     this.take.update((take) => take + 1);
   }
 
-  /** Brings a day's column on screen. */
   private async bring(actor: Actor, column: number): Promise<void> {
     while (this.part(columnOf(column)).inert) {
       if (actor.touch) await this.slide(actor);
@@ -166,7 +167,6 @@ export class TimesDemo extends Demo {
   }
 }
 
-/** All from 0. */
 function columnOf(column: number): string {
   return `.column:nth-child(${column + 1})`;
 }

@@ -38,10 +38,8 @@ export class Hand {
    * finger's begins with a long press, which would make the visitor's phone vibrate.
    */
   readonly touch = window.matchMedia(TOUCH_QUERY).matches;
-  /** `null` once it is there. */
   private goal: Goal | null = null;
   private at: Point = { x: 0, y: 0 };
-  /** Innermost first. */
   private over: readonly Element[] = [];
   private offSince: number | null = null;
   private pressed: Element | null = null;
@@ -97,7 +95,6 @@ export class Hand {
     if (under === pressed) this.tell(pressed, 'click');
   }
 
-  /** Goes, giving up what it was doing. */
   withdraw(): void {
     this.stopFollowing();
     this.goal = null;

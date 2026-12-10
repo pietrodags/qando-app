@@ -31,7 +31,6 @@ describe('DatesDemo', () => {
     vi.useRealTimers();
   });
 
-  // Seven days a row, as a calendar draws them.
   function boxOf(element: Element): Box | null {
     if (element.matches('.pointer')) return translated(element);
     if (element.matches('app-switch .track')) return [0, 500, 40, 20];
@@ -53,11 +52,12 @@ describe('DatesDemo', () => {
     fixture.detectChanges();
   }
 
-  async function play(): Promise<void> {
+  async function play(meanwhile: () => void = () => undefined): Promise<void> {
     fixture.componentInstance.turn.set('play');
     for (let passed = 0; passed < PLAYED_MS; passed += FRAME_MS) {
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(FRAME_MS);
+      meanwhile();
       if (timed()?.checked) return;
     }
   }
@@ -103,6 +103,21 @@ describe('DatesDemo', () => {
     expect(
       all('.pill-view').map(({ textContent }) => textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual([expect.stringMatching(/12.*15/)]);
+  });
+
+  it('asks again for the "+" that a tap of the visitor took away', async () => {
+    show(true);
+    let tapped = false;
+    await play(() => {
+      if (tapped || all('.window.adding').length === 0) return;
+      tapped = true;
+      document.body.click();
+    });
+    fixture.detectChanges();
+
+    expect(tapped).toBe(true);
+    expect(marked()).toEqual(MARKED_IN_PLAY);
+    expect(all('.pill-view')).toHaveLength(1);
   });
 
   it('starts again from no day', async () => {

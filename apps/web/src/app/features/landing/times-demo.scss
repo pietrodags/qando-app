@@ -2,7 +2,7 @@
 @use 'column-header-size' as header;
 
 .times-demo {
-  // More than one class each, over the step's own styles.
+  // With `app-wizard-times` each weighs more than the step's own rule.
   app-wizard-times .question {
     margin-top: 0;
   }

@@ -1,4 +1,3 @@
-/** On the screen, in pixels. */
 export type Box = readonly [left: number, top: number, width?: number, height?: number];
 
 /** Gives the page a layout, as jsdom has none; what `boxOf` answers `null` for has no size. */

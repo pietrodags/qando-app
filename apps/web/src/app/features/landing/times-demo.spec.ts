@@ -43,7 +43,6 @@ describe('TimesDemo', () => {
     vi.useRealTimers();
   });
 
-  // Every hour of the columns on screen in sight.
   function boxOf(element: Element): Box | null {
     const column = element.closest('.column');
     if (column === null) return boxAround(element);

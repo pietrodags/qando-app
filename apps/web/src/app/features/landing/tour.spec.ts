@@ -6,6 +6,7 @@ import { type TestScreen, installTestScreen } from '../../../test/media-queries'
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
+import { CardLens } from './card-lens';
 import { DemoCard } from './demo-card';
 import { Tour } from './tour';
 import {
@@ -388,6 +389,29 @@ describe('Tour', () => {
       expectPlacedBy(SHORT);
     });
   });
+
+  it.each([
+    [2, { '(max-width: 319.98px)': true }],
+    [3, {}],
+    [4, { '(min-width: 650px)': true }],
+  ])(
+    'looks at the last of the %i columns of hours on screen at rest, also when others are',
+    (count, queries) => {
+      installTestScreen(queries);
+      show();
+      const columns = all('app-times-demo .column');
+
+      for (const [place, column] of columns.entries()) {
+        column.toggleAttribute('inert', place < columns.length - count);
+      }
+
+      const lens = fixture.debugElement.queryAll(By.directive(CardLens))[2]!;
+      const { focus } = (lens.componentInstance as CardLens).shot();
+      expect((lens.nativeElement as HTMLElement).querySelector(focus)).toBe(
+        columns[count - 1]!.querySelector('app-column-header'),
+      );
+    },
+  );
 
   it('shrinks a card that stops playing', () => {
     show();

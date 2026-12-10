@@ -11,7 +11,6 @@ const ON_DAY: Spot = { x: 0.64, y: 0.72 };
 const ON_SAVE: Spot = { x: 0.72, y: 0.78 };
 const ON_SWITCH: Spot = { x: 0.5, y: 0.78 };
 
-/** The wizard's step of the days: some days pressed, two ranges dragged over each other. */
 @Component({
   selector: 'app-dates-demo',
   imports: [Take, WizardDates],
@@ -64,15 +63,18 @@ export class DatesDemo extends Demo {
   }
 
   private async save(actor: Actor): Promise<void> {
-    if (actor.touch) {
-      await actor.click(this.part('.adder'));
-      await actor.wait(260);
-    } else {
-      // No "+" under a mouse still on the day where it let the range go.
-      await actor.moveTo(this.day(1, 3), { ...ON_DAY, x: 0.74 }, 280);
-      await actor.wait(160);
+    // Again if the visitor, who has pressed the page meanwhile, has taken the "+" away.
+    while (this.find('.save') !== null) {
+      if (actor.touch) {
+        await actor.click(this.part('.adder'));
+        await actor.wait(260);
+      } else {
+        // No "+" under a mouse still on the day where it let the range go.
+        await actor.moveTo(this.day(1, 3), { ...ON_DAY, x: 0.74 }, 280);
+        await actor.wait(160);
+      }
+      await actor.click(this.part('.save'), ON_SAVE, 320);
     }
-    await actor.click(this.part('.save'), ON_SAVE, 320);
   }
 
   private day(week: number, weekday: number): Element {

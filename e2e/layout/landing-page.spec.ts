@@ -322,6 +322,26 @@ test.describe('with motion', () => {
     expect(await height()).toBe(before);
   });
 
+  test('The hours fade where they were as their card turns into a tile again', async ({ page }) => {
+    const hours = card(page, 2);
+    await toStep(page, 2);
+    await expect(hours.locator('.row.marked')).toHaveCount(1);
+    const scrolled = await hours
+      .locator('.hours')
+      .first()
+      .evaluate(({ scrollTop }) => scrollTop);
+    expect(scrolled).toBeGreaterThan(0);
+
+    const fading = hours.evaluate(async (playing) => {
+      const copied = () => playing.querySelector('.before .hours');
+      while (copied() === null) await new Promise((drawn) => requestAnimationFrame(drawn));
+      return copied()?.scrollTop;
+    });
+    await toStep(page, 3);
+
+    expect(await fading).toBe(scrolled);
+  });
+
   for (const { step, range } of [
     { step: 1, range: 'days' },
     { step: 2, range: 'hours' },

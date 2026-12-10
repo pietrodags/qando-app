@@ -28,7 +28,6 @@ export type Turn = 'play' | 'pause' | 'rest';
 export interface Actor {
   wait(ms: number): Promise<void>;
   type(text: string, write: (soFar: string) => void, msPerLetter: number): Promise<void>;
-  /** Whether it is a finger: it hovers nothing. */
   readonly touch: boolean;
   moveTo(target: Element, spot?: Spot, ms?: number): Promise<void>;
   down(): Promise<void>;
@@ -49,7 +48,6 @@ export abstract class Demo {
   }
   abstract play(actor: Actor): Promise<void>;
 
-  /** What its script is about to use. */
   protected part(selector: string): HTMLElement {
     const part = this.find(selector);
     if (part === null) throw new Error(`The demo has no ${selector}`);
@@ -82,6 +80,10 @@ interface Run {
     (pointerup)="$event.stopPropagation()"
     (pointercancel)="$event.stopPropagation()"
     (click)="$event.stopPropagation()"
+    (touchstart)="$event.stopPropagation()"
+    (touchmove)="$event.stopPropagation()"
+    (touchend)="$event.stopPropagation()"
+    (touchcancel)="$event.stopPropagation()"
   >
     <ng-content />
     <div class="pointer"></div>
@@ -137,8 +139,9 @@ export class DemoCard {
     const card = this.face().nativeElement;
     const before = card.cloneNode(true) as HTMLElement;
     before.classList.add('before');
-    this.demo().rest();
     card.after(before);
+    scrollAlike(card, before);
+    this.demo().rest();
     const fade = before.animate(
       { opacity: [1, 0] },
       { duration: REST_FADE_MS, easing: 'ease-in-out' },
@@ -218,5 +221,13 @@ export class DemoCard {
         await up();
       },
     };
+  }
+}
+
+/** A copy of an element on the page starts with nothing scrolled. */
+function scrollAlike(element: Element, copy: Element): void {
+  const copies = copy.querySelectorAll('*');
+  for (const [place, { scrollTop }] of element.querySelectorAll('*').entries()) {
+    copies.item(place).scrollTop = scrollTop;
   }
 }

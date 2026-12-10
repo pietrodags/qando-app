@@ -185,6 +185,34 @@ describe('DemoCard', () => {
     expect(dragged).toHaveBeenCalledOnce();
   });
 
+  it('keeps the touches of its finger from the visitor’s page', async () => {
+    const types = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
+    const inside: string[] = [];
+    const outside: string[] = [];
+    const listening = new AbortController();
+    for (const type of types) {
+      window.addEventListener(type, () => outside.push(type), { signal: listening.signal });
+    }
+    installTestScreen({ '(hover: none), (pointer: coarse)': true });
+    fixture.destroy();
+    fixture = show(StillHost);
+    for (const type of types) target().addEventListener(type, () => inside.push(type));
+    vi.spyOn(target(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 20));
+    await turn('play');
+    await pass(150);
+
+    void StillDemo.actor.drag(target(), target(), 300);
+    await pass(480 + 140 + 500 + 300 + 140);
+    void StillDemo.actor.moveTo(target(), undefined, 0);
+    await pass(140);
+    void StillDemo.actor.down();
+    await turn('pause');
+
+    expect(new Set(inside)).toEqual(new Set(types));
+    expect(outside).toEqual([]);
+    listening.abort();
+  });
+
   it('presses as slowly as it is asked to', async () => {
     fixture.destroy();
     fixture = show(StillHost);
@@ -335,6 +363,17 @@ describe('DemoCard', () => {
       fade?.end();
       await pass(0);
       expect(document.querySelectorAll('.face')).toHaveLength(1);
+    });
+
+    it('fades it out as far down as it was scrolled', async () => {
+      await turn('play');
+      await pass(250);
+      target().scrollTop = 120;
+
+      await turn('rest');
+
+      const [, before] = [...document.querySelectorAll('.target')];
+      expect(before?.scrollTop).toBe(120);
     });
 
     it('stops playing too when it was not paused before', async () => {

@@ -18,7 +18,7 @@ import { type Shot, px } from './lens-pose';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
 import { Tallest } from './tallest';
-import { TimesDemo } from './times-demo';
+import { LAST_COLUMN, TimesDemo } from './times-demo';
 import {
   BAND_GONE_BY,
   OPENING_EASE,
@@ -39,9 +39,6 @@ interface Step {
   readonly key: 'details' | 'dates' | 'times' | 'finish';
   readonly shot: Shot;
 }
-
-// The header of the last of the days' columns on screen.
-const LAST_COLUMN = '.column:not([inert]):not(:has(~ .column:not([inert]))) app-column-header';
 
 const STEPS: readonly Step[] = [
   {
@@ -203,7 +200,6 @@ export class Tour {
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
   }
 
-  /** The heights that the cards are placed by. */
   private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
     if (lessMotion()) return cardHeights;
     if (this.tallest.follow(cardHeights, cardWidth, performance.now())) this.placeSoon();
