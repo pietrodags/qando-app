@@ -13,6 +13,15 @@ export async function holdFades(element: Locator, share: number): Promise<void> 
   }, share);
 }
 
+/** The properties of the element that are fading. */
+export async function fadesOf(element: Locator): Promise<string[]> {
+  return element.evaluate((drawn) =>
+    drawn
+      .getAnimations()
+      .flatMap((fade) => (fade instanceof CSSTransition ? [fade.transitionProperty] : [])),
+  );
+}
+
 /** Presses the button, and tells how many fades that starts in what it leaves matching. */
 export async function fadesOnPress(button: Locator, inside: string): Promise<number> {
   const press = await button.elementHandle();

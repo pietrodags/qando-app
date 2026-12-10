@@ -274,7 +274,7 @@ describe('HourColumn, its saved times', () => {
       expect(document.activeElement).toBe(hour('18:00'));
     });
 
-    it('turns the hours of its time into saved ones at once, and no other', async () => {
+    it('turns the hours of its time into saved ones at once, with the gap above them, and no other', async () => {
       const ended: string[] = [];
       await render({ marked: [range('10:00', '12:15'), at('18:00')] });
       for (const each of hours()) {
@@ -286,7 +286,7 @@ describe('HourColumn, its saved times', () => {
 
       await click(plus('12:15'));
 
-      expect(ended).toEqual(['10:00', '11:00', '12:00']);
+      expect(ended).toEqual(['9:00', '10:00', '11:00', '12:00']);
     });
 
     it('is hidden again once the mouse leaves its time', async () => {

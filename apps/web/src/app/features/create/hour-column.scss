@@ -187,8 +187,9 @@
   align-items: baseline;
   align-content: center;
   flex-wrap: wrap;
-
-  @include calendar.range-fades;
+  transition:
+    background-color var(--q-duration-base) var(--q-ease),
+    color var(--q-duration-base) var(--q-ease);
 
   // The narrow band of a saved time, or of the saved time being edited: always there, shown by its
   // opacity, so that it fades as the bands do.
@@ -221,6 +222,10 @@
 
   .saved &::before {
     opacity: 1;
+  }
+
+  :host(:not(.quiet)) .marked & {
+    @include calendar.outline-fades;
   }
 
   .drag-anchor & {

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { fadesOnPress, holdFades, stillAll } from './held-fades.js';
+import { fadesOf, fadesOnPress, holdFades, stillAll } from './held-fades.js';
 import { expectReadable } from './screen-colours.js';
 import { columns, mark, openTimes, pill } from './times-step.js';
 
@@ -578,16 +578,41 @@ test.describe('fading as the dates’ calendar does', () => {
     }
   });
 
+  // The saved hours of a column, this one among them.
+  const hoursWithSaved = (hour: number): string =>
+    `.hours:has(> .row.saved:nth-child(${String(hour + 1)})) .row.saved`;
+
+  test('an hour that a drag goes back from loses its outline at once', async ({ page }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    const time = (hour: number) => row(column, hour).locator('button.time');
+    const to = async (hour: number, steps = 1): Promise<void> => {
+      const { x, y, width, height } = await boxOf(time(hour));
+      await page.mouse.move(x + width / 2, y + height / 2, { steps });
+    };
+    await to(10);
+    await page.mouse.down();
+    await to(13, 10);
+    await expect(row(column, 12)).toHaveClass(/\bdrag-way\b/);
+
+    await to(11);
+
+    await expect(row(column, 12)).not.toHaveClass(/\bdrag-/);
+    expect(await fadesOf(time(12))).not.toContain('box-shadow');
+  });
+
   test('a range saved turns into its shadow at once: no piece of its band is left behind', async ({
     page,
   }) => {
     await openTimes(page, { running: true });
     const column = columns(page).first();
+    await saveRange(page, column, 8, 10);
     await makeRange(page, column, 10, 12);
     await blur(page);
     await stillAll(page);
 
-    expect(await fadesOnPress(row(column, 12).locator('button.save'), '.row.saved')).toBe(0);
+    const plus = row(column, 12).locator('button.save');
+    expect(await fadesOnPress(plus, hoursWithSaved(11))).toBe(0);
   });
 
   test('a range taken away fades whole, its saved hours too', async ({ page }) => {
@@ -599,7 +624,7 @@ test.describe('fading as the dates’ calendar does', () => {
     await stillAll(page);
 
     const last = row(column, 14).locator('button.time');
-    expect(await fadesOnPress(last, '.row.saved:has(+ .row:not(.saved))')).toBeGreaterThan(0);
+    expect(await fadesOnPress(last, hoursWithSaved(12))).toBeGreaterThan(0);
   });
 
   test('a range under the mouse lights whole at once, its gaps with its hours', async ({

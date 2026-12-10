@@ -420,7 +420,8 @@ export class HourColumn {
     afterNextRender(
       () => {
         const rows = [...this.host.querySelectorAll('.row')];
-        endFades(rows.filter((_, hour) => hours.includes(hour)));
+        // The gap above the first hour is drawn by the hour before.
+        endFades(rows.filter((_, hour) => hours.includes(hour) || hours.includes(hour + 1)));
       },
       { injector: this.injector },
     );

@@ -1,4 +1,3 @@
-@use 'calendar';
 @use 'column-header-size' as header;
 
 .times-demo {
@@ -42,13 +41,10 @@
 
   // What the step draws under a real mouse.
   app-hour-column:not(.quiet) .row:not(.marked) .time.pointed {
-    @include calendar.range-fades;
-
     background-color: var(--q-hover-tint);
 
     &::before {
       opacity: 0;
-      transition: opacity var(--q-duration-base) var(--q-ease);
     }
   }
 

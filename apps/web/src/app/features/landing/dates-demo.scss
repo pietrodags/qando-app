@@ -1,5 +1,4 @@
 @use 'breakpoints' as bp;
-@use 'calendar';
 
 .dates-demo {
   // More than one class each, over the step's own styles.
@@ -49,8 +48,6 @@
 
   // What the step draws under a real mouse.
   .day.pointed:not(.marked, .drag-anchor, .drag-way, .drag-reached) {
-    @include calendar.range-fades;
-
     background: var(--q-hover-tint);
 
     &::after {

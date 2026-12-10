@@ -4,7 +4,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { day } from '../steps/dates-calendar.js';
 import { currentStep } from '../steps/step-card.js';
-import { fadesOnPress, holdFades, stillAll } from './held-fades.js';
+import { fadesOf, fadesOnPress, holdFades, stillAll } from './held-fades.js';
 import { expectReadable } from './screen-colours.js';
 import { columns, openDates, openTimes, pill, save, saveRange } from './times-step.js';
 
@@ -137,6 +137,19 @@ test.describe('fading', () => {
     expect(await outline()).toBe(drawn);
   });
 
+  test('a day that a drag goes back from loses its outline at once', async ({ page }) => {
+    await openDates(page, { running: true });
+    await drag(page, '2026-06-16', '2026-06-19');
+    const left = day(page, '2026-06-18');
+    await expect(left).toHaveClass(/\bdrag-way\b/);
+    const back = await day(page, '2026-06-17').boundingBox();
+
+    await page.mouse.move((back?.x ?? NaN) + 10, (back?.y ?? NaN) + 10);
+
+    await expect(left).not.toHaveClass(/\bdrag-/);
+    expect(await fadesOf(left)).not.toContain('box-shadow');
+  });
+
   test('a range of days saved turns into its shadow at once: no piece of its band is left behind', async ({
     page,
   }) => {
@@ -160,7 +173,9 @@ test.describe('fading', () => {
     await expect(day(page, '2026-06-28')).toHaveClass(/\bmarked\b/);
     await stillAll(page);
 
-    expect(await fadesOnPress(day(page, '2026-06-28'), '.day.saved')).toBeGreaterThan(0);
+    expect(
+      await fadesOnPress(day(page, '2026-06-28'), '.window:not(:has(.marked)) .day.saved'),
+    ).toBeGreaterThan(0);
   });
 });
 
