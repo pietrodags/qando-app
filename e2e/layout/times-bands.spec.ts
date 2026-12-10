@@ -578,7 +578,8 @@ test.describe('fading as the dates’ calendar does', () => {
     }
   });
 
-  // The saved hours of a column, this one among them.
+  // `fadesOnPress` counts at the first match: the hour has to be one that is `saved` only after the
+  // press.
   const hoursWithSaved = (hour: number): string =>
     `.hours:has(> .row.saved:nth-child(${String(hour + 1)})) .row.saved`;
 

@@ -13,7 +13,6 @@ export async function holdFades(element: Locator, share: number): Promise<void> 
   }, share);
 }
 
-/** The properties of the element that are fading. */
 export async function fadesOf(element: Locator): Promise<string[]> {
   return element.evaluate((drawn) =>
     drawn
