@@ -89,7 +89,10 @@ class PageScroll {
 
   private open(top: number | undefined): void {
     if (!this.goingBack) scrollPage(0);
-    else if (top !== undefined) this.returning = returnTo(top);
+    else if (top !== undefined)
+      this.returning = returnTo(top, () => {
+        this.record();
+      });
   }
 
   private record(): void {
@@ -123,10 +126,11 @@ interface Returning {
  * its size, and not at the navigation's end: what it shows arrives later, and a focus moved to it
  * would scroll the page away.
  */
-function returnTo(top: number): Returning {
+function returnTo(top: number, scrolled: () => void): Returning {
   let waiting = true;
   const observer = new ResizeObserver(() => {
     scrollPage(top);
+    scrolled();
     if (Math.abs(window.scrollY - top) < 1) stop();
   });
   const stop = (): void => {

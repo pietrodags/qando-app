@@ -169,7 +169,6 @@ describe('providePageScroll', () => {
 
   it('takes the place of a page scrolled just before its link is pressed, the browser still to tell', async () => {
     page.scroll(300);
-    // Moves the page with no event.
     page.reaches(250);
     await follow('/second');
     page.reaches(TALL);
@@ -183,7 +182,6 @@ describe('providePageScroll', () => {
   it('takes the place of a page scrolled just before the browser goes back, still to tell', async () => {
     await follow('/second');
     page.scroll(300);
-    // Moves the page with no event.
     page.reaches(250);
     await go(-1);
     page.reaches(TALL);
@@ -357,6 +355,37 @@ describe('providePageScroll', () => {
       expect(page.y()).toBe(300);
     },
   );
+
+  it('keeps the place of a page gone back through as it grew towards it, the browser still to tell', async () => {
+    await follow('/second');
+    page.scroll(300);
+    await follow('/third');
+    page.reaches(0);
+    await go(-1);
+    page.reaches(120);
+    const untold = new AbortController();
+    window.addEventListener(
+      'scroll',
+      (event) => {
+        event.stopImmediatePropagation();
+      },
+      {
+        capture: true,
+        signal: untold.signal,
+      },
+    );
+    observer.draw();
+    expect(page.y()).toBe(120);
+
+    window.dispatchEvent(new Event('keydown'));
+    await go(-1);
+    untold.abort();
+    page.reaches(TALL);
+    await go(1);
+    observer.draw();
+
+    expect(page.y()).toBe(300);
+  });
 
   it('waits no more for a page when another at the same address is gone back to', async () => {
     await follow('/editor');

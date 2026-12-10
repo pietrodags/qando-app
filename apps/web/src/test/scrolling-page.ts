@@ -4,7 +4,10 @@ import { restoreWindow, setWindow } from './window-values';
 export interface ScrollingPage {
   y(): number;
   scroll(to: number): void;
-  /** `window.scrollTo` scrolls the page no further than `to` px from now on. */
+  /**
+   * `window.scrollTo` scrolls the page no further than `to` px from now on. A page already further
+   * down moves up to there, with no event.
+   */
   reaches(to: number): void;
   /** How many times the page was scrolled by `window.scrollTo`. */
   scrolls(): number;
