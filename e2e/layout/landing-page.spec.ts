@@ -147,6 +147,22 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
+test('With less motion the days and the hours stay as they start, with some marked', async ({
+  page,
+}) => {
+  await toStep(page, 1);
+  await expect(card(page, 1).locator('.day.marked')).toHaveCount(3);
+
+  await toStep(page, 2);
+  const marked = card(page, 2).locator('.row.marked');
+  await expect(marked).toHaveText(/^\s*10:00/);
+  const columns = card(page, 2).locator('.column');
+  const shown = await columns.evaluateAll((all) =>
+    all.flatMap((column, place) => ((column as HTMLElement).inert ? [] : [place])),
+  );
+  await expect(columns.nth(shown.at(-1)!).locator('.row.marked')).toHaveCount(1);
+});
+
 test('The four steps are across the screen before the page scrolls to them', async ({ page }) => {
   const { width } = page.viewportSize()!;
   await expect(page.locator('app-step-pill').first()).toHaveText('paso 1');
@@ -252,6 +268,37 @@ test('On a phone on its side, the date and the time stay over the title', async 
 
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('The days play on the calendar, again and again, their card always in its place', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const days = card(page, 1);
+    const times = days.locator('app-switch input');
+    await toStep(page, 1);
+
+    await expect(times).toBeChecked({ timeout: 30_000 });
+    await expect(days.locator('.day.marked')).toHaveCount(6);
+    await expect(days.locator('.pill-view')).toHaveCount(1);
+    const { y } = await box(days);
+
+    await expect(days.locator('.day.marked')).toHaveCount(0);
+    expect((await box(days)).y).toBe(y);
+  });
+
+  test('The hours play on their columns, their card always as tall', async ({ page }) => {
+    test.setTimeout(90_000);
+    const hours = card(page, 2);
+    const height = () => hours.evaluate(({ offsetHeight }: HTMLElement) => offsetHeight);
+    await toStep(page, 2);
+    await expect(hours.locator('.row.marked')).toHaveCount(1);
+    const before = await height();
+
+    const pills = hours.locator('.pill-view .visually-hidden');
+    await expect(pills).toHaveText([/10:00.*13:00/, /12:00/, /13:30.*16:00/], { timeout: 60_000 });
+    await expect(hours.locator('.row.marked:not(.edited)')).toHaveCount(7);
+    expect(await height()).toBe(before);
+  });
 
   for (const words of ['¿Cuándo quedamos?', 'O pídeselo a tu IA']) {
     test(`The waves move under the pointer on "${words}"`, async ({ page }) => {
