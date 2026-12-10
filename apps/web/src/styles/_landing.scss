@@ -63,6 +63,12 @@
   // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
 
+  --q-demo-field-height: calc(1.5em + 2 * var(--q-space-6));
+  --q-demo-caret-width: 1.5px;
+  --q-demo-caret-height: 1.15em;
+  --q-demo-caret-gap: 1px;
+  --q-demo-caret-drop: -0.18em;
+  --q-demo-caret-blink: 1s;
   --q-demo-pointer-size: 26px;
   --q-demo-pointer-edge: 2px solid #fff;
   --q-demo-pointer-bg: rgba(255, 154, 121, 0.5);

@@ -23,9 +23,13 @@ class TestDemo extends Demo {
 
   override async play(actor: Actor): Promise<void> {
     TestDemo.actor = actor;
-    await actor.type('ab', (soFar) => {
-      this.shown.set(soFar);
-    }, 100);
+    await actor.type(
+      'ab',
+      (soFar) => {
+        this.shown.set(soFar);
+      },
+      100,
+    );
     await actor.click(target());
     this.shown.set('done');
   }
@@ -218,7 +222,7 @@ describe('DemoCard', () => {
         let end: () => void = () => undefined;
         const finished = new Promise<void>((resolve) => (end = resolve));
         fade = { keyframes, options, end };
-        return { finished } as unknown as Animation;
+        return { finished } as never;
       });
     });
 
