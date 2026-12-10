@@ -37,11 +37,15 @@ class PageScroll {
   private entry: string | null = null;
   private path: string | null = null;
   private goingBack = false;
+  private lastSeenAt = 0;
   private returning: Returning = { waits: () => false, stop: () => undefined };
 
   constructor() {
-    this.location.subscribe(({ type }) => {
+    this.location.subscribe(({ type, url }) => {
       if (type !== 'popstate') return;
+      // The browser tells of a scroll only with its next frame. Sent to a part of the page, Firefox
+      // and Safari have scrolled it there already.
+      if (!url?.includes('#') || pathOf(url) !== this.path) this.recordScroll();
       // The router starts no navigation to another entry at the same address.
       this.returning.stop();
       // The browser scrolls the page it leaves before the router starts a navigation.
@@ -64,7 +68,7 @@ class PageScroll {
     window.addEventListener(
       'scroll',
       () => {
-        this.record();
+        this.recordScroll();
       },
       { signal: listening.signal },
     );
@@ -75,7 +79,7 @@ class PageScroll {
 
   private show({ id, urlAfterRedirects }: NavigationEnd): void {
     const before = this.path;
-    this.path = urlAfterRedirects.replace(/[?#].*/, '');
+    this.path = pathOf(urlAfterRedirects);
     this.entry = this.entryNow(id);
     const left = this.goingBack ? this.leftAt.get(this.entry) : undefined;
     const sentOn = left !== undefined && left.path !== this.path;
@@ -85,12 +89,21 @@ class PageScroll {
 
   private open(top: number | undefined): void {
     if (!this.goingBack) scrollPage(0);
-    else if (top !== undefined) this.returning = returnTo(top);
+    else if (top !== undefined)
+      this.returning = returnTo(top, () => {
+        this.lastSeenAt = window.scrollY;
+      });
+  }
+
+  /** A page that stopped short of its place and was not scrolled since keeps that place. */
+  private recordScroll(): void {
+    if (window.scrollY !== this.lastSeenAt) this.record();
   }
 
   private record(): void {
+    this.lastSeenAt = window.scrollY;
     if (this.entry !== null && !this.returning.waits()) {
-      this.leftAt.set(this.entry, { path: this.path, top: window.scrollY });
+      this.leftAt.set(this.entry, { path: this.path, top: this.lastSeenAt });
     }
   }
 
@@ -114,14 +127,14 @@ interface Returning {
 }
 
 /**
- * Scrolls the page to `top` once it is tall enough, unless the person does anything before. Told by
- * its size, and not at the navigation's end: what it shows arrives later, and a focus moved to it
- * would scroll the page away.
+ * Not scrolled just once, at the navigation's end: what the page shows arrives later, and a focus
+ * moved to it would scroll the page away.
  */
-function returnTo(top: number): Returning {
+function returnTo(top: number, scrolled: () => void): Returning {
   let waiting = true;
   const observer = new ResizeObserver(() => {
     scrollPage(top);
+    scrolled();
     if (Math.abs(window.scrollY - top) < 1) stop();
   });
   const stop = (): void => {
@@ -134,6 +147,11 @@ function returnTo(top: number): Returning {
   const limit = setTimeout(stop, ARRIVAL_MS);
   observer.observe(document.body);
   return { waits: () => waiting, stop };
+}
+
+/** Angular's `Location` gives the address `/` without its slash. */
+function pathOf(url: string): string {
+  return url.replace(/[?#].*/, '') || '/';
 }
 
 function scrollPage(top: number): void {
