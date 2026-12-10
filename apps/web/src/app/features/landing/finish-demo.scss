@@ -1,5 +1,5 @@
 .finish-demo {
-  // On the card's lower edge, and not at the foot of the page: under it there may be no room.
+  // On the card's lower edge: a short screen has no room for it under the card.
   app-toast .toast {
     position: absolute;
     top: calc(100% - var(--q-space-6));
