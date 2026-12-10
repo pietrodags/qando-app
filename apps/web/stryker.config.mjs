@@ -45,7 +45,7 @@ const parts = [
   // Alone: its component has many mutants.
   [`${create}/wizard-dates.ts`],
   [`${create}/{month-grid,day-drag,date-selection,days-from,today}.ts`],
-  // Alone: a column of hours is the slowest file of the web.
+  // Alone: a column of hours fills a part's time.
   [`${create}/hour-column.ts`],
   [`${create}/{day-times,row-drag,saved-pills}.ts`],
   [
@@ -78,11 +78,11 @@ export default {
   ...config,
   testRunner: 'vitest-spec-files',
   plugins: [...(config.plugins ?? []), './stryker-spec-files.mjs'],
-  // The compiled specs are bundles, so Vitest cannot tell which tests import a mutated file.
   vitest: {
     configFile: withLanding
       ? 'vitest-stryker.config.mts'
       : 'vitest-stryker-without-landing.config.mts',
+    // The compiled specs are bundles, so Vitest cannot tell which tests import a mutated file.
     related: false,
   },
   buildCommand: 'ng test --watch=false --dump-virtual-files',
