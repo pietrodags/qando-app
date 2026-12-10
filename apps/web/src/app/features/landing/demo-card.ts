@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { HOLD_MS } from '../../shared/ui/long-press';
 import { Hand, type Spot } from './hand';
 
 const START_MS = 150;
@@ -27,15 +28,23 @@ export type Turn = 'play' | 'pause' | 'rest';
 export interface Actor {
   wait(ms: number): Promise<void>;
   type(text: string, write: (soFar: string) => void, msPerLetter: number): Promise<void>;
+  /** Whether it is a finger: it hovers nothing. */
+  readonly touch: boolean;
   moveTo(target: Element, spot?: Spot, ms?: number): Promise<void>;
   down(): Promise<void>;
   up(): Promise<void>;
-  click(target: Element, spot?: Spot): Promise<void>;
+  click(target: Element, spot?: Spot, ms?: number): Promise<void>;
+  drag(from: Element, to: Element, ms: number, spot?: Spot): Promise<void>;
 }
 
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
+  /** As each play starts. */
   abstract reset(): void;
+  /** As the card's tile shows it, and as it stays with less motion. */
+  rest(): void {
+    this.reset();
+  }
   abstract play(actor: Actor): Promise<void>;
 }
 
@@ -77,7 +86,7 @@ export class DemoCard {
 
   constructor() {
     afterNextRender(() => {
-      untracked(this.demo).reset();
+      untracked(this.demo).rest();
       this.hand.park();
     });
     afterRenderEffect(() => {
@@ -115,7 +124,7 @@ export class DemoCard {
     const card = this.face().nativeElement;
     const before = card.cloneNode(true) as HTMLElement;
     before.classList.add('before');
-    this.demo().reset();
+    this.demo().rest();
     card.after(before);
     const fade = before.animate(
       { opacity: [1, 0] },
@@ -171,6 +180,7 @@ export class DemoCard {
       await wait(PRESS_MS);
     };
     return {
+      touch: hand.touch,
       wait,
       moveTo,
       down,
@@ -181,9 +191,17 @@ export class DemoCard {
           await wait(msPerLetter * (0.6 + Math.random() * 0.8));
         }
       },
-      async click(target, spot) {
-        await moveTo(target, spot);
+      async click(target, spot, ms) {
+        await moveTo(target, spot, ms);
         await down();
+        await up();
+      },
+      async drag(from, to, ms, spot) {
+        await moveTo(from, spot, 480);
+        await down();
+        if (hand.touch) await wait(HOLD_MS);
+        await moveTo(to, spot, ms);
+        await wait(PRESS_MS);
         await up();
       },
     };

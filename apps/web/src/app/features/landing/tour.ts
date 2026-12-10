@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CardLens } from './card-lens';
+import { DatesDemo } from './dates-demo';
 import { DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
 import { EmptyDemo } from './empty-demo';
@@ -52,7 +53,8 @@ const STEPS: readonly Step[] = [
   {
     key: 'dates',
     shot: {
-      focus: '.question',
+      focus: '.weekdays',
+      nudge: { x: 0.25, y: 0.17 },
       at: 0.4,
       zoom: 1.12,
       tilt: { x: 42, y: 14, z: -13 },
@@ -92,7 +94,7 @@ interface Opening {
  */
 @Component({
   selector: 'app-tour',
-  imports: [CardLens, DemoCard, DetailsDemo, EmptyDemo, StepPill, TranslocoPipe],
+  imports: [CardLens, DatesDemo, DemoCard, DetailsDemo, EmptyDemo, StepPill, TranslocoPipe],
   styleUrl: './tour.scss',
   templateUrl: './tour.html',
 })

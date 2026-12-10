@@ -131,7 +131,7 @@ describe('LandingPage', () => {
   });
 
   it('tells how it works, connects an assistant, then ends', () => {
-    expect([...page.querySelectorAll('main h2')].map(said)).toEqual([
+    expect([...page.querySelectorAll('main h2:not([inert] *)')].map(said)).toEqual([
       'Un evento en cuatro pasos',
       'O pídeselo a tu IA',
       'Pon fecha a tu próximo plan',

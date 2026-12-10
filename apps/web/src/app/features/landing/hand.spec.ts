@@ -1,14 +1,15 @@
 import { Component, DOCUMENT, forwardRef, inject, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
 import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
 
-type Box = readonly [left: number, top: number, width: number, height: number];
-
 // On the screen, where the card is drawn at half its size.
-const FACE: Box = [100, 50, 200, 150];
+const FACE_LEFT = 100;
+const FACE_TOP = 50;
+const FACE_WIDTH = 200;
 const BOXES: Record<string, Box> = {
-  face: FACE,
+  face: [FACE_LEFT, FACE_TOP, FACE_WIDTH, 150],
   list: [100, 50, 200, 40],
   one: [100, 50, 100, 40],
   first: [110, 60, 40, 20],
@@ -78,12 +79,11 @@ describe('Hand', () => {
     vi.useFakeTimers();
     boxes = { ...BOXES };
     heard = [];
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(FACE[2] * 2);
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      if (this.classList.contains('pointer')) return boxAt(...pointerAt(this as HTMLElement));
-      return boxAt(...(boxes[this.classList[0] ?? ''] ?? [0, 0, 0, 0]));
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(FACE_WIDTH * 2);
+    drawBoxes((element) => {
+      if (!element.classList.contains('pointer')) return boxes[element.classList[0] ?? ''] ?? null;
+      const [x, y] = translated(element);
+      return [FACE_LEFT + x / 2, FACE_TOP + y / 2];
     });
   });
 
@@ -92,22 +92,6 @@ describe('Hand', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
-
-  function boxAt(left: number, top: number, width = 0, height = 0): DOMRect {
-    return {
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-    } as DOMRect;
-  }
-
-  function pointerAt({ style }: HTMLElement): [number, number] {
-    const [x = 0, y = 0] = (style.transform.match(/-?[\d.]+/g) ?? []).map(Number);
-    return [FACE[0] + x / 2, FACE[1] + y / 2];
-  }
 
   async function play(script: (actor: Actor) => Promise<void>, touch = false): Promise<void> {
     const screen = installTestScreen();

@@ -234,12 +234,12 @@ describe('Tour', () => {
     expect(one('.dots').classList.contains('shown')).toBe(false);
   });
 
-  it("looks in each tile at its step's question", () => {
+  it('looks in each tile at its own detail of its step', () => {
     const lay = (property: 'offsetLeft' | 'offsetTop', value: number): void => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.question') ? value : 0;
+        return this.matches('.question, .weekdays') ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -252,10 +252,10 @@ describe('Tour', () => {
 
     show();
 
-    // The first looks a little aside of its own.
+    // The first two look aside of their own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
       '309.45px 65.20px',
-      '300.00px 40.00px',
+      '457.50px 147.10px',
       '300.00px 40.00px',
       '300.00px 40.00px',
     ]);

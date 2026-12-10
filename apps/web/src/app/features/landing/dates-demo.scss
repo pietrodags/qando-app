@@ -1,0 +1,25 @@
+.dates-demo {
+  // More than one class each, over the step's own styles.
+  .top app-smart-calendar-toggle,
+  .tools app-ask-first-button,
+  .nav .nav-button,
+  .nav:not(:has(app-switch)) {
+    display: none;
+  }
+
+  // What the step draws under a real mouse.
+  .day.lit,
+  .day.marked.pointed:not(.drag-anchor, .drag-way, .drag-reached) {
+    background: var(--q-lit);
+    color: var(--q-on-lit);
+  }
+
+  .day.lit.middle {
+    color: var(--q-on-range-middle);
+  }
+
+  .save.pointed {
+    color: var(--q-danger);
+    transform: scale(1.08);
+  }
+}
