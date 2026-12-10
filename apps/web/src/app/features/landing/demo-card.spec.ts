@@ -1,0 +1,286 @@
+import { Component, type Type, forwardRef, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
+import styles from './demo-card.scss' with { loader: 'text' };
+
+@Component({
+  selector: 'app-test-demo',
+  template: `<p class="target">{{ shown() }}</p>`,
+  providers: [{ provide: Demo, useExisting: forwardRef(() => TestDemo) }],
+})
+class TestDemo extends Demo {
+  static actor: Actor | null = null;
+  readonly shown = signal('');
+  resets = 0;
+
+  override reset(): void {
+    this.resets += 1;
+    this.shown.set('first');
+  }
+
+  override async play(actor: Actor): Promise<void> {
+    TestDemo.actor = actor;
+    await actor.type(
+      'ab',
+      (soFar) => {
+        this.shown.set(soFar);
+      },
+      100,
+    );
+    await actor.click(target());
+    this.shown.set('done');
+  }
+}
+
+@Component({
+  imports: [DemoCard, TestDemo],
+  template: `<app-demo-card [turn]="turn()"><app-test-demo /></app-demo-card>`,
+})
+class Host {
+  readonly turn = signal<Turn>('rest');
+}
+
+function target(): Element {
+  return document.querySelector('.target')!;
+}
+
+describe('DemoCard', () => {
+  let fixture: ComponentFixture<Host>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    installTestScreen();
+    fixture = show(Host);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  function show<T>(type: Type<T>): ComponentFixture<T> {
+    const created = TestBed.createComponent(type);
+    created.detectChanges();
+    return created;
+  }
+
+  function demo(): TestDemo {
+    return fixture.debugElement.query((found) => found.componentInstance instanceof TestDemo)
+      .componentInstance as TestDemo;
+  }
+
+  async function turn(to: Turn): Promise<void> {
+    fixture.componentInstance.turn.set(to);
+    await pass(0);
+  }
+
+  async function pass(ms: number): Promise<void> {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(ms);
+    fixture.detectChanges();
+  }
+
+  function element(selector: string): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector(selector)!;
+  }
+
+  it('styles itself only with design tokens', () => {
+    expect(literalValues(styles)).toEqual([]);
+  });
+
+  it('is nothing to the keyboard, the mouse and screen readers', () => {
+    expect(element('.face').hasAttribute('inert')).toBe(true);
+    expect(element('.face').getAttribute('aria-hidden')).toBe('true');
+    expect(element('.face').textContent).toContain(target().textContent);
+  });
+
+  it('shows its first state at rest', async () => {
+    await pass(5000);
+
+    expect(target().textContent).toBe('first');
+    expect(demo().resets).toBe(1);
+  });
+
+  it('plays what a person would do, letter by letter, again and again', async () => {
+    await turn('play');
+    await pass(149);
+    expect(target().textContent).toBe('first');
+    await pass(1);
+    expect(target().textContent).toBe('a');
+    await pass(99);
+    expect(target().textContent).toBe('a');
+    await pass(1);
+    expect(target().textContent).toBe('ab');
+    await pass(100 + 650 + 140 + 139);
+    expect(target().textContent).toBe('ab');
+    await pass(1);
+    expect(target().textContent).toBe('done');
+    await pass(899);
+    expect(target().textContent).toBe('done');
+    await pass(1);
+    expect(target().textContent).toBe('first');
+    await pass(150);
+    expect(target().textContent).toBe('a');
+  });
+
+  it('types unevenly, as a person does', async () => {
+    vi.mocked(Math.random).mockReturnValue(1);
+    await turn('play');
+    await pass(150);
+
+    await pass(139);
+    expect(target().textContent).toBe('a');
+    await pass(1);
+    expect(target().textContent).toBe('ab');
+  });
+
+  it('plays on when told to play again', async () => {
+    await turn('play');
+    await pass(250);
+    await turn('play');
+
+    expect(target().textContent).toBe('ab');
+    expect(demo().resets).toBe(2);
+  });
+
+  it('moves a drawn pointer to what it presses, also while the card is drawn at another size', async () => {
+    const face = element('.face');
+    vi.spyOn(face, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 300, 200));
+    Object.defineProperty(face, 'offsetWidth', { value: 600 });
+    vi.spyOn(target(), 'getBoundingClientRect').mockReturnValue(new DOMRect(150, 90, 40, 20));
+    const pointer = element('.pointer');
+    expect(pointer.classList).not.toContain('shown');
+
+    await turn('play');
+    await pass(350);
+
+    expect(pointer.classList).toContain('shown');
+    expect(pointer.style.transform).toBe('translate(140px, 100px)');
+    expect(pointer.style.transitionDuration).toBe('650ms, 250ms');
+    await pass(650);
+    expect(pointer.classList).toContain('down');
+    await pass(140);
+    expect(pointer.classList).not.toContain('down');
+
+    void TestDemo.actor!.moveTo(target(), { x: 1, y: 0 }, 200);
+    expect(pointer.style.transform).toBe('translate(180px, 80px)');
+    expect(pointer.style.transitionDuration).toBe('200ms, 250ms');
+  });
+
+  it('waits below its card for its first move', () => {
+    const face = element('.face');
+    fixture.destroy();
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50);
+
+    fixture = show(Host);
+
+    expect(element('.face')).not.toBe(face);
+    expect(element('.pointer').style.transform).toBe('translate(72px, 80px)');
+  });
+
+  it('stops where it is when paused, and its pointer goes', async () => {
+    await turn('play');
+    await pass(150 + 200 + 650);
+    expect(element('.pointer').classList).toContain('down');
+
+    await turn('pause');
+    expect(element('.pointer').classList).not.toContain('shown');
+    expect(element('.pointer').classList).not.toContain('down');
+    await pass(5000);
+
+    expect(target().textContent).toBe('ab');
+  });
+
+  it('starts over when it plays after a pause', async () => {
+    await turn('play');
+    await pass(250);
+    await turn('pause');
+
+    await turn('play');
+    expect(target().textContent).toBe('first');
+    await pass(150);
+    expect(target().textContent).toBe('a');
+    await pass(2000);
+    expect(target().textContent).not.toBe('first');
+  });
+
+  describe('once a tile again', () => {
+    let fade: { keyframes: unknown; options: unknown; end: () => void } | null;
+
+    beforeEach(() => {
+      fade = null;
+      HTMLElement.prototype.animate = vi.fn((keyframes: unknown, options: unknown) => {
+        let end: () => void = () => undefined;
+        const finished = new Promise<void>((resolve) => (end = resolve));
+        fade = { keyframes, options, end };
+        return { finished } as never;
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
+    it('fades what it showed out over its first state', async () => {
+      await turn('play');
+      await pass(250);
+      await turn('pause');
+      expect(fade).toBeNull();
+
+      await turn('rest');
+
+      const [now, before] = [...document.querySelectorAll('.face')];
+      expect(now?.textContent).toContain('first');
+      expect(before?.textContent).toContain('ab');
+      expect(before?.classList).toContain('before');
+      expect(before?.hasAttribute('inert')).toBe(true);
+      expect(fade?.keyframes).toEqual({ opacity: [1, 0] });
+      expect(fade?.options).toEqual({ duration: 500, easing: 'ease-in-out' });
+
+      fade?.end();
+      await pass(0);
+      expect(document.querySelectorAll('.face')).toHaveLength(1);
+    });
+
+    it('stops playing too when it was not paused before', async () => {
+      await turn('play');
+      await pass(250);
+      await turn('rest');
+      await pass(5000);
+
+      expect(target().textContent).toBe('first');
+    });
+
+    it('fades nothing out when it has not played since', async () => {
+      await turn('pause');
+      await turn('rest');
+
+      expect(fade).toBeNull();
+      expect(demo().resets).toBe(1);
+    });
+  });
+
+  it('plays nothing with less motion', async () => {
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+
+    await turn('play');
+    await pass(5000);
+
+    expect(target().textContent).toBe('first');
+    expect(demo().resets).toBe(1);
+  });
+
+  it('stops when the page goes', async () => {
+    await turn('play');
+    const { shown } = demo();
+    fixture.destroy();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(shown()).toBe('first');
+  });
+});

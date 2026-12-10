@@ -25,6 +25,32 @@ function toConnect(page: Page): Locator {
   return page.getByRole('link', { name: 'Conectar una IA' });
 }
 
+function phone(page: Page): boolean {
+  return page.viewportSize()!.width < 650;
+}
+
+function tour(page: Page): Locator {
+  return page.getByRole('region', { name: 'Un evento en cuatro pasos' });
+}
+
+function card(page: Page, step: number): Locator {
+  return page.locator('app-demo-card').nth(step);
+}
+
+async function toStep(page: Page, step: number): Promise<void> {
+  await tour(page).evaluate((section, step) => {
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    // `HOLD` and `MOVE` of `tour-row.ts`, and some way into the hold.
+    window.scrollTo(0, top + (step * (0.45 + 0.75) + 0.2) * window.innerHeight);
+  }, step);
+}
+
+async function ribbons(page: Page): Promise<string[]> {
+  return page
+    .locator('app-waves-background svg.scene stop')
+    .evaluateAll((stops) => stops.map((stop) => getComputedStyle(stop).stopColor));
+}
+
 function connecting(page: Page): Locator {
   return page.getByRole('region', { name: 'O pídeselo a tu IA' });
 }
@@ -81,6 +107,89 @@ test('"Conectar una IA" leads to the last screen, under the account\'s corner, a
   expect(block.y).toBeGreaterThanOrEqual(signIn.y + signIn.height);
   expect(block.y).toBeLessThan(signIn.y + signIn.height + 60);
   await expect(page.getByRole('heading', { name: '¿Cuándo quedamos?' })).not.toBeInViewport();
+});
+
+test('"Cómo funciona" leads to where the first step plays, and gives the tour the focus', async ({
+  page,
+}) => {
+  test.skip(phone(page), 'a phone has no room for it in the header');
+  await page.getByRole('link', { name: 'Cómo funciona' }).click();
+
+  await expect(tour(page)).toBeFocused();
+  await expect(page.locator('app-step-pill').first()).toHaveText('Ponle nombre');
+  const { y } = await box(tour(page));
+  expect(y).toBeLessThanOrEqual(0);
+  expect(y).toBeGreaterThan(-2);
+});
+
+test("Each step's card comes whole to the middle of the screen, under the tour's heading and its own pill", async ({
+  page,
+}) => {
+  const { width, height } = page.viewportSize()!;
+  const heading = tour(page).getByRole('heading', { name: 'Un evento en cuatro pasos' });
+  const signIn = await box(page.getByRole('link', { name: 'Entrar' }));
+
+  const asked = ['Ponle nombre', 'Propón los días', 'Afina las horas', 'Comparte el enlace'];
+  for (const [step, asks] of asked.entries()) {
+    await toStep(page, step);
+
+    const pill = page.locator('app-step-pill').nth(step);
+    await expect(pill).toHaveText(asks);
+    const title = await box(heading);
+    const name = await box(pill);
+    const whole = await box(card(page, step));
+    expect(title.x + title.width <= signIn.x || title.y >= signIn.y + signIn.height).toBe(true);
+    expect(name.y).toBeGreaterThan(title.y + title.height);
+    expect(whole.y).toBeGreaterThan(name.y + name.height);
+    expect(whole.y + whole.height).toBeLessThanOrEqual(height);
+    expect(whole.x).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(whole.x + whole.width / 2 - width / 2)).toBeLessThan(1);
+  }
+});
+
+test('The four steps are across the screen before the page scrolls to them', async ({ page }) => {
+  const { width } = page.viewportSize()!;
+  await expect(page.locator('app-step-pill').first()).toHaveText('paso 1');
+
+  const tiles = await page
+    .locator('app-card-lens .plate')
+    .evaluateAll((plates) =>
+      plates.map((plate) => plate.getBoundingClientRect().toJSON() as DOMRect),
+    );
+
+  expect(tiles).toHaveLength(4);
+  for (const [step, tile] of tiles.entries()) {
+    const before = tiles[step - 1];
+    expect(tile.left).toBeGreaterThan(before ? before.right : 0);
+    expect(tile.right).toBeLessThan(width);
+    expect(tile.height / tile.width).toBeCloseTo(1.29, 1);
+  }
+});
+
+test('The background is sand, then green while the tour is on the screen, then sand again', async ({
+  page,
+}) => {
+  await expect(page.locator('app-waves-background svg.scene g path').first()).toBeAttached();
+  const sand = await ribbons(page);
+
+  await toStep(page, 1);
+  await expect.poll(() => ribbons(page)).not.toEqual(sand);
+  await toTheEnd(page);
+
+  await expect.poll(() => ribbons(page)).toEqual(sand);
+});
+
+test('The links of the header are on one line, at the side of the logo', async ({ page }) => {
+  const logo = await box(page.locator('header .logo'));
+  const links = await page.locator('header nav a:visible').all();
+
+  expect(links).toHaveLength(phone(page) ? 1 : 2);
+  for (const link of links) {
+    const { x, y, height } = await box(link);
+    expect(x).toBeGreaterThan(logo.x + logo.width);
+    expect(Math.abs(y + height / 2 - (logo.y + logo.height / 2))).toBeLessThan(2);
+    expect(height).toBeLessThan(30);
+  }
 });
 
 test('The words of the header are drawn as thick as the line of the icon beside them', async ({
@@ -187,6 +296,7 @@ test('The landing is used with the keyboard alone, every stop showing the focus'
 }) => {
   expect(await expectEveryStopShowsFocus(page)).toEqual([
     'qando',
+    ...(phone(page) ? [] : ['Cómo funciona']),
     'Conectar una IA',
     'Entrar',
     'Crear un evento',
@@ -221,7 +331,7 @@ test('The landing passes axe, with the help for ChatGPT too', async ({ page }) =
   await expectAccessible(page);
 });
 
-test('The words on the drawing read at 4.5:1 on every colour behind them, on the first screen and on the last', async ({
+test('The words on the drawing read at 4.5:1 on every colour behind them, on the first screen, along the tour and on the last', async ({
   page,
 }) => {
   await expect(page.locator('app-waves-background svg.scene g path').first()).toBeAttached();
@@ -235,6 +345,12 @@ test('The words on the drawing read at 4.5:1 on every colour behind them, on the
     [page.locator('.hint'), 4.5],
   ];
   for (const [words, ratio] of pieces) await expectReadable(page, words, ratio);
+
+  for (const step of [0, 3]) {
+    await toStep(page, step);
+    await expect(page.locator('app-step-pill.asking')).toHaveCount(1);
+    await expectReadable(page, tour(page).getByRole('heading').first(), LARGE);
+  }
 
   await toTheEnd(page);
   const last: [Locator, number][] = [

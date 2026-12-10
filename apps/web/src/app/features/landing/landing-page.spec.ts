@@ -2,22 +2,28 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { LandingPage } from './landing-page';
+import { LandingWaves } from './landing-waves';
 import styles from './landing-page.scss' with { loader: 'text' };
 
 @Component({ template: '' })
 class Blank {}
 
 describe('LandingPage', () => {
+  let harness: RouterTestingHarness;
   let page: HTMLElement;
+  let observer: TestResizeObserver;
 
   beforeEach(async () => {
     installTestScreen();
+    observer = installResizeObserver();
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
@@ -29,8 +35,16 @@ describe('LandingPage', () => {
         ]),
       ],
     });
-    const harness = await RouterTestingHarness.create('/here?from=a-friend');
+    harness = await RouterTestingHarness.create('/here?from=a-friend');
     page = harness.routeNativeElement!;
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    observer.uninstall();
+    // What plays the tour's pills: loading once the file has ended, it fails the run.
+    await vi.dynamicImportSettled();
   });
 
   function said(found: Element | null | undefined): string {
@@ -41,15 +55,53 @@ describe('LandingPage', () => {
     expect(literalValues(styles)).toEqual([]);
   });
 
-  it('has the logo and the way to the block that connects an assistant in its header', () => {
+  it('has the logo and the ways to the tour and to connecting an assistant in its header', () => {
     const header = page.querySelector('header')!;
 
     expect(header.querySelector('a img')?.getAttribute('alt')).toBe('qando');
     expect(header.querySelector('a:has(img)')?.getAttribute('href')).toBe('/');
-    const link = header.querySelector('nav a');
-    expect(said(link)).toBe('Conectar una IA');
-    const block = page.querySelector('main section[tabindex="-1"]');
-    expect(link?.getAttribute('href')).toBe(`/here?from=a-friend#${block?.id}`);
+    const links = [...header.querySelectorAll('nav a')];
+    expect(links.map(said)).toEqual(['Cómo funciona', 'Conectar una IA']);
+    const sections = [...page.querySelectorAll('main section[tabindex="-1"]')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      sections.map(({ id }) => `/here?from=a-friend#${id}`),
+    );
+  });
+
+  describe('"Cómo funciona"', () => {
+    function press(held: MouseEventInit = {}): MouseEvent {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...held });
+      page.querySelector('header nav a')!.dispatchEvent(event);
+      return event;
+    }
+
+    it('starts the tour', () => {
+      const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+      const { defaultPrevented } = press();
+
+      expect(scrolled).toHaveBeenCalledOnce();
+      expect(document.activeElement?.id).toBe('como-funciona');
+      expect(defaultPrevented).toBe(true);
+    });
+
+    it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'])(
+      'is left to the browser with %s held',
+      (key) => {
+        const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+        // jsdom cannot follow a link.
+        page.addEventListener('click', (event) => {
+          left = !event.defaultPrevented;
+          event.preventDefault();
+        });
+        let left = false;
+
+        press({ [key]: true });
+
+        expect(left).toBe(true);
+        expect(scrolled).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('keeps the place of the account, the same as in the app', () => {
@@ -78,8 +130,9 @@ describe('LandingPage', () => {
     expect(leading[1]?.querySelector('.visually-hidden')).toBeNull();
   });
 
-  it('connects an assistant, then ends', () => {
+  it('tells how it works, connects an assistant, then ends', () => {
     expect([...page.querySelectorAll('main h2')].map(said)).toEqual([
+      'Un evento en cuatro pasos',
       'O pídeselo a tu IA',
       'Pon fecha a tu próximo plan',
     ]);
@@ -105,5 +158,21 @@ describe('LandingPage', () => {
   it('has waves behind it, always moving, with no button to pause them', () => {
     expect(page.querySelector('app-waves-background')).not.toBeNull();
     expect(page.querySelector('app-waves-background button')).toBeNull();
+  });
+
+  it('is as green behind as its tour says', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
+    const green = (): number => (waves.componentInstance as LandingWaves).green();
+    expect(green()).toBe(0);
+    // Laid out, so that the tour is placed: at the page's top, where jsdom puts everything.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(630);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(900);
+
+    window.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersToNextFrame();
+    harness.detectChanges();
+
+    expect(green()).toBe(1);
   });
 });

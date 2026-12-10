@@ -1,0 +1,11 @@
+@use 'landing';
+
+:host {
+  @include landing.greens;
+
+  display: contents;
+}
+
+app-waves-background {
+  @include landing.sand;
+}

@@ -1,0 +1,50 @@
+// The look of the wizard's first step (`WizardDetails`).
+.question {
+  margin: 0 0 var(--q-space-8);
+  font-size: var(--q-fs-2xl);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-tight);
+  text-align: center;
+}
+
+.field {
+  padding: var(--q-space-6) var(--q-space-8);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface-translucent);
+  box-shadow: var(--q-shadow-well);
+  color: var(--q-text-typed);
+  font-family: var(--q-font-ui);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-semibold);
+  text-align: center;
+}
+
+.focused {
+  background: var(--q-surface);
+}
+
+.caret {
+  display: inline-block;
+  width: var(--q-demo-caret-width);
+  height: var(--q-demo-caret-height);
+  margin-left: var(--q-demo-caret-gap);
+  background: currentcolor;
+  vertical-align: var(--q-demo-caret-drop);
+  opacity: 0;
+
+  .focused > & {
+    animation: caret var(--q-demo-caret-blink) steps(1) infinite;
+  }
+}
+
+@keyframes caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}

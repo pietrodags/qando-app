@@ -29,6 +29,7 @@
 
 .links {
   display: flex;
+  gap: var(--q-space-9);
   margin-right: calc(var(--q-landing-corner-size) + var(--q-space-9));
   // Together, the size and the weight draw the letters as thick as the corner's icon (1.5 px).
   font-size: var(--q-fs-md-plus);
@@ -40,6 +41,13 @@ app-account-corner {
   top: var(--q-landing-corner-top);
   right: var(--q-space-8);
   z-index: var(--q-z-background-toggle);
+}
+
+// A phone has room for one.
+@media (max-width: 649px) {
+  .links a:first-child {
+    display: none;
+  }
 }
 
 .links a,

@@ -1,0 +1,69 @@
+@use 'breakpoints' as bp;
+
+:host {
+  position: relative;
+  display: block;
+}
+
+// The look of the wizard's card (`StepStack`), with neither the step's label nor its room.
+.face {
+  position: relative;
+  padding: var(--q-space-10) var(--q-space-8);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-card);
+  background: var(--q-card-highlight), var(--q-card-bg);
+  box-shadow: var(--q-shadow-card);
+  color: var(--q-text);
+  font-family: var(--q-font-brand);
+  cursor: default;
+  user-select: none;
+
+  @include bp.from-tablet {
+    padding: var(--q-space-11) var(--q-space-10);
+  }
+}
+
+.before {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+// A point: its dot is drawn around it, so that a press, a smaller dot, does not move it.
+.pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--q-z-popover);
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--q-duration-base) var(--q-demo-pointer-ease),
+    opacity var(--q-duration-snappy) var(--q-ease);
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--q-demo-pointer-size) / -2);
+    left: calc(var(--q-demo-pointer-size) / -2);
+    width: var(--q-demo-pointer-size);
+    height: var(--q-demo-pointer-size);
+    border: var(--q-demo-pointer-edge);
+    border-radius: var(--q-radius-circle);
+    background: var(--q-demo-pointer-bg);
+    box-shadow: var(--q-demo-pointer-shadow);
+    transition:
+      scale var(--q-demo-pointer-press) var(--q-ease),
+      background-color var(--q-demo-pointer-press) var(--q-ease);
+  }
+
+  &.shown {
+    opacity: 1;
+  }
+
+  &.down::after {
+    background: var(--q-demo-pointer-down-bg);
+    scale: var(--q-demo-pointer-down-size);
+  }
+}

@@ -1,0 +1,13 @@
+.question {
+  margin: 0 0 var(--q-space-8);
+  font-size: var(--q-fs-lg);
+  font-weight: var(--q-fw-bold);
+  text-align: center;
+}
+
+.well {
+  height: 300px;
+  border-radius: var(--q-radius-lg);
+  background: var(--q-surface-translucent);
+  box-shadow: var(--q-shadow-well);
+}

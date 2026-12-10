@@ -657,12 +657,30 @@
   },
   "landing": {
     "now": "{weekday} {day} {month} - {time}",
+    "toTour": "Cómo funciona",
     "toConnect": "Conectar una IA",
     "title": "¿Cuándo quedamos?",
     "lead": "qando encuentra la fecha que le va bien a todo el grupo: propones días y horas, compartes un enlace y cada uno vota.",
     "free": "Sin contraseñas y sin instalar nada.",
     "create": "Crear un evento",
     "hint": "Sigue bajando para ver cómo funciona",
+    "tour": {
+      "title": "Un evento en cuatro pasos",
+      "steps": {
+        "details": { "label": "paso 1", "asks": "Ponle nombre" },
+        "dates": { "label": "paso 2", "asks": "Propón los días" },
+        "times": { "label": "paso 3", "asks": "Afina las horas" },
+        "finish": { "label": "paso 4", "asks": "Comparte el enlace" }
+      },
+      "titles": [
+        "Escapada a la nieve",
+        "Reunión de presupuesto",
+        "Cumpleaños de Lucía",
+        "Entrevistas de diseño",
+        "Partido de pádel",
+        "Comité de dirección"
+      ]
+    },
     "connect": {
       "title": "O pídeselo a tu IA",
       "lead": "Conecta qando y organiza con tus palabras: la IA propone las fechas, crea el evento y te da el enlace para compartir.",

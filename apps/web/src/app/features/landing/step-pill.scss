@@ -1,0 +1,33 @@
+@use 'landing';
+
+:host {
+  @include landing.pill;
+
+  gap: var(--q-space-4);
+
+  &::before {
+    content: '';
+    width: var(--q-space-4);
+    height: var(--q-space-4);
+    border-radius: var(--q-radius-circle);
+    background: var(--q-step-dot);
+  }
+}
+
+:host(.asking) {
+  color: var(--q-text-heading);
+  font-weight: var(--q-fw-bold);
+}
+
+// While one text turns into the other, it is cut to the width it has by then.
+.text {
+  overflow: clip;
+}
+
+// The row of four is narrow.
+@media (max-width: 649px) {
+  :host(:not(.asking)) {
+    padding: 0 var(--q-space-4);
+    font-size: var(--q-fs-sm);
+  }
+}

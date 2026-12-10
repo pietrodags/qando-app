@@ -1,3 +1,6 @@
+@use 'sass:list';
+@use 'sass:map';
+
 // On top of the app's tokens (`_tokens.scss`): included by the landing's page alone, so that no
 // other page downloads them.
 @mixin tokens {
@@ -26,13 +29,13 @@
   // The title starts under the date and the time on a window too short for 9svh of room.
   --q-landing-hero-padding: max(
       9svh,
-      var(--q-landing-now-top) + var(--q-landing-now-height) +
+      var(--q-landing-now-top) + var(--q-landing-pill-height) +
         var(--q-space-5) - var(--q-landing-header-height)
     )
     var(--q-space-8) 4svh;
   // Where the wizard's first step card starts.
   --q-landing-now-top: 62px;
-  --q-landing-now-height: 36px;
+  --q-landing-pill-height: 36px;
   --q-landing-hint-drop: 60px;
   --q-landing-hint-icon-drop: -4px;
   --q-landing-header-height: calc(var(--q-logo-height) + 2 * var(--q-space-8));
@@ -53,7 +56,7 @@
 
   --q-landing-foot-logo-height: 16px;
   --q-landing-foot-logo-opacity: 0.8;
-  --q-landing-foot-height: calc(64px + var(--q-landing-now-height) + var(--q-space-7));
+  --q-landing-foot-height: calc(64px + var(--q-landing-pill-height) + var(--q-space-7));
   --q-landing-ending-height: calc(
     100svh - var(--q-landing-foot-height) - var(--q-landing-header-height)
   );
@@ -62,6 +65,34 @@
   // On one line, the words and the button are as low as the button would be under the words: one
   // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
+
+  --q-tour-stage-height: 100svh;
+  --q-tour-title-size: clamp(1.375rem, 2.6vw, 2rem);
+  --q-tour-title-width: min(640px, 100% - 32px);
+  --q-tour-step-width: min(630px, 100% - 20px);
+  --q-tour-dot-size: 7px;
+  --q-tour-dot-bg: rgba(0, 0, 0, 0.16);
+  --q-tour-dot-current-size: 1.35;
+
+  --q-demo-caret-width: 1.5px;
+  --q-demo-caret-height: 1.15em;
+  --q-demo-caret-gap: 1px;
+  --q-demo-caret-drop: -0.18em;
+  --q-demo-caret-blink: 1s;
+  --q-demo-pointer-size: 26px;
+  --q-demo-pointer-edge: 2px solid #fff;
+  --q-demo-pointer-bg: rgba(255, 154, 121, 0.5);
+  --q-demo-pointer-down-bg: rgba(255, 154, 121, 0.85);
+  --q-demo-pointer-down-size: 0.76;
+  --q-demo-pointer-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --q-demo-pointer-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --q-demo-pointer-press: 140ms;
+
+  --q-lens-plate-shadow: 15px 15px 20px rgba(0, 0, 0, 0.1);
+  --q-lens-rim-shadow: inset 2px 2px 3px #fff;
+  --q-lens-light:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
+    radial-gradient(130% 120% at 45% 45%, transparent 55%, rgba(70, 60, 40, 0.16) 100%);
 
   @media (min-width: 650px) {
     --q-landing-now-top: 67px;
@@ -89,7 +120,25 @@
     --q-landing-foot-height: 64px;
   }
 
-  @include sand;
+  @media (prefers-reduced-motion: reduce) {
+    --q-demo-caret-blink: 0ms;
+    --q-demo-pointer-press: 0ms;
+  }
+}
+
+@mixin pill {
+  display: inline-flex;
+  align-items: center;
+  height: var(--q-landing-pill-height);
+  padding: 0 var(--q-space-7);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-popover);
+  color: var(--q-text);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-medium);
+  white-space: nowrap;
 }
 
 @mixin heading($size: var(--q-landing-heading-size)) {
@@ -113,39 +162,142 @@
   text-wrap: pretty;
 }
 
-// The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons
-// that stay green (the mid mint and the two at the bottom, with their lines) keep the app's
-// colours.
+// The blur and its mask, in the variables that `CardLens` sets on each of its layers.
+@mixin lens-blur {
+  --blur: blur(calc(var(--lens-blur) * var(--radius)));
+  --across: linear-gradient(
+    var(--lens-band),
+    #000 var(--whole-before),
+    transparent var(--clear-before),
+    transparent var(--clear-after),
+    #000 var(--whole-after)
+  );
+  backdrop-filter: var(--blur);
+  mask-image: var(--across);
+}
+
+// A tile's relief is deeper than the card's: the app's own shadows, plus `--lens-away` of what
+// makes the card a slab, casts what is raised further and sinks its wells.
+@mixin lens-relief {
+  --d: var(--lens-away);
+  --cast: rgb(0 0 0 / calc(0.1 + var(--d) * 0.14));
+  --sunk: rgb(0 0 0 / calc(0.15 + var(--d) * 0.14));
+  --q-shadow-card:
+    inset 2px 2px 3px #fff, calc(var(--d) * 2px) calc(var(--d) * 2px) 0 #ebe7dc,
+    calc(var(--d) * 4px) calc(var(--d) * 4px) 0 #e1dccf,
+    calc(var(--d) * 6px) calc(var(--d) * 6px) 0 #d6d0c1,
+    calc(15px + var(--d) * 22px) calc(15px + var(--d) * 26px) calc(20px + var(--d) * 26px)
+      rgb(0 0 0 / calc(0.1 + var(--d) * 0.16));
+  --q-shadow-raised:
+    inset 2px 2px 3px #fff, -7px -7px 15px rgb(255 255 255 / 90%),
+    calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);
+  --q-shadow-popover:
+    inset 2px 2px 3px #fff,
+    calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);
+  --q-shadow-well:
+    inset calc(2px + var(--d) * 4px) calc(2px + var(--d) * 4px) calc(5px + var(--d) * 6px)
+      var(--sunk),
+    inset -4px -4px 8px rgb(255 255 255 / 90%), inset 0 0 4px rgb(0 0 0 / 5%);
+  --q-shadow-well-cast:
+    inset calc(2px + var(--d) * 4px) calc(2px + var(--d) * 4px) calc(5px + var(--d) * 6px)
+      var(--sunk),
+    inset 0 0 4px rgb(0 0 0 / 5%);
+  --q-shadow-well-sm:
+    inset calc(1px + var(--d) * 2px) calc(1px + var(--d) * 2px) calc(3px + var(--d) * 3px)
+      var(--sunk),
+    inset -2px -2px 6px rgb(255 255 255 / 90%), inset 0 0 2px rgb(0 0 0 / 5%);
+  --q-shadow-track:
+    inset calc(2px + var(--d) * 2px) calc(2px + var(--d) * 2px) calc(4px + var(--d) * 3px)
+      var(--sunk),
+    inset -2px -2px 4px rgb(255 255 255 / 80%), inset 0 0 2px rgb(0 0 0 / 5%);
+  --q-shadow-thumb:
+    calc(2px + var(--d) * 3px) calc(2px + var(--d) * 3px) calc(3px + var(--d) * 3px) var(--sunk),
+    -1px -1px 2px rgb(255 255 255 / 90%);
+}
+
+// The drawing's greens turned to one warm hue, each group by its ribbons' turn to become green
+// again: 0 the lowest, 1 the highest. Its paper, its cream bands and the three ribbons that stay
+// green (the mid mint and the two at the bottom, with their lines) keep the app's colours.
+$sand: (
+  0.1567: (
+    'line-10': rgb(120 100 70 / 13%),
+  ),
+  0.2233: (
+    'left-mint-1': rgb(244 242 236),
+    'left-mint-2': rgb(242 238 231),
+    'left-mint-3': rgb(239 235 226),
+    'line-7': rgb(120 100 70 / 11%),
+  ),
+  0.3217: (
+    'line-8': rgb(120 100 70 / 13%),
+  ),
+  0.3542: (
+    'left-lobe-1': rgb(236 231 221),
+    'left-lobe-2': rgb(231 225 212),
+    'left-lobe-3': rgb(228 220 206),
+    'line-6': rgb(120 100 70 / 14%),
+  ),
+  0.5058: (
+    'deep-emerald-1': rgb(238 233 224),
+    'deep-emerald-2': rgb(237 232 222),
+    'deep-emerald-3': rgb(238 234 225),
+    'deep-emerald-4': rgb(237 233 224),
+    'deep-emerald-5': rgb(239 235 226),
+    'line-5': rgb(120 100 70 / 18%),
+  ),
+  0.6092: (
+    'right-mist-1': rgb(244 241 236),
+    'right-mist-2': rgb(242 239 233),
+    'right-mist-3': rgb(238 233 225),
+    'line-4': rgb(120 100 70 / 10%),
+  ),
+  0.6558: (
+    'upper-green-1': rgb(237 232 223),
+    'upper-green-2': rgb(233 228 216),
+    'upper-green-3': rgb(240 236 228),
+    'upper-green-4': rgb(231 224 212),
+    'line-3': rgb(120 100 70 / 13%),
+  ),
+  0.78: (
+    'pale-sage-1': rgb(245 242 237),
+    'pale-sage-2': rgb(246 243 238),
+    'pale-sage-3': rgb(244 241 235),
+    'pale-sage-4': rgb(244 242 236),
+    'line-2': rgb(120 100 70 / 9%),
+  ),
+  1: (
+    'line-1': rgb(120 100 70 / 14%),
+  ),
+);
+
+// How much the turns spread: with 0, every ribbon would turn at once.
+$spread: 1.2;
+
+// The app's greens under other names, for an ancestor of what `sand` colours: a custom property
+// cannot be mixed with the value it would inherit.
+@mixin greens {
+  @each $turn, $colours in $sand {
+    @each $name, $colour in $colours {
+      --q-landing-green-#{$name}: var(--q-waves-#{$name});
+    }
+  }
+}
+
+// From sand to green as `--green` goes from 0 to 1.
 @mixin sand {
-  --q-waves-pale-sage-1: rgb(245 242 237);
-  --q-waves-pale-sage-2: rgb(246 243 238);
-  --q-waves-pale-sage-3: rgb(244 241 235);
-  --q-waves-pale-sage-4: rgb(244 242 236);
-  --q-waves-upper-green-1: rgb(237 232 223);
-  --q-waves-upper-green-2: rgb(233 228 216);
-  --q-waves-upper-green-3: rgb(240 236 228);
-  --q-waves-upper-green-4: rgb(231 224 212);
-  --q-waves-right-mist-1: rgb(244 241 236);
-  --q-waves-right-mist-2: rgb(242 239 233);
-  --q-waves-right-mist-3: rgb(238 233 225);
-  --q-waves-deep-emerald-1: rgb(238 233 224);
-  --q-waves-deep-emerald-2: rgb(237 232 222);
-  --q-waves-deep-emerald-3: rgb(238 234 225);
-  --q-waves-deep-emerald-4: rgb(237 233 224);
-  --q-waves-deep-emerald-5: rgb(239 235 226);
-  --q-waves-left-lobe-1: rgb(236 231 221);
-  --q-waves-left-lobe-2: rgb(231 225 212);
-  --q-waves-left-lobe-3: rgb(228 220 206);
-  --q-waves-left-mint-1: rgb(244 242 236);
-  --q-waves-left-mint-2: rgb(242 238 231);
-  --q-waves-left-mint-3: rgb(239 235 226);
-  --q-waves-line-1: rgb(120 100 70 / 14%);
-  --q-waves-line-2: rgb(120 100 70 / 9%);
-  --q-waves-line-3: rgb(120 100 70 / 13%);
-  --q-waves-line-4: rgb(120 100 70 / 10%);
-  --q-waves-line-5: rgb(120 100 70 / 18%);
-  --q-waves-line-6: rgb(120 100 70 / 14%);
-  --q-waves-line-7: rgb(120 100 70 / 11%);
-  --q-waves-line-8: rgb(120 100 70 / 13%);
-  --q-waves-line-10: rgb(120 100 70 / 13%);
+  @each $turn, $colours in $sand {
+    --turned-#{list.index(map.keys($sand), $turn)}: clamp(
+      0%,
+      (var(--green, 0) * (1 + #{$spread}) - #{$turn * $spread}) * 100%,
+      100%
+    );
+
+    @each $name, $colour in $colours {
+      --q-waves-#{$name}: color-mix(
+        in oklab,
+        var(--q-landing-green-#{$name}) var(--turned-#{list.index(map.keys($sand), $turn)}),
+        #{$colour}
+      );
+    }
+  }
 }
