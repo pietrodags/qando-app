@@ -35,6 +35,7 @@ export class Hand {
    * finger's begins with a long press, which would make the visitor's phone vibrate.
    */
   readonly touch = window.matchMedia(TOUCH_QUERY).matches;
+  /** `null` once it is there. */
   private goal: Goal | null = null;
   private at: Point = { x: 0, y: 0 };
   /** Innermost first. */
@@ -68,7 +69,10 @@ export class Hand {
   /** At the end of its move, also when no frame was drawn on the way. */
   arrive(): void {
     this.stopFollowing();
-    if (this.goal) this.moved(pointOf(this.goal));
+    if (!this.goal) return;
+    const at = pointOf(this.goal);
+    this.goal = null;
+    this.moved(at);
   }
 
   press(): void {
@@ -138,7 +142,9 @@ export class Hand {
 
   private hover(innermost: Element | null): void {
     const over: Element[] = [];
-    for (let at = innermost; at !== null && at !== this.face; at = at.parentElement) over.push(at);
+    for (let at = innermost; at !== null && at !== this.face; at = at.parentElement) {
+      if (this.answers(at)) over.push(at);
+    }
     const left = this.over.filter((element) => !over.includes(element));
     const entered = over.filter((element) => !this.over.includes(element)).reverse();
     this.over = over;
@@ -150,6 +156,12 @@ export class Hand {
       element.classList.add('pointed');
       this.tell(element, 'pointerenter');
     }
+  }
+
+  /** Not what it only passes over on its way: lit one after another, they look like a flicker. */
+  private answers(element: Element): boolean {
+    if (this.goal === null || this.pressed !== null) return true;
+    return this.over.includes(element) || element.contains(this.goal.target);
   }
 
   private under(point: Point): Element | null {

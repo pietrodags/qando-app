@@ -280,6 +280,11 @@ app-hold-ring {
   isolation: isolate;
 }
 
+// At once when its range is saved: the band fading under the strip would be cut into its days.
+.day.saved:not(:where(.marked, :hover)) {
+  transition: none;
+}
+
 .day.saved::after {
   @include strip(calendar.$saved-in);
 

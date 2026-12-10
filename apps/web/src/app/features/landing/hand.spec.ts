@@ -22,6 +22,9 @@ const BOXES: Record<string, Box> = {
   cut: [250, 100, 40, 60],
 };
 
+const OVER_FIRST: Box = [120, 70];
+const OVER_SECOND: Box = [220, 70];
+
 @Component({
   selector: 'app-test-demo',
   template: `
@@ -81,7 +84,8 @@ describe('Hand', () => {
     heard = [];
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(FACE_WIDTH * 2);
     drawBoxes((element) => {
-      if (!element.classList.contains('pointer')) return boxes[element.classList[0] ?? ''] ?? null;
+      const drawn = boxes[element.classList[0] ?? ''];
+      if (drawn || !element.classList.contains('pointer')) return drawn ?? null;
       const [x, y] = translated(element);
       return [FACE_LEFT + x / 2, FACE_TOP + y / 2];
     });
@@ -148,14 +152,47 @@ describe('Hand', () => {
     ]);
   });
 
-  it('comes over what passes under it on its way', async () => {
-    await play((actor) => actor.moveTo(element('.first')));
-    await pass(100);
+  it('comes over nothing on its way but what holds what it goes to', async () => {
+    boxes['pointer'] = OVER_FIRST;
+    await play((actor) => actor.moveTo(element('.second')));
+    await pass(649);
+    expect(hovers()).toEqual(['pointerenter list']);
+
     heard = [];
-    boxes['first'] = [0, 0, 0, 0];
+    await pass(1);
+    expect(hovers()).toEqual(['pointerenter two', 'pointerenter second']);
+  });
+
+  it('leaves what it was over as soon as it is off it', async () => {
+    await play(async (actor) => {
+      await actor.moveTo(element('.first'));
+      await actor.moveTo(element('.under'));
+    });
+    await pass(650);
+    heard = [];
+    boxes['pointer'] = OVER_SECOND;
     await pass(100);
 
-    expect(hovers()).toEqual(['pointerleave first']);
+    expect(hovers()).toEqual(['pointerleave first', 'pointerleave one']);
+  });
+
+  it('comes over all that it drags across', async () => {
+    await play(async (actor) => {
+      await actor.moveTo(element('.first'));
+      await actor.down();
+      await actor.moveTo(element('.under'));
+    });
+    await pass(700);
+    heard = [];
+    boxes['pointer'] = OVER_SECOND;
+    await pass(200);
+
+    expect(hovers()).toEqual([
+      'pointerleave first',
+      'pointerleave one',
+      'pointerenter two',
+      'pointerenter second',
+    ]);
   });
 
   it('marks what it is over, as a mouse does with `:hover`', async () => {

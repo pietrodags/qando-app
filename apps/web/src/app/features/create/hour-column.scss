@@ -129,6 +129,10 @@
     content: none;
   }
 
+  &.saved::after {
+    transition: none;
+  }
+
   &.joined::after {
     inset-inline: calc(var(--band-inset) + calendar.$saved-in);
     background-color: var(--q-saved-overlay-bg);
@@ -187,9 +191,8 @@
   align-items: baseline;
   align-content: center;
   flex-wrap: wrap;
-  transition:
-    background-color var(--q-duration-base) var(--q-ease),
-    color var(--q-duration-base) var(--q-ease);
+
+  @include calendar.range-fades;
 
   // The narrow band of a saved time, or of the saved time being edited: always there, shown by its
   // opacity, so that it fades as the bands do.
@@ -222,6 +225,15 @@
 
   .saved &::before {
     opacity: 1;
+  }
+
+  // At once when its time is saved, as the gaps (`.row`): the wide band fading behind the narrow
+  // one would be cut into its hours.
+  .saved &:not(:where(:hover)) {
+    &,
+    &::before {
+      transition: none;
+    }
   }
 
   .drag-anchor & {

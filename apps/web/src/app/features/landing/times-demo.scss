@@ -1,3 +1,4 @@
+@use 'calendar';
 @use 'column-header-size' as header;
 
 .times-demo {
@@ -27,6 +28,12 @@
     );
   }
 
+  // The bands come from white and not from nothing: where they overlap (under this), what is half
+  // come would be drawn twice.
+  :where(.hours:not(.empty)) .row::after {
+    background-color: var(--q-surface);
+  }
+
   // Into the hours it joins: drawn at another size, the card would show a line between them.
   .row:is(.start, .between)::after {
     inset-block-start: calc(100% - 1px);
@@ -35,10 +42,13 @@
 
   // What the step draws under a real mouse.
   app-hour-column:not(.quiet) .row:not(.marked) .time.pointed {
+    @include calendar.range-fades;
+
     background-color: var(--q-hover-tint);
 
     &::before {
       opacity: 0;
+      transition: opacity var(--q-duration-base) var(--q-ease);
     }
   }
 

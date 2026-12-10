@@ -156,9 +156,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   user-select: none;
   touch-action: manipulation;
   -webkit-touch-callout: none;
-  transition:
-    background-color var(--q-duration-base) var(--q-ease),
-    color var(--q-duration-base) var(--q-ease);
+
+  @include range-fades;
 
   // `off`: a day that cannot be chosen where it is no button.
   &:disabled,
@@ -174,6 +173,21 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   }
 }
 
+// For a day or an hour: a range released keeps its outlines while its band comes, so that it is
+// never bare between them.
+@mixin range-fades {
+  transition:
+    background-color var(--q-duration-base) var(--q-ease),
+    color var(--q-duration-base) var(--q-ease),
+    box-shadow var(--q-duration-base) var(--q-ease);
+}
+
+// Comes at once, as the range is dragged: `range-fades` is for when it goes.
+@mixin outline($width, $color) {
+  box-shadow: inset 0 0 0 $width $color;
+  transition-property: background-color, color;
+}
+
 // A range being made, drawn alike by the dates' calendar and the times step's hours: the end that
 // stays filled, the end reached ringed on white, what lies between outlined.
 @mixin drag-anchor {
@@ -183,12 +197,13 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
 }
 
 @mixin drag-way {
-  box-shadow: inset 0 0 0 var(--q-space-1) var(--q-available-bg);
+  @include outline(var(--q-space-1), var(--q-available-bg));
 }
 
 @mixin drag-reached {
   background: var(--q-surface);
-  box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
+
+  @include outline(var(--q-space-2), var(--q-lit));
 }
 
 // How far in from a marked day's or hour's own band, on each side across the way the marks run, the

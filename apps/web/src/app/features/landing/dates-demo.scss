@@ -1,3 +1,5 @@
+@use 'calendar';
+
 .dates-demo {
   // More than one class each, over the step's own styles.
   .top app-smart-calendar-toggle,
@@ -8,6 +10,16 @@
   }
 
   // What the step draws under a real mouse.
+  .day.pointed:not(.marked, .drag-anchor, .drag-way, .drag-reached) {
+    @include calendar.range-fades;
+
+    background: var(--q-hover-tint);
+
+    &::after {
+      opacity: 0;
+    }
+  }
+
   .day.lit,
   .day.marked.pointed:not(.drag-anchor, .drag-way, .drag-reached) {
     background: var(--q-lit);
