@@ -45,7 +45,7 @@ const parts = [
   // Alone: its component has many mutants.
   [`${create}/wizard-dates.ts`],
   [`${create}/{month-grid,day-drag,date-selection,days-from,today}.ts`],
-  // Alone: a column of hours fills a part's time.
+  // Alone: its component has many mutants.
   [`${create}/hour-column.ts`],
   [`${create}/{day-times,row-drag,saved-pills}.ts`],
   [
