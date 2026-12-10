@@ -118,6 +118,17 @@ describe('provideKeyboardFocusRing', () => {
     expect(root.hasAttribute('data-keyboard-focus')).toBe(false);
   });
 
+  it('counts no click on what is inert, as no person makes one', () => {
+    start();
+    second.setAttribute('inert', '');
+    press();
+
+    pointAt(second);
+    first.focus();
+
+    expect(root.hasAttribute('data-keyboard-focus')).toBe(true);
+  });
+
   it('follows the focus even into an element that stops its focus event', () => {
     start();
     press();
