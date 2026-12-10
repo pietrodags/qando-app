@@ -1,14 +1,20 @@
 import { Location } from '@angular/common';
 import {
+  DestroyRef,
   type EnvironmentProviders,
   Service,
   inject,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { NavigationEnd, NavigationSkipped, NavigationStart, Router } from '@angular/router';
+import {
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  NavigationStart,
+  Router,
+} from '@angular/router';
 import { onPageInput } from './page-input';
 
-/** How long a page gone back to has to become tall enough for where it was left. */
 const ARRIVAL_MS = 5000;
 
 const ENTRY = 'pageEntry';
@@ -35,41 +41,56 @@ class PageScroll {
   constructor() {
     this.location.subscribe(({ type }) => {
       if (type !== 'popstate') return;
-      // The router starts its navigation later, when the browser has already scrolled the page.
-      this.leave();
+      // Now, not as the router's navigation starts: the browser scrolls the page left in between.
+      this.returning.stop();
       this.entry = null;
     });
     inject(Router).events.subscribe((event) => {
       if (event instanceof NavigationStart) {
-        this.leave();
+        this.record();
         this.returning.stop();
         this.goingBack = event.navigationTrigger === 'popstate';
-      } else if (event instanceof NavigationSkipped) {
-        // To another entry of the same address, too.
-        this.entry = this.entryNow(event.id);
       } else if (event instanceof NavigationEnd) {
         this.show(event);
+      } else if (event instanceof NavigationSkipped || event instanceof NavigationError) {
+        // The same page, though its entry may be another one at its address, or lose its mark.
+        this.entry = this.entryNow(event.id);
       }
     });
-  }
-
-  private leave(): void {
-    if (this.entry !== null && !this.returning.waits()) {
-      this.leftAt.set(this.entry, window.scrollY);
-    }
+    const listening = new AbortController();
+    window.addEventListener(
+      'scroll',
+      () => {
+        this.record();
+      },
+      { signal: listening.signal },
+    );
+    inject(DestroyRef).onDestroy(() => {
+      listening.abort();
+    });
   }
 
   private show({ id, urlAfterRedirects }: NavigationEnd): void {
     const before = this.path;
     this.path = urlAfterRedirects.replace(/[?#].*/, '');
     this.entry = this.entryNow(id);
-    if (before === null || before === this.path) return;
+    if (before !== null && before !== this.path) this.open(this.entry);
+    this.record();
+  }
+
+  private open(entry: string): void {
     if (!this.goingBack) {
       scrollPage(0);
       return;
     }
-    const top = this.leftAt.get(this.entry);
+    const top = this.leftAt.get(entry);
     if (top !== undefined) this.returning = returnTo(top);
+  }
+
+  private record(): void {
+    if (this.entry !== null && !this.returning.waits()) {
+      this.leftAt.set(this.entry, window.scrollY);
+    }
   }
 
   /**

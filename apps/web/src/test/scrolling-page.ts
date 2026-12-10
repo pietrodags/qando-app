@@ -3,9 +3,8 @@ import { restoreWindow, setWindow } from './window-values';
 
 export interface ScrollingPage {
   y(): number;
-  /** The person, or the browser, scrolls the page `to` px down. */
   scroll(to: number): void;
-  /** From now on, `window.scrollTo` scrolls the page no further than `to` px; `scroll` does. */
+  /** `window.scrollTo` scrolls the page no further than `to` px from now on. */
   reaches(to: number): void;
   /** How many times the page was scrolled by `window.scrollTo`. */
   scrolls(): number;
@@ -19,17 +18,20 @@ export function installScrollingPage(scrollY: number): ScrollingPage {
   let end = Infinity;
   let scrolls = 0;
   let instant = true;
+  const move = (to: number): void => {
+    if (to === y) return;
+    y = to;
+    window.dispatchEvent(new Event('scroll'));
+  };
   setWindow('scrollY', () => y);
   vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => {
     instant &&= options.behavior === 'instant';
-    y = Math.min(options.top ?? y, end);
     scrolls++;
+    move(Math.min(options.top ?? y, end));
   }) as typeof window.scrollTo);
   return {
     y: () => y,
-    scroll: (to) => {
-      y = to;
-    },
+    scroll: move,
     reaches: (to) => {
       end = to;
       y = Math.min(y, end);
