@@ -389,14 +389,12 @@ describe('providePageScroll', () => {
     },
   );
 
-  it.each([0, 120])(
-    'keeps the place of a page gone back through that a key stops short of it, the browser still to tell (at %s)',
-    async (top) => {
+  describe('a page gone back through on its way to its place, the browser still to tell of its scroll', () => {
+    beforeEach(async () => {
       await follow('/second');
       page.scroll(300);
       await follow('/third');
       await go(-1);
-      page.reaches(0);
       const untold = new AbortController();
       window.addEventListener(
         'scroll',
@@ -405,21 +403,36 @@ describe('providePageScroll', () => {
         },
         { capture: true, signal: untold.signal },
       );
-      page.reaches(top);
-      if (top > 0) observer.draw();
-      expect(page.y()).toBe(top);
-
-      window.dispatchEvent(new Event('keydown'));
+      page.reaches(120);
+      observer.draw();
       untold.abort();
-      window.dispatchEvent(new Event('scroll'));
+      expect(page.y()).toBe(120);
+    });
+
+    async function backAndForward(): Promise<void> {
       await go(-1);
       page.reaches(TALL);
       await go(1);
       observer.draw();
+    }
+
+    it('keeps its place when a key stops it', async () => {
+      window.dispatchEvent(new Event('keydown'));
+      window.dispatchEvent(new Event('scroll'));
+      await backAndForward();
 
       expect(page.y()).toBe(300);
-    },
-  );
+    });
+
+    it('takes the place the wheel leaves it at', async () => {
+      page.reaches(80);
+      window.dispatchEvent(new Event('wheel'));
+      window.dispatchEvent(new Event('scroll'));
+      await backAndForward();
+
+      expect(page.y()).toBe(80);
+    });
+  });
 
   it('waits no more for a page when another at the same address is gone back to', async () => {
     await follow('/editor');

@@ -130,10 +130,11 @@ interface Returning {
  * Not scrolled just once, at the navigation's end: what the page shows arrives later, and a focus
  * moved to it would scroll the page away.
  */
-function returnTo(top: number, stopped: () => void): Returning {
+function returnTo(top: number, scrolled: () => void): Returning {
   let waiting = true;
   const observer = new ResizeObserver(() => {
     scrollPage(top);
+    scrolled();
     if (Math.abs(window.scrollY - top) < 1) stop();
   });
   const stop = (): void => {
@@ -141,7 +142,6 @@ function returnTo(top: number, stopped: () => void): Returning {
     observer.disconnect();
     ignoreInput();
     clearTimeout(limit);
-    stopped();
   };
   const ignoreInput = onPageInput(stop);
   const limit = setTimeout(stop, ARRIVAL_MS);
