@@ -63,6 +63,13 @@
   // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
 
+  --q-lens-plate-shadow: 15px 15px 20px rgba(0, 0, 0, 0.1);
+  --q-lens-rim-shadow: inset 2px 2px 3px #fff;
+  // A lamp over the far corner and the picture's darker edges.
+  --q-lens-light:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
+    radial-gradient(130% 120% at 45% 45%, transparent 55%, rgba(70, 60, 40, 0.16) 100%);
+
   @media (min-width: 650px) {
     --q-landing-now-top: 67px;
   }
@@ -111,6 +118,59 @@
   font-weight: var(--q-fw-medium);
   line-height: var(--q-landing-lead-leading);
   text-wrap: pretty;
+}
+
+// The blur and its mask, in the variables that `CardLens` sets on each of its layers.
+@mixin lens-blur {
+  --blur: blur(calc(var(--lens-blur) * var(--radius)));
+  --across: linear-gradient(
+    var(--lens-band),
+    #000 var(--whole-before),
+    transparent var(--clear-before),
+    transparent var(--clear-after),
+    #000 var(--whole-after)
+  );
+  backdrop-filter: var(--blur);
+  mask-image: var(--across);
+}
+
+// A tile's relief is deeper than the card's: the app's own shadows, plus `--lens-away` of what
+// makes the card a slab, casts what is raised further and sinks its wells.
+@mixin lens-relief {
+  --d: var(--lens-away);
+  --cast: rgb(0 0 0 / calc(0.1 + var(--d) * 0.14));
+  --sunk: rgb(0 0 0 / calc(0.15 + var(--d) * 0.14));
+  --q-shadow-card:
+    inset 2px 2px 3px #fff, calc(var(--d) * 2px) calc(var(--d) * 2px) 0 #ebe7dc,
+    calc(var(--d) * 4px) calc(var(--d) * 4px) 0 #e1dccf,
+    calc(var(--d) * 6px) calc(var(--d) * 6px) 0 #d6d0c1,
+    calc(15px + var(--d) * 22px) calc(15px + var(--d) * 26px) calc(20px + var(--d) * 26px)
+      rgb(0 0 0 / calc(0.1 + var(--d) * 0.16));
+  --q-shadow-raised:
+    inset 2px 2px 3px #fff, -7px -7px 15px rgb(255 255 255 / 90%),
+    calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);
+  --q-shadow-popover:
+    inset 2px 2px 3px #fff,
+    calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);
+  --q-shadow-well:
+    inset calc(2px + var(--d) * 4px) calc(2px + var(--d) * 4px) calc(5px + var(--d) * 6px)
+      var(--sunk),
+    inset -4px -4px 8px rgb(255 255 255 / 90%), inset 0 0 4px rgb(0 0 0 / 5%);
+  --q-shadow-well-cast:
+    inset calc(2px + var(--d) * 4px) calc(2px + var(--d) * 4px) calc(5px + var(--d) * 6px)
+      var(--sunk),
+    inset 0 0 4px rgb(0 0 0 / 5%);
+  --q-shadow-well-sm:
+    inset calc(1px + var(--d) * 2px) calc(1px + var(--d) * 2px) calc(3px + var(--d) * 3px)
+      var(--sunk),
+    inset -2px -2px 6px rgb(255 255 255 / 90%), inset 0 0 2px rgb(0 0 0 / 5%);
+  --q-shadow-track:
+    inset calc(2px + var(--d) * 2px) calc(2px + var(--d) * 2px) calc(4px + var(--d) * 3px)
+      var(--sunk),
+    inset -2px -2px 4px rgb(255 255 255 / 80%), inset 0 0 2px rgb(0 0 0 / 5%);
+  --q-shadow-thumb:
+    calc(2px + var(--d) * 3px) calc(2px + var(--d) * 3px) calc(3px + var(--d) * 3px) var(--sunk),
+    -1px -1px 2px rgb(255 255 255 / 90%);
 }
 
 // The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons

@@ -1,0 +1,66 @@
+@use 'landing';
+
+:host {
+  position: relative;
+  display: block;
+}
+
+.glass {
+  isolation: isolate;
+  clip-path: inset(0 var(--lens-side) var(--lens-bottom) round var(--lens-r));
+}
+
+.posed {
+  position: relative;
+}
+
+// The card's edge and shadow are the plate's and the rim's while it is cut to the tile: they are
+// the card's own, so nothing changes when they go.
+.plate,
+.blur,
+.light,
+.rim {
+  position: absolute;
+  top: 0;
+  left: var(--lens-side);
+  width: var(--lens-w);
+  height: var(--lens-h);
+  border-radius: var(--lens-r);
+  pointer-events: none;
+}
+
+.plate {
+  background: var(--q-card-highlight), var(--q-card-bg);
+  box-shadow: var(--q-lens-plate-shadow);
+}
+
+.rim {
+  border: var(--q-border-edge);
+  box-shadow: var(--q-lens-rim-shadow);
+}
+
+.blur {
+  @include landing.lens-blur;
+}
+
+.light {
+  opacity: var(--lens-away);
+  background: var(--q-lens-light);
+}
+
+:host(.real) {
+  .glass {
+    clip-path: none;
+  }
+
+  .plate,
+  .blur,
+  .light,
+  .rim {
+    display: none;
+  }
+}
+
+:host(:not(.real)) .posed {
+  @include landing.lens-relief;
+}
