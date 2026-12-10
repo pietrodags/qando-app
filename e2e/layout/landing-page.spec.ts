@@ -670,7 +670,7 @@ test('Back with the keyboard, no stop is under the corners, where it would not b
   await page.getByRole('link', { name: 'Privacidad y condiciones' }).focus();
 
   for (const stop of stops) {
-    // Half under the top, where the browser brings it down: one wholly out, it brings to the middle.
+    // Half under the top, where the browser brings it down: one wholly out goes to the middle.
     await stop.evaluate((element) => {
       const top = element.getBoundingClientRect().top + 10;
       window.scrollBy({ top, behavior: 'instant' });
