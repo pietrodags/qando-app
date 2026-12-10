@@ -5,6 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { installTestScreen } from '../test/media-queries';
+import { installResizeObserver } from '../test/resize-observer';
 import { appRoutes } from './app.routes';
 import { provideI18n } from './core/i18n/provide-i18n';
 import { StepStackPlayground } from './dev/step-stack-playground';
@@ -58,6 +59,10 @@ describe('appRoutes', () => {
 
   it('opens the landing in development, with a header and a background of its own', async () => {
     installTestScreen();
+    const observer = installResizeObserver();
+    onTestFinished(() => {
+      observer.uninstall();
+    });
     await harness.navigateByUrl('/dev/landing', LandingPage);
 
     expect(heading()).toBe('¿Cuándo quedamos?');

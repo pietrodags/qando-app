@@ -34,6 +34,14 @@ const HEADING_GAP = 36;
 const DROP = 0.08;
 const DOTS_ROOM = 36;
 
+// The page's background turns green over the last `GREEN_OVER` screen heights before the tour, or
+// from the page's first `GREEN_FROM`, and back from `GREEN_STAYS` before the tour leaves to
+// `GREEN_GONE` after.
+const GREEN_OVER = 0.5;
+const GREEN_FROM = 0.03;
+const GREEN_STAYS = 0.15;
+const GREEN_GONE = 0.6;
+
 const BAND_OVER = 28;
 const BAND_UNDER = 64;
 /** How far open the row is when its band has gone: as it opens, the tiles leave the band's box. */
@@ -94,6 +102,13 @@ export function momentAt(screens: number, opening: number): Moment {
     left -= MOVE;
   }
   return { open: 1, focus: LAST };
+}
+
+/** How green the page's background is, from 0 to 1; as for `momentAt`. */
+export function greenAt(screens: number, opening: number): number {
+  const leaves = TOUR_SCREENS - 1;
+  const coming = shareOf(screens, Math.max(-GREEN_OVER, GREEN_FROM - opening), 0);
+  return coming * (1 - shareOf(screens, leaves - GREEN_STAYS, leaves + GREEN_GONE));
 }
 
 /**
@@ -162,6 +177,10 @@ export function rowAt(screen: RowScreen, { open, focus }: Moment): Row {
 
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+}
+
+function shareOf(value: number, from: number, to: number): number {
+  return Math.min(Math.max((value - from) / (to - from), 0), 1);
 }
 
 function smooth(t: number): number {

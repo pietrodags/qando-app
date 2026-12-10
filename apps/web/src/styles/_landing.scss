@@ -1,3 +1,6 @@
+@use 'sass:list';
+@use 'sass:map';
+
 // On top of the app's tokens (`_tokens.scss`): included by the landing's page alone, so that no
 // other page downloads them.
 @mixin tokens {
@@ -63,6 +66,15 @@
   // line of them at their largest and the gap.
   --q-landing-closing-drop: calc(49px + var(--q-space-11));
 
+  --q-tour-stage-height: 100svh;
+  --q-tour-title-size: clamp(1.375rem, 2.6vw, 2rem);
+  --q-tour-title-width: min(640px, 100% - 32px);
+  --q-tour-step-width: min(630px, 100% - 20px);
+  --q-tour-pill-height: 36px;
+  --q-tour-dot-size: 7px;
+  --q-tour-dot-bg: rgba(0, 0, 0, 0.16);
+  --q-tour-dot-current-size: 1.35;
+
   --q-demo-field-height: calc(1.5em + 2 * var(--q-space-6));
   --q-demo-caret-width: 1.5px;
   --q-demo-caret-height: 1.15em;
@@ -111,7 +123,7 @@
     --q-landing-foot-height: 64px;
   }
 
-  @include sand;
+  @include greens;
 }
 
 @mixin heading($size: var(--q-landing-heading-size)) {
@@ -188,39 +200,89 @@
     -1px -1px 2px rgb(255 255 255 / 90%);
 }
 
-// The drawing's greens turned to one warm hue; its paper, its cream bands and the three ribbons
-// that stay green (the mid mint and the two at the bottom, with their lines) keep the app's
-// colours.
+// The drawing's greens turned to one warm hue, each group by its ribbons' turn to become green
+// again: 0 the lowest, 1 the highest. Its paper, its cream bands and the three ribbons that stay
+// green (the mid mint and the two at the bottom, with their lines) keep the app's colours.
+$sand: (
+  0.1567: (
+    'line-10': rgb(120 100 70 / 13%),
+  ),
+  0.2233: (
+    'left-mint-1': rgb(244 242 236),
+    'left-mint-2': rgb(242 238 231),
+    'left-mint-3': rgb(239 235 226),
+    'line-7': rgb(120 100 70 / 11%),
+  ),
+  0.3217: (
+    'line-8': rgb(120 100 70 / 13%),
+  ),
+  0.3542: (
+    'left-lobe-1': rgb(236 231 221),
+    'left-lobe-2': rgb(231 225 212),
+    'left-lobe-3': rgb(228 220 206),
+    'line-6': rgb(120 100 70 / 14%),
+  ),
+  0.5058: (
+    'deep-emerald-1': rgb(238 233 224),
+    'deep-emerald-2': rgb(237 232 222),
+    'deep-emerald-3': rgb(238 234 225),
+    'deep-emerald-4': rgb(237 233 224),
+    'deep-emerald-5': rgb(239 235 226),
+    'line-5': rgb(120 100 70 / 18%),
+  ),
+  0.6092: (
+    'right-mist-1': rgb(244 241 236),
+    'right-mist-2': rgb(242 239 233),
+    'right-mist-3': rgb(238 233 225),
+    'line-4': rgb(120 100 70 / 10%),
+  ),
+  0.6558: (
+    'upper-green-1': rgb(237 232 223),
+    'upper-green-2': rgb(233 228 216),
+    'upper-green-3': rgb(240 236 228),
+    'upper-green-4': rgb(231 224 212),
+    'line-3': rgb(120 100 70 / 13%),
+  ),
+  0.78: (
+    'pale-sage-1': rgb(245 242 237),
+    'pale-sage-2': rgb(246 243 238),
+    'pale-sage-3': rgb(244 241 235),
+    'pale-sage-4': rgb(244 242 236),
+    'line-2': rgb(120 100 70 / 9%),
+  ),
+  1: (
+    'line-1': rgb(120 100 70 / 14%),
+  ),
+);
+
+// How much the turns spread: with 0, every ribbon would turn at once.
+$spread: 1.2;
+
+// The app's greens under other names, for an ancestor of what `sand` colours: a custom property
+// cannot be mixed with the value it would inherit.
+@mixin greens {
+  @each $turn, $colours in $sand {
+    @each $name, $colour in $colours {
+      --q-landing-green-#{$name}: var(--q-waves-#{$name});
+    }
+  }
+}
+
+// From sand to green as `--green` goes from 0 to 1.
 @mixin sand {
-  --q-waves-pale-sage-1: rgb(245 242 237);
-  --q-waves-pale-sage-2: rgb(246 243 238);
-  --q-waves-pale-sage-3: rgb(244 241 235);
-  --q-waves-pale-sage-4: rgb(244 242 236);
-  --q-waves-upper-green-1: rgb(237 232 223);
-  --q-waves-upper-green-2: rgb(233 228 216);
-  --q-waves-upper-green-3: rgb(240 236 228);
-  --q-waves-upper-green-4: rgb(231 224 212);
-  --q-waves-right-mist-1: rgb(244 241 236);
-  --q-waves-right-mist-2: rgb(242 239 233);
-  --q-waves-right-mist-3: rgb(238 233 225);
-  --q-waves-deep-emerald-1: rgb(238 233 224);
-  --q-waves-deep-emerald-2: rgb(237 232 222);
-  --q-waves-deep-emerald-3: rgb(238 234 225);
-  --q-waves-deep-emerald-4: rgb(237 233 224);
-  --q-waves-deep-emerald-5: rgb(239 235 226);
-  --q-waves-left-lobe-1: rgb(236 231 221);
-  --q-waves-left-lobe-2: rgb(231 225 212);
-  --q-waves-left-lobe-3: rgb(228 220 206);
-  --q-waves-left-mint-1: rgb(244 242 236);
-  --q-waves-left-mint-2: rgb(242 238 231);
-  --q-waves-left-mint-3: rgb(239 235 226);
-  --q-waves-line-1: rgb(120 100 70 / 14%);
-  --q-waves-line-2: rgb(120 100 70 / 9%);
-  --q-waves-line-3: rgb(120 100 70 / 13%);
-  --q-waves-line-4: rgb(120 100 70 / 10%);
-  --q-waves-line-5: rgb(120 100 70 / 18%);
-  --q-waves-line-6: rgb(120 100 70 / 14%);
-  --q-waves-line-7: rgb(120 100 70 / 11%);
-  --q-waves-line-8: rgb(120 100 70 / 13%);
-  --q-waves-line-10: rgb(120 100 70 / 13%);
+  @each $turn, $colours in $sand {
+    --turned-#{list.index(map.keys($sand), $turn)}: clamp(
+      0%,
+      (var(--green, 0) * (1 + #{$spread}) - #{$turn * $spread}) * 100%,
+      100%
+    );
+
+    @each $name, $colour in $colours {
+      --q-waves-#{$name}: color-mix(
+        in oklab,
+        var(--q-landing-green-#{$name}) var(--turned-#{list.index(map.keys($sand), $turn)}),
+        #{$colour}
+      );
+    }
+  }
 }

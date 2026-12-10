@@ -1,4 +1,4 @@
-import { type RowScreen, type RowStep, TOUR_SCREENS, momentAt, rowAt } from './tour-row';
+import { type RowScreen, type RowStep, TOUR_SCREENS, greenAt, momentAt, rowAt } from './tour-row';
 
 const LAPTOP: RowScreen = {
   width: 1440,
@@ -182,5 +182,30 @@ describe('rowAt', () => {
     expect(half.height).toBeCloseTo(band.height);
     expect(rowAt(LAPTOP, { open: 0.7, focus: 0 }).band.opacity).toBe(0);
     expect(rowAt(LAPTOP, { open: 1, focus: 0 }).band.opacity).toBe(0);
+  });
+});
+
+describe('greenAt', () => {
+  const LEAVES = TOUR_SCREENS - 1;
+
+  it('comes in over the last half screen before the tour and is whole as its first card is', () => {
+    expect(greenAt(-0.5, 0.9)).toBe(0);
+    expect(greenAt(-0.25, 0.9)).toBeCloseTo(0.5);
+    expect(greenAt(0, 0.9)).toBe(1);
+    expect(greenAt(2, 0.9)).toBe(1);
+  });
+
+  it('waits for the first scroll on a page whose tour starts sooner than that', () => {
+    expect(greenAt(-0.4, 0.4)).toBe(0);
+    expect(greenAt(-0.37, 0.4)).toBeCloseTo(0);
+    expect(greenAt(-0.185, 0.4)).toBeCloseTo(0.5);
+    expect(greenAt(0, 0.4)).toBe(1);
+  });
+
+  it('goes out again as the tour leaves', () => {
+    expect(greenAt(LEAVES - 0.15, 0.9)).toBe(1);
+    expect(greenAt(LEAVES + 0.225, 0.9)).toBeCloseTo(0.5);
+    expect(greenAt(LEAVES + 0.6, 0.9)).toBe(0);
+    expect(greenAt(LEAVES + 2, 0.9)).toBe(0);
   });
 });

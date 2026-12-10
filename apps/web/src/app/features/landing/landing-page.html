@@ -10,6 +10,7 @@
     />
   </a>
   <nav class="links">
+    <a [href]="toTour" (click)="startTour($event)">{{ 'landing.toTour' | transloco }}</a>
     <a [href]="toConnect">{{ 'landing.toConnect' | transloco }}</a>
   </nav>
   <app-account-corner />
@@ -60,6 +61,8 @@
     </p>
   </section>
 
+  <app-tour #tour />
+
   <div class="ending">
     <app-connect-block />
     <section class="closing">
@@ -75,4 +78,4 @@
   <app-now-pill />
 </footer>
 
-<app-waves-background [alwaysMoving]="true" />
+<app-waves-background [alwaysMoving]="true" [style.--green]="tour.green()" />

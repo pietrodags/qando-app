@@ -1,0 +1,42 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--q-space-4);
+  height: var(--q-tour-pill-height);
+  padding: 0 var(--q-space-7);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-popover);
+  color: var(--q-text);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-medium);
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: var(--q-space-4);
+    height: var(--q-space-4);
+    border-radius: var(--q-radius-circle);
+    background: var(--q-step-dot);
+  }
+}
+
+:host(.asking) {
+  color: var(--q-text-heading);
+  font-weight: var(--q-fw-bold);
+}
+
+// While one text turns into the other, it is cut to the width it has by then.
+.text {
+  overflow: clip;
+}
+
+// The row of four is narrow.
+@media (max-width: 649px) {
+  :host(:not(.asking)) {
+    gap: var(--q-space-3);
+    padding: 0 var(--q-space-4);
+    font-size: var(--q-fs-sm);
+  }
+}

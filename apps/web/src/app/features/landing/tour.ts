@@ -1,0 +1,276 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { CardLens } from './card-lens';
+import { DemoCard, type Turn } from './demo-card';
+import { DetailsDemo } from './details-demo';
+import { EmptyDemo } from './empty-demo';
+import { type Shot, px } from './lens-pose';
+import { StepPill } from './step-pill';
+import {
+  BAND_GONE_BY,
+  type Row,
+  type RowScreen,
+  type RowStep,
+  TOUR_SCREENS,
+  greenAt,
+  momentAt,
+  rowAt,
+} from './tour-row';
+
+// How much of its way into focus a step has come when its pill turns.
+const ASKS_FROM = 0.6;
+// How far past its end, in pixels, the tour still shows its dots.
+const END_SLACK = 4;
+const STACK = 5;
+// `momentAt`'s opening as a CSS easing.
+const OPENING_EASE = 'cubic-bezier(0.33333, 0, 0.66667, 1)';
+
+interface Step {
+  readonly key: 'details' | 'dates' | 'times' | 'finish';
+  /** Of a detail near an edge of the card, which casts its shadow in the tile. */
+  readonly shot: Shot;
+}
+
+const STEPS: readonly Step[] = [
+  {
+    key: 'details',
+    shot: {
+      focus: '.question',
+      nudge: { x: 0.015, y: 0.04 },
+      at: 0.42,
+      zoom: 1.12,
+      tilt: { x: 30, y: -22, z: -31 },
+      distance: 1.4,
+    },
+  },
+  {
+    key: 'dates',
+    shot: {
+      focus: '.question',
+      at: 0.4,
+      zoom: 1.12,
+      tilt: { x: 42, y: 14, z: -13 },
+      distance: 1.3,
+    },
+  },
+  {
+    key: 'times',
+    shot: {
+      focus: '.question',
+      at: 0.42,
+      zoom: 1.2,
+      tilt: { x: 40, y: -12, z: -24 },
+      distance: 1.4,
+    },
+  },
+  {
+    key: 'finish',
+    shot: {
+      focus: '.question',
+      at: 0.44,
+      zoom: 1.08,
+      tilt: { x: 40, y: 20, z: -20 },
+      distance: 1.3,
+    },
+  },
+];
+
+interface Opening {
+  readonly key: string;
+  readonly moves: readonly Animation[];
+}
+
+/**
+ * How an event is made, step by step: the page's scroll brings each step's card into focus, where
+ * it plays what a person would do on it.
+ */
+@Component({
+  selector: 'app-tour',
+  imports: [CardLens, DemoCard, DetailsDemo, EmptyDemo, StepPill, TranslocoPipe],
+  styleUrl: './tour.scss',
+  templateUrl: './tour.html',
+})
+export class Tour {
+  /** How green the page's background is, from 0 to 1. */
+  readonly green = signal<number>(0);
+
+  private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly band = viewChild.required<ElementRef<HTMLElement>>('band');
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly places = viewChildren<ElementRef<HTMLElement>>('step');
+  private readonly lenses = viewChildren(CardLens);
+  private readonly cards = viewChildren<unknown, ElementRef<HTMLElement>>(CardLens, {
+    read: ElementRef,
+  });
+  private frame: number | null = null;
+  private opening: Opening = { key: '', moves: [] };
+
+  protected readonly steps = STEPS;
+  protected readonly height = `${TOUR_SCREENS * 100}svh`;
+  protected readonly turns = signal<readonly Turn[]>(
+    STEPS.map(() => 'rest'),
+    { equal: (a, b) => a.join() === b.join() },
+  );
+  protected readonly asking = signal<number | null>(null);
+  protected readonly current = signal<number>(0);
+  protected readonly dotted = signal<boolean>(false);
+
+  constructor() {
+    const listening = new AbortController();
+    const observer = new ResizeObserver(this.placeSoon);
+    afterNextRender(() => {
+      const options = { passive: true, signal: listening.signal };
+      window.addEventListener('scroll', this.placeSoon, options);
+      window.addEventListener('resize', this.placeSoon, options);
+      for (const { nativeElement } of [this.stage(), ...this.cards()]) {
+        observer.observe(nativeElement);
+      }
+      this.place();
+    });
+    inject(DestroyRef).onDestroy(() => {
+      listening.abort();
+      observer.disconnect();
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+    });
+  }
+
+  /** Glides the page to where the first step plays, at once with less motion. */
+  start(): void {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: this.top(), behavior: still ? 'instant' : 'smooth' });
+    this.section().nativeElement.focus({ preventScroll: true });
+  }
+
+  // On the page. Whole, or its fraction could differ from one frame to the next.
+  private top(): number {
+    return Math.round(this.section().nativeElement.getBoundingClientRect().top + window.scrollY);
+  }
+
+  private readonly placeSoon = (): void => {
+    this.frame ??= requestAnimationFrame(() => {
+      this.frame = null;
+      this.place();
+    });
+  };
+
+  private place(): void {
+    const screen = this.measure();
+    if (screen.cardWidth === 0) return;
+    const top = this.top();
+    const screens = (window.scrollY - top) / screen.height;
+    const opening = top / screen.height;
+    const { open, focus } = momentAt(screens, opening);
+    const row = rowAt(screen, { open, focus });
+
+    this.playOpening(focus === 0 ? screen : null, top);
+    this.draw(row, screen, focus);
+
+    const nearest = Math.round(focus);
+    const come = (1 - Math.abs(nearest - focus)) * open;
+    this.turns.set(row.steps.map(({ morph }) => turnAt(morph)));
+    this.asking.set(come > ASKS_FROM ? nearest : null);
+    this.current.set(nearest);
+    const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
+    this.dotted.set(open > 0.5 && left <= END_SLACK);
+    this.green.set(Number(greenAt(screens, opening).toFixed(3)));
+  }
+
+  private measure(): RowScreen {
+    const { clientWidth, clientHeight } = this.stage().nativeElement;
+    const cards = this.cards().map(({ nativeElement }) => nativeElement);
+    return {
+      width: clientWidth,
+      height: clientHeight,
+      headingHeight: this.heading().nativeElement.offsetHeight,
+      cardWidth: cards[0]?.offsetWidth ?? 0,
+      cardTop: cards[0]?.offsetTop ?? 0,
+      cardHeights: cards.map(({ offsetHeight }) => offsetHeight),
+    };
+  }
+
+  private draw(row: Row, { cardWidth, cardHeights }: RowScreen, focus: number): void {
+    const section = this.section().nativeElement.style;
+    const lift = `${-Math.round(row.lift)}px`;
+    if (section.marginTop !== lift) {
+      section.marginTop = lift;
+      // It has moved the tour.
+      this.placeSoon();
+    }
+    this.heading().nativeElement.style.top = px(row.headingTop);
+    const band = this.band().nativeElement.style;
+    band.top = px(row.band.top);
+    band.height = px(row.band.height);
+    band.opacity = String(row.band.opacity);
+    row.steps.forEach((step, index) => {
+      const place = this.places()[index]?.nativeElement.style;
+      if (place) {
+        place.transform = placeOf(step);
+        place.zIndex = String(Math.round((1 - Math.min(Math.abs(index - focus), 1)) * STACK));
+      }
+      this.lenses()[index]?.show({
+        morph: step.morph,
+        tile: step.tile,
+        whole: step.whole,
+        width: cardWidth,
+        height: cardHeights[index] ?? 0,
+      });
+    });
+  }
+
+  /**
+   * As the row opens its stage is still going up with the page, which the browser scrolls a frame
+   * ahead of this script: steps that the script alone moves shake against it. A browser that can
+   * play a move from the scroll plays the opening itself, over what `draw` writes.
+   */
+  private playOpening(screen: RowScreen | null, top: number): void {
+    if (!('ScrollTimeline' in window)) return;
+    const ends = screen && [0, 1].map((open) => rowAt(screen, { open, focus: 0 }));
+    const places = ends?.map(({ steps }) => steps.map(placeOf)) ?? [];
+    const key = screen === null ? '' : JSON.stringify([top, places]);
+    if (key === this.opening.key) return;
+    for (const move of this.opening.moves) move.cancel();
+    this.opening = { key, moves: [] };
+    if (key === '') return;
+    const timing: KeyframeAnimationOptions = {
+      timeline: new ScrollTimeline({ source: document.documentElement }),
+      rangeEnd: `${top}px`,
+      easing: OPENING_EASE,
+      fill: 'both',
+    };
+    const [closed, opened] = places;
+    this.opening = {
+      key,
+      moves: [
+        ...this.places().map(({ nativeElement }, index) =>
+          nativeElement.animate(
+            { transform: [closed?.[index] ?? '', opened?.[index] ?? ''] },
+            timing,
+          ),
+        ),
+        this.band().nativeElement.animate(
+          { opacity: [1, 0, 0], offset: [0, BAND_GONE_BY, 1] },
+          timing,
+        ),
+      ],
+    };
+  }
+}
+
+function placeOf({ x, y }: RowStep): string {
+  return `translate(${px(x)}, ${px(y)})`;
+}
+
+function turnAt(morph: number): Turn {
+  if (morph === 1) return 'play';
+  return morph === 0 ? 'rest' : 'pause';
+}
