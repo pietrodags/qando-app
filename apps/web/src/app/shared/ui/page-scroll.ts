@@ -123,9 +123,8 @@ interface Returning {
 }
 
 /**
- * Scrolls the page to `top` once it is tall enough, unless the person does anything before. Told by
- * its size, and not at the navigation's end: what it shows arrives later, and a focus moved to it
- * would scroll the page away.
+ * Not scrolled just once, at the navigation's end: what the page shows arrives later, and a focus
+ * moved to it would scroll the page away.
  */
 function returnTo(top: number, scrolled: () => void): Returning {
   let waiting = true;
