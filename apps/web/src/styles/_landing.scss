@@ -124,8 +124,8 @@
 }
 
 // For `ClearCorners`, which says how far its box has gone up: `--up`. On a wide screen the corners
-// alone, as the tour's title may be between them; on a wider one there is nothing under them. What
-// reaches out of the box is not drawn.
+// alone, as the tour's title may be between them; from 1320px on no words or cards reach them, the
+// room of the scrollbars taken. What reaches out of the box is not drawn.
 @mixin clear-corners {
   &.under {
     --logo-end: calc(var(--q-header-side) + var(--q-logo-height) * 2768 / 609 + var(--q-space-7));
