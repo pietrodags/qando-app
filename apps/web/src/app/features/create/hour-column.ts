@@ -19,6 +19,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
@@ -97,7 +98,6 @@ const PLACE_PX = 40;
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
     '[class.quiet]': 'quiet()',
-    '[class.just-saved]': 'justSaved()',
     '(document:pointerdown)': 'pressed($event)',
     '(document:pointerup)': 'pressElsewhere.set(false)',
     '(focusout)': 'left($event)',
@@ -182,11 +182,6 @@ export class HourColumn {
   protected readonly pressElsewhere = signal(false);
   /** The hours under the mouse neither light nor take the tint. */
   protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
-  /** Until anything else changes how the hours look. */
-  protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
-    source: () => [this.times(), this.editing(), this.drawing(), this.viewed(), this.hovered()],
-    computation: () => false,
-  });
   private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
     const edit = this.editing();
@@ -418,9 +413,17 @@ export class HourColumn {
    */
   protected save(row: HourRow, event: MouseEvent): void {
     if (row.time === null || (event.detail > 0 && !row.offered)) return;
+    const hours = hoursOf(row.time);
     this.change(saveTime(this.times(), row.time));
-    this.justSaved.set(true);
     this.focus(row.hour);
+    // Fading behind the saved time's, the wide band of the marks would be cut into its hours.
+    afterNextRender(
+      () => {
+        const rows = [...this.host.querySelectorAll('.row')];
+        endFades(rows.filter((_, hour) => hours.includes(hour)));
+      },
+      { injector: this.injector },
+    );
   }
 
   /** `null` for a press on the pill of the time being edited, which only ends the edit. */

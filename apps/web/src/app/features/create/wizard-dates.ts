@@ -21,6 +21,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { latestOptionDate } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { AskFirstButton } from '../../shared/ui/ask-first-button';
+import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
@@ -300,11 +301,6 @@ export class WizardDates implements OnInit {
     source: computed<readonly DateRange[]>(() => this.selection().ranges),
     computation: () => false,
   });
-  /** Until anything else changes how the days look. */
-  protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
-    source: () => [this.selection(), this.drag(), this.viewed(), this.hovered()],
-    computation: () => false,
-  });
   protected readonly savable = computed<boolean>(
     () => !this.making() && this.grid().days.some(({ range }) => range !== null),
   );
@@ -409,10 +405,15 @@ export class WizardDates implements OnInit {
     if (this.still()) return;
     this.rereadToday();
     this.selection.update((selection) => saveRange(selection, range));
-    // Its press would unpin it all the same (`clicked`), and end `justSaved` as it does.
-    this.pinned.set(null);
-    this.justSaved.set(true);
     this.focusDay(day);
+    // Fading behind the saved range's, the band of the marks would be cut into its days.
+    afterNextRender(
+      () => {
+        const days = this.dayButtons().map(({ nativeElement }) => nativeElement);
+        endFades(days.filter(({ dataset }) => holds(range, dataset['date'] ?? '')));
+      },
+      { injector: this.injector },
+    );
   }
 
   protected remove(range: DateRange): void {

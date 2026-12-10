@@ -2220,33 +2220,19 @@ describe('WizardDates', () => {
       expect(tabStops()).toEqual(['19']);
     });
 
-    it.each([
-      ['another change of the dates', () => click(day(26))],
-      ['the mouse is on a day', () => enter(day(24))],
-      ['the mouse is on a saved range', () => enter(all('.pill-view')[0]!.parentElement!)],
-      ['a range is begun', () => hold(day(24))],
-    ])('turns its range into a saved one at once, until %s', async (_, next) => {
-      const atOnce = (): boolean => grid().classList.contains('just-saved');
-      await render('2026-06', { ...ranges([17, 19]), saved: ranges([22, 23]).ranges });
+    it('turns the days of its range into saved ones at once, and no other', async () => {
+      const ended: string[] = [];
+      await render('2026-06', ranges([17, 19], [22, 23]));
+      for (const each of all('.day')) {
+        const finish = (): number => ended.push(each.textContent.trim());
+        Object.defineProperty(each, 'getAnimations', { value: () => [{ finish }] });
+      }
       await click(day(25));
-      expect(atOnce()).toBe(false);
-
-      await click(plusOn(19)!);
-      expect(atOnce()).toBe(true);
-      await next();
-
-      expect(atOnce()).toBe(false);
-    });
-
-    it('turns its range into a saved one at once, also when another one is pinned', async () => {
-      await render('2026-06', { ...ranges([17, 19]), saved: ranges([22, 23]).ranges });
-      await click(all('.pill-view')[0]!);
-      expect(viewed().pinned).toBe(true);
+      expect(ended).toEqual([]);
 
       await click(plusOn(19)!);
 
-      expect(viewed().pinned).toBe(false);
-      expect(grid().classList).toContain('just-saved');
+      expect(ended).toEqual(['17', '18', '19']);
     });
 
     it('is on the month’s last day when its range goes on, and saves the whole range', async () => {
