@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { HOLD_MS } from '../../shared/ui/long-press';
 import { Hand, type Spot } from './hand';
+import { lessMotion } from './less-motion';
 
 const START_MS = 150;
 const LOOP_PAUSE_MS = 900;
@@ -129,7 +130,7 @@ export class DemoCard {
 
   private play(): void {
     if (this.run !== null) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (lessMotion()) return;
     const run = { stopped: false };
     this.run = run;
     this.rested = false;

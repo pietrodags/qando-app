@@ -45,9 +45,7 @@ describe('FinishDemo', () => {
     });
     installTestScreen();
     TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([])] });
-    fixture = TestBed.createComponent(Host);
-    fixture.detectChanges();
-    fixture.detectChanges();
+    show();
   });
 
   afterEach(() => {
@@ -55,6 +53,12 @@ describe('FinishDemo', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
+
+  function show(): void {
+    fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    fixture.detectChanges();
+  }
 
   function find(selector: string): HTMLElement | null {
     return (fixture.nativeElement as HTMLElement).querySelector(selector);
@@ -195,5 +199,16 @@ describe('FinishDemo', () => {
     expect(text('[data-field="email"]')).toBe('tu@email.com');
     expect(find('.blinking')).toBeNull();
     Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  });
+
+  it('shows the link with less motion, as it never plays', () => {
+    fixture.destroy();
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+    show();
+
+    expect(text('.title')).toBe('¡Hecho!');
+    expect(find('.finish')).toBeNull();
+    expect(find('.face')?.classList).toContain('bare');
+    expect(find('.toast')).toBeNull();
   });
 });

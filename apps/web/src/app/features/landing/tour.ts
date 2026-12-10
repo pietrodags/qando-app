@@ -15,6 +15,7 @@ import { Demo, DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
 import { FinishDemo } from './finish-demo';
 import { type Shot, px } from './lens-pose';
+import { lessMotion } from './less-motion';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
 import { Tallest } from './tallest';
@@ -299,10 +300,6 @@ export class Tour {
       ],
     };
   }
-}
-
-function lessMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function placeOf({ x, y }: RowStep): string {

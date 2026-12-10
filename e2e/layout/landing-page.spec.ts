@@ -147,11 +147,10 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
-test('With less motion the last step stays as it starts, its fields empty', async ({ page }) => {
+test('With less motion the last step shows the link to share', async ({ page }) => {
   await toStep(page, 3);
-  await expect(card(page, 3).locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
-  await page.waitForTimeout(1500);
-  await expect(card(page, 3).locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(card(page, 3).locator('app-create-done .link')).toHaveText(/\/vote\//);
+  await expect(card(page, 3).locator('.note-toggle')).toHaveCount(0);
 });
 
 test('With less motion the days and the hours stay as they start, with some marked', async ({

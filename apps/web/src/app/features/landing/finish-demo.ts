@@ -16,6 +16,7 @@ import type { CreatedEvent } from '../create/wizard-finish';
 import { type Actor, Demo } from './demo-card';
 import { BLANK, type Field, type FilledIn, FinishForm } from './finish-form';
 import type { Spot } from './hand';
+import { lessMotion } from './less-motion';
 import { Take } from './take';
 
 // Off the middle, for what they press to show.
@@ -74,6 +75,12 @@ export class FinishDemo extends Demo {
     this.ownCard.set(false);
     this.filledIn.set(BLANK);
     this.take.update((take) => take + 1);
+  }
+
+  override rest(): void {
+    this.reset();
+    // Never played then, it would never come to the link that its step is about.
+    this.ownCard.set(lessMotion());
   }
 
   override async play(actor: Actor): Promise<void> {
