@@ -83,6 +83,19 @@ describe('WizardTimes', () => {
       const set = Number.parseFloat(list.style.blockSize);
       return Number.isNaN(set) ? 24 * ROW + 23 * GAP : set;
     };
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const list = this.parentElement;
+      return list?.classList.contains('hours')
+        ? listTop + [...list.children].indexOf(this) * (ROW + GAP)
+        : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.parentElement?.classList.contains('hours') ? ROW : 0;
+    });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -96,11 +109,6 @@ describe('WizardTimes', () => {
       if (this.classList.contains('column')) {
         const place = [...(this.parentElement?.children ?? [])].indexOf(this);
         return { left: 16 + place * STRIDE, top: 0, bottom: 0 } as DOMRect;
-      }
-      const list = this.parentElement;
-      if (list?.classList.contains('hours')) {
-        const top = listTop + [...list.children].indexOf(this) * (ROW + GAP) - list.scrollTop;
-        return { top, bottom: top + ROW } as DOMRect;
       }
       if (this.classList.contains('clear-place')) return { height: placeHeight } as DOMRect;
       return { top: 0, bottom: 0, height: 0 } as DOMRect;

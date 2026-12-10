@@ -72,14 +72,17 @@ describe('SavedPills', () => {
 
   function layOut(): void {
     const top = 100;
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      if (this === list()) return { top, bottom: top + list().clientHeight } as DOMRect;
       const index = Array.from(list().children).indexOf(this);
-      if (index === -1) return { top: 0, bottom: 0 } as DOMRect;
-      const start = top + index * (PILL + GAP) - list().scrollTop;
-      return { top: start, bottom: start + PILL } as DOMRect;
+      return index === -1 ? 0 : top + index * (PILL + GAP);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = Array.from(list().children).indexOf(this);
+      return index === -1 ? 0 : PILL;
     });
     Object.defineProperty(list(), 'scrollHeight', {
       get: () => list().children.length * (PILL + GAP) - GAP,

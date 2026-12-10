@@ -1059,13 +1059,17 @@ describe('HourColumn, its saved times', () => {
       function laidOut(): { list: HTMLElement; scrolls: ScrollToOptions[] } {
         const list = host().querySelector<HTMLElement>('.hours')!;
         const top = 100;
-        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
           this: HTMLElement,
         ) {
-          if (this === list) return { top, bottom: top + list.clientHeight } as DOMRect;
           const index = Array.from(list.children).indexOf(this);
-          const start = top + Math.max(index, 0) * (ROW + GAP) - list.scrollTop;
-          return { top: start, bottom: start + ROW } as DOMRect;
+          return index === -1 ? 0 : top + index * (ROW + GAP);
+        });
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+          this: HTMLElement,
+        ) {
+          const index = Array.from(list.children).indexOf(this);
+          return index === -1 ? 0 : ROW;
         });
         Object.defineProperty(list, 'scrollHeight', { value: 24 * ROW + 23 * GAP });
         Object.defineProperty(list, 'clientHeight', { value: 9 * ROW + 8 * GAP });

@@ -40,6 +40,18 @@ describe('HourColumn', () => {
 
   function layOut(): void {
     const top = 100;
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = Array.from(list().children).indexOf(this);
+      return index === -1 ? 0 : top + index * (ROW + GAP);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const index = Array.from(list().children).indexOf(this);
+      return index === -1 ? 0 : ROW;
+    });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -48,8 +60,9 @@ describe('HourColumn', () => {
       const index = Array.from(list().children).indexOf(this);
       // The column itself, and what is not a row: 60 px above the list and 10 px before its rows.
       if (index === -1) return { top: top - 60, bottom: top - 60, left: 100 } as DOMRect;
-      const start = top + index * (ROW + GAP) - list().scrollTop;
-      return { top: start, bottom: start + ROW, left: 110, width: 70, height: ROW } as DOMRect;
+      const { offsetHeight: height } = this;
+      const start = this.offsetTop - list().scrollTop;
+      return { top: start, bottom: start + height, left: 110, width: 70, height } as DOMRect;
     });
     Object.defineProperty(list(), 'scrollHeight', { value: 24 * ROW + 23 * GAP });
     Object.defineProperty(list(), 'clientHeight', {
