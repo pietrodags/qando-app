@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NavigationEnd, Router, provideRouter } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, Router, provideRouter } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import {
@@ -23,6 +23,21 @@ describe('providePageScroll', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     page = installScrollingPage(0);
     observer = installResizeObserver();
+    await load();
+  });
+
+  afterEach(async () => {
+    // Another navigation ends what still waits for the page to be tall enough.
+    await follow('/end');
+    observer.uninstall();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    removeScrollingPage();
+  });
+
+  /** Loads the app at `/first`, scrolled by the browser 70 px down. */
+  async function load(): Promise<void> {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -41,25 +56,18 @@ describe('providePageScroll', () => {
     page.scroll(70);
     router.initialNavigation();
     await vi.waitUntil(() => router.navigated);
-  });
-
-  afterEach(() => {
-    // What is left waiting for the page to grow ends with another navigation.
-    TestBed.resetTestingModule();
-    observer.uninstall();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-    removeScrollingPage();
-  });
+  }
 
   async function follow(url: string): Promise<void> {
     await router.navigateByUrl(url);
   }
 
   /** The browser's "back" or "forward": the browser scrolls the page by itself once it has told. */
-  async function go(steps: -1 | 1): Promise<void> {
+  async function go(steps: number): Promise<void> {
     const ended = firstValueFrom(
-      router.events.pipe(filter((event) => event instanceof NavigationEnd)),
+      router.events.pipe(
+        filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped),
+      ),
     );
     location.historyGo(steps);
     page.scroll(555);
@@ -92,6 +100,7 @@ describe('providePageScroll', () => {
     async (url) => {
       await follow(url);
       expect(page.y()).toBe(70);
+      expect(location.path(true)).toBe(url);
 
       await follow('/first');
       expect(page.y()).toBe(70);
@@ -167,22 +176,46 @@ describe('providePageScroll', () => {
     expect(page.y()).toBe(300);
   });
 
-  it('keeps the place left when the browser, the page scrolled, tells that the fragment changed too', async () => {
+  it('keeps the places when the browser tells that the fragment changed too', async () => {
     await follow('/first#block');
+    page.scroll(300);
     await follow('/second');
     page.scroll(120);
 
     const gone = go(-1);
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await gone;
+    observer.draw();
+    expect(page.y()).toBe(300);
+
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    page.scroll(340);
     await go(1);
+    observer.draw();
+    expect(page.y()).toBe(120);
+
+    await go(-1);
+    observer.draw();
+    expect(page.y()).toBe(340);
+  });
+
+  it('keeps apart two pages of the history at the same address', async () => {
+    page.scroll(300);
+    await follow('/editor');
+    await router.navigateByUrl('/first', { replaceUrl: true });
+    page.scroll(200);
+
+    await go(-1);
+    page.scroll(120);
+    await follow('/second');
+    await go(-1);
     observer.draw();
 
     expect(page.y()).toBe(120);
   });
 
-  it.each([null, { navigationId: 99 }])(
-    'leaves to the browser a page whose history it did not see (%o)',
+  it.each([null, { navigationId: 1 }])(
+    'leaves to the browser a page whose place it does not know (%o)',
     async (state) => {
       location.replaceState('/first', '', state);
       await follow('/second');
@@ -195,11 +228,13 @@ describe('providePageScroll', () => {
     },
   );
 
-  it('takes no place of another page for one whose history it did not see', async () => {
-    const firstPage: unknown = location.getState();
+  it('takes no place for a page of the history from before the app was loaded again', async () => {
+    const before: unknown = location.getState();
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(performance.timeOrigin + 1000);
+    await load();
     page.scroll(300);
     await follow('/second');
-    location.replaceState('/other', '', firstPage);
+    location.replaceState('/first', '', before);
     await follow('/third');
     const scrolls = page.scrolls();
 
@@ -213,11 +248,32 @@ describe('providePageScroll', () => {
     await follow('/third');
     location.replaceState('/sent-on', '', location.getState());
     await follow('/second');
+    page.scroll(120);
 
     await go(-1);
-
     expect(router.url).toBe('/first');
     expect(page.y()).toBe(0);
+
+    await go(1);
+    observer.draw();
+    expect(page.y()).toBe(120);
+  });
+
+  it('keeps the place of a page gone back through before it was tall enough for it', async () => {
+    await follow('/second');
+    page.scroll(300);
+    await follow('/third');
+    page.reaches(0);
+    await go(-1);
+    observer.draw();
+    expect(page.y()).toBe(0);
+
+    await go(-1);
+    page.reaches(TALL);
+    await go(1);
+    observer.draw();
+
+    expect(page.y()).toBe(300);
   });
 
   describe('back on a page still too short for the place it was left at', () => {

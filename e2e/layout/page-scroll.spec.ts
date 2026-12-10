@@ -7,7 +7,6 @@ const resultsId = 'r'.repeat(22);
 const option = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 const common = { title: 'Cena de verano', timeZone: 'Europe/Madrid', voters: 2 };
 
-/** The event confirmed, with a link to its results at the end of its management page. */
 const event = {
   ...common,
   deadline: '2026-07-01',
@@ -42,7 +41,6 @@ async function expectScrolled(page: Page, to: number): Promise<void> {
   }).toPass();
 }
 
-/** Scrolls the page as far as it goes; returns how far that is. */
 async function toTheEnd(page: Page): Promise<number> {
   await page.evaluate(async () => {
     await document.fonts.ready;

@@ -3,9 +3,9 @@ import { restoreWindow, setWindow } from './window-values';
 
 export interface ScrollingPage {
   y(): number;
-  /** The person scrolls the page `to` px down: not counted in `scrolls`. */
+  /** The person, or the browser, scrolls the page `to` px down. */
   scroll(to: number): void;
-  /** The page scrolls no further than `to` px from now on; as far as it is asked until then. */
+  /** From now on, `window.scrollTo` scrolls the page no further than `to` px; `scroll` does. */
   reaches(to: number): void;
   /** How many times the page was scrolled by `window.scrollTo`. */
   scrolls(): number;

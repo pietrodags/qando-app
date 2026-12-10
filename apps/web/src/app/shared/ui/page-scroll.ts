@@ -5,11 +5,13 @@ import {
   inject,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, NavigationStart, Router } from '@angular/router';
 import { onPageInput } from './page-input';
 
-/** How long a page gone back to has to become as tall as it was left. */
+/** How long a page gone back to has to become tall enough for where it was left. */
 const ARRIVAL_MS = 5000;
+
+const ENTRY = 'pageEntry';
 
 /**
  * Starts with the app. A page opened from a link shows from its top; one the browser goes back or
@@ -22,63 +24,86 @@ export function providePageScroll(): EnvironmentProviders {
 
 @Service()
 class PageScroll {
-  /** By the page's place in the history (`placeOf`). */
+  private readonly location = inject(Location);
   private readonly leftAt = new Map<string, number>();
-  private shown: { readonly id: number; readonly path: string } | null = null;
-  private start!: NavigationStart;
-  private stopReturning: () => void = () => undefined;
+  /** The history's entry of the page that shows; null while the browser goes to another. */
+  private entry: string | null = null;
+  private path: string | null = null;
+  private goingBack = false;
+  private returning: Returning = { waits: () => false, stop: () => undefined };
 
   constructor() {
-    // The router starts its navigation later, when the browser has already scrolled the page.
-    inject(Location).subscribe(({ type }) => {
-      if (type === 'popstate') this.leave();
+    this.location.subscribe(({ type }) => {
+      if (type !== 'popstate') return;
+      // The router starts its navigation later, when the browser has already scrolled the page.
+      this.leave();
+      this.entry = null;
     });
     inject(Router).events.subscribe((event) => {
-      if (event instanceof NavigationStart) this.leaveFor(event);
-      else if (event instanceof NavigationEnd) this.show(event);
+      if (event instanceof NavigationStart) {
+        this.leave();
+        this.returning.stop();
+        this.goingBack = event.navigationTrigger === 'popstate';
+      } else if (event instanceof NavigationSkipped) {
+        // To another entry of the same address, too.
+        this.entry = this.entryNow(event.id);
+      } else if (event instanceof NavigationEnd) {
+        this.show(event);
+      }
     });
   }
 
   private leave(): void {
-    if (this.shown) this.leftAt.set(placeOf(this.shown.id, this.shown.path), window.scrollY);
-  }
-
-  private leaveFor(start: NavigationStart): void {
-    this.stopReturning();
-    this.start = start;
-    if (start.navigationTrigger !== 'popstate') this.leave();
+    if (this.entry !== null && !this.returning.waits()) {
+      this.leftAt.set(this.entry, window.scrollY);
+    }
   }
 
   private show({ id, urlAfterRedirects }: NavigationEnd): void {
-    const before = this.shown;
-    const path = urlAfterRedirects.replace(/[?#].*/, '');
-    this.shown = { id, path };
-    if (before === null || before.path === path) return;
-    if (this.start.navigationTrigger !== 'popstate') {
+    const before = this.path;
+    this.path = urlAfterRedirects.replace(/[?#].*/, '');
+    this.entry = this.entryNow(id);
+    if (before === null || before === this.path) return;
+    if (!this.goingBack) {
       scrollPage(0);
       return;
     }
-    const top = this.leftAt.get(placeOf(this.start.restoredState?.navigationId, path));
-    if (top !== undefined) this.stopReturning = returnTo(top);
+    const top = this.leftAt.get(this.entry);
+    if (top !== undefined) this.returning = returnTo(top);
+  }
+
+  /**
+   * Kept in the history's state. The router's own number of the entry changes each time the browser
+   * goes back to it, and starts again when the app is loaded again.
+   */
+  private entryNow(navigationId: number): string {
+    const state = this.location.getState() as Readonly<Record<string, unknown>> | null;
+    const known = state?.[ENTRY];
+    if (typeof known === 'string') return known;
+    const entry = `${performance.timeOrigin} ${navigationId}`;
+    this.location.replaceState(this.location.path(true), '', { ...state, [ENTRY]: entry });
+    return entry;
   }
 }
 
-/** With its path: the router counts its navigations from one again when the page is reloaded. */
-function placeOf(navigationId: number | undefined, path: string): string {
-  return `${navigationId} ${path}`;
+interface Returning {
+  waits(): boolean;
+  stop(): void;
 }
 
 /**
  * Scrolls the page to `top` once it is tall enough, unless the person does anything before. Told by
  * its size, and not at the navigation's end: what it shows arrives later, and a focus moved to it
- * would scroll the page away. Returns what stops it.
+ * would scroll the page away.
  */
-function returnTo(top: number): () => void {
+function returnTo(top: number): Returning {
+  let waiting = true;
   const observer = new ResizeObserver(() => {
     scrollPage(top);
     if (Math.abs(window.scrollY - top) < 1) stop();
   });
   const stop = (): void => {
+    waiting = false;
     observer.disconnect();
     ignoreInput();
     clearTimeout(limit);
@@ -86,7 +111,7 @@ function returnTo(top: number): () => void {
   const ignoreInput = onPageInput(stop);
   const limit = setTimeout(stop, ARRIVAL_MS);
   observer.observe(document.body);
-  return stop;
+  return { waits: () => waiting, stop };
 }
 
 function scrollPage(top: number): void {
