@@ -9,7 +9,6 @@ import tokensSource from './_tokens.scss' with { loader: 'text' };
 function tokens(): Map<string, string> {
   // Its other mixins' properties are no tokens: some have their value from a component's script.
   const landingTokens = /^@mixin tokens \{.*?^\}/ms.exec(landingSource)?.[0] ?? '';
-  // The landing's last: of a token with two values, the first is the one read.
   return readCustomProperties(paletteSource + tokensSource + landingTokens);
 }
 

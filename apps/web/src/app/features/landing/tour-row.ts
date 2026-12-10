@@ -19,18 +19,16 @@ const GAP = 20;
 const GAP_NARROW = 8;
 // The least room at the row's sides, as a share of the screen's width.
 const ROW_SIDE = 0.04;
-// A tile's width, as a share of a card's: at most, and at least beside the card in focus.
+// A tile's width, as a share of a card's, at most.
 const TILE_MOST = 0.55;
-const TILE_LEAST = 0.42;
-// A tile's size once one of the cards is in focus, as a share of what it was before, and how far
-// down it stands then, as a share of the height that it loses.
+// A tile's size once the row is open, as a share of what it was before, and how far down it stands
+// then, as a share of the height that it loses.
 const ASIDE = 0.8;
 const ASIDE_LOWERED = 0.35;
 // The size a card comes to the focus at, as a share of its own, before it swells.
 const ARRIVES_AT = 0.94;
 
 const EDGE = 16;
-// Where the heading stands, as a share of the screen's height.
 const HEADING_TOP = 0.05;
 // On a narrow screen the heading, nearly as wide as it, starts under the account's corner.
 const UNDER_CORNER = 59;
@@ -39,6 +37,8 @@ const HEADING_GAP = 36;
 // screen's height.
 const DROP = 0.08;
 const DOTS_ROOM = 36;
+// A card reaches past the end of a window lower than this leaves it.
+const ROOM_LEAST = 160;
 
 // The page's background turns green over the last `GREEN_OVER` screen heights before the tour, or
 // from the page's first `GREEN_FROM`, and back from `GREEN_STAYS` before the tour leaves to
@@ -77,11 +77,9 @@ export interface RowStep {
   readonly y: number;
   /** How far the cards that swell push it aside, over `x`. */
   readonly push: number;
-  /** 0 the tile, 1 the card. */
   readonly morph: number;
-  /** The tile's width. */
   readonly tile: number;
-  /** The size the card is drawn at when whole: less than 1 where the screen is too low for it. */
+  /** The size the card is drawn at when whole: 1 is its own. */
   readonly whole: number;
 }
 
@@ -120,9 +118,9 @@ export function greenAt(screens: number, opening: number): number {
 }
 
 /**
- * Where everything in the row is. With the focus on the first step, every place but its `push` is
- * linear in `open`, so its two ends make the whole move; the band's opacity is, up to
- * `BAND_GONE_BY`. `swelled` is how far each card has grown as it plays, as a `Swell` says.
+ * Where everything in the row is. With the focus on the first step, every place is linear in
+ * `open`, so its two ends make the whole move; the band's opacity is, up to `BAND_GONE_BY`.
+ * `swelled`, how far each card has grown as it plays (`Swell`), changes no place, only its `push`.
  */
 export function rowAt(
   screen: RowScreen,
@@ -132,15 +130,15 @@ export function rowAt(
   const { width, height, headingHeight, cardWidth, cardTop, cardHeights } = screen;
   const headingTop = Math.max(width < NARROW ? UNDER_CORNER : EDGE, HEADING_TOP * height);
   const top = headingTop + headingHeight + HEADING_GAP;
-  const room = height - DOTS_ROOM - top - cardTop;
+  const room = Math.max(height - DOTS_ROOM - top - cardTop, ROOM_LEAST);
   const gap = width < NARROW ? GAP_NARROW : GAP;
 
   const across = (width * (1 - 2 * ROW_SIDE) - LAST * gap) / (STEPS * cardWidth);
   const lowest = room / (cardWidth * TILE_RATIO);
   const small = Math.min(TILE_MOST, across, lowest);
-  const beside = Math.min(Math.max(small, TILE_LEAST), lowest);
-  const aside = beside * ASIDE;
-  const lowered = cardWidth * (beside - aside) * TILE_RATIO * ASIDE_LOWERED;
+  // On a phone a tile is already as wide as its pill.
+  const aside = width < NARROW ? small : small * ASIDE;
+  const lowered = cardWidth * (small - aside) * TILE_RATIO * ASIDE_LOWERED;
 
   const cards = cardHeights.map((tall, step) => {
     const near = Math.min(Math.abs(step - focus), 1);
@@ -203,6 +201,9 @@ function easeInOut(t: number): number {
 function shareOf(value: number, from: number, to: number): number {
   return Math.min(Math.max((value - from) / (to - from), 0), 1);
 }
+
+/** `smooth` as a CSS easing. */
+export const OPENING_EASE = 'cubic-bezier(0.33333, 0, 0.66667, 1)';
 
 function smooth(t: number): number {
   return t * t * (3 - 2 * t);

@@ -19,12 +19,10 @@ const PHONE: RowScreen = {
 const CLOSED = { open: 0, focus: 0 };
 const SWELLED = [1, 1, 1, 1];
 
-/** How wide a step is drawn: its tile's width, its card's, or between both. */
 function drawn(screen: RowScreen, { morph, tile, whole }: RowStep): number {
   return tile + (screen.cardWidth * whole - tile) * morph;
 }
 
-/** The drawn sides of each step, from the middle of the screen. */
 function sides(screen: RowScreen, steps: readonly RowStep[]) {
   return steps.map((step) => {
     const middle = step.x + step.push + screen.cardWidth / 2;
@@ -91,9 +89,19 @@ describe('rowAt', () => {
 
     for (const { y, tile } of steps) expect(y + 60 + tile * 1.29).toBeCloseTo(480 - 36);
     const opened = rowAt(low, { open: 1, focus: 0 }).steps[1]!;
-    expect(opened.tile).toBeLessThan(0.42 * 630);
     expect(opened.tile).toBeCloseTo(0.8 * steps[1]!.tile);
     expect(opened.y + 60 + opened.tile * 1.29).toBeLessThan(480 - 36);
+  });
+
+  it('never shrinks its cards away on a window too low for them, as a page zoomed in has', () => {
+    const lowest = { ...PHONE, width: 341, height: 156 };
+
+    const closed = rowAt(lowest, CLOSED).steps;
+    const opened = rowAt(lowest, { open: 1, focus: 1 }, SWELLED).steps;
+
+    for (const { tile } of closed) expect(tile).toBeGreaterThan(60);
+    expect(opened[1]!.whole).toBeCloseTo(160 / 420);
+    expect(opened[1]!.y).toBeCloseTo(closed[1]!.y);
   });
 
   it('has the cards nearer one another on a phone', () => {
@@ -114,7 +122,7 @@ describe('rowAt', () => {
     for (const gap of gaps(LAPTOP, steps)) expect(gap).toBeCloseTo(20);
   });
 
-  it('makes the tiles smaller as the first card grows, and no larger until their turn comes', () => {
+  it('makes the tiles smaller as the first card grows, and no larger until their turn', () => {
     const tile = rowAt(LAPTOP, CLOSED).steps[2]!.tile;
     expect(rowAt(LAPTOP, { open: 0.5, focus: 0 }).steps[2]!.tile).toBeCloseTo(0.9 * tile);
     for (const focus of [0, 0.3, 0.7, 1]) {
@@ -122,6 +130,18 @@ describe('rowAt', () => {
       expect(steps[2]!.tile).toBeCloseTo(0.8 * tile);
       expect(steps[3]!.tile).toBeCloseTo(0.8 * tile);
     }
+  });
+
+  it('keeps the tiles as small as they are on a phone, where they are as wide as their pills', () => {
+    const { tile, y } = rowAt(PHONE, CLOSED).steps[2]!;
+    for (const open of [0.5, 1]) {
+      const [first, , third] = rowAt(PHONE, { open, focus: 0 }).steps;
+      expect(third!.tile).toBeCloseTo(tile);
+      expect(third!.y - y).toBeCloseTo(first!.y - y);
+    }
+    const tablet = { ...PHONE, width: 650 };
+    const { steps } = rowAt(tablet, { open: 1, focus: 0 });
+    expect(steps[2]!.tile).toBeCloseTo(0.8 * rowAt(tablet, CLOSED).steps[2]!.tile);
   });
 
   it('stands a tile beside the card in focus lower than it, by part of what it has shrunk', () => {
@@ -134,11 +154,6 @@ describe('rowAt', () => {
     const [first, second, third] = rowAt(LAPTOP, { open: 1, focus: 0.5 }).steps;
     expect(first!.y).toBeCloseTo(second!.y);
     expect(third!.y).toBeCloseTo(second!.y + lowered * (0.5 / 0.85));
-  });
-
-  it('keeps a tile beside the card in focus at a third of a card where the screen is narrow', () => {
-    expect(rowAt(PHONE, CLOSED).steps[0]!.tile).toBeLessThan(0.3 * 370);
-    expect(rowAt(PHONE, { open: 1, focus: 0 }).steps[1]!.tile).toBeCloseTo(0.8 * 0.42 * 370);
   });
 
   it('brings a card to the focus a little smaller than it is, until it swells', () => {

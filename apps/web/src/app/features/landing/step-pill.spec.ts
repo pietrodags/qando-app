@@ -27,7 +27,6 @@ describe('StepPill', () => {
     fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     pill = (fixture.nativeElement as HTMLElement).querySelector('app-step-pill')!;
-    // As wide as what it reads, at 10 px a letter, and 2 px more a letter in bold.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -48,7 +47,6 @@ describe('StepPill', () => {
     return pill.querySelector('.text')!;
   }
 
-  /** Once what plays its turns has loaded. */
   async function ready(): Promise<void> {
     await vi.dynamicImportSettled();
   }

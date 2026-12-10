@@ -37,15 +37,14 @@ function card(page: Page, step: number): Locator {
   return page.locator('app-demo-card').nth(step);
 }
 
-/** Scrolls to where a step of the tour, counted from 0, is in focus. */
 async function toStep(page: Page, step: number): Promise<void> {
   await tour(page).evaluate((section, step) => {
     const top = section.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo(0, top + (step * 1.2 + 0.2) * window.innerHeight);
+    // `HOLD` and `MOVE` of `tour-row.ts`, and some way into the hold.
+    window.scrollTo(0, top + (step * (0.45 + 0.75) + 0.2) * window.innerHeight);
   }, step);
 }
 
-/** The colours of the drawing's ribbons, in its order. */
 async function ribbons(page: Page): Promise<string[]> {
   return page
     .locator('app-waves-background svg.scene stop')
@@ -118,7 +117,9 @@ test('"Cómo funciona" leads to where the first step plays, and gives the tour t
 
   await expect(tour(page)).toBeFocused();
   await expect(page.locator('app-step-pill').first()).toHaveText('Ponle nombre');
-  expect(Math.abs((await box(tour(page))).y)).toBeLessThan(1);
+  const { y } = await box(tour(page));
+  expect(y).toBeLessThanOrEqual(0);
+  expect(y).toBeGreaterThan(-2);
 });
 
 test("Each step's card comes whole to the middle of the screen, under the tour's heading and its own pill", async ({

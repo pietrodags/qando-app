@@ -6,9 +6,8 @@ const REFERENCE = 315;
 // the whole card and no detail.
 const LEAST = 0.45;
 const CARD_RADIUS = 24;
-// A tile's corners, as a share of its width.
 const TILE_RADIUS = 0.06;
-// The least the camera is from the card's nearest corner, as a share of how far that corner comes
+// How far away the camera is at least, as a share of how far the card's nearest corner comes
 // towards it: a card that reached the camera would be drawn inside out.
 const CLEARANCE = 1.45;
 // How much faster than the card straightens its focus clears.
@@ -57,7 +56,6 @@ interface Pose {
   readonly radius: number;
   /** How blurred, 1 in a tile of the reference width. */
   readonly blur: number;
-  /** 1 the tile, 0 the card itself. */
   readonly away: number;
   readonly origin: string;
   readonly transform: string;

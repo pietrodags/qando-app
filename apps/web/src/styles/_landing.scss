@@ -29,13 +29,13 @@
   // The title starts under the date and the time on a window too short for 9svh of room.
   --q-landing-hero-padding: max(
       9svh,
-      var(--q-landing-now-top) + var(--q-landing-now-height) +
+      var(--q-landing-now-top) + var(--q-landing-pill-height) +
         var(--q-space-5) - var(--q-landing-header-height)
     )
     var(--q-space-8) 4svh;
   // Where the wizard's first step card starts.
   --q-landing-now-top: 62px;
-  --q-landing-now-height: 36px;
+  --q-landing-pill-height: 36px;
   --q-landing-hint-drop: 60px;
   --q-landing-hint-icon-drop: -4px;
   --q-landing-header-height: calc(var(--q-logo-height) + 2 * var(--q-space-8));
@@ -56,7 +56,7 @@
 
   --q-landing-foot-logo-height: 16px;
   --q-landing-foot-logo-opacity: 0.8;
-  --q-landing-foot-height: calc(64px + var(--q-landing-now-height) + var(--q-space-7));
+  --q-landing-foot-height: calc(64px + var(--q-landing-pill-height) + var(--q-space-7));
   --q-landing-ending-height: calc(
     100svh - var(--q-landing-foot-height) - var(--q-landing-header-height)
   );
@@ -70,12 +70,10 @@
   --q-tour-title-size: clamp(1.375rem, 2.6vw, 2rem);
   --q-tour-title-width: min(640px, 100% - 32px);
   --q-tour-step-width: min(630px, 100% - 20px);
-  --q-tour-pill-height: 36px;
   --q-tour-dot-size: 7px;
   --q-tour-dot-bg: rgba(0, 0, 0, 0.16);
   --q-tour-dot-current-size: 1.35;
 
-  --q-demo-field-height: calc(1.5em + 2 * var(--q-space-6));
   --q-demo-caret-width: 1.5px;
   --q-demo-caret-height: 1.15em;
   --q-demo-caret-gap: 1px;
@@ -92,7 +90,6 @@
 
   --q-lens-plate-shadow: 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-lens-rim-shadow: inset 2px 2px 3px #fff;
-  // A lamp over the far corner and the picture's darker edges.
   --q-lens-light:
     radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
     radial-gradient(130% 120% at 45% 45%, transparent 55%, rgba(70, 60, 40, 0.16) 100%);
@@ -127,6 +124,21 @@
     --q-demo-caret-blink: 0ms;
     --q-demo-pointer-press: 0ms;
   }
+}
+
+@mixin pill {
+  display: inline-flex;
+  align-items: center;
+  height: var(--q-landing-pill-height);
+  padding: 0 var(--q-space-7);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-popover);
+  color: var(--q-text);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-medium);
+  white-space: nowrap;
 }
 
 @mixin heading($size: var(--q-landing-heading-size)) {

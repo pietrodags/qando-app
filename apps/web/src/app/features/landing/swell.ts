@@ -1,7 +1,7 @@
 interface Spring {
   /** How fast it pulls, in radians a second. */
   readonly pull: number;
-  /** 1 comes to rest without going past; less, with a bounce. */
+  /** Less than 1: the less, the more it bounces. */
   readonly damping: number;
 }
 

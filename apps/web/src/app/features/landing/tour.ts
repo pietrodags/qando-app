@@ -18,6 +18,7 @@ import { StepPill } from './step-pill';
 import { Swell } from './swell';
 import {
   BAND_GONE_BY,
+  OPENING_EASE,
   type Row,
   type RowScreen,
   type RowStep,
@@ -32,12 +33,9 @@ const ASKS_FROM = 0.6;
 // How far past its end, in pixels, the tour still shows its dots.
 const END_SLACK = 4;
 const STACK = 5;
-// `momentAt`'s opening as a CSS easing.
-const OPENING_EASE = 'cubic-bezier(0.33333, 0, 0.66667, 1)';
 
 interface Step {
   readonly key: 'details' | 'dates' | 'times' | 'finish';
-  /** Of a detail near an edge of the card, which casts its shadow in the tile. */
   readonly shot: Shot;
 }
 
@@ -101,8 +99,9 @@ interface Opening {
   templateUrl: './tour.html',
 })
 export class Tour {
+  private readonly greenness = signal<number>(0);
   /** How green the page's background is, from 0 to 1. */
-  readonly green = signal<number>(0);
+  readonly green = this.greenness.asReadonly();
 
   private readonly section = viewChild.required<ElementRef<HTMLElement>>('section');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
@@ -146,7 +145,8 @@ export class Tour {
 
   /** Glides the page to where the first step plays, at once with less motion. */
   start(): void {
-    window.scrollTo({ top: this.top(), behavior: lessMotion() ? 'instant' : 'smooth' });
+    // A pixel in: a screen whose pixels are a fraction of these may stop short of where it plays.
+    window.scrollTo({ top: this.top() + 1, behavior: lessMotion() ? 'instant' : 'smooth' });
     this.section().nativeElement.focus({ preventScroll: true });
   }
 
@@ -183,7 +183,7 @@ export class Tour {
     this.current.set(nearest);
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
     this.dotted.set(open > 0.5 && left <= END_SLACK);
-    this.green.set(Number(greenAt(screens, opening).toFixed(3)));
+    this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
   }
 
   private swelled(turns: readonly Turn[]): number[] {

@@ -16,7 +16,6 @@ const LOOP_PAUSE_MS = 900;
 const PRESS_MS = 140;
 const REST_FADE_MS = 500;
 
-/** What a wait of a run that was stopped rejects with. */
 const STOPPED = Symbol('stopped');
 
 /** `rest`: what the card shows as a tile. `pause`: as it is, on its way from or to a tile. */
@@ -28,13 +27,11 @@ export interface Spot {
   readonly y: number;
 }
 
-/** What a demo's script can do; once the demo stops, whatever it waits for never comes. */
+/** What a demo's script can do; once the demo stops, whatever it waits for rejects and ends it. */
 export interface Actor {
   wait(ms: number): Promise<void>;
-  /** Gives `write` the text so far, a letter more each time, about `msPerLetter` apart. */
   type(text: string, write: (soFar: string) => void, msPerLetter: number): Promise<void>;
   moveTo(target: Element, spot?: Spot, ms?: number): Promise<void>;
-  /** The pointer goes down and stays down, for a drag. */
   down(): Promise<void>;
   up(): Promise<void>;
   /** Moves to the target and presses it; what the press does is the script's own next line. */
@@ -43,9 +40,7 @@ export interface Actor {
 
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
-  /** Puts what it shows back in its first state. */
   abstract reset(): void;
-  /** Does what a person would do on it. */
   abstract play(actor: Actor): Promise<void>;
 }
 

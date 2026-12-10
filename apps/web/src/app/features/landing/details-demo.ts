@@ -7,7 +7,6 @@ const TYPE_MS = 60;
 const READ_MS = 850;
 const RUB_MS = 22;
 
-/** The wizard's first step: one event's title after another is typed and rubbed out. */
 @Component({
   selector: 'app-details-demo',
   imports: [TranslocoPipe],

@@ -35,7 +35,6 @@ export class LandingPage {
   protected readonly toConnect = `${this.path}#ia`;
 
   protected startTour(press: MouseEvent): void {
-    // With a key held, the browser opens the link somewhere else.
     if (press.ctrlKey || press.metaKey || press.shiftKey || press.altKey) return;
     press.preventDefault();
     this.tour().start();

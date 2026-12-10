@@ -1,17 +1,9 @@
+@use 'landing';
+
 :host {
-  display: inline-flex;
-  align-items: center;
+  @include landing.pill;
+
   gap: var(--q-space-4);
-  height: var(--q-tour-pill-height);
-  padding: 0 var(--q-space-7);
-  border: var(--q-border-edge);
-  border-radius: var(--q-radius-pill);
-  background: var(--q-surface);
-  box-shadow: var(--q-shadow-popover);
-  color: var(--q-text);
-  font-size: var(--q-fs-base);
-  font-weight: var(--q-fw-medium);
-  white-space: nowrap;
 
   &::before {
     content: '';

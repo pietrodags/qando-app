@@ -6,11 +6,17 @@ import { type TestScreen, installTestScreen } from '../../../test/media-queries'
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
-import { CardLens } from './card-lens';
 import { DemoCard } from './demo-card';
-import type { LensView } from './lens-pose';
 import { Tour } from './tour';
-import { type Row, type RowScreen, TOUR_SCREENS, greenAt, momentAt, rowAt } from './tour-row';
+import {
+  type Row,
+  type RowScreen,
+  TILE_RATIO,
+  TOUR_SCREENS,
+  greenAt,
+  momentAt,
+  rowAt,
+} from './tour-row';
 import { Swell } from './swell';
 import styles from './tour.scss' with { loader: 'text' };
 
@@ -22,7 +28,6 @@ const SCREEN: RowScreen = {
   cardTop: 60,
   cardHeights: [300, 301, 302, 303],
 };
-/** Where the tour starts on the page. */
 const TOP = 800;
 const HOLD = 0.45;
 const MOVE = 0.75;
@@ -41,7 +46,7 @@ describe('Tour', () => {
   let fixture: ComponentFixture<Tour>;
   let size: RowScreen;
   let top: number;
-  let drawn: LensView[][];
+  let placings: number;
 
   beforeEach(() => {
     screen = installTestScreen();
@@ -51,7 +56,7 @@ describe('Tour', () => {
     vi.useFakeTimers();
     size = SCREEN;
     top = TOP;
-    drawn = [];
+    placings = 0;
     setWindow('scrollY', 0);
     const lay = (
       property: 'clientWidth' | 'clientHeight' | 'offsetWidth' | 'offsetHeight' | 'offsetTop',
@@ -65,7 +70,11 @@ describe('Tour', () => {
       });
     };
     const isCard = (element: HTMLElement): boolean => cards().includes(element);
-    lay('clientWidth', (element) => (element.matches('.stage') ? size.width : 0));
+    lay('clientWidth', (element) => {
+      if (!element.matches('.stage')) return 0;
+      placings++;
+      return size.width;
+    });
     lay('clientHeight', (element) => (element.matches('.stage') ? size.height : 0));
     lay('offsetWidth', (element) => (isCard(element) ? size.cardWidth : 0));
     lay('offsetTop', (element) => (isCard(element) ? size.cardTop : 0));
@@ -76,9 +85,6 @@ describe('Tour', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, top - window.scrollY, 0, 0),
     );
-    vi.spyOn(CardLens.prototype, 'show').mockImplementation((view) => {
-      drawn.at(-1)!.push(view);
-    });
   });
 
   afterEach(async () => {
@@ -94,18 +100,15 @@ describe('Tour', () => {
 
   function show(): void {
     fixture = TestBed.createComponent(Tour);
-    drawn.push([]);
     fixture.detectChanges();
     frame();
   }
 
   function frame(): void {
-    drawn.push([]);
     vi.advanceTimersToNextFrame();
     fixture.detectChanges();
   }
 
-  /** Scrolls the page to so many screen heights past the tour's top. */
   function scroll(screens: number): void {
     setWindow('scrollY', top + screens * size.height);
     window.dispatchEvent(new Event('scroll'));
@@ -144,6 +147,33 @@ describe('Tour', () => {
 
   function places(): string[] {
     return all('.step').map(({ style }) => style.transform);
+  }
+
+  function isReal(lens: HTMLElement): boolean {
+    return lens.classList.contains('real');
+  }
+
+  function boxes() {
+    return all('app-card-lens').map((lens, step) => {
+      const height = size.cardHeights[step]!;
+      if (isReal(lens)) {
+        const { transform } = lens.querySelector<HTMLElement>('.posed')!.style;
+        const scale = transform === '' ? 1 : Number(/^scale\((.+)\)$/.exec(transform)![1]);
+        return { width: size.cardWidth * scale, height: height * scale };
+      }
+      const value = (name: string): number => parseFloat(lens.style.getPropertyValue(name));
+      return { width: value('--lens-w'), height: height - value('--lens-bottom') };
+    });
+  }
+
+  function boxesOf({ steps }: Row) {
+    return steps.map(({ morph, tile, whole }, step) => ({
+      width: expect.closeTo(tile + (size.cardWidth * whole - tile) * morph, 1) as number,
+      height: expect.closeTo(
+        tile * TILE_RATIO + (size.cardHeights[step]! * whole - tile * TILE_RATIO) * morph,
+        1,
+      ) as number,
+    }));
   }
 
   function pushes(): number[] {
@@ -198,15 +228,41 @@ describe('Tour', () => {
     expect(parseFloat(one('.band').style.height)).toBeCloseTo(band.height);
     expect(one('.band').style.opacity).toBe('1');
     expect(one('section').style.marginTop).toBe(`-${Math.round(lift)}px`);
-    expect(drawn[0]!.map(({ morph }) => morph)).toEqual([0, 0, 0, 0]);
+    expect(boxes()).toEqual(boxesOf(row(-TOP / 900)));
     expect(turns()).toEqual(['rest', 'rest', 'rest', 'rest']);
     expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'paso 4']);
     expect(one('.dots').classList.contains('shown')).toBe(false);
   });
 
+  it("looks in each tile at its step's question", () => {
+    const lay = (property: 'offsetLeft' | 'offsetTop', value: number): void => {
+      vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.matches('.question') ? value : 0;
+      });
+    };
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.closest('.posed');
+    });
+    lay('offsetLeft', 300);
+    lay('offsetTop', 40);
+
+    show();
+
+    // The first looks a little aside of its own.
+    expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
+      '309.45px 65.20px',
+      '300.00px 40.00px',
+      '300.00px 40.00px',
+      '300.00px 40.00px',
+    ]);
+  });
+
   it('follows its own move over what comes before it', () => {
     fixture = TestBed.createComponent(Tour);
-    drawn.push([]);
     fixture.detectChanges();
     top = TOP - 29;
 
@@ -222,15 +278,7 @@ describe('Tour', () => {
 
     expect(places()).toEqual(placesOf(row(-0.4)));
     expect(one('.band').style.opacity).toBe(String(row(-0.4).band.opacity));
-    expect(drawn.at(-1)).toEqual(
-      row(-0.4).steps.map(({ morph, tile, whole }, step) => ({
-        morph,
-        tile,
-        whole,
-        width: 630,
-        height: 300 + step,
-      })),
-    );
+    expect(boxes()).toEqual(boxesOf(row(-0.4)));
     expect(turns()).toEqual(['pause', 'rest', 'rest', 'rest']);
   });
 
@@ -252,10 +300,7 @@ describe('Tour', () => {
     for (const at of [16, 32, 48]) {
       frame();
       playing.follow(true, at);
-      const { steps } = row(0, [playing.at, 0, 0, 0]);
-      expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual(
-        steps.map(({ whole }) => expect.closeTo(whole, 6) as number),
-      );
+      expect(boxes()).toEqual(boxesOf(row(0, [playing.at, 0, 0, 0])));
       expect(pushes()).toEqual(pushesOf(row(0, [playing.at, 0, 0, 0])));
     }
   });
@@ -265,12 +310,13 @@ describe('Tour', () => {
     scroll(0);
 
     vi.advanceTimersByTime(3000);
-    expect(drawn.at(-1)!.slice(-4)[0]!.whole).toBe(1);
+    expect(all('.posed')[0]!.style.transform).toBe('');
+    expect(boxes()[0]).toEqual({ width: 630, height: 300 });
     expect(pushes()).toEqual(pushesOf(row(0, [1, 0, 0, 0])));
-    drawn = [[]];
+    placings = 0;
     vi.advanceTimersByTime(3000);
 
-    expect(drawn.flat()).toEqual([]);
+    expect(placings).toBe(0);
   });
 
   it('shrinks a card that stops playing', () => {
@@ -281,13 +327,7 @@ describe('Tour', () => {
     scroll(HOLD + MOVE / 2);
     vi.advanceTimersByTime(3000);
 
-    const { steps } = row(HOLD + MOVE / 2);
-    expect(
-      drawn
-        .at(-1)!
-        .slice(-4)
-        .map(({ whole }) => whole),
-    ).toEqual(steps.map(({ whole }) => whole));
+    expect(boxes()).toEqual(boxesOf(row(HOLD + MOVE / 2)));
     expect(pushes()).toEqual([0, 0, 0, 0]);
   });
 
@@ -296,13 +336,14 @@ describe('Tour', () => {
     show();
 
     scroll(-0.4);
-    expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual([1, 1, 1, 1]);
+    expect(boxes()).toEqual(boxesOf(row(-0.4, [1, 1, 1, 1])));
     expect(pushes()).toEqual(pushesOf(row(-0.4, [1, 1, 1, 1])));
     scroll(0);
-    expect(drawn.at(-1)!.map(({ whole }) => whole)).toEqual([1, 1, 1, 1]);
-    drawn = [[]];
+    expect(boxes()).toEqual(boxesOf(row(0, [1, 1, 1, 1])));
+    expect(boxes()[0]!.width).toBe(630);
+    placings = 0;
     vi.advanceTimersByTime(3000);
-    expect(drawn.flat()).toEqual([]);
+    expect(placings).toBe(0);
   });
 
   it('goes from one step to the next', () => {
@@ -378,25 +419,25 @@ describe('Tour', () => {
     observer.draw();
     frame();
 
-    expect(drawn.at(-1)!.map(({ height }) => height)).toEqual([400, 400, 400, 900]);
+    expect(boxes()).toEqual(boxesOf(row(-TOP / 900)));
   });
 
   it('is placed once a frame, however much it scrolls', () => {
     show();
-    drawn = [[]];
+    placings = 0;
 
     window.dispatchEvent(new Event('scroll'));
     window.dispatchEvent(new Event('scroll'));
     frame();
 
-    expect(drawn.flat()).toHaveLength(4);
+    expect(placings).toBe(1);
   });
 
   it('waits to be placed until its cards are laid out', () => {
     size = { ...SCREEN, cardWidth: 0 };
     show();
-    expect(drawn.flat()).toEqual([]);
     expect(places()).toEqual(['', '', '', '']);
+    expect(boxes()[0]!.width).toBeNaN();
 
     size = SCREEN;
     observer.draw();
@@ -413,14 +454,14 @@ describe('Tour', () => {
     window.dispatchEvent(new Event('scroll'));
     const frame = asked.mock.results.at(-1)!.value as number;
     fixture.destroy();
-    drawn = [[]];
+    placings = 0;
 
     vi.advanceTimersToNextFrame();
     window.dispatchEvent(new Event('scroll'));
     window.dispatchEvent(new Event('resize'));
     vi.advanceTimersToNextFrame();
 
-    expect(drawn.flat()).toEqual([]);
+    expect(placings).toBe(0);
     expect(forgotten).toHaveBeenCalledWith(frame);
     expect(disconnected).toHaveBeenCalledOnce();
   });
@@ -444,7 +485,7 @@ describe('Tour', () => {
 
     fixture.componentInstance.start();
 
-    expect(scrolled.mock.calls).toEqual([[{ top: TOP, behavior: 'smooth' }]]);
+    expect(scrolled.mock.calls).toEqual([[{ top: TOP + 1, behavior: 'smooth' }]]);
     expect(document.activeElement).toBe(one('section'));
     expect(focused).toHaveBeenCalledWith({ preventScroll: true });
   });
@@ -456,7 +497,7 @@ describe('Tour', () => {
 
     fixture.componentInstance.start();
 
-    expect(scrolled.mock.calls).toEqual([[{ top: TOP, behavior: 'instant' }]]);
+    expect(scrolled.mock.calls).toEqual([[{ top: TOP + 1, behavior: 'instant' }]]);
   });
 
   describe('in a browser that plays moves from the scroll', () => {

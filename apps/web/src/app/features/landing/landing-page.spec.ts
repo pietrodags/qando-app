@@ -11,7 +11,6 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { LandingPage } from './landing-page';
 import { LandingWaves } from './landing-waves';
-import { Tour } from './tour';
 import styles from './landing-page.scss' with { loader: 'text' };
 
 @Component({ template: '' })
@@ -76,18 +75,19 @@ describe('LandingPage', () => {
     }
 
     it('starts the tour', () => {
-      const started = vi.spyOn(Tour.prototype, 'start').mockImplementation(() => undefined);
+      const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 
       const { defaultPrevented } = press();
 
-      expect(started).toHaveBeenCalledOnce();
+      expect(scrolled).toHaveBeenCalledOnce();
+      expect(document.activeElement?.id).toBe('como-funciona');
       expect(defaultPrevented).toBe(true);
     });
 
     it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'])(
       'is left to the browser with %s held',
       (key) => {
-        const started = vi.spyOn(Tour.prototype, 'start').mockImplementation(() => undefined);
+        const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
         // jsdom cannot follow a link.
         page.addEventListener('click', (event) => {
           left = !event.defaultPrevented;
@@ -98,7 +98,7 @@ describe('LandingPage', () => {
         press({ [key]: true });
 
         expect(left).toBe(true);
-        expect(started).not.toHaveBeenCalled();
+        expect(scrolled).not.toHaveBeenCalled();
       },
     );
   });
@@ -159,13 +159,18 @@ describe('LandingPage', () => {
     expect(page.querySelector('app-waves-background button')).toBeNull();
   });
 
-  it('is as green behind as its tour says', () => {
-    const tour = harness.routeDebugElement!.query(By.directive(Tour)).componentInstance as Tour;
+  it('is as green behind as its tour says', async () => {
+    const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
+    const green = (): number => (waves.componentInstance as LandingWaves).green();
+    expect(green()).toBe(0);
+    // Laid out, so that the tour is placed: on the screen already, as nothing is over it.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(630);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(900);
 
-    tour.green.set(0.25);
+    window.dispatchEvent(new Event('scroll'));
+    await new Promise(requestAnimationFrame);
     harness.detectChanges();
 
-    const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
-    expect((waves.componentInstance as LandingWaves).green()).toBe(0.25);
+    expect(green()).toBe(1);
   });
 });

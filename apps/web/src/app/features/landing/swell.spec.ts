@@ -7,7 +7,6 @@ describe('Swell', () => {
     swell = new Swell();
   });
 
-  /** Follows it from a moment, a frame after another, until it is still: what it went through. */
   function seen(plays: boolean, from: number, frame = 16): number[] {
     const all: number[] = [];
     for (let now = from; now < from + 5000; now += frame) {

@@ -10,7 +10,6 @@ const SHOT: Shot = {
 const TILE = { morph: 0, tile: 315, whole: 1, width: 630, height: 300 };
 const FOCUS = { x: 300, y: 40 };
 
-/** The numbers of a CSS function in the pose's transform. */
 function numbers(transform: string, name: string): number[] {
   const inside = new RegExp(`${name}\\(([^)]*)\\)`).exec(transform)?.[1] ?? '';
   return inside.split(',').map(parseFloat);

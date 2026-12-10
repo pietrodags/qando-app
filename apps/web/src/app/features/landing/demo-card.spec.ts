@@ -5,7 +5,6 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
 import styles from './demo-card.scss' with { loader: 'text' };
 
-/** Counts its runs: each writes "a", then "ab", with a press of its target in between. */
 @Component({
   selector: 'app-test-demo',
   template: `<p class="target">{{ shown() }}</p>`,
