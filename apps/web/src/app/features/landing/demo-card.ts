@@ -1,8 +1,8 @@
-import type { ElementRef } from '@angular/core';
 import {
   Component,
   DOCUMENT,
   DestroyRef,
+  ElementRef,
   afterNextRender,
   afterRenderEffect,
   contentChild,
@@ -39,6 +39,8 @@ export interface Actor {
 
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   /** As each play starts. */
   abstract reset(): void;
   /** As the card's tile shows it, and as it stays with less motion. */
@@ -46,6 +48,17 @@ export abstract class Demo {
     this.reset();
   }
   abstract play(actor: Actor): Promise<void>;
+
+  /** What its script is about to use. */
+  protected part(selector: string): HTMLElement {
+    const part = this.find(selector);
+    if (part === null) throw new Error(`The demo has no ${selector}`);
+    return part;
+  }
+
+  protected find(selector: string): HTMLElement | null {
+    return this.host.querySelector<HTMLElement>(selector);
+  }
 }
 
 interface Run {

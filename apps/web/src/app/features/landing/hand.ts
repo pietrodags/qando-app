@@ -41,6 +41,9 @@ export class Hand {
   private over: readonly Element[] = [];
   private pressed: Element | null = null;
   private frame: number | null = null;
+  // Looked for once: at each frame every element of the card is told from them.
+  private foundFace: HTMLElement | null = null;
+  private foundPointer: HTMLElement | null = null;
 
   /** Puts the pointer, unseen, where its first move starts from. */
   park(): void {
@@ -101,11 +104,13 @@ export class Hand {
   }
 
   private get face(): HTMLElement {
-    return this.card.querySelector<HTMLElement>('.face') ?? this.card;
+    this.foundFace ??= this.card.querySelector<HTMLElement>('.face');
+    return this.foundFace ?? this.card;
   }
 
   private get pointer(): HTMLElement {
-    return this.card.querySelector<HTMLElement>('.pointer') ?? this.card;
+    this.foundPointer ??= this.card.querySelector<HTMLElement>('.pointer');
+    return this.foundPointer ?? this.card;
   }
 
   private draw(x: number, y: number): void {

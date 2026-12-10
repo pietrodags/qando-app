@@ -1,11 +1,4 @@
-import {
-  Component,
-  ElementRef,
-  ViewEncapsulation,
-  forwardRef,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, ViewEncapsulation, forwardRef, signal } from '@angular/core';
 import { type DateSelection, NO_DATES } from '../create/date-selection';
 import { WizardDates } from '../create/wizard-dates';
 import { type Actor, Demo } from './demo-card';
@@ -36,7 +29,6 @@ const ON_SWITCH: Spot = { x: 0.5, y: 0.78 };
   providers: [{ provide: Demo, useExisting: forwardRef(() => DatesDemo) }],
 })
 export class DatesDemo extends Demo {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly take = signal<number>(0);
   protected readonly month = signal<string>(demoMonth());
   protected readonly selection = signal<DateSelection>(NO_DATES);
@@ -89,11 +81,5 @@ export class DatesDemo extends Demo {
 
   private dateOf(week: number, weekday: number): string {
     return dayOf(this.month(), week, weekday);
-  }
-
-  private part(selector: string): Element {
-    const part = this.host.querySelector(selector);
-    if (part === null) throw new Error(`The demo of the days has no ${selector}`);
-    return part;
   }
 }

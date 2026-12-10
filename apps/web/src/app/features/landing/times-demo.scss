@@ -1,0 +1,64 @@
+@use 'column-header-size' as header;
+
+.times-demo {
+  // More than one class each, over the step's own styles.
+  app-wizard-times .question {
+    margin-top: 0;
+  }
+
+  // Their line stays: the arrows of the columns are placed under it.
+  app-wizard-times .years {
+    visibility: hidden;
+  }
+
+  app-wizard-times app-step-pager {
+    display: none;
+  }
+
+  // With room for the pill of a saved time, the most a day has: the card is always as tall.
+  .strip {
+    --row: calc(var(--q-space-10) + var(--q-space-3));
+    --row-gap: calc(var(--q-space-2) + var(--q-space-1));
+    --hours: calc(9 * var(--row) + 8 * var(--row-gap) + 2 * var(--q-space-3));
+    --pill: calc(var(--q-space-8) + 3 * var(--q-space-4));
+
+    min-block-size: calc(
+      header.$height + 2 * var(--fold-room) + var(--hours) + var(--pill) + var(--q-space-11)
+    );
+  }
+
+  // Into the hours it joins: drawn at another size, the card would show a line between them.
+  .row:is(.start, .between)::after {
+    inset-block-start: calc(100% - 1px);
+    block-size: calc(var(--row-gap) + 2px);
+  }
+
+  // What the step draws under a real mouse.
+  app-hour-column:not(.quiet) .row:not(.marked) .time.pointed {
+    background-color: var(--q-hover-tint);
+
+    &::before {
+      opacity: 0;
+    }
+  }
+
+  app-hour-column:not(.quiet) .empty .time.pointed {
+    color: var(--q-text-muted);
+  }
+
+  .save.pointed {
+    color: var(--q-danger);
+    transform: scale(1.08);
+  }
+
+  .quarter.pointed:not([aria-disabled='true']) {
+    color: var(--q-text-heading);
+    opacity: 1;
+    transform: scale(1.4);
+  }
+
+  app-column-arrow .arrow.pointed:not([aria-disabled='true']) {
+    color: var(--q-text-heading);
+    transform: scale(1.4);
+  }
+}

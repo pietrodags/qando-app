@@ -17,6 +17,7 @@ import { EmptyDemo } from './empty-demo';
 import { type Shot, px } from './lens-pose';
 import { StepPill } from './step-pill';
 import { Swell } from './swell';
+import { TimesDemo } from './times-demo';
 import {
   BAND_GONE_BY,
   OPENING_EASE,
@@ -37,6 +38,9 @@ interface Step {
   readonly key: 'details' | 'dates' | 'times' | 'finish';
   readonly shot: Shot;
 }
+
+// The header of the last of the days' columns on screen.
+const LAST_COLUMN = '.column:not([inert]):not(:has(~ .column:not([inert]))) app-column-header';
 
 const STEPS: readonly Step[] = [
   {
@@ -64,7 +68,8 @@ const STEPS: readonly Step[] = [
   {
     key: 'times',
     shot: {
-      focus: '.question',
+      focus: LAST_COLUMN,
+      nudge: { x: -0.05, y: 0.13 },
       at: 0.42,
       zoom: 1.2,
       tilt: { x: 40, y: -12, z: -24 },
@@ -94,7 +99,16 @@ interface Opening {
  */
 @Component({
   selector: 'app-tour',
-  imports: [CardLens, DatesDemo, DemoCard, DetailsDemo, EmptyDemo, StepPill, TranslocoPipe],
+  imports: [
+    CardLens,
+    DatesDemo,
+    DemoCard,
+    DetailsDemo,
+    EmptyDemo,
+    StepPill,
+    TimesDemo,
+    TranslocoPipe,
+  ],
   styleUrl: './tour.scss',
   templateUrl: './tour.html',
 })

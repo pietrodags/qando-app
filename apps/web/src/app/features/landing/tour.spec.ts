@@ -239,7 +239,7 @@ describe('Tour', () => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.question, .weekdays') ? value : 0;
+        return this.matches('.question, .weekdays, app-column-header') ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -252,11 +252,11 @@ describe('Tour', () => {
 
     show();
 
-    // The first two look aside of their own.
+    // All but the last look aside of their own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
       '309.45px 65.20px',
       '457.50px 147.10px',
-      '300.00px 40.00px',
+      '268.50px 121.90px',
       '300.00px 40.00px',
     ]);
   });
@@ -449,6 +449,7 @@ describe('Tour', () => {
   it('follows nothing once it goes', () => {
     const asked = vi.spyOn(window, 'requestAnimationFrame');
     const forgotten = vi.spyOn(window, 'cancelAnimationFrame');
+    const observed = vi.spyOn(window.ResizeObserver.prototype, 'observe');
     const disconnected = vi.spyOn(window.ResizeObserver.prototype, 'disconnect');
     show();
     window.dispatchEvent(new Event('scroll'));
@@ -463,7 +464,10 @@ describe('Tour', () => {
 
     expect(placings).toBe(0);
     expect(forgotten).toHaveBeenCalledWith(frame);
-    expect(disconnected).toHaveBeenCalledOnce();
+    const observers = observed.mock.contexts.filter((_, call) =>
+      observed.mock.calls[call]![0].matches('.stage'),
+    );
+    for (const each of observers) expect(disconnected.mock.contexts).toContain(each);
   });
 
   it('says how green the page is by how far it has come', () => {
