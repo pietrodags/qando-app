@@ -380,7 +380,6 @@ test('A signed-in browser opens the wizard, and the landing never shows', async 
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  /** Where each piece of the first screen is, and how much of it shows. */
   function firstScreen(page: Page): Promise<string[]> {
     return page.evaluate(async () => {
       await document.fonts.ready;

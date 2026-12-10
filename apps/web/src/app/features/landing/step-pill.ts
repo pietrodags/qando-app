@@ -15,7 +15,6 @@ gsap.registerPlugin(ScrambleTextPlugin);
 
 const TURN_S = 0.7;
 
-/** Reads the step's number; while `asking`, what the step asks for. One turns into the other. */
 @Component({
   selector: 'app-step-pill',
   styleUrl: './step-pill.scss',

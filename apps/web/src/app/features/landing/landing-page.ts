@@ -42,7 +42,7 @@ export class LandingPage {
   protected readonly toTour = `${this.path}#como-funciona`;
   protected readonly toConnect = `${this.path}#ia`;
 
-  /** The router does nothing on a link to the page that shows. */
+  /** A link to the page that shows does not scroll it. */
   protected toTop(press: MouseEvent): void {
     if (opensElsewhere(press)) return;
     window.scrollTo({ top: 0, behavior: 'instant' });

@@ -1,9 +1,9 @@
-// A page reached by the header's logo takes the cursor though the header stays through the
-// navigation and Chromium leaves the focus on the link pressed: the focus is where the person left
-// it to ask for the page. The API is answered here, so this runs against any URL.
+// The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
+// The header stays through the navigation and Chromium leaves the focus on the link pressed:
+// where the person left it to ask for the page.
 test('back on the home page by the logo, signed in, the cursor is in the first step’s title', async ({
   page,
   context,
