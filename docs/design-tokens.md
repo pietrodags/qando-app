@@ -8,7 +8,7 @@ Every colour, typeface, size, spacing, radius, shadow, layer and motion value of
 |---|---|
 | `src/styles/_palette.scss` | The palette: the raw colours, named by their hue |
 | `src/styles/_tokens.scss` | All the other tokens, and their reduced-motion values |
-| `src/styles/_landing.scss` | The landing's own tokens, on top of the app's (its call button, its sizes and the sand colours of its waves): a mixin that only the landing includes, so that no other page downloads them |
+| `src/styles/_landing.scss` | The landing's own tokens, on top of the app's (its call button, its sizes, its tour's and its demo cards', and the sand its waves turn from and to green): mixins that only the landing includes, so that no other page downloads them |
 | `src/styles/_breakpoints.scss` | Breakpoints as Sass values and mixins (media queries cannot read custom properties) |
 | `src/styles/_base.scss` | Base element styles: page background, default text, focus ring, reduced motion |
 | `src/styles/_tokens.scss` (`--q-waves-*`) | The animated waves behind every page (`src/app/core/layout/waves-background`): the ribbons' and lines' colours, the paper grain (`--q-waves-grain`, `--q-waves-grain-opacity`), the pause button's size, margin and icon (`--q-waves-toggle-margin`) and its layer (`--q-z-background-toggle`) |

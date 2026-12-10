@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Waits for the page's finite animations, so colours are read at rest, not mid-transition. A step
- * may end before the browser starts the animation it caused (a dialog opening), so two frames pass
- * before each look, and animations that start others are waited for in turn.
+ * Waits for the page's finite animations (not those the scroll plays, which never end), so colours
+ * are read at rest, not mid-transition. A step may end before the browser starts the animation it
+ * caused (a dialog opening), so two frames pass before each look, and animations that start others
+ * are waited for in turn.
  */
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -13,6 +14,7 @@ export async function settled(page: Page): Promise<void> {
         .getAnimations()
         .filter(
           (animation) =>
+            animation.timeline === document.timeline &&
             animation.playState !== 'finished' &&
             animation.effect?.getTiming().iterations !== Infinity,
         );

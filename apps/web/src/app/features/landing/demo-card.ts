@@ -151,9 +151,10 @@ export class DemoCard {
     const wait = (ms: number): Promise<void> =>
       new Promise((resolve, reject) => {
         setTimeout(() => {
-          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- it tells a stop from an error
-          if (run.stopped) reject(STOPPED);
-          else resolve();
+          if (run.stopped) {
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+            reject(STOPPED);
+          } else resolve();
         }, ms);
       });
     const moveTo = async (

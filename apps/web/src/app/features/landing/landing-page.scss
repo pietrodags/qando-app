@@ -47,6 +47,13 @@ app-account-corner {
   z-index: var(--q-z-background-toggle);
 }
 
+// A phone has room for one.
+@media (max-width: 649px) {
+  .links a:first-child {
+    display: none;
+  }
+}
+
 .links a,
 .foot a {
   color: var(--q-text);

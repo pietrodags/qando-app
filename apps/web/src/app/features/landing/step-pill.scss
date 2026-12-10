@@ -35,7 +35,6 @@
 // The row of four is narrow.
 @media (max-width: 649px) {
   :host(:not(.asking)) {
-    gap: var(--q-space-3);
     padding: 0 var(--q-space-4);
     font-size: var(--q-fs-sm);
   }
