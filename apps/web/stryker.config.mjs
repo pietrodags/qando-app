@@ -58,8 +58,10 @@ const parts = [
   ['src/app/features/manage/**/*.ts'],
   // The landing's tests build its whole tour, or play a demo to its end.
   [`${landing}/{hand,dates-demo,demo-days,take}.ts`],
-  [`${landing}/{tour,times-demo,tallest}.ts`],
+  [`${landing}/tour.ts`],
+  [`${landing}/{times-demo,tallest,finish-demo,finish-form,details-demo}.ts`],
   [`${landing}/{tour-row,card-lens}.ts`],
+  [`${landing}/{demo-card,lens-pose,clear-corners}.ts`],
   [`${landing}/**/*.ts`],
 ];
 
