@@ -124,7 +124,7 @@ export class Entrance {
 @Directive({ selector: '[appEnters]' })
 export class Enters {
   readonly appEnters = input.required<EntranceMove>();
-  /** Its moment: GSAP's `Position`, in seconds from the start or from the piece before (`+=0.4`). */
+  /** Its moment, GSAP's `Position`: seconds from the start, or after the piece before (`+=0.4`). */
   readonly at = input<number | string>(0);
 
   constructor() {
