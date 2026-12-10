@@ -100,9 +100,9 @@
   }
 
   // From 1024px wide and 768px tall, both blocks of the last screen fit under the account's corner:
-  // on a short window the room around them is what the rest of that screen, 668px, leaves.
+  // on a short window the room around them is what the rest of that screen, 707px, leaves.
   @media (min-width: 900px) {
-    --q-landing-end-room: clamp(100px, 100svh - 668px, 27svh);
+    --q-landing-end-room: clamp(61px, 100svh - 707px, 27svh);
     --q-landing-ending-margin: clamp(0px, 895px - 100svh, 32px);
     --q-landing-connect-gap: 64px;
     --q-landing-connect-padding: calc(var(--q-landing-end-room) * 5 / 27) 0

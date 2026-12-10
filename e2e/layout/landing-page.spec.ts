@@ -622,6 +622,22 @@ test('The landing is used with the keyboard alone, every stop showing the focus'
   ]);
 });
 
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+] as const) {
+  test(`The last screen is whole, from under the corners to the foot, at ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await toTheEnd(page);
+
+    const { y } = await box(connecting(page));
+    expect(y).toBeGreaterThan(59);
+  });
+}
+
 test('The help for ChatGPT is drawn whole on a short window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   await toConnect(page).click();
@@ -644,13 +660,24 @@ test('Back with the keyboard, no stop is under the corners, where it would not b
   page,
 }) => {
   await page.setViewportSize({ width: 600, height: 800 });
+  const block = connecting(page);
+  const stops = [
+    page.getByRole('link', { name: 'Crear un evento' }).last(),
+    chatGpt(page),
+    block.getByRole('link', { name: 'Conectar con Claude' }),
+  ];
   await page.getByRole('link', { name: 'Privacidad y condiciones' }).focus();
 
-  for (const name of ['Crear un evento', 'Conectar con ChatGPT', 'Conectar con Claude']) {
+  for (const stop of stops) {
+    // Half under the top, where the browser brings it down: one wholly out, it brings to the middle.
+    await stop.evaluate((element) => {
+      const top = element.getBoundingClientRect().top + 10;
+      window.scrollBy({ top, behavior: 'instant' });
+    });
     await page.keyboard.press('Shift+Tab');
-    const stop = page.locator(':focus');
-    await expect(stop).toContainText(name);
-    expect((await box(stop)).y, name).toBeGreaterThanOrEqual(60);
+    await expect(stop).toBeFocused();
+    // The browser scrolls by whole pixels.
+    expect((await box(stop)).y).toBeGreaterThan(59);
   }
 });
 
