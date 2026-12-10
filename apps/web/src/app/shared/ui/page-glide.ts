@@ -1,3 +1,5 @@
+import { onPageInput } from './page-input';
+
 export interface Glide {
   /** Settles once the page is at its top or the glide has stopped; never rejects. */
   readonly done: Promise<void>;
@@ -18,7 +20,6 @@ export function glideToTop(motion: Animation | undefined): Glide | null {
     scrollTo(0);
     return null;
   }
-  const inputs = ['touchstart', 'pointerdown', 'wheel', 'keydown'];
   let end = (): void => undefined;
   const done = new Promise<void>((resolve) => {
     end = resolve;
@@ -26,7 +27,7 @@ export function glideToTop(motion: Animation | undefined): Glide | null {
   let frame = 0;
   const stop = (): void => {
     cancelAnimationFrame(frame);
-    for (const input of inputs) window.removeEventListener(input, stop, true);
+    ignoreInput();
     end();
   };
   const move = (): void => {
@@ -38,9 +39,7 @@ export function glideToTop(motion: Animation | undefined): Glide | null {
     scrollTo(0);
     stop();
   };
-  for (const input of inputs) {
-    window.addEventListener(input, stop, { capture: true, passive: true });
-  }
+  const ignoreInput = onPageInput(stop);
   frame = requestAnimationFrame(move);
   return { done, stop };
 }

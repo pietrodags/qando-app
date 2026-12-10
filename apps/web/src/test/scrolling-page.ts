@@ -5,6 +5,8 @@ export interface ScrollingPage {
   y(): number;
   /** The person scrolls the page `to` px down: not counted in `scrolls`. */
   scroll(to: number): void;
+  /** The page scrolls no further than `to` px from now on; as far as it is asked until then. */
+  reaches(to: number): void;
   /** How many times the page was scrolled by `window.scrollTo`. */
   scrolls(): number;
   /** Every scroll so far was instant, whatever the page's `scroll-behavior`. */
@@ -14,18 +16,23 @@ export interface ScrollingPage {
 /** Remove it after each test (`removeScrollingPage`). */
 export function installScrollingPage(scrollY: number): ScrollingPage {
   let y = scrollY;
+  let end = Infinity;
   let scrolls = 0;
   let instant = true;
   setWindow('scrollY', () => y);
   vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => {
     instant &&= options.behavior === 'instant';
-    y = options.top ?? y;
+    y = Math.min(options.top ?? y, end);
     scrolls++;
   }) as typeof window.scrollTo);
   return {
     y: () => y,
     scroll: (to) => {
       y = to;
+    },
+    reaches: (to) => {
+      end = to;
+      y = Math.min(y, end);
     },
     scrolls: () => scrolls,
     instant: () => instant,

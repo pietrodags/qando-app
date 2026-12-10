@@ -9,6 +9,7 @@ import { provideScrollbarRoom } from './core/layout/scrollbar-room';
 import { provideDevTools } from './dev/dev-tools';
 import { provideMotion } from './shared/ui/motion';
 import { providePageFocus } from './shared/ui/page-focus';
+import { providePageScroll } from './shared/ui/page-scroll';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -18,6 +19,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideKeyboardFocusRing(),
     providePageFocus(),
+    providePageScroll(),
     provideScrollbarRoom(),
     provideMotion(),
     provideDevTools(),
