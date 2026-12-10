@@ -286,6 +286,28 @@ test.describe('with motion', () => {
     expect((await box(days)).y).toBe(y);
   });
 
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true });
+
+    test('On a phone the days play on a card always as tall, which is always drawn as large', async ({
+      page,
+    }) => {
+      test.skip(!phone(page), 'on a larger screen it has room to grow');
+      test.setTimeout(60_000);
+      const days = card(page, 1);
+      const height = () => days.evaluate(({ offsetHeight }: HTMLElement) => offsetHeight);
+      await toStep(page, 1);
+      const before = await height();
+      await expect(days.locator('.day.marked')).toHaveCount(1);
+      expect(await height()).toBe(before);
+
+      await expect(days.locator('.pill-view')).toHaveCount(1, { timeout: 30_000 });
+      expect(await height()).toBe(before);
+      await expect(days.locator('.day.marked')).toHaveCount(0, { timeout: 30_000 });
+      expect(await height()).toBe(before);
+    });
+  });
+
   test('The hours play on their columns, their card always as tall', async ({ page }) => {
     test.setTimeout(90_000);
     const hours = card(page, 2);

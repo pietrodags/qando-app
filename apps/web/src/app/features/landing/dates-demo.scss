@@ -1,3 +1,4 @@
+@use 'breakpoints' as bp;
 @use 'calendar';
 
 .dates-demo {
@@ -7,6 +8,28 @@
   .nav .nav-button,
   .nav:not(:has(app-switch)) {
     display: none;
+  }
+
+  // With the room of what comes while it plays, the list of the range saved and "Horario": the
+  // card is always as tall, and so drawn as large, where the taller the smaller.
+  @media (width < #{bp.$tablet}) and ((hover: none) or (pointer: coarse)) {
+    app-wizard-dates {
+      --list: calc(
+        var(--q-space-8) + var(--q-fs-sm) * var(--q-lh-normal) + var(--q-space-4) +
+          var(--q-space-6) + var(--q-space-11) + var(--q-space-7)
+      );
+      --switch: calc(var(--q-space-6) + var(--q-space-11));
+
+      padding-block-end: calc(var(--list) + var(--switch));
+
+      &:has(.saved-title) {
+        --list: 0px;
+      }
+
+      &:has(.nav app-switch) {
+        --switch: 0px;
+      }
+    }
   }
 
   // Into the day it joins: the card is drawn at fractions of a pixel, and a line would show
