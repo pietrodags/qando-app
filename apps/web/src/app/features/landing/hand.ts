@@ -1,7 +1,7 @@
 import { ElementRef, Injectable, inject } from '@angular/core';
 import { TOUCH_QUERY } from '../../shared/ui/screen-matches';
 
-/** More than it takes to cross the gap between two hours of a range, or a day on the way to its "+". */
+/** Longer than crossing the gap between two hours of a range, or a day on the way to its "+". */
 const LINGER_MS = 200;
 
 /** Where in an element's box, as shares of its width and height. */
