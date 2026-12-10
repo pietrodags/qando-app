@@ -134,6 +134,80 @@ describe('CardLens', () => {
     expect(posed().style.transformOrigin).toBe('50.00px 0.00px');
   });
 
+  describe('when what it holds changes at once', () => {
+    let fade: { keyframes: unknown; options: unknown; end: () => void } | null;
+
+    beforeEach(() => {
+      fade = null;
+      HTMLElement.prototype.animate = vi.fn((keyframes: unknown, options: unknown) => {
+        let end: () => void = () => undefined;
+        const finished = new Promise<void>((resolve) => (end = resolve));
+        fade = { keyframes, options, end };
+        return { finished } as never;
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      vi.restoreAllMocks();
+    });
+
+    function change(): void {
+      fixture.componentInstance.lens().dissolve(() => {
+        frame.querySelector('.detail')!.textContent = 'changed';
+      });
+    }
+
+    function drawn(): HTMLElement[] {
+      return [...frame.querySelectorAll<HTMLElement>('.posed')];
+    }
+
+    it('fades what it drew out over what it draws now', async () => {
+      change();
+
+      const [now, before] = drawn();
+      expect(now!.querySelector('.detail')?.textContent).toBe('changed');
+      expect(before!.querySelector('.detail')?.textContent).toBe('a');
+      expect(before!.classList).toContain('before');
+      expect(fade?.keyframes).toEqual({ opacity: [1, 0] });
+      expect(fade?.options).toEqual({ duration: 500, easing: 'ease-in-out' });
+
+      fade?.end();
+      await new Promise((done) => setTimeout(done));
+      expect(drawn()).toEqual([now]);
+    });
+
+    it('fades it out as it was drawn, however it draws it now', () => {
+      show();
+      const { transform } = posed().style;
+      change();
+      show({ morph: 0.2 });
+
+      const [now, before] = drawn();
+      expect(before!.style.transform).toBe(transform);
+      expect(now!.style.transform).not.toBe(transform);
+    });
+
+    it('fades it out as far down as it was scrolled', () => {
+      frame.querySelector('.block')!.scrollTop = 120;
+      change();
+
+      expect(drawn()[1]!.querySelector('.block')?.scrollTop).toBe(120);
+    });
+
+    it('plays none of its entrances again as it goes', () => {
+      const entrance = { cancel: vi.fn() };
+      const playing = vi.spyOn(Element.prototype, 'getAnimations');
+      playing.mockImplementation(function (this: Element) {
+        return this.matches('.before') && this.isConnected ? [entrance as never] : [];
+      });
+      change();
+
+      expect(playing).toHaveBeenCalledExactlyOnceWith({ subtree: true });
+      expect(entrance.cancel).toHaveBeenCalledOnce();
+    });
+  });
+
   it('draws nothing while the card has no size', () => {
     show({ width: 0, tile: 0 });
 

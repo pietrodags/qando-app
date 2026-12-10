@@ -2,8 +2,10 @@ import { Component, type Type, forwardRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { CardLens } from './card-lens';
 import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
 import styles from './demo-card.scss' with { loader: 'text' };
+import type { Shot } from './lens-pose';
 
 @Component({
   selector: 'app-test-demo',
@@ -35,10 +37,13 @@ class TestDemo extends Demo {
 }
 
 @Component({
-  imports: [DemoCard, TestDemo],
-  template: `<app-demo-card [turn]="turn()"><app-test-demo /></app-demo-card>`,
+  imports: [CardLens, DemoCard, TestDemo],
+  template: `<app-card-lens [shot]="shot">
+    <app-demo-card [turn]="turn()"><app-test-demo /></app-demo-card>
+  </app-card-lens>`,
 })
 class Host {
+  readonly shot: Shot = { focus: '', at: 0, zoom: 1, tilt: { x: 0, y: 0, z: 0 }, distance: 1 };
   readonly turn = signal<Turn>('rest');
 }
 
@@ -80,7 +85,7 @@ function target(): Element {
 }
 
 describe('DemoCard', () => {
-  let fixture: ComponentFixture<Host>;
+  let fixture: ComponentFixture<Pick<Host, 'turn'>>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -343,16 +348,12 @@ describe('DemoCard', () => {
   });
 
   describe('once a tile again', () => {
-    let fade: { keyframes: unknown; options: unknown; end: () => void } | null;
+    function shownInAll(): (string | null)[] {
+      return [...document.querySelectorAll('.target')].map(({ textContent }) => textContent);
+    }
 
     beforeEach(() => {
-      fade = null;
-      HTMLElement.prototype.animate = vi.fn((keyframes: unknown, options: unknown) => {
-        let end: () => void = () => undefined;
-        const finished = new Promise<void>((resolve) => (end = resolve));
-        fade = { keyframes, options, end };
-        return { finished } as never;
-      });
+      HTMLElement.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
     });
 
     afterEach(() => {
@@ -363,32 +364,11 @@ describe('DemoCard', () => {
       await turn('play');
       await pass(250);
       await turn('pause');
-      expect(fade).toBeNull();
+      expect(shownInAll()).toEqual(['ab']);
 
       await turn('rest');
 
-      const [now, before] = [...document.querySelectorAll('.face')];
-      expect(now?.textContent).toContain('first');
-      expect(before?.textContent).toContain('ab');
-      expect(before?.classList).toContain('before');
-      expect(before?.hasAttribute('inert')).toBe(true);
-      expect(fade?.keyframes).toEqual({ opacity: [1, 0] });
-      expect(fade?.options).toEqual({ duration: 500, easing: 'ease-in-out' });
-
-      fade?.end();
-      await pass(0);
-      expect(document.querySelectorAll('.face')).toHaveLength(1);
-    });
-
-    it('fades it out as far down as it was scrolled', async () => {
-      await turn('play');
-      await pass(250);
-      target().scrollTop = 120;
-
-      await turn('rest');
-
-      const [, before] = [...document.querySelectorAll('.target')];
-      expect(before?.scrollTop).toBe(120);
+      expect(shownInAll()).toEqual(['first', 'ab']);
     });
 
     it('stops playing too when it was not paused before', async () => {
@@ -404,7 +384,7 @@ describe('DemoCard', () => {
       await turn('pause');
       await turn('rest');
 
-      expect(fade).toBeNull();
+      expect(shownInAll()).toEqual(['first']);
       expect(demo().resets).toBe(1);
     });
   });

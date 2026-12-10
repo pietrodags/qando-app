@@ -6,7 +6,6 @@ import { literalValues } from '../../../styles/token-usage';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
-import { LinkCopier } from '../../shared/ui/link-copier';
 import { Toaster } from '../../shared/ui/toast';
 import { DemoCard, type Turn } from './demo-card';
 import { FinishDemo } from './finish-demo';
@@ -166,10 +165,11 @@ describe('FinishDemo', () => {
   });
 
   it('says in the card that the link is copied, and leaves the clipboard of the visitor alone', async () => {
-    const copied = vi.spyOn(TestBed.inject(LinkCopier), 'copy');
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     await play(() => text('.toast') === 'Enlace copiado');
 
-    expect(copied).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
     expect(TestBed.inject(Toaster).message()).toBeNull();
   });
 

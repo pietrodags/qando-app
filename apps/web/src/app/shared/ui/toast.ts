@@ -94,7 +94,7 @@ export class Toaster {
   }
 }
 
-/** Where the `Toaster`'s messages appear: once, in the app shell. */
+/** The app shell has the page's: only what provides a `Toaster` of its own needs another. */
 @Component({
   selector: 'app-toast',
   styleUrl: './toast.scss',

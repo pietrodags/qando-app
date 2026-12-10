@@ -36,11 +36,6 @@
   }
 }
 
-.before {
-  position: absolute;
-  inset: 0 0 auto;
-}
-
 // A point: its dot is drawn around it, so that a press, a smaller dot, does not move it.
 .pointer {
   position: absolute;
