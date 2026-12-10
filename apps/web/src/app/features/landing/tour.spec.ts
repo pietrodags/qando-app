@@ -399,7 +399,8 @@ describe('Tour', () => {
       ): Animation {
         const cancel = vi.fn<() => void>();
         played.push({ element: this, keyframes, options, cancel });
-        return Object.assign(new EventTarget(), { cancel }) as Animation;
+        const animation: Partial<Animation> = { cancel };
+        return animation as Animation;
       };
     });
 
