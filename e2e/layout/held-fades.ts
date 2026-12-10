@@ -1,4 +1,4 @@
-import type { ElementHandle, Locator } from '@playwright/test';
+import { expect, type ElementHandle, type Locator, type Page } from '@playwright/test';
 
 /** Once the element fades, holds every fade of the page at a share of its way. */
 export async function holdFades(element: Locator, share: number): Promise<void> {
@@ -29,4 +29,14 @@ export async function fadesOnPress(button: Locator, inside: string): Promise<num
     },
     [press as ElementHandle<HTMLElement> | null, inside] as const,
   );
+}
+
+export async function stillAll(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
+      ),
+    )
+    .toBe(0);
 }

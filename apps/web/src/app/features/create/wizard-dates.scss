@@ -281,7 +281,7 @@ app-hold-ring {
 }
 
 // At once when its range is saved: the band fading under the strip would be cut into its days.
-.day.saved:not(:where(.marked, :hover)) {
+.just-saved .day.saved:not(:where(.marked, :hover)) {
   transition: none;
 }
 

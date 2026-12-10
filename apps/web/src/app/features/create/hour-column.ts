@@ -97,6 +97,7 @@ const PLACE_PX = 40;
     '[class.saving]': 'saving()',
     '[class.kept]': 'kept()',
     '[class.quiet]': 'quiet()',
+    '[class.just-saved]': 'justSaved()',
     '(document:pointerdown)': 'pressed($event)',
     '(document:pointerup)': 'pressElsewhere.set(false)',
     '(focusout)': 'left($event)',
@@ -181,6 +182,11 @@ export class HourColumn {
   protected readonly pressElsewhere = signal(false);
   /** The hours under the mouse neither light nor take the tint. */
   protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
+  /** Until anything else changes how the hours look. */
+  protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
+    source: () => [this.times(), this.editing(), this.hovered()],
+    computation: () => false,
+  });
   private readonly lit = computed<DayTime | null>(() => {
     const hovered = this.hovered();
     const edit = this.editing();
@@ -413,6 +419,7 @@ export class HourColumn {
   protected save(row: HourRow, event: MouseEvent): void {
     if (row.time === null || (event.detail > 0 && !row.offered)) return;
     this.change(saveTime(this.times(), row.time));
+    this.justSaved.set(true);
     this.focus(row.hour);
   }
 

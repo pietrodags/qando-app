@@ -129,7 +129,7 @@
     content: none;
   }
 
-  &.saved::after {
+  :host(.just-saved) &.saved::after {
     transition: none;
   }
 
@@ -229,7 +229,7 @@
 
   // At once when its time is saved, as the gaps (`.row`): the wide band fading behind the narrow
   // one would be cut into its hours.
-  .saved &:not(:where(:hover)) {
+  :host(.just-saved) .saved &:not(:where(:hover)) {
     &,
     &::before {
       transition: none;

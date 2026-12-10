@@ -2220,6 +2220,24 @@ describe('WizardDates', () => {
       expect(tabStops()).toEqual(['19']);
     });
 
+    it('turns its range into a saved one at once, and nothing that comes after it', async () => {
+      const atOnce = (): boolean => grid().classList.contains('just-saved');
+      await render('2026-06', ranges([16, 17], [19, 20], [22, 23], [25, 26]));
+      await click(day(29));
+      expect(atOnce()).toBe(false);
+
+      for (const [last, next] of [
+        [17, () => click(day(30))],
+        [20, () => enter(day(24))],
+        [23, () => click(all('.pill-view')[0]!)],
+      ] as const) {
+        await click(plusOn(last)!);
+        expect(atOnce()).toBe(true);
+        await next();
+        expect(atOnce()).toBe(false);
+      }
+    });
+
     it('is on the month’s last day when its range goes on, and saves the whole range', async () => {
       const across = { start: '2026-06-29', end: '2026-07-02' };
       await render('2026-06', { ...NO_DATES, ranges: [across] });

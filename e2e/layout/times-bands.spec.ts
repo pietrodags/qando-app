@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { fadesOnPress, holdFades } from './held-fades.js';
+import { fadesOnPress, holdFades, stillAll } from './held-fades.js';
 import { expectReadable } from './screen-colours.js';
 import { columns, mark, openTimes, pill } from './times-step.js';
 
@@ -351,16 +351,6 @@ test('a time marked under a range being made stays drawn as marked until the rel
   await page.mouse.up();
 });
 
-async function stillAll(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.getAnimations().filter((each) => each instanceof CSSTransition).length,
-      ),
-    )
-    .toBe(0);
-}
-
 test.describe('under the mouse', () => {
   async function background(page: Page, token: string): Promise<string> {
     return page.evaluate((name) => {
@@ -598,6 +588,18 @@ test.describe('fading as the dates’ calendar does', () => {
     await stillAll(page);
 
     expect(await fadesOnPress(row(column, 12).locator('button.save'), '.row.saved')).toBe(0);
+  });
+
+  test('a range taken away fades whole, its saved hours too', async ({ page }) => {
+    await openTimes(page, { running: true });
+    const column = columns(page).first();
+    await saveRange(page, column, 10, 12);
+    await makeRange(page, column, 12, 14);
+    await blur(page);
+    await stillAll(page);
+
+    const last = row(column, 14).locator('button.time');
+    expect(await fadesOnPress(last, '.row.saved:has(+ .row:not(.saved))')).toBeGreaterThan(0);
   });
 
   test('a range under the mouse lights whole at once, its gaps with its hours', async ({

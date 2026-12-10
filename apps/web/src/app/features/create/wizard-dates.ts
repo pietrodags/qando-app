@@ -300,6 +300,11 @@ export class WizardDates implements OnInit {
     source: computed<readonly DateRange[]>(() => this.selection().ranges),
     computation: () => false,
   });
+  /** Until anything else changes how the days look. */
+  protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
+    source: () => [this.selection(), this.viewed(), this.hovered()],
+    computation: () => false,
+  });
   protected readonly savable = computed<boolean>(
     () => !this.making() && this.grid().days.some(({ range }) => range !== null),
   );
@@ -404,6 +409,7 @@ export class WizardDates implements OnInit {
     if (this.still()) return;
     this.rereadToday();
     this.selection.update((selection) => saveRange(selection, range));
+    this.justSaved.set(true);
     this.focusDay(day);
   }
 
