@@ -63,6 +63,7 @@ export default defineConfig(
     '**/dist/',
     '**/coverage/',
     '**/.angular/',
+    '**/.stryker-tmp/',
     '**/reports/',
     '**/.features-gen/',
     '**/test-results/',

@@ -191,8 +191,8 @@ $bleed: calc(var(--q-space-8) - var(--q-space-4));
   box-shadow: inset 0 0 0 var(--q-space-2) var(--q-lit);
 }
 
-// For a day or an hour just marked, its range released: its outline goes as its band comes, and not
-// before, or it would be bare between them.
+// For a day or an hour that a drag ends by leaving marked: its outline goes as its band comes, and
+// not before, or it would be bare between them.
 @mixin outline-fades {
   transition-property: background-color, color, box-shadow;
 }
