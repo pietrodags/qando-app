@@ -275,14 +275,19 @@ test('Nothing shows behind the logo and "Entrar" as it goes by under them', asyn
     page.locator('app-connect-block .chat'),
   ];
   for (const piece of behind) {
-    // As near as the page goes to having it there: twice, as the tour's own stay a while.
-    for (let times = 0; times < 2; times++) {
-      await piece.evaluate((element) => {
-        const { top, height } = element.getBoundingClientRect();
-        window.scrollBy({ top: top + height / 2 - 30, behavior: 'instant' });
-      });
-      await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
-    }
+    await piece.evaluate((element) => {
+      const go = (by: number) => {
+        window.scrollBy({ top: by, behavior: 'instant' });
+      };
+      // What is in the tour goes up with the page only once the tour ends.
+      const tour = element.closest('section.tour');
+      if (tour) go(tour.getBoundingClientRect().bottom - window.innerHeight);
+      const { top, height } = element.getBoundingClientRect();
+      go(top + height / 2 - 30);
+    });
+    await page.evaluate(
+      () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+    );
     const pictures = await shown();
     await page.evaluate(() => (document.querySelector('main')!.style.visibility = 'hidden'));
     expect(pictures, String(piece)).toEqual(await shown());
@@ -319,6 +324,18 @@ test('The logo and "Entrar" are exactly where the wizard has them', async ({ pag
     await page.goto('/dev/landing');
     expect(await places(), `${at} px`).toEqual(wizard);
   }
+});
+
+test('The way to the privacy page is as wide as its words', async ({ page }) => {
+  const [link, words] = await page
+    .getByRole('link', { name: 'Privacidad y condiciones' })
+    .evaluate((link) => {
+      const words = document.createRange();
+      words.selectNodeContents(link);
+      return [link, words].map((box) => box.getBoundingClientRect().width);
+    });
+
+  expect(link).toBeCloseTo(words!, 0);
 });
 
 test('The date and the time never stand on anything else', async ({ page }) => {

@@ -179,12 +179,11 @@ h2 {
   }
 }
 
-// The date and the time in the middle of the line, or on a line of their own over it where they
-// would stand on the link.
 .foot {
   position: relative;
   display: grid;
   align-items: center;
+  justify-items: start;
   gap: var(--q-space-7);
   min-height: var(--q-landing-foot-height);
   padding: var(--q-space-8);
