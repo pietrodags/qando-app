@@ -17,7 +17,7 @@
 </header>
 
 <main>
-  <section class="hero">
+  <section class="hero" appClearCorners>
     <app-now-pill />
     <h1>{{ 'landing.title' | transloco }}</h1>
     <p class="lead"><app-brand-text [text]="'landing.lead' | transloco" /></p>
@@ -63,7 +63,7 @@
 
   <app-tour #tour />
 
-  <div class="ending">
+  <div class="ending" appClearCorners>
     <app-connect-block />
     <section class="closing">
       <h2>{{ 'landing.closing' | transloco }}</h2>

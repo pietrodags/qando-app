@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CardLens } from './card-lens';
+import { ClearCorners } from './clear-corners';
 import { DatesDemo } from './dates-demo';
 import { Demo, DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
@@ -101,6 +102,7 @@ interface Opening {
   selector: 'app-tour',
   imports: [
     CardLens,
+    ClearCorners,
     DatesDemo,
     DemoCard,
     DetailsDemo,

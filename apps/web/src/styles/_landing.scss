@@ -123,6 +123,30 @@
   }
 }
 
+// For `ClearCorners`, which says how far its box has gone up: `--up`. On a wide screen the corners
+// alone, as the tour's title may be between them; from 1280px on there is nothing under them.
+@mixin clear-corners {
+  &.under {
+    --downwards: linear-gradient(transparent calc(var(--up) + 44px), #000 calc(var(--up) + 60px));
+
+    @media (width < 1280px) {
+      mask-image:
+        var(--downwards),
+        linear-gradient(
+          to right,
+          transparent 125px,
+          #000 190px,
+          #000 calc(100% - 110px),
+          transparent calc(100% - 60px)
+        );
+    }
+
+    @media (width < 650px) and (orientation: portrait) {
+      mask-image: var(--downwards);
+    }
+  }
+}
+
 @mixin pill {
   display: inline-flex;
   align-items: center;

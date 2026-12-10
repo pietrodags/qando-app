@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AccountCorner } from '../../core/layout/account-corner';
 import { BrandText } from './brand-text';
+import { ClearCorners } from './clear-corners';
 import { ConnectBlock } from './connect-block';
 import { LandingWaves } from './landing-waves';
 import { NowPill } from './now-pill';
@@ -15,6 +16,7 @@ import { Tour } from './tour';
   imports: [
     AccountCorner,
     BrandText,
+    ClearCorners,
     ConnectBlock,
     LandingWaves,
     NgOptimizedImage,

@@ -6,7 +6,7 @@
   aria-labelledby="tour-title"
   [style.height]="height"
 >
-  <div #stage class="stage">
+  <div #stage class="stage" appClearCorners [from]="0">
     <div #band class="band"></div>
     <h2 #heading id="tour-title">{{ 'landing.tour.title' | transloco }}</h2>
     @for (step of steps; track step.key) {

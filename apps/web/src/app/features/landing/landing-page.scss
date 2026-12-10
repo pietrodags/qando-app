@@ -66,6 +66,11 @@ app-account-corner {
   }
 }
 
+.hero,
+.ending {
+  @include landing.clear-corners;
+}
+
 .hero {
   display: flex;
   flex-direction: column;

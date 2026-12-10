@@ -254,6 +254,56 @@ test('The logo and "Entrar" stay where they are as the page scrolls, over all th
   await signIn.click({ trial: true });
 });
 
+test('Nothing shows behind the logo and "Entrar" as it goes by under them', async ({ page }) => {
+  const shown = async (): Promise<string[]> => {
+    const marks = page.locator('header .logo, app-account-corner .icon');
+    const pictures: string[] = [];
+    for (const mark of await marks.all()) {
+      const clip = await box(mark);
+      pictures.push((await page.screenshot({ clip })).toString('base64'));
+    }
+    return pictures;
+  };
+  const behind = [
+    page.locator('main time'),
+    page.locator('h1'),
+    page.locator('.hero .lead').first(),
+    tour(page).getByRole('heading', { name: 'Un evento en cuatro pasos' }),
+    card(page, 3),
+    page.locator('app-connect-block h2'),
+    page.locator('app-connect-block .lead'),
+    page.locator('app-connect-block .chat'),
+  ];
+  for (const piece of behind) {
+    // As near as the page goes to having it there: twice, as the tour's own stay a while.
+    for (let times = 0; times < 2; times++) {
+      await piece.evaluate((element) => {
+        const { top, height } = element.getBoundingClientRect();
+        window.scrollBy({ top: top + height / 2 - 30, behavior: 'instant' });
+      });
+      await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+    }
+    const pictures = await shown();
+    await page.evaluate(() => (document.querySelector('main')!.style.visibility = 'hidden'));
+    expect(pictures, String(piece)).toEqual(await shown());
+    await page.evaluate(() => (document.querySelector('main')!.style.visibility = ''));
+  }
+});
+
+test('What is under the corners before anything scrolls is drawn whole', async ({ page }) => {
+  for (const step of [null, 0, 3]) {
+    if (step !== null) await toStep(page, step);
+    const clip = { x: 0, y: 0, width: page.viewportSize()!.width, height: 110 };
+    const drawn = await page.screenshot({ clip });
+
+    const whole = await page.addStyleTag({ content: 'main * { mask-image: none !important }' });
+    expect(drawn.equals(await page.screenshot({ clip })), `step ${step}`).toBe(true);
+    await whole.evaluate((style: Element) => {
+      style.remove();
+    });
+  }
+});
+
 test('The logo and "Entrar" are exactly where the wizard has them', async ({ page }) => {
   const { width, height } = page.viewportSize()!;
   // Each side of the width where the header changes, too.
