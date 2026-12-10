@@ -41,11 +41,12 @@ class PageScroll {
   private returning: Returning = { waits: () => false, stop: () => undefined };
 
   constructor() {
-    this.location.subscribe(({ type }) => {
+    this.location.subscribe(({ type, url }) => {
       if (type !== 'popstate') return;
       // The browser tells of a scroll only with its next frame. A page not scrolled keeps its
-      // place, which it may not have been tall enough for.
-      if (window.scrollY !== this.lastSeenAt) this.record();
+      // place, which it may not have been tall enough for. Sent to a part of the page, Firefox and
+      // Safari have scrolled it there already.
+      if (window.scrollY !== this.lastSeenAt && !url?.includes('#')) this.record();
       // The router starts no navigation to another entry at the same address.
       this.returning.stop();
       // The browser scrolls the page it leaves before the router starts a navigation.
