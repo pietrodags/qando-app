@@ -55,6 +55,8 @@ const parts = [
   ['src/app/core/layout/waves-background/**/*.ts'],
   ['src/app/core/**/*.ts'],
   ['src/app/features/manage/**/*.ts'],
+  // The tests of its demos play them whole.
+  ['src/app/features/landing/**/*.ts'],
 ];
 
 const config = strykerConfig({
