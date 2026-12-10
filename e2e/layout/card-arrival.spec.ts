@@ -1,22 +1,27 @@
-// The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 
 interface Seen {
-  readonly at: number;
   readonly opacity: number;
   readonly below: number;
 }
 
-/**
- * Each frame, from the page's first, what each name's selector finds; frames without it left out.
- */
-type Frames = Record<string, Seen[][]>;
+interface Moment {
+  readonly at: number;
+  readonly card: Seen;
+  readonly pieces: readonly Seen[];
+}
+
+interface Arrival {
+  /** Every frame drawn with the card on the page, until its motions are played. */
+  readonly drawn: readonly Moment[];
+  /** Every 10 ms of the motions, from when the first entered the page. */
+  readonly played: readonly Moment[];
+}
 
 declare global {
   interface Window {
-    arrivalFrames?: Frames;
-    enteredAt?: number;
+    playArrival?: () => Arrival;
   }
 }
 
@@ -54,78 +59,89 @@ function myEvents() {
   }));
 }
 
-async function recordFrames(page: Page, selectors: Record<string, string>): Promise<void> {
-  await page.addInitScript((selectors) => {
-    const frames: Frames = {};
-    window.arrivalFrames = frames;
-    const look = (at: number): void => {
-      for (const [name, selector] of Object.entries(selectors)) {
-        const seen = Array.from(document.querySelectorAll(selector), (element) => {
-          const { opacity, translate } = getComputedStyle(element);
-          const [, y = '0px'] = translate === 'none' ? [] : translate.split(' ');
-          return { at, opacity: Number(opacity), below: parseFloat(y) };
-        });
-        if (seen.length > 0) (frames[name] ??= []).push(seen);
-      }
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  }, selectors);
-}
-
 /**
- * When a selector first finds an element in the page, on the clock of the page's animations and
- * frames. The first frame that records it may come long after, on a busy computer, so a wait that
- * starts as it enters is counted from here. The animations' clock, not `performance.now()`: an
- * animation starts at its frame's time, which `performance.now()` has passed by the time the page
- * has put the element in; the animations' clock never runs ahead of that frame.
+ * Holds the motions of a card, and of all it holds, as they enter the page, for `arrival` to play
+ * them moment by moment: a busy computer draws too few frames to tell when each one starts.
  */
-async function recordEntry(page: Page, selector: string): Promise<void> {
-  await page.addInitScript((selector) => {
-    const observer = new MutationObserver(() => {
-      if (document.querySelector(selector) === null) return;
-      const now = document.timeline.currentTime;
-      window.enteredAt = typeof now === 'number' ? now : Number.NaN;
-      observer.disconnect();
-    });
-    observer.observe(document, { childList: true, subtree: true });
-  }, selector);
+async function holdArrival(
+  page: Page,
+  card: string,
+  pieces = `${card} > :not(:empty)`,
+): Promise<void> {
+  await page.addInitScript(
+    ({ card, pieces }) => {
+      const look = (element: Element): Seen => {
+        const { opacity, translate } = getComputedStyle(element);
+        const [, y = '0px'] = translate === 'none' ? [] : translate.split(' ');
+        return { opacity: Number(opacity), below: parseFloat(y) };
+      };
+      const moment = (at: number): Moment[] =>
+        Array.from(document.querySelectorAll(card), (element) => ({
+          at,
+          card: look(element),
+          pieces: Array.from(document.querySelectorAll(pieces), look),
+        }));
+
+      const drawn: Moment[] = [];
+      const draw = (at: number): void => {
+        drawn.push(...moment(at));
+        requestAnimationFrame(draw);
+      };
+      requestAnimationFrame(draw);
+
+      const entered = new Map<Animation, number>();
+      new MutationObserver(() => {
+        const now = Number(document.timeline.currentTime);
+        const motions = document.querySelector(card)?.getAnimations({ subtree: true }) ?? [];
+        for (const motion of motions) {
+          // One the stylesheet itself left paused would never play: it stays so here too.
+          if (motion.playState !== 'running' || entered.has(motion)) continue;
+          motion.pause();
+          entered.set(motion, now);
+        }
+      }).observe(document, { attributeFilter: ['class'], childList: true, subtree: true });
+
+      window.playArrival = () => {
+        const first = Math.min(...entered.values());
+        const played: Moment[] = [];
+        for (let at = 0; at <= 2000; at += 10) {
+          for (const [motion, since] of entered) motion.currentTime = at - (since - first);
+          played.push(...moment(at));
+        }
+        for (const motion of entered.keys()) {
+          motion.currentTime = 0;
+          motion.play();
+        }
+        return { drawn: [...drawn], played };
+      };
+    },
+    { card, pieces },
+  );
 }
 
-async function framesSettled(page: Page): Promise<Frames> {
-  await page.waitForTimeout(1500);
-  return page.evaluate(() => window.arrivalFrames ?? {});
-}
-
-function one(frames: Frames, name: string): Seen[] {
-  return (frames[name] ?? []).map(([seen]) => seen).filter((seen) => seen !== undefined);
-}
-
-/** When each element a name finds first shows, in the order they stand on the page. */
-function firstShown(frames: Frames, name: string): number[] {
-  const all = frames[name] ?? [];
-  const count = all.at(-1)?.length ?? 0;
-  return Array.from({ length: count }, (_, index) => {
-    const shown = all.find((frame) => (frame[index]?.opacity ?? 0) > 0.05);
-    return shown?.[index]?.at ?? Number.NaN;
+async function arrival(page: Page): Promise<Arrival> {
+  return page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return window.playArrival?.() ?? { drawn: [], played: [] };
   });
 }
 
-/**
- * Every piece fades in where it stays: only the card moves, so what is placed against a piece's
- * edge (the arrow back beside a title) stays where it is.
- */
-function expectInPlace(frames: Frames, name: string): void {
-  for (const frame of frames[name] ?? []) {
-    for (const seen of frame) expect(seen.below).toBe(0);
-  }
-}
+function expectArrives({ drawn, played }: Arrival, atLeast: number): void {
+  // A card drawn before its motion starts would be whole.
+  expect(drawn.length).toBeGreaterThan(0);
+  for (const { card } of drawn) expect(card.opacity).toBe(0);
+  expect(played[0]?.card.opacity).toBe(0);
+  expect(played[0]?.card.below).toBeGreaterThan(6);
+  expect(played.at(-1)?.card).toEqual({ opacity: 1, below: 0 });
 
-function expectArrived(seen: readonly Seen[]): void {
-  const [first] = seen;
-  expect(first?.opacity, JSON.stringify(seen.slice(0, 3))).toBeLessThan(0.5);
-  expect(first?.below).toBeGreaterThan(6);
-  expect(seen.at(-1)).toMatchObject({ opacity: 1, below: 0 });
+  const shown = (played[0]?.pieces ?? []).map(
+    (_, index) => played.find(({ pieces }) => (pieces[index]?.opacity ?? 0) > 0)?.at ?? Number.NaN,
+  );
+  expect(shown.length).toBeGreaterThanOrEqual(atLeast);
+  const apart = shown.slice(1).map((at, index) => at - (shown[index] ?? Number.NaN));
+  expect(apart).toEqual(apart.map((_, index) => (index < 5 ? 60 : 0)));
+
+  for (const { below } of played.flatMap(({ pieces }) => pieces)) expect(below).toBe(0);
 }
 
 // Once, on a computer: phones and tablets are emulated as mobile screens.
@@ -138,20 +154,11 @@ test.describe('with motion', () => {
     page,
   }) => {
     await page.route('**/api/results/**', (route) => route.fulfill({ json: results() }));
-    await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
+    await holdArrival(page, '.card');
     await page.goto(`/results/${'r'.repeat(22)}`);
     await expect(page.locator('.card')).toBeVisible();
-    const frames = await framesSettled(page);
 
-    expectArrived(one(frames, 'card'));
-    const shown = firstShown(frames, 'pieces');
-    expect(shown.length).toBeGreaterThanOrEqual(3);
-    for (let index = 1; index < Math.min(shown.length, 6); index++) {
-      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
-      expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
-      expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
-    }
-    expectInPlace(frames, 'pieces');
+    expectArrives(await arrival(page), 3);
     // Arrived: what changes in it from now on does not arrive again.
     await expect(page.locator('.card')).not.toHaveClass(/arriving/);
   });
@@ -161,22 +168,14 @@ test.describe('with motion', () => {
       route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
     );
     await page.route('**/api/me/events', (route) => route.fulfill({ json: myEvents() }));
-    await recordFrames(page, { card: '.card', pieces: '.card .list > li' });
+    await holdArrival(page, '.card', '.card .list > li');
     await page.goto('/my-events');
     await expect(page.locator('.card')).toBeVisible();
-    const frames = await framesSettled(page);
 
-    expectArrived(one(frames, 'card'));
-    const shown = firstShown(frames, 'pieces');
-    expect(shown).toHaveLength(4);
-    for (let index = 1; index < shown.length; index++) {
-      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
-      expect(apart, `event ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
-      expect(apart, `event ${String(index + 1)}`).toBeLessThanOrEqual(85);
-    }
+    expectArrives(await arrival(page), 4);
     // The list scrolls on its own: with its rows in place, a short list never grows past its foot
     // while they come, and keeps no fade at its foot afterwards.
-    expectInPlace(frames, 'pieces');
+    await expect(page.locator('.card')).not.toHaveClass(/arriving/);
     await expect(page.locator('.list')).not.toHaveClass(/more-below/);
   });
 
@@ -198,113 +197,64 @@ test.describe('with motion', () => {
         },
       }),
     );
-    await recordFrames(page, { card: 'app-vote-ended', pieces: 'app-vote-ended > :not(:empty)' });
+    await holdArrival(page, 'app-vote-ended');
     await page.goto(`/manage/${id}#t=${'T'.repeat(22)}`);
     await expect(page.getByRole('heading', { name: 'Cena de verano' })).toBeVisible();
-    const frames = await framesSettled(page);
 
-    expectArrived(one(frames, 'card'));
-    const shown = firstShown(frames, 'pieces');
-    expect(shown.length).toBeGreaterThanOrEqual(3);
-    for (let index = 1; index < shown.length; index++) {
-      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
-      expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
-      expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
-    }
-    // Its title's row holds the arrow back where the page gives one: it stays where it is.
-    expectInPlace(frames, 'pieces');
+    expectArrives(await arrival(page), 3);
   });
 
   test('the sign-in card brings what its step holds one after another', async ({ page }) => {
     await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
-    await recordFrames(page, { card: '.card', pieces: '.card .step > :not(:empty)' });
+    await holdArrival(page, '.card', '.card .step > :not(:empty)');
     await page.goto('/sign-in');
     await expect(page.locator('.card')).toBeVisible();
-    const frames = await framesSettled(page);
 
-    expectArrived(one(frames, 'card'));
-    const shown = firstShown(frames, 'pieces');
-    expect(shown.length).toBeGreaterThanOrEqual(3);
-    for (let index = 1; index < Math.min(shown.length, 6); index++) {
-      const apart = (shown[index] ?? 0) - (shown[index - 1] ?? 0);
-      expect(apart, `piece ${String(index + 1)}`).toBeGreaterThanOrEqual(40);
-      expect(apart, `piece ${String(index + 1)}`).toBeLessThanOrEqual(85);
-    }
-    expectInPlace(frames, 'pieces');
+    expectArrives(await arrival(page), 3);
   });
 
   test('a long card brings six pieces in turn and the rest with the sixth', async ({ page }) => {
-    await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
+    await holdArrival(page, '.card');
     await page.goto('/privacy');
     await expect(page.locator('.card')).toBeVisible();
-    const frames = await framesSettled(page);
 
-    expectArrived(one(frames, 'card'));
-    const shown = firstShown(frames, 'pieces');
-    expect(shown.length).toBeGreaterThan(7);
-    const sixth = shown[5] ?? 0;
-    expect(sixth - (shown[0] ?? 0)).toBeGreaterThanOrEqual(5 * 40);
-    for (const [index, at] of shown.slice(6).entries()) {
-      expect(Math.abs(at - sixth), `piece ${String(index + 7)}`).toBeLessThanOrEqual(20);
-    }
+    expectArrives(await arrival(page), 8);
   });
 });
 
-// The answers of the app's server take 0.4 to 0.75 s: the spinner would only flash. The wait is
-// the same with reduced motion, as a wait is not motion; only the fade is left out.
 for (const { motion, title } of [
-  { motion: 'no-preference', title: 'with motion' },
-  { motion: 'reduce', title: 'with reduced motion' },
+  { motion: 'no-preference', title: 'fading in' },
+  { motion: 'reduce', title: 'whole at once with reduced motion' },
 ] as const) {
-  test.describe(`the spinner, ${title}`, () => {
+  test.describe(() => {
     test.use({ contextOptions: { reducedMotion: motion } });
 
-    test('it stays unseen when the answer comes within a second', async ({ page }) => {
-      await page.route('**/api/results/**', async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        await route.fulfill({ json: results() });
-      });
-      await recordFrames(page, { loading: '.loading' });
-      await page.goto(`/results/${'r'.repeat(22)}`);
-      await expect(page.locator('.card')).toBeVisible();
-      const frames = await framesSettled(page);
-
-      const loading = one(frames, 'loading');
-      expect(loading.length).toBeGreaterThan(0);
-      expect(Math.max(...loading.map(({ opacity }) => opacity))).toBe(0);
-    });
-
-    test(`it shows once the wait passes 1 s, ${motion === 'reduce' ? 'whole at once' : 'fading in'}`, async ({
-      page,
-    }) => {
-      await page.route('**/api/results/**', async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 2200));
-        await route.fulfill({ json: results() });
-      });
-      await recordFrames(page, { loading: '.loading' });
-      await recordEntry(page, '.loading');
+    test(`the spinner stays unseen for a second, then shows ${title}`, async ({ page }) => {
+      await page.route('**/api/results/**', () => undefined);
+      await holdArrival(page, '.loading');
       await page.goto(`/results/${'r'.repeat(22)}`);
       await expect(page.locator('.loading')).toBeVisible();
-      await page.waitForTimeout(1600);
-      const loading = one(await page.evaluate(() => window.arrivalFrames ?? {}), 'loading');
-      const entered = await page.evaluate(() => window.enteredAt ?? Number.NaN);
+      const { drawn, played } = await arrival(page);
 
-      const shown = loading.find(({ opacity }) => opacity > 0.05);
-      expect((shown?.at ?? 0) - entered).toBeGreaterThanOrEqual(980);
-      expect(shown?.opacity === 1).toBe(motion === 'reduce');
-      expect(loading.at(-1)?.opacity).toBe(1);
+      for (const { card } of drawn) expect(card.opacity).toBe(0);
+      const shown = played.find(({ card }) => card.opacity > 0);
+      expect(shown?.at).toBeGreaterThanOrEqual(1000);
+      expect(shown?.at).toBeLessThanOrEqual(1010);
+      expect(shown?.card.opacity === 1).toBe(motion === 'reduce');
+      expect(played.at(-1)?.card.opacity).toBe(1);
     });
   });
 }
 
 test('with reduced motion the card and its pieces are there at once', async ({ page }) => {
   await page.route('**/api/results/**', (route) => route.fulfill({ json: results() }));
-  await recordFrames(page, { card: '.card', pieces: '.card > :not(:empty)' });
+  await holdArrival(page, '.card');
   await page.goto(`/results/${'r'.repeat(22)}`);
   await expect(page.locator('.card')).toBeVisible();
-  const frames = await framesSettled(page);
 
-  for (const frame of [...(frames.card ?? []), ...(frames.pieces ?? [])]) {
-    for (const seen of frame) expect(seen).toMatchObject({ opacity: 1, below: 0 });
+  const { drawn } = await arrival(page);
+  expect(drawn.length).toBeGreaterThan(0);
+  for (const { card, pieces } of drawn) {
+    for (const seen of [card, ...pieces]) expect(seen).toEqual({ opacity: 1, below: 0 });
   }
 });
