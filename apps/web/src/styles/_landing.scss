@@ -32,11 +32,11 @@
       var(--q-landing-now-top) + var(--q-landing-pill-height) +
         var(--q-space-5) - var(--q-landing-header-height)
     )
-    var(--q-space-8) 4svh;
+    var(--q-space-8) calc(4svh + 16px);
   // Where the wizard's first step card starts.
   --q-landing-now-top: 62px;
   --q-landing-pill-height: 36px;
-  --q-landing-hint-drop: 60px;
+  --q-landing-hint-drop: 76px;
   --q-landing-hint-icon-drop: -4px;
   --q-landing-header-height: calc(var(--q-logo-height) + 2 * var(--q-space-8));
   --q-landing-logo-top: calc(
