@@ -10,8 +10,8 @@ describe('Toast', () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   function render(): HTMLElement {
@@ -36,6 +36,24 @@ describe('Toast', () => {
     expect(element.querySelector('[role="status"]')).not.toBeNull();
     expect(TestBed.inject(Toaster).message()).toBeNull();
     expect(TestBed.inject(Toaster).action()).toBeNull();
+  });
+
+  it('loses next to none of its time to a page that freezes meanwhile', () => {
+    const late: (() => void)[] = [];
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((wait) => {
+      late.push(wait as () => void);
+      return 0;
+    });
+    const toaster = TestBed.inject(Toaster);
+    toaster.show('Has cerrado sesión.');
+
+    // What was due while the page was frozen runs as it thaws.
+    late.splice(0).forEach((wait) => {
+      wait();
+    });
+
+    expect(toaster.message()).toBe('Has cerrado sesión.');
+    expect(late).toHaveLength(1);
   });
 
   it('stops watching whether the page is in sight once the app is gone', () => {
