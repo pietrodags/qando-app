@@ -274,22 +274,23 @@ describe('HourColumn, its saved times', () => {
       expect(document.activeElement).toBe(hour('18:00'));
     });
 
-    it('turns its time into a saved one at once, and nothing that comes after it', async () => {
+    it.each([
+      ['another change of the times', () => click(hour('16:00'))],
+      ['the mouse is on an hour', () => over('12:00')],
+      ['the mouse is on a saved time', () => pointer(pill('20:00').parentElement!, 'pointerenter')],
+      ['a saved time is edited', () => click(pill('20:00'))],
+      ['a range is begun', () => shiftEnter('16:00')],
+    ])('turns its time into a saved one at once, until %s', async (_, next) => {
       const atOnce = (): boolean => host().classList.contains('just-saved');
-      await render({ marked: [at('09:00'), at('11:00'), at('13:00')] });
+      await render({ marked: [at('11:00')], saved: [at('20:00')] });
       await click(hour('15:00'));
       expect(atOnce()).toBe(false);
 
-      for (const [time, next] of [
-        ['9:00', () => click(hour('16:00'))],
-        ['11:00', () => over('12:00')],
-        ['13:00', () => click(pill('13:00'))],
-      ] as const) {
-        await click(plus(time));
-        expect(atOnce()).toBe(true);
-        await next();
-        expect(atOnce()).toBe(false);
-      }
+      await click(plus('11:00'));
+      expect(atOnce()).toBe(true);
+      await next();
+
+      expect(atOnce()).toBe(false);
     });
 
     it('is hidden again once the mouse leaves its time', async () => {

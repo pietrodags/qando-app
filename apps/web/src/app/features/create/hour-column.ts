@@ -184,7 +184,7 @@ export class HourColumn {
   protected readonly quiet = computed(() => this.pressElsewhere() || this.making());
   /** Until anything else changes how the hours look. */
   protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
-    source: () => [this.times(), this.editing(), this.hovered()],
+    source: () => [this.times(), this.editing(), this.drawing(), this.viewed(), this.hovered()],
     computation: () => false,
   });
   private readonly lit = computed<DayTime | null>(() => {

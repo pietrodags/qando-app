@@ -302,7 +302,7 @@ export class WizardDates implements OnInit {
   });
   /** Until anything else changes how the days look. */
   protected readonly justSaved: WritableSignal<boolean> = linkedSignal<unknown, boolean>({
-    source: () => [this.selection(), this.viewed(), this.hovered()],
+    source: () => [this.selection(), this.drag(), this.viewed(), this.hovered()],
     computation: () => false,
   });
   protected readonly savable = computed<boolean>(
