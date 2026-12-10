@@ -50,6 +50,7 @@ class Host {
 class StillDemo extends Demo {
   static actor: Actor;
   readonly shown = signal('');
+  override readonly ownCard = signal(false);
 
   override reset(): void {
     this.shown.set('first');
@@ -122,6 +123,19 @@ describe('DemoCard', () => {
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(styles)).toEqual([]);
+  });
+
+  it("gives its place to a demo's own card while it has one", () => {
+    const still = show(StillHost);
+    const face = (still.nativeElement as HTMLElement).querySelector('.face')!;
+    const { ownCard } = still.debugElement.query(
+      (found) => found.componentInstance instanceof StillDemo,
+    ).componentInstance as StillDemo;
+    expect(face.classList).not.toContain('bare');
+
+    ownCard.set(true);
+    still.detectChanges();
+    expect(face.classList).toContain('bare');
   });
 
   it('is nothing to the keyboard, the mouse and screen readers', () => {

@@ -3,11 +3,13 @@ import {
   DOCUMENT,
   DestroyRef,
   ElementRef,
+  type Signal,
   afterNextRender,
   afterRenderEffect,
   contentChild,
   inject,
   input,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -40,6 +42,9 @@ export interface Actor {
 export abstract class Demo {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  /** Whether what it shows is a card itself, which takes the place of the one that holds it. */
+  readonly ownCard: Signal<boolean> = signal(false).asReadonly();
+
   /** As each play starts. */
   abstract reset(): void;
   /** As the card's tile shows it, and as it stays with less motion. */
@@ -47,6 +52,10 @@ export abstract class Demo {
     this.reset();
   }
   abstract play(actor: Actor): Promise<void>;
+  /** How much taller than now the card will be as it plays, in pixels. */
+  toGrow(): number {
+    return 0;
+  }
 
   protected part(selector: string): HTMLElement {
     const part = this.find(selector);
@@ -74,6 +83,7 @@ interface Run {
   template: `<div
     #face
     class="face"
+    [class.bare]="demo().ownCard()"
     inert
     aria-hidden="true"
     (pointerdown)="$event.stopPropagation()"
@@ -93,7 +103,7 @@ interface Run {
 export class DemoCard {
   readonly turn = input.required<Turn>();
 
-  private readonly demo = contentChild.required(Demo);
+  protected readonly demo = contentChild.required(Demo);
   private readonly face = viewChild.required<ElementRef<HTMLElement>>('face');
   private readonly hand = inject(Hand);
   private run: Run | null = null;

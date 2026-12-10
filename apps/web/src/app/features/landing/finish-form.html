@@ -1,0 +1,96 @@
+<div class="finish" [class.busy]="filledIn().sending">
+  <fieldset class="fields" [disabled]="filledIn().sending">
+    <p id="demo-deadline-label" class="label">{{ 'create.finish.deadlineLabel' | transloco }}</p>
+    <app-deadline-field labelledBy="demo-deadline-label" [value]="deadline()" />
+
+    <div class="row">
+      <button type="button" class="note-toggle" [attr.aria-expanded]="filledIn().noteOpen">
+        {{ 'create.finish.noteLabel' | transloco }}
+        <svg
+          class="chevron"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <!-- Heroicons outline: chevron-down -->
+          <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+        </svg>
+      </button>
+
+      <div class="anonymous">
+        <span class="info">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <!-- Heroicons outline: information-circle -->
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"
+            />
+          </svg>
+        </span>
+        <app-switch [on]="false">{{ 'create.finish.anonymous' | transloco }}</app-switch>
+      </div>
+    </div>
+    <div class="note-block" *appUnfold="filledIn().noteOpen">
+      <div class="grow" data-field="note" [class.writing]="filledIn().writing === 'note'">
+        <div class="note">
+          <app-typed-text [text]="filledIn().note" [writing]="filledIn().writing === 'note'" />
+        </div>
+      </div>
+      <p class="count">
+        {{ 'create.finish.counter' | transloco: { count: filledIn().note.length, max: noteMax } }}
+      </p>
+    </div>
+
+    @if (!filledIn().noteOpen) {
+      <!-- As tall as the note that it stands for, unseen. -->
+      <div class="note-block note-to-come">
+        <div class="grow"><div class="note"></div></div>
+        <p class="count">0</p>
+      </div>
+    }
+
+    <p class="label">{{ 'create.name.label' | transloco }}</p>
+    <div class="email-field" data-field="name" [class.writing]="filledIn().writing === 'name'">
+      <app-typed-text [text]="filledIn().name" [writing]="filledIn().writing === 'name'" />
+    </div>
+
+    <p class="label">{{ 'create.finish.emailLabel' | transloco }}</p>
+    <div class="email-field" data-field="email" [class.writing]="filledIn().writing === 'email'">
+      <app-typed-text [text]="filledIn().email" [writing]="filledIn().writing === 'email'" />
+      @if (filledIn().email === '') {
+        <span class="placeholder">{{ 'create.finish.emailPlaceholder' | transloco }}</span>
+      }
+    </div>
+    <p class="email-said">
+      <span>{{ 'create.finish.codeHint' | transloco }} </span><app-privacy-link />
+    </p>
+  </fieldset>
+
+  <div class="nav">
+    <div class="nav-button">
+      @if (filledIn().sending) {
+        <span class="spinner"></span>
+      } @else {
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <!-- Heroicons outline: check -->
+          <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+        </svg>
+      }
+    </div>
+  </div>
+</div>

@@ -2,6 +2,7 @@ import type { ElementRef } from '@angular/core';
 import { Component, forwardRef, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Actor, Demo } from './demo-card';
+import { TypedText } from './typed-text';
 
 const TYPE_MS = 60;
 const READ_MS = 850;
@@ -9,13 +10,12 @@ const RUB_MS = 22;
 
 @Component({
   selector: 'app-details-demo',
-  imports: [TranslocoPipe],
+  imports: [TranslocoPipe, TypedText],
   styleUrl: './details-demo.scss',
   template: `
     <p class="question">{{ 'create.details.titleLabel' | transloco }}</p>
     <div #field class="field" [class.focused]="focused()">
-      <span class="typed">{{ title() }}</span>
-      <span class="caret"></span>
+      <app-typed-text [text]="title()" [writing]="focused()" />
     </div>
   `,
   providers: [{ provide: Demo, useExisting: forwardRef(() => DetailsDemo) }],

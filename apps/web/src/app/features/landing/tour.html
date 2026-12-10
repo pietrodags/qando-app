@@ -35,8 +35,8 @@
                 @case ('times') {
                   <app-times-demo />
                 }
-                @default {
-                  <app-empty-demo [question]="asks" />
+                @case ('finish') {
+                  <app-finish-demo />
                 }
               }
             </app-demo-card>

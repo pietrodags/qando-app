@@ -92,7 +92,7 @@ export class Hand {
     this.tell(under, 'pointerup');
     this.tell(this.page, 'pointerup');
     this.touched(pressed, 'touchend');
-    if (under === pressed) this.tell(pressed, 'click');
+    this.tell(holderOfBoth(pressed, under), 'click');
   }
 
   withdraw(): void {
@@ -231,6 +231,12 @@ class CardPage extends EventTarget {
   elementFromPoint(x: number, y: number): Element | null {
     return this.under({ x, y });
   }
+}
+
+function holderOfBoth(one: Element | null, other: Element | null): Element | null {
+  let holder = one;
+  while (holder !== null && !holder.contains(other)) holder = holder.parentElement;
+  return holder;
 }
 
 function pointOf({ target, spot }: Goal): Point {

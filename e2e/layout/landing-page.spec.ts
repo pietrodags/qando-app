@@ -147,6 +147,13 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
+test('With less motion the last step stays as it starts, its fields empty', async ({ page }) => {
+  await toStep(page, 3);
+  await expect(card(page, 3).locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(1500);
+  await expect(card(page, 3).locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('With less motion the days and the hours stay as they start, with some marked', async ({
   page,
 }) => {
@@ -322,10 +329,56 @@ test.describe('with motion', () => {
     expect(await height()).toBe(before);
   });
 
+  test("The last step is filled in and sent, as large all along, and its link copied without the visitor's clipboard", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.evaluate(() => navigator.clipboard.writeText('the visitor'));
+    const last = card(page, 3);
+    const width = async () => (await box(last.locator('.face'))).width;
+    await toStep(page, 3);
+
+    await expect(last.locator('[data-field="note"]')).toHaveText('¡Puntuales, por favor!');
+    const large = await width();
+    await expect(last.locator('[data-field="email"]')).toHaveText('marta@example.com');
+    await expect(last.getByText('Enlace copiado')).toBeVisible();
+    expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
+
+    const whole = await box(last.locator('app-create-done'));
+    const toast = await box(last.getByText('Enlace copiado'));
+    expect(toast.y).toBeGreaterThan(whole.y + whole.height);
+    expect(toast.y).toBeLessThan(whole.y + whole.height + 30);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('the visitor');
+
+    await expect(last.locator('.note-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(Math.abs((await width()) / large - 1)).toBeLessThan(0.02);
+  });
+
+  test('The last step is drawn from the start as large as with its note unfolded', async ({
+    page,
+  }) => {
+    const face = card(page, 3).locator('.face');
+    await toStep(page, 3);
+
+    const widths = await face.evaluate(async (playing) => {
+      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+      const unfolded = () => playing.querySelector('[data-field="note"]') !== null;
+      let before = 0;
+      while (!unfolded()) {
+        before = playing.getBoundingClientRect().width;
+        await frame();
+      }
+      for (let frames = 0; frames < 60; frames++) await frame();
+      return [before, playing.getBoundingClientRect().width];
+    });
+    expect(Math.abs(widths[1]! / widths[0]! - 1)).toBeLessThan(0.02);
+  });
+
   test('The hours fade where they were as their card turns into a tile again', async ({ page }) => {
     const hours = card(page, 2);
     await toStep(page, 2);
-    await expect(hours.locator('.row.marked')).toHaveCount(1);
+    // At rest the one marked is on another column.
+    await expect(hours.locator('.column').first().locator('.row.marked')).toHaveCount(1);
     const scrolled = await hours
       .locator('.hours')
       .first()

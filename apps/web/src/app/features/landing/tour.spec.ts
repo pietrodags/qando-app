@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { type TestScreen, installTestScreen } from '../../../test/media-queries';
@@ -8,6 +9,7 @@ import { type TestResizeObserver, installResizeObserver } from '../../../test/re
 import { restoreWindow, setWindow } from '../../../test/window-values';
 import { CardLens } from './card-lens';
 import { DemoCard } from './demo-card';
+import { DetailsDemo } from './details-demo';
 import { Tour } from './tour';
 import {
   type Row,
@@ -53,7 +55,7 @@ describe('Tour', () => {
     screen = installTestScreen();
     clock = installMotionClock();
     observer = installResizeObserver();
-    TestBed.configureTestingModule({ providers: [provideI18n()] });
+    TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([])] });
     vi.useFakeTimers();
     size = SCREEN;
     top = TOP;
@@ -240,7 +242,7 @@ describe('Tour', () => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.question, .weekdays, app-column-header') ? value : 0;
+        return this.matches('.question, .weekdays, app-column-header, .nav-button') ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -253,12 +255,12 @@ describe('Tour', () => {
 
     show();
 
-    // All but the last look aside of their own.
+    // Each looks aside of its own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
       '309.45px 65.20px',
       '457.50px 147.10px',
       '268.50px 121.90px',
-      '300.00px 40.00px',
+      '230.70px -23.00px',
     ]);
   });
 
@@ -358,6 +360,15 @@ describe('Tour', () => {
       placings = 0;
       vi.advanceTimersByTime(3000);
       expect(placings).toBe(0);
+    });
+
+    it('takes it there before it grows, when it says how much it will', () => {
+      vi.spyOn(DetailsDemo.prototype, 'toGrow').mockReturnValue(300);
+
+      become(SHORT);
+      vi.advanceTimersByTime(3000);
+
+      expectPlacedBy(TALL);
     });
 
     it('leaves it there when it shrinks back', () => {

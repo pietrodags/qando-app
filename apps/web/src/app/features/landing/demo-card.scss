@@ -25,6 +25,17 @@
   }
 }
 
+.bare {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+
+  @include bp.from-tablet {
+    padding: 0;
+  }
+}
+
 .before {
   position: absolute;
   inset: 0 0 auto;
