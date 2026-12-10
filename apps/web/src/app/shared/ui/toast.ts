@@ -3,7 +3,6 @@ import { Component, DOCUMENT, DestroyRef, Service, computed, inject, signal } fr
 const SHOWN_MS = 2000;
 /** Time to read a message with something to do about it and reach its button. */
 const OFFERED_MS = 8000;
-const WAIT_MS = 100;
 
 export interface ToastAction {
   readonly label: string;
@@ -89,18 +88,9 @@ export class Toaster {
     if (shown === null || this.#resting.size > 0 || this.#document.visibilityState === 'hidden') {
       return;
     }
-    this.#count(shown.ms);
-  }
-
-  /**
-   * By short waits: a page that freezes (the landing as it is first drawn, on a slow device) takes
-   * one of them, not the whole time of a message nobody could see.
-   */
-  #count(left: number): void {
     this.#timer = setTimeout(() => {
-      if (left > WAIT_MS) this.#count(left - WAIT_MS);
-      else this.#shown.set(null);
-    }, WAIT_MS);
+      this.#shown.set(null);
+    }, shown.ms);
   }
 }
 
