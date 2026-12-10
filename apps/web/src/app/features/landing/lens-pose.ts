@@ -7,8 +7,6 @@ const REFERENCE = 315;
 const LEAST = 0.45;
 const CARD_RADIUS = 24;
 const TILE_RADIUS = 0.06;
-// How far away the camera is at least, as a share of how far the card's nearest corner comes
-// towards it, as it must not reach it.
 const CLEARANCE = 1.45;
 // How much faster than the card straightens its focus clears.
 const FOCUS_PULL = 1.6;

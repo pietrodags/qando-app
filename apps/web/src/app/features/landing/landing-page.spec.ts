@@ -41,6 +41,7 @@ describe('LandingPage', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     observer.uninstall();
     // What plays the tour's pills: loading once the file has ended, it fails the run.
     await vi.dynamicImportSettled();
@@ -159,16 +160,17 @@ describe('LandingPage', () => {
     expect(page.querySelector('app-waves-background button')).toBeNull();
   });
 
-  it('is as green behind as its tour says', async () => {
+  it('is as green behind as its tour says', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     const waves = harness.routeDebugElement!.query(By.directive(LandingWaves));
     const green = (): number => (waves.componentInstance as LandingWaves).green();
     expect(green()).toBe(0);
-    // Laid out, so that the tour is placed: at the page's top, as jsdom gives nothing a height.
+    // Laid out, so that the tour is placed: at the page's top, where jsdom puts everything.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(630);
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(900);
 
     window.dispatchEvent(new Event('scroll'));
-    await new Promise(requestAnimationFrame);
+    vi.advanceTimersToNextFrame();
     harness.detectChanges();
 
     expect(green()).toBe(1);
