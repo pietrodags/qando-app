@@ -43,10 +43,9 @@ class PageScroll {
   constructor() {
     this.location.subscribe(({ type, url }) => {
       if (type !== 'popstate') return;
-      // The browser tells of a scroll only with its next frame. A page not scrolled keeps its
-      // place, which it may not have been tall enough for. Sent to a part of the page, Firefox and
-      // Safari have scrolled it there already.
-      if (window.scrollY !== this.lastSeenAt && !url?.includes('#')) this.record();
+      // The browser tells of a scroll only with its next frame. Sent to a part of the page, Firefox
+      // and Safari have scrolled it there already.
+      if (!url?.includes('#') || pathOf(url) !== this.path) this.recordScroll();
       // The router starts no navigation to another entry at the same address.
       this.returning.stop();
       // The browser scrolls the page it leaves before the router starts a navigation.
@@ -69,7 +68,7 @@ class PageScroll {
     window.addEventListener(
       'scroll',
       () => {
-        this.record();
+        this.recordScroll();
       },
       { signal: listening.signal },
     );
@@ -80,7 +79,7 @@ class PageScroll {
 
   private show({ id, urlAfterRedirects }: NavigationEnd): void {
     const before = this.path;
-    this.path = urlAfterRedirects.replace(/[?#].*/, '');
+    this.path = pathOf(urlAfterRedirects);
     this.entry = this.entryNow(id);
     const left = this.goingBack ? this.leftAt.get(this.entry) : undefined;
     const sentOn = left !== undefined && left.path !== this.path;
@@ -92,8 +91,13 @@ class PageScroll {
     if (!this.goingBack) scrollPage(0);
     else if (top !== undefined)
       this.returning = returnTo(top, () => {
-        this.record();
+        this.lastSeenAt = window.scrollY;
       });
+  }
+
+  /** A page that stopped short of its place and was not scrolled since keeps that place. */
+  private recordScroll(): void {
+    if (window.scrollY !== this.lastSeenAt) this.record();
   }
 
   private record(): void {
@@ -126,11 +130,10 @@ interface Returning {
  * Not scrolled just once, at the navigation's end: what the page shows arrives later, and a focus
  * moved to it would scroll the page away.
  */
-function returnTo(top: number, scrolled: () => void): Returning {
+function returnTo(top: number, stopped: () => void): Returning {
   let waiting = true;
   const observer = new ResizeObserver(() => {
     scrollPage(top);
-    scrolled();
     if (Math.abs(window.scrollY - top) < 1) stop();
   });
   const stop = (): void => {
@@ -138,11 +141,16 @@ function returnTo(top: number, scrolled: () => void): Returning {
     observer.disconnect();
     ignoreInput();
     clearTimeout(limit);
+    stopped();
   };
   const ignoreInput = onPageInput(stop);
   const limit = setTimeout(stop, ARRIVAL_MS);
   observer.observe(document.body);
   return { waits: () => waiting, stop };
+}
+
+function pathOf(url: string): string {
+  return url.replace(/[?#].*/, '');
 }
 
 function scrollPage(top: number): void {

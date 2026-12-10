@@ -194,6 +194,21 @@ describe('providePageScroll', () => {
 
   it('keeps the place of a page the browser scrolls to a part of it before it tells', async () => {
     await follow('/first#block');
+    await go(-1);
+    page.scroll(300);
+    page.reaches(250);
+    await go(1);
+    page.reaches(TALL);
+    await follow('/second');
+
+    await go(-2);
+    observer.draw();
+
+    expect(page.y()).toBe(300);
+  });
+
+  it('takes the place of a page scrolled just before the browser goes back to a part of another', async () => {
+    await follow('/first#block');
     await follow('/second');
     page.scroll(300);
     page.reaches(250);
@@ -203,7 +218,7 @@ describe('providePageScroll', () => {
     await go(1);
     observer.draw();
 
-    expect(page.y()).toBe(300);
+    expect(page.y()).toBe(250);
   });
 
   it('keeps the place of each time a page was opened', async () => {
@@ -370,36 +385,37 @@ describe('providePageScroll', () => {
     },
   );
 
-  it('keeps the place of a page gone back through as it grew towards it, the browser still to tell', async () => {
-    await follow('/second');
-    page.scroll(300);
-    await follow('/third');
-    page.reaches(0);
-    await go(-1);
-    page.reaches(120);
-    const untold = new AbortController();
-    window.addEventListener(
-      'scroll',
-      (event) => {
-        event.stopImmediatePropagation();
-      },
-      {
-        capture: true,
-        signal: untold.signal,
-      },
-    );
-    observer.draw();
-    expect(page.y()).toBe(120);
+  it.each([0, 120])(
+    'keeps the place of a page gone back through that a key stops short of it, the browser still to tell (at %s)',
+    async (top) => {
+      await follow('/second');
+      page.scroll(300);
+      await follow('/third');
+      await go(-1);
+      page.reaches(0);
+      const untold = new AbortController();
+      window.addEventListener(
+        'scroll',
+        (event) => {
+          event.stopImmediatePropagation();
+        },
+        { capture: true, signal: untold.signal },
+      );
+      page.reaches(top);
+      if (top > 0) observer.draw();
+      expect(page.y()).toBe(top);
 
-    window.dispatchEvent(new Event('keydown'));
-    await go(-1);
-    untold.abort();
-    page.reaches(TALL);
-    await go(1);
-    observer.draw();
+      window.dispatchEvent(new Event('keydown'));
+      untold.abort();
+      window.dispatchEvent(new Event('scroll'));
+      await go(-1);
+      page.reaches(TALL);
+      await go(1);
+      observer.draw();
 
-    expect(page.y()).toBe(300);
-  });
+      expect(page.y()).toBe(300);
+    },
+  );
 
   it('waits no more for a page when another at the same address is gone back to', async () => {
     await follow('/editor');
