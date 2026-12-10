@@ -9,6 +9,21 @@
     display: none;
   }
 
+  // Into the day it joins: the card is drawn at fractions of a pixel, and a line would show
+  // between them. The bands come from white and not from nothing: where they overlap, what is half
+  // come would be drawn twice.
+  .grid .day.joins-next {
+    margin-inline-end: -1px;
+  }
+
+  .grid .day.saved-after::after {
+    inset-inline-end: calc(var(--day-margin) * -1 - 1px);
+  }
+
+  .day.drag-way:not(.marked) {
+    background: var(--q-surface);
+  }
+
   // What the step draws under a real mouse.
   .day.pointed:not(.marked, .drag-anchor, .drag-way, .drag-reached) {
     @include calendar.range-fades;
@@ -26,7 +41,7 @@
     color: var(--q-on-lit);
   }
 
-  .day.lit.middle {
+  .day.marked.middle:is(.lit, .pointed):not(.drag-anchor, .drag-way, .drag-reached) {
     color: var(--q-on-range-middle);
   }
 

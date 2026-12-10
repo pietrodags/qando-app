@@ -300,6 +300,31 @@ test.describe('with motion', () => {
     expect(await height()).toBe(before);
   });
 
+  for (const { step, range } of [
+    { step: 1, range: 'days' },
+    { step: 2, range: 'hours' },
+  ]) {
+    test(`A range of ${range} stays lit from when the hand is on it until it is saved`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      await toStep(page, step);
+
+      const dimmed = await card(page, step).evaluate(async (playing) => {
+        const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+        const lit = () => playing.querySelector('.save.offered') !== null;
+        while (!lit()) await frame();
+        let frames = 0;
+        while (playing.querySelector('.day.saved, .row.saved') === null) {
+          if (!lit()) frames += 1;
+          await frame();
+        }
+        return frames;
+      });
+      expect(dimmed).toBe(0);
+    });
+  }
+
   for (const words of ['¿Cuándo quedamos?', 'O pídeselo a tu IA']) {
     test(`The waves move under the pointer on "${words}"`, async ({ page }) => {
       const waves = page.locator('app-waves-background svg.scene path');

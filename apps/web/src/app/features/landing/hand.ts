@@ -1,6 +1,9 @@
 import { ElementRef, Injectable, inject } from '@angular/core';
 import { TOUCH_QUERY } from '../../shared/ui/screen-matches';
 
+/** More than it takes to cross the gap between two hours of a range, or a day on the way to its "+". */
+const LINGER_MS = 200;
+
 /** Where in an element's box, as shares of its width and height. */
 export interface Spot {
   readonly x: number;
@@ -40,6 +43,7 @@ export class Hand {
   private at: Point = { x: 0, y: 0 };
   /** Innermost first. */
   private over: readonly Element[] = [];
+  private offSince: number | null = null;
   private pressed: Element | null = null;
   private frame: number | null = null;
   // Looked for once: at each frame every element of the card is told from them.
@@ -147,6 +151,8 @@ export class Hand {
     }
     const left = this.over.filter((element) => !over.includes(element));
     const entered = over.filter((element) => !this.over.includes(element)).reverse();
+    if (left.length > 0 && this.lingers(over)) return;
+    this.offSince = null;
     this.over = over;
     for (const element of left) {
       element.classList.remove('pointed');
@@ -158,10 +164,23 @@ export class Hand {
     }
   }
 
+  /** Off a range and on it again at once, it would dim and light it: it flickers. */
+  private lingers(over: readonly Element[]): boolean {
+    if (!this.passing || over.some((element) => element === this.goal?.target)) return false;
+    const now = performance.now();
+    this.offSince ??= now;
+    return now - this.offSince < LINGER_MS;
+  }
+
   /** Not what it only passes over on its way: lit one after another, they look like a flicker. */
   private answers(element: Element): boolean {
-    if (this.goal === null || this.pressed !== null) return true;
-    return this.over.includes(element) || element.contains(this.goal.target);
+    return (
+      !this.passing || this.over.includes(element) || element.contains(this.goal?.target ?? null)
+    );
+  }
+
+  private get passing(): boolean {
+    return this.goal !== null && this.pressed === null;
   }
 
   private under(point: Point): Element | null {

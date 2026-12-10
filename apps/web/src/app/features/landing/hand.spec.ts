@@ -24,6 +24,7 @@ const BOXES: Record<string, Box> = {
 
 const OVER_FIRST: Box = [120, 70];
 const OVER_SECOND: Box = [220, 70];
+const BESIDE_SECOND: Box = [290, 85];
 
 @Component({
   selector: 'app-test-demo',
@@ -163,7 +164,7 @@ describe('Hand', () => {
     expect(hovers()).toEqual(['pointerenter two', 'pointerenter second']);
   });
 
-  it('leaves what it was over as soon as it is off it', async () => {
+  it('leaves what it was over a moment after it is off it', async () => {
     await play(async (actor) => {
       await actor.moveTo(element('.first'));
       await actor.moveTo(element('.under'));
@@ -171,9 +172,47 @@ describe('Hand', () => {
     await pass(650);
     heard = [];
     boxes['pointer'] = OVER_SECOND;
-    await pass(100);
+    await pass(190);
+    expect(hovers()).toEqual([]);
 
+    await pass(60);
     expect(hovers()).toEqual(['pointerleave first', 'pointerleave one']);
+  });
+
+  it('stays over what it is off for an instant, however many times', async () => {
+    await play(async (actor) => {
+      await actor.moveTo(element('.first'));
+      await actor.moveTo(element('.under'));
+    });
+    await pass(650);
+    heard = [];
+    for (const at of [OVER_SECOND, OVER_FIRST, OVER_SECOND, OVER_FIRST]) {
+      boxes['pointer'] = at;
+      await pass(100);
+    }
+
+    expect(hovers()).toEqual([]);
+  });
+
+  it('leaves what it was over only as it comes over what is next', async () => {
+    await play(async (actor) => {
+      await actor.moveTo(element('.first'));
+      await actor.moveTo(element('.second'));
+    });
+    await pass(650);
+    heard = [];
+    boxes['pointer'] = BESIDE_SECOND;
+    await pass(140);
+    expect(hovers()).toEqual([]);
+
+    boxes['pointer'] = OVER_SECOND;
+    await pass(17);
+    expect(hovers()).toEqual([
+      'pointerleave first',
+      'pointerleave one',
+      'pointerenter two',
+      'pointerenter second',
+    ]);
   });
 
   it('comes over all that it drags across', async () => {

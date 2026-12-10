@@ -35,7 +35,7 @@
   }
 
   // Into the hours it joins: drawn at another size, the card would show a line between them.
-  .row:is(.start, .between)::after {
+  .row:is(.start, .between, .joined)::after {
     inset-block-start: calc(100% - 1px);
     block-size: calc(var(--row-gap) + 2px);
   }
