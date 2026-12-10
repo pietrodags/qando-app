@@ -132,6 +132,7 @@ describe('DemoCard', () => {
       (found) => found.componentInstance instanceof StillDemo,
     ).componentInstance as StillDemo;
     expect(face.classList).not.toContain('bare');
+    expect(element('.face').classList).not.toContain('bare');
 
     ownCard.set(true);
     still.detectChanges();
