@@ -210,6 +210,21 @@ describe('Grow', () => {
       expect(scrolledTo).toBe(400);
     });
 
+    it('leaves the page where something else took it up to, not to its end', async () => {
+      await render();
+      window.dispatchEvent(new Event('scroll'));
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        configurable: true,
+        value: 100 + window.innerHeight + 2,
+      });
+
+      scrolledTo = 100;
+      await save(1, 60);
+
+      expect(scrolledTo).toBe(100);
+      Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+    });
+
     it('leaves the page where it is when it is further down', async () => {
       await render();
       scrolledTo = 450;

@@ -52,14 +52,15 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
 }
 
 /**
- * From the first frame to the last, at least `least` away, never back nor past the end, and drawn at
- * more than a few places between them (too close to tell under `TELLING_PX`).
+ * From the first frame to the last, at least `least` away (that way: shorter when negative, either
+ * when 0), never back nor past the end, and drawn at more than a few places between them (too close
+ * to tell under `TELLING_PX`).
  */
 function expectSmooth(lengths: readonly number[], least: number): void {
   const first = lengths[0] ?? NaN;
   const last = lengths.at(-1) ?? NaN;
   const way = Math.sign(last - first);
-  expect(Math.abs(last - first)).toBeGreaterThanOrEqual(least);
+  expect((last - first) * Math.sign(least)).toBeGreaterThanOrEqual(Math.abs(least));
   for (const [place, length] of lengths.entries()) {
     if (way === 0) expect(Math.abs(length - first), `frame ${String(place)}`).toBeLessThan(1);
     const before = lengths[place - 1] ?? first;
@@ -71,6 +72,12 @@ function expectSmooth(lengths: readonly number[], least: number): void {
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
   expect(between.length).toBeGreaterThan(5);
+}
+
+/** Once the step's boxes glide no more. */
+async function still(page: Page): Promise<void> {
+  const boxes = currentStep(page).locator('.saved-box, .lists-box, .clear-box');
+  await expect(boxes.and(page.locator('[style*="height"]'))).toHaveCount(0);
 }
 
 async function press(page: Page, button: Locator): Promise<void> {
@@ -100,7 +107,7 @@ test('The card grows smoothly as the first range is saved, and shrinks as the la
   await expect(currentStep(page).locator('app-saved-pills')).toHaveCount(0);
   expectSmooth(
     deleted.map(({ card }) => card),
-    50,
+    -50,
   );
   expect(deleted.at(-1)?.card).toBeCloseTo(saved[0]?.card ?? NaN, 0);
 });
@@ -128,7 +135,7 @@ test('The card grows and shrinks smoothly as a time is saved and deleted, the ro
   await expect(column.locator('app-saved-pills')).toHaveCount(0);
   expectSmooth(
     deleted.map(({ card }) => card),
-    least,
+    -least,
   );
 });
 
@@ -139,6 +146,7 @@ test('The card shrinks smoothly as the fifth time of a column is deleted, and wi
   const column = columns(page).first();
   for (const hour of [9, 10, 11, 12, 13]) await save(page, column, hour);
   await expect(column.locator('app-saved-pills .fold')).toHaveCount(2);
+  await still(page);
 
   const deleted = await framesWhile(page, 'app-step-pager', () =>
     press(page, remove(page).first()),
@@ -146,7 +154,8 @@ test('The card shrinks smoothly as the fifth time of a column is deleted, and wi
   await expect(column.locator('app-saved-pills .fold')).toHaveCount(0);
   expectSmooth(
     deleted.map(({ card }) => card),
-    0,
+    // On a phone the hours may take the room that the arrows leave.
+    (page.viewportSize()?.width ?? 0) < 650 ? 0 : -20,
   );
 });
 
@@ -167,7 +176,7 @@ test('On a short phone the card grows smoothly as the trash comes with the first
     await expect(column.locator('app-ask-first-button')).toHaveCount(trashes);
     expectSmooth(
       frames.map(({ card }) => card),
-      30,
+      trashes === 1 ? 30 : -30,
     );
   }
 });
@@ -179,8 +188,7 @@ async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[
   await button.evaluate((element: HTMLElement) => {
     element.focus({ preventScroll: true });
   });
-  // Once what came in has.
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await still(page);
   await page.evaluate(async () => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     // A scroll that was not drawn yet is not cut as one that was.
@@ -211,7 +219,7 @@ test('A page scrolled to its end goes down little by little as the card shrinks,
   await press(page, saveRange(page));
   await expect(currentStep(page).locator('app-saved-pills li.pill')).toHaveCount(1);
 
-  expectSmooth(await scrollsWhilePressed(page, remove(page)), 50);
+  expectSmooth(await scrollsWhilePressed(page, remove(page)), -50);
 });
 
 test('A page scrolled to its end goes down little by little as the card shrinks, a time gone', async ({
@@ -222,5 +230,5 @@ test('A page scrolled to its end goes down little by little as the card shrinks,
   const column = columns(page).first();
   for (const hour of [9, 10, 11]) await save(page, column, hour);
 
-  expectSmooth(await scrollsWhilePressed(page, remove(page).first()), 20);
+  expectSmooth(await scrollsWhilePressed(page, remove(page).first()), -20);
 });

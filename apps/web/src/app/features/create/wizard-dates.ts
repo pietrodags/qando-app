@@ -192,8 +192,12 @@ export class WizardDates implements OnInit {
     return drag !== null && drag.anchor !== drag.first;
   });
 
-  protected readonly pills = computed<readonly DateRange[]>(() =>
-    this.selection().saved.filter((range) => touches(range, this.month())),
+  protected readonly pills = computed<readonly DateRange[]>(
+    () => this.selection().saved.filter((range) => touches(range, this.month())),
+    {
+      equal: (one, other) =>
+        one.length === other.length && one.every((range) => other.includes(range)),
+    },
   );
   protected readonly savedPills = computed<readonly SavedPill<DateRange>[]>(() =>
     this.pills().map((range) => ({

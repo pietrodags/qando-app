@@ -122,6 +122,22 @@ describe('The motion of what is saved', () => {
       expect(get('.saved-box').style.height).toBe('100px');
     });
 
+    it('stays still as a day is marked', async () => {
+      const fixture = await render(DatesHost, (host) => {
+        host.selection.set({ ...NO_DATES, saved: [JUNE_20] });
+      });
+      resizes.draw();
+
+      fixture.componentInstance.selection.update((selection) => ({
+        ...selection,
+        singles: ['2026-06-24'],
+        saved: [...selection.saved],
+      }));
+      await fixture.whenStable();
+
+      expect(get('.saved-box').getAttribute('style')).toBeNull();
+    });
+
     it('folds them as the last one is deleted, still seen and out of reach until then', async () => {
       const save = await dates([JUNE_20]);
       get('.saved-ranges').dataset['height'] = '100';
@@ -158,6 +174,21 @@ describe('The motion of what is saved', () => {
       expect(box.contains(get('.hours'))).toBe(true);
       expect(box.contains(get('.clear-place'))).toBe(false);
       expect(get('app-saved-pills').style.opacity).toBe('0');
+    });
+
+    it('stays still as a time is marked', async () => {
+      const fixture = await render(ColumnHost, (host) => {
+        host.times.set({ ...NO_TIMES, saved: [{ kind: 'single', at: '09:00' }] });
+      });
+      resizes.draw();
+
+      fixture.componentInstance.times.update((times) => ({
+        ...times,
+        marked: [{ kind: 'single', at: '10:00' }],
+      }));
+      await fixture.whenStable();
+
+      expect(get('.lists-box').getAttribute('style')).toBeNull();
     });
 
     it('glides the room of the trash as it goes with the last time of the column', async () => {

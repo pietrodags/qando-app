@@ -97,9 +97,14 @@ function heightOf(element: Element): number {
   return parseFloat(getComputedStyle(element).height) || 0;
 }
 
+function scrolledToEnd(): boolean {
+  const { scrollHeight } = document.documentElement;
+  return window.scrollY + window.innerHeight >= scrollHeight - 1;
+}
+
 /**
- * A layout that makes the page shorter cuts its scroll, and Firefox and Safari leave it there though
- * the page is as tall as before by the time it is drawn.
+ * A layout that makes the page shorter cuts its scroll, and a browser may leave it there though the
+ * page is as tall as before by the time it is drawn.
  */
 function scrollBackTo(top: number): void {
   if (window.scrollY < top) window.scrollTo({ top, behavior: 'instant' });
@@ -418,9 +423,11 @@ export class Motion {
         }
       }
     };
+    // Further up than its end, the page was moved by something else, as the focus on its way to a day.
+    const atEnd = scrolledToEnd();
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
     follow();
-    scrollBackTo(this.scrolled);
+    if (atEnd) scrollBackTo(this.scrolled);
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,
