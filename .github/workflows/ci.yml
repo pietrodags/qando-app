@@ -40,11 +40,7 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Format, lint and types
         run: npm run check
       - name: Unit tests
@@ -56,18 +52,27 @@ jobs:
       - name: Build
         run: npm run build
 
-  # The features run on three screens (phone, tablet, desktop) and grow with every story: each
-  # screen has its own job, the three at once, so a story more does not add to the others' time.
-  # A job cut off at its time limit is not deployed (the deploy waits for every check).
-  e2e-screen:
-    name: Acceptance tests (${{ matrix.screen }})
+  # In one job, a screen's tests would take longer than the rest of the run: its features run in
+  # two jobs and its layout checks in another. A job cut off at its time limit is not deployed (the
+  # deploy waits for every check).
+  e2e-part:
+    name: Acceptance tests (${{ matrix.project }}, ${{ matrix.shard }})
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        screen: [phone, tablet, desktop]
+        # The projects of e2e/playwright.config.ts.
+        project: [phone, tablet, desktop]
+        shard: [1/2, 2/2]
+        include:
+          - project: layout phone
+            shard: 1/1
+          - project: layout tablet
+            shard: 1/1
+          - project: layout desktop
+            shard: 1/1
     services:
       postgres:
         image: postgres:18
@@ -82,39 +87,33 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-      # The screen this job runs the features and the layout checks on (e2e/playwright.config.ts).
-      E2E_SCREEN: ${{ matrix.screen }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
         working-directory: e2e
-      # Starts the API and the web dev server, then runs the Gherkin features.
-      - name: Gherkin features
-        run: npm run e2e
+      # Starts the API and the web dev server too.
+      - name: Acceptance tests
+        run: npm run e2e -- --project "${{ matrix.project }}" --shard ${{ matrix.shard }}
       - name: Attach the report to the run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-report-${{ matrix.screen }}
+          name: e2e-report-${{ strategy.job-index }}
           path: e2e/playwright-report/
           if-no-files-found: ignore
 
-  # One check for the acceptance tests whatever the screens: it passes only when every screen did.
+  # One check for the acceptance tests whatever the parts: it passes only when every part did.
   e2e:
     name: Acceptance tests
-    needs: e2e-screen
+    needs: e2e-part
     if: always() && (github.event_name == 'push' || github.event_name == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every screen passed
-        run: test "${{ needs.e2e-screen.result }}" = success
+      - name: Every part passed
+        run: test "${{ needs.e2e-part.result }}" = success
 
   mutation:
     name: Mutation testing (${{ matrix.workspace }})
@@ -129,13 +128,9 @@ jobs:
       REPORT_KEY: stryker-${{ matrix.workspace }}
     steps: &mutation-steps
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      # A report keeps the results of files it no longer mutates, so a change of the Stryker
-      # settings (such as the files of a part) starts from an empty one.
+      - uses: ./.github/actions/setup
+      # A change of the Stryker settings starts from an empty report; one of the files each part
+      # takes (`stryker.parts.mjs`) does not.
       - name: Name the mutation report after the Stryker settings
         id: report
         run: echo "prefix=$REPORT_KEY-${{ hashFiles('stryker.base.mjs', format('{0}/stryker.config.mjs', matrix.workspace)) }}" >> "$GITHUB_OUTPUT"
@@ -167,23 +162,39 @@ jobs:
           path: ${{ matrix.workspace }}/reports/mutation/
           if-no-files-found: ignore
 
-  # The API's run from scratch neared the 30 minutes in one job (more than half of it on values
-  # built when a module loads, each checked against every test of the API), so it runs in three
-  # parallel parts, each held to the threshold on its own; `apps/api/stryker.config.mjs` says
-  # which files each takes, and a part refuses to run when the parts listed here are not as many
-  # as its own.
+  mutation-parts:
+    name: Mutation testing (parts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.parts.outputs.api }}
+      web: ${{ steps.parts.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Read the parts
+        id: parts
+        run: |
+          for app in api web; do
+            names=$(node -p "JSON.stringify(require('./stryker.base.mjs').partNames(require('./apps/$app/stryker.parts.mjs').parts))")
+            echo "$app=$names" >> "$GITHUB_OUTPUT"
+          done
+
   mutation-api-part:
-    name: Mutation testing (apps/api, part ${{ matrix.part }} of ${{ strategy.job-total }})
+    name: Mutation testing (apps/api, ${{ matrix.part }})
+    needs: mutation-parts
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         workspace: [apps/api]
-        part: [1, 2, 3]
+        part: ${{ fromJSON(needs.mutation-parts.outputs.api) }}
     env:
       STRYKER_PART: ${{ matrix.part }}
-      STRYKER_PARTS: ${{ strategy.job-total }}
       REPORT_KEY: stryker-apps/api-part-${{ matrix.part }}
     steps: *mutation-steps
 
@@ -229,49 +240,18 @@ jobs:
       - name: Every part reached the threshold
         run: test "${{ needs.mutation-date-reader-part.result }}" = success
 
-  # The web has the most mutants and the slowest tests, so it runs in parallel parts, each
-  # held to the threshold on its own; `apps/web/stryker.config.mjs` says which files each takes
-  # and refuses to run when the parts listed here are not as many as its own.
   mutation-web-part:
-    name: Mutation testing (apps/web, part ${{ matrix.part }} of ${{ strategy.job-total }})
+    name: Mutation testing (apps/web, ${{ matrix.part }})
+    needs: mutation-parts
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         workspace: [apps/web]
-        part:
-          [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12,
-            13,
-            14,
-            15,
-            16,
-            17,
-            18,
-            19,
-            20,
-            21,
-            22,
-            23,
-            24,
-            25,
-            26,
-          ]
+        part: ${{ fromJSON(needs.mutation-parts.outputs.web) }}
     env:
       STRYKER_PART: ${{ matrix.part }}
-      STRYKER_PARTS: ${{ strategy.job-total }}
       REPORT_KEY: stryker-apps/web-part-${{ matrix.part }}
     steps: *mutation-steps
 

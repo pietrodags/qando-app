@@ -1,18 +1,19 @@
-// Shared StrykerJS settings; each workspace has a `stryker.config.mjs` that extends them.
-// Run with `npm run mutation` (all workspaces) or `npm run mutation --workspace <name>`.
+const REST = 'rest';
 
 /**
- * A workspace whose run is too long for one CI job gives `parts`: CI runs them in parallel
- * (`STRYKER_PART=1` … one more than the lists, `STRYKER_PARTS` how many it runs), each held to
- * the threshold on its own and with its own incremental report. Each list of patterns is a part,
- * minus the files of the lists before it, and the part after the last list takes every other file
- * of `mutate`, so every file is in exactly one part, new files included. Without `STRYKER_PART`
- * every file is mutated, as locally. Refuses a part that is not one of them, and a run whose
- * number of parts is another: with fewer than here, some files would be left out and nothing
- * would fail.
- * @param {{ breakAt: number, mutate: string[], vitestConfig?: string, parts?: string[][] }} options
- * @param {Record<string, string | undefined>} [env] where `STRYKER_PART` and `STRYKER_PARTS` are
- * read
+ * A workspace whose run is too long for one CI job gives `parts`, each a list of patterns under
+ * its name: CI runs them in parallel (`STRYKER_PART=<name>`), each held to the threshold on its
+ * own. A part takes the files of its patterns minus those of the parts before it, and `rest` every
+ * other file of `mutate`, so every file is in exactly one part, new files included. Without
+ * `STRYKER_PART` every file is mutated. A part's name keeps its results from a run to the next:
+ * renamed, it starts from scratch, and so does a file that comes to a part.
+ * @param {{
+ *   breakAt: number,
+ *   mutate: string[],
+ *   vitestConfig?: string,
+ *   parts?: Record<string, string[]>,
+ * }} options
+ * @param {Record<string, string | undefined>} [env] where `STRYKER_PART` is read
  * @returns {import('@stryker-mutator/api/core').PartialStrykerOptions}
  */
 export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = process.env) {
@@ -34,13 +35,13 @@ export function strykerConfig({ breakAt, mutate, vitestConfig, parts }, env = pr
 }
 
 /**
- * The files one part mutates and its incremental report. StrykerJS applies the patterns in
- * order, so a part takes its own files minus those of the lists before it and minus the ones
- * `mutate` leaves out (its patterns starting with `!`).
- * @param {string[]} mutate
- * @param {string[][] | undefined} parts
- * @param {Record<string, string | undefined>} env
+ * @param {Record<string, string[]>} parts
+ * @returns {string[]} every value `STRYKER_PART` can have
  */
+export function partNames(parts) {
+  return [...Object.keys(parts), REST];
+}
+
 function partOf(mutate, parts, env) {
   if (parts !== undefined) {
     refuseFilesInNoPart(mutate, parts);
@@ -49,22 +50,17 @@ function partOf(mutate, parts, env) {
   if (parts === undefined || part === undefined) {
     return { mutate, incrementalFile: 'reports/stryker-incremental.json' };
   }
-  const count = parts.length + 1;
-  const index = Number(part) - 1;
-  if (!Number.isInteger(index) || index < 0 || index >= count) {
-    throw new Error(`STRYKER_PART must be 1 to ${count}, not "${part}"`);
-  }
-  const running = env.STRYKER_PARTS;
-  if (running !== undefined && Number(running) !== count) {
-    throw new Error(`There are ${count} parts and STRYKER_PARTS says ${running} are run`);
+  const names = partNames(parts);
+  const index = names.indexOf(part);
+  if (index === -1) {
+    throw new Error(`STRYKER_PART must be one of ${names.join(', ')}, not "${part}"`);
   }
   const leftOut = mutate.filter((pattern) => pattern.startsWith('!'));
-  const own = parts[index] ?? mutate.filter((pattern) => !pattern.startsWith('!'));
-  const before = parts.slice(0, index).flat();
+  const own = part === REST ? mutate.filter((pattern) => !pattern.startsWith('!')) : parts[part];
+  const before = Object.values(parts).slice(0, index).flat();
   return {
+    // StrykerJS applies them in order.
     mutate: [...own, ...before.map((pattern) => `!${pattern}`), ...leftOut],
-    // A report keeps the results of files it no longer mutates, so a part run after a full one
-    // would be scored on files that are not its own.
     incrementalFile: `reports/stryker-incremental-part-${part}.json`,
   };
 }
@@ -76,7 +72,7 @@ function partOf(mutate, parts, env) {
  * file), and some lines of a file in a part (a "!" before it takes the whole file from the
  * parts after it).
  * @param {string[]} mutate
- * @param {string[][]} parts
+ * @param {Record<string, string[]>} parts
  */
 function refuseFilesInNoPart(mutate, parts) {
   const firstLeftOut = mutate.findIndex((pattern) => pattern.startsWith('!'));
@@ -89,7 +85,7 @@ function refuseFilesInNoPart(mutate, parts) {
       `With parts, the patterns of mutate that leave files out come after every file: "${takenBack}" comes after one`,
     );
   }
-  for (const pattern of parts.flat()) {
+  for (const pattern of Object.values(parts).flat()) {
     if (pattern.startsWith('!')) {
       throw new Error(
         `A part lists the files it takes, not "${pattern}": files are left out in mutate`,

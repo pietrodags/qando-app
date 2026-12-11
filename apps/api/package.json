@@ -20,6 +20,7 @@
     "db:migrate": "tsx --conditions=@qando/source src/migrate.ts",
     "db:seed": "tsx --conditions=@qando/source src/seed.ts",
     "db:delete-participant": "tsx --conditions=@qando/source src/delete-participant.ts",
+    "premutation": "node ../../stryker.own-results.mjs",
     "mutation": "stryker run"
   },
   "devDependencies": {

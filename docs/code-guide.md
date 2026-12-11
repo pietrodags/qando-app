@@ -29,6 +29,8 @@ A comment says only what the code does not: it gives whoever opens a file withou
 ```text
 .                              qando: a group finds a date that works for everyone
 ├── .github/                   GitHub configuration
+│   ├── actions/               steps the workflows share
+│   │   └── setup/             Node and the installed packages
 │   └── workflows/             continuous integration (CI)
 ├── apps/                      the two deployable applications
 │   ├── api/                   REST API (Node.js, Express, PostgreSQL)
@@ -383,7 +385,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `docs/`: planning and design documents, including this guide.
 - `.github/`: continuous integration.
 - `package.json`: the workspaces and the scripts that run over all of them (`build`, `test`, `mutation`, `e2e`, `check`, `check:guide`, `check:references`, `check:comments`, `check:palette`) and the demonstration's votes (`demo:votes`).
-- `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends; `strykerConfig` also splits a workspace's mutation testing in the parts CI runs in parallel (`parts`: each list of patterns is a part, and one more takes every other file). The tests of the lint rules and of the parts: `eslint.config.test.js`, `stryker.base.test.mjs` (`npm run test:config`).
+- `tsconfig.base.json`, `eslint.config.js`, `stryker.base.mjs`: settings every workspace extends; `strykerConfig` also splits a workspace's mutation testing in the parts CI runs in parallel (`parts`: each name with its list of patterns is a part, and one more, `rest`, takes every other file; `partNames(parts)` names them all). `stryker.own-results.mjs`: run before the mutation testing of a workspace with parts (its `premutation` script), it takes out of a part's incremental report the results of the files that went to another. The tests of the lint rules, of the parts and of those results: `eslint.config.test.js`, `stryker.base.test.mjs`, `stryker.own-results.test.mjs` (`npm run test:config`).
 - `render.yaml`: the deployment on Render.
 
 **Depends on:** —
@@ -396,21 +398,45 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 
 **Purpose:** Holds what GitHub runs on the repository.
 
-**Contents:** `workflows/`.
+**Contents:** `actions/`, `workflows/`.
 
 **Depends on:** —
 
 **Used by:** —
 
+### `.github/actions`
+
+**Summary:** Steps the workflows share.
+
+**Purpose:** One folder for each action of the repository's own.
+
+**Contents:** `setup/`.
+
+**Depends on:** —
+
+**Used by:** `.github/workflows`.
+
+### `.github/actions/setup`
+
+**Summary:** Node and the installed packages.
+
+**Purpose:** What every job that runs the code starts with (`uses: ./.github/actions/setup`, after the checkout): Node as `.nvmrc` says, and the packages of `package-lock.json`, taken from GitHub's cache and installed with `npm ci` only when the lockfile or Node has changed.
+
+**Contents:** `action.yml`.
+
+**Depends on:** —
+
+**Used by:** `.github/workflows`.
+
 ### `.github/workflows`
 
 **Summary:** Continuous integration (CI).
 
-**Purpose:** `ci.yml` runs three jobs on every pull request and push: format, lint, type-check, unit and integration tests and the build; the acceptance tests against a PostgreSQL service; and mutation testing, one job per workspace, failing below its threshold. The three longest run in parallel parts (`STRYKER_PART`), each held to the threshold on its own: the web's in twenty-five and the API's in three (files listed in `apps/web/stryker.config.mjs` and `apps/api/stryker.config.mjs`; `strykerConfig` refuses a run whose number of parts is not theirs) and the date reader's in five (`packages/date-reader/stryker.config.mjs`, which refuses the same); one check for each, _Mutation testing (apps/web)_, _Mutation testing (apps/api)_ and _Mutation testing (packages/date-reader)_, passes when all its parts do. Every night at 03:23 UTC (scheduled runs at the start of an hour are delayed or dropped), and when started by hand, it runs the mutation testing alone, of every mutant (`--force`), and saves the reports the next incremental runs start from.
+**Purpose:** `ci.yml` runs three jobs on every pull request and push: format, lint, type-check, unit and integration tests and the build; the acceptance tests against a PostgreSQL service, each screen's features in two jobs and its layout checks in another; and mutation testing, one job per workspace, failing below its threshold. The three longest run in parallel parts (`STRYKER_PART`), each held to the threshold on its own: the web's and the API's, listed in `apps/web/stryker.parts.mjs` and `apps/api/stryker.parts.mjs`, which a first job reads, so that a change of the parts needs no other here and keeps the results of every file that does not move, and the date reader's in five (`packages/date-reader/stryker.config.mjs`, which refuses a run whose number of parts is another); one check for each, _Mutation testing (apps/web)_, _Mutation testing (apps/api)_ and _Mutation testing (packages/date-reader)_, passes when all its parts do. Every night at 03:23 UTC (scheduled runs at the start of an hour are delayed or dropped), and when started by hand, it runs the mutation testing alone, of every mutant (`--force`), and saves the reports the next incremental runs start from.
 
 **Contents:** `ci.yml`.
 
-**Depends on:** `apps`, `packages`, `e2e` (through the npm scripts).
+**Depends on:** `.github/actions/setup`; `apps`, `packages`, `e2e` (through the npm scripts).
 
 **Used by:** —
 
@@ -437,7 +463,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 - `src/`: the source.
 - `drizzle/`: the SQL migrations.
 - `drizzle.config.ts`: where drizzle-kit reads the schema and writes migrations.
-- `vitest.config.ts`, `vitest.stryker.config.ts`, `stryker.config.mjs`: unit tests and mutation testing (CI runs it in three parallel parts, `STRYKER_PART`: the connector, then sign-in and the HTTP layer, then the other files).
+- `vitest.config.ts`, `vitest.stryker.config.ts`, `stryker.config.mjs`: unit tests and mutation testing (CI runs it in the parallel parts of `stryker.parts.mjs`).
 
 **Depends on:** `packages/contracts`, `packages/date-reader`, `packages/domain`.
 
@@ -2087,7 +2113,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Purpose:** The user stories as executable scenarios, run in Chromium with playwright-bdd against the real web, API and database. A feature runs once its story is being built (the list in `playwright.config.ts`); scenarios not built yet carry `@wip`, and those waiting on a later milestone `@m2` or `@m3` (with a comment naming what they wait for); both run as expected to fail, so one that starts passing turns the run red until its tag is removed. A scenario tagged `@system-clock` waits for a time no scenario can move (a sign-in code's expiry, which the sign-in library reads from the system's clock) and is skipped: the API's integration tests check it. A scenario tagged `@touch` runs in a browser with a touch screen and no mouse (its pages match `(hover: none), (pointer: coarse)`), where the steps press, rest and slide a real finger. A scenario tagged `@slow` has three times the time of the others (30 s): the one that fills the wizard's largest page, which the accessibility check reads whole after every press.
 
-**Contents:** `features/`, `steps/`, `mailbox/`, `layout/`; `settled.ts` (`settled(page)`: waits for the page's finite animations, so what is checked is read at rest); `accessibility.ts` (`expectAccessible(page)`: checks the page with axe against WCAG 2.2 AA once at rest, failing with each rule broken and its elements; a page whose markup has not changed since its last check is skipped); `api-process.ts` (how a run starts the API: `apiCommand`, which applies the migrations to `DATABASE_URL` and then starts it, as a deployment does, and `apiEnvironment`, the test clock on, the example applications on (the API answers the document of any `https://<host>.example/<name>.json` itself and reads no other, so a scenario connects an assistant that exists nowhere) and its emails sent to the mailbox; `RestartedApi`, the API after a restart for one scenario: a second process on the same database, which answers every API request of the pages sent to it with `serve(page, headers)` and keeps each answer it gave (`answered`), while the run's own API keeps serving the other scenarios), `assistants.ts` (the applications that ask to connect in a scenario. `Assistant`: an application as an assistant is, with its `name` and a document published under a host of its own that exists nowhere, `.example` (`address`, the address of that document, which the authorization server knows it by; `host`, its host, as the consent page names it; `redirectUri`, where it asks the browser back; `connector`, the connector's address it asks access to); `request()` makes its request to connect and answers the address on qando's site it sends the browser to, the authorization server's, asking for every permission on the connector with a challenge only it can answer; `isReturn(address)` says whether an address is where it asked the browser back; `answer(client, returned, clientAddress)` reads the answer the browser came back with, which must carry the state of the request last made: the code, exchanged for tokens as the application's server does (a form, no cookie, from the scenario's client address), answering what the access token says (`AccessClaims`: the account's ID, the connector's address it is for and its scope, read without checking the signature), or the reason it was refused, and keeps the access token; `waits` says whether it made a request whose answer no step has read yet, and `connected` whether it holds an access token; `call(name)` calls the connector's tool `name` as an assistant's server does, with the protocol's own client (`@modelcontextprotocol/client`, pinned to the 2026-07-28 revision; the API's tests serve the 2025 ones), the access token it holds or none, the list of tools read first so that the client checks the tool's data against the shape announced there, and every request on the scenario's time and from its client address, without `Origin`: it answers `Called`, the tool's answer (`answered`, a `ToolAnswer`: its words, its data and whether it is a refusal) or `unauthorized` with the challenge of the connector's `401` (its `WWW-Authenticate`). `everyPermission`, what an application asks for. `Assistants`: the scenario's applications, each by the name its steps give it, `named(name)`, their calls sent with the scenario's headers it is given (`ScenarioHeaders`); `connected`, "the assistant" of the steps that name none, the one application the scenario connected; `serveIn(context)` answers the pages of every application in that context's browsers, so no request leaves for `.example`), `playwright.config.ts` (starts the mailbox, the API as `api-process.ts` says, and the web, or targets `E2E_BASE_URL`; runs the three screens, or the one `E2E_SCREEN` names, as each of CI's jobs does; every test at 375, 768 and 1280 px: the features in the `phone`, `tablet` and `desktop` projects, `layout/` in `layout <width>`), `database-url.ts` (`databaseUrl()` reads `DATABASE_URL`, where the features store their events, or says how to set it).
+**Contents:** `features/`, `steps/`, `mailbox/`, `layout/`; `settled.ts` (`settled(page)`: waits for the page's finite animations, so what is checked is read at rest); `accessibility.ts` (`expectAccessible(page)`: checks the page with axe against WCAG 2.2 AA once at rest, failing with each rule broken and its elements; a page whose markup has not changed since its last check is skipped); `api-process.ts` (how a run starts the API: `apiCommand`, which applies the migrations to `DATABASE_URL` and then starts it, as a deployment does, and `apiEnvironment`, the test clock on, the example applications on (the API answers the document of any `https://<host>.example/<name>.json` itself and reads no other, so a scenario connects an assistant that exists nowhere) and its emails sent to the mailbox; `RestartedApi`, the API after a restart for one scenario: a second process on the same database, which answers every API request of the pages sent to it with `serve(page, headers)` and keeps each answer it gave (`answered`), while the run's own API keeps serving the other scenarios), `assistants.ts` (the applications that ask to connect in a scenario. `Assistant`: an application as an assistant is, with its `name` and a document published under a host of its own that exists nowhere, `.example` (`address`, the address of that document, which the authorization server knows it by; `host`, its host, as the consent page names it; `redirectUri`, where it asks the browser back; `connector`, the connector's address it asks access to); `request()` makes its request to connect and answers the address on qando's site it sends the browser to, the authorization server's, asking for every permission on the connector with a challenge only it can answer; `isReturn(address)` says whether an address is where it asked the browser back; `answer(client, returned, clientAddress)` reads the answer the browser came back with, which must carry the state of the request last made: the code, exchanged for tokens as the application's server does (a form, no cookie, from the scenario's client address), answering what the access token says (`AccessClaims`: the account's ID, the connector's address it is for and its scope, read without checking the signature), or the reason it was refused, and keeps the access token; `waits` says whether it made a request whose answer no step has read yet, and `connected` whether it holds an access token; `call(name)` calls the connector's tool `name` as an assistant's server does, with the protocol's own client (`@modelcontextprotocol/client`, pinned to the 2026-07-28 revision; the API's tests serve the 2025 ones), the access token it holds or none, the list of tools read first so that the client checks the tool's data against the shape announced there, and every request on the scenario's time and from its client address, without `Origin`: it answers `Called`, the tool's answer (`answered`, a `ToolAnswer`: its words, its data and whether it is a refusal) or `unauthorized` with the challenge of the connector's `401` (its `WWW-Authenticate`). `everyPermission`, what an application asks for. `Assistants`: the scenario's applications, each by the name its steps give it, `named(name)`, their calls sent with the scenario's headers it is given (`ScenarioHeaders`); `connected`, "the assistant" of the steps that name none, the one application the scenario connected; `serveIn(context)` answers the pages of every application in that context's browsers, so no request leaves for `.example`), `playwright.config.ts` (starts the mailbox, the API as `api-process.ts` says, and the web, or targets `E2E_BASE_URL`; every test at 375, 768 and 1280 px: the features in the `phone`, `tablet` and `desktop` projects, `layout/` in `layout <width>`), `database-url.ts` (`databaseUrl()` reads `DATABASE_URL`, where the features store their events, or says how to set it).
 
 **Depends on:** `apps/api/src/seed`, `apps/web`, `apps/api`.
 
