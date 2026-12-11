@@ -22,7 +22,7 @@
 .icon {
   width: var(--q-success-icon-size);
   height: var(--q-success-icon-size);
-  animation: celebrate var(--q-duration-celebrate) var(--q-ease-out) var(--q-duration-quick) both;
+  animation: celebrate var(--q-duration-celebrate) var(--q-ease-out) var(--arrive-wait, 0ms) both;
 
   circle {
     fill: var(--q-success-icon);
@@ -42,7 +42,7 @@
   color: var(--q-text-heading);
   font-size: var(--q-fs-2xl);
   font-weight: var(--q-fw-bold);
-  animation: rise var(--q-duration-celebrate) var(--q-ease-out) var(--q-duration-quick) both;
+  animation: rise var(--q-duration-celebrate) var(--q-ease-out) var(--arrive-wait, 0ms) both;
 
   &:focus {
     outline: none;
@@ -54,7 +54,8 @@
 .share,
 .results,
 .actions {
-  animation: rise var(--q-duration-base) var(--q-ease-out) var(--q-duration-base) both;
+  animation: rise var(--q-duration-base) var(--q-ease-out)
+    calc(var(--arrive-wait, 0ms) + var(--q-duration-instant)) both;
 }
 
 .lead {

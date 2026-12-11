@@ -7,7 +7,7 @@ export function onPageInput(listener: () => void): () => void {
   const hear = (event: Event): void => {
     if (byPerson(event)) listener();
   };
-  for (const input of ['touchstart', 'pointerdown', 'wheel', 'keydown']) {
+  for (const input of ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown']) {
     window.addEventListener(input, hear, {
       capture: true,
       passive: true,
@@ -19,7 +19,10 @@ export function onPageInput(listener: () => void): () => void {
   };
 }
 
-/** Nobody can press what is inert: an input there is a demonstration's, which plays in it. */
-export function byPerson({ target }: Event): boolean {
-  return !(target instanceof Element) || target.closest('[inert]') === null;
+/**
+ * Nobody can press what is inert: an input there is a demonstration's, which plays in it, or comes
+ * from a finger put down before it was inert.
+ */
+export function byPerson({ target, isTrusted }: Pick<Event, 'target' | 'isTrusted'>): boolean {
+  return isTrusted || !(target instanceof Element) || target.closest('[inert]') === null;
 }

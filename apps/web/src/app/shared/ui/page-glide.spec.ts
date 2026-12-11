@@ -112,6 +112,7 @@ describe('glideToTop', () => {
 
   it.each([
     ['touches the screen', () => new TouchEvent('touchstart', { bubbles: true })],
+    ['drags it already', () => new TouchEvent('touchmove', { bubbles: true })],
     ['presses a button', () => new MouseEvent('pointerdown', { bubbles: true })],
     ['turns the wheel', () => new WheelEvent('wheel', { bubbles: true })],
     ['presses a key', () => new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' })],

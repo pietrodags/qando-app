@@ -25,6 +25,21 @@ describe('NotFoundCard', () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it('does not scroll the page as its heading takes the focus', async () => {
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    TestBed.configureTestingModule({
+      imports: [NotFoundCard],
+      providers: [provideI18n(), provideRouter([])],
+    });
+
+    const fixture = TestBed.createComponent(NotFoundCard);
+    await fixture.whenStable();
+    TestBed.tick();
+
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focused.mockRestore();
+  });
+
   it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
     const elsewhere = document.createElement('button');
     document.body.append(elsewhere);

@@ -7,81 +7,110 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const participationId = 'p'.repeat(22);
 const july6 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null };
+const managed = {
+  title: 'Cena de verano',
+  timeZone: 'Europe/Madrid',
+  deadline: '2026-07-01',
+  state: 'open',
+  options: [july6],
+  confirmedOption: null,
+  voters: 0,
+  recommendedOptionIds: [],
+  participationId,
+  resultsId: 'r'.repeat(22),
+  emails: [{ type: 'summary', status: 'sent', sentAt: '2026-06-15T10:00:00.000Z' }],
+};
 
 interface Card {
   readonly top: number;
   readonly opacity: number;
 }
 
-interface Frame {
+interface Moment {
   readonly going: Card | null;
   readonly coming: Card | null;
-  /** The opacity, in the card that comes, of its first words; 0 where they come with it. */
+  /** The opacity, in the card that comes, of its words. */
   readonly words: number;
   readonly scroll: number;
 }
 
-/** Each frame from before `act` to a while after `going` has left the page. */
-async function framesWhile(
+/**
+ * Every 10 ms of `going` giving way to `coming` after `act`, the page drawn every 50. The motions
+ * are held still and placed: a busy computer draws too few frames in that time.
+ */
+async function relayed(
   page: Page,
-  {
-    going,
-    coming,
-    words,
-  }: { readonly going: string; readonly coming: string; readonly words?: string },
+  selectors: { readonly going: string; readonly coming: string; readonly words: string },
   act: () => Promise<void>,
-): Promise<Frame[]> {
-  const recording = page.evaluate(
-    (selectors) =>
-      new Promise<Frame[]>((resolve) => {
+): Promise<Moment[]> {
+  const relay = page.evaluate(
+    ({ going, coming, words }) =>
+      new Promise<Moment[]>((resolve) => {
         const card = (selector: string): Card | null => {
           const element = document.querySelector(selector);
           if (!element) return null;
           const top = element.getBoundingClientRect().top + window.scrollY;
           return { top, opacity: Number(getComputedStyle(element).opacity) };
         };
-        const frames: Frame[] = [];
-        let left = Infinity;
-        const frame = (): void => {
-          frames.push({
-            going: card(selectors.going),
-            coming: card(selectors.coming),
-            words: selectors.words ? (card(selectors.words)?.opacity ?? 0) : 0,
-            scroll: window.scrollY,
-          });
-          if (!frames.at(-1)?.going) left = Math.min(left, performance.now());
-          if (performance.now() - left > 300) resolve(frames);
-          else requestAnimationFrame(frame);
+        const drawn = (): Promise<unknown> =>
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const motions = (): Animation[] =>
+          document.querySelector('main.page')?.getAnimations({ subtree: true }) ?? [];
+        const play = async (): Promise<void> => {
+          const moments: Moment[] = [];
+          for (let at = 0; at <= 500; at += 10) {
+            for (const motion of motions()) {
+              motion.playbackRate = 0;
+              motion.currentTime = at;
+            }
+            if (at % 50 === 0) await drawn();
+            moments.push({
+              going: card(going),
+              coming: card(coming),
+              words: card(`${coming} ${words}`)?.opacity ?? NaN,
+              scroll: window.scrollY,
+            });
+          }
+          for (const motion of motions()) motion.playbackRate = 1;
+          resolve(moments);
         };
-        frame();
+        const started = new MutationObserver(() => {
+          if (!document.querySelector(`${going}[inert]`)) return;
+          started.disconnect();
+          void play();
+        });
+        started.observe(document, { attributeFilter: ['inert'], subtree: true });
       }),
-    { going, coming, words: words && `${coming} ${words}` },
+    selectors,
   );
   await act();
-  return recording;
+  return relay;
 }
 
-function expectRelay(frames: readonly Frame[]): void {
-  const together = frames.filter(({ going, coming }) => going && coming);
-  expect(together.length).toBeGreaterThan(5);
-  for (const [place, { going, coming }] of frames.entries()) {
-    const through = (1 - (going?.opacity ?? 0)) * (1 - (coming?.opacity ?? 0));
-    expect(through, `the page seen through the cards, frame ${String(place)}`).toBeLessThan(0.1);
-  }
-  for (const { going, coming, words } of together) {
-    const seen = coming?.opacity ?? NaN;
-    const mixed = Math.min((going?.opacity ?? NaN) * (1 - seen), seen * words);
-    expect(mixed, 'the words of both cards at once').toBeLessThan(0.2);
+async function expectRelay(
+  page: Page,
+  selectors: { readonly going: string; readonly coming: string; readonly words: string },
+  act: () => Promise<void>,
+): Promise<void> {
+  const moments = await relayed(page, selectors, act);
+
+  for (const [place, { going, coming, words }] of moments.entries()) {
+    const at = `at ${String(place * 10)} ms`;
+    const under = going?.opacity ?? NaN;
+    const over = coming?.opacity ?? NaN;
+    expect((1 - under) * (1 - over), `the page seen through the cards, ${at}`).toBeLessThan(0.1);
+    const mixed = Math.min(under * (1 - over), over * words);
+    expect(mixed, `the words of both cards at once, ${at}`).toBeLessThan(0.2);
     // The card may come from a little under its place.
-    expect(Math.abs((coming?.top ?? NaN) - (going?.top ?? NaN))).toBeLessThanOrEqual(30.5);
+    expect(Math.abs((coming?.top ?? NaN) - (going?.top ?? NaN)), at).toBeLessThanOrEqual(30.5);
   }
-  const scrolls = frames.map(({ scroll }) => scroll);
+  const scrolls = moments.map(({ scroll }) => scroll);
   expect(scrolls[0]).toBeGreaterThan(0);
-  expect(scrolls.at(-1)).toBe(0);
-  for (const [place, scroll] of scrolls.entries()) {
-    if (place > 0) expect(scroll).toBeLessThanOrEqual(scrolls[place - 1] ?? NaN);
-  }
+  expect(scrolls).toEqual(scrolls.toSorted((a, b) => b - a));
   expect(new Set(scrolls).size).toBeGreaterThan(5);
+  expect(scrolls.at(-1)).toBe(0);
+  await expect(page.locator(selectors.going)).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 }
 
 async function scrolledDown(page: Page): Promise<void> {
@@ -114,20 +143,17 @@ test('the event created, "¡Hecho!" takes the place of the wizard, and the wizar
   await currentStep(page).locator('#organizer-name').fill('Ana');
   await stepsSettled(page);
   await scrolledDown(page);
-  const cards = { going: 'app-step-stack', coming: 'app-create-done', words: 'h2' };
+  const steps = 'app-step-stack';
+  const done = 'app-create-done';
 
-  expectRelay(
-    await framesWhile(page, cards, async () => {
-      await currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click();
-    }),
-  );
+  await expectRelay(page, { going: steps, coming: done, words: 'h2' }, async () => {
+    await currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click();
+  });
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
 
   await scrolledDown(page);
-  expectRelay(
-    await framesWhile(page, { going: cards.coming, coming: '.step.card' }, async () => {
-      await page.getByRole('button', { name: 'Crear otro evento' }).click();
-    }),
+  await expectRelay(page, { going: done, coming: `${steps} .step.card`, words: '.body' }, () =>
+    page.getByRole('button', { name: 'Crear otro evento' }).click(),
   );
   await expect(currentStep(page).getByLabel('¿Qué organizamos?')).toHaveValue('');
 });
@@ -158,51 +184,50 @@ test('the vote sent, the thanks take the place of the steps', async ({ page }) =
   await page.getByRole('button', { name: 'Confirmar mis días' }).click();
   await scrolledDown(page);
 
-  expectRelay(
-    await framesWhile(
-      page,
-      { going: 'app-step-stack', coming: 'app-vote-thanks', words: 'h2' },
-      async () => {
-        await page.getByRole('button', { name: 'Confirmar mi voto' }).click();
-      },
-    ),
+  await expectRelay(page, { going: 'app-step-stack', coming: 'app-vote-thanks', words: 'h2' }, () =>
+    page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
   );
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
 });
 
-test('the event cancelled, its card takes the place of the management', async ({ page }) => {
-  await page.route(`**/api/events/${participationId}`, (route) =>
-    route.fulfill({
-      json:
-        route.request().method() === 'DELETE'
-          ? { title: 'Cena de verano' }
-          : {
-              title: 'Cena de verano',
-              timeZone: 'Europe/Madrid',
-              deadline: '2026-07-01',
-              state: 'open',
-              options: [july6],
-              confirmedOption: null,
-              voters: 0,
-              recommendedOptionIds: [],
-              participationId,
-              resultsId: 'r'.repeat(22),
-              emails: [{ type: 'summary', status: 'sent', sentAt: '2026-06-15T10:00:00.000Z' }],
-            },
-    }),
-  );
-  await page.goto(`/manage/${participationId}#t=${'T'.repeat(22)}`);
-  await page.locator('app-cancel-event button.cancel').click();
-  await scrolledDown(page);
+test.describe('the event cancelled', () => {
+  let answered: Promise<void>;
+  const cancelled = { going: 'app-manage-page article.card', coming: 'app-vote-ended' };
 
-  expectRelay(
-    await framesWhile(
-      page,
-      { going: 'app-manage-page article.card', coming: 'app-vote-ended', words: '> :first-child' },
-      async () => {
-        await page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click();
-      },
-    ),
-  );
-  await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
+  test.beforeEach(async ({ page }) => {
+    answered = Promise.resolve();
+    await page.route(`**/api/events/${participationId}`, async (route) => {
+      const cancelling = route.request().method() === 'DELETE';
+      if (cancelling) await answered;
+      await route.fulfill({ json: cancelling ? { title: 'Cena de verano' } : managed });
+    });
+    await page.goto(`/manage/${participationId}#t=${'T'.repeat(22)}`);
+    await page.locator('app-cancel-event button.cancel').click();
+  });
+
+  async function confirm(page: Page): Promise<void> {
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click();
+  }
+
+  test('its card takes the place of the management', async ({ page }) => {
+    await scrolledDown(page);
+
+    await expectRelay(page, { ...cancelled, words: '> :first-child' }, () => confirm(page));
+    await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
+  });
+
+  test('its card takes the focus from a question asked meanwhile', async ({ page }) => {
+    let answer = (): void => undefined;
+    answered = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await confirm(page);
+    await page.getByRole('button', { name: 'Plazo de votación' }).click();
+    await page.getByRole('button', { name: 'Cerrar votación' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+
+    answer();
+
+    await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
+  });
 });

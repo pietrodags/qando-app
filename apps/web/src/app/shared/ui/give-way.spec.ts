@@ -1,5 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import type { Subscription } from 'rxjs';
+import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestScreen } from '../../../test/media-queries';
 import {
   type ScrollingPage,
@@ -8,17 +11,23 @@ import {
   removeScrollingPage,
 } from '../../../test/scrolling-page';
 import { GiveWay } from './give-way';
+import { LoadingState } from './loading-state';
 
 @Component({
-  imports: [GiveWay],
+  imports: [GiveWay, LoadingState],
   template: `
     <button class="outside">Fuera</button>
     @if (open()) {
       <main>
         @if (done()) {
-          <p class="done">Hecho</p>
+          <p class="done" appGiveWay>Hecho</p>
+        } @else if (waiting()) {
+          <app-loading-state />
         } @else {
-          <form appGiveWay><button type="button" class="inside">Dentro</button></form>
+          <form appGiveWay>
+            <button type="button" class="inside">Dentro</button>
+            <dialog>¿Seguro?</dialog>
+          </form>
         }
       </main>
     }
@@ -27,6 +36,7 @@ import { GiveWay } from './give-way';
 class Page {
   readonly open = signal(true);
   readonly done = signal(false);
+  readonly waiting = signal(false);
 }
 
 describe('GiveWay', () => {
@@ -38,7 +48,10 @@ describe('GiveWay', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     // What leaves is held on the page by Angular's leave animations, off in tests by default.
-    TestBed.configureTestingModule({ animationsEnabled: true });
+    TestBed.configureTestingModule({
+      animationsEnabled: true,
+      providers: [provideI18n(), provideRouter([{ path: 'other', children: [] }])],
+    });
     installTestScreen();
     page = installScrollingPage(0);
     fade = new TestTransition('opacity');
@@ -137,6 +150,46 @@ describe('GiveWay', () => {
     expect(document.activeElement).toBe(find('.outside'));
   });
 
+  it('closes a dialog open in it, which would stay over what comes and keep the focus from it', async () => {
+    const closed: unknown[] = [];
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      closed.push(this);
+    };
+    find('dialog')?.setAttribute('open', '');
+
+    await finish();
+
+    expect(closed).toEqual([find('dialog')]);
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  });
+
+  it('leaves the page where it is once the person goes to another', async () => {
+    page.scroll(300);
+    await finish();
+    fade.at(0.5);
+    vi.advanceTimersToNextFrame();
+
+    await TestBed.inject(Router).navigateByUrl('/other');
+    page.scroll(200);
+    fade.at(0.75);
+    vi.advanceTimersToNextFrame();
+
+    expect(page.y()).toBe(200);
+  });
+
+  it('does not listen to where the person goes once it has gone', async () => {
+    const { events } = TestBed.inject(Router);
+    const listened = vi.spyOn(events, 'subscribe');
+    await finish();
+
+    fade.finish();
+    await settled();
+
+    expect(listened.mock.results.map(({ value }) => (value as Subscription).closed)).toEqual([
+      true,
+    ]);
+  });
+
   it('takes the page to its top as it fades, and goes once it is there', async () => {
     page.scroll(300);
 
@@ -167,6 +220,27 @@ describe('GiveWay', () => {
     expect(find('.done')).not.toBeNull();
     expect(page.y()).toBe(0);
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('goes at once as the page only waits for what comes, the page where it is', async () => {
+    page.scroll(300);
+
+    fixture.componentInstance.waiting.set(true);
+    await fixture.whenStable();
+
+    expect(find('form')).toBeNull();
+    expect(page.y()).toBe(300);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it('goes at once with the page it is in, also under what gave way to it', async () => {
+    await finish();
+    page.scroll(300);
+
+    fixture.componentInstance.open.set(false);
+    await fixture.whenStable();
+
+    expect(animate).toHaveBeenCalledOnce();
   });
 
   it('goes at once with the page it is in, with nothing to give way to', async () => {

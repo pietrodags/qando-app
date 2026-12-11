@@ -219,6 +219,7 @@ describe('ManagePage', () => {
   });
 
   it('refuses a browser whose link does not manage the event', async () => {
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
     render();
     httpTesting
       .expectOne(managed)
@@ -230,6 +231,8 @@ describe('ManagePage', () => {
       'Para gestionarlo, abre el enlace de gestión completo que recibiste al crear el evento. Los eventos se borran 6 meses después de su fecha, o antes si quien lo organiza lo pide.',
     );
     expect(document.activeElement).toBe(element().querySelector('.refused h1'));
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focused.mockRestore();
     expect(element().querySelector('app-final-date')).toBeNull();
   });
 

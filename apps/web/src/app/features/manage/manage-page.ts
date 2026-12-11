@@ -93,7 +93,7 @@ export class ManagePage {
   constructor() {
     // A refusal replaces the page, also after a confirmation: a screen reader follows it.
     effect(() => {
-      this.refusedHeading()?.nativeElement.focus();
+      this.refusedHeading()?.nativeElement.focus({ preventScroll: true });
     });
     // On opening, or when the session ends while the page is open; back leads past it.
     effect(() => {
