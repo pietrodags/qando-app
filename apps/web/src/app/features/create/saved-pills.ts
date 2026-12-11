@@ -15,6 +15,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
+import { Motion } from '../../shared/ui/motion';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 
 const MOST_STACKED = 4;
@@ -56,7 +57,9 @@ export class SavedPills<T> {
   protected readonly mostStacked = MOST_STACKED;
 
   private readonly injector = inject(Injector);
+  private readonly motion = inject(Motion);
   private readonly pillButtons = viewChildren<ElementRef<HTMLButtonElement>>('pillButton');
+  private readonly drawnPills = viewChildren<ElementRef<HTMLElement>>('drawnPill');
   private readonly fold = viewChild.required(ScrollFold);
   private drawn: readonly T[] | null = null;
 
@@ -69,7 +72,14 @@ export class SavedPills<T> {
         this.drawn = items;
         if (before === null) return;
         const joined = items.findIndex((item) => !before.includes(item));
-        if (joined !== -1) this.fold().reveal(joined, joined);
+        if (joined === -1) return;
+        this.fold().reveal(joined, joined);
+        // More, and not another in the place of one, as the end of an edit gives.
+        if (items.length <= before.length) return;
+        for (const [place, pill] of this.drawnPills().entries()) {
+          const item = items[place];
+          if (item !== undefined && !before.includes(item)) this.motion.appear(pill.nativeElement);
+        }
       },
     });
   }

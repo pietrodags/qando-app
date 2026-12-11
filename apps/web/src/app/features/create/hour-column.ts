@@ -23,6 +23,7 @@ import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
+import { Grow } from '../../shared/ui/motion';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { AskFirstButton } from '../../shared/ui/ask-first-button';
@@ -83,6 +84,7 @@ const PLACE_PX = 40;
   selector: 'app-hour-column',
   imports: [
     AskFirstButton,
+    Grow,
     HoldRepeat,
     HoldRing,
     LongPress,
@@ -123,6 +125,8 @@ export class HourColumn {
    */
   readonly keepsPlace = input(false);
   readonly touch = input(false);
+  /** Any value: another one tells that `room` may change, for the column to glide to it. */
+  readonly roomChange = input<unknown>(null);
   /** The "+" of every marked time is shown. */
   readonly saving = input(false);
   /** A saved time of another column of the page is being edited. */
@@ -275,6 +279,9 @@ export class HourColumn {
   );
 
   private readonly transloco = inject(TranslocoService);
+  // Apart: a mark alone, which changes `times` too, gives `grows` no other value.
+  private readonly saved = computed(() => this.times().saved);
+  protected readonly grows = computed(() => ({ saved: this.saved(), room: this.roomChange() }));
   protected readonly pills = computed<readonly TimePill[]>(() => {
     const edit = this.editing();
     return this.times().saved.map((saved) => {

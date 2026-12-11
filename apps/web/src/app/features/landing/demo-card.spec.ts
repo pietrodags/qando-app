@@ -2,7 +2,11 @@ import { Component, type Type, forwardRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
+import { installResizeObserver } from '../../../test/resize-observer';
+import { Grow, Motion } from '../../shared/ui/motion';
 import { CardLens } from './card-lens';
 import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
 import styles from './demo-card.scss' with { loader: 'text' };
@@ -503,5 +507,51 @@ describe('DemoCard', () => {
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(shown()).toBe('first');
+  });
+});
+
+@Component({
+  selector: 'app-growing-demo',
+  imports: [Grow],
+  host: { style: 'display: block' },
+  template: `<div>
+    <div class="grows" [appGrow]="height()" [attr.data-height]="height()"></div>
+  </div>`,
+})
+class GrowingDemo extends Demo {
+  readonly height = signal(100);
+
+  override reset(): void {
+    this.height.set(100);
+  }
+
+  override async play(): Promise<void> {}
+}
+
+describe('Demo', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('tells how much taller its card will be as what it holds grows smoothly', async () => {
+    installTestScreen();
+    installHeights();
+    const clock = installMotionClock();
+    const resizes = installResizeObserver();
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(GrowingDemo);
+    const demo = fixture.componentInstance;
+    await fixture.whenStable();
+    resizes.draw();
+    expect(demo.toGrow()).toBe(0);
+
+    demo.height.set(140);
+    await fixture.whenStable();
+    expect(demo.toGrow()).toBe(40);
+
+    clock.advance(400);
+    expect(demo.toGrow()).toBe(0);
+    clock.uninstall();
+    resizes.uninstall();
   });
 });

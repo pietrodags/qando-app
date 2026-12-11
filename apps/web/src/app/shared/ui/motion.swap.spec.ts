@@ -1,5 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { Motion, Swap, SwapCut, SwapFoot } from './motion';
@@ -40,6 +41,20 @@ class Host {
   readonly secondHeight = signal(200);
 }
 
+@Component({
+  imports: [Swap],
+  template: `<div class="box">
+    @if (full()) {
+      <div appSwap data-height="100"><p>Guardado</p></div>
+    } @else {
+      <div appSwap></div>
+    }
+  </div>`,
+})
+class Emptied {
+  readonly full = signal(true);
+}
+
 describe('Swap', () => {
   let clock: MotionClock;
 
@@ -49,15 +64,7 @@ describe('Swap', () => {
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     clock = installMotionClock();
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const height =
-        this.style.height === ''
-          ? Number(this.dataset['height'] ?? 0)
-          : parseFloat(this.style.height);
-      return { height, top: 0, bottom: height } as DOMRect;
-    });
+    installHeights();
   });
 
   afterEach(() => {
@@ -79,11 +86,11 @@ describe('Swap', () => {
     await fixture.whenStable();
   }
 
-  function find(fixture: ComponentFixture<Host>, selector: string): HTMLElement | null {
+  function find(fixture: ComponentFixture<unknown>, selector: string): HTMLElement | null {
     return (fixture.nativeElement as HTMLElement).querySelector(selector);
   }
 
-  function get(fixture: ComponentFixture<Host>, selector: string): HTMLElement {
+  function get(fixture: ComponentFixture<unknown>, selector: string): HTMLElement {
     const found = find(fixture, selector);
     if (found === null) throw new Error(`No ${selector} on the page`);
     return found;
@@ -348,6 +355,39 @@ describe('Swap', () => {
       clock.advance(400);
       expect(motion.growth(get(fixture, '.card'))).toBe(0);
     });
+  });
+
+  it('folds the part that goes under one with nothing in it, seen until its bottom edge is there', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    TestBed.inject(Motion).curve.set('smooth');
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(Emptied);
+    await fixture.whenStable();
+
+    fixture.componentInstance.full.set(false);
+    await fixture.whenStable();
+
+    const box = get(fixture, '.box');
+    expect(box.style.height).toBe('100px');
+    expect(box.textContent.trim()).toBe('Guardado');
+    clock.advance(200);
+    expect(parseFloat(box.style.height)).toBeCloseTo(12.5, 1);
+
+    clock.advance(200);
+    await vi.waitFor(() => {
+      expect(box.textContent.trim()).toBe('');
+    });
+    expect(box.getAttribute('style') ?? '').toBe('');
+
+    fixture.componentInstance.full.set(true);
+    await fixture.whenStable();
+    expect(box.style.height).toBe('0px');
+    clock.advance(400);
+    await vi.waitFor(() => {
+      expect(box.children).toHaveLength(1);
+    });
+    expect(box.getAttribute('style') ?? '').toBe('');
+    expect(warned).not.toHaveBeenCalled();
   });
 
   describe('with reduced motion', () => {

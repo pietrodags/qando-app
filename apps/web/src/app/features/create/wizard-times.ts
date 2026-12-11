@@ -12,7 +12,7 @@ import {
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
-import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
+import { Grow, Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -20,7 +20,8 @@ import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import type { DayTimes } from './day-times';
 import { HourColumn } from './hour-column';
-import { OptionCounter } from './option-counter';
+import { underHours } from './column-step';
+import { OptionCounter, isCounting } from './option-counter';
 import { ColumnArrow } from './column-arrow';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
@@ -39,6 +40,7 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
     ColumnArrow,
     ColumnHeader,
     ColumnStrip,
+    Grow,
     HourColumn,
     OptionCounter,
     SaveOffer,
@@ -92,11 +94,19 @@ export class WizardTimes {
   protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly counting = computed<boolean>(() => isCounting(this.selection()));
+  protected readonly roomChange = computed<string | null>(() =>
+    this.wide() ? null : underHours(this.selection()),
+  );
   /** The trash that comes where its place (`aside`) is not kept makes the step taller. */
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD, aside: '.clear-place' },
-    () => !this.wide(),
+    () => {
+      // Read for the measure to be taken again in the render in which a time is saved or deleted.
+      this.selection();
+      return !this.wide();
+    },
   );
   private readonly handover = inject(PartHandover);
 

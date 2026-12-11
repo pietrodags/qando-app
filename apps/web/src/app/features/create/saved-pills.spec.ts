@@ -3,6 +3,8 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { Motion } from '../../shared/ui/motion';
 import { type SavedPill, SavedPills } from './saved-pills';
 import pillsStyles from './saved-pills.scss' with { loader: 'text' };
 
@@ -342,6 +344,49 @@ describe('SavedPills', () => {
       await click(pill(0).remove);
 
       expect(document.activeElement).toBe(pill(0).remove);
+    });
+  });
+
+  describe('as a pill joins', () => {
+    let clock: MotionClock;
+
+    beforeEach(async () => {
+      installTestScreen();
+      clock = installMotionClock();
+      await TestBed.inject(Motion).load();
+    });
+
+    afterEach(() => {
+      clock.uninstall();
+    });
+
+    const seen = (): string[] => all('.pill').map(({ style }) => style.opacity);
+
+    it('fades it in, the others as they are', async () => {
+      await render(['first', 'second']);
+      expect(seen()).toEqual(['', '']);
+
+      await show(['first', 'new', 'second']);
+      expect(seen()).toEqual(['', '0', '']);
+
+      clock.advance(200);
+      expect(seen()).toEqual(['', '', '']);
+    });
+
+    it('fades in all that join at once', async () => {
+      await render(['first']);
+
+      await show(['second', 'third', 'fourth']);
+
+      expect(seen()).toEqual(['0', '0', '0']);
+    });
+
+    it('shows at once the one that takes the place of another', async () => {
+      await render(['first', 'second']);
+
+      await show(['first', 'changed']);
+
+      expect(seen()).toEqual(['', '']);
     });
   });
 

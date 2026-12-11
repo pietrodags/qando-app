@@ -34,6 +34,7 @@
               (timesChange)="setTimes(column.date, $event)"
               [full]="full"
               [room]="room()"
+              [roomChange]="roomChange()"
               [touch]="touch"
               [saving]="saving() && column.onScreen"
               [elsewhere]="editedOn() !== null && editedOn() !== column.date"
@@ -63,7 +64,9 @@
     <app-option-counter [selection]="selection()" />
   </app-save-offer>
 } @else {
-  <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
+  <div class="over-arrows" appSwapFoot>
+    <app-option-counter [selection]="selection()" [appGrow]="counting()" />
+  </div>
 }
 
 <app-step-pager

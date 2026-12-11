@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { HOLD_MS } from '../../shared/ui/long-press';
+import { Motion } from '../../shared/ui/motion';
 import { CardLens } from './card-lens';
 import { Hand, type Spot } from './hand';
 import { lessMotion } from './less-motion';
@@ -47,6 +48,7 @@ export interface Actor {
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly motion = inject(Motion);
 
   /** Whether what it shows is a card itself, which takes the place of the one that holds it. */
   readonly ownCard: Signal<boolean> = signal(false).asReadonly();
@@ -62,9 +64,9 @@ export abstract class Demo {
   firstPhrase(): string {
     return 'asks';
   }
-  /** How much taller than now the card will be as it plays, in pixels. */
+  /** How much taller than now the card will be as it plays, in pixels: as it is, once still. */
   toGrow(): number {
-    return 0;
+    return this.motion.growth(this.host);
   }
 
   protected part(selector: string): HTMLElement {

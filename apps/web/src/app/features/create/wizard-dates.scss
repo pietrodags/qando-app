@@ -405,6 +405,15 @@ app-hold-ring {
   }
 }
 
+.under-calendar {
+  display: flow-root;
+}
+
+.saved-ranges {
+  // As tall as it is with the title's margin.
+  display: flow-root;
+}
+
 .saved-title {
   margin: var(--q-space-8) 0 var(--q-space-4);
   color: var(--q-text-label);

@@ -11,6 +11,7 @@ import {
   ViewContainerRef,
   afterEveryRender,
   afterNextRender,
+  afterRenderEffect,
   effect,
   inject,
   input,
@@ -88,10 +89,25 @@ function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] 
 }
 
 /**
- * How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds).
+ * How tall `element` is laid out, to the fraction of a pixel (`offsetHeight` rounds): its
+ * rectangle's is the height it is drawn at, which what it is in may scale (a card of the landing).
  */
-function heightOf(element: HTMLElement): number {
-  return element.getBoundingClientRect().height;
+function heightOf(element: Element): number {
+  // "auto" for what is not laid out, and for what is inline.
+  return parseFloat(getComputedStyle(element).height) || 0;
+}
+
+function scrolledToEnd(): boolean {
+  const { scrollHeight } = document.documentElement;
+  return window.scrollY + window.innerHeight >= scrollHeight - 1;
+}
+
+/**
+ * A layout that makes the page shorter cuts its scroll, and a browser may leave it there though the
+ * page is as tall as before by the time it is drawn.
+ */
+function scrollBackTo(top: number): void {
+  if (window.scrollY < top) window.scrollTo({ top, behavior: 'instant' });
 }
 
 interface Glide {
@@ -99,7 +115,8 @@ interface Glide {
   /** The parts whose foot (`SwapFoot`) the box's bottom edge carries. */
   readonly feet: readonly HTMLElement[];
   readonly glide: Tween;
-  readonly follow: () => void;
+  /** Reads where the box is to be drawn; the function it returns draws it there. */
+  readonly follow: () => () => void;
   /** What of those parts is not their foot, cut off at the box's bottom edge while it glides. */
   readonly cut: ReadonlySet<HTMLElement>;
 }
@@ -121,8 +138,11 @@ export class Motion {
   /** What each part marks in itself, kept after it has left the page's parts. */
   private readonly marks = new WeakMap<HTMLElement, Marks>();
   private readonly glides = new Map<HTMLElement, Glide>();
+  private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
+  /** Where the page was scrolled to when it was last drawn. */
+  private scrolled = window.scrollY;
   private readonly sizes =
     'ResizeObserver' in window
       ? new ResizeObserver((entries) => {
@@ -134,19 +154,28 @@ export class Motion {
       : null;
 
   constructor() {
+    const scrolls = (): void => {
+      this.scrolled = window.scrollY;
+    };
+    window.addEventListener('scroll', scrolls, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('scroll', scrolls);
+    });
     // A render while a box glides may change what fills it (the room on the screen, given at
     // once): the box and its feet follow it before the page is shown, not on the engine's next
     // frame. Last in the render, once the parts that left in it have given way: a box that a part
     // of this render glides again glides on from where it was shown, not from where it follows.
     afterEveryRender({
       read: () => {
-        for (const { follow } of this.glides.values()) follow();
+        this.followAll();
       },
     });
   }
 
   async load(): Promise<void> {
     const { gsap } = await import('gsap');
+    // Motion's lists may be empty: a part with nothing in it gives way to another.
+    gsap.config({ nullTargetWarn: false });
     this.engine = gsap;
   }
 
@@ -204,11 +233,17 @@ export class Motion {
    * will be shorter, 0 when nothing glides in it.
    */
   growth(element: Element): number {
-    let growth = 0;
-    for (const [box, { fills }] of this.glides) {
-      if (element.contains(box)) growth += heightOf(fills) - heightOf(box);
-    }
-    return growth;
+    const gliding = [...this.glides.keys()].filter((box) => element.contains(box));
+    if (gliding.length === 0) return 0;
+    const now = heightOf(element);
+    const scrolled = window.scrollY;
+    // Laid out as it will be, and back: of several boxes side by side only the tallest counts.
+    const heights = gliding.map((box) => box.style.height);
+    for (const box of gliding) box.style.removeProperty('height');
+    const still = heightOf(element);
+    for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
+    scrollBackTo(scrolled);
+    return still - now;
   }
 
   /**
@@ -219,11 +254,38 @@ export class Motion {
     this.parts.add(part);
     this.marks.set(part, marks);
     // For the box around it to glide from how tall it was seen when parts inside it change.
-    this.sizes?.observe(part);
+    const unwatch = this.watch(part);
     return () => {
       this.parts.delete(part);
+      unwatch();
+    };
+  }
+
+  /** `part`, on the page, may `grow`. The returned function ends it. */
+  watch(part: HTMLElement): () => void {
+    this.sizes?.observe(part);
+    return () => {
       this.sizes?.unobserve(part);
     };
+  }
+
+  /**
+   * What `part`, the only one in its box, holds has changed: the box glides from how tall it was
+   * last drawn, and what `came` fades in.
+   */
+  grow(part: HTMLElement, came: readonly HTMLElement[]): void {
+    const engine = this.playing();
+    const box = part.parentElement;
+    const from = this.drawn.get(part);
+    if (engine === null || box === null || from === undefined) return;
+    // As tall as it was, too: what it holds may measure itself again only after this render.
+    this.glide(engine, box, { fills: part, feet: [part], from });
+    this.fadeIn(engine, came);
+  }
+
+  appear(element: HTMLElement): void {
+    const engine = this.playing();
+    if (engine !== null) this.fadeIn(engine, [element]);
   }
 
   /**
@@ -301,14 +363,18 @@ export class Motion {
       ease: 'none',
       onComplete: leave,
     });
+    const fadeIn = this.fadeIn(engine, comingFades);
+    const crossfade: Crossfade = { fadeIn, finish: leave };
+    this.crossfades.set(box, crossfade);
+  }
+
+  private fadeIn(engine: Engine, elements: readonly HTMLElement[]): Tween {
     // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
-    const fadeIn = engine.fromTo(
-      comingFades,
+    return engine.fromTo(
+      [...elements],
       { opacity: 0 },
       { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
     );
-    const crossfade: Crossfade = { fadeIn, finish: leave };
-    this.crossfades.set(box, crossfade);
   }
 
   private glide(
@@ -336,34 +402,40 @@ export class Motion {
     const cut = new Set(before?.cut);
     const progress = { done: 0 };
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
-    // Everything read before anything is written, for the page to be laid out once.
-    const follow = (): void => {
-      const height = start + (heightOf(fills) - start) * progress.done;
-      const edge = box.getBoundingClientRect().top + height;
+    const follow = (): (() => void) => {
+      // A curve may go past its end.
+      const height = Math.max(0, start + (heightOf(fills) - start) * progress.done);
+      const shown = box.getBoundingClientRect();
+      // 1 while the box has no height to tell it by.
+      const scale = shown.height / heightOf(box) || 1;
       const drawn = footOf.map(({ part, foot, rest }) => ({
         foot,
         by: `0px ${String(height - heightOf(part))}px`,
         rest: rest.map((element) => ({
           element,
-          below: element.getBoundingClientRect().bottom - edge,
+          below: (element.getBoundingClientRect().bottom - shown.top) / scale - height,
         })),
       }));
-      box.style.height = `${String(height)}px`;
-      for (const { foot, by, rest } of drawn) {
-        for (const element of foot) element.style.translate = by;
-        for (const { element, below } of rest) {
-          element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
-          cut.add(element);
+      return () => {
+        box.style.height = `${String(height)}px`;
+        for (const { foot, by, rest } of drawn) {
+          for (const element of foot) element.style.translate = by;
+          for (const { element, below } of rest) {
+            element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
+            cut.add(element);
+          }
         }
-      }
+      };
     };
+    // Further up than its end, something else moved the page, as the focus on its way to a day.
+    const atEnd = scrolledToEnd();
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
-    follow();
+    follow()();
+    if (atEnd) scrollBackTo(this.scrolled);
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,
       ease: MOTION_EASES[this.curve()],
-      onUpdate: follow,
       onComplete: () => {
         for (const written of GLIDE_WRITES) box.style.removeProperty(written);
         for (const { foot } of footOf) {
@@ -374,6 +446,24 @@ export class Motion {
       },
     });
     this.glides.set(box, { fills, feet: carried, glide, follow, cut });
+    // Added after every glide's tween, so that the engine plays it after them in each frame.
+    this.follower?.kill();
+    this.follower = engine.to(
+      { done: 0 },
+      {
+        done: 1,
+        duration: MOTION_SECONDS,
+        onUpdate: () => {
+          this.followAll();
+        },
+      },
+    );
+  }
+
+  private followAll(): void {
+    // Everything read before anything is written, for the page to be laid out once.
+    const draws = [...this.glides.values()].map(({ follow }) => follow());
+    for (const draw of draws) draw();
   }
 
   private around(box: HTMLElement): HTMLElement | null {
@@ -528,6 +618,34 @@ export class Swap {
   protected leave(event: AnimationCallbackEvent): void {
     this.motion.giveWay(this.host, () => {
       event.animationComplete();
+    });
+  }
+}
+
+/**
+ * On an element that is alone in its box, its parent: when what it is given changes, the box
+ * glides to the height the element has then, what is under the box going with it, and the
+ * element's new children fade in. Its height changes at once for anything else.
+ */
+@Directive({ selector: '[appGrow]' })
+export class Grow {
+  readonly appGrow = input.required<unknown>();
+
+  constructor() {
+    const motion = inject(Motion);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(DestroyRef).onDestroy(motion.watch(host));
+    let before: readonly Element[] = [];
+    // Not in the last phase of the render, where `Motion` moves the boxes that glide already: this
+    // one's glides on from where it was shown.
+    afterRenderEffect(() => {
+      this.appGrow();
+      const held = [...host.children] as HTMLElement[];
+      const came = held.filter((child) => !before.includes(child));
+      before = held;
+      untracked(() => {
+        motion.grow(host, came);
+      });
     });
   }
 }

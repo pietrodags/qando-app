@@ -19,7 +19,7 @@
 // enough for one more hour, which would leave the place no room, bring the arrows' room back and
 // take the hour away again, a frame after another.
 @include bp.from-tablet {
-  .frame:has(app-hour-column.kept) ~ app-step-pager {
-    margin-top: 0;
+  .frame:has(app-hour-column.kept) ~ .over-arrows app-option-counter:not(.counting) {
+    min-height: 0;
   }
 }

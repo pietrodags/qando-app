@@ -903,6 +903,20 @@ describe('WizardTimes', () => {
       expect(listHeights()).toEqual([rows(8), rows(8)]);
     });
 
+    it('measures it again in the render in which what goes below the hours changes, as a time is saved', async () => {
+      screen.set(WIDE, false);
+      await render(twoDays);
+
+      placeHeight = 40;
+      fixture.componentInstance.selection.update((selection) => ({
+        ...selection,
+        times: { '2026-06-20': { marked: [], saved: [{ kind: 'single', at: '09:00' }] } },
+      }));
+      await fixture.whenStable();
+
+      expect(listHeights()).toEqual([rows(8), rows(8)]);
+    });
+
     it('gives the columns off screen the same hours as the ones on it', async () => {
       screen.set(WIDE, false);
       await render(timed({ singles: ['2026-06-20', '2026-06-21', '2026-06-22', '2026-06-23'] }));

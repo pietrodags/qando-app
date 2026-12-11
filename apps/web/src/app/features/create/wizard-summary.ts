@@ -19,7 +19,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
-import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
+import { Grow, Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { type StepFinish, StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -30,7 +30,8 @@ import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import { type DayTime, type DayTimes, timesOf } from './day-times';
 import { HourColumn } from './hour-column';
-import { OptionCounter } from './option-counter';
+import { underHours } from './column-step';
+import { OptionCounter, isCounting } from './option-counter';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
 import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
@@ -81,6 +82,7 @@ type SummaryColumn = TimeColumn & {
     ColumnArrow,
     ColumnHeader,
     ColumnStrip,
+    Grow,
     HourColumn,
     OptionCounter,
     SaveOffer,
@@ -157,12 +159,16 @@ export class WizardSummary {
   private readonly wide = screenMatches(WIDE_QUERY);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /** Measured as a column opens, so that it is drawn at once with the hours it keeps. */
-  protected readonly room = screenRoom(
-    this.host,
-    { boxes: '.hours', end: STEP_CARD },
-    () => !this.wide() && this.opened() !== null,
+  protected readonly counting = computed<boolean>(() => isCounting(this.selection()));
+  protected readonly roomChange = computed<string | null>(() =>
+    this.wide() ? null : underHours(this.selection()),
   );
+  /** Measured as a column opens, so that it is drawn at once with the hours it keeps. */
+  protected readonly room = screenRoom(this.host, { boxes: '.hours', end: STEP_CARD }, () => {
+    // Read for the measure to be taken again in the render in which a time is saved or deleted.
+    this.selection();
+    return !this.wide() && this.opened() !== null;
+  });
   private readonly handover = inject(PartHandover);
   private arrowClosedAt = Number.NEGATIVE_INFINITY;
 
