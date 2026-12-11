@@ -1,9 +1,7 @@
 @use 'breakpoints' as bp;
+@use 'landing';
 
 .dates-demo {
-  // For `Demo.toGrow` to measure it.
-  display: block;
-
   // More than one class each, over the step's own styles.
   .top app-smart-calendar-toggle,
   .tools app-ask-first-button,
@@ -12,19 +10,44 @@
     display: none;
   }
 
-  // With the room of what comes while it plays, the list of the range saved and "Horario", under
-  // the row that is always there: the card is always as tall, and so drawn as large, where the
-  // taller the smaller.
+  .to-come {
+    @include landing.to-come;
+
+    top: 0;
+    display: none;
+  }
+
+  // Under a finger, where the step has "Horario" between its arrows, it is in the row of the "+":
+  // alone under it, it would leave the card's base empty.
+  @media (hover: none), (pointer: coarse) {
+    app-wizard-dates .under-calendar {
+      display: grid;
+
+      .tools,
+      .nav {
+        grid-area: 2 / 1;
+        margin-top: var(--q-space-7);
+      }
+
+      .nav {
+        align-items: center;
+        justify-self: center;
+
+        app-switch {
+          margin: 0;
+        }
+      }
+    }
+  }
+
+  // The list of the range saved, where a card is the smaller the taller it is.
   @media (width < #{bp.$tablet}) and ((hover: none) or (pointer: coarse)) {
-    .under-calendar {
-      --list: calc(
+    &:not(:has(.saved-ranges)) .to-come {
+      display: block;
+      block-size: calc(
         var(--q-space-8) + var(--q-fs-sm) * var(--q-lh-normal) + var(--q-space-4) +
           var(--q-space-6) + var(--q-space-11) + var(--q-space-7)
       );
-      --tools: calc(var(--q-space-7) + var(--q-space-11));
-      --switch: calc(var(--q-space-6) + var(--q-space-11));
-
-      min-block-size: calc(var(--list) + var(--tools) + var(--switch));
     }
   }
 

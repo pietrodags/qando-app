@@ -1,0 +1,14 @@
+@use 'controls';
+
+.adder {
+  @include controls.tool-button;
+}
+
+.upright {
+  transform-origin: center;
+  transition: transform var(--q-duration-base) var(--q-ease);
+
+  [aria-pressed='true'] & {
+    transform: scaleY(0);
+  }
+}

@@ -50,7 +50,12 @@ class ShownCopier implements Pick<LinkCopier, 'copy'> {
       <app-create-done [event]="event" />
       <app-toast />
     } @else {
-      <app-finish-form *appTake="take()" [filledIn]="filledIn()" [deadline]="event.deadline" />
+      <app-finish-form
+        *appTake="take()"
+        [class.after-done]="afterDone()"
+        [filledIn]="filledIn()"
+        [deadline]="event.deadline"
+      />
     }
   `,
   providers: [
@@ -63,6 +68,7 @@ export class FinishDemo extends Demo {
   private readonly words =
     inject(TranslocoService).translateObject<Record<Field, string>>('landing.tour.finish');
   override readonly ownCard = signal<boolean>(false);
+  protected readonly afterDone = signal<boolean>(false);
   protected readonly take = signal<number>(0);
   protected readonly filledIn = signal<FilledIn>(BLANK);
   protected readonly event: CreatedEvent = {
@@ -72,6 +78,7 @@ export class FinishDemo extends Demo {
   };
 
   override reset(): void {
+    this.afterDone.set(this.ownCard());
     this.ownCard.set(false);
     this.filledIn.set(BLANK);
     this.take.update((take) => take + 1);
@@ -98,16 +105,14 @@ export class FinishDemo extends Demo {
 
     await actor.click(this.part('.nav-button'), ON_BUTTON);
     this.fillIn({ writing: null, sending: true });
-    await actor.wait(700);
+    await actor.wait(300);
     await actor.say('asks');
-    this.ownCard.set(true);
+    actor.fadeTo(() => {
+      this.ownCard.set(true);
+    }, 300);
     await actor.wait(900);
     await actor.click(this.part('.channel:last-child'), ON_BUTTON);
     await actor.wait(1200);
-  }
-
-  override toGrow(): number {
-    return this.find('.note-to-come')?.offsetHeight ?? 0;
   }
 
   private async write(actor: Actor, field: Field, msPerLetter: number): Promise<void> {

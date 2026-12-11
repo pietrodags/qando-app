@@ -11,7 +11,7 @@ const LAYERS = [
   { radius: '4.5px', clear: 0.34, whole: 0.5 },
 ];
 
-const DISSOLVE: KeyframeAnimationOptions = { duration: 500, easing: 'ease-in-out' };
+const DISSOLVE_MS = 500;
 
 interface Layer {
   readonly radius: string;
@@ -59,6 +59,7 @@ export class CardLens {
   private detail: Point = { x: 0, y: 0 };
   private detailOf = '';
   private drawn = '';
+  private readonly leaving = new Set<HTMLElement>();
 
   protected readonly band = computed<string>(() => `${sharpBandOf(this.shot()).angle}deg`);
   protected readonly layers = computed<readonly Layer[]>(() => {
@@ -79,11 +80,9 @@ export class CardLens {
     const key = Object.values(view).join(' ');
     if (key === this.drawn) return;
     this.drawn = key;
-    const { style } = this.posed().nativeElement;
     this.frame.classList.toggle('real', view.morph >= 1);
     if (view.morph >= 1) {
-      style.transformOrigin = 'top center';
-      style.transform = view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`;
+      this.draw('top center', view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`);
       return;
     }
     const pose = poseOf(this.shot(), view, this.detailIn(view));
@@ -99,24 +98,42 @@ export class CardLens {
     for (const [name, value] of Object.entries(properties)) {
       this.frame.style.setProperty(name, value);
     }
-    style.transformOrigin = pose.origin;
-    style.transform = pose.transform;
+    this.draw(pose.origin, pose.transform);
   }
 
-  /** Makes `change` in the card it holds, and fades out over it what it drew before. */
-  dissolve(change: () => void): void {
+  private draw(origin: string, transform: string): void {
+    for (const { style } of [this.posed().nativeElement, ...this.leaving]) {
+      style.transformOrigin = origin;
+      style.transform = transform;
+    }
+  }
+
+  /**
+   * Makes `change` in the card it holds, and fades out over it what it drew before, in `ms`, which
+   * the styles of what it holds may read as `--dissolve`.
+   */
+  dissolve(change: () => void, ms = DISSOLVE_MS): void {
+    // Its animations do not move on: the copies would pile up.
+    if (document.hidden) {
+      change();
+      return;
+    }
+    this.frame.style.setProperty('--dissolve', `${ms}ms`);
     const card = this.posed().nativeElement;
     const before = card.cloneNode(true) as HTMLElement;
     before.classList.add('before');
     card.after(before);
-    scrollAlike(card, before);
+    copyState(card, before);
     // A copy starts the entrances of its pieces again.
     for (const entrance of before.getAnimations({ subtree: true })) entrance.cancel();
+    if (this.frame.classList.contains('real')) this.leaving.add(before);
     change();
     const gone = (): void => {
       before.remove();
+      this.leaving.delete(before);
     };
-    before.animate({ opacity: [1, 0] }, DISSOLVE).finished.then(gone, gone);
+    const fade = before.animate({ opacity: [1, 0] }, { duration: ms, easing: 'ease-in-out' });
+    fade.finished.then(gone, gone);
   }
 
   // By layout alone, which the card's pose does not change.
@@ -141,10 +158,14 @@ export class CardLens {
   }
 }
 
-/** A copy of an element on the page starts with nothing scrolled. */
-function scrollAlike(element: Element, copy: Element): void {
+/** A copy of an element starts with nothing scrolled, and each select at its first choice. */
+function copyState(element: Element, copy: Element): void {
   const copies = copy.querySelectorAll('*');
-  for (const [place, { scrollTop }] of element.querySelectorAll('*').entries()) {
-    copies.item(place).scrollTop = scrollTop;
+  for (const [place, original] of element.querySelectorAll('*').entries()) {
+    const copied = copies.item(place);
+    copied.scrollTop = original.scrollTop;
+    if (original instanceof HTMLSelectElement) {
+      (copied as HTMLSelectElement).selectedIndex = original.selectedIndex;
+    }
   }
 }

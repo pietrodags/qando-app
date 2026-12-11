@@ -20,6 +20,10 @@ const TILE = { morph: 0, tile: 315, whole: 1, width: 600, height: 300 };
     <div class="block">
       <p class="detail">a</p>
       <p class="detail">b</p>
+      <select>
+        <option>one</option>
+        <option>two</option>
+      </select>
     </div>
   </app-card-lens>`,
 })
@@ -177,6 +181,13 @@ describe('CardLens', () => {
       expect(drawn()).toEqual([now]);
     });
 
+    it('fades it out as fast as it is asked to', () => {
+      fixture.componentInstance.lens().dissolve(() => undefined, 300);
+
+      expect(fade?.options).toEqual({ duration: 300, easing: 'ease-in-out' });
+      expect(frame.style.getPropertyValue('--dissolve')).toBe('300ms');
+    });
+
     it('fades it out as it was drawn, however it draws it now', () => {
       show();
       const { transform } = posed().style;
@@ -188,11 +199,50 @@ describe('CardLens', () => {
       expect(now!.style.transform).not.toBe(transform);
     });
 
+    it('fades it out as large as the card itself, which grows meanwhile', () => {
+      show({ morph: 1, whole: 0.94 });
+      change();
+      show({ morph: 1, whole: 0.97 });
+      expect(drawn().map(({ style }) => style.transform)).toEqual([
+        'scale(0.9700)',
+        'scale(0.9700)',
+      ]);
+
+      show({ morph: 1 });
+      expect(drawn().map(({ style }) => style.transform)).toEqual(['', '']);
+    });
+
+    it('fades it out on its way to a tile as the card it is over', () => {
+      show({ morph: 1 });
+      change();
+      show({ morph: 0.9 });
+
+      const [now, before] = drawn();
+      expect(now!.style.transform).toContain('rotateX');
+      expect(before!.style.transform).toBe(now!.style.transform);
+      expect(before!.style.transformOrigin).toBe(now!.style.transformOrigin);
+    });
+
+    it('changes at once on a page that nobody sees, where no fade would end', () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      change();
+
+      expect(drawn()).toHaveLength(1);
+      expect(frame.querySelector('.detail')?.textContent).toBe('changed');
+    });
+
     it('fades it out as far down as it was scrolled', () => {
       frame.querySelector('.block')!.scrollTop = 120;
       change();
 
       expect(drawn()[1]!.querySelector('.block')?.scrollTop).toBe(120);
+    });
+
+    it('fades it out with what was chosen in it', () => {
+      frame.querySelector('select')!.value = 'two';
+      change();
+
+      expect(drawn()[1]!.querySelector('select')?.value).toBe('two');
     });
 
     it('plays none of its entrances again as it goes', () => {

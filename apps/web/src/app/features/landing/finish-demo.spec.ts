@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, type Type, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -8,10 +8,12 @@ import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
+import { CardLens } from './card-lens';
 import { DemoCard, type Turn } from './demo-card';
 import { FinishDemo } from './finish-demo';
 import demoStyles from './finish-demo.scss' with { loader: 'text' };
 import formStyles from './finish-form.scss' with { loader: 'text' };
+import type { Shot } from './lens-pose';
 
 const FRAME_MS = 20;
 const PLAYED_MS = 15_000;
@@ -33,6 +35,16 @@ class Host {
   readonly turn = signal<Turn>('rest');
 }
 
+@Component({
+  imports: [CardLens, DemoCard, FinishDemo],
+  template: `<app-card-lens [shot]="shot">
+    <app-demo-card [turn]="turn()"><app-finish-demo /></app-demo-card>
+  </app-card-lens>`,
+})
+class LensHost extends Host {
+  readonly shot: Shot = { focus: '', at: 0, zoom: 1, tilt: { x: 0, y: 0, z: 0 }, distance: 1 };
+}
+
 describe('FinishDemo', () => {
   let fixture: ComponentFixture<Host>;
   let card: DemoCard;
@@ -51,13 +63,14 @@ describe('FinishDemo', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'clipboard');
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
-  function show(): void {
-    fixture = TestBed.createComponent(Host);
+  function show(host: Type<Host> = Host): void {
+    fixture = TestBed.createComponent(host);
     card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
     fixture.detectChanges();
@@ -106,6 +119,7 @@ describe('FinishDemo', () => {
     expect(text('[data-field="email"]')).toBe('tu@email.com');
     expect(find('.spinner')).toBeNull();
     expect(find('.blinking')).toBeNull();
+    expect(find('app-finish-form')?.classList).not.toContain('after-done');
   });
 
   it('unfolds the note and writes it, with the count of its letters', async () => {
@@ -136,19 +150,17 @@ describe('FinishDemo', () => {
   );
 
   it('says how much taller the note will make it, until it does', async () => {
-    const demo = fixture.debugElement.query(By.directive(FinishDemo))
-      .componentInstance as FinishDemo;
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.matches('.note-to-come') ? 130 : 0;
+      return this.matches('.to-come') ? 130 : 0;
     });
-    expect(demo.toGrow()).toBe(130);
+    expect(card.toGrow()).toBe(130);
 
     await play(() => find('[data-field="note"]') !== null);
-    expect(demo.toGrow()).toBe(0);
+    expect(card.toGrow()).toBe(0);
     await play(() => find('app-create-done') !== null);
-    expect(demo.toGrow()).toBe(0);
+    expect(card.toGrow()).toBe(0);
   });
 
   it('sends what is written, waiting with the fields off', async () => {
@@ -170,6 +182,25 @@ describe('FinishDemo', () => {
     expect(text('.link')).toMatch(/\/vote\/[\w-]{22}$/);
     expect(text('.results strong')).toBe('lunes, 4 de enero de 2027');
     expect(find('.face')?.classList).toContain('bare');
+  });
+
+  it('fades from the form to "¡Hecho!" soon after it is sent, its pointer gone', async () => {
+    const fade = vi.fn(() => ({ finished: new Promise(() => undefined) }));
+    Object.assign(HTMLElement.prototype, { animate: fade });
+    fixture.destroy();
+    show(LensHost);
+
+    await play(() => find('.spinner') !== null);
+    const sent = performance.now();
+    await play(() => find('app-create-done') !== null);
+
+    expect(performance.now() - sent).toBeLessThanOrEqual(340);
+    expect(find('.before .finish')?.classList).toContain('busy');
+    expect(fade).toHaveBeenCalledExactlyOnceWith(
+      { opacity: [1, 0] },
+      { duration: 300, easing: 'ease-in-out' },
+    );
+    expect(find('.pointer')?.classList).not.toContain('shown');
   });
 
   it('says in the card that the link is copied, and leaves the clipboard of the visitor alone', async () => {
@@ -206,6 +237,7 @@ describe('FinishDemo', () => {
     expect(find('[data-field="note"]')).toBeNull();
     expect(text('[data-field="name"]')).toBe('');
     expect(find('.busy')).toBeNull();
+    expect(find('app-finish-form')?.classList).toContain('after-done');
   });
 
   it('is the empty form again at rest', async () => {

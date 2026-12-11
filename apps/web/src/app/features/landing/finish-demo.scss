@@ -6,8 +6,37 @@
     bottom: auto;
   }
 
+  // The form and "¡Hecho!" give way to each other as a copy of the one that goes fades out over the
+  // one that comes (`CardLens.dissolve`), whose words come late, not to mix with the copy's.
+  app-create-done {
+    // It fades in by itself: under a copy that fades out, what is behind the card would be seen.
+    animation: none;
+
+    .icon,
+    .title {
+      animation-delay: calc(var(--dissolve) * 0.5);
+      animation-duration: var(--q-demo-done-duration);
+    }
+
+    :is(.lead, .link, .share, .results, .actions) {
+      animation-delay: calc(var(--dissolve) * 0.8);
+    }
+  }
+
+  .after-done {
+    display: block;
+    animation: after-done var(--q-duration-snappy) var(--q-ease) calc(var(--dissolve) * 0.7)
+      backwards;
+  }
+
   // What the page draws under a real mouse.
   app-share-links .channel.pointed {
     transform: scale(1.1);
+  }
+}
+
+@keyframes after-done {
+  from {
+    opacity: 0;
   }
 }

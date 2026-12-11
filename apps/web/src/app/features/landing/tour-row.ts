@@ -44,6 +44,11 @@ const GREEN_FROM = 0.03;
 const GREEN_STAYS = 0.15;
 const GREEN_GONE = 0.6;
 
+// How far the tour has left with the page as its last card starts to fade out, and once it has
+// gone: sooner, the top of the screen would be empty; later than 0.93, the page could end before.
+const FADES_FROM = 0.6;
+const FADED_BY = 0.88;
+
 const BAND_OVER = 28;
 const BAND_UNDER = 64;
 /** How far open the row is when its band has gone: as it opens, the tiles leave the band's box. */
@@ -111,6 +116,12 @@ export function greenAt(screens: number, opening: number): number {
   const leaves = TOUR_SCREENS - 1;
   const coming = shareOf(screens, Math.max(-GREEN_OVER, GREEN_FROM - opening), 0);
   return coming * (1 - shareOf(screens, leaves - GREEN_STAYS, leaves + GREEN_GONE));
+}
+
+/** How far the last card has faded out, from 0 to 1; `screens` as for `momentAt`. */
+export function fadedAt(screens: number): number {
+  const leaves = TOUR_SCREENS - 1;
+  return shareOf(screens, leaves + FADES_FROM, leaves + FADED_BY);
 }
 
 /**

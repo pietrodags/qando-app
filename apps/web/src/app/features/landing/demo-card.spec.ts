@@ -1,11 +1,11 @@
-import { Component, type Type, forwardRef, signal } from '@angular/core';
+import { Component, type Type, forwardRef, signal, viewChild } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
-import { installMotionClock } from '../../../test/motion-clock';
-import { installResizeObserver } from '../../../test/resize-observer';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Grow, Motion } from '../../shared/ui/motion';
 import { CardLens } from './card-lens';
 import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
@@ -100,11 +100,13 @@ describe('DemoCard', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     installTestScreen();
+    HTMLElement.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
     fixture = show(Host);
   });
 
   afterEach(() => {
     fixture.destroy();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -129,6 +131,10 @@ describe('DemoCard', () => {
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(ms);
     fixture.detectChanges();
+  }
+
+  function shownInAll(): (string | null)[] {
+    return [...document.querySelectorAll('.target')].map(({ textContent }) => textContent);
   }
 
   function element(selector: string): HTMLElement {
@@ -356,19 +362,73 @@ describe('DemoCard', () => {
     expect(target().textContent).not.toBe('first');
   });
 
+  it('fades out what it ended with as it starts again', async () => {
+    await turn('play');
+    await pass(250);
+    expect(shownInAll()).toEqual(['ab']);
+    await pass(100 + 650 + 140 + 140 + 899);
+    expect(shownInAll()).toEqual(['done']);
+
+    await pass(1);
+
+    expect(shownInAll()).toEqual(['first', 'done']);
+  });
+
+  it('fades out where it was stopped as it starts over', async () => {
+    await turn('play');
+    await pass(250);
+    await turn('pause');
+
+    await turn('play');
+
+    expect(shownInAll()).toEqual(['first', 'ab']);
+  });
+
+  it('takes its pointer away before it starts again', async () => {
+    await turn('play');
+    await pass(250 + 100 + 650 + 140 + 139);
+    expect(element('.pointer').classList).toContain('shown');
+
+    await pass(1);
+
+    expect(target().textContent).toBe('done');
+    expect(element('.pointer').classList).not.toContain('shown');
+  });
+
+  it('fades to what its demo shows next, its pointer gone', async () => {
+    await turn('play');
+    await pass(350);
+    expect(element('.pointer').classList).toContain('shown');
+
+    TestDemo.actor!.fadeTo(() => {
+      demo().shown.set('next');
+    });
+    await pass(0);
+
+    expect(shownInAll()).toEqual(['next', 'ab']);
+    expect(element('.pointer').classList).not.toContain('shown');
+  });
+
+  it('is at once what its demo shows next where it can draw no fade', async () => {
+    fixture.destroy();
+    const still = show(StillHost);
+    still.componentInstance.turn.set('play');
+    still.detectChanges();
+    await vi.advanceTimersByTimeAsync(150);
+
+    StillDemo.actor.fadeTo(() => {
+      const { shown } = still.debugElement.query(
+        (found) => found.componentInstance instanceof StillDemo,
+      ).componentInstance as StillDemo;
+      shown.set('next');
+    });
+    still.detectChanges();
+
+    expect(shownInAll()).toEqual(['next']);
+    still.destroy();
+  });
+
   describe('once a tile again', () => {
-    function shownInAll(): (string | null)[] {
-      return [...document.querySelectorAll('.target')].map(({ textContent }) => textContent);
-    }
-
-    beforeEach(() => {
-      HTMLElement.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
-    });
-
-    afterEach(() => {
-      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-    });
-
     it('fades what it showed out over its first state', async () => {
       await turn('play');
       await pass(250);
@@ -513,10 +573,10 @@ describe('DemoCard', () => {
 @Component({
   selector: 'app-growing-demo',
   imports: [Grow],
-  host: { style: 'display: block' },
   template: `<div>
-    <div class="grows" [appGrow]="height()" [attr.data-height]="height()"></div>
+    <div [appGrow]="height()" [attr.data-height]="height()"></div>
   </div>`,
+  providers: [{ provide: Demo, useExisting: forwardRef(() => GrowingDemo) }],
 })
 class GrowingDemo extends Demo {
   readonly height = signal(100);
@@ -525,33 +585,53 @@ class GrowingDemo extends Demo {
     this.height.set(100);
   }
 
-  override async play(): Promise<void> {}
+  override play(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
-describe('Demo', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+@Component({
+  imports: [DemoCard, GrowingDemo],
+  template: `<app-demo-card turn="rest"><app-growing-demo /></app-demo-card>`,
+})
+class GrowingHost {
+  readonly card = viewChild.required(DemoCard);
+  readonly demo = viewChild.required(GrowingDemo);
+}
 
-  it('tells how much taller its card will be as what it holds grows smoothly', async () => {
+describe('DemoCard, of a demo that grows as it plays', () => {
+  let clock: MotionClock;
+  let resizes: TestResizeObserver;
+
+  beforeEach(async () => {
     installTestScreen();
     installHeights();
-    const clock = installMotionClock();
-    const resizes = installResizeObserver();
+    clock = installMotionClock();
+    resizes = installResizeObserver();
     await TestBed.inject(Motion).load();
-    const fixture = TestBed.createComponent(GrowingDemo);
-    const demo = fixture.componentInstance;
-    await fixture.whenStable();
-    resizes.draw();
-    expect(demo.toGrow()).toBe(0);
+    TestBed.inject(Motion).curve.set('smooth');
+    vi.useFakeTimers();
+  });
 
-    demo.height.set(140);
-    await fixture.whenStable();
-    expect(demo.toGrow()).toBe(40);
-
-    clock.advance(400);
-    expect(demo.toGrow()).toBe(0);
+  afterEach(() => {
     clock.uninstall();
     resizes.uninstall();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('tells how much taller it will be, its demo growing smoothly', () => {
+    const fixture = TestBed.createComponent(GrowingHost);
+    fixture.detectChanges();
+    resizes.draw();
+    const { card, demo } = fixture.componentInstance;
+    expect(card().toGrow()).toBe(0);
+
+    demo().height.set(140);
+    fixture.detectChanges();
+    expect(card().toGrow()).toBe(40);
+
+    clock.advance(400);
+    expect(card().toGrow()).toBe(0);
   });
 });

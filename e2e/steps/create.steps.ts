@@ -513,7 +513,6 @@ Then('no "+" is shown on the calendar', async ({ page }) => {
 
 When('I save the range with its "+"', async ({ page }) => savePlus(page).click());
 
-// Without a mouse: the button under the calendar that gives way to the "+" of every range.
 When('I press the button {string} under the calendar', async ({ page }, name: string) => {
   await currentStep(page).getByRole('button', { name, exact: true }).tap();
 });

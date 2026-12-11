@@ -84,7 +84,7 @@ describe('Tour', () => {
     lay('offsetTop', (element) => (isCard(element) ? size.cardTop : 0));
     lay('offsetHeight', (element) => {
       if (element.matches('h2')) return size.headingHeight;
-      if (element.matches('.note-to-come')) return toGrow;
+      if (element.matches('.to-come')) return toGrow;
       return isCard(element) ? size.cardHeights[cards().indexOf(element)]! : 0;
     });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
@@ -556,6 +556,22 @@ describe('Tour', () => {
     scroll(TOUR_SCREENS - 1 + 5 / 900);
     expect(shown()).toBe(false);
     expect(dots()).toBe('...o');
+  });
+
+  it('fades its last card out as it leaves with the page', () => {
+    const opacity = (): number => Number(cards()[3]!.style.opacity);
+    show();
+    expect(opacity()).toBe(1);
+
+    scroll(TOUR_SCREENS - 1 + 0.6);
+    expect(opacity()).toBe(1);
+    scroll(TOUR_SCREENS - 1 + 0.74);
+    expect(opacity()).toBe(0.5);
+    scroll(TOUR_SCREENS - 1 + 0.88);
+    expect(opacity()).toBe(0);
+
+    scroll(TOUR_SCREENS - 1);
+    expect(opacity()).toBe(1);
   });
 
   it('is placed again when the screen changes', () => {

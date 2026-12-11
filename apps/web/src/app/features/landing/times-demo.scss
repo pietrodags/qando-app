@@ -1,6 +1,9 @@
 @use 'column-header-size' as header;
+@use 'landing';
 
 .times-demo {
+  --pill: calc(var(--q-space-8) + 3 * var(--q-space-4));
+
   // With `app-wizard-times` each weighs more than the step's own rule.
   app-wizard-times .question {
     margin-top: 0;
@@ -15,16 +18,41 @@
     display: none;
   }
 
-  // With room for the pill of a saved time, the most a day has: the card is always as tall.
+  app-wizard-times app-save-offer {
+    margin-bottom: 0;
+  }
+
+  // With room for the pill of a saved time, the most a day has, and for the trash: with a mouse the
+  // card is always as tall.
   .strip {
     --row: calc(var(--q-space-10) + var(--q-space-3));
     --row-gap: calc(var(--q-space-2) + var(--q-space-1));
+    --pill-room: var(--pill);
     --hours: calc(9 * var(--row) + 8 * var(--row-gap) + 2 * var(--q-space-3));
-    --pill: calc(var(--q-space-8) + 3 * var(--q-space-4));
 
     min-block-size: calc(
-      header.$height + 2 * var(--fold-room) + var(--hours) + var(--pill) + var(--q-space-11)
+      header.$height + 2 * var(--fold-room) + var(--hours) + var(--pill-room) + var(--q-space-11)
     );
+  }
+
+  .to-come {
+    @include landing.to-come;
+
+    top: 0;
+    display: none;
+  }
+
+  // Under a finger the "+" is under the columns too: room for a pill yet to come would leave it far
+  // from them.
+  @media (hover: none), (pointer: coarse) {
+    .strip {
+      --pill-room: 0px;
+    }
+
+    &:not(:has(app-saved-pills)) .to-come {
+      display: block;
+      block-size: var(--pill);
+    }
   }
 
   // The bands come from white and not from nothing: where they overlap (under this), what is half

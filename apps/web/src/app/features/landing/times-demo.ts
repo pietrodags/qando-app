@@ -38,7 +38,8 @@ const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] 
   encapsulation: ViewEncapsulation.None,
   host: { class: 'times-demo', '[attr.data-columns]': 'onScreen()' },
   styleUrl: './times-demo.scss',
-  template: `<app-wizard-times *appTake="take()" [(selection)]="selection" [(place)]="place" />`,
+  template: `<app-wizard-times *appTake="take()" [(selection)]="selection" [(place)]="place" />
+    <div class="to-come"></div>`,
   providers: [{ provide: Demo, useExisting: forwardRef(() => TimesDemo) }],
 })
 export class TimesDemo extends Demo {
