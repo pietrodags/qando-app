@@ -190,15 +190,15 @@ test('the vote sent, the thanks take the place of the steps', async ({ page }) =
 });
 
 test.describe('the event cancelled', () => {
-  let answered: Promise<void>;
-  const cancelled = { going: 'app-manage-page article.card', coming: 'app-vote-ended' };
+  const cancelled = { status: 200, json: { title: 'Cena de verano' } };
+  const refused = { status: 403, json: { error: { code: 'FORBIDDEN', message: '' } } };
+  let answered: Promise<typeof cancelled | typeof refused>;
 
   test.beforeEach(async ({ page }) => {
-    answered = Promise.resolve();
+    answered = Promise.resolve(cancelled);
     await page.route(`**/api/events/${participationId}`, async (route) => {
       const cancelling = route.request().method() === 'DELETE';
-      if (cancelling) await answered;
-      await route.fulfill({ json: cancelling ? { title: 'Cena de verano' } : managed });
+      await route.fulfill(cancelling ? await answered : { json: managed });
     });
     await page.goto(`/manage/${participationId}#t=${'T'.repeat(22)}`);
     await page.locator('app-cancel-event button.cancel').click();
@@ -211,22 +211,37 @@ test.describe('the event cancelled', () => {
   test('its card takes the place of the management', async ({ page }) => {
     await scrolledDown(page);
 
-    await expectRelay(page, { ...cancelled, words: '> :first-child' }, () => confirm(page));
+    await expectRelay(
+      page,
+      {
+        going: 'app-manage-page article.card',
+        coming: 'app-vote-ended',
+        words: '> :first-child',
+      },
+      () => confirm(page),
+    );
     await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
   });
 
-  test('its card takes the focus from a question asked meanwhile', async ({ page }) => {
-    let answer = (): void => undefined;
-    answered = new Promise((resolve) => {
-      answer = resolve;
+  for (const [answer, heading] of [
+    [cancelled, 'Evento cancelado'],
+    [refused, 'No tienes acceso a este evento'],
+  ] as const) {
+    test(`"${heading}" takes the focus from a question asked meanwhile`, async ({ page }) => {
+      let give = (): void => undefined;
+      answered = new Promise((resolve) => {
+        give = () => {
+          resolve(answer);
+        };
+      });
+      await confirm(page);
+      await page.getByRole('button', { name: 'Plazo de votación' }).click();
+      await page.getByRole('button', { name: 'Cerrar votación' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+
+      give();
+
+      await expect(page.getByRole('heading', { name: heading })).toBeFocused();
     });
-    await confirm(page);
-    await page.getByRole('button', { name: 'Plazo de votación' }).click();
-    await page.getByRole('button', { name: 'Cerrar votación' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    answer();
-
-    await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
-  });
+  }
 });

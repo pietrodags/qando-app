@@ -44,13 +44,20 @@ describe('GiveWay', () => {
   let page: ScrollingPage;
   let fade: TestTransition;
   let animate: ReturnType<typeof vi.fn<HTMLElement['animate']>>;
+  let opening: Promise<boolean>;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     // What leaves is held on the page by Angular's leave animations, off in tests by default.
     TestBed.configureTestingModule({
       animationsEnabled: true,
-      providers: [provideI18n(), provideRouter([{ path: 'other', children: [] }])],
+      providers: [
+        provideI18n(),
+        provideRouter([
+          { path: 'other', children: [] },
+          { path: 'slow', children: [], canActivate: [() => opening] },
+        ]),
+      ],
     });
     installTestScreen();
     page = installScrollingPage(0);
@@ -172,6 +179,28 @@ describe('GiveWay', () => {
     vi.advanceTimersToNextFrame();
 
     await TestBed.inject(Router).navigateByUrl('/other');
+    page.scroll(200);
+    fade.at(0.75);
+    vi.advanceTimersToNextFrame();
+
+    expect(page.y()).toBe(200);
+  });
+
+  it('leaves the page where it is also as the other, asked for before, opens', async () => {
+    let open = (): void => undefined;
+    opening = new Promise((resolve) => {
+      open = () => {
+        resolve(true);
+      };
+    });
+    const opened = TestBed.inject(Router).navigateByUrl('/slow');
+    await settled();
+    page.scroll(300);
+    fixture.componentInstance.done.set(true);
+    TestBed.tick();
+
+    open();
+    await opened;
     page.scroll(200);
     fade.at(0.75);
     vi.advanceTimersToNextFrame();

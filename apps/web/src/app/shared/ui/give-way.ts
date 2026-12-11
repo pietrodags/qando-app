@@ -1,5 +1,5 @@
 import { type AnimationCallbackEvent, Directive, ElementRef, inject } from '@angular/core';
-import { NavigationStart, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { glideToTop } from './page-glide';
 
 // Whole until what comes, which fades in over it by its own styles, is nearly so: the page behind
@@ -54,8 +54,8 @@ export class GiveWay {
     host.addEventListener('animationend', unheard, { capture: true });
     const fade = host.animate(FADE, FADE_TIMING);
     const glide = glideToTop(fade);
-    const going = this.router.events.subscribe((moved) => {
-      if (moved instanceof NavigationStart) glide?.stop();
+    const going = this.router.events.subscribe(() => {
+      glide?.stop();
     });
     // A page made shorter before it is at its top would jump: the browser puts it at its new end.
     void Promise.allSettled([fade.finished, glide?.done]).then(() => {
