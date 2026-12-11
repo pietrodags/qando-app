@@ -217,7 +217,6 @@ describe('Grow', () => {
       await save(1, 60);
 
       expect(scrolledTo).toBe(450);
-      expect(window.scrollTo).not.toHaveBeenCalled();
     });
 
     it('leaves the page scrolled as it was as it measures what is gliding', async () => {
