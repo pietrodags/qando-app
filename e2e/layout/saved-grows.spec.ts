@@ -4,6 +4,8 @@ import { currentStep } from '../steps/step-card.js';
 import {
   columns,
   mark,
+  onToTimes,
+  openDates,
   openTimes,
   pill,
   rangeWithTheKeyboard,
@@ -23,9 +25,14 @@ interface Frame {
   readonly card: number;
   /** How far down the card what is under the saved times or ranges starts. */
   readonly under: number;
+  readonly at: number;
 }
 
 async function framesWhile(page: Page, under: string, act: () => Promise<void>): Promise<Frame[]> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now);
+  // The engine reads the clock once a frame.
+  await nextFrames(page);
   const recording = currentStep(page).evaluate(
     (card, { ms, selector }) =>
       new Promise<Frame[]>((resolve, reject) => {
@@ -38,7 +45,11 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
             return;
           }
           const { top, height } = card.getBoundingClientRect();
-          frames.push({ card: height, under: below.getBoundingClientRect().top - top });
+          frames.push({
+            card: height,
+            under: below.getBoundingClientRect().top - top,
+            at: Date.now(),
+          });
           if (performance.now() - start < ms) requestAnimationFrame(frame);
           else resolve(frames);
         };
@@ -48,7 +59,20 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
     { ms: RECORDED_MS, selector: under },
   );
   await act();
-  return recording;
+  await nextFrames(page);
+  await page.clock.setSystemTime(now);
+  const frames = await recording;
+  // Held at its start by the clock, the motion has not yet taken the card anywhere.
+  const held = frames.filter(({ at }) => at === now);
+  expect(held.length).toBeGreaterThan(5);
+  for (const { card } of held) expect(card).toBeCloseTo(held[0]?.card ?? NaN, 0);
+  return frames;
+}
+
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 5; frame += 1) await new Promise(requestAnimationFrame);
+  });
 }
 
 /**
@@ -76,7 +100,7 @@ function expectSmooth(lengths: readonly number[], least: number): void {
 
 /** Once the step's boxes glide no more. */
 async function still(page: Page): Promise<void> {
-  const boxes = currentStep(page).locator('.saved-box, .lists-box, .clear-box');
+  const boxes = currentStep(page).locator('.saved-box, .lists-box, .clear-box, .over-arrows');
   await expect(boxes.and(page.locator('[style*="height"]'))).toHaveCount(0);
 }
 
@@ -179,6 +203,33 @@ test('On a short phone the card grows smoothly as the trash comes with the first
       trashes === 1 ? 30 : -30,
     );
   }
+});
+
+test('The card shrinks smoothly as the options’ counter goes with a time deleted', async ({
+  page,
+}) => {
+  await openDates(page, { running: true });
+  // 48 days, three times on the first: 50 options, from which they are counted.
+  for (let place = 0; place < 48; place += 1) {
+    const date = new Date(Date.UTC(2026, 5, 16 + place)).toISOString().slice(0, 10);
+    if (date.endsWith('-01')) await page.getByRole('button', { name: 'Mes siguiente' }).click();
+    await currentStep(page).locator(`[data-date="${date}"]`).click();
+  }
+  await onToTimes(page, 48);
+  const column = columns(page).first();
+  for (const hour of [9, 10, 11]) await save(page, column, hour);
+  const counter = currentStep(page).locator('app-option-counter .counter');
+  await expect(counter).toHaveText('50 de 60 opciones');
+  await still(page);
+
+  const deleted = await framesWhile(page, 'app-step-pager', () =>
+    press(page, remove(page).first()),
+  );
+  await expect(counter).toHaveCount(0);
+  expectSmooth(
+    deleted.map(({ card }) => card),
+    (page.viewportSize()?.width ?? 0) < 650 ? 0 : -50,
+  );
 });
 
 async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[]> {

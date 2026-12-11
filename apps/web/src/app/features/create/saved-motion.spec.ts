@@ -10,6 +10,7 @@ import { type DateSelection, NO_DATES } from './date-selection';
 import { type DayTimes, NO_TIMES } from './day-times';
 import { HourColumn } from './hour-column';
 import { WizardDates } from './wizard-dates';
+import { WizardTimes } from './wizard-times';
 
 @Component({
   imports: [WizardDates],
@@ -27,6 +28,18 @@ class ColumnHost {
   readonly times = signal<DayTimes>(NO_TIMES);
   readonly full = signal(false);
 }
+
+@Component({
+  imports: [WizardTimes],
+  template: `<app-wizard-times [(selection)]="selection" />`,
+})
+class TimesHost {
+  readonly selection = signal<DateSelection>({ ...NO_DATES, timed: true, singles: JULY_AND_ON });
+}
+
+const JULY_AND_ON = Array.from({ length: 49 }, (_, place) =>
+  new Date(Date.UTC(2026, 6, 1 + place)).toISOString().slice(0, 10),
+);
 
 const JUNE_20 = { start: '2026-06-20', end: '2026-06-21' };
 const JUNE_25 = { start: '2026-06-25', end: '2026-06-27' };
@@ -203,6 +216,31 @@ describe('The motion of what is saved', () => {
       await fixture.whenStable();
 
       expect(get('.clear-box').style.height).toBe('40px');
+    });
+
+    it('glides the room of the options’ counter as it comes over the arrows, fading it in', async () => {
+      const fixture = await render(TimesHost);
+      get('app-option-counter').dataset['height'] = '24';
+      resizes.draw();
+
+      get('app-option-counter').dataset['height'] = '60';
+      fixture.componentInstance.selection.update((selection) => ({
+        ...selection,
+        times: {
+          '2026-07-01': {
+            ...NO_TIMES,
+            marked: [
+              { kind: 'single', at: '09:00' },
+              { kind: 'single', at: '10:00' },
+            ],
+          },
+        },
+      }));
+      await fixture.whenStable();
+
+      expect(get('.counter').textContent).toContain('50');
+      expect(get('.over-arrows').style.height).toBe('24px');
+      expect(get('.counter').style.opacity).toBe('0');
     });
   });
 });

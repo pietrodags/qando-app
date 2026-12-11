@@ -12,7 +12,7 @@ import {
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
-import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
+import { Grow, Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -39,6 +39,7 @@ type ColumnView = TimeColumn & { readonly key: string; readonly name: string };
     ColumnArrow,
     ColumnHeader,
     ColumnStrip,
+    Grow,
     HourColumn,
     OptionCounter,
     SaveOffer,

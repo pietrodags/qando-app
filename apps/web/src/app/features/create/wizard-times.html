@@ -63,7 +63,9 @@
     <app-option-counter [selection]="selection()" />
   </app-save-offer>
 } @else {
-  <app-option-counter appSwapFoot class="over-arrows" [selection]="selection()" />
+  <div class="over-arrows" appSwapFoot>
+    <app-option-counter #counter [selection]="selection()" [appGrow]="counter.counting()" />
+  </div>
 }
 
 <app-step-pager

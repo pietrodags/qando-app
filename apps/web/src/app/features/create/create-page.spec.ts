@@ -409,7 +409,7 @@ describe('CreatePage', () => {
         '0px 0px',
       ]);
       const counter = (part: string): string | undefined =>
-        card(fixture)?.querySelector<HTMLElement>(`${part} app-option-counter`)?.style.translate;
+        card(fixture)?.querySelector<HTMLElement>(`${part} .over-arrows`)?.style.translate;
       expect([counter('app-wizard-times'), counter('app-wizard-summary')]).toEqual([
         '0px 0px',
         '0px 0px',

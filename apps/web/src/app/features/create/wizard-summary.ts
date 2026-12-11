@@ -19,7 +19,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { TOUCH_QUERY, screenMatches } from '../../shared/ui/screen-matches';
-import { Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
+import { Grow, Swap, SwapCut, SwapFoot } from '../../shared/ui/motion';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { type StepFinish, StepPager } from '../../shared/ui/step-pager';
 import { STEP_CARD } from '../../shared/ui/step-stack';
@@ -81,6 +81,7 @@ type SummaryColumn = TimeColumn & {
     ColumnArrow,
     ColumnHeader,
     ColumnStrip,
+    Grow,
     HourColumn,
     OptionCounter,
     SaveOffer,
