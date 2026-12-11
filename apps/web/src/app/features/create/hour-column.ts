@@ -1,5 +1,6 @@
 import {
   Component,
+  DOCUMENT,
   DestroyRef,
   ElementRef,
   Injector,
@@ -320,9 +321,10 @@ export class HourColumn {
     const clicked = (event: Event): void => {
       this.clicked(event);
     };
-    document.addEventListener('click', clicked, { capture: true });
+    const page = inject(DOCUMENT);
+    page.addEventListener('click', clicked, { capture: true });
     inject(DestroyRef).onDestroy(() => {
-      document.removeEventListener('click', clicked, { capture: true });
+      page.removeEventListener('click', clicked, { capture: true });
     });
 
     // The page hears each turn once: an edit that goes from one pill to another is still one.

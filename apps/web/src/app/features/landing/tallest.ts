@@ -17,6 +17,11 @@ export class Tallest {
     return this.at;
   }
 
+  /** The tallest of each card, at once. */
+  get most(): readonly number[] {
+    return this.ends;
+  }
+
   /**
    * Moves on to the moment `now`, in milliseconds; whether it has yet to come to rest. It starts
    * anew when the cards' `width` changes.

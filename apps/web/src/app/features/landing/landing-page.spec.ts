@@ -28,6 +28,7 @@ describe('LandingPage', () => {
 
   beforeEach(() => {
     observer = installResizeObserver();
+    Element.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
@@ -45,6 +46,7 @@ describe('LandingPage', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     observer.uninstall();
+    Reflect.deleteProperty(Element.prototype, 'animate');
   });
 
   async function open({ lessMotion = true } = {}): Promise<void> {

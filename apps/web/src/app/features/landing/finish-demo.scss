@@ -29,6 +29,14 @@
       backwards;
   }
 
+  // With less motion they would come at once, in the middle of the fade.
+  @media (prefers-reduced-motion: reduce) {
+    app-create-done :is(.icon, .title, .lead, .link, .share, .results, .actions),
+    .after-done {
+      animation: none;
+    }
+  }
+
   // What the page draws under a real mouse.
   app-share-links .channel.pointed {
     transform: scale(1.1);

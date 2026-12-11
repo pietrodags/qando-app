@@ -257,15 +257,38 @@ describe('FinishDemo', () => {
     expect(find('.blinking')).toBeNull();
   });
 
-  it('shows the link with less motion, as it never plays', () => {
-    fixture.destroy();
+  it('tells the same with less motion, in slides', async () => {
     installTestScreen({ '(prefers-reduced-motion: reduce)': true });
-    show();
+    fixture.componentInstance.turn.set('play');
+    const passed: unknown[] = [];
+    for (let slide = 0; slide < 4; slide++) {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1500);
+      fixture.detectChanges();
+      passed.push([
+        says(),
+        text('[data-field="note"]'),
+        text('[data-field="name"]'),
+        text('[data-field="email"]'),
+        text('.title'),
+      ]);
+      await vi.advanceTimersByTimeAsync(1500);
+    }
 
-    expect(text('.title')).toBe('¡Hecho!');
-    expect(find('.finish')).toBeNull();
-    expect(find('.face')?.classList).toContain('bare');
-    expect(find('.toast')).toBeNull();
-    expect(says()).toBe('Comparte el enlace');
+    const note = ['Añade un comentario', '¡Puntuales, por favor!', '', 'tu@email.com', undefined];
+    expect(passed).toEqual([
+      note,
+      [
+        'Pon tu nombre y tu email',
+        '¡Puntuales, por favor!',
+        'Marta',
+        'marta@example.com',
+        undefined,
+      ],
+      ['Comparte el enlace', undefined, undefined, undefined, '¡Hecho!'],
+      note,
+    ]);
+    expect(find('.busy')).toBeNull();
+    expect(find('.blinking')).toBeNull();
   });
 });

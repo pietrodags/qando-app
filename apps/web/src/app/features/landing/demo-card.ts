@@ -23,10 +23,11 @@ const START_MS = 150;
 const LOOP_PAUSE_MS = 900;
 const PRESS_MS = 140;
 const SAID_MS = 2200;
+const SLIDE_MS = 3000;
 
 const STOPPED = Symbol('stopped');
 
-/** `rest`: what the card shows as a tile. `pause`: as it is, on its way from or to a tile. */
+/** `rest`: what the card shows as a tile. `pause`: as it is. */
 export type Turn = 'play' | 'pause' | 'rest';
 
 /** What a demo's script can do; once the demo stops, whatever it waits for rejects and ends it. */
@@ -48,6 +49,12 @@ export interface Actor {
   fadeTo(change: () => void, ms?: number): void;
 }
 
+export interface Slide {
+  /** As for `Actor.say`. */
+  readonly phrase: string;
+  show(): void;
+}
+
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -57,11 +64,13 @@ export abstract class Demo {
 
   /** As each play starts. */
   abstract reset(): void;
-  /** As the card's tile shows it, and as it stays with less motion. */
+  /** As the card's tile shows it. */
   rest(): void {
     this.reset();
   }
   abstract play(actor: Actor): Promise<void>;
+  /** What it tells, in stills that pass one after another: its play with less motion. */
+  abstract readonly slides: readonly Slide[];
   /** What is told of its hand until it `say`s another. */
   firstPhrase(): string {
     return 'asks';
@@ -84,7 +93,7 @@ interface Run {
 
 /**
  * A card of the app, with a `Demo` in it that plays again and again while it has its turn, as a
- * person would use it, with a drawn pointer. With less motion it never plays.
+ * person would use it, with a drawn pointer. With less motion it passes the demo's slides instead.
  */
 @Component({
   selector: 'app-demo-card',
@@ -156,10 +165,12 @@ export class DemoCard {
 
   private play(): void {
     if (this.run !== null) return;
-    if (lessMotion()) return;
     const run = { stopped: false };
     this.run = run;
-    void this.loop(run);
+    const playing = lessMotion() ? this.passSlides(run) : this.loop(run);
+    playing.catch((error: unknown) => {
+      if (error !== STOPPED) throw error;
+    });
   }
 
   private stop(): void {
@@ -167,6 +178,10 @@ export class DemoCard {
     this.run.stopped = true;
     this.run = null;
     this.hand.withdraw();
+    const face = this.face().nativeElement;
+    for (const animation of face.getAnimations({ subtree: true })) {
+      if (animation.effect?.getTiming().iterations === Infinity) animation.pause();
+    }
   }
 
   private rest(): void {
@@ -197,37 +212,51 @@ export class DemoCard {
   private async loop(run: Run): Promise<void> {
     const actor = this.actorOf(run);
     const demo = this.demo();
-    try {
-      for (;;) {
-        if (this.rested) demo.reset();
-        else {
-          this.fadeTo(() => {
-            demo.reset();
-          });
-        }
-        this.rested = false;
-        this.say(demo.firstPhrase());
-        await actor.wait(START_MS);
-        await demo.play(actor);
-        this.hand.withdraw();
-        await actor.wait(LOOP_PAUSE_MS);
+    for (;;) {
+      if (this.rested) demo.reset();
+      else {
+        this.fadeTo(() => {
+          demo.reset();
+        });
       }
-    } catch (error) {
-      if (error !== STOPPED) throw error;
+      this.rested = false;
+      this.say(demo.firstPhrase());
+      await actor.wait(START_MS);
+      await demo.play(actor);
+      this.hand.withdraw();
+      await actor.wait(LOOP_PAUSE_MS);
     }
+  }
+
+  private async passSlides(run: Run): Promise<void> {
+    const { slides } = this.demo();
+    if (slides.length === 0) return;
+    this.rested = false;
+    for (;;) {
+      for (const slide of slides) {
+        this.fadeTo(() => {
+          slide.show();
+        });
+        this.say(slide.phrase);
+        await this.wait(run, SLIDE_MS);
+      }
+    }
+  }
+
+  private wait(run: Run, ms: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (run.stopped) {
+          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+          reject(STOPPED);
+        } else resolve();
+      }, ms);
+    });
   }
 
   private actorOf(run: Run): Actor {
     const hand = this.hand;
-    const wait = (ms: number): Promise<void> =>
-      new Promise((resolve, reject) => {
-        setTimeout(() => {
-          if (run.stopped) {
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-            reject(STOPPED);
-          } else resolve();
-        }, ms);
-      });
+    const wait = (ms: number): Promise<void> => this.wait(run, ms);
     const moveTo = async (
       target: Element,
       spot: Spot = { x: 0.5, y: 0.5 },

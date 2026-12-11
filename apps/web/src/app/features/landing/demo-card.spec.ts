@@ -8,7 +8,7 @@ import { type MotionClock, installMotionClock } from '../../../test/motion-clock
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Grow, Motion } from '../../shared/ui/motion';
 import { CardLens } from './card-lens';
-import { type Actor, Demo, DemoCard, type Turn } from './demo-card';
+import { type Actor, Demo, DemoCard, type Slide, type Turn } from './demo-card';
 import styles from './demo-card.scss' with { loader: 'text' };
 import type { Shot } from './lens-pose';
 
@@ -21,6 +21,12 @@ class TestDemo extends Demo {
   static actor: Actor | null = null;
   readonly shown = signal('');
   resets = 0;
+  override readonly slides: readonly Slide[] = ['one', 'two', 'three'].map((name) => ({
+    phrase: `phrase ${name}`,
+    show: () => {
+      this.shown.set(`slide ${name}`);
+    },
+  }));
 
   override reset(): void {
     this.resets += 1;
@@ -61,6 +67,7 @@ class StillDemo extends Demo {
   static actor: Actor;
   readonly shown = signal('');
   override readonly ownCard = signal(false);
+  override readonly slides = [];
 
   override reset(): void {
     this.shown.set('first');
@@ -349,6 +356,24 @@ describe('DemoCard', () => {
     expect(target().textContent).toBe('ab');
   });
 
+  it('stops what goes on by itself too when paused, and nothing that ends', async () => {
+    const animation = (iterations: number) => ({
+      effect: { getTiming: () => ({ iterations }) },
+      pause: vi.fn<() => void>(),
+    });
+    const [endless, ending] = [animation(Infinity), animation(1)];
+    await turn('play');
+    const asked = vi
+      .spyOn(element('.face'), 'getAnimations')
+      .mockReturnValue([ending, endless] as never);
+
+    await turn('pause');
+
+    expect(asked).toHaveBeenCalledWith({ subtree: true });
+    expect(endless.pause).toHaveBeenCalledOnce();
+    expect(ending.pause).not.toHaveBeenCalled();
+  });
+
   it('starts over when it plays after a pause', async () => {
     await turn('play');
     await pass(250);
@@ -458,12 +483,12 @@ describe('DemoCard', () => {
     });
   });
 
-  describe('what its hand is doing', () => {
-    function says(): string {
-      const card = fixture.debugElement.query(By.directive(DemoCard));
-      return (card.componentInstance as DemoCard).says();
-    }
+  function says(): string {
+    const card = fixture.debugElement.query(By.directive(DemoCard));
+    return (card.componentInstance as DemoCard).says();
+  }
 
+  describe('what its hand is doing', () => {
     beforeEach(() => {
       fixture.destroy();
       fixture = show(StillHost);
@@ -550,14 +575,70 @@ describe('DemoCard', () => {
     });
   });
 
-  it('plays nothing with less motion', async () => {
-    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+  describe('with less motion', () => {
+    beforeEach(() => {
+      installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+    });
 
-    await turn('play');
-    await pass(5000);
+    it('passes as slides, each for long enough to be read, again and again', async () => {
+      const passed: (string | null)[][] = [];
 
-    expect(target().textContent).toBe('first');
-    expect(demo().resets).toBe(1);
+      await turn('play');
+      for (let slide = 0; slide < 4; slide++) {
+        await pass(2999);
+        passed.push([says(), target().textContent]);
+        await pass(1);
+      }
+
+      expect(passed).toEqual([
+        ['phrase one', 'slide one'],
+        ['phrase two', 'slide two'],
+        ['phrase three', 'slide three'],
+        ['phrase one', 'slide one'],
+      ]);
+      expect(demo().resets).toBe(1);
+    });
+
+    it('fades each slide out over the next one, with no pointer', async () => {
+      await turn('play');
+      expect(shownInAll()).toEqual(['slide one', 'first']);
+      expect(element('.pointer').classList).not.toContain('shown');
+
+      await pass(3000);
+      expect(shownInAll()).toEqual(['slide two', 'slide one', 'first']);
+      expect(element('.pointer').classList).not.toContain('shown');
+    });
+
+    it('stays on its slide when paused, and starts over from the first', async () => {
+      await turn('play');
+      await pass(3000);
+      await turn('pause');
+      await pass(9000);
+      expect([says(), target().textContent]).toEqual(['phrase two', 'slide two']);
+
+      await turn('play');
+      expect([says(), target().textContent]).toEqual(['phrase one', 'slide one']);
+    });
+
+    it('is as its tile shows it again once a tile', async () => {
+      await turn('play');
+      await pass(3000);
+
+      await turn('rest');
+      await pass(9000);
+
+      expect([says(), target().textContent]).toEqual(['asks', 'first']);
+    });
+
+    it('stays as it is with a demo of no slides', async () => {
+      fixture.destroy();
+      fixture = show(StillHost);
+
+      await turn('play');
+      await pass(9000);
+
+      expect([says(), target().textContent]).toEqual(['first phrase', 'at rest']);
+    });
   });
 
   it('stops when the page goes', async () => {
@@ -580,6 +661,7 @@ describe('DemoCard', () => {
 })
 class GrowingDemo extends Demo {
   readonly height = signal(100);
+  override readonly slides = [];
 
   override reset(): void {
     this.height.set(100);

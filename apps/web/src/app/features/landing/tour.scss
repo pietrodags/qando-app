@@ -1,3 +1,4 @@
+@use 'controls';
 @use 'landing';
 
 :host {
@@ -13,7 +14,7 @@
   }
 }
 
-// Nothing in it is pressed, and it reaches over the end of what comes before it.
+// Nothing in it but its pause is pressed, and it reaches over the end of what comes before it.
 .stage {
   position: sticky;
   top: 0;
@@ -56,19 +57,49 @@ h3 {
   margin: 0 0 var(--q-space-6);
 }
 
-.dots {
+.foot {
   position: absolute;
   bottom: var(--q-space-8);
   left: 50%;
-  display: flex;
-  gap: var(--q-space-4);
+  z-index: var(--q-z-cell-raised);
+  visibility: hidden;
   opacity: 0;
   translate: -50% 0;
-  transition: opacity var(--q-duration-base) var(--q-ease);
+  transition:
+    opacity var(--q-duration-base) var(--q-ease),
+    visibility var(--q-duration-base) var(--q-ease);
 }
 
 .shown {
+  visibility: visible;
   opacity: 1;
+}
+
+.dots {
+  display: flex;
+  gap: var(--q-space-4);
+}
+
+.pause {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--q-space-4));
+  display: flex;
+  padding: var(--q-space-2);
+  border: none;
+  border-radius: var(--q-radius-circle);
+  background: none;
+  color: var(--q-text);
+  cursor: pointer;
+  pointer-events: auto;
+  translate: 0 -50%;
+
+  @include controls.line-icon-hover;
+
+  svg {
+    width: var(--q-icon-size);
+    height: var(--q-icon-size);
+  }
 }
 
 .dot {

@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'controls';
 @use 'landing';
 
 .dates-demo {
@@ -10,11 +11,23 @@
     display: none;
   }
 
+  // The list of the range saved, yet to come.
   .to-come {
+    --pills: calc(
+      2 * var(--q-space-5) + 2 * var(--q-space-2) + var(--q-fs-md) * var(--q-lh-normal)
+    );
+
     @include landing.to-come;
 
     top: 0;
     display: none;
+    block-size: calc(
+      var(--q-space-8) + var(--q-fs-sm) * var(--q-lh-normal) + var(--q-space-4) + var(--pills)
+    );
+
+    @media (hover: none), (pointer: coarse) {
+      --pills: calc(var(--q-space-6) + var(--q-space-11) + var(--q-space-7));
+    }
   }
 
   // Under a finger, where the step has "Horario" between its arrows, it is in the row of the "+":
@@ -40,14 +53,10 @@
     }
   }
 
-  // The list of the range saved, where a card is the smaller the taller it is.
-  @media (width < #{bp.$tablet}) and ((hover: none) or (pointer: coarse)) {
+  // Where a card is the smaller the taller it is; and with less motion, as it would jump.
+  @media ((width < #{bp.$tablet}) and ((hover: none) or (pointer: coarse))) or (prefers-reduced-motion: reduce) {
     &:not(:has(.saved-ranges)) .to-come {
       display: block;
-      block-size: calc(
-        var(--q-space-8) + var(--q-fs-sm) * var(--q-lh-normal) + var(--q-space-4) +
-          var(--q-space-6) + var(--q-space-11) + var(--q-space-7)
-      );
     }
   }
 
@@ -88,5 +97,9 @@
   .save.pointed {
     color: var(--q-danger);
     transform: scale(1.08);
+  }
+
+  &.offering .save {
+    @include controls.corner-control-shown;
   }
 }

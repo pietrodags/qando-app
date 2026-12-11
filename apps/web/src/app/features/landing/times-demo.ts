@@ -1,9 +1,18 @@
-import { Component, ViewEncapsulation, forwardRef, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  Injector,
+  ViewEncapsulation,
+  afterNextRender,
+  forwardRef,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { columnsOnScreen } from '../create/column-strip';
 import { type DateSelection, NO_DATES } from '../create/date-selection';
-import type { DayTimes } from '../create/day-times';
+import { type DayTimes, NO_TIMES } from '../create/day-times';
 import { WizardTimes } from '../create/wizard-times';
-import { type Actor, Demo } from './demo-card';
+import { type Actor, Demo, type Slide } from './demo-card';
 import { dayOf, demoMonth } from './demo-days';
 import type { Spot } from './hand';
 import { Take } from './take';
@@ -29,6 +38,24 @@ const DAYS = [
   [2, 4],
 ] as const;
 
+const MORNING: DayTimes = {
+  marked: [
+    { kind: 'single', at: '09:00' },
+    { kind: 'single', at: '11:00' },
+  ],
+  saved: [],
+};
+const OVERLAPPED: DayTimes = {
+  marked: [{ kind: 'range', start: '12:00', end: '15:00' }],
+  saved: [{ kind: 'range', start: '10:00', end: '13:00' }],
+};
+const NOON: DayTimes = { marked: [], saved: [{ kind: 'single', at: '12:00' }] };
+const HALF_PAST: DayTimes = { ...NOON, marked: [{ kind: 'single', at: '12:30' }] };
+const AFTERNOON: DayTimes = {
+  marked: [],
+  saved: [{ kind: 'range', start: '13:00', end: '16:00' }],
+};
+
 const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] };
 
 @Component({
@@ -43,8 +70,9 @@ const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] 
   providers: [{ provide: Demo, useExisting: forwardRef(() => TimesDemo) }],
 })
 export class TimesDemo extends Demo {
+  private readonly injector = inject(Injector);
   protected readonly onScreen = columnsOnScreen();
-  private readonly resting = signal<boolean>(true);
+  private readonly times = signal<readonly DayTimes[] | null>(null);
   protected readonly take = signal<number>(0);
   protected readonly place = linkedSignal<number, number>({
     source: () => this.take(),
@@ -54,17 +82,31 @@ export class TimesDemo extends Demo {
     this.take();
     const month = demoMonth();
     const singles = DAYS.map(([week, weekday]) => dayOf(month, week, weekday));
-    // Its tile looks at the last column on screen.
-    const last = this.resting() ? singles[this.onScreen() - 1] : undefined;
-    return { ...NO_DATES, timed: true, singles, times: last ? { [last]: AT_TEN } : {} };
+    const shown = this.times() ?? this.timesOfTile();
+    const times = Object.fromEntries(
+      singles.flatMap((day, column) => {
+        const ofDay = shown[column];
+        return ofDay ? [[day, ofDay]] : [];
+      }),
+    );
+    return { ...NO_DATES, timed: true, singles, times };
   });
 
+  override readonly slides = [
+    this.slide('asks', [MORNING]),
+    this.slide('eachDay', [MORNING, OVERLAPPED, NOON]),
+    this.slide('quarters', [MORNING, OVERLAPPED, HALF_PAST]),
+    this.slide('edit', [MORNING, OVERLAPPED, HALF_PAST, AFTERNOON], () => {
+      this.find(`${columnOf(3)} .pill-view`)?.click();
+    }),
+  ];
+
   override reset(): void {
-    this.start(false);
+    this.start([]);
   }
 
   override rest(): void {
-    this.start(true);
+    this.start(null);
   }
 
   override async play(actor: Actor): Promise<void> {
@@ -93,26 +135,46 @@ export class TimesDemo extends Demo {
     await this.drag(actor, 3, 13, 16);
     await this.save(actor, 3, 16);
     await actor.say('edit');
-    await this.edit(actor, 3);
+    await actor.click(this.part(`${columnOf(3)} .pill-view`), ON_PILL, 520);
+    await actor.wait(200);
     await this.later(actor, 3, 13);
-    await this.edit(actor, 3);
     await this.later(actor, 3, 13);
   }
 
-  private start(resting: boolean): void {
-    this.resting.set(resting);
+  /** It looks at the last column on screen. */
+  private timesOfTile(): readonly DayTimes[] {
+    return [...Array<DayTimes>(this.onScreen() - 1).fill(NO_TIMES), AT_TEN];
+  }
+
+  private start(times: readonly DayTimes[] | null): void {
+    this.times.set(times);
     this.take.update((take) => take + 1);
+  }
+
+  private slide(
+    phrase: string,
+    times: readonly DayTimes[],
+    then: () => void = () => undefined,
+  ): Slide {
+    return {
+      phrase,
+      show: () => {
+        this.start(times);
+        this.place.set(Math.max(0, times.length - this.onScreen()));
+        afterNextRender(then, { injector: this.injector });
+      },
+    };
   }
 
   private async bring(actor: Actor, column: number): Promise<void> {
     while (this.part(columnOf(column)).inert) {
-      if (actor.touch) await this.slide(actor);
+      if (actor.touch) await this.bringSliding(actor);
       else await actor.click(this.part('app-column-arrow:last-child .arrow'), MIDDLE, 480);
       await actor.wait(320);
     }
   }
 
-  private async slide(actor: Actor): Promise<void> {
+  private async bringSliding(actor: Actor): Promise<void> {
     const last = this.place() + this.onScreen() - 1;
     const header = this.part(`${columnOf(last)} app-column-header`);
     await actor.moveTo(header, MIDDLE, 480);
@@ -151,14 +213,6 @@ export class TimesDemo extends Demo {
       await actor.click(this.part(plus), MIDDLE, 420);
     }
     await actor.wait(200);
-  }
-
-  /** Edits a day's saved time, unless it is being edited: a press of the visitor's ends an edit. */
-  private async edit(actor: Actor, column: number): Promise<void> {
-    while (this.find(`${columnOf(column)} .row.edited`) === null) {
-      await actor.click(this.part(`${columnOf(column)} .pill-view`), ON_PILL, 520);
-      await actor.wait(200);
-    }
   }
 
   private async later(actor: Actor, column: number, hour: number): Promise<void> {

@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
@@ -115,6 +116,29 @@ describe('DetailsDemo', () => {
       'Comité de dirección',
       'Escapada a la nieve',
     ]);
+  });
+
+  it('passes one title after another with less motion, the field as it was', async () => {
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+    const seen = new Set<string | null>();
+    const card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
+
+    for (let slide = 0; slide < 7; slide++) {
+      await play(slide === 0 ? 0 : 3000);
+      seen.add(title());
+      expect(card.says()).toBe('asks');
+      expect(element('.field').classList).not.toContain('focused');
+    }
+
+    expect([...seen]).toEqual([
+      'Escapada a la nieve',
+      'Reunión de presupuesto',
+      'Cumpleaños de Lucía',
+      'Entrevistas de diseño',
+      'Partido de pádel',
+      'Comité de dirección',
+    ]);
+    expect(title()).toBe('Escapada a la nieve');
   });
 
   it('goes back to its first title at rest', async () => {

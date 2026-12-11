@@ -17,7 +17,7 @@
   font-family: var(--q-font-brand);
   cursor: default;
   user-select: none;
-  // For the demo's pointer (`Hand`): the tour lets every press through, and the card is inert.
+  // For the demo's pointer (`Hand`): the tour lets presses through, and the card is inert.
   pointer-events: auto;
 
   @include bp.from-tablet {

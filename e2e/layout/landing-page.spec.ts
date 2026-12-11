@@ -29,7 +29,8 @@ function tour(page: Page): Locator {
 }
 
 function card(page: Page, step: number): Locator {
-  return page.locator('app-demo-card').nth(step);
+  // Not the copy of one that fades out over it.
+  return page.locator(':not(.before) > app-demo-card').nth(step);
 }
 
 async function toStep(page: Page, step: number): Promise<void> {
@@ -124,7 +125,7 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   const heading = tour(page).getByRole('heading', { name: 'Un evento en cuatro pasos' });
   const signIn = await box(page.getByRole('link', { name: 'Entrar' }));
 
-  const asked = ['Ponle nombre', 'Propón los días', 'Afina las horas', 'Comparte el enlace'];
+  const asked = ['Ponle nombre', 'Propón los días', 'Afina las horas', 'Añade un comentario'];
   for (const [step, asks] of asked.entries()) {
     await toStep(page, step);
 
@@ -159,26 +160,60 @@ test('A tile turns around its own middle, as it does when it comes in', async ({
   }
 });
 
-test('With less motion the last step shows the link to share', async ({ page }) => {
-  await toStep(page, 3);
-  await expect(card(page, 3).locator('app-create-done .link')).toHaveText(/\/vote\//);
-  await expect(card(page, 3).locator('.note-toggle')).toHaveCount(0);
-});
-
-test('With less motion the days and the hours stay as they start, with some marked', async ({
+test("With less motion a step's phrases pass one after another, its card in its place", async ({
   page,
 }) => {
+  const pill = page.locator('app-step-pill').nth(1);
+  const place = async () => {
+    const { x, y, width } = await box(card(page, 1));
+    return [x, y, width].map(Math.round);
+  };
   await toStep(page, 1);
-  await expect(card(page, 1).locator('.day.marked')).toHaveCount(3);
+  await expect(pill).toHaveText('Propón los días');
+  const before = await place();
 
-  await toStep(page, 2);
-  const marked = card(page, 2).locator('.row.marked');
-  await expect(marked).toHaveText(/^\s*10:00/);
-  const columns = card(page, 2).locator('.column');
-  const shown = await columns.evaluateAll((all) =>
-    all.flatMap((column, place) => ((column as HTMLElement).inert ? [] : [place])),
-  );
-  await expect(columns.nth(shown.at(-1)!).locator('.row.marked')).toHaveCount(1);
+  await expect(pill).toHaveText('Arrastra para un rango');
+  await expect(card(page, 1).locator('.save')).toBeVisible();
+  expect(await place()).toEqual(before);
+
+  await expect(pill).toHaveText('Guárdalo y solapa otro');
+  await expect(card(page, 1).locator('.saved-ranges')).toBeVisible();
+  expect(await place()).toEqual(before);
+});
+
+test('With less motion what a slide shows is all there as it fades in', async ({ page }) => {
+  await toStep(page, 3);
+  const late = () =>
+    card(page, 3)
+      .locator('app-create-done *, app-finish-form')
+      .evaluateAll((parts) => parts.filter((part) => part.getAnimations().length > 0).length);
+  const link = card(page, 3).locator('app-create-done .link');
+  await expect(link).toHaveText(/\/vote\//, { timeout: 10_000 });
+  expect(await late()).toBe(0);
+  await expect(card(page, 3).locator('.note-toggle')).toBeVisible();
+  expect(await late()).toBe(0);
+});
+
+test("The tour's pause is under each step's card, and not there before the tour", async ({
+  page,
+}) => {
+  const pause = page.getByRole('button', { name: 'Pausar la demostración' });
+  await expect(pause).toBeHidden();
+
+  for (const step of [0, 1, 2, 3]) {
+    await toStep(page, step);
+
+    await expect(pause).toBeVisible();
+    const { y } = await box(pause.locator('svg'));
+    const { width, height } = await box(pause);
+    const shown = await box(card(page, step));
+    expect(y).toBeGreaterThanOrEqual(shown.y + shown.height - 1);
+    expect(y + 24).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(24);
+  }
+
+  await pause.click();
+  await expect(page.getByRole('button', { name: 'Reproducir la demostración' })).toBeVisible();
 });
 
 test('The four steps are across the screen before the page scrolls to them', async ({ page }) => {
@@ -310,6 +345,8 @@ test('Nothing shows behind the logo and "Entrar" as it goes by under them', asyn
 test('What is under the corners before anything scrolls is drawn whole', async ({ page }) => {
   for (const step of [null, 0, 3]) {
     if (step !== null) await toStep(page, step);
+    // Still, or a slide could change from one picture to the other.
+    if (step === 0) await page.getByRole('button', { name: 'Pausar la demostración' }).click();
     const clip = { x: 0, y: 0, width: page.viewportSize()!.width, height: 110 };
     const drawn = await page.screenshot({ clip });
 

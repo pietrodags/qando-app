@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   afterNextRender,
+  computed,
   inject,
   signal,
   viewChild,
@@ -36,7 +37,6 @@ import {
 } from './tour-row';
 
 const ASKS_FROM = 0.6;
-const END_SLACK = 4;
 const STACK = 5;
 
 interface Step {
@@ -138,9 +138,13 @@ export class Tour {
   protected readonly steps = STEPS;
   protected readonly dealtAt = [0.56, 0.5, 0.5, 0.56];
   protected readonly height = `${TOUR_SCREENS * 100}svh`;
-  protected readonly turns = signal<readonly Turn[]>(
+  private readonly scrolledTo = signal<readonly Turn[]>(
     STEPS.map(() => 'rest'),
     { equal: (a, b) => a.join() === b.join() },
+  );
+  protected readonly paused = signal<boolean>(false);
+  protected readonly turns = computed<readonly Turn[]>(() =>
+    this.scrolledTo().map((turn) => (turn === 'play' && this.paused() ? 'pause' : turn)),
   );
   protected readonly asking = signal<number | null>(null);
   protected readonly current = signal<number>(0);
@@ -199,23 +203,24 @@ export class Tour {
     this.playOpening(focus === 0 ? screen : null, top);
     this.draw(row, measured, focus);
     const last = this.cards().at(-1)?.nativeElement.style;
-    if (last) last.opacity = String(Number((1 - fadedAt(screens)).toFixed(3)));
+    const faded = fadedAt(screens);
+    if (last) last.opacity = String(Number((1 - faded).toFixed(3)));
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
-    this.turns.set(turns);
+    this.scrolledTo.set(turns);
     this.asking.set(come > ASKS_FROM ? nearest : null);
     this.current.set(nearest);
-    const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
-    this.dotted.set(open > 0.5 && left <= END_SLACK);
+    this.dotted.set(open > 0.5 && faded < 1);
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
   }
 
   private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
-    if (lessMotion()) return cardHeights;
     const demos = this.demos();
     const grown = cardHeights.map((height, card) => height + (demos[card]?.toGrow() ?? 0));
-    if (this.tallest.follow(grown, cardWidth, performance.now())) this.placeSoon();
+    const gliding = this.tallest.follow(grown, cardWidth, performance.now());
+    if (lessMotion()) return this.tallest.most;
+    if (gliding) this.placeSoon();
     return this.tallest.heights;
   }
 

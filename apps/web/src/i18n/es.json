@@ -666,6 +666,8 @@
     "hint": "Sigue bajando para ver cómo funciona",
     "tour": {
       "title": "Un evento en cuatro pasos",
+      "pause": "Pausar la demostración",
+      "play": "Reproducir la demostración",
       "steps": {
         "details": { "label": "paso 1", "asks": "Ponle nombre" },
         "dates": {
