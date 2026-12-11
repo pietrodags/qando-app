@@ -25,6 +25,7 @@ import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
+import { Grow, Swap } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { SideSlide, type SlideEnd } from '../../shared/ui/side-slide';
 import { Switch } from '../../shared/ui/switch';
@@ -115,7 +116,9 @@ function moveOf(key: string): DayMove | null {
     NoticeBox,
     OptionCounter,
     PhraseBox,
+    Grow,
     SavedPills,
+    Swap,
     SmartCalendarToggle,
     SideSlide,
     Switch,

@@ -23,6 +23,11 @@
   }
 }
 
+.lists {
+  display: flex;
+  flex-direction: column;
+}
+
 .fold {
   @include controls.fold-arrow;
 }

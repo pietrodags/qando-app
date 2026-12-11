@@ -1,5 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
@@ -63,18 +64,7 @@ describe('Swap, of parts inside another part', () => {
     installTestScreen();
     clock = installMotionClock();
     resizes = installResizeObserver();
-    // jsdom lays nothing out: an element is as tall as written on it, or as its part says, to the
-    // fraction of a pixel, and as far down as the test says.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const height =
-        this.style.height === ''
-          ? Number(this.dataset['height'] ?? 0)
-          : parseFloat(this.style.height);
-      const top = Number(this.dataset['top'] ?? 0);
-      return { height, top, bottom: top + height } as DOMRect;
-    });
+    installHeights();
   });
 
   afterEach(() => {
@@ -212,7 +202,7 @@ describe('Swap, of parts inside another part', () => {
     clock.advance(200);
     // The box is 387.5 px tall.
     expect(cutBelow(get(fixture, '.column.a'))).toBeCloseTo(7.5, 1);
-    expect(cutBelow(get(fixture, '.column.b'))).toBeCloseTo(-387.5, 1);
+    expect(cutBelow(get(fixture, '.column.b'))).toBeCloseTo(-337.5, 1);
     expect(get(fixture, '.foot').style.clipPath).toBe('');
 
     await advance(fixture, 200);

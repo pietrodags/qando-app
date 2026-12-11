@@ -96,7 +96,11 @@ export class WizardTimes {
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD, aside: '.clear-place' },
-    () => !this.wide(),
+    () => {
+      // Read for the measure to be taken again in the render in which a time is saved or deleted.
+      this.selection();
+      return !this.wide();
+    },
   );
   private readonly handover = inject(PartHandover);
 

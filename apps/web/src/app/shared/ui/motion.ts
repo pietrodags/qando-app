@@ -11,6 +11,7 @@ import {
   ViewContainerRef,
   afterEveryRender,
   afterNextRender,
+  afterRenderEffect,
   effect,
   inject,
   input,
@@ -88,10 +89,12 @@ function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] 
 }
 
 /**
- * How tall `element` is drawn, to the fraction of a pixel, as a box glides (`offsetHeight` rounds).
+ * How tall `element` is laid out, to the fraction of a pixel (`offsetHeight` rounds): its
+ * rectangle's is the height it is drawn at, which what it is in may scale (a card of the landing).
  */
-function heightOf(element: HTMLElement): number {
-  return element.getBoundingClientRect().height;
+function heightOf(element: Element): number {
+  // "auto" for what is not laid out.
+  return parseFloat(getComputedStyle(element).height) || 0;
 }
 
 interface Glide {
@@ -147,6 +150,8 @@ export class Motion {
 
   async load(): Promise<void> {
     const { gsap } = await import('gsap');
+    // Motion's lists may be empty: a part with nothing in it gives way to another.
+    gsap.config({ nullTargetWarn: false });
     this.engine = gsap;
   }
 
@@ -204,11 +209,15 @@ export class Motion {
    * will be shorter, 0 when nothing glides in it.
    */
   growth(element: Element): number {
-    let growth = 0;
-    for (const [box, { fills }] of this.glides) {
-      if (element.contains(box)) growth += heightOf(fills) - heightOf(box);
-    }
-    return growth;
+    const gliding = [...this.glides.keys()].filter((box) => element.contains(box));
+    if (gliding.length === 0) return 0;
+    const now = heightOf(element);
+    // Laid out as it will be, and back: of several boxes side by side only the tallest counts.
+    const heights = gliding.map((box) => box.style.height);
+    for (const box of gliding) box.style.removeProperty('height');
+    const still = heightOf(element);
+    for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
+    return still - now;
   }
 
   /**
@@ -219,11 +228,38 @@ export class Motion {
     this.parts.add(part);
     this.marks.set(part, marks);
     // For the box around it to glide from how tall it was seen when parts inside it change.
-    this.sizes?.observe(part);
+    const unwatch = this.watch(part);
     return () => {
       this.parts.delete(part);
+      unwatch();
+    };
+  }
+
+  /** `part`, on the page, may `grow`. The returned function ends it. */
+  watch(part: HTMLElement): () => void {
+    this.sizes?.observe(part);
+    return () => {
       this.sizes?.unobserve(part);
     };
+  }
+
+  /**
+   * What `part`, the only one in its box, holds has changed: the box glides from how tall it was
+   * last drawn, and what `came` fades in.
+   */
+  grow(part: HTMLElement, came: readonly HTMLElement[]): void {
+    const engine = this.playing();
+    const box = part.parentElement;
+    const from = this.drawn.get(part);
+    if (engine === null || box === null || from === undefined) return;
+    if (heightOf(part) !== from) this.glide(engine, box, { fills: part, feet: [part], from });
+    this.fadeIn(engine, came);
+  }
+
+  /** `element` has just come to the page: it fades in. */
+  appear(element: HTMLElement): void {
+    const engine = this.playing();
+    if (engine !== null) this.fadeIn(engine, [element]);
   }
 
   /**
@@ -301,14 +337,18 @@ export class Motion {
       ease: 'none',
       onComplete: leave,
     });
+    const fadeIn = this.fadeIn(engine, comingFades);
+    const crossfade: Crossfade = { fadeIn, finish: leave };
+    this.crossfades.set(box, crossfade);
+  }
+
+  private fadeIn(engine: Engine, elements: readonly HTMLElement[]): Tween {
     // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
-    const fadeIn = engine.fromTo(
-      comingFades,
+    return engine.fromTo(
+      [...elements],
       { opacity: 0 },
       { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
     );
-    const crossfade: Crossfade = { fadeIn, finish: leave };
-    this.crossfades.set(box, crossfade);
   }
 
   private glide(
@@ -339,13 +379,15 @@ export class Motion {
     // Everything read before anything is written, for the page to be laid out once.
     const follow = (): void => {
       const height = start + (heightOf(fills) - start) * progress.done;
-      const edge = box.getBoundingClientRect().top + height;
+      const shown = box.getBoundingClientRect();
+      // 1 while the box has no height to tell it by.
+      const scale = shown.height / heightOf(box) || 1;
       const drawn = footOf.map(({ part, foot, rest }) => ({
         foot,
         by: `0px ${String(height - heightOf(part))}px`,
         rest: rest.map((element) => ({
           element,
-          below: element.getBoundingClientRect().bottom - edge,
+          below: (element.getBoundingClientRect().bottom - shown.top) / scale - height,
         })),
       }));
       box.style.height = `${String(height)}px`;
@@ -528,6 +570,34 @@ export class Swap {
   protected leave(event: AnimationCallbackEvent): void {
     this.motion.giveWay(this.host, () => {
       event.animationComplete();
+    });
+  }
+}
+
+/**
+ * On an element that is alone in its box, its parent: when what it is given changes, the box
+ * glides to the height the element has then, what is under the box going with it, and the
+ * element's new children fade in. Its height changes at once for anything else.
+ */
+@Directive({ selector: '[appGrow]' })
+export class Grow {
+  readonly appGrow = input.required<unknown>();
+
+  constructor() {
+    const motion = inject(Motion);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(DestroyRef).onDestroy(motion.watch(host));
+    let before: readonly Element[] = [];
+    // Not in the last phase of the render, where `Motion` moves the boxes that glide already: this
+    // one's glides on from where it was shown.
+    afterRenderEffect(() => {
+      this.appGrow();
+      const held = [...host.children] as HTMLElement[];
+      const came = held.filter((child) => !before.includes(child));
+      before = held;
+      untracked(() => {
+        motion.grow(host, came);
+      });
     });
   }
 }

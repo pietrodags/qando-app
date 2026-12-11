@@ -545,8 +545,22 @@ test.describe('with motion', () => {
       await expect(days.locator('.day.marked')).toHaveCount(1);
       expect(await height()).toBe(before);
 
-      await expect(days.locator('.pill-view')).toHaveCount(1, { timeout: 30_000 });
-      expect(await height()).toBe(before);
+      // Every height it is drawn at, from before the range is saved until the list has come in.
+      const heights = await days.evaluate(
+        (shown: HTMLElement) =>
+          new Promise<number[]>((resolve) => {
+            const seen = new Set<number>();
+            let savedAt = Infinity;
+            const frame = (now: number): void => {
+              seen.add(shown.offsetHeight);
+              if (savedAt === Infinity && shown.querySelector('.pill-view')) savedAt = now;
+              if (now - savedAt > 800) resolve([...seen]);
+              else requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      for (const seen of heights) expect(Math.abs(seen - before)).toBeLessThanOrEqual(1);
       await expect(days.locator('.day.marked')).toHaveCount(0, { timeout: 30_000 });
       expect(await height()).toBe(before);
     });

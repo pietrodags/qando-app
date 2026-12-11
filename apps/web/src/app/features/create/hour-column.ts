@@ -23,6 +23,7 @@ import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
+import { Grow } from '../../shared/ui/motion';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { AskFirstButton } from '../../shared/ui/ask-first-button';
@@ -83,6 +84,7 @@ const PLACE_PX = 40;
   selector: 'app-hour-column',
   imports: [
     AskFirstButton,
+    Grow,
     HoldRepeat,
     HoldRing,
     LongPress,

@@ -39,8 +39,8 @@ export async function openDates(page: Page, { running = false } = {}): Promise<v
 /**
  * The dates step with the range from 29 to 30 June made with the keyboard, the focus on the 30th.
  */
-export async function rangeWithTheKeyboard(page: Page): Promise<void> {
-  await openDates(page);
+export async function rangeWithTheKeyboard(page: Page, { running = false } = {}): Promise<void> {
+  await openDates(page, { running });
   const focusedDay = currentStep(page).locator(
     'button[aria-pressed][aria-label*=" de junio"]:focus',
   );

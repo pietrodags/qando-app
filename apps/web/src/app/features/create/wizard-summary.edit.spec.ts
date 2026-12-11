@@ -585,8 +585,10 @@ describe('WizardSummary, correcting a column', () => {
     const ROW = 35;
     const GAP = 6;
     const LIST_TOP = 400;
+    let below: number;
 
     beforeEach(() => {
+      below = 100;
       const height = (list: HTMLElement): number => {
         const set = Number.parseFloat(list.style.blockSize);
         return Number.isNaN(set) ? 24 * ROW + 23 * GAP : set;
@@ -612,7 +614,7 @@ describe('WizardSummary, correcting a column', () => {
         }
         if (this.classList.contains('card')) {
           const lists = [...document.querySelectorAll<HTMLElement>('.hours')];
-          return { bottom: LIST_TOP + Math.max(0, ...lists.map(height)) + 100 } as DOMRect;
+          return { bottom: LIST_TOP + Math.max(0, ...lists.map(height)) + below } as DOMRect;
         }
         return columns?.call(this) ?? new DOMRect();
       });
@@ -632,6 +634,18 @@ describe('WizardSummary, correcting a column', () => {
       // 800 − 10 − 400 − 100 leaves 290 px: seven hours.
       const hours = step().querySelector<HTMLElement>('app-hour-column .hours');
       expect(hours?.style.blockSize).toBe(`${String(7 * ROW + 6 * GAP)}px`);
+    });
+
+    it('measures them again in the render in which what goes below the hours changes, as a time is deleted', async () => {
+      await render(withTimes(), false, { narrow: true });
+      await click(edit('sábado, 20 de junio'));
+
+      below = 60;
+      fixture.componentInstance.selection.update((selection) => ({ ...selection, times: {} }));
+      await fixture.whenStable();
+
+      const hours = step().querySelector<HTMLElement>('app-hour-column .hours');
+      expect(hours?.style.blockSize).toBe(`${String(8 * ROW + 7 * GAP)}px`);
     });
 
     it('keeps the place of the open column’s trash whatever the room, counted in what goes below the hours', async () => {

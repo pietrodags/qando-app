@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { restoreWindow, setWindow } from '../../../test/window-values';
@@ -422,15 +423,14 @@ describe('screenRoom', () => {
       TestBed.configureTestingModule({ animationsEnabled: true });
       installTestScreen();
       clock = installMotionClock();
-      // An element is as tall as written on it while it glides, or as its part says.
       const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
       const drawn = rect.getMockImplementation();
+      installHeights();
+      // Where the test says, and as tall as their parts say.
+      const tall = rect.getMockImplementation();
       rect.mockImplementation(function (this: HTMLElement) {
-        const height =
-          this.style.height === ''
-            ? Number(this.dataset['height'] ?? 0)
-            : parseFloat(this.style.height);
         const { top, bottom } = drawn?.call(this) ?? new DOMRect();
+        const { height } = tall?.call(this) ?? new DOMRect();
         return { top, bottom, height } as DOMRect;
       });
     });

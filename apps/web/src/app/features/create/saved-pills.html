@@ -18,6 +18,7 @@
 <ul class="pills" [appScrollFold]="stacked() ? mostStacked : null" #fold="appScrollFold">
   @for (pill of pills(); track pill.item) {
     <li
+      #drawnPill
       class="pill"
       [class.pinned]="pill.item === pinned()"
       (pointerenter)="over($event, pill.item)"

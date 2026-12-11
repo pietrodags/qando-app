@@ -158,11 +158,11 @@ export class WizardSummary {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** Measured as a column opens, so that it is drawn at once with the hours it keeps. */
-  protected readonly room = screenRoom(
-    this.host,
-    { boxes: '.hours', end: STEP_CARD },
-    () => !this.wide() && this.opened() !== null,
-  );
+  protected readonly room = screenRoom(this.host, { boxes: '.hours', end: STEP_CARD }, () => {
+    // Read for the measure to be taken again in the render in which a time is saved or deleted.
+    this.selection();
+    return !this.wide() && this.opened() !== null;
+  });
   private readonly handover = inject(PartHandover);
   private arrowClosedAt = Number.NEGATIVE_INFINITY;
 
