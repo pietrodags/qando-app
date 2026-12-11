@@ -1,6 +1,3 @@
-// Shared StrykerJS settings; each workspace has a `stryker.config.mjs` that extends them.
-// Run with `npm run mutation` (all workspaces) or `npm run mutation --workspace <name>`.
-
 const REST = 'rest';
 
 /**
@@ -44,14 +41,6 @@ export function partNames(parts) {
   return [...Object.keys(parts), REST];
 }
 
-/**
- * The files one part mutates and its incremental report. StrykerJS applies the patterns in
- * order, so a part takes its own files minus those of the parts before it and minus the ones
- * `mutate` leaves out (its patterns starting with `!`).
- * @param {string[]} mutate
- * @param {Record<string, string[]> | undefined} parts
- * @param {Record<string, string | undefined>} env
- */
 function partOf(mutate, parts, env) {
   if (parts !== undefined) {
     refuseFilesInNoPart(mutate, parts);
@@ -69,6 +58,7 @@ function partOf(mutate, parts, env) {
   const own = part === REST ? mutate.filter((pattern) => !pattern.startsWith('!')) : parts[part];
   const before = Object.values(parts).slice(0, index).flat();
   return {
+    // StrykerJS applies them in order.
     mutate: [...own, ...before.map((pattern) => `!${pattern}`), ...leftOut],
     incrementalFile: `reports/stryker-incremental-part-${part}.json`,
   };
@@ -76,17 +66,14 @@ function partOf(mutate, parts, env) {
 
 /**
  * Refuses the settings whose split would leave a file in no part, every part passing all the
- * same: a part named as the one that takes every other file, a file of `mutate` taken back after
- * one of its "!" patterns (each part puts them after its own files), a "!" pattern in a part (an
- * "!" before it in the parts after it matches no file), and some lines of a file in a part (a "!"
- * before it takes the whole file from the parts after it).
+ * same: a file of `mutate` taken back after one of its "!" patterns (each part puts them after
+ * its own files), a "!" pattern in a part (an "!" before it in the parts after it matches no
+ * file), and some lines of a file in a part (a "!" before it takes the whole file from the
+ * parts after it).
  * @param {string[]} mutate
  * @param {Record<string, string[]>} parts
  */
 function refuseFilesInNoPart(mutate, parts) {
-  if (Object.hasOwn(parts, REST)) {
-    throw new Error(`No part can be named "${REST}": it is the part that takes every other file`);
-  }
   const firstLeftOut = mutate.findIndex((pattern) => pattern.startsWith('!'));
   const takenBack =
     firstLeftOut === -1

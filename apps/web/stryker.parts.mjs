@@ -5,7 +5,7 @@
 // mutant's `duration` in the part's mutation.json, attached to the run), so a component with slow
 // tests weighs more than its mutants say; the estimate is rough, so read the jobs' times after a
 // change. To rebalance when one part's job nears 20 minutes of the 30 it is held to, move files
-// between the parts or add one, keeping hundreds of mutants in every part.
+// between the parts or add one.
 const vote = 'src/app/features/vote';
 const create = 'src/app/features/create';
 const ui = 'src/app/shared/ui';
@@ -20,14 +20,11 @@ export const parts = {
   ],
   'scroll-fold': [`${ui}/scroll-fold.ts`],
   'step-pager': [`${ui}/{step-pager,screen-room,hold-repeat}.ts`],
-  // Their tests play the animations.
   motion: [`${ui}/{motion,arrival}.ts`],
   auth: ['src/app/core/auth/**/*.ts', `${ui}/{hover-tip,code-step,toast,calendar-words}.ts`],
   shared: ['src/app/shared/**/*.ts', `${vote}/vote-welcome.ts`],
-  // Alone: its component has many mutants.
   'wizard-dates': [`${create}/wizard-dates.ts`],
   'month-grid': [`${create}/{month-grid,day-drag,date-selection,days-from,today}.ts`],
-  // Alone: its component has many mutants.
   'hour-column': [`${create}/hour-column.ts`],
   'day-times': [`${create}/{day-times,row-drag,saved-pills}.ts`],
   'wizard-times': [

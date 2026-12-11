@@ -7,6 +7,9 @@ runs:
       id: node
       with:
         node-version-file: .nvmrc
+        package-manager-cache: false
+    # With every package.json in the key, one that the lockfile does not follow reaches `npm ci`,
+    # which refuses it.
     - uses: actions/cache/restore@v6
       id: packages
       with:
@@ -16,7 +19,7 @@ runs:
           packages/*/node_modules
           tools/*/node_modules
           e2e/node_modules
-        key: packages-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+        key: packages-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', '**/package.json') }}
     - if: steps.packages.outputs.cache-hit != 'true'
       run: npm ci
       shell: bash

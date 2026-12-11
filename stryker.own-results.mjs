@@ -20,10 +20,6 @@ export function ownResults(report, mutate) {
   };
 }
 
-/**
- * @param {string} file
- * @param {string[]} mutate
- */
 function isMutated(file, mutate) {
   const last = mutate.findLast((pattern) =>
     path.posix.matchesGlob(file, pattern.replace(/^!/, '')),

@@ -1,13 +1,11 @@
-// CI runs the mutation testing of the slowest workspaces in parallel parts, and a file left out
-// of every part would lose its mutation testing without any run failing. These tests read the
-// settings each part gets from the shared `strykerConfig`.
 import { globSync } from 'node:fs';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { parts as apiParts } from './apps/api/stryker.parts.mjs';
 import { parts as webParts } from './apps/web/stryker.parts.mjs';
 import { partNames, strykerConfig } from './stryker.base.mjs';
+import { ownResults } from './stryker.own-results.mjs';
 
 const mutate = ['src/**/*.ts', '!src/**/*.test.ts', '!src/main.ts'];
 const parts = { first: ['src/a/**/*.ts'], second: ['src/b/**/*.ts', 'src/c.ts'] };
@@ -81,14 +79,6 @@ describe('strykerConfig', () => {
     },
   );
 
-  it('refuses a listed part with the name of the one that takes every other file', () => {
-    const named = { first: ['src/a/**/*.ts'], rest: ['src/b/**/*.ts'] };
-
-    expect(() => strykerConfig({ breakAt: 70, mutate, parts: named }, {})).toThrow(
-      'No part can be named "rest": it is the part that takes every other file',
-    );
-  });
-
   // Each part puts the files `mutate` leaves out after its own, and the files of the lists
   // before it after an "!", so these shapes would leave a file in no part.
   it('refuses a file taken back after one left out, which no part would mutate', () => {
@@ -124,13 +114,31 @@ describe('partNames', () => {
 });
 
 describe.each([
-  ['apps/web', webParts],
-  ['apps/api', apiParts],
-])('the parts of %s', (workspace, its) => {
+  ['apps/web', webParts, () => import('./apps/web/stryker.config.mjs')],
+  ['apps/api', apiParts, () => import('./apps/api/stryker.config.mjs')],
+])('the parts of %s', (workspace, its, settings) => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  async function filesOf(part) {
+    vi.resetModules();
+    vi.stubEnv('STRYKER_PART', part);
+    const { default: config } = await settings();
+    const all = globSync('src/**/*.ts', { cwd: workspace });
+    const results = { files: Object.fromEntries(all.map((file) => [file, {}])) };
+    return Object.keys(ownResults(results, config.mutate).files);
+  }
+
   // A part left without files would run nothing and pass.
-  it.each(Object.entries(its))('%s takes files that exist', (_name, patterns) => {
-    for (const pattern of patterns) {
-      expect(globSync(pattern, { cwd: workspace }), pattern).not.toEqual([]);
+  it.each(partNames(its))('%s takes some files', async (part) => {
+    expect(await filesOf(part)).not.toEqual([]);
+  });
+
+  it('take every file once', async () => {
+    const taken = [];
+    for (const part of partNames(its)) {
+      taken.push(...(await filesOf(part)));
     }
+
+    expect(taken.toSorted()).toEqual((await filesOf(undefined)).toSorted());
   });
 });
