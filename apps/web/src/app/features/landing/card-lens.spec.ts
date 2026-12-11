@@ -185,6 +185,7 @@ describe('CardLens', () => {
       fixture.componentInstance.lens().dissolve(() => undefined, 300);
 
       expect(fade?.options).toEqual({ duration: 300, easing: 'ease-in-out' });
+      expect(frame.style.getPropertyValue('--dissolve')).toBe('300ms');
     });
 
     it('fades it out as it was drawn, however it draws it now', () => {
@@ -196,6 +197,36 @@ describe('CardLens', () => {
       const [now, before] = drawn();
       expect(before!.style.transform).toBe(transform);
       expect(now!.style.transform).not.toBe(transform);
+    });
+
+    it('fades it out as large as the card itself, which grows meanwhile', () => {
+      show({ morph: 1, whole: 0.94 });
+      change();
+      show({ morph: 1, whole: 0.97 });
+      expect(drawn().map(({ style }) => style.transform)).toEqual([
+        'scale(0.9700)',
+        'scale(0.9700)',
+      ]);
+
+      show({ morph: 1 });
+      expect(drawn().map(({ style }) => style.transform)).toEqual(['', '']);
+    });
+
+    it('takes it away as the card turns into a tile meanwhile', () => {
+      show({ morph: 1 });
+      change();
+      expect(drawn()).toHaveLength(2);
+
+      show({ morph: 0.9 });
+      expect(drawn()).toHaveLength(1);
+    });
+
+    it('changes at once on a page that nobody sees, where no fade would end', () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      change();
+
+      expect(drawn()).toHaveLength(1);
+      expect(frame.querySelector('.detail')?.textContent).toBe('changed');
     });
 
     it('fades it out as far down as it was scrolled', () => {

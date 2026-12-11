@@ -237,26 +237,11 @@
     }
     <app-option-counter class="count" [selection]="selection()" />
     @if (touch && savable() && !asking()) {
-      <button
-        #adderButton
-        type="button"
-        class="adder"
-        [attr.aria-label]="'create.dates.showSave' | transloco"
-        [attr.aria-pressed]="adding()"
-        (click)="toggleSaves()"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <!-- Heroicons outline: plus -->
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15" />
-          <path class="upright" stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15" />
-        </svg>
-      </button>
+      <app-plus-button
+        [label]="'create.dates.showSave' | transloco"
+        [pressed]="adding()"
+        (toggled)="toggleSaves()"
+      />
     }
     @if (!touch && timesOffered()) {
       <app-switch [on]="timed()" (pressed)="setTimed($event)">{{

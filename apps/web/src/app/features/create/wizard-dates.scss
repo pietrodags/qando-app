@@ -468,9 +468,7 @@ app-ask-first-button {
   grid-column: 2;
 }
 
-.adder {
-  @include controls.plus-button;
-
+app-plus-button {
   grid-column: 3;
   justify-self: end;
   margin-inline-end: calc(var(--q-space-5) * -1);

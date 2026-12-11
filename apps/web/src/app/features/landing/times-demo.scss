@@ -22,8 +22,8 @@
     margin-bottom: 0;
   }
 
-  // With room for the pill of a saved time, the most a day has, and for the trash: the card is
-  // always as tall.
+  // With room for the pill of a saved time, the most a day has, and for the trash: with a mouse the
+  // card is always as tall.
   .strip {
     --row: calc(var(--q-space-10) + var(--q-space-3));
     --row-gap: calc(var(--q-space-2) + var(--q-space-1));

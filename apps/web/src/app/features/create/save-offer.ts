@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { DateSelection } from './date-selection';
+import { PlusButton } from './plus-button';
 
 /**
  * Goes in the step that holds the `HourColumn`s: their "+" (`.save`) are looked for in the element
@@ -18,7 +19,7 @@ import type { DateSelection } from './date-selection';
  */
 @Component({
   selector: 'app-save-offer',
-  imports: [TranslocoPipe],
+  imports: [PlusButton, TranslocoPipe],
   styleUrl: './save-offer.scss',
   host: {
     class: 'tools',
@@ -28,25 +29,11 @@ import type { DateSelection } from './date-selection';
   template: `
     <div class="middle"><ng-content /></div>
     @if (savable()) {
-      <button
-        type="button"
-        class="adder"
-        [attr.aria-label]="'create.times.showSave' | transloco"
-        [attr.aria-pressed]="adding()"
-        (click)="toggle()"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <!-- Heroicons outline: plus -->
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15" />
-          <path class="upright" stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15" />
-        </svg>
-      </button>
+      <app-plus-button
+        [label]="'create.times.showSave' | transloco"
+        [pressed]="adding()"
+        (toggled)="toggle()"
+      />
     }
   `,
 })
@@ -85,12 +72,12 @@ export class SaveOffer {
   protected letGo(): void {
     if (!this.adding()) return;
     this.adding.set(false);
-    this.focusOnceDrawn('.adder');
+    this.focusOnceDrawn('app-plus-button button');
   }
 
   protected clicked(event: Event): void {
     const target = event.target instanceof Element ? event.target : null;
-    if (!target?.closest('.save, .adder')) this.adding.set(false);
+    if (!target?.closest('.save, app-plus-button')) this.adding.set(false);
   }
 
   private focusOnceDrawn(selector: string): void {

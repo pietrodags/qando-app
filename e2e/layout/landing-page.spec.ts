@@ -584,7 +584,6 @@ test.describe('with motion', () => {
       await toStep(page, 1);
       await expect(days.locator('.day.marked')).toHaveCount(6, { timeout: 20_000 });
 
-      // In one go: the card may still be bouncing.
       const {
         card: whole,
         times,
@@ -712,9 +711,10 @@ test.describe('with motion', () => {
     test.setTimeout(60_000);
     const last = card(page, 3);
     await toStep(page, 3);
-    await expect(last.locator('.spinner')).toBeVisible({ timeout: 40_000 });
+    const email = last.locator('[data-field="email"]');
+    await expect(email).toHaveText('marta@example.com', { timeout: 40_000 });
 
-    const { bare, mixed } = await last.evaluate(async (playing) => {
+    const { bare, blank, mixed } = await last.evaluate(async (playing) => {
       const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
       const tile = playing.closest('app-card-lens')!;
       const seen = (words: string) =>
@@ -729,13 +729,15 @@ test.describe('with motion', () => {
           }),
         );
       const form = () => playing.querySelector('.note-toggle') !== null;
-      const drawn: { bare: boolean; mixed: number }[] = [];
+      const drawn: { bare: boolean; blank: boolean; mixed: number }[] = [];
       const until = async (there: boolean) => {
         for (let after = 0; after < 60; after += form() === there ? 1 : 0) {
           const done = playing.querySelector('app-create-done');
+          const words = [seen('.note-toggle'), seen('app-create-done .title')];
           drawn.push({
             bare: done !== null && getComputedStyle(done).opacity !== '1',
-            mixed: Math.min(seen('.note-toggle'), seen('app-create-done .title')),
+            blank: Math.max(...words) < 0.05,
+            mixed: Math.min(...words),
           });
           await frame();
         }
@@ -744,11 +746,13 @@ test.describe('with motion', () => {
       await until(true);
       return {
         bare: drawn.some(({ bare }) => bare),
+        blank: drawn.some(({ blank }) => blank),
         mixed: Math.max(...drawn.map(({ mixed }) => mixed)),
       };
     });
 
     expect(bare).toBe(false);
+    expect(blank).toBe(false);
     expect(mixed).toBeLessThan(0.3);
   });
 

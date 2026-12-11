@@ -90,6 +90,7 @@
   --q-demo-pointer-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   --q-demo-pointer-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --q-demo-pointer-press: 140ms;
+  --q-demo-done-duration: 400ms;
 
   --q-lens-plate-shadow: 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-lens-rim-shadow: inset 2px 2px 3px #fff;
@@ -126,6 +127,7 @@
   @media (prefers-reduced-motion: reduce) {
     --q-demo-caret-blink: 0ms;
     --q-demo-pointer-press: 0ms;
+    --q-demo-done-duration: 0ms;
   }
 }
 

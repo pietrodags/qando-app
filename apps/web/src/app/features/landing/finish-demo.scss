@@ -6,26 +6,27 @@
     bottom: auto;
   }
 
-  // The form and "¡Hecho!" give way to each other as the one that goes fades out over the other
-  // (`CardLens.dissolve`): what that one holds comes late, or their words would mix.
+  // The form and "¡Hecho!" give way to each other as a copy of the one that goes fades out over the
+  // one that comes (`CardLens.dissolve`), whose words wait for it to be almost gone, not to mix.
   app-create-done {
-    // Its own fade over that one's would let what is behind the card be seen through both.
+    // It fades in by itself: under a copy that fades out, what is behind the card would be seen.
     animation: none;
 
     .icon,
     .title {
-      animation-delay: var(--q-duration-fast);
-      animation-duration: var(--q-step-collapse-duration);
+      animation-delay: calc(var(--dissolve) * 0.5);
+      animation-duration: var(--q-demo-done-duration);
     }
 
     :is(.lead, .link, .share, .results, .actions) {
-      animation-delay: var(--q-duration-snappy);
+      animation-delay: calc(var(--dissolve) * 0.8);
     }
   }
 
   .after-done {
     display: block;
-    animation: after-done var(--q-duration-snappy) var(--q-ease) var(--q-duration-sink) backwards;
+    animation: after-done var(--q-duration-snappy) var(--q-ease) calc(var(--dissolve) * 0.7)
+      backwards;
   }
 
   // What the page draws under a real mouse.

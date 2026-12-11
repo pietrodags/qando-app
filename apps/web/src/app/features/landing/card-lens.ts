@@ -59,6 +59,8 @@ export class CardLens {
   private detail: Point = { x: 0, y: 0 };
   private detailOf = '';
   private drawn = '';
+  /** The copies of the card itself that fade out over it. */
+  private readonly leaving = new Set<HTMLElement>();
 
   protected readonly band = computed<string>(() => `${sharpBandOf(this.shot()).angle}deg`);
   protected readonly layers = computed<readonly Layer[]>(() => {
@@ -79,13 +81,19 @@ export class CardLens {
     const key = Object.values(view).join(' ');
     if (key === this.drawn) return;
     this.drawn = key;
-    const { style } = this.posed().nativeElement;
+    const card = this.posed().nativeElement;
     this.frame.classList.toggle('real', view.morph >= 1);
     if (view.morph >= 1) {
-      style.transformOrigin = 'top center';
-      style.transform = view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`;
+      for (const { style } of [card, ...this.leaving]) {
+        style.transformOrigin = 'top center';
+        style.transform = view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`;
+      }
       return;
     }
+    // Left there, they would be a whole card over a tile.
+    for (const copy of this.leaving) copy.remove();
+    this.leaving.clear();
+    const { style } = card;
     const pose = poseOf(this.shot(), view, this.detailIn(view));
     const properties = {
       '--lens-w': px(pose.width),
@@ -103,8 +111,17 @@ export class CardLens {
     style.transform = pose.transform;
   }
 
-  /** Makes `change` in the card it holds, and fades out over it what it drew before. */
+  /**
+   * Makes `change` in the card it holds, and fades out over it what it drew before, in `ms`, which
+   * the styles of what it holds may read as `--dissolve`.
+   */
   dissolve(change: () => void, ms = DISSOLVE_MS): void {
+    // Its animations do not move on: the copies would pile up.
+    if (document.hidden) {
+      change();
+      return;
+    }
+    this.frame.style.setProperty('--dissolve', `${ms}ms`);
     const card = this.posed().nativeElement;
     const before = card.cloneNode(true) as HTMLElement;
     before.classList.add('before');
@@ -112,9 +129,11 @@ export class CardLens {
     copyState(card, before);
     // A copy starts the entrances of its pieces again.
     for (const entrance of before.getAnimations({ subtree: true })) entrance.cancel();
+    if (this.frame.classList.contains('real')) this.leaving.add(before);
     change();
     const gone = (): void => {
       before.remove();
+      this.leaving.delete(before);
     };
     const fade = before.animate({ opacity: [1, 0] }, { duration: ms, easing: 'ease-in-out' });
     fade.finished.then(gone, gone);

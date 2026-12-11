@@ -63,6 +63,7 @@ describe('FinishDemo', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'clipboard');
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     fixture.destroy();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -184,21 +185,21 @@ describe('FinishDemo', () => {
   });
 
   it('fades from the form to "¡Hecho!" soon after it is sent, its pointer gone', async () => {
-    let sentFor = 0;
-    const fadeTo = vi.spyOn(CardLens.prototype, 'dissolve').mockImplementation((change) => {
-      sentFor = performance.now() - sentFor;
-      change();
-    });
+    const fade = vi.fn(() => ({ finished: new Promise(() => undefined) }));
+    Object.assign(HTMLElement.prototype, { animate: fade });
     fixture.destroy();
     show(LensHost);
 
     await play(() => find('.spinner') !== null);
-    sentFor = performance.now();
+    const sent = performance.now();
     await play(() => find('app-create-done') !== null);
 
-    expect(fadeTo).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 300);
-    expect(sentFor).toBeGreaterThanOrEqual(280);
-    expect(sentFor).toBeLessThanOrEqual(320);
+    expect(performance.now() - sent).toBeLessThanOrEqual(340);
+    expect(find('.before .finish')?.classList).toContain('busy');
+    expect(fade).toHaveBeenCalledExactlyOnceWith(
+      { opacity: [1, 0] },
+      { duration: 300, easing: 'ease-in-out' },
+    );
     expect(find('.pointer')?.classList).not.toContain('shown');
   });
 

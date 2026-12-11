@@ -63,6 +63,7 @@ import {
 import { NoticeBox, type NoticeLine } from './notice-box';
 import { OptionCounter } from './option-counter';
 import { PhraseBox, type PhraseMarked } from './phrase-box';
+import { PlusButton } from './plus-button';
 import { type SavedPill, SavedPills } from './saved-pills';
 import { SmartCalendarToggle } from './smart-calendar-toggle';
 import { today } from './today';
@@ -116,6 +117,7 @@ function moveOf(key: string): DayMove | null {
     NoticeBox,
     OptionCounter,
     PhraseBox,
+    PlusButton,
     Grow,
     SavedPills,
     Swap,
@@ -337,7 +339,7 @@ export class WizardDates implements OnInit {
   private readonly saveButtons = viewChildren<ElementRef<HTMLButtonElement>>('saveButton');
   private readonly monthGrid = viewChild.required<ElementRef<HTMLElement>>('monthGrid');
   private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
-  private readonly adderButton = viewChild<ElementRef<HTMLButtonElement>>('adderButton');
+  private readonly plusButton = viewChild(PlusButton);
 
   constructor() {
     effect(() => {
@@ -467,7 +469,7 @@ export class WizardDates implements OnInit {
     this.pinned.set(null);
     if (!this.adding()) return;
     this.adding.set(false);
-    this.focusOnceDrawn(() => this.adderButton());
+    this.focusOnceDrawn(() => this.plusButton()?.button());
   }
 
   protected clicked(event: Event): void {
@@ -476,7 +478,7 @@ export class WizardDates implements OnInit {
     const keeps = this.justMade || target?.closest('app-saved-pills button, .month-arrow');
     if (!keeps) this.pinned.set(null);
     // A "+" saves, which hides them all, and the button shows and hides them itself.
-    if (!target?.closest('.save, .adder')) this.adding.set(false);
+    if (!target?.closest('.save, app-plus-button')) this.adding.set(false);
   }
 
   protected slide(by: number): void {
