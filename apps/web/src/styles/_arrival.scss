@@ -15,7 +15,7 @@ $in-turn: 6;
 /**
  * `$pieces`: selectors inside the card of what comes in turn, its children unless given (a list's
  * rows, for a card that lists things). `$host`: the card is the component itself, and this is
- * included in its `:host`. `--q-arrive-wait`, set on the card, is how long its pieces wait to come.
+ * included in its `:host`.
  */
 @mixin card($pieces: ('> *'), $host: false) {
   $arriving: arriving($host);
