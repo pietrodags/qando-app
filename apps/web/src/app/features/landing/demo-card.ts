@@ -119,7 +119,6 @@ export class DemoCard {
   private rested = true;
   private readonly phrase = signal<string>('asks');
   private saidAt = 0;
-  /** What its hand is doing: the name of one of the phrases of its step in the catalogue. */
   readonly says = this.phrase.asReadonly();
 
   constructor() {

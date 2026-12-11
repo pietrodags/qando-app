@@ -13,7 +13,7 @@ interface Change {
 export type EntranceMove = 'fade' | 'rise' | 'drop' | 'pop' | 'settle' | 'deal' | 'spread';
 
 const FADE_S = 0.4;
-// At the screen's edge, in degrees.
+// In degrees, as it starts, for a piece whose place is at the screen's edge.
 const DEALT_TURN = 14;
 const { smooth, bouncy } = MOTION_EASES;
 
@@ -56,7 +56,6 @@ function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
   }
 }
 
-/** How far a piece's middle is from the screen's, across. */
 function toMiddle(piece: HTMLElement): number {
   const { left, width } = piece.getBoundingClientRect();
   return window.innerWidth / 2 - (left + width / 2);

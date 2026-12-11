@@ -121,7 +121,6 @@ describe('DatesDemo', () => {
         said.push([phrase, marked().length, all('.pill-view').length]);
     });
 
-    // With the days marked and the ranges saved by then.
     expect(said).toEqual([
       ['Propón los días', 0, 0],
       ['Arrastra para un rango', 2, 0],
