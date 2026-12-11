@@ -38,6 +38,7 @@ export const parts = {
   'landing-demos': [`${landing}/{times-demo,tallest,finish-demo,finish-form,details-demo}.ts`],
   'landing-entrance': [`${landing}/{card-lens,entrance}.ts`],
   'landing-tour-row': [`${landing}/tour-row.ts`],
-  'landing-demo-card': [`${landing}/{demo-card,lens-pose,clear-corners}.ts`],
+  'landing-demo-card': [`${landing}/demo-card.ts`],
+  'landing-lens': [`${landing}/{lens-pose,clear-corners}.ts`],
   landing: [`${landing}/**/*.ts`],
 };
