@@ -64,6 +64,16 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('scrolls the page to the element unless told not to', () => {
+    const focused = vi.spyOn(field, 'focus');
+
+    moveToField();
+    field.blur();
+    TestBed.inject(PageFocus).moveTo(field, { preventScroll: true });
+
+    expect(focused.mock.calls).toEqual([[undefined], [{ preventScroll: true }]]);
+  });
+
   it('leaves the focus on anything else', () => {
     menu.focus();
 

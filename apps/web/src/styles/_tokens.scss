@@ -398,6 +398,8 @@
   --q-arrive-rise: 12px;
   --q-arrive-piece-duration: 400ms;
   --q-arrive-stagger-duration: 60ms;
+  // Longer on a card that takes the place of another (`GiveWay`).
+  --q-arrive-wait: 0ms;
   // The app's server answers in 0.4 to 0.75 s, and a shorter wait lets the spinner flash between
   // pages. Not zero with reduced motion: a wait is not motion.
   --q-loading-delay-duration: 1000ms;
@@ -437,5 +439,6 @@
     --q-arrive-duration: 0ms;
     --q-arrive-piece-duration: 0ms;
     --q-arrive-stagger-duration: 0ms;
+    --q-arrive-wait: 0ms;
   }
 }

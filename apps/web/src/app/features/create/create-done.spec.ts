@@ -53,6 +53,22 @@ describe('CreateDone', () => {
     expect(document.activeElement).toBe(element().querySelector('h2'));
   });
 
+  it('does not scroll the page as its heading takes the focus', async () => {
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    fixture.destroy();
+
+    const another = TestBed.createComponent(CreateDone);
+    another.componentRef.setInput('event', {
+      participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
+      deadline: '2026-11-27',
+      title: 'Cena de verano',
+    });
+    await another.whenStable();
+
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focused.mockRestore();
+  });
+
   it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
     fixture.destroy();
     const elsewhere = document.createElement('button');

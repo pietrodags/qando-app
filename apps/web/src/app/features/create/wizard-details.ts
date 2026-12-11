@@ -65,7 +65,7 @@ export class WizardDetails {
   constructor() {
     afterNextRender(() => {
       if (window.matchMedia(AUTOFOCUS_QUERY).matches)
-        this.pageFocus.moveTo(this.titleField().nativeElement);
+        this.pageFocus.moveTo(this.titleField().nativeElement, { preventScroll: true });
     });
   }
 }

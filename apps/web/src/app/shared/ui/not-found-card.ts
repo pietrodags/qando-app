@@ -37,7 +37,7 @@ export class NotFoundCard {
   constructor() {
     // So that a screen reader follows the page when a refused vote turns it into this card.
     afterNextRender(() => {
-      this.pageFocus.moveTo(this.heading().nativeElement);
+      this.pageFocus.moveTo(this.heading().nativeElement, { preventScroll: true });
     });
   }
 }

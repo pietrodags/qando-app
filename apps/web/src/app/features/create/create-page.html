@@ -1,8 +1,8 @@
 <main class="page">
   @if (created(); as event) {
-    <app-create-done [event]="event" (again)="startAgain()" />
+    <app-create-done appGiveWay [event]="event" (again)="startAgain()" />
   } @else {
-    <app-step-stack [(current)]="step" [locked]="locked()">
+    <app-step-stack appGiveWay [(current)]="step" [locked]="locked()">
       <ng-template [appStep]="'create.step' | transloco: { step: 1 }">
         <app-wizard-details [(details)]="details" (next)="step.set(2)" />
       </ng-template>

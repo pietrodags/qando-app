@@ -1,7 +1,7 @@
-import { onPageInput } from './page-input';
+import { byPerson, onPageInput } from './page-input';
 
 describe('onPageInput', () => {
-  const inputs = ['touchstart', 'pointerdown', 'wheel', 'keydown'];
+  const inputs = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'];
   let box: HTMLElement;
 
   beforeEach(() => {
@@ -48,5 +48,15 @@ describe('onPageInput', () => {
     box.dispatchEvent(new Event(input, { bubbles: true }));
 
     expect(told).not.toHaveBeenCalled();
+  });
+});
+
+describe('byPerson', () => {
+  it('takes for a person’s the drag of a finger put down on what has gone inert since', () => {
+    const card = document.createElement('div');
+    card.setAttribute('inert', '');
+
+    expect(byPerson({ target: card, isTrusted: true })).toBe(true);
+    expect(byPerson({ target: card, isTrusted: false })).toBe(false);
   });
 });

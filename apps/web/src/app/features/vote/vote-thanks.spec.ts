@@ -69,6 +69,15 @@ describe('VoteThanks', () => {
     expect(document.activeElement).toBe(element(fixture).querySelector('h2'));
   });
 
+  it('does not scroll the page as its heading takes the focus', async () => {
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+
+    await render();
+
+    expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focused.mockRestore();
+  });
+
   it('leaves the focus where the person put it meanwhile, as on the account menu’s button', async () => {
     const elsewhere = document.createElement('button');
     document.body.append(elsewhere);

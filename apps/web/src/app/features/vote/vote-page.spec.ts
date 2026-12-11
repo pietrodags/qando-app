@@ -13,6 +13,7 @@ import { MyVotes } from './my-votes';
 import { VotePage } from './vote-page';
 import pageStyles from './vote-page.scss' with { loader: 'text' };
 import { installTestScreen } from '../../../test/media-queries';
+import { TestTransition } from '../../../test/scrolling-page';
 
 const cenaDeVerano: PublicEvent = {
   title: 'Cena de verano',
@@ -40,6 +41,10 @@ describe('VotePage', () => {
   beforeEach(() => {
     installTestScreen();
     localStorage.clear();
+    configure();
+  });
+
+  function configure({ animationsEnabled = false } = {}): void {
     TestBed.configureTestingModule({
       imports: [VotePage],
       providers: [
@@ -48,9 +53,10 @@ describe('VotePage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
+      animationsEnabled,
     });
     httpTesting = TestBed.inject(HttpTestingController);
-  });
+  }
 
   afterEach(() => {
     httpTesting.verify();
@@ -321,6 +327,34 @@ describe('VotePage', () => {
           `/vote/k3Jd9/my-vote#t=${token}`,
         );
         expect(element(fixture).querySelector('app-step-stack')).toBeNull();
+      });
+
+      it('keeps the steps under the thanks until they have come, their heading taking the focus', async () => {
+        // What leaves is held on the page by Angular's leave animations, off in tests by default.
+        TestBed.resetTestingModule();
+        configure({ animationsEnabled: true });
+        const fade = new TestTransition('opacity');
+        HTMLElement.prototype.animate = () => fade;
+        try {
+          const fixture = await opened();
+          await chooseDays(fixture);
+          button(fixture, /^\s*paso 1\s*$/).click();
+          await fixture.whenStable();
+
+          button(fixture, /Me adapto/).click();
+          await answer(fixture);
+
+          expect(element(fixture).querySelector<HTMLElement>('app-step-stack')?.inert).toBe(true);
+          expect(document.activeElement).toBe(element(fixture).querySelector('app-vote-thanks h2'));
+
+          fade.finish();
+          await new Promise((resolve) => setTimeout(resolve));
+
+          expect(element(fixture).querySelector('app-step-stack')).toBeNull();
+          expect(element(fixture).querySelector('app-vote-thanks')).not.toBeNull();
+        } finally {
+          Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+        }
       });
 
       it('shows another event the route opens next, not the thanks of this one', async () => {

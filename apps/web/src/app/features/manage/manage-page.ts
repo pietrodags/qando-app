@@ -1,6 +1,7 @@
 import {
   Component,
   type ElementRef,
+  afterRenderEffect,
   effect,
   inject,
   input,
@@ -16,6 +17,7 @@ import { requestFailure } from '../../core/api/request-failure';
 import { signInFrom } from '../../core/auth/sign-in-return';
 import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
+import { GiveWay } from '../../shared/ui/give-way';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { ShareLinks } from '../../shared/ui/share-links';
@@ -42,6 +44,7 @@ import { FinalDate, type FinalDateNotice } from './final-date';
     EventEmails,
     EventLinks,
     FinalDate,
+    GiveWay,
     HoverTip,
     LoadingState,
     RouterLink,
@@ -90,8 +93,11 @@ export class ManagePage {
 
   constructor() {
     // A refusal replaces the page, also after a confirmation: a screen reader follows it.
-    effect(() => {
-      this.refusedHeading()?.nativeElement.focus();
+    afterRenderEffect({
+      // In the last phase: a dialog open in what goes, closed by `GiveWay`, would keep the focus.
+      read: () => {
+        this.refusedHeading()?.nativeElement.focus({ preventScroll: true });
+      },
     });
     // On opening, or when the session ends while the page is open; back leads past it.
     effect(() => {

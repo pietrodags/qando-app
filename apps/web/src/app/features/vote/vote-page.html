@@ -15,7 +15,7 @@
       <!--
       While the vote is on its way the steps stay put: answers changed then would not be sent.
       -->
-      <app-step-stack [(current)]="step" [locked]="sending()">
+      <app-step-stack appGiveWay [(current)]="step" [locked]="sending()">
         <ng-template [appStep]="'vote.step' | transloco: { step: 1 }">
           <app-vote-welcome
             [event]="event.value()"

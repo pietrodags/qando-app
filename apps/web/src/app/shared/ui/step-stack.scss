@@ -50,6 +50,20 @@
   &.entering {
     animation: step-enter var(--q-step-duration) var(--q-step-easing);
   }
+
+  // A stack that takes the place of another card (`GiveWay`) opens on its first step, and
+  // `--q-arrive-wait` is still there as the later ones enter. Over by the end of the step's own
+  // motion, with which the class goes.
+  &:first-child.entering > :is(.step-label, .body) {
+    animation: words-enter calc(var(--q-arrive-wait) * 0.75) var(--q-step-easing)
+      var(--q-arrive-wait) backwards;
+  }
+}
+
+@keyframes words-enter {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes step-enter {

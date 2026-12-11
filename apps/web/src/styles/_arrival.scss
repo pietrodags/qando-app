@@ -24,19 +24,24 @@ $in-turn: 6;
     animation:
       arrive var(--q-arrive-duration) var(--q-arrive-easing) backwards,
       arrive-hold
-        calc(var(--q-arrive-piece-duration) + var(--q-arrive-stagger-duration) * #{$in-turn - 1})
+        calc(
+          var(--q-arrive-wait) + var(--q-arrive-piece-duration) + var(--q-arrive-stagger-duration) *
+            #{$in-turn - 1}
+        )
         linear;
   }
 
   @each $piece in $pieces {
     @at-root #{$arriving} #{$piece} {
       animation: arrive-piece var(--q-arrive-piece-duration) var(--q-arrive-easing)
-        calc(var(--q-arrive-stagger-duration) * #{$in-turn - 1}) backwards;
+        calc(var(--q-arrive-wait) + var(--q-arrive-stagger-duration) * #{$in-turn - 1}) backwards;
 
       // A piece that draws nothing (a notice with nothing to say) takes no turn.
       @for $n from 1 to $in-turn {
         &:nth-child(#{$n} of :not(:empty)) {
-          animation-delay: calc(var(--q-arrive-stagger-duration) * #{$n - 1});
+          animation-delay: calc(
+            var(--q-arrive-wait) + var(--q-arrive-stagger-duration) * #{$n - 1}
+          );
         }
       }
     }

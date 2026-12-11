@@ -1,0 +1,22 @@
+/**
+ * The box of what gives way (`GiveWay`) and of the card that takes its place, each drawn where the
+ * other is.
+ */
+@mixin box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  // Only then: a tooltip in the box is drawn over the buttons in the page's corners.
+  &:has(> [inert]) {
+    isolation: isolate;
+  }
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  > [inert] {
+    z-index: var(--q-z-below);
+  }
+}

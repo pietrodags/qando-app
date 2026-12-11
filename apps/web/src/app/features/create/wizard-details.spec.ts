@@ -203,6 +203,15 @@ describe('WizardDetails', () => {
       expect(document.activeElement).toBe(titleField(fixture));
     });
 
+    it('does not scroll the page to the title', async () => {
+      const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+
+      await render();
+
+      expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+      focused.mockRestore();
+    });
+
     it('starts in the title the page holds too, the step opened again', async () => {
       const fixture = await render({ organizerName: 'Ana', title: 'Cena de verano' });
 

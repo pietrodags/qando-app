@@ -11,6 +11,7 @@ import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { installMotionClock } from '../../../test/motion-clock';
+import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
@@ -958,6 +959,58 @@ describe('CreatePage', () => {
       expect(element(fixture).querySelector('app-create-done strong')?.textContent.trim()).toBe(
         'viernes, 19 de junio',
       );
+    });
+
+    describe('with motion', () => {
+      let fades: TestTransition[];
+
+      beforeEach(() => {
+        TestBed.configureTestingModule({ animationsEnabled: true });
+        fades = [];
+        HTMLElement.prototype.animate = () => {
+          const fade = new TestTransition('opacity');
+          fades.push(fade);
+          return fade;
+        };
+      });
+
+      afterEach(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      });
+
+      it('keeps the steps under "¡Hecho!" until it has come, its heading taking the focus', async () => {
+        const fixture = await toLastStep();
+        document.body.append(element(fixture));
+        element(fixture).querySelector<HTMLElement>('button[type="submit"]')?.focus();
+
+        await createEvent(fixture);
+
+        expect(element(fixture).querySelector<HTMLElement>('app-step-stack')?.inert).toBe(true);
+        expect(document.activeElement).toBe(element(fixture).querySelector('app-create-done h2'));
+
+        fades[0]?.finish();
+        await settle();
+
+        expect(element(fixture).querySelector('app-step-stack')).toBeNull();
+        expect(element(fixture).querySelector('app-create-done')).not.toBeNull();
+      });
+
+      it('keeps "¡Hecho!" under the new wizard until it has come', async () => {
+        const fixture = await toLastStep();
+        await createEvent(fixture);
+        fades[0]?.finish();
+        await settle();
+
+        await press(fixture, /^\s*Crear otro evento\s*$/);
+
+        expect(element(fixture).querySelector<HTMLElement>('app-create-done')?.inert).toBe(true);
+        expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
+
+        fades[1]?.finish();
+        await settle();
+
+        expect(element(fixture).querySelector('app-create-done')).toBeNull();
+      });
     });
 
     it('starts again with nothing on "Crear otro evento", every default back', async () => {
