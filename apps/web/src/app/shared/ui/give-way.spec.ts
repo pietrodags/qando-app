@@ -112,8 +112,10 @@ describe('GiveWay', () => {
   it('has the pieces of a card that arrives in its place wait for its words to be covered', async () => {
     await finish();
 
-    expect(find('.done')?.style.getPropertyValue('--arrive-wait')).toBe('var(--q-duration-quick)');
-    expect(find('main')?.style.getPropertyValue('--arrive-wait')).toBe('');
+    expect(find('.done')?.style.getPropertyValue('--q-arrive-wait')).toBe(
+      'var(--q-duration-quick)',
+    );
+    expect(find('main')?.style.getPropertyValue('--q-arrive-wait')).toBe('');
   });
 
   it('goes also when its fade is cut short', async () => {

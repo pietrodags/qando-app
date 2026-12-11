@@ -15,7 +15,7 @@ $in-turn: 6;
 /**
  * `$pieces`: selectors inside the card of what comes in turn, its children unless given (a list's
  * rows, for a card that lists things). `$host`: the card is the component itself, and this is
- * included in its `:host`. `--arrive-wait`, set on the card, is how long its pieces wait to come.
+ * included in its `:host`. `--q-arrive-wait`, set on the card, is how long its pieces wait to come.
  */
 @mixin card($pieces: ('> *'), $host: false) {
   $arriving: arriving($host);
@@ -25,8 +25,8 @@ $in-turn: 6;
       arrive var(--q-arrive-duration) var(--q-arrive-easing) backwards,
       arrive-hold
         calc(
-          var(--arrive-wait, 0ms) + var(--q-arrive-piece-duration) +
-            var(--q-arrive-stagger-duration) * #{$in-turn - 1}
+          var(--q-arrive-wait) + var(--q-arrive-piece-duration) + var(--q-arrive-stagger-duration) *
+            #{$in-turn - 1}
         )
         linear;
   }
@@ -34,13 +34,13 @@ $in-turn: 6;
   @each $piece in $pieces {
     @at-root #{$arriving} #{$piece} {
       animation: arrive-piece var(--q-arrive-piece-duration) var(--q-arrive-easing)
-        calc(var(--arrive-wait, 0ms) + var(--q-arrive-stagger-duration) * #{$in-turn - 1}) backwards;
+        calc(var(--q-arrive-wait) + var(--q-arrive-stagger-duration) * #{$in-turn - 1}) backwards;
 
       // A piece that draws nothing (a notice with nothing to say) takes no turn.
       @for $n from 1 to $in-turn {
         &:nth-child(#{$n} of :not(:empty)) {
           animation-delay: calc(
-            var(--arrive-wait, 0ms) + var(--q-arrive-stagger-duration) * #{$n - 1}
+            var(--q-arrive-wait) + var(--q-arrive-stagger-duration) * #{$n - 1}
           );
         }
       }

@@ -29,7 +29,6 @@ interface Card {
 interface Moment {
   readonly going: Card | null;
   readonly coming: Card | null;
-  /** The opacity, in the card that comes, of its words. */
   readonly words: number;
   readonly scroll: number;
 }

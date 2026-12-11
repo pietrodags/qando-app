@@ -46,7 +46,7 @@ export class GiveWay {
       leaveNow();
       return;
     }
-    for (const card of coming) card.style.setProperty('--arrive-wait', 'var(--q-duration-quick)');
+    for (const card of coming) card.style.setProperty('--q-arrive-wait', 'var(--q-duration-quick)');
     // Angular takes what leaves off the page as soon as anything in it ends an animation.
     const unheard = (ended: Event): void => {
       ended.stopPropagation();
