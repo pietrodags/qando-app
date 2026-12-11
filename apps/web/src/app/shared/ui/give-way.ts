@@ -1,8 +1,8 @@
 import { type AnimationCallbackEvent, Directive, ElementRef, inject } from '@angular/core';
 import { glideToTop } from './page-glide';
 
-// What comes fades in over it by its own styles: both must not be see-through at once, or the page
-// behind them shows.
+// Whole until what comes, which fades in over it by its own styles, is nearly so: the page behind
+// both would show.
 const FADE: Keyframe[] = [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }];
 const FADE_TIMING: KeyframeAnimationOptions = {
   duration: 500,
@@ -13,10 +13,10 @@ const FADE_TIMING: KeyframeAnimationOptions = {
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
- * On what a card takes the place of, the branches of an `@if` in a box that holds nothing else
- * (`give-way.box`, in the page's stylesheet): it stays under the card as the card comes, the page
- * going to its top meanwhile. The pieces of a card that arrives (`arrival.card`) wait for its words
- * to be covered. With nothing coming, as when the page goes, it leaves at once.
+ * On what a card takes the place of, a branch of an `@if` or a `@switch`, in a box that holds
+ * nothing else (`give-way.box`, in the page's stylesheet): it stays under the card as the card
+ * comes, the page going to its top meanwhile. The pieces of a card that arrives (`arrival.card`)
+ * wait for its words to be covered. With nothing coming, as when the page goes, it leaves at once.
  */
 @Directive({ selector: '[appGiveWay]', host: { '(animate.leave)': 'leave($event)' } })
 export class GiveWay {
@@ -52,7 +52,7 @@ export class GiveWay {
     host.addEventListener('animationend', unheard, { capture: true });
     const fade = host.animate(FADE, FADE_TIMING);
     const glide = glideToTop(fade);
-    // A page made shorter before it is at its top would be scrolled there by the browser, at once.
+    // A page made shorter before it is at its top would jump: the browser puts it at its new end.
     void Promise.allSettled([fade.finished, glide?.done]).then(leaveNow);
   }
 }

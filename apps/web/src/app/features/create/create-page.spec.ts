@@ -965,7 +965,6 @@ describe('CreatePage', () => {
       let fades: TestTransition[];
 
       beforeEach(() => {
-        // What leaves is held on the page by Angular's leave animations, off in tests by default.
         TestBed.configureTestingModule({ animationsEnabled: true });
         fades = [];
         HTMLElement.prototype.animate = () => {

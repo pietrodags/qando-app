@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 
-// With motion: it watches a card take the place of another.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const participationId = 'p'.repeat(22);
@@ -19,7 +18,6 @@ interface Frame {
   readonly coming: Card | null;
   /** The opacity, in the card that comes, of its first words; 0 where they come with it. */
   readonly words: number;
-  /** How far down the page is scrolled. */
   readonly scroll: number;
 }
 
@@ -86,7 +84,6 @@ function expectRelay(frames: readonly Frame[]): void {
   expect(new Set(scrolls).size).toBeGreaterThan(5);
 }
 
-/** A screen too short for the card, scrolled to its end. */
 async function scrolledDown(page: Page): Promise<void> {
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
   await page.evaluate(() => {
