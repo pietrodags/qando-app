@@ -200,10 +200,28 @@ When(
   },
 );
 
-Then('{string} is disabled with a countdown', async ({ page }, name: string) => {
+async function expectCountdown(page: Page, name: string): Promise<void> {
   // The scenario's time stands still, so the count shows the whole wait.
   await expect(page.getByRole('button', { name: `${name} en 30 s`, exact: true })).toBeDisabled();
+}
+
+Then('{string} is disabled with a countdown', async ({ page }, name: string) => {
+  await expectCountdown(page, name);
 });
+
+/**
+ * Waits for the page too: a code's email may come before the API answers the page, which until then
+ * neither sends nor checks anything.
+ */
+async function expectCodesSent(
+  page: Page,
+  mailbox: Mailbox,
+  email: string,
+  codes: number,
+): Promise<void> {
+  await expect.poll(() => mailbox.codesSentTo(email)).toHaveLength(codes);
+  await expectCountdown(page, 'Reenviar código');
+}
 
 async function pressAfter(
   page: Page,
@@ -227,13 +245,13 @@ When(
   async ({ page, clock, mailbox, mySignIn }, name: string, seconds: number, codes: number) => {
     for (let sent = (await mailbox.codesSentTo(mySignIn.email)).length; sent < codes; sent += 1) {
       await pressAfter(page, clock, seconds, name);
-      await expect.poll(() => mailbox.codesSentTo(mySignIn.email)).toHaveLength(sent + 1);
+      await expectCodesSent(page, mailbox, mySignIn.email, sent + 1);
     }
   },
 );
 
-Then('a second code is emailed to {string}', async ({ mailbox }, email: string) => {
-  await expect.poll(() => mailbox.codesSentTo(email)).toHaveLength(2);
+Then('a second code is emailed to {string}', async ({ page, mailbox }, email: string) => {
+  await expectCodesSent(page, mailbox, email, 2);
 });
 
 Then('the first code is no longer accepted', async ({ page, mailbox, mySignIn }) => {
