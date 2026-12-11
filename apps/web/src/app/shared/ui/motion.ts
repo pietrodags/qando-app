@@ -93,8 +93,16 @@ function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] 
  * rectangle's is the height it is drawn at, which what it is in may scale (a card of the landing).
  */
 function heightOf(element: Element): number {
-  // "auto" for what is not laid out.
+  // "auto" for what is not laid out, and for what is inline.
   return parseFloat(getComputedStyle(element).height) || 0;
+}
+
+/**
+ * A layout that makes the page shorter cuts its scroll, and Firefox and Safari leave it there though
+ * the page is as tall as before by the time it is drawn.
+ */
+function scrollBackTo(top: number): void {
+  if (window.scrollY < top) window.scrollTo({ top, behavior: 'instant' });
 }
 
 interface Glide {
@@ -126,6 +134,8 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
+  /** Where the page was scrolled to when it was last drawn. */
+  private scrolled = window.scrollY;
   private readonly sizes =
     'ResizeObserver' in window
       ? new ResizeObserver((entries) => {
@@ -137,6 +147,13 @@ export class Motion {
       : null;
 
   constructor() {
+    const scrolls = (): void => {
+      this.scrolled = window.scrollY;
+    };
+    window.addEventListener('scroll', scrolls, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('scroll', scrolls);
+    });
     // A render while a box glides may change what fills it (the room on the screen, given at
     // once): the box and its feet follow it before the page is shown, not on the engine's next
     // frame. Last in the render, once the parts that left in it have given way: a box that a part
@@ -212,11 +229,13 @@ export class Motion {
     const gliding = [...this.glides.keys()].filter((box) => element.contains(box));
     if (gliding.length === 0) return 0;
     const now = heightOf(element);
+    const scrolled = window.scrollY;
     // Laid out as it will be, and back: of several boxes side by side only the tallest counts.
     const heights = gliding.map((box) => box.style.height);
     for (const box of gliding) box.style.removeProperty('height');
     const still = heightOf(element);
     for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
+    scrollBackTo(scrolled);
     return still - now;
   }
 
@@ -252,11 +271,11 @@ export class Motion {
     const box = part.parentElement;
     const from = this.drawn.get(part);
     if (engine === null || box === null || from === undefined) return;
-    if (heightOf(part) !== from) this.glide(engine, box, { fills: part, feet: [part], from });
+    // As tall as it was, too: what it holds may measure itself again only after this render.
+    this.glide(engine, box, { fills: part, feet: [part], from });
     this.fadeIn(engine, came);
   }
 
-  /** `element` has just come to the page: it fades in. */
   appear(element: HTMLElement): void {
     const engine = this.playing();
     if (engine !== null) this.fadeIn(engine, [element]);
@@ -401,6 +420,7 @@ export class Motion {
     };
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
     follow();
+    scrollBackTo(this.scrolled);
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,

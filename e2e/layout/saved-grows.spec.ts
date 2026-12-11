@@ -1,7 +1,15 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
-import { columns, mark, openTimes, pill, rangeWithTheKeyboard, saveRange } from './times-step.js';
+import {
+  columns,
+  mark,
+  openTimes,
+  pill,
+  rangeWithTheKeyboard,
+  save,
+  saveRange,
+} from './times-step.js';
 
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -9,8 +17,9 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 /** How long the frames are recorded for: the motion takes 0.4 s, and the press a moment. */
 const RECORDED_MS = 1200;
 
+const TELLING_PX = 8;
+
 interface Frame {
-  /** How tall the card is. */
   readonly card: number;
   /** How far down the card what is under the saved times or ranges starts. */
   readonly under: number;
@@ -42,18 +51,22 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
   return recording;
 }
 
-/** From the first frame to the last, a little at each one, never back nor past the end. */
+/**
+ * From the first frame to the last, at least `least` away, never back nor past the end, and drawn at
+ * more than a few places between them (too close to tell under `TELLING_PX`).
+ */
 function expectSmooth(lengths: readonly number[], least: number): void {
   const first = lengths[0] ?? NaN;
   const last = lengths.at(-1) ?? NaN;
   const way = Math.sign(last - first);
   expect(Math.abs(last - first)).toBeGreaterThanOrEqual(least);
   for (const [place, length] of lengths.entries()) {
+    if (way === 0) expect(Math.abs(length - first), `frame ${String(place)}`).toBeLessThan(1);
     const before = lengths[place - 1] ?? first;
     expect((length - before) * way, `frame ${String(place)}`).toBeGreaterThan(-1);
     expect((last - length) * way, `frame ${String(place)}`).toBeGreaterThan(-1);
   }
-  if (least === 0) return;
+  if (Math.abs(last - first) < TELLING_PX) return;
   const between = lengths.filter(
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
@@ -117,4 +130,97 @@ test('The card grows and shrinks smoothly as a time is saved and deleted, the ro
     deleted.map(({ card }) => card),
     least,
   );
+});
+
+test('The card shrinks smoothly as the fifth time of a column is deleted, and with it the arrows of the list', async ({
+  page,
+}) => {
+  await openTimes(page, { running: true });
+  const column = columns(page).first();
+  for (const hour of [9, 10, 11, 12, 13]) await save(page, column, hour);
+  await expect(column.locator('app-saved-pills .fold')).toHaveCount(2);
+
+  const deleted = await framesWhile(page, 'app-step-pager', () =>
+    press(page, remove(page).first()),
+  );
+  await expect(column.locator('app-saved-pills .fold')).toHaveCount(0);
+  expectSmooth(
+    deleted.map(({ card }) => card),
+    0,
+  );
+});
+
+test('On a short phone the card grows smoothly as the trash comes with the first time of a column, and shrinks as it goes', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) >= 650,
+    'only a phone may have no room for the trash',
+  );
+  await page.setViewportSize({ width: 380, height: 560 });
+  await openTimes(page, { running: true });
+  const column = columns(page).first();
+  await expect(currentStep(page).locator('app-hour-column.kept')).toHaveCount(0);
+
+  for (const trashes of [1, 0]) {
+    const frames = await framesWhile(page, 'app-step-pager', () => mark(page, column, 9));
+    await expect(column.locator('app-ask-first-button')).toHaveCount(trashes);
+    expectSmooth(
+      frames.map(({ card }) => card),
+      30,
+    );
+  }
+});
+
+/** Where the page is scrolled to at each frame, from its end, as the button is pressed. */
+async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[]> {
+  const { width } = page.viewportSize() ?? { width: 0 };
+  await page.setViewportSize({ width, height: 520 });
+  await button.evaluate((element: HTMLElement) => {
+    element.focus({ preventScroll: true });
+  });
+  // Once what came in has.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await page.evaluate(async () => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    // A scroll that was not drawn yet is not cut as one that was.
+    for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+  });
+  const recording = page.evaluate(
+    (ms) =>
+      new Promise<number[]>((resolve) => {
+        const scrolls: number[] = [];
+        const start = performance.now();
+        const frame = (): void => {
+          scrolls.push(window.scrollY);
+          if (performance.now() - start < ms) requestAnimationFrame(frame);
+          else resolve(scrolls);
+        };
+        frame();
+      }),
+    RECORDED_MS,
+  );
+  await page.keyboard.press('Enter');
+  return recording;
+}
+
+test('A page scrolled to its end goes down little by little as the card shrinks, its ranges gone', async ({
+  page,
+}) => {
+  await rangeWithTheKeyboard(page, { running: true });
+  await press(page, saveRange(page));
+  await expect(currentStep(page).locator('app-saved-pills li.pill')).toHaveCount(1);
+
+  expectSmooth(await scrollsWhilePressed(page, remove(page)), 50);
+});
+
+test('A page scrolled to its end goes down little by little as the card shrinks, a time gone', async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 650, 'a phone keeps the card on the screen');
+  await openTimes(page, { running: true });
+  const column = columns(page).first();
+  for (const hour of [9, 10, 11]) await save(page, column, hour);
+
+  expectSmooth(await scrollsWhilePressed(page, remove(page).first()), 20);
 });

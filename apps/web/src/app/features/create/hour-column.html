@@ -159,14 +159,16 @@
     }
   </div>
 </div>
-<div class="clear-place" [class.kept]="kept()">
-  @if (clearable()) {
-    <app-ask-first-button
-      [label]="'create.times.clear' | transloco"
-      [question]="'create.times.clearAsk' | transloco"
-      (confirmed)="clear()"
-    />
-  }
+<div class="clear-box">
+  <div class="clear-place" [class.kept]="kept()" [appGrow]="clearable()">
+    @if (clearable()) {
+      <app-ask-first-button
+        [label]="'create.times.clear' | transloco"
+        [question]="'create.times.clearAsk' | transloco"
+        (confirmed)="clear()"
+      />
+    }
+  </div>
 </div>
 <!-- For the eyes of who makes a range with the keyboard: screen readers hear the text below. -->
 @if (tipHour(); as hour) {

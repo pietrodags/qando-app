@@ -159,5 +159,19 @@ describe('The motion of what is saved', () => {
       expect(box.contains(get('.clear-place'))).toBe(false);
       expect(get('app-saved-pills').style.opacity).toBe('0');
     });
+
+    it('glides the room of the trash as it goes with the last time of the column', async () => {
+      const fixture = await render(ColumnHost, (host) => {
+        host.times.set({ ...NO_TIMES, saved: [{ kind: 'single', at: '09:00' }] });
+      });
+      get('.clear-place').dataset['height'] = '40';
+      resizes.draw();
+
+      get('.clear-place').dataset['height'] = '0';
+      fixture.componentInstance.times.set(NO_TIMES);
+      await fixture.whenStable();
+
+      expect(get('.clear-box').style.height).toBe('40px');
+    });
   });
 });

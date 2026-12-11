@@ -4,6 +4,7 @@ import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
+import { restoreWindow, setWindow } from '../../../test/window-values';
 import { Grow, Motion } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -162,13 +163,15 @@ describe('Grow', () => {
     expect(get('.pills').style.opacity).toBe('');
   });
 
-  it('fades in what comes where the box stays as tall too, and nothing glides', async () => {
+  it('glides to the height that what it holds only takes in a later render', async () => {
     await render();
 
     await save(1, 100);
+    await save(1, 60);
 
-    expect(get('.pills').style.opacity).toBe('0');
-    expect(get('.box').getAttribute('style')).toBeNull();
+    expect(boxHeight()).toBe(100);
+    clock.advance(200);
+    expect(boxHeight()).toBeCloseTo(65, 1);
   });
 
   it('leaves what came before as it is when it changes again', async () => {
@@ -179,6 +182,67 @@ describe('Grow', () => {
     await save(2, 160);
 
     expect(get('.pills').style.opacity).toBe('');
+  });
+
+  describe('on a page that a layout cut the scroll of, shorter than it will be drawn', () => {
+    let scrolledTo: number;
+
+    beforeEach(() => {
+      scrolledTo = 400;
+      setWindow('scrollY', () => scrolledTo);
+      vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => {
+        expect(options.behavior).toBe('instant');
+        scrolledTo = options.top ?? NaN;
+      }) as typeof window.scrollTo);
+    });
+
+    afterEach(() => {
+      restoreWindow();
+    });
+
+    it('scrolls back to where the page was seen as the box starts to glide', async () => {
+      await render();
+      window.dispatchEvent(new Event('scroll'));
+
+      scrolledTo = 360;
+      await save(1, 60);
+
+      expect(scrolledTo).toBe(400);
+    });
+
+    it('leaves the page where it is when it is further down', async () => {
+      await render();
+      scrolledTo = 450;
+
+      await save(1, 60);
+
+      expect(scrolledTo).toBe(450);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('leaves the page scrolled as it was as it measures what is gliding', async () => {
+      await render();
+      await save(1, 60);
+      const { style } = get('.box');
+      const cut = vi.spyOn(style, 'removeProperty').mockImplementation(() => {
+        scrolledTo = 360;
+        return '';
+      });
+
+      TestBed.inject(Motion).growth(get('.card'));
+
+      expect(cut).toHaveBeenCalled();
+      expect(scrolledTo).toBe(400);
+    });
+
+    it('follows the page no more once the motion is gone', async () => {
+      await render();
+      const stopped = vi.spyOn(window, 'removeEventListener');
+
+      TestBed.resetTestingModule();
+
+      expect(stopped).toHaveBeenCalledWith('scroll', expect.any(Function));
+    });
   });
 
   it('shows what the page first draws as it is', async () => {

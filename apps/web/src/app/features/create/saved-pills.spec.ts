@@ -373,6 +373,14 @@ describe('SavedPills', () => {
       expect(seen()).toEqual(['', '', '']);
     });
 
+    it('fades in all that join at once', async () => {
+      await render(['first']);
+
+      await show(['second', 'third', 'fourth']);
+
+      expect(seen()).toEqual(['0', '0', '0']);
+    });
+
     it('shows at once the one that takes the place of another', async () => {
       await render(['first', 'second']);
 

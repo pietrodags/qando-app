@@ -525,9 +525,7 @@ class GrowingDemo extends Demo {
     this.height.set(100);
   }
 
-  override async play(): Promise<void> {
-    // Nothing plays here.
-  }
+  override async play(): Promise<void> {}
 }
 
 describe('Demo', () => {

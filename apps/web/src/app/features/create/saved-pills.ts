@@ -74,9 +74,12 @@ export class SavedPills<T> {
         const joined = items.findIndex((item) => !before.includes(item));
         if (joined === -1) return;
         this.fold().reveal(joined, joined);
-        // One more, and not another in the place of one, as each step of an edit gives.
-        const pill = this.drawnPills()[joined]?.nativeElement;
-        if (pill !== undefined && items.length > before.length) this.motion.appear(pill);
+        // More, and not another in the place of one, as each step of an edit gives.
+        if (items.length <= before.length) return;
+        for (const [place, pill] of this.drawnPills().entries()) {
+          const item = items[place];
+          if (item !== undefined && !before.includes(item)) this.motion.appear(pill.nativeElement);
+        }
       },
     });
   }
