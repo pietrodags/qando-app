@@ -7,7 +7,7 @@
   }
 
   // The form and "¡Hecho!" give way to each other as a copy of the one that goes fades out over the
-  // one that comes (`CardLens.dissolve`), whose words wait for it to be almost gone, not to mix.
+  // one that comes (`CardLens.dissolve`), whose words come late, not to mix with the copy's.
   app-create-done {
     // It fades in by itself: under a copy that fades out, what is behind the card would be seen.
     animation: none;

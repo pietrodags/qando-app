@@ -212,13 +212,15 @@ describe('CardLens', () => {
       expect(drawn().map(({ style }) => style.transform)).toEqual(['', '']);
     });
 
-    it('takes it away as the card turns into a tile meanwhile', () => {
+    it('fades it out on its way to a tile as the card it is over', () => {
       show({ morph: 1 });
       change();
-      expect(drawn()).toHaveLength(2);
-
       show({ morph: 0.9 });
-      expect(drawn()).toHaveLength(1);
+
+      const [now, before] = drawn();
+      expect(now!.style.transform).toContain('rotateX');
+      expect(before!.style.transform).toBe(now!.style.transform);
+      expect(before!.style.transformOrigin).toBe(now!.style.transformOrigin);
     });
 
     it('changes at once on a page that nobody sees, where no fade would end', () => {

@@ -26,7 +26,6 @@ import { Component, type ElementRef, input, output, viewChild } from '@angular/c
 })
 export class PlusButton {
   readonly label = input.required<string>();
-  /** Drawn as a "−" then. */
   readonly pressed = input.required<boolean>();
   readonly toggled = output();
 

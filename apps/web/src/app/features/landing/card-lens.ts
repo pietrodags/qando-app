@@ -59,7 +59,6 @@ export class CardLens {
   private detail: Point = { x: 0, y: 0 };
   private detailOf = '';
   private drawn = '';
-  /** The copies of the card itself that fade out over it. */
   private readonly leaving = new Set<HTMLElement>();
 
   protected readonly band = computed<string>(() => `${sharpBandOf(this.shot()).angle}deg`);
@@ -81,19 +80,11 @@ export class CardLens {
     const key = Object.values(view).join(' ');
     if (key === this.drawn) return;
     this.drawn = key;
-    const card = this.posed().nativeElement;
     this.frame.classList.toggle('real', view.morph >= 1);
     if (view.morph >= 1) {
-      for (const { style } of [card, ...this.leaving]) {
-        style.transformOrigin = 'top center';
-        style.transform = view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`;
-      }
+      this.draw('top center', view.whole === 1 ? '' : `scale(${view.whole.toFixed(4)})`);
       return;
     }
-    // Left there, they would be a whole card over a tile.
-    for (const copy of this.leaving) copy.remove();
-    this.leaving.clear();
-    const { style } = card;
     const pose = poseOf(this.shot(), view, this.detailIn(view));
     const properties = {
       '--lens-w': px(pose.width),
@@ -107,8 +98,14 @@ export class CardLens {
     for (const [name, value] of Object.entries(properties)) {
       this.frame.style.setProperty(name, value);
     }
-    style.transformOrigin = pose.origin;
-    style.transform = pose.transform;
+    this.draw(pose.origin, pose.transform);
+  }
+
+  private draw(origin: string, transform: string): void {
+    for (const { style } of [this.posed().nativeElement, ...this.leaving]) {
+      style.transformOrigin = origin;
+      style.transform = transform;
+    }
   }
 
   /**
