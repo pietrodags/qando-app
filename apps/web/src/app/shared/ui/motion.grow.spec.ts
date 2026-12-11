@@ -184,6 +184,30 @@ describe('Grow', () => {
     expect(get('.pills').style.opacity).toBe('');
   });
 
+  it('measures every box that glides before it moves any, for the page to be laid out once', async () => {
+    await render();
+    fixture.componentInstance.otherSaved.set(1);
+    fixture.componentInstance.otherHeight.set(20);
+    await save(1, 40);
+    const boxes = [get('.box'), get('.other-box')];
+    const heights = (): string[] => boxes.map(({ style }) => style.height);
+    const before = heights();
+    const measuredAfterMoving: boolean[] = [];
+    const computed = vi.spyOn(window, 'getComputedStyle');
+    const measure = computed.getMockImplementation();
+    if (measure === undefined) throw new Error('No heights installed');
+    computed.mockImplementation((element, pseudo) => {
+      measuredAfterMoving.push(heights().some((height, place) => height !== before[place]));
+      return measure(element, pseudo);
+    });
+
+    clock.advance(200);
+
+    expect(measuredAfterMoving).toContain(false);
+    expect(measuredAfterMoving).not.toContain(true);
+    expect(boxes.map(({ style }, place) => style.height === before[place])).toEqual([false, false]);
+  });
+
   it('glides to nothing and no further, with a curve that goes past its end', async () => {
     await render();
     TestBed.inject(Motion).curve.set('bouncy');

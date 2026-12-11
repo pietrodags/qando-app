@@ -115,7 +115,8 @@ interface Glide {
   /** The parts whose foot (`SwapFoot`) the box's bottom edge carries. */
   readonly feet: readonly HTMLElement[];
   readonly glide: Tween;
-  readonly follow: () => void;
+  /** Reads where the box is to be drawn; the function it returns draws it there. */
+  readonly follow: () => () => void;
   /** What of those parts is not their foot, cut off at the box's bottom edge while it glides. */
   readonly cut: ReadonlySet<HTMLElement>;
 }
@@ -137,6 +138,7 @@ export class Motion {
   /** What each part marks in itself, kept after it has left the page's parts. */
   private readonly marks = new WeakMap<HTMLElement, Marks>();
   private readonly glides = new Map<HTMLElement, Glide>();
+  private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
   /** Where the page was scrolled to when it was last drawn. */
@@ -165,7 +167,7 @@ export class Motion {
     // of this render glides again glides on from where it was shown, not from where it follows.
     afterEveryRender({
       read: () => {
-        for (const { follow } of this.glides.values()) follow();
+        this.followAll();
       },
     });
   }
@@ -400,8 +402,7 @@ export class Motion {
     const cut = new Set(before?.cut);
     const progress = { done: 0 };
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
-    // Everything read before anything is written, for the page to be laid out once.
-    const follow = (): void => {
+    const follow = (): (() => void) => {
       // A curve may go past its end.
       const height = Math.max(0, start + (heightOf(fills) - start) * progress.done);
       const shown = box.getBoundingClientRect();
@@ -415,25 +416,26 @@ export class Motion {
           below: (element.getBoundingClientRect().bottom - shown.top) / scale - height,
         })),
       }));
-      box.style.height = `${String(height)}px`;
-      for (const { foot, by, rest } of drawn) {
-        for (const element of foot) element.style.translate = by;
-        for (const { element, below } of rest) {
-          element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
-          cut.add(element);
+      return () => {
+        box.style.height = `${String(height)}px`;
+        for (const { foot, by, rest } of drawn) {
+          for (const element of foot) element.style.translate = by;
+          for (const { element, below } of rest) {
+            element.style.clipPath = `inset(-100vh -100vw ${String(below)}px -100vw)`;
+            cut.add(element);
+          }
         }
-      }
+      };
     };
     // Further up than its end, something else moved the page, as the focus on its way to a day.
     const atEnd = scrolledToEnd();
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
-    follow();
+    follow()();
     if (atEnd) scrollBackTo(this.scrolled);
     const glide = engine.to(progress, {
       done: 1,
       duration: MOTION_SECONDS,
       ease: MOTION_EASES[this.curve()],
-      onUpdate: follow,
       onComplete: () => {
         for (const written of GLIDE_WRITES) box.style.removeProperty(written);
         for (const { foot } of footOf) {
@@ -444,6 +446,24 @@ export class Motion {
       },
     });
     this.glides.set(box, { fills, feet: carried, glide, follow, cut });
+    // The last of the engine's frame: by then every glide has told how far it is.
+    this.follower?.kill();
+    this.follower = engine.to(
+      { done: 0 },
+      {
+        done: 1,
+        duration: MOTION_SECONDS,
+        onUpdate: () => {
+          this.followAll();
+        },
+      },
+    );
+  }
+
+  private followAll(): void {
+    // Everything read before anything is written, for the page to be laid out once.
+    const draws = [...this.glides.values()].map(({ follow }) => follow());
+    for (const draw of draws) draw();
   }
 
   private around(box: HTMLElement): HTMLElement | null {
