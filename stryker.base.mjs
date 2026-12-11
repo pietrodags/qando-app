@@ -5,7 +5,8 @@ const REST = 'rest';
  * its name: CI runs them in parallel (`STRYKER_PART=<name>`), each held to the threshold on its
  * own. A part takes the files of its patterns minus those of the parts before it, and `rest` every
  * other file of `mutate`, so every file is in exactly one part, new files included. Without
- * `STRYKER_PART` every file is mutated.
+ * `STRYKER_PART` every file is mutated. A part's name keeps its results from a run to the next:
+ * renamed, it starts from scratch, and so does a file that comes to a part.
  * @param {{
  *   breakAt: number,
  *   mutate: string[],
