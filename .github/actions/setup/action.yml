@@ -1,0 +1,33 @@
+name: Set up
+description: Node and the packages of package-lock.json
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      id: node
+      with:
+        node-version-file: .nvmrc
+    - uses: actions/cache/restore@v6
+      id: packages
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+          tools/*/node_modules
+          e2e/node_modules
+        key: packages-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+    - if: steps.packages.outputs.cache-hit != 'true'
+      run: npm ci
+      shell: bash
+    # Not at the job's end (`actions/cache`), when the tools have left caches of their own in there.
+    - if: steps.packages.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+          tools/*/node_modules
+          e2e/node_modules
+        key: ${{ steps.packages.outputs.cache-primary-key }}

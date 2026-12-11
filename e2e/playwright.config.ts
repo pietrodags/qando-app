@@ -5,17 +5,12 @@ import { mailboxPorts } from './mailbox/mailbox.js';
 
 const baseURL = process.env.E2E_BASE_URL;
 
-const WIDTHS = [
+const screens = [
   { name: 'phone', width: 375 },
   { name: 'tablet', width: 768 },
   { name: 'desktop', width: 1280 },
 ];
 const ci = Boolean(process.env.CI);
-// One screen alone when E2E_SCREEN names it, as each of CI's jobs does; all three otherwise. A
-// name that is no screen stops the run, which would otherwise pass with no test.
-const only = process.env.E2E_SCREEN;
-const screens = WIDTHS.filter(({ name }) => !only || name === only);
-if (screens.length === 0) throw new Error(`E2E_SCREEN names no screen: "${only}"`);
 
 const testDir = defineBddConfig({
   // Scenarios not built yet carry @wip and run as expected to fail (`steps/pending.hooks.ts`); a
@@ -46,6 +41,9 @@ const testDir = defineBddConfig({
 
 export default defineConfig({
   testDir,
+  // Otherwise a feature runs whole in one of CI's shards, and the longest takes longer than all the
+  // others together.
+  fullyParallel: true,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',

@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false && vitest run stryker-spec-files.test.mjs",
     "typecheck": "ngc -p tsconfig.app.json --noEmit && ngc -p tsconfig.spec.json --noEmit",
+    "premutation": "node ../../stryker.own-results.mjs",
     "mutation": "stryker run"
   },
   "dependencies": {
