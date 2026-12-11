@@ -520,10 +520,12 @@ test.describe('with motion', () => {
       const pill = page.locator('app-step-pill').nth(step);
       for (const phrase of phrases) {
         await expect(pill).toHaveText(phrase, { timeout: 10_000 });
-        const { x, width: wide, height } = await box(pill);
+        await expect
+          .poll(() => pill.locator('.text').evaluate((text) => text.scrollWidth - text.clientWidth))
+          .toBeLessThanOrEqual(0);
+        const { x, width: wide } = await box(pill);
         expect(x).toBeGreaterThanOrEqual(0);
         expect(x + wide).toBeLessThanOrEqual(width);
-        expect(height).toBe((await box(page.locator('app-step-pill').first())).height);
       }
     }
   });
