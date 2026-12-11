@@ -71,7 +71,7 @@ function expectSmooth(lengths: readonly number[], least: number): void {
   const between = lengths.filter(
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
-  expect(between.length).toBeGreaterThan(5);
+  expect(new Set(between.map(Math.round)).size).toBeGreaterThan(5);
 }
 
 /** Once the step's boxes glide no more. */
@@ -181,7 +181,6 @@ test('On a short phone the card grows smoothly as the trash comes with the first
   }
 });
 
-/** Where the page is scrolled to at each frame, from its end, as the button is pressed. */
 async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[]> {
   const { width } = page.viewportSize() ?? { width: 0 };
   await page.setViewportSize({ width, height: 520 });
@@ -191,7 +190,7 @@ async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[
   await still(page);
   await page.evaluate(async () => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-    // A scroll that was not drawn yet is not cut as one that was.
+    // The app learns of a scroll by its event, which comes with the next frame.
     for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   });
   const recording = page.evaluate(

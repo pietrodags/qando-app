@@ -74,7 +74,7 @@ export class SavedPills<T> {
         const joined = items.findIndex((item) => !before.includes(item));
         if (joined === -1) return;
         this.fold().reveal(joined, joined);
-        // More, and not another in the place of one, as each step of an edit gives.
+        // More, and not another in the place of one, as the end of an edit gives.
         if (items.length <= before.length) return;
         for (const [place, pill] of this.drawnPills().entries()) {
           const item = items[place];

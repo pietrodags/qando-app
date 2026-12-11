@@ -423,7 +423,7 @@ export class Motion {
         }
       }
     };
-    // Further up than its end, the page was moved by something else, as the focus on its way to a day.
+    // Further up than its end, something else moved the page, as the focus on its way to a day.
     const atEnd = scrolledToEnd();
     // At once, not on the engine's next frame: the page is never drawn with the box's foot apart.
     follow();
