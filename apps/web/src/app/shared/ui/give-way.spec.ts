@@ -12,13 +12,13 @@ import { GiveWay } from './give-way';
 @Component({
   imports: [GiveWay],
   template: `
-    <button class="outside"></button>
+    <button class="outside">Fuera</button>
     @if (open()) {
       <main>
         @if (done()) {
           <p class="done">Hecho</p>
         } @else {
-          <form appGiveWay><button type="button" class="inside"></button></form>
+          <form appGiveWay><button type="button" class="inside">Dentro</button></form>
         }
       </main>
     }
