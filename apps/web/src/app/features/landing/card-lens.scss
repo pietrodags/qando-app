@@ -3,6 +3,9 @@
 :host {
   position: relative;
   display: block;
+
+  // The tile's middle: the box is as tall as the card.
+  transform-origin: 50% calc(var(--lens-h) / 2);
 }
 
 .glass {

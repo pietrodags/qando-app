@@ -13,8 +13,7 @@ interface Change {
 export type EntranceMove = 'fade' | 'rise' | 'drop' | 'pop' | 'settle' | 'deal' | 'spread';
 
 const FADE_S = 0.4;
-// In degrees, as it starts, for a piece whose place is at the screen's edge.
-const DEALT_TURN = 14;
+const DEALT_TURN_DEG = 14;
 const { smooth, bouncy } = MOTION_EASES;
 
 function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
@@ -38,7 +37,7 @@ function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
       ];
     case 'deal': {
       const x = toMiddle(piece);
-      const rotation = (-DEALT_TURN * x) / (window.innerWidth / 2);
+      const rotation = (-DEALT_TURN_DEG * x) / (window.innerWidth / 2);
       return [
         {
           from: { x, y: 18, scale: 0.88, rotation },

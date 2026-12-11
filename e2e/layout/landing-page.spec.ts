@@ -142,6 +142,23 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
+test('A tile turns around its own middle, as it does when it comes in', async ({ page }) => {
+  for (const lens of await page.locator('app-card-lens').all()) {
+    const middle = async () => {
+      const { x, y, width, height } = await box(lens.locator('.rim'));
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const before = await middle();
+
+    await lens.evaluate((element: HTMLElement) => {
+      element.style.rotate = '40deg';
+    });
+
+    const after = await middle();
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  }
+});
+
 test('With less motion the last step shows the link to share', async ({ page }) => {
   await toStep(page, 3);
   await expect(card(page, 3).locator('app-create-done .link')).toHaveText(/\/vote\//);

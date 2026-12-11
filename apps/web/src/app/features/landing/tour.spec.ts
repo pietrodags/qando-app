@@ -8,7 +8,6 @@ import { type MotionClock, installMotionClock } from '../../../test/motion-clock
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
 import { CardLens } from './card-lens';
-import { DatesDemo } from './dates-demo';
 import { DemoCard } from './demo-card';
 import { Tour } from './tour';
 import {
@@ -307,33 +306,26 @@ describe('Tour', () => {
   });
 
   it('says on the pill of the step what the hand does', async () => {
-    vi.spyOn(DatesDemo.prototype, 'play').mockImplementation(async (actor) => {
-      await actor.say('range');
-      await new Promise(() => undefined);
-    });
-    show();
-
-    scroll(HOLD + MOVE);
-    clock.advance(700);
-    expect(pills()).toEqual(['paso 1', 'Propón los días', 'paso 3', 'paso 4']);
-
-    await vi.advanceTimersByTimeAsync(3000);
-    fixture.detectChanges();
-    clock.advance(700);
-    expect(pills()).toEqual(['paso 1', 'Arrastra para un rango', 'paso 3', 'paso 4']);
-  });
-
-  it.each([
-    ['the first thing that its hand does', false, 'Añade un comentario'],
-    ['with less motion, what the step asks for', true, 'Comparte el enlace'],
-  ])('says on the last pill %s', (_, reduced, says) => {
-    screen.set('(prefers-reduced-motion: reduce)', reduced);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     show();
 
     scroll(3 * (HOLD + MOVE));
     clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Añade un comentario']);
 
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', says]);
+    await vi.advanceTimersByTimeAsync(4500);
+    fixture.detectChanges();
+    clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
+  });
+
+  it('says on the pill what the step asks for, with less motion', () => {
+    screen.set('(prefers-reduced-motion: reduce)', true);
+    show();
+
+    scroll(3 * (HOLD + MOVE));
+
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Comparte el enlace']);
   });
 
   it('grows the card that plays with a bounce, the others making room for it', () => {
