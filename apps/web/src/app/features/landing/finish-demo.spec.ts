@@ -35,6 +35,7 @@ class Host {
 
 describe('FinishDemo', () => {
   let fixture: ComponentFixture<Host>;
+  let card: DemoCard;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-28T12:00') });
@@ -57,6 +58,7 @@ describe('FinishDemo', () => {
 
   function show(): void {
     fixture = TestBed.createComponent(Host);
+    card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
     fixture.detectChanges();
   }
@@ -70,7 +72,6 @@ describe('FinishDemo', () => {
   }
 
   function says(): string {
-    const card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     return TestBed.inject(TranslocoService).translate(`landing.tour.steps.finish.${card.says()}`);
   }
 

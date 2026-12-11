@@ -21,6 +21,7 @@ class Host {
 
 describe('DatesDemo', () => {
   let fixture: ComponentFixture<Host>;
+  let card: DemoCard;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-10T12:00') });
@@ -51,6 +52,7 @@ describe('DatesDemo', () => {
     installTestScreen(touch ? { '(hover: none), (pointer: coarse)': true } : {});
     TestBed.configureTestingModule({ providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
+    card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
   }
 
@@ -77,7 +79,6 @@ describe('DatesDemo', () => {
   }
 
   function says(): string {
-    const card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     return TestBed.inject(TranslocoService).translate(`landing.tour.steps.dates.${card.says()}`);
   }
 
