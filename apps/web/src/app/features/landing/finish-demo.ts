@@ -13,10 +13,9 @@ import { Toast, Toaster } from '../../shared/ui/toast';
 import { CreateDone } from '../create/create-done';
 import { today } from '../create/today';
 import type { CreatedEvent } from '../create/wizard-finish';
-import { type Actor, Demo } from './demo-card';
+import { type Actor, Demo, type Slide } from './demo-card';
 import { BLANK, type Field, type FilledIn, FinishForm } from './finish-form';
 import type { Spot } from './hand';
-import { lessMotion } from './less-motion';
 import { Take } from './take';
 
 // Off the middle, for what they press to show.
@@ -84,14 +83,10 @@ export class FinishDemo extends Demo {
     this.take.update((take) => take + 1);
   }
 
-  override rest(): void {
-    this.reset();
-    // Never played then, it would never come to the link that its step is about.
-    this.ownCard.set(lessMotion());
-  }
+  override readonly slides = this.slidesOf(this.words);
 
   override firstPhrase(): string {
-    return lessMotion() ? 'asks' : 'note';
+    return 'note';
   }
 
   override async play(actor: Actor): Promise<void> {
@@ -126,6 +121,27 @@ export class FinishDemo extends Demo {
       msPerLetter,
     );
     await actor.wait(200);
+  }
+
+  private slidesOf({ note, name, email }: Readonly<Record<Field, string>>): readonly Slide[] {
+    const form = (phrase: string, filledIn: FilledIn): Slide => ({
+      phrase,
+      show: () => {
+        this.reset();
+        this.filledIn.set(filledIn);
+      },
+    });
+    const noted = { ...BLANK, noteOpen: true, note };
+    return [
+      form('note', noted),
+      form('who', { ...noted, name, email }),
+      {
+        phrase: 'asks',
+        show: () => {
+          this.ownCard.set(true);
+        },
+      },
+    ];
   }
 
   private fillIn(change: Partial<FilledIn>): void {

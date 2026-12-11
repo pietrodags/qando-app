@@ -27,6 +27,13 @@ export class DetailsDemo extends Demo {
   protected readonly title = signal<string>(this.titles[0] ?? '');
   protected readonly focused = signal<boolean>(false);
 
+  override readonly slides = this.titles.map((title) => ({
+    phrase: 'asks',
+    show: () => {
+      this.title.set(title);
+    },
+  }));
+
   override reset(): void {
     this.title.set(this.titles[0] ?? '');
     this.focused.set(false);

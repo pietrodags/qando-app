@@ -43,6 +43,7 @@ const BESIDE_SECOND: Box = [290, 85];
 class TestDemo extends Demo {
   static script: (actor: Actor) => Promise<void>;
   readonly page = inject(DOCUMENT);
+  override readonly slides = [];
 
   override reset(): void {
     // Always as it starts.

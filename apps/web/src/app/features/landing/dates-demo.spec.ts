@@ -48,8 +48,11 @@ describe('DatesDemo', () => {
     return element.matches('.save') ? [left + 30, top + 30, 15, 15] : null;
   }
 
-  function show(touch = false): void {
-    installTestScreen(touch ? { '(hover: none), (pointer: coarse)': true } : {});
+  function show(touch = false, lessMotion = false): void {
+    installTestScreen({
+      '(hover: none), (pointer: coarse)': touch,
+      '(prefers-reduced-motion: reduce)': lessMotion,
+    });
     TestBed.configureTestingModule({ providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
     card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
@@ -127,6 +130,37 @@ describe('DatesDemo', () => {
       ['Arrastra para un rango', 2, 0],
       ['Guárdalo y solapa otro', 6, 0],
       ['Añade horas si quieres', 6, 1],
+    ]);
+  });
+
+  it.each([
+    ['a mouse', false],
+    ['a finger', true],
+  ])('tells the same with less motion, in slides, with %s', async (_, touch) => {
+    show(touch, true);
+    fixture.componentInstance.turn.set('play');
+    const passed: unknown[] = [];
+    for (let slide = 0; slide < 5; slide++) {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1500);
+      fixture.detectChanges();
+      passed.push([
+        says(),
+        marked().map((date) => Number(date.slice(-2))),
+        all('.offering .save').length,
+        all('.pill-view').map(({ textContent }) => textContent.replace(/\D+/g, ' ').trim()),
+        timed()?.checked ?? false,
+      ]);
+      await vi.advanceTimersByTimeAsync(1500);
+    }
+
+    const alone = ['Propón los días', [6, 8], 0, [], false];
+    expect(passed).toEqual([
+      alone,
+      ['Arrastra para un rango', [6, 8, 12, 13, 14, 15], 1, [], false],
+      ['Guárdalo y solapa otro', [6, 8, 14, 15, 16, 17], 0, ['12 15'], false],
+      ['Añade horas si quieres', [6, 8, 14, 15, 16, 17], 0, ['12 15'], true],
+      alone,
     ]);
   });
 

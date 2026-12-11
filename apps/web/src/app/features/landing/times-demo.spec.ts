@@ -204,6 +204,88 @@ describe('TimesDemo', () => {
     ]);
   });
 
+  it.each([
+    [
+      'two columns',
+      { '(max-width: 319.98px)': true },
+      [
+        [0, 1],
+        [1, 2],
+        [1, 2],
+        [2, 3],
+      ],
+    ],
+    [
+      'three',
+      {},
+      [
+        [0, 1, 2],
+        [0, 1, 2],
+        [0, 1, 2],
+        [1, 2, 3],
+      ],
+    ],
+    [
+      'four',
+      { [WIDE]: true },
+      [
+        [0, 1, 2, 3],
+        [0, 1, 2, 3],
+        [0, 1, 2, 3],
+        [0, 1, 2, 3],
+      ],
+    ],
+  ])('tells the same with less motion, in slides, with %s on screen', async (_, matching, on) => {
+    show({ ...matching, '(prefers-reduced-motion: reduce)': true });
+    fixture.componentInstance.turn.set('play');
+    const passed: unknown[] = [];
+    const onScreen: number[][] = [];
+    for (let slide = 0; slide < 5; slide++) {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1500);
+      fixture.detectChanges();
+      passed.push([
+        says(),
+        marked().map((hours) => hours.map((hour) => hour.split(',')[0])),
+        saved().flat(),
+        all('.row.edited .time').map(({ textContent }) => textContent.trim()),
+      ]);
+      onScreen.push(columns().flatMap(({ inert }, place) => (inert ? [] : [place])));
+      await vi.advanceTimersByTimeAsync(1500);
+    }
+
+    const morning = ['9:00', '11:00'];
+    const over = ['12:00', '13:00', '14:00', '15:00'];
+    const first = ['Afina las horas', [morning, [], [], []], [], []];
+    expect(passed).toEqual([
+      first,
+      ['Cada día, las suyas', [morning, over, [], []], ['10:00→13:00', '12:00'], []],
+      ['Ajusta al cuarto de hora', [morning, over, ['12:30'], []], ['10:00→13:00', '12:00'], []],
+      [
+        'Edita lo guardado',
+        [morning, over, ['12:30'], []],
+        ['10:00→13:00', '12:00', '13:00→16:00'],
+        ['13:00', '14', '15', '16:00'],
+      ],
+      first,
+    ]);
+    expect(onScreen).toEqual([...on, on[0]]);
+  });
+
+  it('shows what was shown on fewer columns when its slide is of more', async () => {
+    show({ '(prefers-reduced-motion: reduce)': true });
+    fixture.componentInstance.turn.set('play');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(3000);
+    fixture.detectChanges();
+    const before = marked();
+
+    screen.set(WIDE, true);
+    fixture.detectChanges();
+
+    expect(marked()).toEqual(before);
+  });
+
   it('edits again a time whose edit a press of the visitor ended', async () => {
     show({ [TOUCH]: true });
     let pressed = 0;

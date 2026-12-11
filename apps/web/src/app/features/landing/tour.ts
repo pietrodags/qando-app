@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   afterNextRender,
+  computed,
   inject,
   signal,
   viewChild,
@@ -81,7 +82,7 @@ const STEPS: readonly Step[] = [
   {
     key: 'finish',
     shot: {
-      focus: '.nav-button, app-create-done .link',
+      focus: '.nav-button',
       nudge: { x: -0.11, y: -0.1 },
       at: 0.44,
       zoom: 1.08,
@@ -138,9 +139,13 @@ export class Tour {
   protected readonly steps = STEPS;
   protected readonly dealtAt = [0.56, 0.5, 0.5, 0.56];
   protected readonly height = `${TOUR_SCREENS * 100}svh`;
-  protected readonly turns = signal<readonly Turn[]>(
+  private readonly scrolledTo = signal<readonly Turn[]>(
     STEPS.map(() => 'rest'),
     { equal: (a, b) => a.join() === b.join() },
+  );
+  protected readonly paused = signal<boolean>(false);
+  protected readonly turns = computed<readonly Turn[]>(() =>
+    this.scrolledTo().map((turn) => (turn === 'play' && this.paused() ? 'pause' : turn)),
   );
   protected readonly asking = signal<number | null>(null);
   protected readonly current = signal<number>(0);
@@ -203,7 +208,7 @@ export class Tour {
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
-    this.turns.set(turns);
+    this.scrolledTo.set(turns);
     this.asking.set(come > ASKS_FROM ? nearest : null);
     this.current.set(nearest);
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
@@ -212,10 +217,11 @@ export class Tour {
   }
 
   private heightsFor({ cardHeights, cardWidth }: RowScreen): readonly number[] {
-    if (lessMotion()) return cardHeights;
     const demos = this.demos();
     const grown = cardHeights.map((height, card) => height + (demos[card]?.toGrow() ?? 0));
-    if (this.tallest.follow(grown, cardWidth, performance.now())) this.placeSoon();
+    const gliding = this.tallest.follow(grown, cardWidth, performance.now());
+    if (lessMotion()) return this.tallest.most;
+    if (gliding) this.placeSoon();
     return this.tallest.heights;
   }
 

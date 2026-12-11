@@ -62,6 +62,7 @@ describe('Tour', () => {
     placings = 0;
     toGrow = 0;
     setWindow('scrollY', 0);
+    Element.prototype.animate = () => ({ finished: new Promise(() => undefined) }) as never;
     const lay = (
       property: 'clientWidth' | 'clientHeight' | 'offsetWidth' | 'offsetHeight' | 'offsetTop',
       of: (element: HTMLElement) => number,
@@ -97,6 +98,7 @@ describe('Tour', () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     Reflect.deleteProperty(window, 'ScrollTimeline');
+    Reflect.deleteProperty(Element.prototype, 'animate');
     restoreWindow();
     observer.uninstall();
     clock.uninstall();
@@ -235,20 +237,15 @@ describe('Tour', () => {
     expect(boxes()).toEqual(boxesOf(row(-TOP / 900)));
     expect(turns()).toEqual(['rest', 'rest', 'rest', 'rest']);
     expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'paso 4']);
-    expect(one('.dots').classList.contains('shown')).toBe(false);
+    expect(one('.foot').classList.contains('shown')).toBe(false);
   });
 
-  it.each([
-    ['', false, '.nav-button'],
-    [', the last one at the link with less motion', true, 'app-create-done .link'],
-  ])('looks in each tile at its own detail of its step%s', (_, reduced, last) => {
-    screen.set('(prefers-reduced-motion: reduce)', reduced);
+  it('looks in each tile at its own detail of its step', () => {
     const lay = (property: 'offsetLeft' | 'offsetTop', value: number): void => {
       vi.spyOn(HTMLElement.prototype, property, 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        const details = `.question, .weekdays, app-column-header, ${last}`;
-        return this.matches(details) ? value : 0;
+        return this.matches('.question, .weekdays, app-column-header, .nav-button') ? value : 0;
       });
     };
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
@@ -260,10 +257,6 @@ describe('Tour', () => {
     lay('offsetTop', 40);
 
     show();
-    // The last one's card has another size with less motion.
-    size = { ...SCREEN, cardHeights: [300, 301, 302, 400] };
-    observer.draw();
-    frame();
 
     // Each looks aside of its own.
     expect(all('.posed').map(({ style }) => style.transformOrigin)).toEqual([
@@ -319,13 +312,75 @@ describe('Tour', () => {
     expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
   });
 
-  it('says on the pill what the step asks for, with less motion', () => {
+  it('says on the pill what the slide of the step shows, with less motion', async () => {
     screen.set('(prefers-reduced-motion: reduce)', true);
     show();
 
     scroll(3 * (HOLD + MOVE));
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Añade un comentario']);
 
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Comparte el enlace']);
+    await vi.advanceTimersByTimeAsync(3000);
+    fixture.detectChanges();
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
+  });
+
+  describe('its pause', () => {
+    function button(): HTMLButtonElement {
+      return tour().querySelector('button.pause')!;
+    }
+
+    function press(): void {
+      button().click();
+      fixture.detectChanges();
+    }
+
+    it('stops the card in focus where it is, at its size, until it is pressed again', () => {
+      show();
+      scroll(0);
+      vi.advanceTimersByTime(3000);
+      const before = boxes();
+      expect(button().ariaLabel).toBe('Pausar la demostración');
+
+      press();
+      vi.advanceTimersByTime(3000);
+      expect(turns()).toEqual(['pause', 'rest', 'rest', 'rest']);
+      expect(button().ariaLabel).toBe('Reanudar la demostración');
+      expect(boxes()).toEqual(before);
+
+      press();
+      expect(turns()).toEqual(['play', 'rest', 'rest', 'rest']);
+      expect(button().ariaLabel).toBe('Pausar la demostración');
+    });
+
+    it('holds for the steps that come into focus next', () => {
+      show();
+      scroll(0);
+      press();
+
+      scroll(HOLD + MOVE);
+
+      expect(turns()).toEqual(['rest', 'pause', 'rest', 'rest']);
+    });
+
+    it('shows what it will do, pause or play', () => {
+      show();
+      const drawn = (): string => button().querySelector('svg')!.innerHTML;
+      const pause = drawn();
+
+      press();
+      expect(drawn()).not.toBe(pause);
+      press();
+      expect(drawn()).toBe(pause);
+    });
+
+    it('is there with the dots alone', () => {
+      show();
+      expect(button().closest('.foot')!.classList).not.toContain('shown');
+
+      scroll(0);
+
+      expect(button().closest('.foot')!.classList).toContain('shown');
+    });
   });
 
   it('grows the card that plays with a bounce, the others making room for it', () => {
@@ -371,7 +426,11 @@ describe('Tour', () => {
     expect(opacities()).toEqual(['0', '0', '0', '1']);
   });
 
-  it('places a card from the start for what it will grow as it plays', () => {
+  it.each([
+    ['', false],
+    [', with less motion too', true],
+  ])('places a card from the start for what it will grow as it plays%s', (_, reduced) => {
+    screen.set('(prefers-reduced-motion: reduce)', reduced);
     toGrow = 300;
     show();
 
@@ -443,13 +502,16 @@ describe('Tour', () => {
       expectPlacedBy(narrow);
     });
 
-    it('places it at once by its own height with less motion', () => {
+    it('takes it there at once with less motion, and leaves it there too', () => {
       screen.set('(prefers-reduced-motion: reduce)', true);
 
       become(TALL);
       expectPlacedBy(TALL);
+      placings = 0;
       become(SHORT);
-      expectPlacedBy(SHORT);
+      expectPlacedBy(TALL);
+      vi.advanceTimersByTime(500);
+      expect(placings).toBe(1);
     });
   });
 
@@ -536,7 +598,7 @@ describe('Tour', () => {
       all('.dot')
         .map((dot) => (dot.classList.contains('current') ? 'o' : '.'))
         .join('');
-    const shown = (): boolean => one('.dots').classList.contains('shown');
+    const shown = (): boolean => one('.foot').classList.contains('shown');
 
     scroll((-0.5 * TOP) / 900);
     expect(shown()).toBe(false);
@@ -701,10 +763,6 @@ describe('Tour', () => {
         const animation: Partial<Animation> = { cancel };
         return animation as Animation;
       };
-    });
-
-    afterEach(() => {
-      Reflect.deleteProperty(Element.prototype, 'animate');
     });
 
     it('leaves the opening to the browser, from the top of the page to its own', () => {

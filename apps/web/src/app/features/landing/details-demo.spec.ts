@@ -117,6 +117,27 @@ describe('DetailsDemo', () => {
     ]);
   });
 
+  it('passes one title after another with less motion, the field as it was', async () => {
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+    const seen = new Set<string | null>();
+
+    for (let slide = 0; slide < 7; slide++) {
+      await play(slide === 0 ? 0 : 3000);
+      seen.add(title());
+      expect(element('.field').classList).not.toContain('focused');
+    }
+
+    expect([...seen]).toEqual([
+      'Escapada a la nieve',
+      'Reunión de presupuesto',
+      'Cumpleaños de Lucía',
+      'Entrevistas de diseño',
+      'Partido de pádel',
+      'Comité de dirección',
+    ]);
+    expect(title()).toBe('Escapada a la nieve');
+  });
+
   it('goes back to its first title at rest', async () => {
     await play(PRESSED + 800);
 
