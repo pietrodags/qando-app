@@ -1,9 +1,8 @@
 // The parts of the web's mutation testing in CI (`strykerConfig` in `stryker.base.mjs` says how),
 // balanced by time: a file costs about its mutants plus the time of the tests that run against
 // them (each mutant's `duration` in the mutation.json of a full run, attached to it), so a
-// component with slow tests weighs more than its mutants say; the estimate is rough, so read the
-// jobs' times after a change. When one part's job nears 20 minutes of the 30 it is held to, move
-// files between the parts or add one.
+// component with slow tests weighs more than its mutants say. When one part's job nears 20 minutes
+// of the 30 it is held to, move files between the parts or add one.
 const vote = 'src/app/features/vote';
 const create = 'src/app/features/create';
 const ui = 'src/app/shared/ui';
