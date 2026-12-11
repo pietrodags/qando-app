@@ -6,6 +6,8 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { SignedInAccount } from '@qando/contracts';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { TestTransition } from '../../../test/scrolling-page';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -40,6 +42,10 @@ describe('ConnectPage', () => {
     vi.useFakeTimers();
     left = [];
     reported = [];
+    configure();
+  });
+
+  function configure({ animationsEnabled = false } = {}): void {
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
@@ -55,9 +61,10 @@ describe('ConnectPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
+      animationsEnabled,
     });
     httpTesting = TestBed.inject(HttpTestingController);
-  });
+  }
 
   afterEach(() => {
     httpTesting.verify();
@@ -559,6 +566,54 @@ describe('ConnectPage', () => {
       expect(document.activeElement).toBe(element().querySelector('h1'));
       expect(left).toEqual([]);
     });
+
+    it.each([
+      ['the one to go back to the application', 'Vuelve a Claude', 200],
+      ['the one of an expired request', 'Esta solicitud ha caducado', 400],
+    ])(
+      'keeps the consent under the card that takes its place until it has come, its heading taking the focus: %s',
+      async (_which, heading, status) => {
+        // What leaves is held on the page by Angular's leave animations, off in tests by default.
+        TestBed.resetTestingModule();
+        configure({ animationsEnabled: true });
+        installTestScreen();
+        const fade = new TestTransition('opacity');
+        HTMLElement.prototype.animate = () => fade;
+        const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+        try {
+          await renderAsked();
+          button('Permitir').click();
+          await pass();
+          focused.mockClear();
+          httpTesting
+            .expectOne(consent)
+            .flush(
+              status === 200
+                ? { redirect: true, url: 'cursor://mcp/callback?code=c0de' }
+                : { error: 'invalid_signature' },
+              { status, statusText: 'x' },
+            );
+          await pass();
+
+          const under = [...element().querySelectorAll<HTMLElement>('main > .card')].filter(
+            (card) => card.inert,
+          );
+          expect(under.map((card) => text(card.querySelector('h1')))).toEqual([
+            'Conectar Claude con qando',
+          ]);
+          expect(text(document.activeElement)).toBe(heading);
+          expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+
+          fade.finish();
+          await pass();
+
+          expect(texts('main > .card h1')).toEqual([heading]);
+        } finally {
+          focused.mockRestore();
+          Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+        }
+      },
+    );
 
     it('gives its place to the sign-in page, with its whole query, when the session has ended', async () => {
       await renderAsked();

@@ -21,6 +21,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { GiveWay } from '../../shared/ui/give-way';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { ConnectionConsent, type NothingToAllow } from './connection-consent';
@@ -66,6 +67,7 @@ type Shown =
     AssistantName,
     ErrorState,
     FailureNotice,
+    GiveWay,
     LoadingState,
     PrivacyLink,
     RouterLink,
@@ -122,7 +124,7 @@ export class ConnectPage {
       }
     });
     afterRenderEffect(() => {
-      this.heading()?.nativeElement.focus();
+      this.heading()?.nativeElement.focus({ preventScroll: true });
     });
     void this.load();
   }
