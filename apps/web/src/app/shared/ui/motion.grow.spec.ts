@@ -184,6 +184,16 @@ describe('Grow', () => {
     expect(get('.pills').style.opacity).toBe('');
   });
 
+  it('glides to nothing and no further, with a curve that goes past its end', async () => {
+    await render();
+    TestBed.inject(Motion).curve.set('bouncy');
+
+    await save(1, 0);
+    clock.advance(250);
+
+    expect(get('.box').style.height).toBe('0px');
+  });
+
   describe('on a page that a layout cut the scroll of, shorter than it will be drawn', () => {
     let scrolledTo: number;
 

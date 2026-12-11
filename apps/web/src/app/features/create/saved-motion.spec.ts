@@ -10,6 +10,7 @@ import { type DateSelection, NO_DATES } from './date-selection';
 import { type DayTimes, NO_TIMES } from './day-times';
 import { HourColumn } from './hour-column';
 import { WizardDates } from './wizard-dates';
+import { WizardSummary } from './wizard-summary';
 import { WizardTimes } from './wizard-times';
 
 @Component({
@@ -34,6 +35,14 @@ class ColumnHost {
   template: `<app-wizard-times [(selection)]="selection" />`,
 })
 class TimesHost {
+  readonly selection = signal<DateSelection>({ ...NO_DATES, timed: true, singles: JULY_AND_ON });
+}
+
+@Component({
+  imports: [WizardSummary],
+  template: `<app-wizard-summary [(selection)]="selection" />`,
+})
+class SummaryHost {
   readonly selection = signal<DateSelection>({ ...NO_DATES, timed: true, singles: JULY_AND_ON });
 }
 
@@ -218,29 +227,52 @@ describe('The motion of what is saved', () => {
       expect(get('.clear-box').style.height).toBe('40px');
     });
 
-    it('glides the room of the options’ counter as it comes over the arrows, fading it in', async () => {
-      const fixture = await render(TimesHost);
-      get('app-option-counter').dataset['height'] = '24';
-      resizes.draw();
-
-      get('app-option-counter').dataset['height'] = '60';
-      fixture.componentInstance.selection.update((selection) => ({
-        ...selection,
-        times: {
-          '2026-07-01': {
-            ...NO_TIMES,
-            marked: [
-              { kind: 'single', at: '09:00' },
-              { kind: 'single', at: '10:00' },
-            ],
-          },
+    describe('as the options are counted', () => {
+      const ONE_MORE = {
+        '2026-07-01': {
+          ...NO_TIMES,
+          marked: [
+            { kind: 'single', at: '09:00' },
+            { kind: 'single', at: '10:00' },
+          ],
         },
-      }));
-      await fixture.whenStable();
+      } as const;
 
-      expect(get('.counter').textContent).toContain('50');
-      expect(get('.over-arrows').style.height).toBe('24px');
-      expect(get('.counter').style.opacity).toBe('0');
+      async function count(host: Type<TimesHost | SummaryHost>): Promise<void> {
+        const fixture = await render(host);
+        page.querySelector<HTMLElement>('button.edit')?.click();
+        await fixture.whenStable();
+        get('.lists').dataset['height'] = '300';
+        get('app-option-counter').dataset['height'] = '24';
+        resizes.draw();
+
+        get('.lists').dataset['height'] = '259';
+        get('app-option-counter').dataset['height'] = '60';
+        fixture.componentInstance.selection.update((selection) => ({
+          ...selection,
+          times: ONE_MORE,
+        }));
+        await fixture.whenStable();
+        expect(get('.counter').textContent).toContain('50');
+      }
+
+      for (const [step, host] of [
+        ['the times', TimesHost],
+        ['a column corrected in the summary', SummaryHost],
+      ] as const) {
+        it(`glides the room of the counter that comes over the arrows of ${step}, fading it in`, async () => {
+          await count(host);
+
+          expect(get('.over-arrows').style.height).toBe('24px');
+          expect(get('.counter').style.opacity).toBe('0');
+        });
+
+        it(`glides to the hours that the counter leaves room for on ${step}`, async () => {
+          await count(host);
+
+          expect(get('.lists-box').style.height).toBe('300px');
+        });
+      }
     });
   });
 });

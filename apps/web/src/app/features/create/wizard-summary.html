@@ -47,6 +47,7 @@
               (timesChange)="setTimes(column.date, $event)"
               [full]="full"
               [room]="room()"
+              [counting]="counting()"
               [keepsPlace]="true"
               [touch]="touch"
               [saving]="saving()"
@@ -153,7 +154,7 @@
   </app-save-offer>
 } @else {
   <div class="over-arrows" appSwapFoot>
-    <app-option-counter #counter [selection]="selection()" [appGrow]="counter.counting()" />
+    <app-option-counter [selection]="selection()" [appGrow]="counting()" />
   </div>
 }
 

@@ -205,11 +205,9 @@ test('On a short phone the card grows smoothly as the trash comes with the first
   }
 });
 
-test('The card shrinks smoothly as the options’ counter goes with a time deleted', async ({
-  page,
-}) => {
+/** In the times, with 48 days and `hours` marked on the first: 50 options with three of them. */
+async function openManyTimes(page: Page, hours: readonly number[]): Promise<Locator> {
   await openDates(page, { running: true });
-  // 48 days, three times on the first: 50 options, from which they are counted.
   for (let place = 0; place < 48; place += 1) {
     const date = new Date(Date.UTC(2026, 5, 16 + place)).toISOString().slice(0, 10);
     if (date.endsWith('-01')) await page.getByRole('button', { name: 'Mes siguiente' }).click();
@@ -217,15 +215,44 @@ test('The card shrinks smoothly as the options’ counter goes with a time delet
   }
   await onToTimes(page, 48);
   const column = columns(page).first();
+  for (const hour of hours) await mark(page, column, hour);
+  return column;
+}
+
+const optionsCounter = (page: Page): Locator =>
+  currentStep(page).locator('app-option-counter .counter');
+
+test('The card moves smoothly as the options’ counter comes with a time marked and goes', async ({
+  page,
+}) => {
+  const { width } = page.viewportSize() ?? { width: 0 };
+  // On a phone as tall as this, the hours give a row up to the counter.
+  await page.setViewportSize({ width, height: width < 650 ? 700 : 800 });
+  const column = await openManyTimes(page, [9, 10]);
+  await still(page);
+
+  for (const counters of [1, 0]) {
+    const frames = await framesWhile(page, 'app-step-pager', () => mark(page, column, 11));
+    await expect(optionsCounter(page)).toHaveCount(counters);
+    expectSmooth(
+      frames.map(({ card }) => card),
+      0,
+    );
+  }
+});
+
+test('The card shrinks smoothly as the options’ counter goes with a time deleted', async ({
+  page,
+}) => {
+  const column = await openManyTimes(page, []);
   for (const hour of [9, 10, 11]) await save(page, column, hour);
-  const counter = currentStep(page).locator('app-option-counter .counter');
-  await expect(counter).toHaveText('50 de 60 opciones');
+  await expect(optionsCounter(page)).toHaveText('50 de 60 opciones');
   await still(page);
 
   const deleted = await framesWhile(page, 'app-step-pager', () =>
     press(page, remove(page).first()),
   );
-  await expect(counter).toHaveCount(0);
+  await expect(optionsCounter(page)).toHaveCount(0);
   expectSmooth(
     deleted.map(({ card }) => card),
     (page.viewportSize()?.width ?? 0) < 650 ? 0 : -50,

@@ -402,7 +402,8 @@ export class Motion {
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
     // Everything read before anything is written, for the page to be laid out once.
     const follow = (): void => {
-      const height = start + (heightOf(fills) - start) * progress.done;
+      // A curve may go past its end.
+      const height = Math.max(0, start + (heightOf(fills) - start) * progress.done);
       const shown = box.getBoundingClientRect();
       // 1 while the box has no height to tell it by.
       const scale = shown.height / heightOf(box) || 1;

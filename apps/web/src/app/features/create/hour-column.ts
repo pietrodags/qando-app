@@ -125,6 +125,8 @@ export class HourColumn {
    */
   readonly keepsPlace = input(false);
   readonly touch = input(false);
+  /** The page counts its options, which changes the room of the list. */
+  readonly counting = input(false);
   /** The "+" of every marked time is shown. */
   readonly saving = input(false);
   /** A saved time of another column of the page is being edited. */
@@ -277,6 +279,9 @@ export class HourColumn {
   );
 
   private readonly transloco = inject(TranslocoService);
+  private readonly saved = computed(() => this.times().saved);
+  /** Another value when the lists change of height, but not when an hour is marked. */
+  protected readonly grows = computed(() => ({ saved: this.saved(), counting: this.counting() }));
   protected readonly pills = computed<readonly TimePill[]>(() => {
     const edit = this.editing();
     return this.times().saved.map((saved) => {

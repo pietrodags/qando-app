@@ -30,7 +30,7 @@ import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import { type DayTime, type DayTimes, timesOf } from './day-times';
 import { HourColumn } from './hour-column';
-import { OptionCounter } from './option-counter';
+import { OptionCounter, isCounting } from './option-counter';
 import { PartHandover } from './part-handover';
 import { SaveOffer } from './save-offer';
 import { type ColumnWindow, type ColumnYears, type TimeColumn, columnWindow } from './time-columns';
@@ -159,6 +159,7 @@ export class WizardSummary {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** Measured as a column opens, so that it is drawn at once with the hours it keeps. */
+  protected readonly counting = computed<boolean>(() => isCounting(this.selection()));
   protected readonly room = screenRoom(this.host, { boxes: '.hours', end: STEP_CARD }, () => {
     // Read for the measure to be taken again in the render in which a time is saved or deleted.
     this.selection();

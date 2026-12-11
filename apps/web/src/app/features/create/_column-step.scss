@@ -133,9 +133,8 @@ app-step-pager {
   }
 }
 
-// Under the row of the "+" button, or of the counter, the arrows need no room of their own: the row
-// has its "+" in the middle of its `--q-space-11`, and a short phone has none to spare for the step
-// to end on screen.
+// The row of the "+" button has it in the middle of its `--q-space-11`, room enough over the
+// arrows: a short phone has no more to spare for the step to end on screen.
 .tools + app-step-pager,
 .over-arrows + app-step-pager {
   margin-top: 0;
