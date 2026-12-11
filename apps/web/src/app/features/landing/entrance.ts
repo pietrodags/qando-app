@@ -10,10 +10,10 @@ interface Change {
   readonly to: gsap.TweenVars;
 }
 
-export type EntranceMove =
-  'fade' | 'rise' | 'drop' | 'pop' | 'settle' | 'swing-left' | 'swing-right' | 'spread';
+export type EntranceMove = 'fade' | 'rise' | 'drop' | 'pop' | 'settle' | 'deal' | 'spread';
 
 const FADE_S = 0.4;
+const DEALT_TURN_DEG = 14;
 const { smooth, bouncy } = MOTION_EASES;
 
 function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
@@ -35,30 +35,29 @@ function changesOf(move: EntranceMove, piece: HTMLElement): readonly Change[] {
           to: { y: 0, scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.6)' },
         },
       ];
-    case 'swing-left':
-      return swing(9);
-    case 'swing-right':
-      return swing(-9);
-    case 'spread': {
-      const { left, width } = piece.getBoundingClientRect();
+    case 'deal': {
+      const x = toMiddle(piece);
+      const rotation = (-DEALT_TURN_DEG * x) / (window.innerWidth / 2);
       return [
         {
-          from: { x: window.innerWidth / 2 - (left + width / 2), y: -28, scale: 0.6 },
-          to: { x: 0, y: 0, scale: 1, duration: 0.8, ease: bouncy },
+          from: { x, y: 18, scale: 0.88, rotation },
+          to: { x: 0, y: 0, scale: 1, rotation: 0, duration: 0.8, ease: bouncy },
         },
       ];
     }
+    case 'spread':
+      return [
+        {
+          from: { x: toMiddle(piece), y: -28, scale: 0.6 },
+          to: { x: 0, y: 0, scale: 1, duration: 0.8, ease: bouncy },
+        },
+      ];
   }
 }
 
-function swing(degrees: number): readonly Change[] {
-  return [
-    { from: { y: -36 }, to: { y: 0, duration: 0.5, ease: bouncy } },
-    {
-      from: { rotation: degrees },
-      to: { rotation: 0, duration: 2, ease: 'elastic.out(1, 0.3)' },
-    },
-  ];
+function toMiddle(piece: HTMLElement): number {
+  const { left, width } = piece.getBoundingClientRect();
+  return window.innerWidth / 2 - (left + width / 2);
 }
 
 /**
@@ -135,7 +134,8 @@ export class Enters {
           gsap.set(piece, { clearProps: 'opacity,transform' });
         },
       });
-      move.to(piece, { opacity: 1, duration: FADE_S, ease: smooth }, 0);
+      const duration = this.appEnters() === 'deal' ? FADE_S / 2 : FADE_S;
+      move.to(piece, { opacity: 1, duration, ease: smooth }, 0);
       for (const { from, to } of changesOf(this.appEnters(), piece))
         move.fromTo(piece, from, to, 0);
       timeline.add(move, this.at());

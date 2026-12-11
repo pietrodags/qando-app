@@ -142,6 +142,23 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   }
 });
 
+test('A tile turns around its own middle, as it does when it comes in', async ({ page }) => {
+  for (const lens of await page.locator('app-card-lens').all()) {
+    const middle = async () => {
+      const { x, y, width, height } = await box(lens.locator('.rim'));
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const before = await middle();
+
+    await lens.evaluate((element: HTMLElement) => {
+      element.style.rotate = '40deg';
+    });
+
+    const after = await middle();
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  }
+});
+
 test('With less motion the last step shows the link to share', async ({ page }) => {
   await toStep(page, 3);
   await expect(card(page, 3).locator('app-create-done .link')).toHaveText(/\/vote\//);
@@ -398,8 +415,6 @@ test.describe('with motion', () => {
     await expect(
       page.locator('h1 .letter, :is(.top, .hero, app-tour) [appenters][style*="opacity"]'),
     ).toHaveCount(0);
-    // The cards swing for longest.
-    await expect(page.locator('.hung[style*="rotate("]')).toHaveCount(0);
     const cameIn = await firstScreen(page);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -461,7 +476,7 @@ test.describe('with motion', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
 
     await expect(
-      page.locator('app-tour [style*="opacity: 0;"]:is(.hung, app-step-pill, h2)'),
+      page.locator('app-tour [style*="opacity: 0;"]:is(app-card-lens, app-step-pill, h2)'),
     ).toHaveCount(0, { timeout: 500 });
   });
 
@@ -480,6 +495,39 @@ test.describe('with motion', () => {
 
     await expect(days.locator('.day.marked')).toHaveCount(0);
     expect((await box(days)).y).toBe(y);
+  });
+
+  test('Each step says on its pill what the hand does, in words that the screen has room for', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const { width } = page.viewportSize()!;
+    const steps = [
+      [
+        1,
+        [
+          'Propón los días',
+          'Arrastra para un rango',
+          'Guárdalo y solapa otro',
+          'Añade horas si quieres',
+          'Propón los días',
+        ],
+      ],
+      [3, ['Añade un comentario', 'Pon tu nombre y tu email', 'Comparte el enlace']],
+    ] as const;
+    for (const [step, phrases] of steps) {
+      await toStep(page, step);
+      const pill = page.locator('app-step-pill').nth(step);
+      for (const phrase of phrases) {
+        await expect(pill).toHaveText(phrase, { timeout: 10_000 });
+        await expect
+          .poll(() => pill.locator('.text').evaluate((text) => text.scrollWidth - text.clientWidth))
+          .toBeLessThanOrEqual(0);
+        const { x, width: wide } = await box(pill);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + wide).toBeLessThanOrEqual(width);
+      }
+    }
   });
 
   test.describe('with a finger', () => {

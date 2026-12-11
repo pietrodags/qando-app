@@ -20,6 +20,7 @@ import { lessMotion } from './less-motion';
 const START_MS = 150;
 const LOOP_PAUSE_MS = 900;
 const PRESS_MS = 140;
+const SAID_MS = 2200;
 
 const STOPPED = Symbol('stopped');
 
@@ -29,6 +30,11 @@ export type Turn = 'play' | 'pause' | 'rest';
 /** What a demo's script can do; once the demo stops, whatever it waits for rejects and ends it. */
 export interface Actor {
   wait(ms: number): Promise<void>;
+  /**
+   * Tells what the hand does next, by its name among the phrases of its step in the catalogue,
+   * once the last one has been there long enough to be read.
+   */
+  say(phrase: string): Promise<void>;
   type(text: string, write: (soFar: string) => void, msPerLetter: number): Promise<void>;
   readonly touch: boolean;
   moveTo(target: Element, spot?: Spot, ms?: number): Promise<void>;
@@ -52,6 +58,10 @@ export abstract class Demo {
     this.reset();
   }
   abstract play(actor: Actor): Promise<void>;
+  /** What is told of its hand until it `say`s another. */
+  firstPhrase(): string {
+    return 'asks';
+  }
   /** How much taller than now the card will be as it plays, in pixels. */
   toGrow(): number {
     return 0;
@@ -107,10 +117,15 @@ export class DemoCard {
   private readonly lens = inject(CardLens, { optional: true });
   private run: Run | null = null;
   private rested = true;
+  private readonly phrase = signal<string>('asks');
+  private saidAt = 0;
+  readonly says = this.phrase.asReadonly();
 
   constructor() {
     afterNextRender(() => {
-      untracked(this.demo).rest();
+      untracked(() => {
+        this.showAtRest();
+      });
       this.hand.park();
     });
     afterRenderEffect(() => {
@@ -146,10 +161,21 @@ export class DemoCard {
     if (this.rested) return;
     this.rested = true;
     const rest = (): void => {
-      this.demo().rest();
+      this.showAtRest();
     };
     if (this.lens) this.lens.dissolve(rest);
     else rest();
+  }
+
+  private showAtRest(): void {
+    const demo = this.demo();
+    demo.rest();
+    this.say(demo.firstPhrase());
+  }
+
+  private say(phrase: string): void {
+    this.phrase.set(phrase);
+    this.saidAt = performance.now();
   }
 
   private async loop(run: Run): Promise<void> {
@@ -158,6 +184,7 @@ export class DemoCard {
     try {
       for (;;) {
         demo.reset();
+        this.say(demo.firstPhrase());
         await actor.wait(START_MS);
         await demo.play(actor);
         await actor.wait(LOOP_PAUSE_MS);
@@ -198,6 +225,10 @@ export class DemoCard {
     return {
       touch: hand.touch,
       wait,
+      say: async (phrase) => {
+        await wait(this.saidAt + SAID_MS - performance.now());
+        this.say(phrase);
+      },
       moveTo,
       down,
       up,

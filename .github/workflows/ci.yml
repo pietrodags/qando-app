@@ -267,6 +267,7 @@ jobs:
             23,
             24,
             25,
+            26,
           ]
     env:
       STRYKER_PART: ${{ matrix.part }}

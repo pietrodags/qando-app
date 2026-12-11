@@ -98,6 +98,19 @@ describe('StepPill', () => {
     expect(text().style.width).toBe('');
   });
 
+  it('turns from one thing that the step asks for into another', () => {
+    ask(true);
+    clock.advance(700);
+
+    fixture.componentInstance.asks.set('Ponle título');
+    fixture.detectChanges();
+    expect(text().textContent).toBe('Ponle nombre');
+    clock.advance(700);
+
+    expect(text().textContent).toBe('Ponle título');
+    expect(pill.classList.contains('asking')).toBe(true);
+  });
+
   it('does not turn again into what it reads already', () => {
     fixture.componentInstance.asks.set('Ponle título');
     fixture.detectChanges();

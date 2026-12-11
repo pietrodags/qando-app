@@ -83,17 +83,23 @@ export class FinishDemo extends Demo {
     this.ownCard.set(lessMotion());
   }
 
+  override firstPhrase(): string {
+    return lessMotion() ? 'asks' : 'note';
+  }
+
   override async play(actor: Actor): Promise<void> {
     await actor.click(this.part('.note-toggle'), ON_TOGGLE);
     this.fillIn({ noteOpen: true });
     await actor.wait(100);
     await this.write(actor, 'note', 55);
+    await actor.say('who');
     await this.write(actor, 'name', 75);
     await this.write(actor, 'email', 45);
 
     await actor.click(this.part('.nav-button'), ON_BUTTON);
     this.fillIn({ writing: null, sending: true });
     await actor.wait(700);
+    await actor.say('asks');
     this.ownCard.set(true);
     await actor.wait(900);
     await actor.click(this.part('.channel:last-child'), ON_BUTTON);

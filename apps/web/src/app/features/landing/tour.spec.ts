@@ -305,6 +305,29 @@ describe('Tour', () => {
     expect(pills()).toEqual(['Ponle nombre', 'paso 2', 'paso 3', 'paso 4']);
   });
 
+  it('says on the pill of the step what the hand does', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    show();
+
+    scroll(3 * (HOLD + MOVE));
+    clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Añade un comentario']);
+
+    await vi.advanceTimersByTimeAsync(4500);
+    fixture.detectChanges();
+    clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
+  });
+
+  it('says on the pill what the step asks for, with less motion', () => {
+    screen.set('(prefers-reduced-motion: reduce)', true);
+    show();
+
+    scroll(3 * (HOLD + MOVE));
+
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Comparte el enlace']);
+  });
+
   it('grows the card that plays with a bounce, the others making room for it', () => {
     show();
     scroll(0);

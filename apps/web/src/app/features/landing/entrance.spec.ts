@@ -111,8 +111,6 @@ describe('Entrance', () => {
     ['drop', /translate\(0px, -10px\)/],
     ['pop', /scale\(0\.3, 0\.3\)/],
     ['settle', /translate\(0px, 14px\) scale\(0\.85, 0\.85\)/],
-    ['swing-left', /translate\(0px, -36px\) rotate\(9deg\)/],
-    ['swing-right', /translate\(0px, -36px\) rotate\(-9deg\)/],
   ])('brings a piece in with a "%s", and leaves nothing of it', async (move, start) => {
     await open(move);
 
@@ -154,15 +152,30 @@ describe('Entrance', () => {
     expect(piece('first').style.cssText).toBe('');
   });
 
-  it('lets a swing go on after the piece shows whole', async () => {
-    await open('swing-left');
+  it.each([
+    ['far to the left', 0, 'translate(400px, 18px) rotate(-11.2deg) scale(0.88, 0.88)'],
+    ['a little to the right', 500, 'translate(-100px, 18px) rotate(2.8deg) scale(0.88, 0.88)'],
+  ])(
+    'deals a piece out of the middle of the screen, turned to where it goes: %s',
+    async (_, left, start) => {
+      await open('deal');
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
+      vi.spyOn(piece('first'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(left, 0, 200, 300),
+      );
 
-    screen.see(piece('outer'));
-    clock.advance(700);
+      screen.see(piece('outer'));
+      expect(piece('first').style.transform).toBe(start);
+      expect(shown('first')).toBe(0);
 
-    expect(shown('first')).toBe(1);
-    expect(piece('first').style.transform).toContain('rotate');
-  });
+      clock.advance(200);
+      expect(shown('first')).toBe(1);
+      expect(piece('first').style.transform).not.toBe('');
+
+      clock.advance(600);
+      expect(piece('first').style.cssText).toBe('');
+    },
+  );
 
   it('leaves the pieces of one inside it to that one', async () => {
     await open();

@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TranslocoService } from '@jsverse/transloco';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -19,6 +21,7 @@ class Host {
 
 describe('DatesDemo', () => {
   let fixture: ComponentFixture<Host>;
+  let card: DemoCard;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-10T12:00') });
@@ -49,6 +52,7 @@ describe('DatesDemo', () => {
     installTestScreen(touch ? { '(hover: none), (pointer: coarse)': true } : {});
     TestBed.configureTestingModule({ providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
+    card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
   }
 
@@ -72,6 +76,10 @@ describe('DatesDemo', () => {
 
   function timed(): HTMLInputElement | undefined {
     return all('app-switch input')[0] as HTMLInputElement | undefined;
+  }
+
+  function says(): string {
+    return TestBed.inject(TranslocoService).translate(`landing.tour.steps.dates.${card.says()}`);
   }
 
   const MARKED_IN_PLAY = [
@@ -103,6 +111,23 @@ describe('DatesDemo', () => {
     expect(
       all('.pill-view').map(({ textContent }) => textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual([expect.stringMatching(/12.*15/)]);
+  });
+
+  it('says what its hand does, before it does it', async () => {
+    show();
+    const said: [string, number, number][] = [];
+    await play(() => {
+      const phrase = says();
+      if (phrase !== said.at(-1)?.[0])
+        said.push([phrase, marked().length, all('.pill-view').length]);
+    });
+
+    expect(said).toEqual([
+      ['Propón los días', 0, 0],
+      ['Arrastra para un rango', 2, 0],
+      ['Guárdalo y solapa otro', 6, 0],
+      ['Añade horas si quieres', 6, 1],
+    ]);
   });
 
   it('asks again for the "+" that a tap of the visitor took away', async () => {

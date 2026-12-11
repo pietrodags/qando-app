@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import { literalValues } from '../../../styles/token-usage';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
@@ -34,6 +35,7 @@ class Host {
 
 describe('FinishDemo', () => {
   let fixture: ComponentFixture<Host>;
+  let card: DemoCard;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-28T12:00') });
@@ -56,6 +58,7 @@ describe('FinishDemo', () => {
 
   function show(): void {
     fixture = TestBed.createComponent(Host);
+    card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
     fixture.detectChanges();
   }
@@ -66,6 +69,10 @@ describe('FinishDemo', () => {
 
   function text(selector: string): string | undefined {
     return find(selector)?.textContent.trim();
+  }
+
+  function says(): string {
+    return TestBed.inject(TranslocoService).translate(`landing.tour.steps.finish.${card.says()}`);
   }
 
   function chosen(): string[] {
@@ -174,6 +181,21 @@ describe('FinishDemo', () => {
     expect(TestBed.inject(Toaster).message()).toBeNull();
   });
 
+  it('says what its hand does, before it does it', async () => {
+    expect(says()).toBe('Añade un comentario');
+
+    await play(() => says() !== 'Añade un comentario');
+    expect(says()).toBe('Pon tu nombre y tu email');
+    expect(text('[data-field="note"]')).toBe('¡Puntuales, por favor!');
+    expect(text('[data-field="name"]')).toBe('');
+
+    await play(() => says() !== 'Pon tu nombre y tu email');
+    fixture.detectChanges();
+    expect(says()).toBe('Comparte el enlace');
+    expect(text('.title')).toBe('¡Hecho!');
+    expect(find('.toast')).toBeNull();
+  });
+
   it('starts again from the empty form', async () => {
     await play(() => find('.toast') !== null);
     await play(() => find('.finish') !== null);
@@ -212,5 +234,6 @@ describe('FinishDemo', () => {
     expect(find('.finish')).toBeNull();
     expect(find('.face')?.classList).toContain('bare');
     expect(find('.toast')).toBeNull();
+    expect(says()).toBe('Comparte el enlace');
   });
 });

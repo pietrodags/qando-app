@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TranslocoService } from '@jsverse/transloco';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { type TestScreen, installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -26,6 +28,7 @@ class Host {
 describe('TimesDemo', () => {
   let screen: TestScreen;
   let fixture: ComponentFixture<Host>;
+  let card: DemoCard;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-10T12:00') });
@@ -78,6 +81,7 @@ describe('TimesDemo', () => {
     screen = installTestScreen(matching);
     TestBed.configureTestingModule({ providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
+    card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
     fixture.detectChanges();
     fixture.detectChanges();
   }
@@ -119,6 +123,10 @@ describe('TimesDemo', () => {
     return columns().map((column) =>
       all('.pill-view .label', column).map(({ textContent }) => textContent.replace(/\s+/g, '')),
     );
+  }
+
+  function says(): string {
+    return TestBed.inject(TranslocoService).translate(`landing.tour.steps.times.${card.says()}`);
   }
 
   function played(): boolean {
@@ -175,8 +183,29 @@ describe('TimesDemo', () => {
     },
   );
 
+  it('says what its hand does, before it does it', async () => {
+    show({ [TOUCH]: true });
+    const said: unknown[] = [];
+    let phrase = '';
+    await playUntil(() => {
+      if (says() !== phrase) {
+        phrase = says();
+        said.push([phrase, marked().map(({ length }) => length), saved().flat()]);
+      }
+      return played();
+    });
+
+    // With the hours marked in each column and the times saved by then; the first, at rest yet.
+    expect(said).toEqual([
+      ['Afina las horas', [0, 0, 1, 0], []],
+      ['Cada día, las suyas', [2, 0, 0, 0], []],
+      ['Ajusta al cuarto de hora', [2, 4, 0, 0], ['10:00→13:00', '12:00']],
+      ['Edita lo guardado', [2, 4, 1, 0], ['10:00→13:00', '12:00', '13:00→16:00']],
+    ]);
+  });
+
   it('edits again a time whose edit a press of the visitor ended', async () => {
-    show();
+    show({ [TOUCH]: true });
     let pressed = 0;
     await playUntil(() => {
       const label = saved()[3]?.[0];
