@@ -13,6 +13,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { SignedInAccount } from '@qando/contracts';
 import type { EventDetails } from '@qando/domain';
 import { Session } from '../../core/auth/session';
+import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
 import { type DateSelection, asksForTimes } from './date-selection';
@@ -37,6 +38,7 @@ const TIMES_STEP = 3;
   selector: 'app-create-page',
   imports: [
     CreateDone,
+    GiveWay,
     StepStack,
     Step,
     TranslocoPipe,

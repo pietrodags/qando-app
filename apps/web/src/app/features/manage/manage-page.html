@@ -3,7 +3,7 @@
     @let shown = view.value();
     @switch (shown.kind) {
       @case ('managed') {
-        <article class="card" appArrival>
+        <article class="card" appArrival appGiveWay>
           <p class="corner">{{ 'manage.cornerLabel' | transloco }}</p>
           <div class="heading" [class.with-back]="trail().back">
             @if (trail().back; as back) {

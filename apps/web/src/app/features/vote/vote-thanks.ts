@@ -37,7 +37,7 @@ export class VoteThanks {
 
   constructor() {
     afterNextRender(() => {
-      this.pageFocus.moveTo(this.heading().nativeElement);
+      this.pageFocus.moveTo(this.heading().nativeElement, { preventScroll: true });
     });
   }
 

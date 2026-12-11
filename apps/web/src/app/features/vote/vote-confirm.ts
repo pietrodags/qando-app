@@ -59,8 +59,8 @@ export class VoteConfirm {
       this.sendButton().nativeElement.focus();
     });
     inject(DestroyRef).onDestroy(() => {
-      // Once what it covered is no longer inert. A sent vote removes the opener, and a step being
-      // left keeps it inert until it is still: neither takes the focus back.
+      // Once what it covered is no longer inert. A sent vote or a step being left keeps the opener
+      // inert until it is still, or removes it: neither takes the focus back.
       queueMicrotask(() => {
         if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
       });

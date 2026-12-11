@@ -8,6 +8,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { ManagedEvent, Option } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { TestTransition } from '../../../test/scrolling-page';
 import { backTrail } from '../../shared/ui/back-link';
 import { EventManagement } from './event-management';
 import { ManagePage } from './manage-page';
@@ -80,6 +82,10 @@ describe('ManagePage', () => {
       this.dispatchEvent(new Event('close'));
     };
     localStorage.clear();
+    configure();
+  });
+
+  function configure({ animationsEnabled = false } = {}): void {
     TestBed.configureTestingModule({
       imports: [ManagePage],
       providers: [
@@ -88,10 +94,11 @@ describe('ManagePage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
+      animationsEnabled,
     });
     httpTesting = TestBed.inject(HttpTestingController);
     TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
-  });
+  }
 
   afterEach(() => {
     httpTesting.verify();
@@ -309,9 +316,7 @@ describe('ManagePage', () => {
     expect(tip()?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('shows the event cancelled once the organizer cancels it, with the text to forward', async () => {
-    await opened(cena);
-
+  async function cancel(): Promise<void> {
     element().querySelector<HTMLButtonElement>('app-cancel-event button.cancel')!.click();
     await fixture.whenStable();
     [...element().querySelectorAll<HTMLButtonElement>('dialog button')]
@@ -322,6 +327,36 @@ describe('ManagePage', () => {
     expect(cancelling.request.method).toBe('DELETE');
     cancelling.flush({ title: 'Cena de verano' });
     await update();
+  }
+
+  it('keeps the management under the cancelled card until it has come', async () => {
+    // What leaves is held on the page by Angular's leave animations, off in tests by default.
+    TestBed.resetTestingModule();
+    configure({ animationsEnabled: true });
+    installTestScreen();
+    const fade = new TestTransition('opacity');
+    HTMLElement.prototype.animate = () => fade;
+    try {
+      await opened(cena);
+
+      await cancel();
+
+      expect(element().querySelector<HTMLElement>('article.card')?.inert).toBe(true);
+      expect(text('app-vote-ended h2')).toBe('Evento cancelado');
+
+      fade.finish();
+      await settle();
+
+      expect(element().querySelector('article.card')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    }
+  });
+
+  it('shows the event cancelled once the organizer cancels it, with the text to forward', async () => {
+    await opened(cena);
+
+    await cancel();
 
     expect(element().querySelector('article.card')).toBeNull();
     expect(text('app-vote-ended h1')).toBe('Cena de verano');

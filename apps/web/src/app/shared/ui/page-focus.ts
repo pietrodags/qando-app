@@ -48,10 +48,10 @@ export class PageFocus {
     this.askedFrom = this.document.activeElement;
   }
 
-  moveTo(element: HTMLElement | null | undefined): void {
+  moveTo(element: HTMLElement | null | undefined, options?: FocusOptions): void {
     if (!element) return;
     const focused = this.document.activeElement;
-    if (focused === this.askedFrom || focused?.contains(element)) element.focus();
+    if (focused === this.askedFrom || focused?.contains(element)) element.focus(options);
   }
 }
 

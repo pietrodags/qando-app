@@ -17,6 +17,7 @@ import { type RequestFailure, requestFailure, waiting } from '../../core/api/req
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
+import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { type Answers, allAvailable, resumed } from './answers';
 import { MyVotes } from './my-votes';
@@ -53,6 +54,7 @@ type Refusal =
   selector: 'app-vote-page',
   imports: [
     ErrorState,
+    GiveWay,
     NgTemplateOutlet,
     LoadingState,
     NotFoundCard,

@@ -16,6 +16,7 @@ import { requestFailure } from '../../core/api/request-failure';
 import { signInFrom } from '../../core/auth/sign-in-return';
 import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
+import { GiveWay } from '../../shared/ui/give-way';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { ShareLinks } from '../../shared/ui/share-links';
@@ -42,6 +43,7 @@ import { FinalDate, type FinalDateNotice } from './final-date';
     EventEmails,
     EventLinks,
     FinalDate,
+    GiveWay,
     HoverTip,
     LoadingState,
     RouterLink,
