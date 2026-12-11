@@ -17,6 +17,8 @@ interface Card {
 interface Frame {
   readonly going: Card | null;
   readonly coming: Card | null;
+  /** The opacity, in the card that comes, of its first words; 0 where they come with it. */
+  readonly words: number;
   /** How far down the page is scrolled. */
   readonly scroll: number;
 }
@@ -24,7 +26,11 @@ interface Frame {
 /** Each frame from before `act` to a while after `going` has left the page. */
 async function framesWhile(
   page: Page,
-  { going, coming }: { readonly going: string; readonly coming: string },
+  {
+    going,
+    coming,
+    words,
+  }: { readonly going: string; readonly coming: string; readonly words?: string },
   act: () => Promise<void>,
 ): Promise<Frame[]> {
   const recording = page.evaluate(
@@ -42,6 +48,7 @@ async function framesWhile(
           frames.push({
             going: card(selectors.going),
             coming: card(selectors.coming),
+            words: selectors.words ? (card(selectors.words)?.opacity ?? 0) : 0,
             scroll: window.scrollY,
           });
           if (!frames.at(-1)?.going) left = Math.min(left, performance.now());
@@ -50,7 +57,7 @@ async function framesWhile(
         };
         frame();
       }),
-    { going, coming },
+    { going, coming, words: words && `${coming} ${words}` },
   );
   await act();
   return recording;
@@ -63,7 +70,10 @@ function expectRelay(frames: readonly Frame[]): void {
     const through = (1 - (going?.opacity ?? 0)) * (1 - (coming?.opacity ?? 0));
     expect(through, `the page seen through the cards, frame ${String(place)}`).toBeLessThan(0.1);
   }
-  for (const { going, coming } of together) {
+  for (const { going, coming, words } of together) {
+    const seen = coming?.opacity ?? NaN;
+    const mixed = Math.min((going?.opacity ?? NaN) * (1 - seen), seen * words);
+    expect(mixed, 'the words of both cards at once').toBeLessThan(0.2);
     // The card may come from a little under its place.
     expect(Math.abs((coming?.top ?? NaN) - (going?.top ?? NaN))).toBeLessThanOrEqual(30.5);
   }
@@ -107,7 +117,7 @@ test('the event created, "¡Hecho!" takes the place of the wizard, and the wizar
   await currentStep(page).locator('#organizer-name').fill('Ana');
   await stepsSettled(page);
   await scrolledDown(page);
-  const cards = { going: 'app-step-stack', coming: 'app-create-done' };
+  const cards = { going: 'app-step-stack', coming: 'app-create-done', words: 'h2' };
 
   expectRelay(
     await framesWhile(page, cards, async () => {
@@ -152,9 +162,13 @@ test('the vote sent, the thanks take the place of the steps', async ({ page }) =
   await scrolledDown(page);
 
   expectRelay(
-    await framesWhile(page, { going: 'app-step-stack', coming: 'app-vote-thanks' }, async () => {
-      await page.getByRole('button', { name: 'Confirmar mi voto' }).click();
-    }),
+    await framesWhile(
+      page,
+      { going: 'app-step-stack', coming: 'app-vote-thanks', words: 'h2' },
+      async () => {
+        await page.getByRole('button', { name: 'Confirmar mi voto' }).click();
+      },
+    ),
   );
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
 });
@@ -187,7 +201,7 @@ test('the event cancelled, its card takes the place of the management', async ({
   expectRelay(
     await framesWhile(
       page,
-      { going: 'app-manage-page article.card', coming: 'app-vote-ended' },
+      { going: 'app-manage-page article.card', coming: 'app-vote-ended', words: '> :first-child' },
       async () => {
         await page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click();
       },

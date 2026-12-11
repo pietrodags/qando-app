@@ -96,6 +96,13 @@ describe('GiveWay', () => {
     expect(find('.done')).not.toBeNull();
   });
 
+  it('has the pieces of a card that arrives in its place wait for its words to be covered', async () => {
+    await finish();
+
+    expect(find('.done')?.style.getPropertyValue('--arrive-wait')).toBe('var(--q-duration-quick)');
+    expect(find('main')?.style.getPropertyValue('--arrive-wait')).toBe('');
+  });
+
   it('goes also when its fade is cut short', async () => {
     await finish();
 
@@ -151,9 +158,11 @@ describe('GiveWay', () => {
   it('goes at once with reduced motion, the page at its top', async () => {
     installTestScreen({ '(prefers-reduced-motion: reduce)': true });
     page.scroll(300);
+    find('.inside')?.focus();
 
     await finish();
 
+    expect(document.activeElement).toBe(document.body);
     expect(find('form')).toBeNull();
     expect(find('.done')).not.toBeNull();
     expect(page.y()).toBe(0);
