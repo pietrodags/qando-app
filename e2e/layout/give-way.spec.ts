@@ -245,3 +245,24 @@ test.describe('the event cancelled', () => {
     });
   }
 });
+
+test('an assistant allowed, the card that says to go back to it takes the place of the consent', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/connecting-application', (route) =>
+    route.fulfill({ json: { name: 'Claude', host: 'claude.example' } }),
+  );
+  await page.route('**/api/auth/oauth2/consent', (route) =>
+    route.fulfill({ json: { redirect: true, url: 'cursor://mcp/callback?code=c0de' } }),
+  );
+  await page.goto('/connect?response_type=code&sig=abc');
+  await expect(page.getByRole('heading', { name: 'Conectar Claude con qando' })).toBeFocused();
+  await scrolledDown(page);
+
+  await expectRelay(
+    page,
+    { going: '.card:has(.can)', coming: '.card:not(:has(.can))', words: 'h1' },
+    () => page.getByRole('button', { name: 'Permitir' }).click(),
+  );
+  await expect(page.getByRole('heading', { name: 'Vuelve a Claude' })).toBeFocused();
+});

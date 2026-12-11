@@ -1,6 +1,7 @@
 @use 'answers';
 @use 'arrival';
 @use 'breakpoints' as bp;
+@use 'give-way';
 @use 'sign-in-texts';
 
 :host {
@@ -10,8 +11,9 @@
 // The same card as the sign-in page's (`sign-in-page.scss`), kept so by hand: the consent is asked
 // where signing in was.
 .page {
-  display: flex;
-  justify-content: center;
+  @include give-way.box;
+
+  justify-items: center;
   padding: var(--q-space-8) var(--q-page-gutter);
 }
 
