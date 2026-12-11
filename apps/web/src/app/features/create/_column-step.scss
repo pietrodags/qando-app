@@ -115,10 +115,6 @@ app-column-arrow {
   width: var(--column-width);
 }
 
-app-step-pager {
-  margin-top: var(--q-space-6);
-}
-
 // The room over the arrows, all in one box for it to glide as the counter comes and goes.
 .over-arrows app-option-counter {
   min-height: var(--q-space-6);
@@ -131,11 +127,4 @@ app-step-pager {
     min-height: calc(var(--q-space-4) + var(--q-space-11));
     padding-top: var(--q-space-4);
   }
-}
-
-// The row of the "+" button has it in the middle of its `--q-space-11`, room enough over the
-// arrows: a short phone has no more to spare for the step to end on screen.
-.tools + app-step-pager,
-.over-arrows + app-step-pager {
-  margin-top: 0;
 }

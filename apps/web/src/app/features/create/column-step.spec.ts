@@ -23,9 +23,10 @@ describe('What is under the hours', () => {
     const marked = after('2026-07-01', { marked: [TEN], saved: [NINE] });
     expect(marked).toBe(underHours(SAVED));
 
-    expect(underHours(withTimes(NO_DATES, '2026-07-01', { marked: [NINE], saved: [] }))).toBe(
-      underHours(NO_DATES),
-    );
+    const none: DateSelection = { ...SAVED, times: {} };
+    const first = withTimes(none, '2026-07-01', { marked: [NINE], saved: [] });
+    expect(first).not.toEqual(none);
+    expect(underHours(first)).toBe(underHours(none));
   });
 
   it('is another as a time is saved or deleted', () => {

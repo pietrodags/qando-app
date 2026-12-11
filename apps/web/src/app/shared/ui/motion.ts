@@ -446,7 +446,7 @@ export class Motion {
       },
     });
     this.glides.set(box, { fills, feet: carried, glide, follow, cut });
-    // The last of the engine's frame: by then every glide has told how far it is.
+    // Added after every glide's tween, so that the engine plays it after them in each frame.
     this.follower?.kill();
     this.follower = engine.to(
       { done: 0 },

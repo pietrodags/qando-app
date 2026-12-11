@@ -271,15 +271,17 @@ describe('Grow', () => {
     it('leaves the page scrolled as it was as it measures what is gliding', async () => {
       await render();
       await save(1, 60);
-      const { style } = get('.box');
-      const cut = vi.spyOn(style, 'removeProperty').mockImplementation(() => {
-        scrolledTo = 360;
-        return '';
+      const box = get('.box');
+      const computed = vi.spyOn(window, 'getComputedStyle');
+      const measure = computed.getMockImplementation();
+      if (measure === undefined) throw new Error('No heights installed');
+      computed.mockImplementation((element, pseudo) => {
+        if (parseFloat(box.style.height) !== 100) scrolledTo = 360;
+        return measure(element, pseudo);
       });
 
-      TestBed.inject(Motion).growth(get('.card'));
+      expect(TestBed.inject(Motion).growth(get('.card'))).toBe(-20);
 
-      expect(cut).toHaveBeenCalled();
       expect(scrolledTo).toBe(400);
     });
 
