@@ -164,6 +164,25 @@ describe('DatesDemo', () => {
     ]);
   });
 
+  it('marks days of the next month also on a page open since another', async () => {
+    show(false, true);
+    vi.setSystemTime(new Date('2027-01-10T12:00'));
+
+    fixture.componentInstance.turn.set('rest');
+    fixture.componentInstance.turn.set('play');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(marked()).toEqual(['2027-02-03', '2027-02-05']);
+
+    fixture.componentInstance.turn.set('rest');
+    vi.setSystemTime(new Date('2027-02-10T12:00'));
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(marked()).toEqual(['2027-03-04', '2027-03-05', '2027-03-06']);
+  });
+
   it('asks again for the "+" that a tap of the visitor took away', async () => {
     show(true);
     let tapped = false;

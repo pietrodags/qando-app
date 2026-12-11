@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { columnsOnScreen } from '../create/column-strip';
 import { type DateSelection, NO_DATES } from '../create/date-selection';
-import type { DayTimes } from '../create/day-times';
+import { type DayTimes, NO_TIMES } from '../create/day-times';
 import { WizardTimes } from '../create/wizard-times';
 import { type Actor, Demo, type Slide } from './demo-card';
 import { dayOf, demoMonth } from './demo-days';
@@ -72,7 +72,7 @@ const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] 
 export class TimesDemo extends Demo {
   private readonly injector = inject(Injector);
   protected readonly onScreen = columnsOnScreen();
-  /** The times of its first days; none, those of its tile. */
+  /** By its days, in order; `null` for what its tile shows. */
   private readonly times = signal<readonly DayTimes[] | null>(null);
   protected readonly take = signal<number>(0);
   protected readonly place = linkedSignal<number, number>({
@@ -83,14 +83,13 @@ export class TimesDemo extends Demo {
     this.take();
     const month = demoMonth();
     const singles = DAYS.map(([week, weekday]) => dayOf(month, week, weekday));
-    const shown = this.times();
-    const times: Record<string, DayTimes> = {};
-    singles.forEach((day, column) => {
-      // Its tile looks at the last column on screen.
-      const inTile = column === this.onScreen() - 1 ? AT_TEN : undefined;
-      const ofDay = shown === null ? inTile : shown[column];
-      if (ofDay) times[day] = ofDay;
-    });
+    const shown = this.times() ?? this.timesOfTile();
+    const times = Object.fromEntries(
+      singles.flatMap((day, column) => {
+        const ofDay = shown[column];
+        return ofDay ? [[day, ofDay]] : [];
+      }),
+    );
     return { ...NO_DATES, timed: true, singles, times };
   });
 
@@ -137,10 +136,15 @@ export class TimesDemo extends Demo {
     await this.drag(actor, 3, 13, 16);
     await this.save(actor, 3, 16);
     await actor.say('edit');
-    await this.edit(actor, 3);
+    await actor.click(this.part(`${columnOf(3)} .pill-view`), ON_PILL, 520);
+    await actor.wait(200);
     await this.later(actor, 3, 13);
-    await this.edit(actor, 3);
     await this.later(actor, 3, 13);
+  }
+
+  /** It looks at the last column on screen. */
+  private timesOfTile(): readonly DayTimes[] {
+    return [...Array<DayTimes>(this.onScreen() - 1).fill(NO_TIMES), AT_TEN];
   }
 
   private start(times: readonly DayTimes[] | null): void {
@@ -210,14 +214,6 @@ export class TimesDemo extends Demo {
       await actor.click(this.part(plus), MIDDLE, 420);
     }
     await actor.wait(200);
-  }
-
-  /** Edits a day's saved time, unless it is being edited: a press of the visitor's ends an edit. */
-  private async edit(actor: Actor, column: number): Promise<void> {
-    while (this.find(`${columnOf(column)} .row.edited`) === null) {
-      await actor.click(this.part(`${columnOf(column)} .pill-view`), ON_PILL, 520);
-      await actor.wait(200);
-    }
   }
 
   private async later(actor: Actor, column: number, hour: number): Promise<void> {

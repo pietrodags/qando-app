@@ -1,5 +1,5 @@
 import { Component, ViewEncapsulation, forwardRef, signal } from '@angular/core';
-import { type DateSelection, NO_DATES } from '../create/date-selection';
+import { type DateRange, type DateSelection, NO_DATES } from '../create/date-selection';
 import { WizardDates } from '../create/wizard-dates';
 import { type Actor, Demo, type Slide } from './demo-card';
 import { dayOf, demoMonth } from './demo-days';
@@ -36,26 +36,19 @@ export class DatesDemo extends Demo {
   /** The "+" of the range shows, as with a mouse over it. */
   protected readonly offering = signal<boolean>(false);
 
-  override get slides(): readonly Slide[] {
-    const alone = { ...NO_DATES, singles: [this.dateOf(0, 2), this.dateOf(0, 4)] };
-    const range = { start: this.dateOf(1, 1), end: this.dateOf(1, 4) };
-    const over = { start: this.dateOf(1, 3), end: this.dateOf(1, 6) };
-    const both = { ...alone, ranges: [over], saved: [range] };
-    return [
-      this.slide('asks', alone),
-      this.slide('range', { ...alone, ranges: [range] }, true),
-      this.slide('overlap', both),
-      this.slide('hours', { ...both, timed: true }),
-    ];
-  }
+  override readonly slides = [
+    this.slide('asks', () => this.alone()),
+    this.slide('range', () => ({ ...this.alone(), ranges: [this.days(1, 1, 4)] }), true),
+    this.slide('overlap', () => this.overlapped()),
+    this.slide('hours', () => ({ ...this.overlapped(), timed: true })),
+  ];
 
   override reset(): void {
-    this.startFrom(NO_DATES);
+    this.startFrom(() => NO_DATES);
   }
 
   override rest(): void {
-    const range = { start: this.dateOf(0, 3), end: this.dateOf(0, 5) };
-    this.startFrom({ ...NO_DATES, ranges: [range] });
+    this.startFrom(() => ({ ...NO_DATES, ranges: [this.days(0, 3, 5)] }));
   }
 
   override async play(actor: Actor): Promise<void> {
@@ -75,7 +68,15 @@ export class DatesDemo extends Demo {
     await actor.wait(500);
   }
 
-  private slide(phrase: string, selection: DateSelection, offering = false): Slide {
+  private alone(): DateSelection {
+    return { ...NO_DATES, singles: [this.dateOf(0, 2), this.dateOf(0, 4)] };
+  }
+
+  private overlapped(): DateSelection {
+    return { ...this.alone(), ranges: [this.days(1, 3, 6)], saved: [this.days(1, 1, 4)] };
+  }
+
+  private slide(phrase: string, selection: () => DateSelection, offering = false): Slide {
     return {
       phrase,
       show: () => {
@@ -85,10 +86,10 @@ export class DatesDemo extends Demo {
     };
   }
 
-  private startFrom(selection: DateSelection): void {
+  private startFrom(selection: () => DateSelection): void {
     this.offering.set(false);
     this.month.set(demoMonth());
-    this.selection.set(selection);
+    this.selection.set(selection());
     this.take.update((take) => take + 1);
   }
 
@@ -109,6 +110,10 @@ export class DatesDemo extends Demo {
 
   private day(week: number, weekday: number): Element {
     return this.part(`[data-date="${this.dateOf(week, weekday)}"]`);
+  }
+
+  private days(week: number, from: number, to: number): DateRange {
+    return { start: this.dateOf(week, from), end: this.dateOf(week, to) };
   }
 
   private dateOf(week: number, weekday: number): string {

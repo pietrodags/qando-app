@@ -62,22 +62,26 @@ h3 {
   bottom: var(--q-space-8);
   left: 50%;
   z-index: var(--q-z-cell-raised);
-  visibility: hidden;
-  opacity: 0;
   translate: -50% 0;
-  transition:
-    opacity var(--q-duration-base) var(--q-ease),
-    visibility var(--q-duration-base) var(--q-ease);
-}
-
-.shown {
-  visibility: visible;
-  opacity: 1;
 }
 
 .dots {
   display: flex;
   gap: var(--q-space-4);
+}
+
+.dots,
+.pause {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--q-duration-base) var(--q-ease),
+    visibility var(--q-duration-base) var(--q-ease);
+
+  &.shown {
+    visibility: visible;
+    opacity: 1;
+  }
 }
 
 .pause {
@@ -94,7 +98,9 @@ h3 {
   pointer-events: auto;
   translate: 0 -50%;
 
-  @include controls.line-icon-hover;
+  &.shown {
+    @include controls.line-icon-hover;
+  }
 
   svg {
     width: var(--q-icon-size);

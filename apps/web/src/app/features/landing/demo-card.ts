@@ -27,7 +27,7 @@ const SLIDE_MS = 3000;
 
 const STOPPED = Symbol('stopped');
 
-/** `rest`: what the card shows as a tile. `pause`: as it is, on its way from or to a tile. */
+/** `rest`: what the card shows as a tile. `pause`: as it is. */
 export type Turn = 'play' | 'pause' | 'rest';
 
 /** What a demo's script can do; once the demo stops, whatever it waits for rejects and ends it. */
@@ -49,7 +49,6 @@ export interface Actor {
   fadeTo(change: () => void, ms?: number): void;
 }
 
-/** A still of a demo, as it is at one point of its play. */
 export interface Slide {
   /** As for `Actor.say`. */
   readonly phrase: string;
@@ -179,6 +178,10 @@ export class DemoCard {
     this.run.stopped = true;
     this.run = null;
     this.hand.withdraw();
+    const face = this.face().nativeElement;
+    for (const animation of face.getAnimations({ subtree: true })) {
+      if (animation.effect?.getTiming().iterations === Infinity) animation.pause();
+    }
   }
 
   private rest(): void {

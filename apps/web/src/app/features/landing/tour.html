@@ -48,8 +48,8 @@
         </div>
       </article>
     }
-    <div class="foot" [class.shown]="dotted()">
-      <div class="dots" aria-hidden="true">
+    <div class="foot">
+      <div class="dots" aria-hidden="true" [class.shown]="dotted()">
         @for (step of steps; track step.key) {
           <span class="dot" [class.current]="current() === $index"></span>
         }
@@ -57,6 +57,7 @@
       <button
         type="button"
         class="pause"
+        [class.shown]="pausable()"
         [attr.aria-label]="'landing.tour.' + (paused() ? 'play' : 'pause') | transloco"
         (click)="paused.set(!paused())"
       >

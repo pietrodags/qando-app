@@ -237,7 +237,7 @@ describe('Tour', () => {
     expect(boxes()).toEqual(boxesOf(row(-TOP / 900)));
     expect(turns()).toEqual(['rest', 'rest', 'rest', 'rest']);
     expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'paso 4']);
-    expect(one('.foot').classList.contains('shown')).toBe(false);
+    expect(one('.dots').classList.contains('shown')).toBe(false);
   });
 
   it('looks in each tile at its own detail of its step', () => {
@@ -265,6 +265,38 @@ describe('Tour', () => {
       '268.50px 121.90px',
       '230.70px -23.00px',
     ]);
+  });
+
+  it('looks at the link of the last step where that is what it shows', async () => {
+    screen.set('(prefers-reduced-motion: reduce)', true);
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.closest('.posed');
+    });
+    const aside = (): string => all('.posed').at(-1)!.style.transformOrigin;
+    const leave = (): void => {
+      scroll(3 * (HOLD + MOVE) - MOVE / 2);
+    };
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.matches('app-create-done .link') ? 300 : 0;
+    });
+    show();
+    scroll(3 * (HOLD + MOVE));
+    size = { ...SCREEN, cardHeights: [300, 301, 302, 400] };
+    leave();
+    const atNothing = parseFloat(aside());
+
+    scroll(3 * (HOLD + MOVE));
+    await vi.advanceTimersByTimeAsync(6000);
+    fixture.detectChanges();
+    size = { ...SCREEN, cardHeights: [300, 301, 302, 500] };
+    leave();
+
+    expect(one('app-create-done')).not.toBeNull();
+    expect(parseFloat(aside()) - atNothing).toBeCloseTo(300);
   });
 
   it('follows its own move over what comes before it', () => {
@@ -373,13 +405,23 @@ describe('Tour', () => {
       expect(drawn()).toBe(pause);
     });
 
-    it('is there with the dots alone', () => {
+    it('is there once the row has opened', () => {
       show();
-      expect(button().closest('.foot')!.classList).not.toContain('shown');
+      expect(button().classList).not.toContain('shown');
 
       scroll(0);
 
-      expect(button().closest('.foot')!.classList).toContain('shown');
+      expect(button().classList).toContain('shown');
+    });
+
+    it('stays while the last card is in sight, as it leaves with the page', () => {
+      show();
+
+      scroll(TOUR_SCREENS - 1 + 0.87);
+      expect(button().classList).toContain('shown');
+
+      scroll(TOUR_SCREENS - 1 + 0.88);
+      expect(button().classList).not.toContain('shown');
     });
   });
 
@@ -598,7 +640,7 @@ describe('Tour', () => {
       all('.dot')
         .map((dot) => (dot.classList.contains('current') ? 'o' : '.'))
         .join('');
-    const shown = (): boolean => one('.foot').classList.contains('shown');
+    const shown = (): boolean => one('.dots').classList.contains('shown');
 
     scroll((-0.5 * TOP) / 900);
     expect(shown()).toBe(false);

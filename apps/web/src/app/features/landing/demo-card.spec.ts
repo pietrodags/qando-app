@@ -356,6 +356,24 @@ describe('DemoCard', () => {
     expect(target().textContent).toBe('ab');
   });
 
+  it('stops what goes on by itself too when paused, and nothing that ends', async () => {
+    const animation = (iterations: number) => ({
+      effect: { getTiming: () => ({ iterations }) },
+      pause: vi.fn<() => void>(),
+    });
+    const [endless, ending] = [animation(Infinity), animation(1)];
+    await turn('play');
+    const asked = vi
+      .spyOn(element('.face'), 'getAnimations')
+      .mockReturnValue([ending, endless] as never);
+
+    await turn('pause');
+
+    expect(asked).toHaveBeenCalledWith({ subtree: true });
+    expect(endless.pause).toHaveBeenCalledOnce();
+    expect(ending.pause).not.toHaveBeenCalled();
+  });
+
   it('starts over when it plays after a pause', async () => {
     await turn('play');
     await pass(250);

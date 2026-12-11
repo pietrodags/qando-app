@@ -82,7 +82,7 @@ const STEPS: readonly Step[] = [
   {
     key: 'finish',
     shot: {
-      focus: '.nav-button',
+      focus: '.nav-button, app-create-done .link',
       nudge: { x: -0.11, y: -0.1 },
       at: 0.44,
       zoom: 1.08,
@@ -150,6 +150,7 @@ export class Tour {
   protected readonly asking = signal<number | null>(null);
   protected readonly current = signal<number>(0);
   protected readonly dotted = signal<boolean>(false);
+  protected readonly pausable = signal<boolean>(false);
 
   constructor() {
     const listening = new AbortController();
@@ -204,7 +205,8 @@ export class Tour {
     this.playOpening(focus === 0 ? screen : null, top);
     this.draw(row, measured, focus);
     const last = this.cards().at(-1)?.nativeElement.style;
-    if (last) last.opacity = String(Number((1 - fadedAt(screens)).toFixed(3)));
+    const faded = fadedAt(screens);
+    if (last) last.opacity = String(Number((1 - faded).toFixed(3)));
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;
@@ -213,6 +215,7 @@ export class Tour {
     this.current.set(nearest);
     const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
     this.dotted.set(open > 0.5 && left <= END_SLACK);
+    this.pausable.set(open > 0.5 && faded < 1);
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
   }
 

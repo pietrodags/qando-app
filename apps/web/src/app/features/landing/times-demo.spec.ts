@@ -286,17 +286,26 @@ describe('TimesDemo', () => {
     expect(marked()).toEqual(before);
   });
 
-  it('edits again a time whose edit a press of the visitor ended', async () => {
+  it('keeps its hours as it plays when another number of columns fits', async () => {
+    show();
+    await playUntil(() => marked()[0]?.length === 2);
+
+    screen.set(WIDE, true);
+    fixture.detectChanges();
+
+    expect(marked()).toEqual([['9:00', '11:00'], [], [], []]);
+  });
+
+  it('goes on with its edit when the visitor presses the page', async () => {
     show({ [TOUCH]: true });
     let pressed = 0;
     await playUntil(() => {
       const label = saved()[3]?.[0];
-      if (
-        (pressed === 0 && label === '13:00→16:00' && all('.row.edited').length > 0) ||
-        (pressed === 1 && label === '13:15→16:00')
-      ) {
+      if (all('.row.edited').length > 0 && label === ['13:00→16:00', '13:15→16:00'][pressed]) {
         pressed++;
         document.body.click();
+        fixture.detectChanges();
+        expect(all('.row.edited')).not.toEqual([]);
       }
       return played();
     });
