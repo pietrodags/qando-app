@@ -16,7 +16,7 @@ import {
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-/** How long the frames are recorded for: the motion takes 0.4 s, and the press a moment. */
+/** How long the frames are recorded for once the motion may start: it takes 0.4 s. */
 const RECORDED_MS = 1200;
 
 const TELLING_PX = 8;
@@ -34,10 +34,10 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
   // The engine reads the clock once a frame.
   await nextFrames(page);
   const recording = currentStep(page).evaluate(
-    (card, { ms, selector }) =>
+    (card, { ms, selector, held }) =>
       new Promise<Frame[]>((resolve, reject) => {
         const frames: Frame[] = [];
-        const start = performance.now();
+        let released = NaN;
         const frame = (): void => {
           const below = card.querySelector(selector);
           if (!below) {
@@ -50,13 +50,14 @@ async function framesWhile(page: Page, under: string, act: () => Promise<void>):
             under: below.getBoundingClientRect().top - top,
             at: Date.now(),
           });
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve(frames);
+          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
+          if (performance.now() - released > ms) resolve(frames);
+          else requestAnimationFrame(frame);
         };
         // As it is before the press, whose frame may be the next one.
         frame();
       }),
-    { ms: RECORDED_MS, selector: under },
+    { ms: RECORDED_MS, selector: under, held: now },
   );
   await act();
   await nextFrames(page);
@@ -180,6 +181,28 @@ test('The card shrinks smoothly as the fifth time of a column is deleted, and wi
     deleted.map(({ card }) => card),
     // On a phone the hours may take the room that the arrows leave.
     (page.viewportSize()?.width ?? 0) < 650 ? 0 : -20,
+  );
+});
+
+test('On a phone the card moves smoothly as the hours of every day take a row back with a time deleted', async ({
+  page,
+}) => {
+  const { width } = page.viewportSize() ?? { width: 0 };
+  test.skip(width >= 650, 'only on a phone the hours give rows up');
+  // As tall as this, the third time of the second day takes the row.
+  await page.setViewportSize({ width, height: 770 });
+  await openTimes(page, { running: true });
+  const [one, two] = [columns(page).first(), columns(page).nth(1)];
+  for (const hour of [9, 10]) await save(page, one, hour);
+  for (const hour of [9, 10, 11]) await save(page, two, hour);
+  await still(page);
+
+  const deleted = await framesWhile(page, 'app-step-pager', () =>
+    press(page, two.locator('app-saved-pills .remove').last()),
+  );
+  expectSmooth(
+    deleted.map(({ card }) => card),
+    0,
   );
 });
 

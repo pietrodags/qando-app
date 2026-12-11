@@ -20,6 +20,7 @@ import { ColumnStrip, columnsOnScreen } from './column-strip';
 import { type DateSelection, isFull, withTimes } from './date-selection';
 import type { DayTimes } from './day-times';
 import { HourColumn } from './hour-column';
+import { underHours } from './column-step';
 import { OptionCounter, isCounting } from './option-counter';
 import { ColumnArrow } from './column-arrow';
 import { PartHandover } from './part-handover';
@@ -93,8 +94,11 @@ export class WizardTimes {
   protected readonly years = computed<ColumnYears>(() => this.window().years);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  /** The trash that comes where its place (`aside`) is not kept makes the step taller. */
   protected readonly counting = computed<boolean>(() => isCounting(this.selection()));
+  protected readonly roomChange = computed<string | null>(() =>
+    this.wide() ? null : underHours(this.selection()),
+  );
+  /** The trash that comes where its place (`aside`) is not kept makes the step taller. */
   protected readonly room = screenRoom(
     this.host,
     { boxes: '.hours', end: STEP_CARD, aside: '.clear-place' },

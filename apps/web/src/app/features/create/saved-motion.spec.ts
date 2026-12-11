@@ -2,7 +2,7 @@ import { Component, type Type, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installHeights } from '../../../test/heights';
-import { installTestScreen } from '../../../test/media-queries';
+import { type TestScreen, installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Motion } from '../../shared/ui/motion';
@@ -54,6 +54,7 @@ const JUNE_20 = { start: '2026-06-20', end: '2026-06-21' };
 const JUNE_25 = { start: '2026-06-25', end: '2026-06-27' };
 
 describe('The motion of what is saved', () => {
+  let screen: TestScreen;
   let clock: MotionClock;
   let resizes: TestResizeObserver;
   let page: HTMLElement;
@@ -64,7 +65,7 @@ describe('The motion of what is saved', () => {
     TestBed.configureTestingModule({ animationsEnabled: true, providers: [provideI18n()] });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 5, 15, 12));
-    installTestScreen();
+    screen = installTestScreen();
     installHeights();
     clock = installMotionClock();
     resizes = installResizeObserver();
@@ -227,6 +228,59 @@ describe('The motion of what is saved', () => {
       expect(get('.clear-box').style.height).toBe('40px');
     });
 
+    describe('of several days', () => {
+      async function saveOnTheFirst(): Promise<readonly HTMLElement[]> {
+        const fixture = await render(TimesHost, (host) => {
+          host.selection.update((selection) => ({
+            ...selection,
+            singles: JULY_AND_ON.slice(0, 2),
+          }));
+        });
+        const lists = [...page.querySelectorAll<HTMLElement>('.lists')];
+        for (const list of lists) list.dataset['height'] = '300';
+        resizes.draw();
+
+        fixture.componentInstance.selection.update((selection) => ({
+          ...selection,
+          times: { '2026-07-01': { ...NO_TIMES, saved: [{ kind: 'single', at: '09:00' }] } },
+        }));
+        await fixture.whenStable();
+        return [...page.querySelectorAll<HTMLElement>('.lists-box')];
+      }
+
+      it('glides the lists of them all where a time saved on one changes the room of every list', async () => {
+        const boxes = await saveOnTheFirst();
+
+        expect(boxes.map(({ style }) => style.height)).toEqual(['300px', '300px']);
+      });
+
+      it('glides only the lists of the day where their room is not measured', async () => {
+        screen.set('(min-width: 650px)', true);
+
+        const boxes = await saveOnTheFirst();
+
+        expect(boxes.map(({ style }) => style.height)).toEqual(['300px', '']);
+      });
+
+      it('leaves them still as an hour is marked', async () => {
+        const fixture = await render(TimesHost, (host) => {
+          host.selection.update((selection) => ({
+            ...selection,
+            singles: JULY_AND_ON.slice(0, 2),
+          }));
+        });
+        resizes.draw();
+
+        fixture.componentInstance.selection.update((selection) => ({
+          ...selection,
+          times: { '2026-07-01': { ...NO_TIMES, marked: [{ kind: 'single', at: '09:00' }] } },
+        }));
+        await fixture.whenStable();
+
+        expect(get('.lists-box').getAttribute('style')).toBeNull();
+      });
+    });
+
     describe('as the options are counted', () => {
       const ONE_MORE = {
         '2026-07-01': {
@@ -271,6 +325,14 @@ describe('The motion of what is saved', () => {
           await count(host);
 
           expect(get('.lists-box').style.height).toBe('300px');
+        });
+
+        it(`leaves the hours still where the counter takes no room from them on ${step}`, async () => {
+          screen.set('(min-width: 650px)', true);
+
+          await count(host);
+
+          expect(get('.lists-box').style.height).toBe('');
         });
       }
     });

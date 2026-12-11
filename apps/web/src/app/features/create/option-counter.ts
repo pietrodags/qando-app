@@ -5,7 +5,6 @@ import { type DateSelection, optionCount } from './date-selection';
 
 const COUNTED_FROM = 50;
 
-/** Whether the `OptionCounter` of these dates says something. */
 export function isCounting(selection: DateSelection): boolean {
   return optionCount(selection) >= COUNTED_FROM;
 }
