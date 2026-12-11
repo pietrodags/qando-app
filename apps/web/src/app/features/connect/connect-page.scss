@@ -8,8 +8,6 @@
   display: block;
 }
 
-// The same card as the sign-in page's (`sign-in-page.scss`), kept so by hand: the consent is asked
-// where signing in was.
 .page {
   @include give-way.box;
 
@@ -24,6 +22,8 @@ app-error-state {
   max-width: var(--q-container-max);
 }
 
+// The same card as the sign-in page's (`sign-in-page.scss`), kept so by hand: the consent is asked
+// where signing in was.
 .card {
   display: flex;
   flex-direction: column;
