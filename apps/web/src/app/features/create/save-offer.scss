@@ -6,7 +6,8 @@
   align-items: center;
   // As tall with the button as without.
   min-height: var(--q-space-11);
-  margin-top: var(--q-space-4);
+  // Nearer to the trashes over it than to the arrows, which are as far as in the days' step.
+  margin: calc(var(--q-space-2) * -1) 0 var(--q-space-6);
 }
 
 .middle {
@@ -14,7 +15,7 @@
 }
 
 .adder {
-  @include controls.tool-button;
+  @include controls.plus-button;
 
   grid-column: 3;
   justify-self: end;

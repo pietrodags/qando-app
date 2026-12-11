@@ -1,3 +1,5 @@
+@use 'landing';
+
 // On top of the last step's own styles (`WizardFinish`).
 
 // The text area's three rows.
@@ -6,12 +8,12 @@
   color: var(--q-text-typed);
 }
 
-.note-to-come {
-  position: absolute;
+.to-come {
+  @include landing.to-come;
+
   // Its room over it counts as its own, as no margin does.
   margin-top: 0;
   padding-top: var(--q-space-4);
-  visibility: hidden;
 }
 
 .email-field {

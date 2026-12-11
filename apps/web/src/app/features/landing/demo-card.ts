@@ -11,6 +11,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { HOLD_MS } from '../../shared/ui/long-press';
 import { Motion } from '../../shared/ui/motion';
@@ -43,12 +44,13 @@ export interface Actor {
   up(): Promise<void>;
   click(target: Element, spot?: Spot, ms?: number): Promise<void>;
   drag(from: Element, to: Element, ms: number, spot?: Spot): Promise<void>;
+  /** Makes a change that shows something else whole: it fades to it, the hand gone. */
+  fadeTo(change: () => void, ms?: number): void;
 }
 
 /** What a `DemoCard` holds: a component that provides itself as this. */
 export abstract class Demo {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly motion = inject(Motion);
 
   /** Whether what it shows is a card itself, which takes the place of the one that holds it. */
   readonly ownCard: Signal<boolean> = signal(false).asReadonly();
@@ -63,10 +65,6 @@ export abstract class Demo {
   /** What is told of its hand until it `say`s another. */
   firstPhrase(): string {
     return 'asks';
-  }
-  /** How much taller than now the card will be as it plays, in pixels: as it is, once still. */
-  toGrow(): number {
-    return this.motion.growth(this.host);
   }
 
   protected part(selector: string): HTMLElement {
@@ -93,6 +91,7 @@ interface Run {
   styleUrl: './demo-card.scss',
   // The app's own handlers of a press anywhere on the page are the visitor's, not the demo's.
   template: `<div
+    #face
     class="face"
     [class.bare]="demo().ownCard()"
     inert
@@ -115,6 +114,8 @@ export class DemoCard {
   readonly turn = input.required<Turn>();
 
   protected readonly demo = contentChild.required(Demo);
+  private readonly face = viewChild.required<ElementRef<HTMLElement>>('face');
+  private readonly motion = inject(Motion);
   private readonly hand = inject(Hand);
   private readonly lens = inject(CardLens, { optional: true });
   private run: Run | null = null;
@@ -143,12 +144,21 @@ export class DemoCard {
     });
   }
 
+  /**
+   * How much taller than now it will be as its demo plays, in pixels: once still, and with what is
+   * yet to come, which the demo keeps the size of in an unseen box, `.to-come`.
+   */
+  toGrow(): number {
+    const face = this.face().nativeElement;
+    const toCome = face.querySelector<HTMLElement>('.to-come');
+    return this.motion.growth(face) + (toCome?.offsetHeight ?? 0);
+  }
+
   private play(): void {
     if (this.run !== null) return;
     if (lessMotion()) return;
     const run = { stopped: false };
     this.run = run;
-    this.rested = false;
     void this.loop(run);
   }
 
@@ -162,11 +172,15 @@ export class DemoCard {
   private rest(): void {
     if (this.rested) return;
     this.rested = true;
-    const rest = (): void => {
+    this.fadeTo(() => {
       this.showAtRest();
-    };
-    if (this.lens) this.lens.dissolve(rest);
-    else rest();
+    });
+  }
+
+  private fadeTo(change: () => void, ms?: number): void {
+    this.hand.withdraw();
+    if (this.lens) this.lens.dissolve(change, ms);
+    else change();
   }
 
   private showAtRest(): void {
@@ -185,10 +199,17 @@ export class DemoCard {
     const demo = this.demo();
     try {
       for (;;) {
-        demo.reset();
+        if (this.rested) demo.reset();
+        else {
+          this.fadeTo(() => {
+            demo.reset();
+          });
+        }
+        this.rested = false;
         this.say(demo.firstPhrase());
         await actor.wait(START_MS);
         await demo.play(actor);
+        this.hand.withdraw();
         await actor.wait(LOOP_PAUSE_MS);
       }
     } catch (error) {
@@ -227,6 +248,9 @@ export class DemoCard {
     return {
       touch: hand.touch,
       wait,
+      fadeTo: (change, ms) => {
+        this.fadeTo(change, ms);
+      },
       say: async (phrase) => {
         await wait(this.saidAt + SAID_MS - performance.now());
         this.say(phrase);

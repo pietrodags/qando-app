@@ -347,6 +347,20 @@ $least-target: calc(var(--q-space-8) + var(--q-space-2));
   }
 }
 
+// A button with a "+", which is a "−" while it is pressed: without its line `.upright`.
+@mixin plus-button {
+  @include tool-button;
+
+  .upright {
+    transform-origin: center;
+    transition: transform var(--q-duration-base) var(--q-ease);
+  }
+
+  &[aria-pressed='true'] .upright {
+    transform: scaleY(0);
+  }
+}
+
 // The caller sets `--fold-size` (`fold-size`) and gives the class `spent` to an arrow with nothing
 // more that way.
 @mixin fold-arrow {

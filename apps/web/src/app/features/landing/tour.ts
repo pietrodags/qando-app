@@ -12,7 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { CardLens } from './card-lens';
 import { ClearCorners } from './clear-corners';
 import { DatesDemo } from './dates-demo';
-import { Demo, DemoCard, type Turn } from './demo-card';
+import { DemoCard, type Turn } from './demo-card';
 import { DetailsDemo } from './details-demo';
 import { Enters } from './entrance';
 import { FinishDemo } from './finish-demo';
@@ -29,6 +29,7 @@ import {
   type RowScreen,
   type RowStep,
   TOUR_SCREENS,
+  fadedAt,
   greenAt,
   momentAt,
   rowAt,
@@ -128,7 +129,7 @@ export class Tour {
   private readonly places = viewChildren<ElementRef<HTMLElement>>('step');
   private readonly lenses = viewChildren(CardLens);
   private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
-  private readonly demos = viewChildren(Demo);
+  private readonly demos = viewChildren(DemoCard);
   private readonly swells = STEPS.map(() => new Swell());
   private readonly tallest = new Tallest();
   private frame: number | null = null;
@@ -197,6 +198,8 @@ export class Tour {
 
     this.playOpening(focus === 0 ? screen : null, top);
     this.draw(row, measured, focus);
+    const last = this.cards().at(-1)?.nativeElement.style;
+    if (last) last.opacity = String(Number((1 - fadedAt(screens)).toFixed(3)));
 
     const nearest = Math.round(focus);
     const come = (1 - Math.abs(nearest - focus)) * open;

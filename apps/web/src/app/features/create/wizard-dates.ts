@@ -453,7 +453,11 @@ export class WizardDates implements OnInit {
     this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
   }
 
-  protected showSaves(): void {
+  protected toggleSaves(): void {
+    if (this.adding()) {
+      this.letGo();
+      return;
+    }
     this.adding.set(true);
     this.focusOnceDrawn(() => this.saveButtons()[0]);
   }
@@ -471,7 +475,7 @@ export class WizardDates implements OnInit {
     // The pills pin and unpin by themselves, and the month arrows keep the view.
     const keeps = this.justMade || target?.closest('app-saved-pills button, .month-arrow');
     if (!keeps) this.pinned.set(null);
-    // A "+" saves, which hides them all, and the button has just shown them.
+    // A "+" saves, which hides them all, and the button shows and hides them itself.
     if (!target?.closest('.save, .adder')) this.adding.set(false);
   }
 

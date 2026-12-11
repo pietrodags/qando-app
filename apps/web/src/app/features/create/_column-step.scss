@@ -119,7 +119,7 @@ app-column-arrow {
 .over-arrows app-option-counter {
   min-height: var(--q-space-6);
 
-  // As tall and as far from the columns as the row of the "+" button (`save-offer.scss`).
+  // With the room that the row of the "+" button takes (`save-offer.scss`).
   &.counting {
     display: flex;
     align-items: center;

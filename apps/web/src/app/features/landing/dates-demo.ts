@@ -19,12 +19,13 @@ const ON_SWITCH: Spot = { x: 0.5, y: 0.78 };
   host: { class: 'dates-demo' },
   styleUrl: './dates-demo.scss',
   template: `<app-wizard-dates
-    *appTake="take()"
-    [backArrow]="false"
-    [(selection)]="selection"
-    [(month)]="month"
-    [(phrase)]="phrase"
-  />`,
+      *appTake="take()"
+      [backArrow]="false"
+      [(selection)]="selection"
+      [(month)]="month"
+      [(phrase)]="phrase"
+    />
+    <div class="to-come"></div>`,
   providers: [{ provide: Demo, useExisting: forwardRef(() => DatesDemo) }],
 })
 export class DatesDemo extends Demo {

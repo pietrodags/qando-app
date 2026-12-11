@@ -469,7 +469,7 @@ app-ask-first-button {
 }
 
 .adder {
-  @include controls.tool-button;
+  @include controls.plus-button;
 
   grid-column: 3;
   justify-self: end;

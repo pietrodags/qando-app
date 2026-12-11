@@ -11,7 +11,7 @@ const LAYERS = [
   { radius: '4.5px', clear: 0.34, whole: 0.5 },
 ];
 
-const DISSOLVE: KeyframeAnimationOptions = { duration: 500, easing: 'ease-in-out' };
+const DISSOLVE_MS = 500;
 
 interface Layer {
   readonly radius: string;
@@ -104,19 +104,20 @@ export class CardLens {
   }
 
   /** Makes `change` in the card it holds, and fades out over it what it drew before. */
-  dissolve(change: () => void): void {
+  dissolve(change: () => void, ms = DISSOLVE_MS): void {
     const card = this.posed().nativeElement;
     const before = card.cloneNode(true) as HTMLElement;
     before.classList.add('before');
     card.after(before);
-    scrollAlike(card, before);
+    copyState(card, before);
     // A copy starts the entrances of its pieces again.
     for (const entrance of before.getAnimations({ subtree: true })) entrance.cancel();
     change();
     const gone = (): void => {
       before.remove();
     };
-    before.animate({ opacity: [1, 0] }, DISSOLVE).finished.then(gone, gone);
+    const fade = before.animate({ opacity: [1, 0] }, { duration: ms, easing: 'ease-in-out' });
+    fade.finished.then(gone, gone);
   }
 
   // By layout alone, which the card's pose does not change.
@@ -141,10 +142,14 @@ export class CardLens {
   }
 }
 
-/** A copy of an element on the page starts with nothing scrolled. */
-function scrollAlike(element: Element, copy: Element): void {
+/** A copy of an element starts with nothing scrolled, and each select at its first choice. */
+function copyState(element: Element, copy: Element): void {
   const copies = copy.querySelectorAll('*');
-  for (const [place, { scrollTop }] of element.querySelectorAll('*').entries()) {
-    copies.item(place).scrollTop = scrollTop;
+  for (const [place, original] of element.querySelectorAll('*').entries()) {
+    const copied = copies.item(place);
+    copied.scrollTop = original.scrollTop;
+    if (original instanceof HTMLSelectElement) {
+      (copied as HTMLSelectElement).selectedIndex = original.selectedIndex;
+    }
   }
 }

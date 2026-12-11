@@ -2754,6 +2754,10 @@ describe('WizardDates', () => {
       return element().querySelector<HTMLButtonElement>('button[aria-label="Guardar un rango"]');
     }
 
+    function pressed(): string | null | undefined {
+      return adder()?.getAttribute('aria-pressed');
+    }
+
     beforeEach(() => {
       installTestScreen({ [TOUCH]: true });
     });
@@ -2768,19 +2772,21 @@ describe('WizardDates', () => {
       expect(adder()).toBeNull();
     });
 
-    it('has a button under the calendar that gives way to the "+" of the ranges', async () => {
+    it('has a button under the calendar that shows the "+" of the ranges, and hides them', async () => {
       await render('2026-06', ranges([17, 19], [22, 23]));
       expect(adder()?.type).toBe('button');
-      expect(adder()?.hasAttribute('aria-pressed')).toBe(false);
+      expect(pressed()).toBe('false');
       expect(grid().classList.contains('adding')).toBe(false);
 
       await click(adder() ?? day(1));
-
-      // The button is gone while the "+" show; its row stays, so nothing under it moves.
-      expect(adder()).toBeNull();
-      expect(all('.tools')).toHaveLength(1);
+      expect(pressed()).toBe('true');
       expect(grid().classList.contains('adding')).toBe(true);
       expect(document.activeElement).toBe(plusOn(19));
+
+      await click(adder() ?? day(1));
+      expect(pressed()).toBe('false');
+      expect(grid().classList.contains('adding')).toBe(false);
+      expect(document.activeElement).toBe(adder());
     });
 
     it('has the button only while a range has a day on screen', async () => {
@@ -2805,14 +2811,14 @@ describe('WizardDates', () => {
       expect(adder()).not.toBeNull();
     });
 
-    it('hides the "+" again once a range is saved, and the button is back', async () => {
+    it('hides the "+" again once a range is saved', async () => {
       await render('2026-06', ranges([17, 19], [22, 23]));
       await click(adder() ?? day(1));
 
       await click(plusOn(19) ?? day(1));
 
       expect(selection().saved).toEqual(ranges([17, 19]).ranges);
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
       expect(grid().classList.contains('adding')).toBe(false);
     });
 
@@ -2823,7 +2829,7 @@ describe('WizardDates', () => {
       await click(day(25));
 
       expect(grid().classList.contains('adding')).toBe(false);
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
       expect(selection().singles).toEqual([june(25)]);
     });
 
@@ -2834,7 +2840,7 @@ describe('WizardDates', () => {
       await click(document.body);
 
       expect(grid().classList.contains('adding')).toBe(false);
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
     });
 
     it('hides the "+" with Escape, the focus going back to the button', async () => {
@@ -2845,7 +2851,7 @@ describe('WizardDates', () => {
 
       expect(grid().classList.contains('adding')).toBe(false);
       expect(document.activeElement).toBe(adder());
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
     });
 
     it('hides the "+" when a drag begins', async () => {

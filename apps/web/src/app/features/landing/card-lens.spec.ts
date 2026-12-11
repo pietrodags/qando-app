@@ -20,6 +20,10 @@ const TILE = { morph: 0, tile: 315, whole: 1, width: 600, height: 300 };
     <div class="block">
       <p class="detail">a</p>
       <p class="detail">b</p>
+      <select>
+        <option>one</option>
+        <option>two</option>
+      </select>
     </div>
   </app-card-lens>`,
 })
@@ -177,6 +181,12 @@ describe('CardLens', () => {
       expect(drawn()).toEqual([now]);
     });
 
+    it('fades it out as fast as it is asked to', () => {
+      fixture.componentInstance.lens().dissolve(() => undefined, 300);
+
+      expect(fade?.options).toEqual({ duration: 300, easing: 'ease-in-out' });
+    });
+
     it('fades it out as it was drawn, however it draws it now', () => {
       show();
       const { transform } = posed().style;
@@ -193,6 +203,13 @@ describe('CardLens', () => {
       change();
 
       expect(drawn()[1]!.querySelector('.block')?.scrollTop).toBe(120);
+    });
+
+    it('fades it out with what was chosen in it', () => {
+      frame.querySelector('select')!.value = 'two';
+      change();
+
+      expect(drawn()[1]!.querySelector('select')?.value).toBe('two');
     });
 
     it('plays none of its entrances again as it goes', () => {

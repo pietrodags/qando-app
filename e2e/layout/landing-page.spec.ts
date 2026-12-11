@@ -533,36 +533,71 @@ test.describe('with motion', () => {
   test.describe('with a finger', () => {
     test.use({ hasTouch: true });
 
-    test('On a phone the days play on a card always as tall, which is always drawn as large', async ({
-      page,
-    }) => {
-      test.skip(!phone(page), 'on a larger screen it has room to grow');
-      test.setTimeout(60_000);
-      const days = card(page, 1);
-      const height = () => days.evaluate(({ offsetHeight }: HTMLElement) => offsetHeight);
-      await toStep(page, 1);
-      const before = await height();
-      await expect(days.locator('.day.marked')).toHaveCount(1);
-      expect(await height()).toBe(before);
+    for (const { what, step, box, parts } of [
+      { what: 'days', step: 1, box: '.under-calendar', parts: '.under-calendar > *' },
+      { what: 'hours', step: 2, box: '.strip', parts: '.strip > .column' },
+    ]) {
+      test(`On a phone the ${what} play on a card as tall as what it shows, always drawn as large`, async ({
+        page,
+      }) => {
+        test.skip(!phone(page), 'on a larger screen it has room to grow');
+        test.setTimeout(60_000);
+        const playing = card(page, step);
+        await toStep(page, step);
+        await expect(playing.locator('.marked')).toHaveCount(1);
 
-      // Every height it is drawn at, from before the range is saved until the list has come in.
-      const heights = await days.evaluate(
-        (shown: HTMLElement) =>
-          new Promise<number[]>((resolve) => {
-            const seen = new Set<number>();
-            let savedAt = Infinity;
-            const frame = (now: number): void => {
-              seen.add(shown.offsetHeight);
-              if (savedAt === Infinity && shown.querySelector('.pill-view')) savedAt = now;
-              if (now - savedAt > 800) resolve([...seen]);
-              else requestAnimationFrame(frame);
-            };
-            requestAnimationFrame(frame);
-          }),
-      );
-      for (const seen of heights) expect(Math.abs(seen - before)).toBeLessThanOrEqual(1);
-      await expect(days.locator('.day.marked')).toHaveCount(0, { timeout: 30_000 });
-      expect(await height()).toBe(before);
+        // Every frame from before the first thing is saved until what is saved has come in.
+        const frames = await playing.evaluate(
+          (shown: HTMLElement, [box, parts]) =>
+            new Promise<{ spare: number; width: number; height: number }[]>((resolve) => {
+              const seen: { spare: number; width: number; height: number }[] = [];
+              let savedAt = Infinity;
+              const bottom = (piece: Element): number => piece.getBoundingClientRect().bottom;
+              const frame = (now: number): void => {
+                const { width, height } = shown.getBoundingClientRect();
+                const pieces = [...shown.querySelectorAll(parts)].map(bottom);
+                const spare = bottom(shown.querySelector(box)!) - Math.max(...pieces);
+                seen.push({ spare, width, height });
+                if (savedAt === Infinity && shown.querySelector('.pill-view')) savedAt = now;
+                if (now - savedAt > 800) resolve(seen);
+                else requestAnimationFrame(frame);
+              };
+              // Once the bounce it comes into focus with is over.
+              setTimeout(() => requestAnimationFrame(frame), 1500);
+            }),
+          [box, parts] as const,
+        );
+
+        expect(Math.max(...frames.map(({ spare }) => spare))).toBeLessThanOrEqual(1);
+        const widths = frames.map(({ width }) => width);
+        expect(Math.max(...widths) / Math.min(...widths)).toBeLessThan(1.01);
+        expect(frames.at(-1)!.height).toBeGreaterThan(frames[0]!.height + 20);
+      });
+    }
+
+    test('"Horario" is in the middle of the card of the days, in the row of the "+"', async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, 'a computer has a mouse');
+      const days = card(page, 1);
+      await toStep(page, 1);
+      await expect(days.locator('.day.marked')).toHaveCount(6, { timeout: 20_000 });
+
+      // In one go: the card may still be bouncing.
+      const {
+        card: whole,
+        times,
+        plus,
+      } = await days.evaluate((shown) => {
+        const middle = (selector: string) => {
+          const { x, y, width, height } = shown.querySelector(selector)!.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        };
+        return { card: middle('.face'), times: middle('app-switch'), plus: middle('.adder') };
+      });
+      expect(Math.abs(times.x - whole.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(times.y - plus.y)).toBeLessThanOrEqual(1);
     });
   });
 
@@ -641,6 +676,16 @@ test.describe('with motion', () => {
     }
   });
 
+  test('Nothing of the last step is left at the end of the page', async ({ page }) => {
+    const last = page.locator('.step > div').last();
+    await toStep(page, 3);
+    await expect(last).toHaveCSS('opacity', '1');
+
+    await toTheEnd(page);
+
+    await expect(last).toHaveCSS('opacity', '0');
+  });
+
   test('The last step is drawn from the start as large as with its note unfolded', async ({
     page,
   }) => {
@@ -659,6 +704,52 @@ test.describe('with motion', () => {
       return [before, playing.getBoundingClientRect().width];
     });
     expect(Math.abs(widths[1]! / widths[0]! - 1)).toBeLessThan(0.02);
+  });
+
+  test('The last step and its "¡Hecho!" take turns on a card that is always there, the words of one gone as those of the other come', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const last = card(page, 3);
+    await toStep(page, 3);
+    await expect(last.locator('.spinner')).toBeVisible({ timeout: 40_000 });
+
+    const { bare, mixed } = await last.evaluate(async (playing) => {
+      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+      const tile = playing.closest('app-card-lens')!;
+      const seen = (words: string) =>
+        Math.max(
+          0,
+          ...[...tile.querySelectorAll(words)].map((shown) => {
+            let opacity = 1;
+            for (let at: Element | null = shown; at !== tile && at; at = at.parentElement) {
+              opacity *= Number(getComputedStyle(at).opacity);
+            }
+            return opacity;
+          }),
+        );
+      const form = () => playing.querySelector('.note-toggle') !== null;
+      const drawn: { bare: boolean; mixed: number }[] = [];
+      const until = async (there: boolean) => {
+        for (let after = 0; after < 60; after += form() === there ? 1 : 0) {
+          const done = playing.querySelector('app-create-done');
+          drawn.push({
+            bare: done !== null && getComputedStyle(done).opacity !== '1',
+            mixed: Math.min(seen('.note-toggle'), seen('app-create-done .title')),
+          });
+          await frame();
+        }
+      };
+      await until(false);
+      await until(true);
+      return {
+        bare: drawn.some(({ bare }) => bare),
+        mixed: Math.max(...drawn.map(({ mixed }) => mixed)),
+      };
+    });
+
+    expect(bare).toBe(false);
+    expect(mixed).toBeLessThan(0.3);
   });
 
   test('The hours fade where they were as their card turns into a tile again', async ({ page }) => {

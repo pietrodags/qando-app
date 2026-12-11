@@ -64,6 +64,10 @@ describe('WizardTimes, saving times', () => {
     return step().querySelector<HTMLButtonElement>('button.adder');
   }
 
+  function pressed(): string | null | undefined {
+    return adder()?.getAttribute('aria-pressed');
+  }
+
   function pluses(): HTMLButtonElement[] {
     return [...step().querySelectorAll<HTMLButtonElement>('button.save')];
   }
@@ -151,18 +155,23 @@ describe('WizardTimes, saving times', () => {
       expect(adder()).not.toBeNull();
     });
 
-    it('shows the "+" of every marked time when it is pressed, and gives way to them', async () => {
+    it('shows the "+" of every marked time when it is pressed, and hides them when pressed again', async () => {
       await render(MARKED, true);
+      expect(pressed()).toBe('false');
       adder()!.focus();
 
       await click(adder()!);
-
       expect(shown()).toEqual([true, true, true]);
-      expect(adder()).toBeNull();
+      expect(pressed()).toBe('true');
       expect(document.activeElement).toBe(pluses()[0]);
+
+      await click(adder()!);
+      expect(shown()).toEqual([false, false, false]);
+      expect(pressed()).toBe('false');
+      expect(document.activeElement).toBe(adder());
     });
 
-    it('saves a time with its "+", and is back with the others hidden again', async () => {
+    it('saves a time with its "+", the others hidden again', async () => {
       await render(MARKED, true);
       await click(adder()!);
 
@@ -170,7 +179,7 @@ describe('WizardTimes, saving times', () => {
 
       expect(current().times[SATURDAY]).toEqual({ marked: [at('10:00')], saved: [at('18:00')] });
       expect(shown()).toEqual([false, false]);
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
     });
 
     it('hides them again with a press anywhere else, which does what it does', async () => {
@@ -181,7 +190,7 @@ describe('WizardTimes, saving times', () => {
 
       expect(current().times[SUNDAY]!.marked).toEqual([at('12:00'), at('14:00')]);
       expect(shown()).toEqual([false, false, false, false]);
-      expect(adder()).not.toBeNull();
+      expect(pressed()).toBe('false');
     });
 
     it('hides them with a press that changes nothing', async () => {

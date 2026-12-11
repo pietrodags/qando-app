@@ -27,12 +27,13 @@ import type { DateSelection } from './date-selection';
   },
   template: `
     <div class="middle"><ng-content /></div>
-    @if (savable() && !adding()) {
+    @if (savable()) {
       <button
         type="button"
         class="adder"
         [attr.aria-label]="'create.times.showSave' | transloco"
-        (click)="show()"
+        [attr.aria-pressed]="adding()"
+        (click)="toggle()"
       >
         <svg
           viewBox="0 0 24 24"
@@ -42,7 +43,8 @@ import type { DateSelection } from './date-selection';
           aria-hidden="true"
         >
           <!-- Heroicons outline: plus -->
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15" />
+          <path class="upright" stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15" />
         </svg>
       </button>
     }
@@ -71,7 +73,11 @@ export class SaveOffer {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected show(): void {
+  protected toggle(): void {
+    if (this.adding()) {
+      this.letGo();
+      return;
+    }
     this.adding.set(true);
     this.focusOnceDrawn('.save.offered');
   }
