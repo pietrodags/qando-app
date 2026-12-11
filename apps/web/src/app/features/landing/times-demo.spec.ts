@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TranslocoService } from '@jsverse/transloco';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { type TestScreen, installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -121,6 +123,11 @@ describe('TimesDemo', () => {
     );
   }
 
+  function says(): string {
+    const card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
+    return TestBed.inject(TranslocoService).translate(`landing.tour.steps.times.${card.says()}`);
+  }
+
   function played(): boolean {
     return saved()[3]?.[0] === '13:30→16:00';
   }
@@ -174,6 +181,27 @@ describe('TimesDemo', () => {
       expectPlayed();
     },
   );
+
+  it('says what its hand does, before it does it', async () => {
+    show();
+    const said: unknown[] = [];
+    let phrase = '';
+    await playUntil(() => {
+      if (says() !== phrase) {
+        phrase = says();
+        said.push([phrase, marked().map(({ length }) => length), saved().flat()]);
+      }
+      return played();
+    });
+
+    // With the hours marked in each column and the times saved by then; the first, at rest yet.
+    expect(said).toEqual([
+      ['Afina las horas', [0, 0, 1, 0], []],
+      ['Cada día, las suyas', [2, 0, 0, 0], []],
+      ['Ajusta al cuarto de hora', [2, 4, 0, 0], ['10:00→13:00', '12:00']],
+      ['Edita lo guardado', [2, 4, 1, 0], ['10:00→13:00', '12:00', '13:00→16:00']],
+    ]);
+  });
 
   it('edits again a time whose edit a press of the visitor ended', async () => {
     show();

@@ -7,8 +7,8 @@
   [style.height]="height"
 >
   <div #stage class="stage" appClearCorners [from]="0">
-    <div appEnters="fade" [at]="1.05"><div #band class="band"></div></div>
-    <h2 #heading id="tour-title" appEnters="rise" [at]="1.15">
+    <div appEnters="fade" [at]="0.25"><div #band class="band"></div></div>
+    <h2 #heading id="tour-title" appEnters="rise" [at]="0.35">
       {{ 'landing.tour.title' | transloco }}
     </h2>
     @for (step of steps; track step.key) {
@@ -20,20 +20,15 @@
           <app-step-pill
             appEnters="spread"
             aria-hidden="true"
-            [at]="pillsAt[$index] ?? 0"
+            [at]="dealtAt[$index] ?? 0"
             [label]="label"
-            [asks]="asks"
+            [asks]="'landing.tour.steps.' + step.key + '.' + demoCard.says() | transloco"
             [asking]="asking() === $index"
           />
         </h3>
-        <div
-          #card
-          class="hung"
-          [appEnters]="$even ? 'swing-left' : 'swing-right'"
-          [at]="cardsAt + $index * 0.12"
-        >
-          <app-card-lens [shot]="step.shot">
-            <app-demo-card [turn]="turns()[$index] ?? 'rest'">
+        <div #card>
+          <app-card-lens appEnters="deal" [at]="dealtAt[$index] ?? 0" [shot]="step.shot">
+            <app-demo-card #demoCard [turn]="turns()[$index] ?? 'rest'">
               @switch (step.key) {
                 @case ('details') {
                   <app-details-demo />

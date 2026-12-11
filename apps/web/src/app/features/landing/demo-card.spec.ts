@@ -1,5 +1,6 @@
 import { Component, type Type, forwardRef, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { CardLens } from './card-lens';
@@ -63,6 +64,10 @@ class StillDemo extends Demo {
 
   override rest(): void {
     this.shown.set('at rest');
+  }
+
+  override firstPhrase(): string {
+    return 'first phrase';
   }
 
   override play(actor: Actor): Promise<void> {
@@ -386,6 +391,98 @@ describe('DemoCard', () => {
 
       expect(shownInAll()).toEqual(['first']);
       expect(demo().resets).toBe(1);
+    });
+  });
+
+  describe('what its hand is doing', () => {
+    function says(): string {
+      const card = fixture.debugElement.query(By.directive(DemoCard));
+      return (card.componentInstance as DemoCard).says();
+    }
+
+    beforeEach(() => {
+      fixture.destroy();
+      fixture = show(StillHost);
+    });
+
+    it('is what its step asks for, with a demo that says no other', async () => {
+      fixture.destroy();
+      fixture = show(Host);
+      await turn('play');
+
+      expect(says()).toBe('asks');
+    });
+
+    it('is the first that the demo has, until its hand does another', async () => {
+      expect(says()).toBe('first phrase');
+
+      await turn('play');
+      await pass(3000);
+      expect(says()).toBe('first phrase');
+
+      void StillDemo.actor.say('second phrase');
+      await pass(0);
+      expect(says()).toBe('second phrase');
+    });
+
+    it('stays for as long as it takes to read, the hand waiting', async () => {
+      await turn('play');
+      await pass(150);
+      const said = vi.fn();
+      void StillDemo.actor.say('second phrase').then(said);
+      await pass(2049);
+      expect(says()).toBe('first phrase');
+      expect(said).not.toHaveBeenCalled();
+
+      await pass(1);
+      expect(says()).toBe('second phrase');
+      expect(said).toHaveBeenCalledOnce();
+
+      await pass(1000);
+      void StillDemo.actor.say('third phrase');
+      await pass(1199);
+      expect(says()).toBe('second phrase');
+      await pass(1);
+      expect(says()).toBe('third phrase');
+    });
+
+    it('starts again from the first with each play', async () => {
+      await turn('play');
+      await pass(3000);
+      void StillDemo.actor.say('second phrase');
+      await pass(0);
+      await turn('pause');
+      await pass(3000);
+      expect(says()).toBe('second phrase');
+
+      await turn('play');
+      expect(says()).toBe('first phrase');
+      await pass(150);
+      void StillDemo.actor.say('second phrase');
+      await pass(2049);
+      expect(says()).toBe('first phrase');
+      await pass(1);
+      expect(says()).toBe('second phrase');
+    });
+
+    it('is the first again once a tile', async () => {
+      await turn('play');
+      await pass(3000);
+      void StillDemo.actor.say('second phrase');
+      await pass(0);
+      await turn('rest');
+
+      expect(says()).toBe('first phrase');
+    });
+
+    it('is no more than was said when its turn ends before another is', async () => {
+      await turn('play');
+      await pass(150);
+      StillDemo.actor.say('second phrase').catch(() => undefined);
+      await turn('pause');
+      await pass(5000);
+
+      expect(says()).toBe('first phrase');
     });
   });
 

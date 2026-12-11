@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TranslocoService } from '@jsverse/transloco';
 import { type Box, drawBoxes, translated } from '../../../test/drawn-boxes';
 import { installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -74,6 +76,11 @@ describe('DatesDemo', () => {
     return all('app-switch input')[0] as HTMLInputElement | undefined;
   }
 
+  function says(): string {
+    const card = fixture.debugElement.query(By.directive(DemoCard)).componentInstance as DemoCard;
+    return TestBed.inject(TranslocoService).translate(`landing.tour.steps.dates.${card.says()}`);
+  }
+
   const MARKED_IN_PLAY = [
     '2027-01-06',
     '2027-01-08',
@@ -103,6 +110,24 @@ describe('DatesDemo', () => {
     expect(
       all('.pill-view').map(({ textContent }) => textContent.replace(/\s+/g, ' ').trim()),
     ).toEqual([expect.stringMatching(/12.*15/)]);
+  });
+
+  it('says what its hand does, before it does it', async () => {
+    show();
+    const said: [string, number, number][] = [];
+    await play(() => {
+      const phrase = says();
+      if (phrase !== said.at(-1)?.[0])
+        said.push([phrase, marked().length, all('.pill-view').length]);
+    });
+
+    // With the days marked and the ranges saved by then.
+    expect(said).toEqual([
+      ['Propón los días', 0, 0],
+      ['Arrastra para un rango', 2, 0],
+      ['Guárdalo y solapa otro', 6, 0],
+      ['Añade horas si quieres', 6, 1],
+    ]);
   });
 
   it('asks again for the "+" that a tap of the visitor took away', async () => {

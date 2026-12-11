@@ -8,6 +8,7 @@ import { type MotionClock, installMotionClock } from '../../../test/motion-clock
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
 import { CardLens } from './card-lens';
+import { DatesDemo } from './dates-demo';
 import { DemoCard } from './demo-card';
 import { Tour } from './tour';
 import {
@@ -303,6 +304,36 @@ describe('Tour', () => {
     expect(turns()).toEqual(['play', 'rest', 'rest', 'rest']);
     clock.advance(700);
     expect(pills()).toEqual(['Ponle nombre', 'paso 2', 'paso 3', 'paso 4']);
+  });
+
+  it('says on the pill of the step what the hand does', async () => {
+    vi.spyOn(DatesDemo.prototype, 'play').mockImplementation(async (actor) => {
+      await actor.say('range');
+      await new Promise(() => undefined);
+    });
+    show();
+
+    scroll(HOLD + MOVE);
+    clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'Propón los días', 'paso 3', 'paso 4']);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    fixture.detectChanges();
+    clock.advance(700);
+    expect(pills()).toEqual(['paso 1', 'Arrastra para un rango', 'paso 3', 'paso 4']);
+  });
+
+  it.each([
+    ['the first thing that its hand does', false, 'Añade un comentario'],
+    ['with less motion, what the step asks for', true, 'Comparte el enlace'],
+  ])('says on the last pill %s', (_, reduced, says) => {
+    screen.set('(prefers-reduced-motion: reduce)', reduced);
+    show();
+
+    scroll(3 * (HOLD + MOVE));
+    clock.advance(700);
+
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', says]);
   });
 
   it('grows the card that plays with a bounce, the others making room for it', () => {

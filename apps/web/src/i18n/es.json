@@ -668,9 +668,26 @@
       "title": "Un evento en cuatro pasos",
       "steps": {
         "details": { "label": "paso 1", "asks": "Ponle nombre" },
-        "dates": { "label": "paso 2", "asks": "Propón los días" },
-        "times": { "label": "paso 3", "asks": "Afina las horas" },
-        "finish": { "label": "paso 4", "asks": "Comparte el enlace" }
+        "dates": {
+          "label": "paso 2",
+          "asks": "Propón los días",
+          "range": "Arrastra para un rango",
+          "overlap": "Guárdalo y solapa otro",
+          "hours": "Añade horas si quieres"
+        },
+        "times": {
+          "label": "paso 3",
+          "asks": "Afina las horas",
+          "eachDay": "Cada día, las suyas",
+          "quarters": "Ajusta al cuarto de hora",
+          "edit": "Edita lo guardado"
+        },
+        "finish": {
+          "label": "paso 4",
+          "asks": "Comparte el enlace",
+          "note": "Añade un comentario",
+          "who": "Pon tu nombre y tu email"
+        }
       },
       "titles": [
         "Escapada a la nieve",

@@ -47,11 +47,14 @@ export class DatesDemo extends Demo {
     await actor.wait(140);
     await actor.click(this.day(0, 4), ON_DAY, 420);
     await actor.wait(160);
+    await actor.say('range');
     await actor.drag(this.day(1, 1), this.day(1, 4), 900, ON_DAY);
+    await actor.say('overlap');
     await this.save(actor);
     await actor.wait(200);
     await actor.drag(this.day(1, 3), this.day(1, 6), 780, ON_DAY);
     await actor.wait(200);
+    await actor.say('hours');
     await actor.click(this.part('app-switch .track'), ON_SWITCH);
     await actor.wait(500);
   }

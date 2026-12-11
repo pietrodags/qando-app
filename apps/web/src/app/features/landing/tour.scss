@@ -49,9 +49,9 @@ h2 {
   will-change: transform;
 }
 
-// It comes in as if hung from its pill.
-.hung {
-  transform-origin: top;
+// It comes in turning around the middle of its tile.
+app-card-lens {
+  transform-origin: 50% calc(var(--lens-h) / 2);
 }
 
 h3 {

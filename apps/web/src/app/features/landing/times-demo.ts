@@ -72,6 +72,7 @@ export class TimesDemo extends Demo {
       await actor.wait(160);
     }
 
+    await actor.say('eachDay');
     await this.bring(actor, 1);
     await this.drag(actor, 1, 10, 13);
     await this.save(actor, 1, 13);
@@ -81,6 +82,7 @@ export class TimesDemo extends Demo {
     await actor.click(this.hour(2, 12));
     await actor.wait(120);
     await this.save(actor, 2, 12);
+    await actor.say('quarters');
     await actor.click(this.hour(2, 12));
     await actor.wait(120);
     await this.later(actor, 2, 12);
@@ -89,6 +91,7 @@ export class TimesDemo extends Demo {
     await this.bring(actor, 3);
     await this.drag(actor, 3, 13, 16);
     await this.save(actor, 3, 16);
+    await actor.say('edit');
     await this.edit(actor, 3);
     await this.later(actor, 3, 13);
     await this.edit(actor, 3);

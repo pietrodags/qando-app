@@ -135,8 +135,7 @@ export class Tour {
   private opening: Opening = { key: '', moves: [] };
 
   protected readonly steps = STEPS;
-  protected readonly pillsAt = [1.37, 1.3, 1.3, 1.37];
-  protected readonly cardsAt = 1.65;
+  protected readonly dealtAt = [0.56, 0.5, 0.5, 0.56];
   protected readonly height = `${TOUR_SCREENS * 100}svh`;
   protected readonly turns = signal<readonly Turn[]>(
     STEPS.map(() => 'rest'),

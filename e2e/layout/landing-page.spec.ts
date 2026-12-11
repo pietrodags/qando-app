@@ -398,8 +398,6 @@ test.describe('with motion', () => {
     await expect(
       page.locator('h1 .letter, :is(.top, .hero, app-tour) [appenters][style*="opacity"]'),
     ).toHaveCount(0);
-    // The cards swing for longest.
-    await expect(page.locator('.hung[style*="rotate("]')).toHaveCount(0);
     const cameIn = await firstScreen(page);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -461,7 +459,7 @@ test.describe('with motion', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
 
     await expect(
-      page.locator('app-tour [style*="opacity: 0;"]:is(.hung, app-step-pill, h2)'),
+      page.locator('app-tour [style*="opacity: 0;"]:is(app-card-lens, app-step-pill, h2)'),
     ).toHaveCount(0, { timeout: 500 });
   });
 
@@ -480,6 +478,37 @@ test.describe('with motion', () => {
 
     await expect(days.locator('.day.marked')).toHaveCount(0);
     expect((await box(days)).y).toBe(y);
+  });
+
+  test('Each step says on its pill what the hand does, in words that the screen has room for', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const { width } = page.viewportSize()!;
+    const steps = [
+      [
+        1,
+        [
+          'Propón los días',
+          'Arrastra para un rango',
+          'Guárdalo y solapa otro',
+          'Añade horas si quieres',
+          'Propón los días',
+        ],
+      ],
+      [3, ['Añade un comentario', 'Pon tu nombre y tu email', 'Comparte el enlace']],
+    ] as const;
+    for (const [step, phrases] of steps) {
+      await toStep(page, step);
+      const pill = page.locator('app-step-pill').nth(step);
+      for (const phrase of phrases) {
+        await expect(pill).toHaveText(phrase, { timeout: 10_000 });
+        const { x, width: wide, height } = await box(pill);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + wide).toBeLessThanOrEqual(width);
+        expect(height).toBe((await box(page.locator('app-step-pill').first())).height);
+      }
+    }
   });
 
   test.describe('with a finger', () => {

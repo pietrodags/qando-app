@@ -254,6 +254,27 @@ describe('LandingPage', () => {
       expect(hidden(pieces)).toEqual(all(false));
     });
 
+    it.each([
+      ['its band', '[appEnters]:has(> .band)', [250]],
+      ['its heading', '#tour-title', [350]],
+      ['its cards', 'app-card-lens', [560, 500, 500, 560]],
+      ['their pills', 'app-step-pill', [560, 500, 500, 560]],
+    ])("brings in the tour's pieces at their moments: %s", (_, selector, moments) => {
+      const pieces = [...page.querySelectorAll<HTMLElement>(`app-tour ${selector}`)];
+      const seenAt = new Map<HTMLElement, number>();
+      screen.see(page);
+
+      clock.advance(5);
+      for (let at = 0; at < 1000; at += 10) {
+        for (const piece of pieces) {
+          if (piece.style.opacity !== '0' && !seenAt.has(piece)) seenAt.set(piece, at);
+        }
+        clock.advance(10);
+      }
+
+      expect(pieces.map((piece) => seenAt.get(piece))).toEqual(moments);
+    });
+
     it('brings in the title letter by letter', async () => {
       expect(page.querySelectorAll('h1 .letter').length).toBeGreaterThan(1);
 

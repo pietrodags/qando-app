@@ -55,7 +55,8 @@ const parts = [
   // The landing's tests build its whole tour, or play a demo to its end.
   [`${landing}/{hand,dates-demo,demo-days,take}.ts`],
   [`${landing}/tour.ts`],
-  [`${landing}/{times-demo,card-lens,tallest,finish-demo,finish-form,details-demo}.ts`],
+  [`${landing}/{times-demo,tallest,finish-demo,finish-form,details-demo}.ts`],
+  [`${landing}/{card-lens,entrance}.ts`],
   [`${landing}/tour-row.ts`],
   [`${landing}/{demo-card,lens-pose,clear-corners}.ts`],
   [`${landing}/**/*.ts`],
