@@ -37,7 +37,6 @@ import {
 } from './tour-row';
 
 const ASKS_FROM = 0.6;
-const END_SLACK = 4;
 const STACK = 5;
 
 interface Step {
@@ -150,7 +149,6 @@ export class Tour {
   protected readonly asking = signal<number | null>(null);
   protected readonly current = signal<number>(0);
   protected readonly dotted = signal<boolean>(false);
-  protected readonly pausable = signal<boolean>(false);
 
   constructor() {
     const listening = new AbortController();
@@ -213,9 +211,7 @@ export class Tour {
     this.scrolledTo.set(turns);
     this.asking.set(come > ASKS_FROM ? nearest : null);
     this.current.set(nearest);
-    const left = (screens - (TOUR_SCREENS - 1)) * screen.height;
-    this.dotted.set(open > 0.5 && left <= END_SLACK);
-    this.pausable.set(open > 0.5 && faded < 1);
+    this.dotted.set(open > 0.5 && faded < 1);
     this.greenness.set(Number(greenAt(screens, opening).toFixed(3)));
   }
 

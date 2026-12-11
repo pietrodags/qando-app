@@ -213,7 +213,7 @@ test("The tour's pause is under each step's card, and not there before the tour"
   }
 
   await pause.click();
-  await expect(page.getByRole('button', { name: 'Reanudar la demostración' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reproducir la demostración' })).toBeVisible();
 });
 
 test('The four steps are across the screen before the page scrolls to them', async ({ page }) => {

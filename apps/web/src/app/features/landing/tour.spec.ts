@@ -237,7 +237,7 @@ describe('Tour', () => {
     expect(boxes()).toEqual(boxesOf(row(-TOP / 900)));
     expect(turns()).toEqual(['rest', 'rest', 'rest', 'rest']);
     expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'paso 4']);
-    expect(one('.dots').classList.contains('shown')).toBe(false);
+    expect(one('.foot').classList.contains('shown')).toBe(false);
   });
 
   it('looks in each tile at its own detail of its step', () => {
@@ -376,7 +376,7 @@ describe('Tour', () => {
       press();
       vi.advanceTimersByTime(3000);
       expect(turns()).toEqual(['pause', 'rest', 'rest', 'rest']);
-      expect(button().ariaLabel).toBe('Reanudar la demostración');
+      expect(button().ariaLabel).toBe('Reproducir la demostración');
       expect(boxes()).toEqual(before);
 
       press();
@@ -405,23 +405,10 @@ describe('Tour', () => {
       expect(drawn()).toBe(pause);
     });
 
-    it('is there once the row has opened', () => {
-      show();
-      expect(button().classList).not.toContain('shown');
-
-      scroll(0);
-
-      expect(button().classList).toContain('shown');
-    });
-
-    it('stays while the last card is in sight, as it leaves with the page', () => {
+    it('is there with the dots alone', () => {
       show();
 
-      scroll(TOUR_SCREENS - 1 + 0.87);
-      expect(button().classList).toContain('shown');
-
-      scroll(TOUR_SCREENS - 1 + 0.88);
-      expect(button().classList).not.toContain('shown');
+      expect(button().closest('.foot')).toBe(one('.dots').closest('.foot'));
     });
   });
 
@@ -634,13 +621,13 @@ describe('Tour', () => {
     expect(pills()[0]).toBe('Ponle nombre');
   });
 
-  it('says with dots which step it is at, while it stays on the screen', () => {
+  it('says with dots which step it is at, while its cards are in sight', () => {
     show();
     const dots = (): string =>
       all('.dot')
         .map((dot) => (dot.classList.contains('current') ? 'o' : '.'))
         .join('');
-    const shown = (): boolean => one('.dots').classList.contains('shown');
+    const shown = (): boolean => one('.foot').classList.contains('shown');
 
     scroll((-0.5 * TOP) / 900);
     expect(shown()).toBe(false);
@@ -655,9 +642,9 @@ describe('Tour', () => {
     scroll(TOUR_SCREENS - 1);
     expect(dots()).toBe('...o');
     expect(shown()).toBe(true);
-    scroll(TOUR_SCREENS - 1 + 4 / 900);
+    scroll(TOUR_SCREENS - 1 + 0.87);
     expect(shown()).toBe(true);
-    scroll(TOUR_SCREENS - 1 + 5 / 900);
+    scroll(TOUR_SCREENS - 1 + 0.88);
     expect(shown()).toBe(false);
     expect(dots()).toBe('...o');
   });

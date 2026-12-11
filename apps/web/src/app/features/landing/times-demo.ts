@@ -72,7 +72,6 @@ const AT_TEN: DayTimes = { marked: [{ kind: 'single', at: '10:00' }], saved: [] 
 export class TimesDemo extends Demo {
   private readonly injector = inject(Injector);
   protected readonly onScreen = columnsOnScreen();
-  /** By its days, in order; `null` for what its tile shows. */
   private readonly times = signal<readonly DayTimes[] | null>(null);
   protected readonly take = signal<number>(0);
   protected readonly place = linkedSignal<number, number>({

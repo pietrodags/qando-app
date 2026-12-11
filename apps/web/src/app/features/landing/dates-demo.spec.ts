@@ -175,12 +175,17 @@ describe('DatesDemo', () => {
     fixture.detectChanges();
     expect(marked()).toEqual(['2027-02-03', '2027-02-05']);
 
+    await vi.advanceTimersByTimeAsync(3000);
+    fixture.detectChanges();
+    expect(all('.offering')).toHaveLength(1);
+
     fixture.componentInstance.turn.set('rest');
     vi.setSystemTime(new Date('2027-02-10T12:00'));
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     expect(marked()).toEqual(['2027-03-04', '2027-03-05', '2027-03-06']);
+    expect(all('.offering')).toEqual([]);
   });
 
   it('asks again for the "+" that a tap of the visitor took away', async () => {

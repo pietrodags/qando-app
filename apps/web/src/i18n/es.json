@@ -667,7 +667,7 @@
     "tour": {
       "title": "Un evento en cuatro pasos",
       "pause": "Pausar la demostración",
-      "play": "Reanudar la demostración",
+      "play": "Reproducir la demostración",
       "steps": {
         "details": { "label": "paso 1", "asks": "Ponle nombre" },
         "dates": {
