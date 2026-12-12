@@ -140,6 +140,25 @@ describe('Unfolded', () => {
     expect(parseFloat(written(block(fixture))['height'] ?? '')).toBeCloseTo(30, 0);
   });
 
+  it('keeps what it holds out of reach while it folds, and gives it back as it turns round', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    clock.advance(200);
+
+    expect(block(fixture).inert).toBe(true);
+    await turn(fixture, true);
+    expect(block(fixture).inert).toBe(false);
+  });
+
+  it('opens again within reach what it hid once folded', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    clock.advance(400);
+
+    await turn(fixture, true);
+    expect(block(fixture).inert).toBe(false);
+  });
+
   it('turns round when opened again while it folds, never hidden', async () => {
     const fixture = await render(true);
     await turn(fixture, false);

@@ -189,6 +189,16 @@ describe('Unfold', () => {
     expect(block(fixture)).toBeNull();
   });
 
+  it('keeps the element out of reach while it folds, and gives it back as it turns round', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    clock.advance(200);
+
+    expect(shown(fixture).inert).toBe(true);
+    await turn(fixture, true);
+    expect(shown(fixture).inert).toBe(false);
+  });
+
   it('turns the same element round when opened again while it folds', async () => {
     const fixture = await render(true);
     await turn(fixture, false);

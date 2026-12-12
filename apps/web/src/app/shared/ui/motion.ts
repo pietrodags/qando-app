@@ -584,10 +584,12 @@ class Folding {
   open(first: boolean): void {
     if (this.block !== null) {
       // Folding: it turns round.
+      this.block.inert = false;
       this.moving?.unfold();
       return;
     }
     const block = this.ends.show();
+    block.inert = false;
     this.block = block;
     if (first) return;
     // Measured once its content is drawn, before the page is painted.
@@ -608,8 +610,13 @@ class Folding {
     if (block === null) return;
     // Unfolded and still, it folds from its height as it is now.
     this.moving ??= this.unfolding(block, 'unfolded');
-    if (this.moving === null) this.hide();
-    else this.moving.fold();
+    if (this.moving === null) {
+      this.hide();
+      return;
+    }
+    // Out of reach as it goes: a second press of what it holds (a double click) would act again.
+    block.inert = true;
+    this.moving.fold();
   }
 
   private unfolding(block: HTMLElement, from: 'folded' | 'unfolded'): Unfolding | null {
