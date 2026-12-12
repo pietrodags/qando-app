@@ -1,7 +1,12 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installHeights } from '../../../test/heights';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { AskFirstButton } from './ask-first-button';
+import { Motion } from './motion';
 import styles from './ask-first-button.scss' with { loader: 'text' };
 
 describe('AskFirstButton', () => {
@@ -217,6 +222,81 @@ describe('AskFirstButton', () => {
     await click(host().querySelector<HTMLElement>('.question'));
 
     expect(buttons()).toEqual(['Sí', 'No']);
+  });
+
+  describe('with motion', () => {
+    let clock: MotionClock;
+    let resizes: TestResizeObserver;
+
+    beforeEach(async () => {
+      installTestScreen();
+      installHeights();
+      clock = installMotionClock();
+      resizes = installResizeObserver();
+      await TestBed.inject(Motion).load();
+    });
+
+    afterEach(() => {
+      clock.uninstall();
+      resizes.uninstall();
+      vi.restoreAllMocks();
+    });
+
+    function ask(): HTMLElement {
+      const found = host().querySelector<HTMLElement>('.ask');
+      if (!found) throw new Error('No question');
+      return found;
+    }
+
+    it('grows smoothly from the trash to its question, which fades in', async () => {
+      await render();
+      trash()?.setAttribute('data-height', '44');
+      resizes.draw();
+
+      await click(trash());
+      ask().dataset['height'] = '84';
+      expect(host().style.height).toBe('44px');
+      expect(ask().style.opacity).toBe('0');
+
+      clock.advance(200);
+      expect(parseFloat(host().style.height)).toBeGreaterThan(54);
+      expect(parseFloat(host().style.height)).toBeLessThan(84);
+
+      clock.advance(200);
+      expect(host().style.height).toBe('');
+      expect(ask().style.opacity).toBe('');
+    });
+
+    it('shrinks smoothly from the question back to the trash with "No"', async () => {
+      await render();
+      await click(trash());
+      ask().dataset['height'] = '84';
+      clock.advance(400);
+      resizes.draw();
+
+      await click(answer('No'));
+      trash()?.setAttribute('data-height', '44');
+      expect(host().style.height).toBe('84px');
+
+      clock.advance(200);
+      expect(parseFloat(host().style.height)).toBeLessThan(74);
+      expect(parseFloat(host().style.height)).toBeGreaterThan(44);
+
+      clock.advance(200);
+      expect(host().style.height).toBe('');
+    });
+
+    it('grows from its words to its question as well', async () => {
+      await render('Desconectar', '¿Desconectar?', 'Desconectar');
+      host().querySelector('button.words')?.setAttribute('data-height', '40');
+      resizes.draw();
+
+      await click(host().querySelector('button.words'));
+      ask().dataset['height'] = '84';
+
+      expect(host().style.height).toBe('40px');
+      expect(ask().style.opacity).toBe('0');
+    });
   });
 
   it('is styled only with tokens', () => {

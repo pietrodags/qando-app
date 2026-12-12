@@ -11,10 +11,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Grow } from './motion';
 
 @Component({
   selector: 'app-ask-first-button',
-  imports: [TranslocoPipe],
+  imports: [Grow, TranslocoPipe],
   styleUrl: './ask-first-button.scss',
   templateUrl: './ask-first-button.html',
   host: {
