@@ -232,7 +232,8 @@ describe('WizardFinish, "Crear" with a code', () => {
 
         httpTesting.expectNone(sendCode);
         expect(alerts()).toEqual(['Revisa el email: no parece una dirección completa.']);
-        expect(element().querySelector('#event-email-hint')).toBeNull();
+        const hint = element().querySelector('#event-email-hint');
+        expect(hint && getComputedStyle(hint).visibility).toBe('hidden');
         expect(emailField()?.getAttribute('aria-invalid')).toBe('true');
         expect(emailField()?.getAttribute('aria-describedby')).toBe('event-email-error');
         expect(document.activeElement).toBe(emailField());

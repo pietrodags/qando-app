@@ -11,6 +11,12 @@
   [attr.aria-describedby]="said() ? 'organizer-name-error' : null"
   (input)="refused.set(false)"
 />
-<p id="organizer-name-error" class="said error" role="alert" *appUnfold="said() as said">
-  {{ said | transloco }}
-</p>
+<!-- As tall as the longest it may say, also while it says nothing: saying it moves nothing. -->
+<div class="room">
+  @for (sentence of sentences; track sentence) {
+    <p class="said error unseen" aria-hidden="true">{{ sentence | transloco }}</p>
+  }
+  @if (said(); as said) {
+    <p id="organizer-name-error" class="said error" role="alert">{{ said | transloco }}</p>
+  }
+</div>

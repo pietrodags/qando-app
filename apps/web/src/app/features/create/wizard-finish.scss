@@ -4,8 +4,7 @@
 // Boxes whose parts take each other's place (`Swap`) lay them out without collapsing their margins
 // through them.
 :host,
-.who,
-.said {
+.who {
   display: flex;
   flex-direction: column;
 }
@@ -228,6 +227,18 @@
   font-family: var(--q-font-brand);
   font-size: var(--q-fs-sm);
   line-height: var(--q-lh-normal);
+}
+
+.said {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.unseen {
+  visibility: hidden;
 }
 
 // The email refused, said as the sign-in page says it (`styles/_sign-in-texts.scss`).

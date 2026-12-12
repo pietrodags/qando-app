@@ -59,6 +59,20 @@ class Emptied {
   readonly full = signal(true);
 }
 
+@Component({
+  imports: [Swap],
+  template: `<div class="box">
+    @if (second()) {
+      <div class="second" appSwap="brief" data-height="100"><p class="text">Segunda</p></div>
+    } @else {
+      <div class="first" appSwap="brief" data-height="300"><p class="text">Primera</p></div>
+    }
+  </div>`,
+})
+class BriefHost {
+  readonly second = signal(false);
+}
+
 describe('Swap', () => {
   let clock: MotionClock;
 
@@ -122,7 +136,7 @@ describe('Swap', () => {
     return bottom === undefined ? null : parseFloat(bottom);
   }
 
-  async function advance(fixture: ComponentFixture<Host>, ms: number): Promise<void> {
+  async function advance(fixture: ComponentFixture<unknown>, ms: number): Promise<void> {
     clock.advance(ms);
     await fixture.whenStable();
   }
@@ -171,6 +185,24 @@ describe('Swap', () => {
 
     await advance(fixture, 100);
     expect(parts(fixture)).toEqual(['Segunda']);
+  });
+
+  it('fades brief parts into each other at once, in 0.15 s, and the one that goes leaves then', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(BriefHost);
+    await fixture.whenStable();
+    fixture.componentInstance.second.set(true);
+    await fixture.whenStable();
+    const going = get(fixture, '.first .text');
+    const coming = get(fixture, '.second .text');
+
+    clock.advance(75);
+    expect(seen(coming)).toBeCloseTo(0.5, 2);
+    expect(seen(going)).toBeCloseTo(0.5, 2);
+
+    await advance(fixture, 76);
+    expect(coming.style.opacity).toBe('');
+    expect(going.isConnected).toBe(false);
   });
 
   it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {

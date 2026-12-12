@@ -1,5 +1,5 @@
 @if (code(); as wait) {
-  <div class="code-step" appSwap>
+  <div class="code-step" appSwap="brief">
     @if (wait.sessionExpired) {
       <p class="expired" role="alert">{{ 'create.finish.sessionExpired' | transloco }}</p>
     }
@@ -14,7 +14,7 @@
     />
   </div>
 } @else {
-  <form class="finish" appSwap [class.busy]="busy()" [formRoot]="fields">
+  <form class="finish" appSwap="brief" [class.busy]="busy()" [formRoot]="fields">
     <fieldset class="fields" [disabled]="busy()">
       <p id="deadline-label" class="label">{{ 'create.finish.deadlineLabel' | transloco }}</p>
       <app-deadline-field
@@ -148,17 +148,21 @@
               [attr.aria-describedby]="emailRefused() ? 'event-email-error' : 'event-email-hint'"
               (input)="emailChanged()"
             />
+            <!-- As tall as the hint or the email refused, whichever is taller: saying one in place
+                 of the other moves nothing. -->
             <div class="said">
+              <!-- The field is described by the sentence alone; the link closes the line, a space
+                   apart. -->
+              <p class="email-said" [class.unseen]="emailRefused()">
+                <span id="event-email-hint">{{ 'create.finish.codeHint' | transloco }} </span
+                ><app-privacy-link />
+              </p>
+              <p class="email-said error unseen" aria-hidden="true">
+                {{ 'signIn.email.invalid' | transloco }}
+              </p>
               @if (emailRefused()) {
-                <p id="event-email-error" class="email-said error" role="alert" appSwap>
+                <p id="event-email-error" class="email-said error" role="alert">
                   {{ 'signIn.email.invalid' | transloco }}
-                </p>
-              } @else {
-                <!-- The field is described by the sentence alone; the link closes the line, a
-                     space apart. -->
-                <p class="email-said" appSwap>
-                  <span id="event-email-hint">{{ 'create.finish.codeHint' | transloco }} </span
-                  ><app-privacy-link />
                 </p>
               }
             </div>

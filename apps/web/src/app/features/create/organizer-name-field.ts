@@ -21,7 +21,6 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { Session } from '../../core/auth/session';
 import { CharacterLimit } from '../../shared/ui/character-limit';
-import { Unfold } from '../../shared/ui/motion';
 
 export interface ProposedName {
   readonly name: string;
@@ -40,7 +39,7 @@ const SENTENCES: Record<Extract<DetailsProblem['code'], `NAME_${string}`>, strin
  */
 @Component({
   selector: 'app-organizer-name-field',
-  imports: [CharacterLimit, FormField, TranslocoPipe, Unfold],
+  imports: [CharacterLimit, FormField, TranslocoPipe],
   styleUrl: './organizer-name-field.scss',
   templateUrl: './organizer-name-field.html',
 })
@@ -58,6 +57,7 @@ export class OrganizerNameField {
   protected readonly field = form(this.name);
   protected readonly limit = ORGANIZER_NAME_MAX_LENGTH;
 
+  protected readonly sentences = Object.values(SENTENCES);
   protected readonly said = computed<string | null>(() => {
     const problem = this.refused() ? organizerNameProblem(this.name()) : undefined;
     return problem ? SENTENCES[problem.code] : null;

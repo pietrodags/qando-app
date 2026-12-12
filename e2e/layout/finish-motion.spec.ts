@@ -52,6 +52,12 @@ function unders(frames: readonly { readonly under: number }[]): number[] {
   return frames.map(({ under }) => under);
 }
 
+/** The same length, to the pixel, in every frame. */
+function expectStill(lengths: readonly number[]): void {
+  for (const [place, length] of lengths.entries())
+    expect(Math.abs(length - (lengths[0] ?? NaN)), `frame ${String(place)}`).toBeLessThan(1);
+}
+
 async function create(page: Page): Promise<void> {
   await currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click();
 }
@@ -94,7 +100,7 @@ test('signing out glides from the account to the email field', async ({ page }) 
   await expect(currentStep(page).getByText(ANA.email, { exact: true })).toHaveCount(0);
 });
 
-test('the email refused fades in over its hint, and the hint back as it is typed again', async ({
+test('the email refused is said at once in the room its hint keeps, the card as tall as before', async ({
   page,
 }) => {
   await toLastStep(page);
@@ -103,43 +109,49 @@ test('the email refused fades in over its hint, and the hint back as it is typed
   const email = step.getByRole('textbox', { name: /^Tu email/ });
   await email.fill('ana@');
   const hint = step.getByText('Te enviaremos un código para confirmar tu email.', { exact: true });
-  const refused = step.getByText('Revisa el email: no parece una dirección completa.');
+  const refused = step.getByRole('alert').filter({
+    hasText: 'Revisa el email: no parece una dirección completa.',
+  });
 
   const said = await framesWhile(page, '.nav', async () => {
     await create(page);
-    await expect(refused).toHaveCount(1);
-    await expect(hint).toHaveCount(1);
+    // While the clock is held: nothing fades.
+    await expect(refused).toBeVisible();
+    await expect(hint).toBeHidden();
   });
-  expectSmooth(cards(said), 0);
-  await still(page);
-  await expect(hint).toHaveCount(0);
+  expectStill(cards(said));
+  expectStill(unders(said));
 
   const unsaid = await framesWhile(page, '.nav', async () => {
     await email.press('m');
-    await expect(hint).toHaveCount(1);
-    await expect(refused).toHaveCount(1);
+    await expect(hint).toBeVisible();
+    await expect(refused).toHaveCount(0);
   });
-  expectSmooth(cards(unsaid), 0);
-  await still(page);
-  await expect(refused).toHaveCount(0);
+  expectStill(cards(unsaid));
+  expectStill(unders(unsaid));
 });
 
-test('the name refused unfolds under it, and folds as it is typed again', async ({ page }) => {
+test('the name refused is said at once in the room kept under it, the card as tall as before', async ({
+  page,
+}) => {
   await toLastStep(page);
   const step = currentStep(page);
   await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
   const said = step.locator('#organizer-name-error');
 
-  const came = await framesWhile(page, '.nav', () => create(page));
-  await expect(said).toHaveCount(1);
-  expectSmooth(cards(came), 15);
-  expectSmooth(unders(came), 15);
-  await still(page);
+  const came = await framesWhile(page, '.nav', async () => {
+    await create(page);
+    await expect(said).toBeVisible();
+  });
+  expectStill(cards(came));
+  expectStill(unders(came));
 
-  const gone = await framesWhile(page, '.nav', () => step.getByLabel(/^Tu nombre/).press('A'));
-  await expect(said).toHaveCount(0);
-  expectSmooth(cards(gone), -15);
-  expectSmooth(unders(gone), -15);
+  const gone = await framesWhile(page, '.nav', async () => {
+    await step.getByLabel(/^Tu nombre/).press('A');
+    await expect(said).toHaveCount(0);
+  });
+  expectStill(cards(gone));
+  expectStill(unders(gone));
 });
 
 test('the step glides from its fields to the code and back, each fading into the other', async ({

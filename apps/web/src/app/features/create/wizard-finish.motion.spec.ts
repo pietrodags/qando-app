@@ -129,8 +129,8 @@ describe('The motion of the last step', () => {
   }
 
   /** Once the part that comes has faded in, and the one that went has faded out. */
-  async function crossfaded(): Promise<void> {
-    clock.advance(400);
+  async function faded(ms: number): Promise<void> {
+    clock.advance(ms);
     await pass();
   }
 
@@ -161,43 +161,34 @@ describe('The motion of the last step', () => {
   });
 
   describe('what is said of the name refused', () => {
-    it('unfolds under it as "Crear" stops, and folds as the name is typed again', async () => {
+    it('comes at once as "Crear" stops, and goes at once as the name is typed again', async () => {
       await render({ account: null, organizerName: '' });
 
       await click(button('Crear'));
 
-      expect(get('#organizer-name-error').style.height).toBe('0px');
-      clock.advance(400);
+      expect(get('#organizer-name-error').getAttribute('style')).toBeNull();
       await type(get('app-organizer-name-field input') as HTMLInputElement, 'A');
-      clock.advance(200);
-      expect(get('#organizer-name-error').textContent.trim()).toBe('Escribe tu nombre.');
-      clock.advance(200);
-      await vi.waitFor(() => {
-        expect(find('#organizer-name-error')).toBeNull();
-      });
+      expect(find('#organizer-name-error')).toBeNull();
     });
   });
 
   describe('the email refused', () => {
-    it('fades in over the hint, which goes out of reach, and the hint back as it is typed', async () => {
+    it('is said at once in place of the hint, and the hint is back at once as it is typed', async () => {
       await render({ account: null });
       const field = get('#event-email') as HTMLInputElement;
       await type(field, 'ana@');
+      const hint = get('#event-email-hint');
 
       await click(button('Crear'));
 
-      const hint = get('#event-email-hint').parentElement;
-      expect(find('#event-email-error')).not.toBeNull();
-      expectGoing(hint);
-      await crossfaded();
-      expect(find('#event-email-hint')).toBeNull();
+      expect(get('#event-email-error').getAttribute('style')).toBeNull();
+      expect(getComputedStyle(hint).visibility).toBe('hidden');
+      expect(hint.closest('[inert]')).toBeNull();
 
       await type(field, 'ana@example.co');
 
-      expectGoing(get('#event-email-error'));
-      await crossfaded();
       expect(find('#event-email-error')).toBeNull();
-      expect(find('#event-email-hint')).not.toBeNull();
+      expect(getComputedStyle(hint).visibility).toBe('visible');
     });
   });
 
@@ -218,14 +209,16 @@ describe('The motion of the last step', () => {
       expectGoing(account);
       expect(element().style.height).toBe('500px');
       expect(document.activeElement).toBe(find('#event-email'));
-      await crossfaded();
+      await faded(150);
+      expect(account?.isConnected).toBe(true);
+      await faded(250);
       expect(account?.isConnected).toBe(false);
       expect(element().style.height).toBe('');
     });
   });
 
   describe('the code', () => {
-    it('fades in over the fields, which go out of reach, and the fields back as the email is changed', async () => {
+    it('fades in over the fields in a brief crossfade, the fields out of reach, and the fields back as the email is changed', async () => {
       await render({ account: null });
       await type(get('#event-email') as HTMLInputElement, 'ana@example.com');
 
@@ -236,14 +229,14 @@ describe('The motion of the last step', () => {
       const fields = get('form.finish');
       expect(find('app-sign-in-code')).not.toBeNull();
       expectGoing(fields);
-      await crossfaded();
+      await faded(150);
       expect(fields.isConnected).toBe(false);
 
       await click(button('Cambiar email'));
 
       expectGoing(get('.code-step'));
       expect(document.activeElement).toBe(find('#event-email'));
-      await crossfaded();
+      await faded(150);
       expect(find('.code-step')).toBeNull();
     });
   });
