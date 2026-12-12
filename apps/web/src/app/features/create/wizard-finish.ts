@@ -35,13 +35,13 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
-import { requestFailure, waiting } from '../../core/api/request-failure';
+import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
-import { Unfold } from '../../shared/ui/motion';
+import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
@@ -99,6 +99,8 @@ export interface CreatedEvent {
     OrganizerNameField,
     PrivacyLink,
     SignInCode,
+    Swap,
+    SwapFoot,
     Switch,
     Tooltip,
     TranslocoPipe,
@@ -168,6 +170,10 @@ export class WizardFinish {
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
   protected readonly codeFailure = requestFailure(this.codeError);
+  /** A failed send of the event is said alone. */
+  protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
+    this.failed() ? null : this.codeFailure(),
+  );
   /** As of when `code` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
     const wait = this.code();

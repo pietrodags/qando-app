@@ -1,6 +1,15 @@
 @use 'controls';
 @use 'last-step';
 
+// Boxes whose parts take each other's place (`Swap`) lay them out without collapsing their margins
+// through them.
+:host,
+.who,
+.said {
+  display: flex;
+  flex-direction: column;
+}
+
 .fields {
   min-width: 0;
   margin: 0;
@@ -164,8 +173,12 @@
   margin-top: var(--q-space-2);
 }
 
+.who {
+  margin-top: var(--q-space-9);
+}
+
 .email {
-  margin: var(--q-space-9) 0 0;
+  margin: 0;
   text-align: center;
   color: var(--q-text);
   font-family: var(--q-font-brand);
@@ -282,7 +295,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--q-space-5);
-  margin-top: var(--q-space-7);
+  // The arrows' shadows end before it.
+  margin-top: var(--q-space-9);
   padding: var(--q-space-5) var(--q-space-7);
   border-radius: var(--q-radius-md);
   background: var(--q-notice-error-bg);

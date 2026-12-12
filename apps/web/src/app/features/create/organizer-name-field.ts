@@ -21,6 +21,7 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { Session } from '../../core/auth/session';
 import { CharacterLimit } from '../../shared/ui/character-limit';
+import { Unfold } from '../../shared/ui/motion';
 
 export interface ProposedName {
   readonly name: string;
@@ -39,7 +40,7 @@ const SENTENCES: Record<Extract<DetailsProblem['code'], `NAME_${string}`>, strin
  */
 @Component({
   selector: 'app-organizer-name-field',
-  imports: [CharacterLimit, FormField, TranslocoPipe],
+  imports: [CharacterLimit, FormField, TranslocoPipe, Unfold],
   styleUrl: './organizer-name-field.scss',
   templateUrl: './organizer-name-field.html',
 })
