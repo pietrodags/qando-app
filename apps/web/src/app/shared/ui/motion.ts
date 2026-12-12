@@ -689,8 +689,6 @@ export interface UnfoldContext<T> {
 export class Unfold<T> {
   readonly appUnfold = input.required<T>();
 
-  static ngTemplateGuard_appUnfold: 'binding';
-
   private readonly context: { $implicit: T | null; appUnfold: T | null } = {
     $implicit: null,
     appUnfold: null,
