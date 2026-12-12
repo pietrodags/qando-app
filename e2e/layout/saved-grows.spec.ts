@@ -237,8 +237,7 @@ test('The card grows smoothly as a column’s trash asks before it clears, and s
   const column = columns(page).first();
   await mark(page, column, 9);
   await still(page);
-  // On a phone the hours may give the question the room it takes.
-  const least = (page.viewportSize()?.width ?? 0) < 650 ? 0 : 12;
+  const least = 12;
 
   const asked = await framesWhile(page, 'app-step-pager', () =>
     press(page, column.getByRole('button', { name: 'Limpiar horarios' })),

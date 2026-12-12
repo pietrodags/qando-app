@@ -317,7 +317,6 @@ export class Motion {
     const box = part.parentElement;
     const from = this.drawn.get(part);
     if (engine === null || box === null || from === undefined) return;
-    // As tall as it was, too: what it holds may measure itself again only after this render.
     this.glide(engine, box, { fills: part, feet: whole ? [] : [part], from, clip: !whole });
     this.fadeIn(engine, came);
   }
