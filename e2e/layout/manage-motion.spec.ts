@@ -135,7 +135,6 @@ function expectEndsStill(heights: readonly number[]): void {
   expect(Math.abs(steps.at(-1) ?? 0), JSON.stringify(heights.map(Math.round))).toBeLessThan(2);
 }
 
-/** Chooses the last option and asks to confirm it: the dialog's button is what is left to press. */
 async function askToConfirm(page: Page): Promise<Locator> {
   await toggle(page, 'Elige la fecha final');
   await page.getByRole('radio').last().check();
