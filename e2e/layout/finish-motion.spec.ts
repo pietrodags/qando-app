@@ -26,7 +26,7 @@ async function toLastStep(page: Page, account: typeof ANA | null = null): Promis
   await page.route('**/api/auth/sign-in-code', (route) =>
     route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
   );
-  // A clock that runs from that day: the motion counts its time by the clock.
+  // A clock that runs: the motion counts its time by it.
   await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.goto('/new');
   await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
@@ -52,7 +52,6 @@ function unders(frames: readonly { readonly under: number }[]): number[] {
   return frames.map(({ under }) => under);
 }
 
-/** The same length, to the pixel, in every frame. */
 function expectStill(lengths: readonly number[]): void {
   for (const [place, length] of lengths.entries())
     expect(Math.abs(length - (lengths[0] ?? NaN)), `frame ${String(place)}`).toBeLessThan(1);
@@ -91,7 +90,7 @@ test('signing out glides from the account to the email field', async ({ page }) 
   const frames = await framesWhile(page, '.nav', async () => {
     await currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(currentStep(page).getByRole('textbox', { name: /^Tu email/ })).toHaveCount(1);
-    // Both while the clock is held: what goes fades as what comes fades in.
+    // Both while the clock is held: what goes stays on the page until its fade has ended.
     await expect(currentStep(page).getByText(ANA.email, { exact: true })).toHaveCount(1);
   });
   expectSmooth(cards(frames), 30);

@@ -121,15 +121,13 @@ describe('The motion of the last step', () => {
     await fixture.whenStable();
   }
 
-  /** What goes as another part takes its place: still on the page, fading, out of reach. */
   function expectGoing(part: HTMLElement | null): void {
     expect(part?.isConnected).toBe(true);
     expect(part?.inert).toBe(true);
     expect(part?.getAttribute('aria-hidden')).toBe('true');
   }
 
-  /** Once the part that comes has faded in, and the one that went has faded out. */
-  async function faded(ms: number): Promise<void> {
+  async function advance(ms: number): Promise<void> {
     clock.advance(ms);
     await pass();
   }
@@ -209,9 +207,9 @@ describe('The motion of the last step', () => {
       expectGoing(account);
       expect(element().style.height).toBe('500px');
       expect(document.activeElement).toBe(find('#event-email'));
-      await faded(150);
+      await advance(150);
       expect(account?.isConnected).toBe(true);
-      await faded(250);
+      await advance(250);
       expect(account?.isConnected).toBe(false);
       expect(element().style.height).toBe('');
     });
@@ -229,14 +227,14 @@ describe('The motion of the last step', () => {
       const fields = get('form.finish');
       expect(find('app-sign-in-code')).not.toBeNull();
       expectGoing(fields);
-      await faded(150);
+      await advance(150);
       expect(fields.isConnected).toBe(false);
 
       await click(button('Cambiar email'));
 
       expectGoing(get('.code-step'));
       expect(document.activeElement).toBe(find('#event-email'));
-      await faded(150);
+      await advance(150);
       expect(find('.code-step')).toBeNull();
     });
   });

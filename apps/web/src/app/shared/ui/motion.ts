@@ -427,8 +427,8 @@ export class Motion {
       }
       gone();
     };
-    // Once the part that comes has faded in over it (as it does, when brief), at the pace of a
-    // whole fade, from as far as it had faded in.
+    // When brief, as the part that comes fades in over it; else once it has. At the pace of a whole
+    // fade, from as far as it had faded in.
     const brief = this.marked(going).brief() || this.marked(coming).brief();
     const seconds = brief ? BRIEF_FADE_SECONDS : FADE_SECONDS;
     const opacity = goingFades[0]?.style.opacity ?? '';

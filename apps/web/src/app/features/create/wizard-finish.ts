@@ -170,7 +170,6 @@ export class WizardFinish {
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
   protected readonly codeFailure = requestFailure(this.codeError);
-  /** A failed send of the event is said alone. */
   protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
     this.failed() ? null : this.codeFailure(),
   );
