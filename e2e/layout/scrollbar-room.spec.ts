@@ -1,5 +1,6 @@
 // The API is answered here, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
+import { classicScrollbars } from './classic-scrollbars.js';
 import { coloursIn } from './screen-colours.js';
 
 const GREY = 'rgb(34, 34, 34)';
@@ -24,6 +25,8 @@ function measure(page: Page) {
     };
   });
 }
+
+test.use({ launchOptions: classicScrollbars });
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ json: null }));
