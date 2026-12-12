@@ -1,7 +1,7 @@
 export interface TestResizeObserver {
   /**
    * Tells every observer how tall what it observes is drawn now (its `getBoundingClientRect`), as
-   * the browser does before it paints a frame.
+   * the browser does before it paints a frame: no size at all for what is in something `hidden`.
    */
   draw(): void;
   uninstall(): void;
@@ -37,7 +37,8 @@ export function installResizeObserver(): TestResizeObserver {
       for (const observer of observers) {
         const entries = [...observer.targets].map((target): ResizeObserverEntry => {
           const rect = target.getBoundingClientRect();
-          const sizes = [{ blockSize: rect.height, inlineSize: 0 }];
+          const shown = target.closest('[hidden]') === null;
+          const sizes = [{ blockSize: shown ? rect.height : 0, inlineSize: shown ? 1 : 0 }];
           return {
             target,
             contentRect: rect,

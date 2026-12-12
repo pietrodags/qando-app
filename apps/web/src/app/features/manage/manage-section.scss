@@ -1,11 +1,15 @@
 @use 'controls';
 
 :host {
+  // Also the room under the box of the section above, which shows what it holds there while it
+  // glides.
+  --section-gap: var(--q-space-8);
+
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  margin-top: var(--q-space-8);
+  margin-top: var(--section-gap);
   padding-top: var(--q-space-8);
   border-top: var(--q-border-faint-divider);
 }
@@ -35,9 +39,6 @@ h2 {
 }
 
 .body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   width: 100%;
   margin-top: var(--q-space-3);
 
@@ -45,4 +46,18 @@ h2 {
   &[hidden] {
     display: none;
   }
+
+  > div {
+    --glide-overhang: var(--section-gap);
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  // Room for the shadows of the buttons at its foot, which then end above the next section's line,
+  // also while the section glides by a line of text and its foot is still under its edge.
+  padding-bottom: var(--q-space-9);
 }

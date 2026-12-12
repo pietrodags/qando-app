@@ -189,17 +189,42 @@ describe('Unfold', () => {
     expect(block(fixture)).toBeNull();
   });
 
-  it('turns the same element round when opened again while it folds', async () => {
+  it('keeps the element out of reach while it folds, the one that comes back within reach', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    clock.advance(200);
+
+    expect(shown(fixture).inert).toBe(true);
+    await turn(fixture, true);
+    expect(shown(fixture).inert).toBe(false);
+  });
+
+  it('puts a new element in place of the one that folds when opened again, as it would come anew', async () => {
     const fixture = await render(true);
     await turn(fixture, false);
     const folding = shown(fixture);
     clock.advance(200);
 
     await turn(fixture, true);
-    clock.advance(400);
 
-    expect(block(fixture)).toBe(folding);
-    expect(written(folding)).toEqual({});
+    expect(shown(fixture)).not.toBe(folding);
+    expect(folding.isConnected).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.block')).toHaveLength(1);
+  });
+
+  it('unfolds the new element from as far as the one that went had folded', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    const folding = shown(fixture);
+    clock.advance(200);
+    const { height, opacity } = folding.style;
+
+    await turn(fixture, true);
+
+    expect(shown(fixture).style.height).toBe(height);
+    expect(shown(fixture).style.opacity).toBe(opacity);
+    clock.advance(400);
+    expect(written(shown(fixture))).toEqual({});
   });
 
   it('folds again what was opened again while it folded', async () => {

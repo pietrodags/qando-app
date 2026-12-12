@@ -1,4 +1,4 @@
-<app-manage-section [heading]="'manage.emails.title' | transloco" [(open)]="open">
+<app-manage-section [heading]="'manage.emails.title' | transloco" [(open)]="open" [grows]="shown()">
   <p class="help">{{ 'manage.emails.help' | transloco }}</p>
   <ul class="wells">
     @for (email of shown(); track email.type) {
@@ -48,9 +48,9 @@
       </li>
     }
   </ul>
-  @if (retryFailed()) {
-    <p class="retry-failed" role="alert">{{ 'manage.emails.retryFailed' | transloco }}</p>
-  }
+  <p class="retry-failed" role="alert" *appUnfold="retryFailed()">
+    {{ 'manage.emails.retryFailed' | transloco }}
+  </p>
 </app-manage-section>
 <!-- Read out when the page reads the event again, from outside the section: a closed one is
      hidden from screen readers, and it opens by itself in the same update that says an email

@@ -1,35 +1,39 @@
 @let shown = event();
 @if (shown.confirmedOption; as option) {
-  <div class="confirmed">
-    <span class="icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <!-- Lucide: calendar-check, the voting page's confirmed card's -->
-        <g stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 2v3M16 2v3M3 9h18" />
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <path d="m9 15 2 2 4-4" />
-        </g>
-      </svg>
-    </span>
-    <h2 #confirmedHeading tabindex="-1">{{ 'vote.confirmed.title' | transloco }}</h2>
-    <p class="date">{{ inFull(option) }}</p>
-    @if (zone(); as city) {
-      <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
-    }
-    <p class="message">{{ 'manage.confirmed.message' | transloco }}</p>
+  <div class="confirmed-part" appSwap>
+    <div class="confirmed">
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <!-- Lucide: calendar-check, the voting page's confirmed card's -->
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 2v3M16 2v3M3 9h18" />
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="m9 15 2 2 4-4" />
+          </g>
+        </svg>
+      </span>
+      <h2 #confirmedHeading tabindex="-1">{{ 'vote.confirmed.title' | transloco }}</h2>
+      <p class="date">{{ inFull(option) }}</p>
+      @if (zone(); as city) {
+        <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
+      }
+      <p class="message">{{ 'manage.confirmed.message' | transloco }}</p>
+    </div>
+    <a class="results" [routerLink]="['/results', shown.resultsId]" [state]="onward()">
+      {{ 'manage.resultsLink' | transloco }}
+    </a>
   </div>
-  <a class="results" [routerLink]="['/results', shown.resultsId]" [state]="onward()">
-    {{ 'manage.resultsLink' | transloco }}
-  </a>
 } @else {
   @let title = 'manage.choose.title' | transloco;
-  <app-manage-section [heading]="title" [(open)]="open">
+  <app-manage-section appSwap [heading]="title" [(open)]="open">
     <p class="help">{{ 'manage.choose.help' | transloco }}</p>
     <!-- Always in the page, so that screen readers hear the notice when it comes. -->
     <div class="notice" role="status">
-      @if (noticeLines().length > 0) {
-        <app-notice-box [lines]="noticeLines()" (closed)="closeNotice()" />
-      }
+      <app-notice-box
+        *appUnfold="noticeLines() as lines"
+        [lines]="lines"
+        (closed)="closeNotice()"
+      />
     </div>
     @if (scroller.folded()) {
       <div class="fold-row">
@@ -89,11 +93,9 @@
     @if (zone(); as city) {
       <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
     }
-    @if (waitSeconds() > 0) {
-      <p class="wait">
-        <span role="alert">{{ 'common.rateLimited.message' | transloco }}</span>
-      </p>
-    }
+    <p class="wait" *appUnfold="waitSeconds() > 0">
+      <span role="alert">{{ 'common.rateLimited.message' | transloco }}</span>
+    </p>
     <div class="actions">
       <button
         type="button"
@@ -143,9 +145,9 @@
       <p class="why" id="edit-options-why">{{ 'manage.choose.editLocked.' + lock | transloco }}</p>
     }
     <div class="outcome" role="status">
-      @if (failure()?.kind === 'failed') {
-        <p class="failed">{{ 'manage.choose.failed' | transloco }}</p>
-      }
+      <p class="failed" *appUnfold="failure()?.kind === 'failed'">
+        {{ 'manage.choose.failed' | transloco }}
+      </p>
     </div>
     <a class="results" [routerLink]="['/results', shown.resultsId]" [state]="onward()">
       {{ 'manage.resultsLink' | transloco }}

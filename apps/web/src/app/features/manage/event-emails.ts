@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { EmailState, EmailType, ManagedEvent } from '@qando/contracts';
+import { Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { clockAt, longDate } from '../vote/display';
 import { EventManagement, type Management, type RetryAnswer } from './event-management';
@@ -45,7 +46,7 @@ function withEmail(event: ManagedEvent, changed: EmailState): Management {
 
 @Component({
   selector: 'app-event-emails',
-  imports: [ManageSection, TranslocoPipe],
+  imports: [ManageSection, TranslocoPipe, Unfold],
   styleUrl: './event-emails.scss',
   templateUrl: './event-emails.html',
   host: { '[hidden]': 'event().emails.length === 0' },

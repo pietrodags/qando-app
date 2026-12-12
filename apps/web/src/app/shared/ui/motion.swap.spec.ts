@@ -3,6 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Motion, Swap, SwapCut, SwapFoot } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -27,9 +28,11 @@ class Part {
     <div class="card">
       <div class="box">
         @if (second()) {
-          <app-part class="second" [height]="secondHeight()">Segunda</app-part>
+          <app-part class="second" [height]="secondHeight()" [style.margin-bottom.px]="margin()"
+            >Segunda</app-part
+          >
         } @else {
-          <app-part class="first" [height]="300">Primera</app-part>
+          <app-part class="first" [height]="300" [style.margin-top.px]="margin()">Primera</app-part>
         }
       </div>
     </div>
@@ -39,6 +42,7 @@ class Host {
   readonly shown = signal(true);
   readonly second = signal(false);
   readonly secondHeight = signal(200);
+  readonly margin = signal<number | null>(null);
 }
 
 @Component({
@@ -207,6 +211,22 @@ describe('Swap', () => {
 
     clock.advance(200);
     expect(box.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('glides the box from where the margin of the part that went ended to where that of the part that came ends', async () => {
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = await render();
+    fixture.componentInstance.margin.set(20);
+    await fixture.whenStable();
+
+    await swap(fixture);
+    const box = get(fixture, '.box');
+    expect(box.style.height).toBe('320px');
+    expect(carried(get(fixture, '.first .foot'))).toBe(0);
+    expect(carried(get(fixture, '.second .foot'))).toBe(100);
+
+    clock.advance(200);
+    expect(parseFloat(box.style.height)).toBeCloseTo(232.5, 1);
   });
 
   it('clips what the box holds only below its bottom edge and the room its card leaves under it', async () => {
@@ -388,6 +408,46 @@ describe('Swap', () => {
     });
     expect(box.getAttribute('style') ?? '').toBe('');
     expect(warned).not.toHaveBeenCalled();
+  });
+
+  describe('in something hidden', () => {
+    let resizes: TestResizeObserver;
+
+    beforeEach(() => {
+      resizes = installResizeObserver();
+    });
+
+    afterEach(() => {
+      resizes.uninstall();
+    });
+
+    async function hidden(fixture: ComponentFixture<Host>, hide: boolean): Promise<void> {
+      get(fixture, '.card').hidden = hide;
+      resizes.draw();
+      await fixture.whenStable();
+    }
+
+    it('puts the part that comes in place of the other at once, off the screen', async () => {
+      const fixture = await render();
+      await hidden(fixture, true);
+
+      await swap(fixture);
+
+      expect(parts(fixture)).toEqual(['Segunda']);
+      expect(get(fixture, '.box').getAttribute('style')).toBeNull();
+      expect(get(fixture, '.second').getAttribute('style')).toBeNull();
+    });
+
+    it('fades and glides again once it is shown', async () => {
+      const fixture = await render();
+      await hidden(fixture, true);
+      await hidden(fixture, false);
+
+      await swap(fixture);
+
+      expect(parts(fixture)).toEqual(['Primera', 'Segunda']);
+      expect(get(fixture, '.box').style.height).toBe('300px');
+    });
   });
 
   describe('with reduced motion', () => {

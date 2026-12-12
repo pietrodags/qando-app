@@ -3,7 +3,6 @@ import {
   DestroyRef,
   Directive,
   ElementRef,
-  type EmbeddedViewRef,
   type EnvironmentProviders,
   Injector,
   Service,
@@ -31,6 +30,8 @@ type Tween = ReturnType<Engine['to']>;
  * settling, bouncy about 7 %.
  */
 export type MotionCurve = 'smooth' | 'subtle' | 'bouncy';
+
+export type GrowCut = 'edge' | 'overhang' | 'none';
 
 export const MOTION_CURVES: readonly MotionCurve[] = ['smooth', 'subtle', 'bouncy'];
 
@@ -80,7 +81,11 @@ export interface Unfolding {
   /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
   unfold(): void;
   fold(): void;
-  stop(): void;
+  /**
+   * Stops it where it is: how far it had unfolded, from 0 to 1, for another to go on from
+   * there.
+   */
+  stop(): number;
 }
 
 function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] {
@@ -97,6 +102,15 @@ function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] 
 function heightOf(element: Element): number {
   // "auto" for what is not laid out, and for what is inline.
   return parseFloat(getComputedStyle(element).height) || 0;
+}
+
+/**
+ * The room `part` takes in its box, its margins included: a box that a part glides lays its parts
+ * out without collapsing their margins through it (a flex column, or `flow-root`).
+ */
+function roomOf(part: Element, height = heightOf(part)): number {
+  const { marginTop, marginBottom } = getComputedStyle(part);
+  return height + (parseFloat(marginTop) || 0) + (parseFloat(marginBottom) || 0);
 }
 
 function scrolledToEnd(): boolean {
@@ -143,6 +157,7 @@ export class Motion {
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
+  private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
   private scrolled = window.scrollY;
   private readonly sizes =
@@ -150,7 +165,16 @@ export class Motion {
       ? new ResizeObserver((entries) => {
           for (const { target, borderBoxSize } of entries) {
             const size = borderBoxSize[0];
-            if (size !== undefined) this.drawn.set(target, size.blockSize);
+            if (size === undefined) continue;
+            // No width: in something hidden, it is not drawn, and what it holds changes at once
+            // (a glide would write its box's height, which an unfolding around it would measure).
+            if (size.inlineSize === 0) {
+              this.drawn.delete(target);
+              this.hidden.add(target);
+            } else {
+              this.drawn.set(target, size.blockSize);
+              this.hidden.delete(target);
+            }
           }
         })
       : null;
@@ -182,13 +206,13 @@ export class Motion {
   }
 
   /**
-   * An unfolding of `block`, which must be on the page with its content drawn: `null` while nothing
-   * moves. It starts `from` one end, written on the block at once; `ends` are told when it reaches
-   * one.
+   * An unfolding of `block`, which must be on the page with its content drawn and none of the
+   * styles of another: `null` while nothing moves. It starts `from` that far unfolded, 0 folded and
+   * 1 unfolded, written on the block at once; `ends` are told when it reaches one.
    */
   unfolding(
     block: HTMLElement,
-    from: 'folded' | 'unfolded',
+    from: number,
     ends: { readonly unfolded: () => void; readonly folded: () => void },
   ): Unfolding | null {
     const engine = this.playing();
@@ -212,11 +236,16 @@ export class Motion {
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: ends.unfolded,
-        onReverseComplete: ends.folded,
+        onReverseComplete: () => {
+          // GSAP clears them only at the forward end; a block kept on the page unfolds again from
+          // its own styles.
+          engine.set(block, { clearProps: UNFOLD_WRITES });
+          ends.folded();
+        },
       },
     );
-    // At its end without telling it: the block is as it is now.
-    if (from === 'unfolded') tween.progress(1, true);
+    // Without telling it the end it may be at.
+    tween.progress(from, true);
     return {
       unfold: () => {
         tween.play();
@@ -226,6 +255,7 @@ export class Motion {
       },
       stop: () => {
         tween.kill();
+        return tween.progress();
       },
     };
   }
@@ -309,15 +339,19 @@ export class Motion {
 
   /**
    * What `part`, the only one in its box, holds has changed: the box glides from how tall it was
-   * last drawn, and what `came` fades in. What it holds ends at the box's bottom edge, unless
-   * `whole`: then nothing clips it.
+   * last drawn, and what `came` fades in. What it holds is cut as `cut` says (`Grow`).
    */
-  grow(part: HTMLElement, came: readonly HTMLElement[], whole: boolean): void {
+  grow(part: HTMLElement, came: readonly HTMLElement[], cut: GrowCut): void {
     const engine = this.playing();
     const box = part.parentElement;
     const from = this.drawn.get(part);
     if (engine === null || box === null || from === undefined) return;
-    this.glide(engine, box, { fills: part, feet: whole ? [] : [part], from, clip: !whole });
+    this.glide(engine, box, {
+      fills: part,
+      feet: cut === 'edge' ? [part] : [],
+      from: roomOf(part, from),
+      clip: cut !== 'none',
+    });
     this.fadeIn(engine, came);
   }
 
@@ -328,7 +362,8 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
-   * `gone` takes it off the page: once it has faded, at once when nothing came or nothing moves.
+   * `gone` takes it off the page: once it has faded, at once when nothing came, nothing moves or it
+   * is in something hidden.
    * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
    * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
    * also when several of them change at once.
@@ -337,7 +372,7 @@ export class Motion {
     const box = going.parentElement;
     const coming = [...this.parts].find((part) => part !== going && part.parentElement === box);
     const engine = this.playing();
-    if (box === null || coming === undefined || engine === null) {
+    if (box === null || coming === undefined || engine === null || this.hidden.has(going)) {
       gone();
       return;
     }
@@ -345,9 +380,9 @@ export class Motion {
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
     if (around === null) {
-      this.glide(engine, box, { fills: coming, feet: [going, coming], from: heightOf(going) });
+      this.glide(engine, box, { fills: coming, feet: [going, coming], from: roomOf(going) });
     } else if (around.parentElement !== null) {
-      const from = this.drawn.get(around) ?? heightOf(around);
+      const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
     }
   }
@@ -444,13 +479,13 @@ export class Motion {
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
     const follow = (): (() => void) => {
       // A curve may go past its end.
-      const height = Math.max(0, start + (heightOf(fills) - start) * progress.done);
+      const height = Math.max(0, start + (roomOf(fills) - start) * progress.done);
       const shown = box.getBoundingClientRect();
       // 1 while the box has no height to tell it by.
       const scale = shown.height / heightOf(box) || 1;
       const drawn = footOf.map(({ part, foot, rest }) => ({
         foot,
-        by: `0px ${String(height - heightOf(part))}px`,
+        by: `0px ${String(height - roomOf(part))}px`,
         rest: rest.map((element) => ({
           element,
           below: (element.getBoundingClientRect().bottom - shown.top) / scale - height,
@@ -553,51 +588,53 @@ export function provideMotion(): EnvironmentProviders {
 }
 
 /**
- * `*appUnfold="open"` on one element, in place of `@if (open)`: it unfolds as it comes and folds
- * before it goes; a change while it moves turns it round, the same element staying on the page.
- * Shown at once when the page first draws it.
+ * A block that unfolds as it opens and folds before it closes; shown at once when it opens with
+ * the first render of its directive. Opened again while it folds, it turns round, or, when
+ * `renews`, a new block from `show` takes its place at once and unfolds from as far as it had
+ * folded. `hide` is told once it has folded.
  */
-@Directive({ selector: '[appUnfold]' })
-export class Unfold {
-  readonly appUnfold = input.required<boolean>();
-
-  private readonly template = inject<TemplateRef<unknown>>(TemplateRef);
-  private readonly container = inject(ViewContainerRef);
-  private readonly motion = inject(Motion);
-  private readonly injector = inject(Injector);
-  private view: EmbeddedViewRef<unknown> | null = null;
+class Folding {
+  private block: HTMLElement | null = null;
   private moving: Unfolding | null = null;
+  private closing = false;
 
-  constructor() {
-    let first = true;
-    effect(() => {
-      const open = this.appUnfold();
-      untracked(() => {
-        if (open) this.open(first);
-        else this.close();
-      });
-      first = false;
-    });
-    inject(DestroyRef).onDestroy(() => {
+  constructor(
+    private readonly motion: Motion,
+    private readonly injector: Injector,
+    private readonly ends: {
+      readonly show: () => HTMLElement;
+      readonly hide: () => void;
+      readonly renews: boolean;
+    },
+  ) {
+    injector.get(DestroyRef).onDestroy(() => {
       this.moving?.stop();
     });
   }
 
-  private open(first: boolean): void {
-    if (this.view !== null) {
-      // Folding: it turns round.
+  open(first: boolean): void {
+    const going = this.block;
+    if (going !== null && !(this.closing && this.ends.renews)) {
+      // Open already, or folding: it turns round.
+      this.closing = false;
+      going.inert = false;
       this.moving?.unfold();
       return;
     }
-    const view = this.container.createEmbeddedView(this.template);
-    this.view = view;
+    const from = this.moving?.stop() ?? 0;
+    if (going !== null) this.ends.hide();
+    this.moving = null;
+    this.closing = false;
+    const block = this.ends.show();
+    block.inert = false;
+    this.block = block;
     if (first) return;
     // Measured once its content is drawn, before the page is painted.
     afterNextRender(
       {
         write: () => {
-          if (this.view !== view) return;
-          this.moving = this.unfolding(view, 'folded');
+          if (this.block !== block) return;
+          this.moving = this.unfolding(block, from);
           this.moving?.unfold();
         },
       },
@@ -605,30 +642,130 @@ export class Unfold {
     );
   }
 
-  private close(): void {
-    const view = this.view;
-    if (view === null) return;
+  close(): void {
+    const block = this.block;
+    if (block === null) return;
     // Unfolded and still, it folds from its height as it is now.
-    this.moving ??= this.unfolding(view, 'unfolded');
-    if (this.moving === null) this.remove();
-    else this.moving.fold();
+    this.moving ??= this.unfolding(block, 1);
+    if (this.moving === null) {
+      this.hide();
+      return;
+    }
+    this.closing = true;
+    // Out of reach as it goes: a second press of what it holds (a double click) would act again.
+    block.inert = true;
+    this.moving.fold();
   }
 
-  private unfolding(view: EmbeddedViewRef<unknown>, from: 'folded' | 'unfolded'): Unfolding | null {
-    return this.motion.unfolding(view.rootNodes[0] as HTMLElement, from, {
+  private unfolding(block: HTMLElement, from: number): Unfolding | null {
+    return this.motion.unfolding(block, from, {
       unfolded: () => {
         this.moving = null;
       },
       folded: () => {
-        this.remove();
+        this.hide();
       },
     });
   }
 
-  private remove(): void {
+  private hide(): void {
     this.moving = null;
-    this.view = null;
-    this.container.clear();
+    this.block = null;
+    this.closing = false;
+    this.ends.hide();
+  }
+}
+
+function follow(open: () => boolean, folding: Folding): void {
+  let first = true;
+  effect(() => {
+    const opened = open();
+    untracked(() => {
+      if (opened) folding.open(first);
+      else folding.close();
+    });
+    first = false;
+  });
+}
+
+export interface UnfoldContext<T> {
+  readonly $implicit: T;
+  readonly appUnfold: T;
+}
+
+/**
+ * `*appUnfold="shown"` on one element, in place of `@if (shown)`, `as` included: it unfolds as it
+ * comes and folds before it goes. Closed while it unfolds, it folds from where it is; opened again
+ * while it folds, a new element takes its place at once and unfolds from there. What it folds keeps
+ * the last value it was given. Shown at once when the page first draws it.
+ */
+@Directive({ selector: '[appUnfold]' })
+export class Unfold<T> {
+  readonly appUnfold = input.required<T>();
+
+  private readonly context: { $implicit: T | null; appUnfold: T | null } = {
+    $implicit: null,
+    appUnfold: null,
+  };
+
+  constructor() {
+    const template = inject<TemplateRef<UnfoldContext<T>>>(TemplateRef);
+    const container = inject(ViewContainerRef);
+    const folding = new Folding(inject(Motion), inject(Injector), {
+      show: () =>
+        container.createEmbeddedView(template, this.context as UnfoldContext<T>)
+          .rootNodes[0] as HTMLElement,
+      hide: () => {
+        container.clear();
+      },
+      // A new element, for a live region around it to tell of it as it does of what `@if` brings.
+      renews: true,
+    });
+    follow(() => {
+      const shown = this.appUnfold();
+      if (!shown) return false;
+      this.context.$implicit = shown;
+      this.context.appUnfold = shown;
+      return true;
+    }, folding);
+  }
+
+  // Only the template compiler reads it, for the types: its parameters are what it looks for.
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  static ngTemplateContextGuard<T>(
+    unfold: Unfold<T>,
+    context: unknown,
+  ): context is UnfoldContext<Exclude<T, false | 0 | '' | null | undefined>> {
+    // Stryker disable next-line all
+    return true;
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
+}
+
+/**
+ * `[appUnfolded]="open"` on an element that stays on the page, hidden while closed, so that what it
+ * holds keeps its state: it unfolds as it opens and folds before it hides; a change while it moves
+ * turns it round. Shown at once when the page first draws it open.
+ */
+@Directive({ selector: '[appUnfolded]' })
+export class Unfolded {
+  readonly appUnfolded = input.required<boolean>();
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // Written here, not bound: hidden in the same frame as it ends folded, its own styles back.
+    host.hidden = true;
+    const folding = new Folding(inject(Motion), inject(Injector), {
+      show: () => {
+        host.hidden = false;
+        return host;
+      },
+      hide: () => {
+        host.hidden = true;
+      },
+      renews: false,
+    });
+    follow(() => this.appUnfolded(), folding);
   }
 }
 
@@ -671,12 +808,13 @@ export class Swap {
 export class Grow {
   readonly appGrow = input.required<unknown>();
   /**
-   * What the element holds is drawn whole while the box glides, where the box places it, so past
-   * its edges by up to what the box has left to grow, instead of ending at its bottom edge: for
-   * what changes height by little and casts shadows under it, where the room around the box takes
-   * that much.
+   * Where what the element holds is cut while the box glides: at the box's bottom edge (`edge`);
+   * the box's `--glide-overhang` below it (`overhang`), for the shadows of what it holds, where
+   * that room under the box is empty; or not at all (`none`), drawn whole where the box places it,
+   * so past its edges by up to what the box has left to grow: for what changes height by little
+   * and casts shadows under it, where the room around the box takes that much.
    */
-  readonly appGrowWhole = input(false);
+  readonly appGrowCut = input<GrowCut>('edge');
 
   constructor() {
     const motion = inject(Motion);
@@ -689,10 +827,16 @@ export class Grow {
       this.appGrow();
       const held = [...host.children] as HTMLElement[];
       const came = held.filter((child) => !before.includes(child));
-      before = held;
       untracked(() => {
-        motion.grow(host, came, this.appGrowWhole());
+        motion.grow(host, came, this.appGrowCut());
       });
+    });
+    // After the effect, in every render: what comes in a render of its own (an `Unfold` inside) is
+    // not new when what the element is given changes later.
+    afterEveryRender({
+      read: () => {
+        before = [...host.children];
+      },
     });
   }
 }

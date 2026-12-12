@@ -72,6 +72,9 @@
 .lock {
   width: var(--q-icon-size-sm);
   height: var(--q-icon-size-sm);
+  // A margin box of no height: drawn where its bottom is, taller than the text, it would make its
+  // line taller than the others.
+  margin-top: calc(-1 * var(--q-icon-size-sm));
   margin-inline-end: var(--q-space-2);
   vertical-align: text-bottom;
 }

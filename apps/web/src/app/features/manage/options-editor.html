@@ -2,17 +2,15 @@
   @if (view.hasValue()) {
     @if (view.value(); as draft) {
       <ng-template #ending let-saves let-stopped="stopped" let-dates="dates">
-        @if (saves && failed()) {
-          <div class="failure">
-            <p role="alert">{{ 'manage.editor.failed' | transloco }}</p>
-            <!-- It saves only where the arrow forward could. -->
-            @if (!stopped) {
-              <button type="button" class="retry" (click)="retry(draft.replacing, dates)">
-                {{ 'common.retry' | transloco }}
-              </button>
-            }
-          </div>
-        }
+        <div class="failure" *appUnfold="saves && failed()">
+          <p role="alert">{{ 'manage.editor.failed' | transloco }}</p>
+          <!-- It saves only where the arrow forward could. -->
+          @if (!stopped) {
+            <button type="button" class="retry" (click)="retry(draft.replacing, dates)">
+              {{ 'common.retry' | transloco }}
+            </button>
+          }
+        </div>
         <a
           class="leave"
           [routerLink]="['/manage', eventId()]"

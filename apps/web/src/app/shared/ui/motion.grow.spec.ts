@@ -5,7 +5,7 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
-import { Grow, Motion } from './motion';
+import { Grow, type GrowCut, Motion } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -14,15 +14,13 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
   template: `<div class="card">
     <div data-side-by-side>
       <div class="box">
-        <div
-          class="part"
-          [appGrow]="saved()"
-          [appGrowWhole]="whole()"
-          [attr.data-height]="height()"
-        >
+        <div class="part" [appGrow]="saved()" [appGrowCut]="cut()" [attr.data-height]="height()">
           <p class="hours"></p>
           @if (saved() > 0) {
             <p class="pills"></p>
+          }
+          @if (noted()) {
+            <p class="note"></p>
           }
         </div>
       </div>
@@ -34,7 +32,8 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 })
 class Host {
   readonly saved = signal(0);
-  readonly whole = signal(false);
+  readonly noted = signal(false);
+  readonly cut = signal<GrowCut>('edge');
   readonly height = signal(100);
   readonly otherSaved = signal(0);
   readonly otherHeight = signal(80);
@@ -91,6 +90,17 @@ describe('Grow', () => {
 
     clock.advance(200);
     expect(get('.box').getAttribute('style') ?? '').toBe('');
+  });
+
+  it('glides the box from where the margin of what it holds ended to where it ends', async () => {
+    await render();
+    get('.part').style.marginTop = '10px';
+
+    await save(1, 140);
+    expect(boxHeight()).toBe(110);
+
+    clock.advance(200);
+    expect(boxHeight()).toBeCloseTo(145, 1);
   });
 
   it('glides it back when what it holds is shorter', async () => {
@@ -155,9 +165,26 @@ describe('Grow', () => {
     expect(get('.hours').getAttribute('style') ?? '').toBe('');
   });
 
+  it('ends what the part holds the room the box keeps under it below its bottom edge, when told to', async () => {
+    await render();
+    fixture.componentInstance.cut.set('overhang');
+    get('.hours').dataset['height'] = '130';
+
+    await save(1, 140);
+    expect(get('.box').style.clipPath).toBe(
+      'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)',
+    );
+    expect(get('.hours').style.clipPath).toBe('');
+
+    clock.advance(200);
+    expect(get('.hours').style.clipPath).toBe('');
+    clock.advance(200);
+    expect(get('.box').getAttribute('style') ?? '').toBe('');
+  });
+
   it('draws what the part holds whole, past the bottom edge of the box, when told to', async () => {
     await render();
-    fixture.componentInstance.whole.set(true);
+    fixture.componentInstance.cut.set('none');
     get('.hours').dataset['height'] = '130';
 
     await save(1, 140);
@@ -203,6 +230,17 @@ describe('Grow', () => {
     await save(2, 160);
 
     expect(get('.pills').style.opacity).toBe('');
+  });
+
+  it('leaves as it is what came in a render of its own when what it is given changes later', async () => {
+    await render();
+    fixture.componentInstance.noted.set(true);
+    await fixture.whenStable();
+
+    await save(1, 140);
+
+    expect(get('.note').style.opacity).toBe('');
+    expect(get('.pills').style.opacity).toBe('0');
   });
 
   it('measures every box that glides before it moves any, for the page to be laid out once', async () => {
@@ -330,6 +368,17 @@ describe('Grow', () => {
 
     expect(get('.box').getAttribute('style')).toBeNull();
     expect(get('.pills').getAttribute('style')).toBeNull();
+  });
+
+  it('changes at once while it is in something hidden, off the screen', async () => {
+    await render();
+    get('.card').hidden = true;
+    resizes.draw();
+
+    await save(1, 140);
+
+    expect(get('.box').getAttribute('style') ?? '').toBe('');
+    expect(get('.pills').style.opacity).toBe('');
   });
 
   it('changes height at once when what it is given does not change', async () => {

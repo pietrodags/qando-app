@@ -199,19 +199,24 @@ h2 {
   font-weight: var(--q-fw-bold);
 }
 
-// The notice takes the gap above the button; the button keeps a smaller one under it.
+// The notice takes the gap above the button, leaving a smaller one under it: its own bottom
+// margin takes the difference away, for it to fold with the notice.
 .wait {
   margin-top: var(--q-space-8);
-
-  + .actions {
-    margin-top: var(--q-space-5);
-  }
+  margin-bottom: calc(var(--q-space-5) - var(--q-space-8));
 }
 
 .results {
   margin-top: var(--q-space-7);
   color: var(--q-text-label);
   font-size: var(--q-fs-md);
+}
+
+.confirmed-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 .confirmed {

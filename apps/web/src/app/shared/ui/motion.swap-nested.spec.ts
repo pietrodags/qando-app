@@ -255,6 +255,18 @@ describe('Swap, of parts inside another part', () => {
     expect(parseFloat(get(fixture, '.box').style.height)).toBeCloseTo(310.9, 1);
   });
 
+  it('glides the box of the part around from where its margin ended to where it ends', async () => {
+    const fixture = await render();
+    get(fixture, 'app-outer').style.marginBottom = '10px';
+
+    await open(fixture, 'a', 400);
+    const box = get(fixture, '.box');
+    expect(box.style.height).toBe('310px');
+
+    clock.advance(200);
+    expect(parseFloat(box.style.height)).toBeCloseTo(397.5, 1);
+  });
+
   it('glides from the height of the part around as it is, when it was never drawn', async () => {
     const fixture = await render({ drawn: false });
 

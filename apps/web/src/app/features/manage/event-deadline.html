@@ -1,92 +1,93 @@
-@let shown = event();
-@if (shown.state !== 'confirmed') {
+@let shown = voting();
+<app-manage-section
+  *appUnfold="event().state !== 'confirmed'"
+  [heading]="'manage.deadline.title' | transloco"
+  [grows]="shown.state"
+>
   @let closed = shown.state === 'closed';
   @let busy = sending();
-  <app-manage-section [heading]="'manage.deadline.title' | transloco">
-    <p class="help" [id]="helpId">
-      {{ (closed ? 'manage.deadline.closedHelp' : 'manage.deadline.help') | transloco }}
-    </p>
-    <fieldset class="fields" [disabled]="busy !== null">
-      <app-deadline-field [labelledBy]="helpId" [timeZone]="shown.timeZone" [(value)]="chosen" />
+  <p class="help" [id]="helpId">
+    {{ (closed ? 'manage.deadline.closedHelp' : 'manage.deadline.help') | transloco }}
+  </p>
+  <fieldset class="fields" [disabled]="busy !== null">
+    <app-deadline-field [labelledBy]="helpId" [timeZone]="shown.timeZone" [(value)]="chosen" />
 
-      <!-- Always in the page, so that screen readers hear the warning when it comes. -->
-      <div role="status">
-        @if (afterFirst(); as first) {
-          <p class="warning">{{ 'create.finish.afterFirst' | transloco: first }}</p>
-        }
-      </div>
-
-      <div class="actions">
-        <!-- One button, "Cambiar plazo" or "Reabrir votación": closing leaves the focus on it. -->
-        <button
-          #main
-          type="button"
-          class="action"
-          [disabled]="!closed && chosen() === shown.deadline"
-          (click)="change()"
-        >
-          @if (closed) {
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
-            >
-              <!-- Heroicons outline: lock-open -->
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
-              />
-            </svg>
-            {{
-              (busy === 'reopen' ? 'manage.deadline.reopening' : 'manage.deadline.reopen')
-                | transloco
-            }}
-          } @else {
-            {{ (busy === 'save' ? 'manage.deadline.saving' : 'manage.deadline.save') | transloco }}
-          }
-        </button>
-        @if (!closed) {
-          <button type="button" (click)="ask()">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              aria-hidden="true"
-            >
-              <!-- Heroicons outline: lock-closed -->
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
-              />
-            </svg>
-            {{
-              (busy === 'close' ? 'manage.deadline.closing' : 'manage.deadline.close') | transloco
-            }}
-          </button>
-        }
-      </div>
-    </fieldset>
-
+    <!-- Always in the page, so that screen readers hear the warning when it comes. -->
     <div role="status">
-      @switch (failed()) {
-        @case ('save') {
-          <p class="failed">{{ 'manage.deadline.saveFailed' | transloco }}</p>
+      <p class="warning" *appUnfold="afterFirst() as first">
+        {{ 'create.finish.afterFirst' | transloco: first }}
+      </p>
+    </div>
+
+    <div class="actions">
+      <!-- One button, "Cambiar plazo" or "Reabrir votación": closing leaves the focus on it. -->
+      <button
+        #main
+        type="button"
+        class="action"
+        [disabled]="!closed && chosen() === shown.deadline"
+        (click)="change()"
+      >
+        @if (closed) {
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <!-- Heroicons outline: lock-open -->
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
+            />
+          </svg>
+          {{
+            (busy === 'reopen' ? 'manage.deadline.reopening' : 'manage.deadline.reopen') | transloco
+          }}
+        } @else {
+          {{ (busy === 'save' ? 'manage.deadline.saving' : 'manage.deadline.save') | transloco }}
         }
-        @case ('reopen') {
-          <p class="failed">{{ 'manage.deadline.reopenFailed' | transloco }}</p>
-        }
-        @case ('close') {
-          <p class="failed">{{ 'manage.deadline.closeFailed' | transloco }}</p>
-        }
+      </button>
+      @if (!closed) {
+        <button type="button" (click)="ask()">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <!-- Heroicons outline: lock-closed -->
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
+            />
+          </svg>
+          {{ (busy === 'close' ? 'manage.deadline.closing' : 'manage.deadline.close') | transloco }}
+        </button>
       }
     </div>
-  </app-manage-section>
-}
+  </fieldset>
+
+  <div role="status">
+    <p class="failed" *appUnfold="failed() as failure">
+      @switch (failure) {
+        @case ('save') {
+          {{ 'manage.deadline.saveFailed' | transloco }}
+        }
+        @case ('reopen') {
+          {{ 'manage.deadline.reopenFailed' | transloco }}
+        }
+        @case ('close') {
+          {{ 'manage.deadline.closeFailed' | transloco }}
+        }
+      }
+    </p>
+  </div>
+</app-manage-section>
 
 @for (question of questions(); track question) {
   @let heading = 'manage.deadline.closeTitle' | transloco: { title: shown.title };
