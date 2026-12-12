@@ -47,8 +47,7 @@ h2 {
     display: none;
   }
 
-  // The box that glides (`Grow`): what it holds shows below its moving edge down to the next
-  // section, the shadows of its buttons whole, and never over it.
+  // The box that `Grow` glides: what it holds shows down to the next section's line, never over it.
   > div {
     --glide-overhang: var(--section-gap);
   }

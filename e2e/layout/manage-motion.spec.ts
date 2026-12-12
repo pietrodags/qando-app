@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 
-// With motion: it watches the management page's changes as they move.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 /** How long the frames are recorded for: a dialog closing, the API's answer and 0.4 s of motion. */
@@ -47,7 +46,6 @@ async function toggle(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(600);
 }
 
-/** How tall `box` is at each frame while `act` runs and for a while after it. */
 async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<number[]> {
   const recording = box.evaluate(
     (element, ms) =>
@@ -67,10 +65,6 @@ async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<num
   return recording;
 }
 
-/**
- * The box changed its height by more than a few pixels, over more than a few frames and never by
- * half of it from one frame to the next: it glided, it did not jump.
- */
 function expectGlides(heights: readonly number[]): void {
   const first = heights[0] ?? NaN;
   const last = heights.at(-1) ?? NaN;
@@ -104,7 +98,6 @@ interface Clipped {
   readonly past: number;
 }
 
-/** Every frame while `act` runs and for a while after it in which `section`'s box clips. */
 async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<Clipped[]> {
   const recording = section.evaluate(
     (host, ms) =>
@@ -116,7 +109,6 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
           reject(new Error('No box, or no section after it'));
           return;
         }
-        /** How far below its element a shadow reaches: its offset, blur and spread, if outside. */
         const below = (shadow: string): number => {
           if (shadow.includes('inset')) return 0;
           const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
@@ -184,10 +176,6 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
   return recording;
 }
 
-/**
- * While it glides, what the section holds shows below its moving edge down to the next section and
- * never over it, the shadows of its whole buttons with it.
- */
 function expectShownToNext(frames: readonly Clipped[]): void {
   const all = JSON.stringify(frames);
   expect(frames.length, all).toBeGreaterThan(5);

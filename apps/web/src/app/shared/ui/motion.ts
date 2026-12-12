@@ -31,7 +31,6 @@ type Tween = ReturnType<Engine['to']>;
  */
 export type MotionCurve = 'smooth' | 'subtle' | 'bouncy';
 
-/** Where what a box that glides as it grows (`Grow`) holds is cut meanwhile. */
 export type GrowCut = 'edge' | 'overhang' | 'none';
 
 export const MOTION_CURVES: readonly MotionCurve[] = ['smooth', 'subtle', 'bouncy'];
@@ -631,7 +630,6 @@ class Folding {
   }
 }
 
-/** Plays `folding` as `open` says, from the page's first render. */
 function follow(open: () => boolean, folding: Folding): void {
   let first = true;
   effect(() => {

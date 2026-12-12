@@ -170,7 +170,8 @@ describe('ManageSection, with motion', () => {
   });
 
   it('glides to its new height when what it grows by changes', async () => {
-    // Laid out only here: the unfolding reads the styles that this stands in for.
+    // Not in `beforeEach`: GSAP cannot read the styles this stands in for (`getPropertyValue`
+    // throws), and the tests above unfold.
     installHeights();
     resizes.draw();
     growing.componentInstance.closed.set(true);
