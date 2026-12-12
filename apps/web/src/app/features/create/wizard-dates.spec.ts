@@ -3823,14 +3823,17 @@ describe('WizardDates', () => {
         expect(told()).toEqual([]);
       });
 
-      it('goes with its cross, the dates staying', async () => {
+      it('goes with its cross, the dates staying and the focus going to the calendar', async () => {
         await render();
         await ask('el 29 o así', unclear(days(june(29))));
+        button('Cerrar aviso').focus();
 
         await click(button('Cerrar aviso'));
 
         expect(told()).toEqual([]);
         expect(selection()).toEqual({ ...NO_DATES, singles: [june(29)] });
+        // The day in the Tab order, as after the trash.
+        expect(focusedDay()).toBe('lunes, 15 de junio');
       });
 
       it('goes with the trash, and does not come back with the next dates', async () => {

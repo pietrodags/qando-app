@@ -25,7 +25,7 @@ import { endFades } from '../../shared/ui/end-fades';
 import { HoldRepeat } from '../../shared/ui/hold-repeat';
 import { HoldRing } from '../../shared/ui/hold-ring';
 import { LongPress } from '../../shared/ui/long-press';
-import { Grow, Swap } from '../../shared/ui/motion';
+import { Grow, Swap, Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { SideSlide, type SlideEnd } from '../../shared/ui/side-slide';
 import { Switch } from '../../shared/ui/switch';
@@ -121,6 +121,7 @@ function moveOf(key: string): DayMove | null {
     Grow,
     SavedPills,
     Swap,
+    Unfold,
     SmartCalendarToggle,
     SideSlide,
     Switch,
@@ -160,6 +161,9 @@ export class WizardDates implements OnInit {
   private readonly transloco = inject(TranslocoService);
   protected readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly asking = signal(false);
+  protected readonly told = computed<readonly NoticeLine[] | null>(() =>
+    !this.asking() && this.notices().length > 0 ? this.notices() : null,
+  );
   private readonly asker = viewChild.required(SmartCalendarToggle);
   protected readonly box = viewChild(PhraseBox);
   private readonly toaster = inject(Toaster);
@@ -235,6 +239,11 @@ export class WizardDates implements OnInit {
   );
   protected readonly days = computed<readonly DayView[]>(() =>
     this.grid().days.map((day) => viewOf(day, this.lit())),
+  );
+  // Not the month: while it plays, a glide cuts what reaches below the calendar's card, needless
+  // between months of as many weeks.
+  protected readonly weeks = computed<number>(() =>
+    Math.ceil((this.grid().leadingBlanks + this.grid().days.length) / 7),
   );
 
   /**
@@ -570,6 +579,11 @@ export class WizardDates implements OnInit {
   protected closeBox(): void {
     this.ask(false);
     this.asker().focus();
+  }
+
+  protected closeNotice(): void {
+    this.notices.set([]);
+    this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
   }
 
   protected marked({ selection, lines }: PhraseMarked): void {

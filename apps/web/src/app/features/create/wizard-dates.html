@@ -6,9 +6,7 @@
 
 <!-- Always in the page, so that screen readers hear what a reading tells when it comes. -->
 <div class="told" role="status">
-  @if (!asking() && notices().length > 0) {
-    <app-notice-box [lines]="notices()" (closed)="notices.set([])" />
-  }
+  <app-notice-box *appUnfold="told() as lines" [lines]="lines" (closed)="closeNotice()" />
 </div>
 
 <div class="place">
@@ -77,108 +75,110 @@
       (sliding)="slide($event)"
       (slid)="settle($event)"
     >
-      <div
-        #strip
-        class="strip"
-        [class.gliding]="gliding()"
-        [style.translate.px]="brought()"
-        [style.--glide-from]="glideFrom()"
-        (animationend)="glided($event)"
-      >
-        <div #monthGrid class="grid" role="group" [attr.aria-label]="title()">
-          @for (blank of blanks(); track $index) {
-            <span class="blank"></span>
-          }
-          @for (day of days(); track day.date) {
-            @if (day.state === 'off') {
-              <!-- The press on a day that cannot be chosen lands here, so the page hears it. -->
-              <span class="cell off">
-                <button
-                  type="button"
-                  class="day"
-                  disabled
-                  [attr.aria-label]="words.dayName(day.date)"
-                >
-                  {{ day.day }}
-                </button>
-              </span>
-            } @else {
-              <span class="cell">
-                <button
-                  #dayButton
-                  type="button"
-                  class="day"
-                  [class]="day.classes"
-                  [attr.data-date]="day.date"
-                  [attr.aria-label]="
-                    day.range
-                      ? ('create.dates.inRange'
-                        | transloco
-                          : {
-                              day: words.dayName(day.date),
-                              start: words.dayOfMonth(day.range.start),
-                              end: words.dayOfMonth(day.range.end),
-                            })
-                      : words.dayName(day.date)
-                  "
-                  [attr.aria-pressed]="day.state !== 'free'"
-                  [tabindex]="day.date === tabStop() ? 0 : -1"
-                  appLongPress
-                  #rest="appLongPress"
-                  (longPress)="dayDrag.rested(day.date)"
-                  (click)="press(day.date)"
-                  (focus)="lastUsed.set(day.date)"
-                  (keydown)="keyed($event, day.date)"
-                  (keydown.shift.enter)="$event.preventDefault(); hold(lastUsed() ?? day.date)"
-                  (pointerenter)="over($event, day.date)"
-                  (pointerleave)="left()"
-                >
-                  {{ day.day }}
-                </button>
-                <!-- A day between the ends of a range cannot be held. -->
-                @if (rest.holding() && !day.middle) {
-                  <app-hold-ring [anchor]="dayButton" />
-                }
-                @if (!making() && day.range && (day.date === day.range.end || $last)) {
+      <div class="weeks" [appGrow]="weeks()" appGrowCut="overhang">
+        <div
+          #strip
+          class="strip"
+          [class.gliding]="gliding()"
+          [style.translate.px]="brought()"
+          [style.--glide-from]="glideFrom()"
+          (animationend)="glided($event)"
+        >
+          <div #monthGrid class="grid" role="group" [attr.aria-label]="title()">
+            @for (blank of blanks(); track $index) {
+              <span class="blank"></span>
+            }
+            @for (day of days(); track day.date) {
+              @if (day.state === 'off') {
+                <!-- The press on a day that cannot be chosen lands here, so the page hears it. -->
+                <span class="cell off">
                   <button
-                    #saveButton
                     type="button"
-                    class="save"
-                    [class.offered]="day.range === offered()"
-                    [class.reachable]="day.range === reachable()"
-                    [tabindex]="day.range === reachable() ? 0 : -1"
-                    [title]="'create.dates.save' | transloco"
+                    class="day"
+                    disabled
+                    [attr.aria-label]="words.dayName(day.date)"
+                  >
+                    {{ day.day }}
+                  </button>
+                </span>
+              } @else {
+                <span class="cell">
+                  <button
+                    #dayButton
+                    type="button"
+                    class="day"
+                    [class]="day.classes"
+                    [attr.data-date]="day.date"
                     [attr.aria-label]="
-                      'create.dates.saveRange'
-                        | transloco
-                          : {
-                              start: words.dayOfMonth(day.range.start),
-                              end: words.dayOfMonth(day.range.end),
-                            }
+                      day.range
+                        ? ('create.dates.inRange'
+                          | transloco
+                            : {
+                                day: words.dayName(day.date),
+                                start: words.dayOfMonth(day.range.start),
+                                end: words.dayOfMonth(day.range.end),
+                              })
+                        : words.dayName(day.date)
                     "
-                    (click)="save(day.range, day.date)"
+                    [attr.aria-pressed]="day.state !== 'free'"
+                    [tabindex]="day.date === tabStop() ? 0 : -1"
+                    appLongPress
+                    #rest="appLongPress"
+                    (longPress)="dayDrag.rested(day.date)"
+                    (click)="press(day.date)"
+                    (focus)="lastUsed.set(day.date)"
+                    (keydown)="keyed($event, day.date)"
+                    (keydown.shift.enter)="$event.preventDefault(); hold(lastUsed() ?? day.date)"
                     (pointerenter)="over($event, day.date)"
                     (pointerleave)="left()"
                   >
-                    +
+                    {{ day.day }}
                   </button>
-                }
-              </span>
-            }
-          }
-        </div>
-        @for (glimpse of glimpses(); track glimpse.month) {
-          <div class="grid glimpse" [class]="glimpse.side" aria-hidden="true">
-            @for (blank of glimpse.blanks; track $index) {
-              <span class="blank"></span>
-            }
-            @for (day of glimpse.days; track day.date) {
-              <span class="cell">
-                <span class="day" [class]="day.classes">{{ day.day }}</span>
-              </span>
+                  <!-- A day between the ends of a range cannot be held. -->
+                  @if (rest.holding() && !day.middle) {
+                    <app-hold-ring [anchor]="dayButton" />
+                  }
+                  @if (!making() && day.range && (day.date === day.range.end || $last)) {
+                    <button
+                      #saveButton
+                      type="button"
+                      class="save"
+                      [class.offered]="day.range === offered()"
+                      [class.reachable]="day.range === reachable()"
+                      [tabindex]="day.range === reachable() ? 0 : -1"
+                      [title]="'create.dates.save' | transloco"
+                      [attr.aria-label]="
+                        'create.dates.saveRange'
+                          | transloco
+                            : {
+                                start: words.dayOfMonth(day.range.start),
+                                end: words.dayOfMonth(day.range.end),
+                              }
+                      "
+                      (click)="save(day.range, day.date)"
+                      (pointerenter)="over($event, day.date)"
+                      (pointerleave)="left()"
+                    >
+                      +
+                    </button>
+                  }
+                </span>
+              }
             }
           </div>
-        }
+          @for (glimpse of glimpses(); track glimpse.month) {
+            <div class="grid glimpse" [class]="glimpse.side" aria-hidden="true">
+              @for (blank of glimpse.blanks; track $index) {
+                <span class="blank"></span>
+              }
+              @for (day of glimpse.days; track day.date) {
+                <span class="cell">
+                  <span class="day" [class]="day.classes">{{ day.day }}</span>
+                </span>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
     <!-- For the eye: screen readers hear `.waits`, below. -->

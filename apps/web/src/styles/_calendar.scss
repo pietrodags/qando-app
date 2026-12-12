@@ -4,13 +4,19 @@
 $bleed: calc(var(--q-space-8) - var(--q-space-4));
 
 @mixin card {
+  // Its padding under the days: a glide of their height (`Grow`) shows what it uncovers down to
+  // the card's edge, not theirs.
+  --glide-overhang: var(--q-space-5);
+
   margin-inline: calc($bleed * -1);
-  padding: var(--q-space-6) var(--q-space-1) var(--q-space-5);
+  padding: var(--q-space-6) var(--q-space-1) var(--glide-overhang);
   border-radius: var(--q-radius-lg);
   background: var(--q-surface);
   box-shadow: var(--q-shadow-well);
 
   @include bp.from-tablet {
+    --glide-overhang: var(--q-space-8);
+
     margin-inline: 0;
     padding: var(--q-space-8);
   }

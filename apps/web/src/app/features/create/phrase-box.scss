@@ -5,6 +5,7 @@
   @include calendar.card;
 
   --padding-block: var(--q-space-7);
+  --glide-overhang: var(--padding-block);
   --closer-room: calc(var(--q-space-2) + var(--q-space-11));
 
   position: relative;
