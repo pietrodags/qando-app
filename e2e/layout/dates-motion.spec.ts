@@ -91,7 +91,7 @@ test('the calendar grows smoothly into a month of more weeks, and shrinks into o
   await expectWeeksGlide(page);
 });
 
-test('the days a month of more weeks brings show down to the calendar’s edge as it grows, not cut at theirs', async ({
+test('the days a month of more weeks brings show down to the calendar’s edge as it grows, not cut at theirs nor past it', async ({
   page,
 }) => {
   await openDates(page, { running: true });
@@ -99,32 +99,35 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
   const step = currentStep(page);
   const recording = step.locator('.calendar').evaluate(
     (calendar) =>
-      new Promise<{ uncovering: number; shown: number }>((resolve) => {
+      new Promise<{ uncovering: number; shown: number; past: number }>((resolve) => {
         const grid = calendar.querySelector('.weeks .grid:not(.glimpse)');
         const monday = calendar.querySelector('.weekday');
         let uncovering = 0;
         let shown = 0;
+        let past = 0;
         const start = performance.now();
         const frame = (): void => {
           const edge = calendar.getBoundingClientRect().bottom;
           if (grid && monday && grid.getBoundingClientRect().bottom > edge) {
             uncovering += 1;
             const { left, width } = monday.getBoundingClientRect();
-            // Just above the card's bottom edge, on the first column: where 31 August comes.
+            // Just above and just below the card's bottom edge, on the first column: where 31 August comes.
             const point = document.elementFromPoint(left + width / 2, edge - 3);
             if (point?.closest('.strip')) shown += 1;
+            if (document.elementFromPoint(left + width / 2, edge + 3)?.closest('.strip')) past += 1;
           }
           if (performance.now() - start < 1200) requestAnimationFrame(frame);
-          else resolve({ uncovering, shown });
+          else resolve({ uncovering, shown, past });
         };
         requestAnimationFrame(frame);
       }),
   );
   await press(page, step.getByRole('button', { name: 'Mes siguiente', exact: true }));
-  const { uncovering, shown } = await recording;
+  const { uncovering, shown, past } = await recording;
 
   expect(uncovering).toBeGreaterThan(3);
   expect(shown).toBe(uncovering);
+  expect(past).toBe(0);
 });
 
 test("the options editor's calendar grows and shrinks smoothly with the weeks of its months", async ({

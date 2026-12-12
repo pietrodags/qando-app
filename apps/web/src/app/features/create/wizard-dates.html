@@ -6,7 +6,7 @@
 
 <!-- Always in the page, so that screen readers hear what a reading tells when it comes. -->
 <div class="told" role="status">
-  <app-notice-box *appUnfold="told() as lines" [lines]="lines" (closed)="notices.set([])" />
+  <app-notice-box *appUnfold="told() as lines" [lines]="lines" (closed)="closeNotice()" />
 </div>
 
 <div class="place">

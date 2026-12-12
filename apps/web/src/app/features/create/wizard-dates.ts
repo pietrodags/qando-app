@@ -240,8 +240,8 @@ export class WizardDates implements OnInit {
   protected readonly days = computed<readonly DayView[]>(() =>
     this.grid().days.map((day) => viewOf(day, this.lit())),
   );
-  // Not the month: a glide cuts what reaches below the days, with no need between months of as
-  // many weeks.
+  // Not the month: while it plays, a glide cuts what reaches past the calendar's card, needless
+  // between months of as many weeks.
   protected readonly weeks = computed<number>(() =>
     Math.ceil((this.grid().leadingBlanks + this.grid().days.length) / 7),
   );
@@ -579,6 +579,11 @@ export class WizardDates implements OnInit {
   protected closeBox(): void {
     this.ask(false);
     this.asker().focus();
+  }
+
+  protected closeNotice(): void {
+    this.notices.set([]);
+    this.focusOnceDrawn(() => this.dayButtons().find(inTabOrder));
   }
 
   protected marked({ selection, lines }: PhraseMarked): void {
