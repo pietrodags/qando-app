@@ -295,6 +295,20 @@ test('a failed email opens "Emails" as the page opens, "Reintentar" in sight', a
   );
 });
 
+test('the lock of a closed event leaves its state line as tall as the lines of its text', async ({
+  page,
+}) => {
+  await open(page, { ...event, state: 'closed', deadline: '2026-06-15' });
+  const state = page.locator('p.state');
+  await expect(state.locator('.lock')).toBeVisible();
+
+  const { height, line } = await state.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    line: parseFloat(getComputedStyle(element).lineHeight),
+  }));
+  expect(height).toBeCloseTo(Math.round(height / line) * line, 1);
+});
+
 test('a confirmed date is always in sight, the links and the emails closed under it', async ({
   page,
 }) => {

@@ -19,6 +19,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
 import { GiveWay } from '../../shared/ui/give-way';
 import { HoverTip } from '../../shared/ui/hover-tip';
+import { Grow } from '../../shared/ui/motion';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -45,6 +46,7 @@ import { FinalDate, type FinalDateNotice } from './final-date';
     EventLinks,
     FinalDate,
     GiveWay,
+    Grow,
     HoverTip,
     LoadingState,
     RouterLink,
