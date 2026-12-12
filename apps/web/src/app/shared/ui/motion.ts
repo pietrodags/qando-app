@@ -81,7 +81,8 @@ export interface Unfolding {
   /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
   unfold(): void;
   fold(): void;
-  stop(): void;
+  /** Stops it where it is: how far it had unfolded, from 0 to 1, for another to go on from there. */
+  stop(): number;
 }
 
 function restOf(part: HTMLElement, foot: readonly HTMLElement[]): HTMLElement[] {
@@ -192,13 +193,13 @@ export class Motion {
   }
 
   /**
-   * An unfolding of `block`, which must be on the page with its content drawn: `null` while nothing
-   * moves. It starts `from` one end, written on the block at once; `ends` are told when it reaches
-   * one.
+   * An unfolding of `block`, which must be on the page with its content drawn and none of the
+   * styles of another: `null` while nothing moves. It starts `from` that far unfolded, 0 folded and
+   * 1 unfolded, written on the block at once; `ends` are told when it reaches one.
    */
   unfolding(
     block: HTMLElement,
-    from: 'folded' | 'unfolded',
+    from: number,
     ends: { readonly unfolded: () => void; readonly folded: () => void },
   ): Unfolding | null {
     const engine = this.playing();
@@ -230,8 +231,8 @@ export class Motion {
         },
       },
     );
-    // At its end without telling it: the block is as it is now.
-    if (from === 'unfolded') tween.progress(1, true);
+    // Without telling it the end it may be at.
+    tween.progress(from, true);
     return {
       unfold: () => {
         tween.play();
@@ -241,6 +242,7 @@ export class Motion {
       },
       stop: () => {
         tween.kill();
+        return tween.progress();
       },
     };
   }
@@ -572,18 +574,24 @@ export function provideMotion(): EnvironmentProviders {
 }
 
 /**
- * A block that unfolds as it opens and folds before it closes, a change while it moves turning it
- * round; shown at once when it opens with the page's first render. `show` puts the block on the
- * page, `hide` takes it off once folded.
+ * A block that unfolds as it opens and folds before it closes; shown at once when it opens with
+ * the first render of its directive. Opened again while it folds, it turns round, or, when
+ * `renews`, a new block from `show` takes its place at once and unfolds from as far as it had
+ * folded. `hide` is told once it has folded.
  */
 class Folding {
   private block: HTMLElement | null = null;
   private moving: Unfolding | null = null;
+  private closing = false;
 
   constructor(
     private readonly motion: Motion,
     private readonly injector: Injector,
-    private readonly ends: { readonly show: () => HTMLElement; readonly hide: () => void },
+    private readonly ends: {
+      readonly show: () => HTMLElement;
+      readonly hide: () => void;
+      readonly renews: boolean;
+    },
   ) {
     injector.get(DestroyRef).onDestroy(() => {
       this.moving?.stop();
@@ -591,12 +599,18 @@ class Folding {
   }
 
   open(first: boolean): void {
-    if (this.block !== null) {
-      // Folding: it turns round.
-      this.block.inert = false;
+    const going = this.block;
+    if (going !== null && !(this.closing && this.ends.renews)) {
+      // Open already, or folding: it turns round.
+      this.closing = false;
+      going.inert = false;
       this.moving?.unfold();
       return;
     }
+    const from = this.moving?.stop() ?? 0;
+    if (going !== null) this.ends.hide();
+    this.moving = null;
+    this.closing = false;
     const block = this.ends.show();
     block.inert = false;
     this.block = block;
@@ -606,7 +620,7 @@ class Folding {
       {
         write: () => {
           if (this.block !== block) return;
-          this.moving = this.unfolding(block, 'folded');
+          this.moving = this.unfolding(block, from);
           this.moving?.unfold();
         },
       },
@@ -618,17 +632,18 @@ class Folding {
     const block = this.block;
     if (block === null) return;
     // Unfolded and still, it folds from its height as it is now.
-    this.moving ??= this.unfolding(block, 'unfolded');
+    this.moving ??= this.unfolding(block, 1);
     if (this.moving === null) {
       this.hide();
       return;
     }
+    this.closing = true;
     // Out of reach as it goes: a second press of what it holds (a double click) would act again.
     block.inert = true;
     this.moving.fold();
   }
 
-  private unfolding(block: HTMLElement, from: 'folded' | 'unfolded'): Unfolding | null {
+  private unfolding(block: HTMLElement, from: number): Unfolding | null {
     return this.motion.unfolding(block, from, {
       unfolded: () => {
         this.moving = null;
@@ -642,6 +657,7 @@ class Folding {
   private hide(): void {
     this.moving = null;
     this.block = null;
+    this.closing = false;
     this.ends.hide();
   }
 }
@@ -665,9 +681,9 @@ export interface UnfoldContext<T> {
 
 /**
  * `*appUnfold="shown"` on one element, in place of `@if (shown)`, `as` included: it unfolds as it
- * comes and folds before it goes; a change while it moves turns it round, the same element staying
- * on the page. What it folds keeps the last value it was given. Shown at once when the page first
- * draws it.
+ * comes and folds before it goes. Closed while it unfolds, it folds from where it is; opened again
+ * while it folds, a new element takes its place at once and unfolds from there. What it folds keeps
+ * the last value it was given. Shown at once when the page first draws it.
  */
 @Directive({ selector: '[appUnfold]' })
 export class Unfold<T> {
@@ -690,6 +706,8 @@ export class Unfold<T> {
       hide: () => {
         container.clear();
       },
+      // A new element, for a live region around it to tell of it as it does of what `@if` brings.
+      renews: true,
     });
     follow(() => {
       const shown = this.appUnfold();
@@ -733,6 +751,7 @@ export class Unfolded {
       hide: () => {
         host.hidden = true;
       },
+      renews: false,
     });
     follow(() => this.appUnfolded(), folding);
   }
