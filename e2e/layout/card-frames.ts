@@ -6,7 +6,7 @@ export const RECORDED_MS = 1200;
 
 const TELLING_PX = 8;
 
-export interface Frame {
+interface Frame {
   readonly card: number;
   /** How far down the card the element `framesWhile` follows (`under`) starts. */
   readonly under: number;
@@ -57,7 +57,6 @@ export async function framesWhile(
   await nextFrames(page);
   await page.clock.setSystemTime(now);
   const frames = await recording;
-  // Held at its start by the clock, the motion has not yet taken the card anywhere.
   const held = frames.filter(({ at }) => at === now);
   expect(held.length).toBeGreaterThan(5);
   for (const { card } of held) expect(card).toBeCloseTo(held[0]?.card ?? NaN, 0);

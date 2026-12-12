@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesWhile } from './card-frames.js';
+import { expectSmooth, framesWhile, nextFrames } from './card-frames.js';
 import { openDates } from './times-step.js';
 
 // With motion: it watches the card as it grows and shrinks.
@@ -39,13 +39,14 @@ async function press(page: Page, button: Locator): Promise<void> {
 
 /** Once the days have stopped sliding and gliding, and what a reading tells unfolding. */
 async function still(page: Page): Promise<void> {
+  // A glide starts only with the render after the change that makes it.
+  await nextFrames(page);
   const moving = currentStep(page).locator(
     '.strip.gliding, .window[style*="height"], .told app-notice-box[style*="height"]',
   );
   await expect(moving).toHaveCount(0);
 }
 
-/** Pressed until the calendar shows `name`, as `Julio 2026`. */
 async function toMonth(page: Page, name: string): Promise<void> {
   const title = currentStep(page).locator('.calendar .month');
   const next = currentStep(page).getByRole('button', { name: 'Mes siguiente', exact: true });
@@ -88,6 +89,42 @@ test('the calendar grows smoothly into a month of more weeks, and shrinks into o
   await openDates(page, { running: true });
 
   await expectWeeksGlide(page);
+});
+
+test('the days a month of more weeks brings show down to the calendar’s edge as it grows, not cut at theirs', async ({
+  page,
+}) => {
+  await openDates(page, { running: true });
+  await toMonth(page, 'Julio 2026');
+  const step = currentStep(page);
+  const recording = step.locator('.calendar').evaluate(
+    (calendar) =>
+      new Promise<{ uncovering: number; shown: number }>((resolve) => {
+        const grid = calendar.querySelector('.weeks .grid:not(.glimpse)');
+        const monday = calendar.querySelector('.weekday');
+        let uncovering = 0;
+        let shown = 0;
+        const start = performance.now();
+        const frame = (): void => {
+          const edge = calendar.getBoundingClientRect().bottom;
+          if (grid && monday && grid.getBoundingClientRect().bottom > edge) {
+            uncovering += 1;
+            const { left, width } = monday.getBoundingClientRect();
+            // Just above the card's bottom edge, on the first column: where 31 August comes.
+            const point = document.elementFromPoint(left + width / 2, edge - 3);
+            if (point?.closest('.strip')) shown += 1;
+          }
+          if (performance.now() - start < 1200) requestAnimationFrame(frame);
+          else resolve({ uncovering, shown });
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+  await press(page, step.getByRole('button', { name: 'Mes siguiente', exact: true }));
+  const { uncovering, shown } = await recording;
+
+  expect(uncovering).toBeGreaterThan(3);
+  expect(shown).toBe(uncovering);
 });
 
 test("the options editor's calendar grows and shrinks smoothly with the weeks of its months", async ({

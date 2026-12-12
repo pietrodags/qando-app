@@ -100,6 +100,15 @@ describe('The motion of the dates step', () => {
       expect(window.style.clipPath).toBe('');
     });
 
+    it('cuts none of the days at their moving edge: they show down to the card’s', async () => {
+      await onMonth('2026-07', FIVE_WEEKS, SIX_WEEKS);
+
+      await click(get('button[aria-label="Mes siguiente"]'));
+
+      expect(get('.window').style.clipPath).not.toBe('');
+      expect(get('.strip').style.clipPath).toBe('');
+    });
+
     it('glides them to a month of fewer weeks', async () => {
       await onMonth('2026-08', SIX_WEEKS, FIVE_WEEKS);
 

@@ -75,7 +75,7 @@
       (sliding)="slide($event)"
       (slid)="settle($event)"
     >
-      <div class="weeks" [appGrow]="weeks()">
+      <div class="weeks" [appGrow]="weeks()" appGrowCut="overhang">
         <div
           #strip
           class="strip"
