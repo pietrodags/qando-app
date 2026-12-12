@@ -1,4 +1,5 @@
 import { Component, input, model } from '@angular/core';
+import { Grow, Unfolded } from '../../shared/ui/motion';
 
 let nextBodyId = 0;
 
@@ -8,6 +9,7 @@ let nextBodyId = 0;
  */
 @Component({
   selector: 'app-manage-section',
+  imports: [Grow, Unfolded],
   styleUrl: './manage-section.scss',
   template: `
     <h2>
@@ -31,13 +33,20 @@ let nextBodyId = 0;
         </svg>
       </button>
     </h2>
-    <div class="body" [id]="bodyId" [hidden]="!open()"><ng-content /></div>
+    <!-- The box that glides is not the one that folds: both write its height. -->
+    <div class="body" [id]="bodyId" [appUnfolded]="open()">
+      <div>
+        <div class="content" [appGrow]="grows()"><ng-content /></div>
+      </div>
+    </div>
   `,
 })
 export class ManageSection {
   /** Already translated. */
   readonly heading = input.required<string>();
   readonly open = model(false);
+  /** When it changes, the section glides to the height of what it holds then. */
+  readonly grows = input<unknown>(null);
 
   protected readonly bodyId = `manage-section-${String((nextBodyId += 1))}`;
 }

@@ -11,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Dialog } from '../../shared/ui/dialog';
 import { HoverTip } from '../../shared/ui/hover-tip';
+import { Unfold } from '../../shared/ui/motion';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { EventManagement, type Management } from './event-management';
 
@@ -18,7 +19,7 @@ type Question = object;
 
 @Component({
   selector: 'app-cancel-event',
-  imports: [Dialog, HoverTip, Tooltip, TranslocoPipe],
+  imports: [Dialog, HoverTip, Tooltip, TranslocoPipe, Unfold],
   styleUrl: './cancel-event.scss',
   templateUrl: './cancel-event.html',
 })

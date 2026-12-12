@@ -22,9 +22,7 @@
   <app-tooltip aria-hidden="true" [anchor]="trash">{{ name }}</app-tooltip>
 }
 <div role="status">
-  @if (failed()) {
-    <p class="failed">{{ 'manage.cancel.failed' | transloco }}</p>
-  }
+  <p class="failed" *appUnfold="failed()">{{ 'manage.cancel.failed' | transloco }}</p>
 </div>
 
 @for (question of questions(); track question) {

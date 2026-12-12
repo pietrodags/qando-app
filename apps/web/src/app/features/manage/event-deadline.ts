@@ -17,6 +17,7 @@ import type { ManagedEvent } from '@qando/contracts';
 import { closesAfterFirstOption, firstOptionDay, suggestedDeadline } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { Dialog } from '../../shared/ui/dialog';
+import { Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { Toaster } from '../../shared/ui/toast';
 import { DeadlineField } from '../create/deadline-field';
@@ -32,7 +33,7 @@ let nextHelpId = 0;
 
 @Component({
   selector: 'app-event-deadline',
-  imports: [DeadlineField, Dialog, ManageSection, TranslocoPipe],
+  imports: [DeadlineField, Dialog, ManageSection, TranslocoPipe, Unfold],
   styleUrl: './event-deadline.scss',
   templateUrl: './event-deadline.html',
 })

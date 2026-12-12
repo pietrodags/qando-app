@@ -19,6 +19,7 @@ import type { ManagedEvent, Option } from '@qando/contracts';
 import { confirmationNotes, type ConfirmationNote } from '@qando/domain';
 import type { RequestFailure } from '../../core/api/request-failure';
 import { Dialog } from '../../shared/ui/dialog';
+import { Swap, Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
 import { NoticeBox, type NoticeLine } from '../create/notice-box';
@@ -38,7 +39,9 @@ import type { CarriedState } from '../../shared/ui/back-link';
     NoticeBox,
     RouterLink,
     ScrollFold,
+    Swap,
     TranslocoPipe,
+    Unfold,
   ],
   styleUrl: './final-date.scss',
   templateUrl: './final-date.html',
@@ -88,9 +91,9 @@ export class FinalDate {
   protected readonly shownNotice: WritableSignal<FinalDateNotice | null> = linkedSignal(() =>
     this.notice(),
   );
-  protected readonly noticeLines = computed<readonly NoticeLine[]>(() => {
+  protected readonly noticeLines = computed<readonly NoticeLine[] | null>(() => {
     const notice = this.shownNotice();
-    if (notice === null) return [];
+    if (notice === null) return null;
     const lead = notice === 'optionsChanged' ? 'notConfirmed' : 'notSaved';
     return [
       {

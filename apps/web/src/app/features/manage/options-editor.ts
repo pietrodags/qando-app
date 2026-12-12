@@ -16,6 +16,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { ManagedEvent, Option } from '@qando/contracts';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
+import { Unfold } from '../../shared/ui/motion';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { Toaster } from '../../shared/ui/toast';
 import {
@@ -64,6 +65,7 @@ function lastDayOf(option: Option): string {
     Step,
     StepStack,
     TranslocoPipe,
+    Unfold,
     WizardDates,
     WizardSummary,
     WizardTimes,

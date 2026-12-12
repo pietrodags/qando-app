@@ -3,7 +3,6 @@ import {
   DestroyRef,
   Directive,
   ElementRef,
-  type EmbeddedViewRef,
   type EnvironmentProviders,
   Injector,
   Service,
@@ -212,7 +211,12 @@ export class Motion {
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: ends.unfolded,
-        onReverseComplete: ends.folded,
+        onReverseComplete: () => {
+          // GSAP clears them only at the forward end; a block kept on the page unfolds again from
+          // its own styles.
+          engine.set(block, { clearProps: UNFOLD_WRITES });
+          ends.folded();
+        },
       },
     );
     // At its end without telling it: the block is as it is now.
@@ -553,51 +557,39 @@ export function provideMotion(): EnvironmentProviders {
 }
 
 /**
- * `*appUnfold="open"` on one element, in place of `@if (open)`: it unfolds as it comes and folds
- * before it goes; a change while it moves turns it round, the same element staying on the page.
- * Shown at once when the page first draws it.
+ * A block that unfolds as it opens and folds before it closes, a change while it moves turning it
+ * round; shown at once when it opens with the page's first render. `show` puts the block on the
+ * page, `hide` takes it off once folded.
  */
-@Directive({ selector: '[appUnfold]' })
-export class Unfold {
-  readonly appUnfold = input.required<boolean>();
-
-  private readonly template = inject<TemplateRef<unknown>>(TemplateRef);
-  private readonly container = inject(ViewContainerRef);
-  private readonly motion = inject(Motion);
-  private readonly injector = inject(Injector);
-  private view: EmbeddedViewRef<unknown> | null = null;
+class Folding {
+  private block: HTMLElement | null = null;
   private moving: Unfolding | null = null;
 
-  constructor() {
-    let first = true;
-    effect(() => {
-      const open = this.appUnfold();
-      untracked(() => {
-        if (open) this.open(first);
-        else this.close();
-      });
-      first = false;
-    });
-    inject(DestroyRef).onDestroy(() => {
+  constructor(
+    private readonly motion: Motion,
+    private readonly injector: Injector,
+    private readonly ends: { readonly show: () => HTMLElement; readonly hide: () => void },
+  ) {
+    injector.get(DestroyRef).onDestroy(() => {
       this.moving?.stop();
     });
   }
 
-  private open(first: boolean): void {
-    if (this.view !== null) {
+  open(first: boolean): void {
+    if (this.block !== null) {
       // Folding: it turns round.
       this.moving?.unfold();
       return;
     }
-    const view = this.container.createEmbeddedView(this.template);
-    this.view = view;
+    const block = this.ends.show();
+    this.block = block;
     if (first) return;
     // Measured once its content is drawn, before the page is painted.
     afterNextRender(
       {
         write: () => {
-          if (this.view !== view) return;
-          this.moving = this.unfolding(view, 'folded');
+          if (this.block !== block) return;
+          this.moving = this.unfolding(block, 'folded');
           this.moving?.unfold();
         },
       },
@@ -605,30 +597,123 @@ export class Unfold {
     );
   }
 
-  private close(): void {
-    const view = this.view;
-    if (view === null) return;
+  close(): void {
+    const block = this.block;
+    if (block === null) return;
     // Unfolded and still, it folds from its height as it is now.
-    this.moving ??= this.unfolding(view, 'unfolded');
-    if (this.moving === null) this.remove();
+    this.moving ??= this.unfolding(block, 'unfolded');
+    if (this.moving === null) this.hide();
     else this.moving.fold();
   }
 
-  private unfolding(view: EmbeddedViewRef<unknown>, from: 'folded' | 'unfolded'): Unfolding | null {
-    return this.motion.unfolding(view.rootNodes[0] as HTMLElement, from, {
+  private unfolding(block: HTMLElement, from: 'folded' | 'unfolded'): Unfolding | null {
+    return this.motion.unfolding(block, from, {
       unfolded: () => {
         this.moving = null;
       },
       folded: () => {
-        this.remove();
+        this.hide();
       },
     });
   }
 
-  private remove(): void {
+  private hide(): void {
     this.moving = null;
-    this.view = null;
-    this.container.clear();
+    this.block = null;
+    this.ends.hide();
+  }
+}
+
+/** Plays `folding` as `open` says, from the page's first render. */
+function follow(open: () => boolean, folding: Folding): void {
+  let first = true;
+  effect(() => {
+    const opened = open();
+    untracked(() => {
+      if (opened) folding.open(first);
+      else folding.close();
+    });
+    first = false;
+  });
+}
+
+export interface UnfoldContext<T> {
+  readonly $implicit: T;
+  readonly appUnfold: T;
+}
+
+/**
+ * `*appUnfold="shown"` on one element, in place of `@if (shown)`, `as` included: it unfolds as it
+ * comes and folds before it goes; a change while it moves turns it round, the same element staying
+ * on the page. What it folds keeps the last value it was given. Shown at once when the page first
+ * draws it.
+ */
+@Directive({ selector: '[appUnfold]' })
+export class Unfold<T> {
+  readonly appUnfold = input.required<T>();
+
+  static ngTemplateGuard_appUnfold: 'binding';
+
+  private readonly context: { $implicit: T | null; appUnfold: T | null } = {
+    $implicit: null,
+    appUnfold: null,
+  };
+
+  constructor() {
+    const template = inject<TemplateRef<UnfoldContext<T>>>(TemplateRef);
+    const container = inject(ViewContainerRef);
+    const folding = new Folding(inject(Motion), inject(Injector), {
+      show: () =>
+        container.createEmbeddedView(template, this.context as UnfoldContext<T>)
+          .rootNodes[0] as HTMLElement,
+      hide: () => {
+        container.clear();
+      },
+    });
+    follow(() => {
+      const shown = this.appUnfold();
+      if (!shown) return false;
+      this.context.$implicit = shown;
+      this.context.appUnfold = shown;
+      return true;
+    }, folding);
+  }
+
+  // Only the template compiler reads it, for the types: its parameters are what it looks for.
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  static ngTemplateContextGuard<T>(
+    unfold: Unfold<T>,
+    context: unknown,
+  ): context is UnfoldContext<Exclude<T, false | 0 | '' | null | undefined>> {
+    // Stryker disable next-line all
+    return true;
+  }
+  /* eslint-enable @typescript-eslint/no-unused-vars */
+}
+
+/**
+ * `[appUnfolded]="open"` on an element that stays on the page, hidden while closed, so that what it
+ * holds keeps its state: it unfolds as it opens and folds before it hides; a change while it moves
+ * turns it round. Shown at once when the page first draws it open.
+ */
+@Directive({ selector: '[appUnfolded]' })
+export class Unfolded {
+  readonly appUnfolded = input.required<boolean>();
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // Written here, not bound: hidden in the same frame as it ends folded, its own styles back.
+    host.hidden = true;
+    const folding = new Folding(inject(Motion), inject(Injector), {
+      show: () => {
+        host.hidden = false;
+        return host;
+      },
+      hide: () => {
+        host.hidden = true;
+      },
+    });
+    follow(() => this.appUnfolded(), folding);
   }
 }
 
