@@ -672,9 +672,10 @@ export class Swap {
 export class Grow {
   readonly appGrow = input.required<unknown>();
   /**
-   * What the element holds is drawn whole while the box glides, past its bottom edge by up to what
-   * the box has left to grow, instead of ending at that edge: for what changes height by little
-   * and casts shadows under it, where the room under the box takes that much.
+   * What the element holds is drawn whole while the box glides, where the box places it, so past
+   * its edges by up to what the box has left to grow, instead of ending at its bottom edge: for
+   * what changes height by little and casts shadows under it, where the room around the box takes
+   * that much.
    */
   readonly appGrowWhole = input(false);
 
