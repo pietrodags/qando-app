@@ -230,9 +230,7 @@ describe('The motion of the last step', () => {
       await type(get('#event-email') as HTMLInputElement, 'ana@example.com');
 
       await click(button('Crear'));
-      httpTesting
-        .expectOne('/api/auth/sign-in-code')
-        .flush({ sent: true, resendAfterSeconds: 30 });
+      httpTesting.expectOne('/api/auth/sign-in-code').flush({ sent: true, resendAfterSeconds: 30 });
       await pass();
 
       const fields = get('form.finish');

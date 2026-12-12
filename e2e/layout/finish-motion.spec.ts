@@ -63,13 +63,17 @@ test('the warning of a deadline after the first date unfolds, and folds as the d
   const day = currentStep(page).getByRole('combobox', { name: 'Día', exact: true });
   const warning = currentStep(page).locator('.warning');
 
-  const came = await framesWhile(page, '.row', () => day.selectOption('25'));
+  const came = await framesWhile(page, '.row', async () => {
+    await day.selectOption('25');
+  });
   await expect(warning).toHaveCount(1);
   expectSmooth(cards(came), 30);
   expectSmooth(unders(came), 30);
   await still(page);
 
-  const gone = await framesWhile(page, '.row', () => day.selectOption('18'));
+  const gone = await framesWhile(page, '.row', async () => {
+    await day.selectOption('18');
+  });
   await expect(warning).toHaveCount(0);
   expectSmooth(cards(gone), -30);
   expectSmooth(unders(gone), -30);
@@ -172,7 +176,9 @@ test('a failed create unfolds its notice under the arrows, a shadow’s room bel
   page,
 }) => {
   await toLastStep(page, ANA);
-  await currentStep(page).getByLabel(/^Tu nombre/).fill('Ana');
+  await currentStep(page)
+    .getByLabel(/^Tu nombre/)
+    .fill('Ana');
   const failure = currentStep(page).locator('.failure');
 
   const came = await framesWhile(page, '.nav', async () => {
@@ -184,7 +190,7 @@ test('a failed create unfolds its notice under the arrows, a shadow’s room bel
 
   const arrows = await currentStep(page).locator('.nav').boundingBox();
   const notice = await failure.boundingBox();
-  expect((notice?.y ?? NaN) - ((arrows?.y ?? NaN) + (arrows?.height ?? NaN))).toBeGreaterThanOrEqual(
-    SHADOW_REACH,
-  );
+  expect(
+    (notice?.y ?? NaN) - ((arrows?.y ?? NaN) + (arrows?.height ?? NaN)),
+  ).toBeGreaterThanOrEqual(SHADOW_REACH);
 });
