@@ -78,6 +78,67 @@ function expectGlides(heights: readonly number[]): void {
   expect(between.length, all).toBeGreaterThan(5);
 }
 
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 5; frame += 1) await new Promise(requestAnimationFrame);
+  });
+}
+
+/**
+ * The card's height in each frame while `act` runs with the clock held, then for `ms` more with it
+ * running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
+ */
+async function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now);
+  // The engine reads the clock once a frame.
+  await nextFrames(page);
+  const recording = card(page).evaluate(
+    (element, { recorded, held }) =>
+      new Promise<{ height: number; at: number }[]>((resolve) => {
+        const frames: { height: number; at: number }[] = [];
+        let released = NaN;
+        const frame = (): void => {
+          frames.push({ height: element.getBoundingClientRect().height, at: Date.now() });
+          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
+          if (performance.now() - released > recorded) resolve(frames);
+          else requestAnimationFrame(frame);
+        };
+        frame();
+      }),
+    { recorded: ms, held: now },
+  );
+  await act();
+  await nextFrames(page);
+  await page.clock.setSystemTime(now);
+  const frames = await recording;
+  const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
+  const held = frames.filter(({ at }) => at === now);
+  expect(held.length, all).toBeGreaterThan(5);
+  for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
+  return frames.map(({ height }) => height);
+}
+
+/**
+ * The card's last move is too small to see: nothing jumps as what unfolds ends. Not for what
+ * folds, which plays the unfolding backwards and so ends at its fastest.
+ */
+function expectEndsStill(heights: readonly number[]): void {
+  const steps = heights
+    .slice(1)
+    .map((height, place) => height - (heights[place] ?? 0))
+    .filter((step) => Math.abs(step) > 0.01);
+  expect(Math.abs(steps.at(-1) ?? 0), JSON.stringify(heights.map(Math.round))).toBeLessThan(2);
+}
+
+/** Chooses the last option and asks to confirm it: the dialog's button is what is left to press. */
+async function askToConfirm(page: Page): Promise<Locator> {
+  await toggle(page, 'Elige la fecha final');
+  await page.getByRole('radio').last().check();
+  await page.getByRole('button', { name: 'Confirmar fecha', exact: true }).click();
+  return page.getByRole('dialog').getByRole('button', { name: 'Confirmar', exact: true });
+}
+
 /** A frame in which the box that a section glides (`.content`'s) clips what it holds. */
 interface Clipped {
   /** Where what the box holds stops showing. */
@@ -205,18 +266,99 @@ test('the confirmed date takes the place of the choice as the deadline folds', a
       json: { ...event, state: 'confirmed', confirmedOption: july10, recommendedOptionIds: [] },
     }),
   );
-  await toggle(page, 'Elige la fecha final');
-  await page.getByRole('radio').last().check();
-  await page.getByRole('button', { name: 'Confirmar fecha', exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const confirm = await askToConfirm(page);
 
-  expectGlides(
-    await heightsWhile(card(page), () =>
-      dialog.getByRole('button', { name: 'Confirmar', exact: true }).click(),
-    ),
-  );
+  const heights = await heldWhile(page, async () => {
+    await confirm.click();
+    await expect(page.getByRole('heading', { name: 'Fecha confirmada' })).toBeAttached();
+  });
+  expectGlides(heights);
   await expect(page.getByRole('heading', { name: 'Fecha confirmada' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plazo de votación' })).toHaveCount(0);
+});
+
+test('a confirmation refused as the options changed unfolds its notice over the options', async ({
+  page,
+}) => {
+  await open(page);
+  await page.route(`${api}/confirmation`, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: { code: 'OPTIONS_CHANGED', message: 'The options changed', details: [] } },
+    }),
+  );
+  const confirm = await askToConfirm(page);
+  const notice = page.getByText('las opciones han cambiado', { exact: false });
+
+  const heights = await heldWhile(page, async () => {
+    await confirm.click();
+    await expect(notice).toBeAttached();
+  });
+  expectGlides(heights);
+  expectEndsStill(heights);
+  await expect(notice).toBeVisible();
+});
+
+test('a confirmation held back by the rate limit unfolds its wait, which folds as the wait ends', async ({
+  page,
+}) => {
+  await open(page);
+  await page.route(`${api}/confirmation`, (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '1' },
+      json: { error: { code: 'RATE_LIMITED', message: 'Too many requests', details: [] } },
+    }),
+  );
+  const confirm = await askToConfirm(page);
+  const wait = page.getByText('Hay demasiadas visitas', { exact: false });
+
+  // The wait's second, then its fold.
+  const heights = await heldWhile(
+    page,
+    async () => {
+      await confirm.click();
+      await expect(wait).toBeAttached();
+    },
+    RECORDED_MS + 1000,
+  );
+  const all = JSON.stringify(heights.map(Math.round));
+  expect(Math.max(...heights) - (heights[0] ?? NaN), all).toBeGreaterThan(10);
+  // Nothing under it moves up as it starts to unfold nor as it ends folding.
+  expect(Math.min(...heights), all).toBeGreaterThan((heights[0] ?? NaN) - 0.5);
+  expect(heights.at(-1), all).toBeCloseTo(heights[0] ?? NaN, 0);
+  await expect(wait).toHaveCount(0);
+});
+
+test('a confirmation that failed unfolds its notice under the button', async ({ page }) => {
+  await open(page);
+  await page.route(`${api}/confirmation`, (route) => route.fulfill({ status: 500, json: {} }));
+  const confirm = await askToConfirm(page);
+  const failed = page.getByText('No se ha podido confirmar la fecha', { exact: false });
+
+  const heights = await heldWhile(page, async () => {
+    await confirm.click();
+    await expect(failed).toBeAttached();
+  });
+  expectGlides(heights);
+  expectEndsStill(heights);
+  await expect(failed).toBeVisible();
+});
+
+test("a deadline after the first option unfolds the deadline's warning", async ({ page }) => {
+  await open(page);
+  await toggle(page, 'Plazo de votación');
+  const warning = page.getByText('la votación cierra después de la primera fecha', {
+    exact: false,
+  });
+
+  const heights = await heldWhile(page, async () => {
+    await page.getByLabel('Día', { exact: true }).selectOption('10');
+    await expect(warning).toBeAttached();
+  });
+  expectGlides(heights);
+  expectEndsStill(heights);
+  await expect(warning).toBeVisible();
 });
 
 test('closing and reopening voting glide the card to its new height', async ({ page }) => {
@@ -229,17 +371,23 @@ test('closing and reopening voting glide the card to its new height', async ({ p
     return route.fulfill({ json: { ...event, deadline } });
   });
   await toggle(page, 'Plazo de votación');
-  await page.getByRole('button', { name: 'Cerrar votación', exact: true }).click();
+  const close = page.getByRole('button', { name: 'Cerrar votación', exact: true });
+  await close.click();
+  const reopen = page.getByRole('button', { name: 'Reabrir votación', exact: true });
 
   expectGlides(
-    await heightsWhile(card(page), () =>
-      page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
-    ),
+    await heldWhile(page, async () => {
+      await page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click();
+      await expect(reopen).toBeAttached();
+    }),
   );
-  const reopen = page.getByRole('button', { name: 'Reabrir votación', exact: true });
-  await expect(reopen).toBeVisible();
-  expectGlides(await heightsWhile(card(page), () => reopen.click()));
-  await expect(page.getByRole('button', { name: 'Cerrar votación', exact: true })).toBeVisible();
+  expectGlides(
+    await heldWhile(page, async () => {
+      await reopen.click();
+      await expect(close).toBeAttached();
+    }),
+  );
+  await expect(close).toBeVisible();
 });
 
 test('a notice unfolds in its section as it comes', async ({ page }) => {
