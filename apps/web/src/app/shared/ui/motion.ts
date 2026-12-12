@@ -20,6 +20,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { gsap } from 'gsap';
+import { onPageInput } from './page-input';
 
 /** GSAP, which plays the motion: loaded after the page first shows, outside the first bundle. */
 type Engine = typeof gsap;
@@ -44,6 +45,7 @@ export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
 };
 const MOTION_SECONDS = 0.4;
 const FADE_SECONDS = 0.2;
+const REVEAL_ROOM_PX = 10;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -244,6 +246,42 @@ export class Motion {
     for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
     scrollBackTo(scrolled);
     return still - now;
+  }
+
+  /**
+   * Scrolls the page down just enough for `element`, as tall as it will be once every box gliding
+   * in it is still, to end 10 px above the bottom of the screen, never taking its top off the
+   * screen: along with the glides, or at once when nothing moves. Any input of the person meanwhile
+   * leaves the page where it is.
+   */
+  reveal(element: Element): void {
+    const { top, bottom } = element.getBoundingClientRect();
+    const by = Math.min(bottom + this.growth(element) + REVEAL_ROOM_PX - window.innerHeight, top);
+    if (by <= 0) return;
+    const from = window.scrollY;
+    const scroll = (to: number): void => {
+      window.scrollTo({ top: to, behavior: 'instant' });
+    };
+    const engine = this.playing();
+    if (engine === null) {
+      scroll(from + by);
+      return;
+    }
+    const scrolled = { top: from };
+    const stop = (): void => {
+      tween.kill();
+      ignoreInput();
+    };
+    const ignoreInput = onPageInput(stop);
+    const tween = engine.to(scrolled, {
+      top: from + by,
+      duration: MOTION_SECONDS,
+      ease: MOTION_EASES[this.curve()],
+      onUpdate: () => {
+        scroll(scrolled.top);
+      },
+      onComplete: stop,
+    });
   }
 
   /**

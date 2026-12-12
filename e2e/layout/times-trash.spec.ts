@@ -187,3 +187,27 @@ for (const finger of [false, true]) {
     });
   });
 }
+
+test('the page scrolls for a column’s question to end on the screen, 10 px above its bottom', async ({
+  page,
+}) => {
+  const width = page.viewportSize()?.width ?? 0;
+  test.skip(width < 650, 'Under 650 px the lists take their room from the screen’s height.');
+  await openTimes(page);
+  const column = columns(page).first();
+  await mark(page, column, 9);
+  const asker = column.locator('app-ask-first-button');
+  const end = await asker.evaluate((host) => host.getBoundingClientRect().bottom + window.scrollY);
+  // The trash whole on the screen, its question taller than the room left under it.
+  await page.setViewportSize({ width, height: Math.ceil(end) + 1 });
+
+  await column.getByRole('button', { name: 'Limpiar horarios' }).click();
+
+  await expect(column.getByRole('group', { name: '¿Borrar?' })).toBeVisible();
+  const { under, scrolled } = await asker.evaluate((host) => ({
+    under: window.innerHeight - host.getBoundingClientRect().bottom,
+    scrolled: window.scrollY,
+  }));
+  expect(scrolled).toBeGreaterThan(0);
+  expect(under).toBeCloseTo(10, 0);
+});

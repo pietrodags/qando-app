@@ -5,6 +5,7 @@ import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
+import { restoreWindow, setWindow } from '../../../test/window-values';
 import { AskFirstButton } from './ask-first-button';
 import { Motion } from './motion';
 import styles from './ask-first-button.scss' with { loader: 'text' };
@@ -268,6 +269,30 @@ describe('AskFirstButton', () => {
       clock.advance(200);
       expect(host().style.height).toBe('');
       expect(ask().style.opacity).toBe('');
+    });
+
+    it('scrolls the page along for its question to end on the screen, the focus moving it no further', async () => {
+      let scrolledTo = 0;
+      setWindow('innerHeight', 768);
+      setWindow('scrollY', () => scrolledTo);
+      vi.spyOn(window, 'scrollTo').mockImplementation(((options: ScrollToOptions) => {
+        scrolledTo = options.top ?? NaN;
+      }) as typeof window.scrollTo);
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await render();
+      host().dataset['top'] = '740';
+      trash()?.setAttribute('data-height', '44');
+      resizes.draw();
+      // Measured as the question comes: what it shows is as tall as the question then.
+      host().querySelector('.shown')?.setAttribute('data-height', '84');
+
+      await click(trash());
+      clock.advance(400);
+
+      // 740 + 84 + 10 − 768.
+      expect(scrolledTo).toBe(66);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      restoreWindow();
     });
 
     it('shrinks smoothly from the question back to the trash with "No"', async () => {
