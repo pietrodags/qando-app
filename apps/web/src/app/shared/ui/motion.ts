@@ -100,6 +100,15 @@ function heightOf(element: Element): number {
   return parseFloat(getComputedStyle(element).height) || 0;
 }
 
+/**
+ * The room `part` takes in its box, its margins included: a box that a part glides lays its parts
+ * out without collapsing their margins through it (a flex column, or `flow-root`).
+ */
+function roomOf(part: Element, height = heightOf(part)): number {
+  const { marginTop, marginBottom } = getComputedStyle(part);
+  return height + (parseFloat(marginTop) || 0) + (parseFloat(marginBottom) || 0);
+}
+
 function scrolledToEnd(): boolean {
   const { scrollHeight } = document.documentElement;
   return window.scrollY + window.innerHeight >= scrollHeight - 1;
@@ -325,7 +334,7 @@ export class Motion {
     this.glide(engine, box, {
       fills: part,
       feet: cut === 'edge' ? [part] : [],
-      from,
+      from: roomOf(part, from),
       clip: cut !== 'none',
     });
     this.fadeIn(engine, came);
@@ -355,9 +364,9 @@ export class Motion {
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
     if (around === null) {
-      this.glide(engine, box, { fills: coming, feet: [going, coming], from: heightOf(going) });
+      this.glide(engine, box, { fills: coming, feet: [going, coming], from: roomOf(going) });
     } else if (around.parentElement !== null) {
-      const from = this.drawn.get(around) ?? heightOf(around);
+      const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
     }
   }
@@ -454,13 +463,13 @@ export class Motion {
     // Written as they are, not rounded: the box glides on from the fraction of a pixel it was at.
     const follow = (): (() => void) => {
       // A curve may go past its end.
-      const height = Math.max(0, start + (heightOf(fills) - start) * progress.done);
+      const height = Math.max(0, start + (roomOf(fills) - start) * progress.done);
       const shown = box.getBoundingClientRect();
       // 1 while the box has no height to tell it by.
       const scale = shown.height / heightOf(box) || 1;
       const drawn = footOf.map(({ part, foot, rest }) => ({
         foot,
-        by: `0px ${String(height - heightOf(part))}px`,
+        by: `0px ${String(height - roomOf(part))}px`,
         rest: rest.map((element) => ({
           element,
           below: (element.getBoundingClientRect().bottom - shown.top) / scale - height,

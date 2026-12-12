@@ -92,6 +92,17 @@ describe('Grow', () => {
     expect(get('.box').getAttribute('style') ?? '').toBe('');
   });
 
+  it('glides the box from where the margin of what it holds ended to where it ends', async () => {
+    await render();
+    get('.part').style.marginTop = '10px';
+
+    await save(1, 140);
+    expect(boxHeight()).toBe(110);
+
+    clock.advance(200);
+    expect(boxHeight()).toBeCloseTo(145, 1);
+  });
+
   it('glides it back when what it holds is shorter', async () => {
     await render();
 
