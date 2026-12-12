@@ -185,16 +185,18 @@ describe('ManageSection, with motion', () => {
     expect(growingSection().getBoundingClientRect().height).toBe(40);
   });
 
-  it('draws what it holds whole while it glides, its buttons never cut at the edge', async () => {
+  it('ends what it holds the room it keeps for shadows below its edge while it glides, never at the edge', async () => {
     installHeights();
     resizes.draw();
     growing.componentInstance.closed.set(true);
     await growing.whenStable();
     clock.advance(200);
 
+    const box = growingSection().querySelector('.content')?.parentElement;
     const cut = [...growingSection().querySelectorAll<HTMLElement>('*')].filter(
       ({ style }) => style.clipPath !== '',
     );
-    expect(cut).toEqual([]);
+    expect(cut).toEqual([box]);
+    expect(box?.style.clipPath).toContain('var(--glide-overhang');
   });
 });

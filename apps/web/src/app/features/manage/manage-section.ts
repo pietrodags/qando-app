@@ -36,7 +36,7 @@ let nextBodyId = 0;
     <!-- The box that glides is not the one that folds: both write its height. -->
     <div class="body" [id]="bodyId" [appUnfolded]="open()">
       <div>
-        <div class="content" [appGrow]="grows()" [appGrowWhole]="true"><ng-content /></div>
+        <div class="content" [appGrow]="grows()" appGrowCut="overhang"><ng-content /></div>
       </div>
     </div>
   `,

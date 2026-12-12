@@ -1,11 +1,15 @@
 @use 'controls';
 
 :host {
+  // Also the room under the box of the section above, which shows what it holds there while it
+  // glides.
+  --section-gap: var(--q-space-8);
+
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  margin-top: var(--q-space-8);
+  margin-top: var(--section-gap);
   padding-top: var(--q-space-8);
   border-top: var(--q-border-faint-divider);
 }
@@ -41,6 +45,12 @@ h2 {
   // Closed: the author's `display` would otherwise win over the browser's own `hidden`.
   &[hidden] {
     display: none;
+  }
+
+  // The box that glides (`Grow`): what it holds shows below its moving edge down to the next
+  // section, the shadows of its buttons whole, and never over it.
+  > div {
+    --glide-overhang: var(--section-gap);
   }
 }
 

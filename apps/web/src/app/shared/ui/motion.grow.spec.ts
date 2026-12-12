@@ -5,7 +5,7 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
-import { Grow, Motion } from './motion';
+import { Grow, type GrowCut, Motion } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -14,12 +14,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
   template: `<div class="card">
     <div data-side-by-side>
       <div class="box">
-        <div
-          class="part"
-          [appGrow]="saved()"
-          [appGrowWhole]="whole()"
-          [attr.data-height]="height()"
-        >
+        <div class="part" [appGrow]="saved()" [appGrowCut]="cut()" [attr.data-height]="height()">
           <p class="hours"></p>
           @if (saved() > 0) {
             <p class="pills"></p>
@@ -34,7 +29,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 })
 class Host {
   readonly saved = signal(0);
-  readonly whole = signal(false);
+  readonly cut = signal<GrowCut>('edge');
   readonly height = signal(100);
   readonly otherSaved = signal(0);
   readonly otherHeight = signal(80);
@@ -155,9 +150,26 @@ describe('Grow', () => {
     expect(get('.hours').getAttribute('style') ?? '').toBe('');
   });
 
+  it('ends what the part holds the room the box keeps under it below its bottom edge, when told to', async () => {
+    await render();
+    fixture.componentInstance.cut.set('overhang');
+    get('.hours').dataset['height'] = '130';
+
+    await save(1, 140);
+    expect(get('.box').style.clipPath).toBe(
+      'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)',
+    );
+    expect(get('.hours').style.clipPath).toBe('');
+
+    clock.advance(200);
+    expect(get('.hours').style.clipPath).toBe('');
+    clock.advance(200);
+    expect(get('.box').getAttribute('style') ?? '').toBe('');
+  });
+
   it('draws what the part holds whole, past the bottom edge of the box, when told to', async () => {
     await render();
-    fixture.componentInstance.whole.set(true);
+    fixture.componentInstance.cut.set('none');
     get('.hours').dataset['height'] = '130';
 
     await save(1, 140);

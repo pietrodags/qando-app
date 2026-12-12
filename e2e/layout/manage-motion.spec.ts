@@ -84,6 +84,100 @@ function expectGlides(heights: readonly number[]): void {
   expect(between.length, all).toBeGreaterThan(5);
 }
 
+/** A frame in which the box that a section glides (`.content`'s) clips what it holds. */
+interface Clipped {
+  /** Where what the box holds stops showing. */
+  readonly shown: number;
+  /** Where the next section starts, its divider. */
+  readonly next: number;
+  /**
+   * The lowest that a button wholly above the box's bottom edge reaches with its shadow, down to
+   * the next section at most: what is past it is not the section's to draw.
+   */
+  readonly shadows: number;
+  /** How many of the elements it holds clip themselves. */
+  readonly cut: number;
+}
+
+/** Every frame while `act` runs and for a while after it in which `section`'s box clips. */
+async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<Clipped[]> {
+  const recording = section.evaluate(
+    (host, ms) =>
+      new Promise<Clipped[]>((resolve, reject) => {
+        const box = host.querySelector('.content')?.parentElement;
+        const sections = [...document.querySelectorAll('app-manage-section')];
+        const next = sections[sections.indexOf(host) + 1];
+        if (!box || !next) {
+          reject(new Error('No box, or no section after it'));
+          return;
+        }
+        /** How far below its element a shadow reaches: its offset, blur and spread, if outside. */
+        const below = (shadow: string): number => {
+          if (shadow.includes('inset')) return 0;
+          const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
+            parseFloat,
+          );
+          return Math.max(0, y + blur + spread);
+        };
+        const frames: Clipped[] = [];
+        const start = performance.now();
+        const frame = (): void => {
+          const clip = getComputedStyle(box).clipPath;
+          if (clip.startsWith('inset(')) {
+            // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
+            const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+            const bottom = (insets.length >= 3 ? insets[2] : insets[0]) ?? NaN;
+            const edge = box.getBoundingClientRect().bottom;
+            const followed = next.getBoundingClientRect().top;
+            const shadows = [...box.querySelectorAll('button')]
+              .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
+              .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge)
+              .map(({ button, drawn }) =>
+                Math.min(
+                  followed,
+                  drawn.bottom +
+                    Math.max(
+                      0,
+                      ...getComputedStyle(button)
+                        .boxShadow.split(/,(?![^(]*\))/)
+                        .map(below),
+                    ),
+                ),
+              );
+            frames.push({
+              shown: edge - bottom,
+              next: followed,
+              shadows: Math.max(edge, ...shadows),
+              cut: [...box.querySelectorAll('*')].filter(
+                (element) => getComputedStyle(element).clipPath !== 'none',
+              ).length,
+            });
+          }
+          if (performance.now() - start < ms) requestAnimationFrame(frame);
+          else resolve(frames);
+        };
+        requestAnimationFrame(frame);
+      }),
+    RECORDED_MS,
+  );
+  await act();
+  return recording;
+}
+
+/**
+ * While it glides, what the section holds shows below its moving edge down to the next section and
+ * never over it, the shadows of its whole buttons with it.
+ */
+function expectShownToNext(frames: readonly Clipped[]): void {
+  const all = JSON.stringify(frames);
+  expect(frames.length, all).toBeGreaterThan(5);
+  for (const { shown, next, shadows, cut } of frames) {
+    expect(cut, all).toBe(0);
+    expect(shown, all).toBeLessThanOrEqual(next + 0.5);
+    expect(shadows, all).toBeLessThanOrEqual(shown + 0.5);
+  }
+}
+
 test('a section unfolds as it opens and folds as it closes, the card gliding with it', async ({
   page,
 }) => {
@@ -208,4 +302,31 @@ test("the options editor's failed save unfolds its notice", async ({ page }) => 
 
   expectGlides(await heightsWhile(currentStep(page), () => save.click()));
   await expect(currentStep(page).getByRole('alert')).toBeVisible();
+});
+
+test('a section that glides shows what it holds down to the next one, never over it', async ({
+  page,
+}) => {
+  await open(page);
+  await page.route(`${api}/close`, (route) =>
+    route.fulfill({ json: { ...event, state: 'closed', deadline: '2026-06-15' } }),
+  );
+  await page.route(`${api}/deadline`, (route) => {
+    const { deadline } = route.request().postDataJSON() as { deadline: string };
+    return route.fulfill({ json: { ...event, deadline } });
+  });
+  await toggle(page, 'Plazo de votación');
+  const section = page
+    .locator('app-manage-section')
+    .filter({ has: page.getByRole('button', { name: 'Plazo de votación', exact: true }) });
+  await page.getByRole('button', { name: 'Cerrar votación', exact: true }).click();
+
+  expectShownToNext(
+    await clipsWhile(section, () =>
+      page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
+    ),
+  );
+  const reopen = page.getByRole('button', { name: 'Reabrir votación', exact: true });
+  await expect(reopen).toBeVisible();
+  expectShownToNext(await clipsWhile(section, () => reopen.click()));
 });

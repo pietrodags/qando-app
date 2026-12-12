@@ -1,4 +1,4 @@
-<span class="shown" [appGrow]="asking()" [appGrowWhole]="true">
+<span class="shown" [appGrow]="asking()" appGrowCut="none">
   @if (asking()) {
     <!-- The question is heard once, as the name of its answers' group. -->
     <span class="ask" role="group" [attr.aria-label]="question()">

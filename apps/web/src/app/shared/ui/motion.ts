@@ -31,6 +31,9 @@ type Tween = ReturnType<Engine['to']>;
  */
 export type MotionCurve = 'smooth' | 'subtle' | 'bouncy';
 
+/** Where what a box that glides as it grows (`Grow`) holds is cut meanwhile. */
+export type GrowCut = 'edge' | 'overhang' | 'none';
+
 export const MOTION_CURVES: readonly MotionCurve[] = ['smooth', 'subtle', 'bouncy'];
 
 /**
@@ -313,15 +316,19 @@ export class Motion {
 
   /**
    * What `part`, the only one in its box, holds has changed: the box glides from how tall it was
-   * last drawn, and what `came` fades in. What it holds ends at the box's bottom edge, unless
-   * `whole`: then nothing clips it.
+   * last drawn, and what `came` fades in. What it holds is cut as `cut` says (`Grow`).
    */
-  grow(part: HTMLElement, came: readonly HTMLElement[], whole: boolean): void {
+  grow(part: HTMLElement, came: readonly HTMLElement[], cut: GrowCut): void {
     const engine = this.playing();
     const box = part.parentElement;
     const from = this.drawn.get(part);
     if (engine === null || box === null || from === undefined) return;
-    this.glide(engine, box, { fills: part, feet: whole ? [] : [part], from, clip: !whole });
+    this.glide(engine, box, {
+      fills: part,
+      feet: cut === 'edge' ? [part] : [],
+      from,
+      clip: cut !== 'none',
+    });
     this.fadeIn(engine, came);
   }
 
@@ -756,12 +763,13 @@ export class Swap {
 export class Grow {
   readonly appGrow = input.required<unknown>();
   /**
-   * What the element holds is drawn whole while the box glides, where the box places it, so past
-   * its edges by up to what the box has left to grow, instead of ending at its bottom edge: for
-   * what changes height by little and casts shadows under it, where the room around the box takes
-   * that much.
+   * Where what the element holds is cut while the box glides: at the box's bottom edge (`edge`);
+   * the box's `--glide-overhang` below it (`overhang`), for the shadows of what it holds, where
+   * that room under the box is empty; or not at all (`none`), drawn whole where the box places it,
+   * so past its edges by up to what the box has left to grow: for what changes height by little
+   * and casts shadows under it, where the room around the box takes that much.
    */
-  readonly appGrowWhole = input(false);
+  readonly appGrowCut = input<GrowCut>('edge');
 
   constructor() {
     const motion = inject(Motion);
@@ -776,7 +784,7 @@ export class Grow {
       const came = held.filter((child) => !before.includes(child));
       before = held;
       untracked(() => {
-        motion.grow(host, came, this.appGrowWhole());
+        motion.grow(host, came, this.appGrowCut());
       });
     });
   }
