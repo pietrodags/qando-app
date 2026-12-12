@@ -101,6 +101,8 @@ function expectSmooth(lengths: readonly number[], least: number): void {
 
 /** Once the step's boxes glide no more. */
 async function still(page: Page): Promise<void> {
+  // A glide starts only with the render after the change that makes it.
+  await nextFrames(page);
   const boxes = currentStep(page).locator('.saved-box, .lists-box, .clear-box, .over-arrows');
   await expect(boxes.and(page.locator('[style*="height"]'))).toHaveCount(0);
 }
