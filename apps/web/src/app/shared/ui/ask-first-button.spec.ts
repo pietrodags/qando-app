@@ -261,6 +261,9 @@ describe('AskFirstButton', () => {
       clock.advance(200);
       expect(parseFloat(host().style.height)).toBeGreaterThan(54);
       expect(parseFloat(host().style.height)).toBeLessThan(84);
+      // Its answers' shadows reach under the box's edge.
+      expect(host().style.clipPath).toBe('');
+      expect(ask().style.clipPath).toBe('');
 
       clock.advance(200);
       expect(host().style.height).toBe('');

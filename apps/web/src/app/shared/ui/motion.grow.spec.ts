@@ -14,7 +14,12 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
   template: `<div class="card">
     <div data-side-by-side>
       <div class="box">
-        <div class="part" [appGrow]="saved()" [attr.data-height]="height()">
+        <div
+          class="part"
+          [appGrow]="saved()"
+          [appGrowWhole]="whole()"
+          [attr.data-height]="height()"
+        >
           <p class="hours"></p>
           @if (saved() > 0) {
             <p class="pills"></p>
@@ -29,6 +34,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 })
 class Host {
   readonly saved = signal(0);
+  readonly whole = signal(false);
   readonly height = signal(100);
   readonly otherSaved = signal(0);
   readonly otherHeight = signal(80);
@@ -147,6 +153,21 @@ describe('Grow', () => {
 
     clock.advance(400);
     expect(get('.hours').getAttribute('style') ?? '').toBe('');
+  });
+
+  it('draws what the part holds whole, past the bottom edge of the box, when told to', async () => {
+    await render();
+    fixture.componentInstance.whole.set(true);
+    get('.hours').dataset['height'] = '130';
+
+    await save(1, 140);
+    expect(boxHeight()).toBe(100);
+    expect(get('.box').style.clipPath).toBe('');
+    expect(get('.hours').style.clipPath).toBe('');
+
+    clock.advance(200);
+    expect(boxHeight()).toBeGreaterThan(110);
+    expect(get('.box').style.clipPath).toBe('');
   });
 
   it('fades in what comes, over what stays whole', async () => {
