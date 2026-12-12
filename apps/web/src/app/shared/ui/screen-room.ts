@@ -34,13 +34,13 @@ const NOISE_PX = 0.01;
  * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons) to
  * end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`, the
  * steps above it folded into their tabs, and every box gliding in what ends the step or in a box
- * set aside still (`Motion`): a card that comes in while the step before it still folds, or while the box it is in
- * glides from the part that was there, gets at once the room it keeps. `null` while `active()` is
- * false or until the parts are first on the page; then kept while they are off it, as for a step
- * moving out of its stack's card, which is what ends it, so that what it holds keeps its shape as
- * it goes. Measured again when a signal read by `active` changes and when the window, the host,
- * anything it is in or the page changes size; the boxes' own height never changes the room they
- * have, so the measure settles. Must be called in an injection context.
+ * set aside still (`Motion`): a card that comes in while the step before it still folds, or while
+ * the box it is in glides from the part that was there, gets at once the room it keeps. `null`
+ * while `active()` is false or until the parts are first on the page; then kept while they are off
+ * it, as for a step moving out of its stack's card, which is what ends it, so that what it holds
+ * keeps its shape as it goes. Measured again when a signal read by `active` changes and when the
+ * window, the host, anything it is in or the page changes size; the boxes' own height never
+ * changes the room they have, so the measure settles. Must be called in an injection context.
  */
 export function screenRoom(
   host: HTMLElement,
