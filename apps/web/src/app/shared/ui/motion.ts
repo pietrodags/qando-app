@@ -20,6 +20,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { gsap } from 'gsap';
+import { onPageInput } from './page-input';
 
 /** GSAP, which plays the motion: loaded after the page first shows, outside the first bundle. */
 type Engine = typeof gsap;
@@ -44,6 +45,7 @@ export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
 };
 const MOTION_SECONDS = 0.4;
 const FADE_SECONDS = 0.2;
+const REVEAL_ROOM_PX = 10;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -247,6 +249,42 @@ export class Motion {
   }
 
   /**
+   * Scrolls the page down just enough for `element`, as tall as it will be once every box gliding
+   * in it is still, to end 10 px above the bottom of the screen, never taking its top off the
+   * screen: along with the glides, or at once when nothing moves. Any input of the person meanwhile
+   * leaves the page where it is.
+   */
+  reveal(element: Element): void {
+    const { top, bottom } = element.getBoundingClientRect();
+    const by = Math.min(bottom + this.growth(element) + REVEAL_ROOM_PX - window.innerHeight, top);
+    if (by <= 0) return;
+    const from = window.scrollY;
+    const scroll = (to: number): void => {
+      window.scrollTo({ top: to, behavior: 'instant' });
+    };
+    const engine = this.playing();
+    if (engine === null) {
+      scroll(from + by);
+      return;
+    }
+    const scrolled = { top: from };
+    const stop = (): void => {
+      tween.kill();
+      ignoreInput();
+    };
+    const ignoreInput = onPageInput(stop);
+    const tween = engine.to(scrolled, {
+      top: from + by,
+      duration: MOTION_SECONDS,
+      ease: MOTION_EASES[this.curve()],
+      onUpdate: () => {
+        scroll(scrolled.top);
+      },
+      onComplete: stop,
+    });
+  }
+
+  /**
    * `part`, on the page, may take another's place (`Swap`); `marks` is read as it is when it does.
    * The returned function ends it.
    */
@@ -271,15 +309,15 @@ export class Motion {
 
   /**
    * What `part`, the only one in its box, holds has changed: the box glides from how tall it was
-   * last drawn, and what `came` fades in.
+   * last drawn, and what `came` fades in. What it holds ends at the box's bottom edge, unless
+   * `whole`: then nothing clips it.
    */
-  grow(part: HTMLElement, came: readonly HTMLElement[]): void {
+  grow(part: HTMLElement, came: readonly HTMLElement[], whole: boolean): void {
     const engine = this.playing();
     const box = part.parentElement;
     const from = this.drawn.get(part);
     if (engine === null || box === null || from === undefined) return;
-    // As tall as it was, too: what it holds may measure itself again only after this render.
-    this.glide(engine, box, { fills: part, feet: [part], from });
+    this.glide(engine, box, { fills: part, feet: whole ? [] : [part], from, clip: !whole });
     this.fadeIn(engine, came);
   }
 
@@ -384,16 +422,18 @@ export class Motion {
       fills,
       feet,
       from,
+      clip = true,
     }: {
       readonly fills: HTMLElement;
       readonly feet: readonly HTMLElement[];
       readonly from: number;
+      readonly clip?: boolean;
     },
   ): void {
     const before = this.glides.get(box);
     before?.glide.kill();
     const start = before === undefined ? from : heightOf(box);
-    box.style.clipPath = GLIDE_CLIP;
+    if (clip) box.style.clipPath = GLIDE_CLIP;
     const carried = [...new Set([...(before?.feet ?? []), ...feet])];
     const footOf = carried.map((part) => {
       const foot = this.foot(part);
@@ -630,6 +670,13 @@ export class Swap {
 @Directive({ selector: '[appGrow]' })
 export class Grow {
   readonly appGrow = input.required<unknown>();
+  /**
+   * What the element holds is drawn whole while the box glides, where the box places it, so past
+   * its edges by up to what the box has left to grow, instead of ending at its bottom edge: for
+   * what changes height by little and casts shadows under it, where the room around the box takes
+   * that much.
+   */
+  readonly appGrowWhole = input(false);
 
   constructor() {
     const motion = inject(Motion);
@@ -644,7 +691,7 @@ export class Grow {
       const came = held.filter((child) => !before.includes(child));
       before = held;
       untracked(() => {
-        motion.grow(host, came);
+        motion.grow(host, came, this.appGrowWhole());
       });
     });
   }

@@ -11,10 +11,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Grow, Motion } from './motion';
 
 @Component({
   selector: 'app-ask-first-button',
-  imports: [TranslocoPipe],
+  imports: [Grow, TranslocoPipe],
   styleUrl: './ask-first-button.scss',
   templateUrl: './ask-first-button.html',
   host: {
@@ -33,6 +34,7 @@ export class AskFirstButton {
   readonly confirmed = output();
 
   private readonly injector = inject(Injector);
+  private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly asks = signal(false);
   protected readonly asking: Signal<boolean> = this.asks.asReadonly();
@@ -42,7 +44,16 @@ export class AskFirstButton {
 
   protected press(): void {
     this.asks.set(true);
-    this.focusOnceDrawn(() => this.noButton());
+    // The page scrolls along with the question as it glides in: the focus would scroll it at once.
+    this.focusOnceDrawn(() => this.noButton(), { preventScroll: true });
+    afterNextRender(
+      {
+        read: () => {
+          this.motion.reveal(this.host);
+        },
+      },
+      { injector: this.injector },
+    );
   }
 
   protected confirm(): void {
@@ -62,7 +73,10 @@ export class AskFirstButton {
     if (!(event.target instanceof Node && this.host.contains(event.target))) this.asks.set(false);
   }
 
-  private focusOnceDrawn(find: () => ElementRef<HTMLButtonElement> | undefined): void {
-    afterNextRender(() => find()?.nativeElement.focus(), { injector: this.injector });
+  private focusOnceDrawn(
+    find: () => ElementRef<HTMLButtonElement> | undefined,
+    options?: FocusOptions,
+  ): void {
+    afterNextRender(() => find()?.nativeElement.focus(options), { injector: this.injector });
   }
 }

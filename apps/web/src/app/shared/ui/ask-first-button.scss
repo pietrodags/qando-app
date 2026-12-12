@@ -6,6 +6,12 @@
   min-height: var(--q-space-11);
 }
 
+// `Grow` glides its parent, the host, which must hold nothing else.
+.shown {
+  display: flex;
+  align-items: center;
+}
+
 .trash {
   @include controls.trash-button;
 

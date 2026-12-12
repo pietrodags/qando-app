@@ -101,6 +101,8 @@ function expectSmooth(lengths: readonly number[], least: number): void {
 
 /** Once the step's boxes glide no more. */
 async function still(page: Page): Promise<void> {
+  // A glide starts only with the render after the change that makes it.
+  await nextFrames(page);
   const boxes = currentStep(page).locator('.saved-box, .lists-box, .clear-box, .over-arrows');
   await expect(boxes.and(page.locator('[style*="height"]'))).toHaveCount(0);
 }
@@ -226,6 +228,39 @@ test('On a short phone the card grows smoothly as the trash comes with the first
       trashes === 1 ? 30 : -30,
     );
   }
+});
+
+test('The card grows smoothly as a column’s trash asks before it clears, and shrinks back with "No"', async ({
+  page,
+}) => {
+  await openTimes(page, { running: true });
+  const column = columns(page).first();
+  await mark(page, column, 9);
+  await still(page);
+  const least = 12;
+
+  const asked = await framesWhile(page, 'app-step-pager', () =>
+    press(page, column.getByRole('button', { name: 'Limpiar horarios' })),
+  );
+  await expect(column.getByRole('group', { name: '¿Borrar?' })).toBeVisible();
+  expectSmooth(
+    asked.map(({ card }) => card),
+    least,
+  );
+  expectSmooth(
+    asked.map(({ under }) => under),
+    least,
+  );
+
+  const kept = await framesWhile(page, 'app-step-pager', () =>
+    press(page, column.getByRole('button', { name: 'No', exact: true })),
+  );
+  await expect(column.getByRole('group', { name: '¿Borrar?' })).toHaveCount(0);
+  expectSmooth(
+    kept.map(({ card }) => card),
+    -least,
+  );
+  expect(kept.at(-1)?.card).toBeCloseTo(asked[0]?.card ?? NaN, 0);
 });
 
 /** In the times, with 48 days and `hours` marked on the first: 50 options with three of them. */

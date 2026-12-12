@@ -11,8 +11,9 @@ import { By } from '@angular/platform-browser';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { installResizeObserver as installDrawingObserver } from '../../../test/resize-observer';
 import { restoreWindow, setWindow } from '../../../test/window-values';
-import { Motion, Swap } from './motion';
+import { Grow, Motion, Swap } from './motion';
 import { screenRoom } from './screen-room';
 import { Step, StepStack } from './step-stack';
 
@@ -86,6 +87,25 @@ class Swapping {
   `,
 })
 class HostWithAside {
+  readonly room = screenRoom(
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    { boxes: '.box', end: '.end', aside: '.aside' },
+    () => true,
+  );
+}
+
+@Component({
+  imports: [Grow],
+  template: `
+    <div class="box long"></div>
+    <div class="aside">
+      <div><span [appGrow]="asking()" [attr.data-height]="asking() ? 60 : 44"></span></div>
+    </div>
+    <div class="end"></div>
+  `,
+})
+class HostWithGrowingAside {
+  readonly asking = signal(false);
   readonly room = screenRoom(
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     { boxes: '.box', end: '.end', aside: '.aside' },
@@ -460,6 +480,24 @@ describe('screenRoom', () => {
       await fixture.whenStable();
       // 1000 − 10 − 400 − 130.
       expect(step.room()).toBe(460);
+    });
+
+    it('leaves out of what goes below the boxes a box set aside as tall as it will be once still', async () => {
+      const drawing = installDrawingObserver();
+      await TestBed.inject(Motion).load();
+      const fixture = TestBed.createComponent(HostWithGrowingAside);
+      await fixture.whenStable();
+      drawing.draw();
+      await fixture.whenStable();
+      // 600 − 10 − 400 − (100 − 44).
+      expect(fixture.componentInstance.room()).toBe(134);
+
+      fixture.componentInstance.asking.set(true);
+      await fixture.whenStable();
+      drawing.draw();
+      await fixture.whenStable();
+      // 600 − 10 − 400 − (100 − 60), while the aside still glides from 44 px.
+      expect(fixture.componentInstance.room()).toBe(150);
     });
   });
 
