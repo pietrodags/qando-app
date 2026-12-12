@@ -157,6 +157,7 @@ export class Motion {
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
+  private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
   private scrolled = window.scrollY;
   private readonly sizes =
@@ -167,8 +168,13 @@ export class Motion {
             if (size === undefined) continue;
             // No width: in something hidden, it is not drawn, and what it holds changes at once
             // (a glide would write its box's height, which an unfolding around it would measure).
-            if (size.inlineSize === 0) this.drawn.delete(target);
-            else this.drawn.set(target, size.blockSize);
+            if (size.inlineSize === 0) {
+              this.drawn.delete(target);
+              this.hidden.add(target);
+            } else {
+              this.drawn.set(target, size.blockSize);
+              this.hidden.delete(target);
+            }
           }
         })
       : null;
@@ -356,7 +362,8 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
-   * `gone` takes it off the page: once it has faded, at once when nothing came or nothing moves.
+   * `gone` takes it off the page: once it has faded, at once when nothing came, nothing moves or it
+   * is in something hidden.
    * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
    * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
    * also when several of them change at once.
@@ -365,7 +372,7 @@ export class Motion {
     const box = going.parentElement;
     const coming = [...this.parts].find((part) => part !== going && part.parentElement === box);
     const engine = this.playing();
-    if (box === null || coming === undefined || engine === null) {
+    if (box === null || coming === undefined || engine === null || this.hidden.has(going)) {
       gone();
       return;
     }
