@@ -184,4 +184,17 @@ describe('ManageSection, with motion', () => {
     clock.advance(200);
     expect(growingSection().getBoundingClientRect().height).toBe(40);
   });
+
+  it('draws what it holds whole while it glides, its buttons never cut at the edge', async () => {
+    installHeights();
+    resizes.draw();
+    growing.componentInstance.closed.set(true);
+    await growing.whenStable();
+    clock.advance(200);
+
+    const cut = [...growingSection().querySelectorAll<HTMLElement>('*')].filter(
+      ({ style }) => style.clipPath !== '',
+    );
+    expect(cut).toEqual([]);
+  });
 });
