@@ -37,6 +37,18 @@
   line-height: var(--q-lh-normal);
 }
 
+.room {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.unseen {
+  visibility: hidden;
+}
+
 .error {
   color: var(--q-on-notice-error);
   font-size: var(--q-fs-sm-plus);

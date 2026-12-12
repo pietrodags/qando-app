@@ -140,9 +140,22 @@ describe('OrganizerNameField', () => {
 
       expect(said(fixture)).toBe('Escribe tu nombre.');
       expect(input(fixture).getAttribute('aria-invalid')).toBe('true');
-      const line = element(fixture).querySelector('.error');
+      const line = element(fixture).querySelector('.error[role="alert"]');
       expect(line?.textContent.trim()).toBe('Escribe tu nombre.');
-      expect(line?.getAttribute('role')).toBe('alert');
+    });
+
+    it('keeps the room of the longest it may say while it says nothing, unseen and unheard', async () => {
+      const fixture = await render();
+
+      const kept = Array.from(
+        element(fixture).querySelectorAll<HTMLElement>('.room > [aria-hidden="true"]'),
+      );
+      expect(kept.map((line) => line.textContent.trim())).toEqual([
+        'Escribe tu nombre.',
+        'Tu nombre necesita al menos 2 letras.',
+        'Tu nombre puede tener como mucho 30 letras.',
+      ]);
+      for (const line of kept) expect(getComputedStyle(line).visibility).toBe('hidden');
     });
 
     it('says a name of one letter is too short', async () => {

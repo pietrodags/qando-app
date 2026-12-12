@@ -46,6 +46,7 @@ export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
 };
 const MOTION_SECONDS = 0.4;
 const FADE_SECONDS = 0.2;
+const BRIEF_FADE_SECONDS = 0.15;
 const REVEAL_ROOM_PX = 10;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -71,6 +72,7 @@ const GLIDE_CLIP = 'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -1
 interface Marks {
   foot: HTMLElement | null;
   readonly cuts: HTMLElement[];
+  readonly brief: () => boolean;
 }
 
 /**
@@ -425,28 +427,30 @@ export class Motion {
       }
       gone();
     };
-    // Once the part that comes has faded in over it, at the pace of a whole fade, from as far as
-    // it had faded in.
+    // When brief, as the part that comes fades in over it; else once it has. At the pace of a whole
+    // fade, from as far as it had faded in.
+    const brief = this.marked(going).brief() || this.marked(coming).brief();
+    const seconds = brief ? BRIEF_FADE_SECONDS : FADE_SECONDS;
     const opacity = goingFades[0]?.style.opacity ?? '';
     const seen = opacity === '' ? 1 : Number(opacity);
     const fadeOut = engine.to(goingFades, {
       opacity: 0,
-      delay: FADE_SECONDS,
-      duration: FADE_SECONDS * seen,
+      delay: brief ? 0 : seconds,
+      duration: seconds * seen,
       ease: 'none',
       onComplete: leave,
     });
-    const fadeIn = this.fadeIn(engine, comingFades);
+    const fadeIn = this.fadeIn(engine, comingFades, seconds);
     const crossfade: Crossfade = { fadeIn, finish: leave };
     this.crossfades.set(box, crossfade);
   }
 
-  private fadeIn(engine: Engine, elements: readonly HTMLElement[]): Tween {
+  private fadeIn(engine: Engine, elements: readonly HTMLElement[], seconds = FADE_SECONDS): Tween {
     // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
     return engine.fromTo(
       [...elements],
       { opacity: 0 },
-      { opacity: 1, duration: FADE_SECONDS, ease: 'none', clearProps: 'opacity', lazy: false },
+      { opacity: 1, duration: seconds, ease: 'none', clearProps: 'opacity', lazy: false },
     );
   }
 
@@ -550,7 +554,7 @@ export class Motion {
   }
 
   private marked(part: HTMLElement): Marks {
-    return this.marks.get(part) ?? { foot: null, cuts: [] };
+    return this.marks.get(part) ?? { foot: null, cuts: [], brief: () => false };
   }
 
   private fading(part: HTMLElement): HTMLElement[] {
@@ -772,13 +776,19 @@ export class Unfolded {
 /**
  * On each of the parts that take each other's place in one box: the branches of an `@if` and its
  * `@else` that hold nothing else. A part that goes with none coming, as when what holds the box
- * goes, leaves at once.
+ * goes, leaves at once. `appSwap="brief"` on either part: the one that goes fades out as the one
+ * that comes fades in, both quicker, for large parts whose texts would show over each other.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
+  readonly appSwap = input<'' | 'brief'>('');
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly marks: Marks = { foot: null, cuts: [] };
+  private readonly marks: Marks = {
+    foot: null,
+    cuts: [],
+    brief: () => this.appSwap() === 'brief',
+  };
 
   constructor() {
     inject(DestroyRef).onDestroy(this.motion.present(this.host, this.marks));

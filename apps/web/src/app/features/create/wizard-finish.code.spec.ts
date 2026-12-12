@@ -232,7 +232,8 @@ describe('WizardFinish, "Crear" with a code', () => {
 
         httpTesting.expectNone(sendCode);
         expect(alerts()).toEqual(['Revisa el email: no parece una dirección completa.']);
-        expect(element().querySelector('#event-email-hint')).toBeNull();
+        const hint = element().querySelector('#event-email-hint');
+        expect(hint && getComputedStyle(hint).visibility).toBe('hidden');
         expect(emailField()?.getAttribute('aria-invalid')).toBe('true');
         expect(emailField()?.getAttribute('aria-describedby')).toBe('event-email-error');
         expect(document.activeElement).toBe(emailField());
@@ -450,6 +451,33 @@ describe('WizardFinish, "Crear" with a code', () => {
 
       expect(code()).toBeNull();
       expect(text('.email')).toBe('ana@example.com');
+    });
+
+    it('says only that the event could not be created, once signed in another way after a code could not be sent', async () => {
+      await render();
+      await typeEmail('ana@example.com');
+      await click(button('Crear'));
+      httpTesting
+        .expectOne(sendCode)
+        .flush(
+          { error: { code: 'CODE_NOT_DELIVERED', message: 'x', details: [] } },
+          { status: 502, statusText: 'Bad Gateway' },
+        );
+      await pass();
+      void TestBed.inject(Session).refresh();
+      httpTesting.expectOne(session).flush(ana);
+      await pass();
+
+      await click(button('Crear'));
+      httpTesting
+        .expectOne(createRequest)
+        .flush(
+          { error: { code: 'INTERNAL', message: 'x', details: [] } },
+          { status: 500, statusText: 'Internal Server Error' },
+        );
+      await pass();
+
+      expect(alerts()).toEqual(['No se ha podido crear el evento. Inténtalo de nuevo.']);
     });
 
     it('holds each new code sent from the code step for the page', async () => {
