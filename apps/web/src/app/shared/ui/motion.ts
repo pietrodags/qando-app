@@ -787,10 +787,16 @@ export class Grow {
       this.appGrow();
       const held = [...host.children] as HTMLElement[];
       const came = held.filter((child) => !before.includes(child));
-      before = held;
       untracked(() => {
         motion.grow(host, came, this.appGrowCut());
       });
+    });
+    // After the effect, in every render: what comes in a render of its own (an `Unfold` inside) is
+    // not new when what the element is given changes later.
+    afterEveryRender({
+      read: () => {
+        before = [...host.children];
+      },
     });
   }
 }

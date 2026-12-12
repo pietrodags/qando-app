@@ -19,6 +19,9 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
           @if (saved() > 0) {
             <p class="pills"></p>
           }
+          @if (noted()) {
+            <p class="note"></p>
+          }
         </div>
       </div>
       <div class="other-box">
@@ -29,6 +32,7 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 })
 class Host {
   readonly saved = signal(0);
+  readonly noted = signal(false);
   readonly cut = signal<GrowCut>('edge');
   readonly height = signal(100);
   readonly otherSaved = signal(0);
@@ -215,6 +219,17 @@ describe('Grow', () => {
     await save(2, 160);
 
     expect(get('.pills').style.opacity).toBe('');
+  });
+
+  it('leaves as it is what came in a render of its own when what it is given changes later', async () => {
+    await render();
+    fixture.componentInstance.noted.set(true);
+    await fixture.whenStable();
+
+    await save(1, 140);
+
+    expect(get('.note').style.opacity).toBe('');
+    expect(get('.pills').style.opacity).toBe('0');
   });
 
   it('measures every box that glides before it moves any, for the page to be laid out once', async () => {
