@@ -81,7 +81,10 @@ export interface Unfolding {
   /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
   unfold(): void;
   fold(): void;
-  /** Stops it where it is: how far it had unfolded, from 0 to 1, for another to go on from there. */
+  /**
+   * Stops it where it is: how far it had unfolded, from 0 to 1, for another to go on from
+   * there.
+   */
   stop(): number;
 }
 
