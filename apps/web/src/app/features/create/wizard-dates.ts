@@ -240,7 +240,7 @@ export class WizardDates implements OnInit {
   protected readonly days = computed<readonly DayView[]>(() =>
     this.grid().days.map((day) => viewOf(day, this.lit())),
   );
-  // Not the month: while it plays, a glide cuts what reaches past the calendar's card, needless
+  // Not the month: while it plays, a glide cuts what reaches below the calendar's card, needless
   // between months of as many weeks.
   protected readonly weeks = computed<number>(() =>
     Math.ceil((this.grid().leadingBlanks + this.grid().days.length) / 7),

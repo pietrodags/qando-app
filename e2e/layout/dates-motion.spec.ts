@@ -111,7 +111,7 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
           if (grid && monday && grid.getBoundingClientRect().bottom > edge) {
             uncovering += 1;
             const { left, width } = monday.getBoundingClientRect();
-            // Just above and just below the card's bottom edge, on the first column: where 31 August comes.
+            // On the first column: where 31 August, the new week's only day, comes.
             const point = document.elementFromPoint(left + width / 2, edge - 3);
             if (point?.closest('.strip')) shown += 1;
             if (document.elementFromPoint(left + width / 2, edge + 3)?.closest('.strip')) past += 1;
