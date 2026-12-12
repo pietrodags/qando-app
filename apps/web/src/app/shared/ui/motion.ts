@@ -445,11 +445,7 @@ export class Motion {
     this.crossfades.set(box, crossfade);
   }
 
-  private fadeIn(
-    engine: Engine,
-    elements: readonly HTMLElement[],
-    seconds = FADE_SECONDS,
-  ): Tween {
+  private fadeIn(engine: Engine, elements: readonly HTMLElement[], seconds = FADE_SECONDS): Tween {
     // Unseen at once, not on the engine's next frame: the page is never drawn with it seen.
     return engine.fromTo(
       [...elements],
