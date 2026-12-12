@@ -88,7 +88,11 @@ async function nextFrames(page: Page): Promise<void> {
  * The card's height in each frame while `act` runs with the clock held, then for `ms` more with it
  * running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
  */
-async function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
+async function heldWhile(
+  page: Page,
+  act: () => Promise<void>,
+  ms = RECORDED_MS,
+): Promise<number[]> {
   const now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(now);
   // The engine reads the clock once a frame.
