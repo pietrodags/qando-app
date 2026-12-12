@@ -65,7 +65,9 @@ export default defineConfig({
     // Phones and tablets float their scrollbars over the page, which keeps no room for them; a
     // computer's browser keeps their room on each side of the page (though Playwright's hides the
     // scrollbars themselves), as Windows does, or a Mac with a mouse. Emulating a mobile screen
-    // floats them and keeps the mouse; a computer's browser is never as narrow as a phone.
+    // floats them and keeps the mouse; a computer's browser is never as narrow as a phone. A Mac
+    // with a trackpad floats them in every project: a test about their room launches its browser
+    // with `classicScrollbars` (`layout/classic-scrollbars.ts`).
     const use = {
       ...devices['Desktop Chrome'],
       viewport: { width, height: 800 },

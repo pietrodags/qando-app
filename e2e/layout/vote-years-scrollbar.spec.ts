@@ -2,12 +2,13 @@
 // answered here, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
+import { classicScrollbars } from './classic-scrollbars.js';
 import { eventOn, expectColumnsAndYear, toTimes } from './vote-times-step.js';
 
 test.use({
   // A computer's browser, not the phone's screen the project emulates: its scrollbars take room.
   isMobile: false,
-  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+  launchOptions: { ...classicScrollbars, ignoreDefaultArgs: ['--hide-scrollbars'] },
   viewport: { width: 380, height: 2000 },
   timezoneId: 'Europe/Madrid',
 });
