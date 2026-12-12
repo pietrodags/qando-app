@@ -1,4 +1,3 @@
-// The API is answered here, so nothing is stored.
 import { expect, type Page, test } from '@playwright/test';
 import { classicScrollbars } from './classic-scrollbars.js';
 import { coloursIn } from './screen-colours.js';
