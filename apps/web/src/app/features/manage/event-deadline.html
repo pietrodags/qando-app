@@ -1,6 +1,6 @@
-@let shown = event();
+@let shown = voting();
 <app-manage-section
-  *appUnfold="shown.state !== 'confirmed'"
+  *appUnfold="event().state !== 'confirmed'"
   [heading]="'manage.deadline.title' | transloco"
   [grows]="shown.state"
 >

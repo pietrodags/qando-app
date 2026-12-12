@@ -5,6 +5,9 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { ManagedEvent } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
+import { Motion } from '../../shared/ui/motion';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { literalValues } from '../../../styles/token-usage';
 import { EventDeadline } from './event-deadline';
 import { EventManagement, type Management } from './event-management';
@@ -640,5 +643,38 @@ describe('EventDeadline', () => {
 
     expect(fixture.componentInstance.changes).toEqual([]);
     expect(toast()).toBeNull();
+  });
+
+  describe('with motion', () => {
+    let clock: MotionClock;
+
+    beforeEach(async () => {
+      installTestScreen();
+      clock = installMotionClock();
+      await TestBed.inject(Motion).load();
+    });
+
+    afterEach(() => {
+      clock.uninstall();
+      vi.restoreAllMocks();
+    });
+
+    it('folds away as a date is confirmed showing what it showed, closed voting included', async () => {
+      await render(closedToday);
+
+      fixture.componentInstance.event.set({
+        ...closedToday,
+        state: 'confirmed',
+        confirmedOption: cena.options[0]!,
+      });
+      await fixture.whenStable();
+      clock.advance(200);
+
+      expect(toggle()).not.toBeNull();
+      expect(help()).toBe('La votación está cerrada. Para reabrirla, elige un plazo nuevo.');
+      expect(reading()).toBe('29 noviembre 2026');
+      expect(buttons().map((shown) => text(shown))).toContain('Reabrir votación');
+      expect(buttons().map((shown) => text(shown))).not.toContain('Cerrar votación');
+    });
   });
 });

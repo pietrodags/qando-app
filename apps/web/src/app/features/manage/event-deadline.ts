@@ -52,13 +52,24 @@ export class EventDeadline {
 
   protected readonly helpId = `deadline-help-${String((nextHelpId += 1))}`;
 
+  /** Once a date is confirmed, the event as it was before, which the section shows as it folds. */
+  // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
+  protected readonly voting: WritableSignal<ManagedEvent> = linkedSignal<
+    ManagedEvent,
+    ManagedEvent
+  >({
+    source: () => this.event(),
+    computation: (event, previous) =>
+      event.state === 'confirmed' && previous !== undefined ? previous.value : event,
+  });
+
   /**
    * A new read of the event (its emails, a vote) keeps the organizer's choice while its deadline
    * and its state stay; a change made elsewhere replaces it.
    */
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.
   protected readonly chosen: WritableSignal<string> = linkedSignal<ManagedEvent, string>({
-    source: () => this.event(),
+    source: () => this.voting(),
     computation: (event, previous) => {
       const kept =
         previous?.source.deadline === event.deadline && previous.source.state === event.state;
@@ -66,7 +77,7 @@ export class EventDeadline {
     },
   });
   protected readonly afterFirst = computed<{ weekday: string; day: string } | null>(() => {
-    const { options, timeZone } = this.event();
+    const { options, timeZone } = this.voting();
     const first = firstOptionDay(options);
     if (first === null || !closesAfterFirstOption(this.chosen(), options)) return null;
     return {
@@ -99,7 +110,7 @@ export class EventDeadline {
   private readonly mainButton = viewChild<ElementRef<HTMLButtonElement>>('main');
 
   protected change(): void {
-    const { state, timeZone } = this.event();
+    const { state, timeZone } = this.voting();
     const action = state === 'closed' ? 'reopen' : 'save';
     const first = today(timeZone);
     // A day that became yesterday at midnight while the page was open: the API would refuse it, and
