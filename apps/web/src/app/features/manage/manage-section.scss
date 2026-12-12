@@ -59,4 +59,7 @@ h2 {
   flex-direction: column;
   align-items: center;
   width: 100%;
+  // Room for the shadows of the buttons at its foot, which then end above the next section's line,
+  // also while the section glides by a line of text and its foot is still under its edge.
+  padding-bottom: var(--q-space-9);
 }

@@ -97,6 +97,11 @@ interface Clipped {
   readonly shadows: number;
   /** How many of the elements it holds clip themselves. */
   readonly cut: number;
+  /**
+   * How far past the next section's line the shadow of a button wholly shown reaches, at most
+   * (negative: clear of it).
+   */
+  readonly past: number;
 }
 
 /** Every frame while `act` runs and for a while after it in which `section`'s box clips. */
@@ -144,7 +149,22 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
                     ),
                 ),
               );
+            const past = [...box.querySelectorAll('button')]
+              .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
+              .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge - bottom)
+              .map(
+                ({ button, drawn }) =>
+                  drawn.bottom +
+                  Math.max(
+                    0,
+                    ...getComputedStyle(button)
+                      .boxShadow.split(/,(?![^(]*\))/)
+                      .map(below),
+                  ) -
+                  followed,
+              );
             frames.push({
+              past: Math.max(-100, ...past),
               shown: edge - bottom,
               next: followed,
               shadows: Math.max(edge, ...shadows),
@@ -329,4 +349,77 @@ test('a section that glides shows what it holds down to the next one, never over
   const reopen = page.getByRole('button', { name: 'Reabrir votación', exact: true });
   await expect(reopen).toBeVisible();
   expectShownToNext(await clipsWhile(section, () => reopen.click()));
+});
+
+test("an open section's buttons cast their shadows clear of the next section's line", async ({
+  page,
+}) => {
+  await open(page);
+  await page.route(`${api}/close`, (route) =>
+    route.fulfill({ json: { ...event, state: 'closed', deadline: '2026-06-15' } }),
+  );
+  await page.route(`${api}/deadline`, (route) => {
+    const { deadline } = route.request().postDataJSON() as { deadline: string };
+    return route.fulfill({ json: { ...event, deadline } });
+  });
+  await toggle(page, 'Elige la fecha final');
+  await toggle(page, 'Plazo de votación');
+  const past = await page.evaluate(() => {
+    const below = (shadow: string): number => {
+      if (shadow.includes('inset')) return 0;
+      const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return Math.max(0, y + blur + spread);
+    };
+    const sections = [...document.querySelectorAll('app-manage-section')];
+    return sections.slice(0, -1).flatMap((section, place) => {
+      const line = sections[place + 1]?.getBoundingClientRect().top ?? NaN;
+      return [...section.querySelectorAll('.body button')]
+        .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
+        .filter(({ drawn }) => drawn.width > 0)
+        .map(
+          ({ button, drawn }) =>
+            drawn.bottom +
+            Math.max(
+              0,
+              ...getComputedStyle(button)
+                .boxShadow.split(/,(?![^(]*\))/)
+                .map(below),
+            ) -
+            line,
+        );
+    });
+  });
+  expect(past.length).toBeGreaterThan(2);
+  for (const reach of past) expect(reach, JSON.stringify(past)).toBeLessThanOrEqual(0);
+});
+
+test("a section that glides by a line keeps its buttons' shadows clear of the next section's line", async ({
+  page,
+}) => {
+  // On a phone the second button comes in a row of its own, from behind the line.
+  test.skip(
+    (page.viewportSize()?.width ?? 0) < 650,
+    'the buttons share a row only on wider screens',
+  );
+  await open(page);
+  await page.route(`${api}/close`, (route) =>
+    route.fulfill({ json: { ...event, state: 'closed', deadline: '2026-06-15' } }),
+  );
+  await page.route(`${api}/deadline`, (route) => {
+    const { deadline } = route.request().postDataJSON() as { deadline: string };
+    return route.fulfill({ json: { ...event, deadline } });
+  });
+  await toggle(page, 'Plazo de votación');
+  const section = page
+    .locator('app-manage-section')
+    .filter({ has: page.getByRole('button', { name: 'Plazo de votación', exact: true }) });
+  await page.getByRole('button', { name: 'Cerrar votación', exact: true }).click();
+  const closing = await clipsWhile(section, () =>
+    page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
+  );
+  const reopen = page.getByRole('button', { name: 'Reabrir votación', exact: true });
+  await expect(reopen).toBeVisible();
+  const reopening = await clipsWhile(section, () => reopen.click());
+  const reaches = [...closing, ...reopening].map(({ past: reach }) => reach);
+  expect(Math.max(...reaches), JSON.stringify(reaches)).toBeLessThanOrEqual(0.5);
 });
