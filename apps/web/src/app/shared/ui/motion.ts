@@ -161,7 +161,11 @@ export class Motion {
       ? new ResizeObserver((entries) => {
           for (const { target, borderBoxSize } of entries) {
             const size = borderBoxSize[0];
-            if (size !== undefined) this.drawn.set(target, size.blockSize);
+            if (size === undefined) continue;
+            // No width: in something hidden, it is not drawn, and what it holds changes at once
+            // (a glide would write its box's height, which an unfolding around it would measure).
+            if (size.inlineSize === 0) this.drawn.delete(target);
+            else this.drawn.set(target, size.blockSize);
           }
         })
       : null;

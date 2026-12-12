@@ -370,6 +370,17 @@ describe('Grow', () => {
     expect(get('.pills').getAttribute('style')).toBeNull();
   });
 
+  it('changes at once while it is in something hidden, off the screen', async () => {
+    await render();
+    get('.card').hidden = true;
+    resizes.draw();
+
+    await save(1, 140);
+
+    expect(get('.box').getAttribute('style') ?? '').toBe('');
+    expect(get('.pills').style.opacity).toBe('');
+  });
+
   it('changes height at once when what it is given does not change', async () => {
     await render();
 

@@ -188,12 +188,14 @@ describe('Unfolded', () => {
   it('stops once the page is gone', async () => {
     const fixture = await render(true);
     await turn(fixture, false);
+    const folding = block(fixture);
 
     fixture.destroy();
 
     expect(() => {
       clock.advance(400);
     }).not.toThrow();
+    expect(folding.hidden).toBe(false);
   });
 
   describe('with reduced motion', () => {
