@@ -144,7 +144,7 @@ describe('OrganizerNameField', () => {
       expect(line?.textContent.trim()).toBe('Escribe tu nombre.');
     });
 
-    it('keeps the room of the longest it may say while it says nothing, unseen and unheard', async () => {
+    it('keeps the room of the longest it can say while it says nothing, unseen and unheard', async () => {
       const fixture = await render();
 
       const kept = Array.from(
@@ -153,7 +153,6 @@ describe('OrganizerNameField', () => {
       expect(kept.map((line) => line.textContent.trim())).toEqual([
         'Escribe tu nombre.',
         'Tu nombre necesita al menos 2 letras.',
-        'Tu nombre puede tener como mucho 30 letras.',
       ]);
       for (const line of kept) expect(getComputedStyle(line).visibility).toBe('hidden');
     });

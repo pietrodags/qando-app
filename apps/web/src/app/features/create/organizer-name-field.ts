@@ -57,7 +57,8 @@ export class OrganizerNameField {
   protected readonly field = form(this.name);
   protected readonly limit = ORGANIZER_NAME_MAX_LENGTH;
 
-  protected readonly sentences = Object.values(SENTENCES);
+  /** Not the one of a name too long: `CharacterLimit` stops the field at the limit. */
+  protected readonly sentences = [SENTENCES.NAME_MISSING, SENTENCES.NAME_TOO_SHORT];
   protected readonly said = computed<string | null>(() => {
     const problem = this.refused() ? organizerNameProblem(this.name()) : undefined;
     return problem ? SENTENCES[problem.code] : null;

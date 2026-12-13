@@ -11,7 +11,7 @@
   [attr.aria-describedby]="said() ? 'organizer-name-error' : null"
   (input)="refused.set(false)"
 />
-<!-- As tall as the longest it may say, also while it says nothing: saying it moves nothing. -->
+<!-- As tall as the longest it can say, also while it says nothing: saying it moves nothing. -->
 <div class="room">
   @for (sentence of sentences; track sentence) {
     <p class="said error unseen" aria-hidden="true">{{ sentence | transloco }}</p>
