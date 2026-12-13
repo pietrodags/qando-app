@@ -35,13 +35,13 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
-import { requestFailure, waiting } from '../../core/api/request-failure';
+import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
-import { Unfold } from '../../shared/ui/motion';
+import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
@@ -99,6 +99,8 @@ export interface CreatedEvent {
     OrganizerNameField,
     PrivacyLink,
     SignInCode,
+    Swap,
+    SwapFoot,
     Switch,
     Tooltip,
     TranslocoPipe,
@@ -167,7 +169,11 @@ export class WizardFinish {
   protected readonly busy = computed<boolean>(() => this.fields().submitting());
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
-  protected readonly codeFailure = requestFailure(this.codeError);
+  private readonly codeFailure = requestFailure(this.codeError);
+  /** Null when nothing is told of it, for its box to fold. */
+  protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
+    told(this.codeFailure()),
+  );
   /** As of when `code` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
     const wait = this.code();
@@ -210,9 +216,13 @@ export class WizardFinish {
     // The step asks for the name and the email of whoever is signed in: a session whose question
     // went unanswered when the app started is asked again now, not only once "Crear" is pressed.
     void this.session.signedIn();
-    // Signed in another way while a code was waited for: the event needs it no more.
+    // Signed in another way: the event needs no code, neither one waited for nor one not sent.
     effect(() => {
-      if (this.account() && untracked(this.code)) this.code.set(null);
+      if (!this.account()) return;
+      untracked(() => {
+        if (this.code()) this.code.set(null);
+        this.codeError.set(null);
+      });
     });
   }
 
@@ -311,21 +321,26 @@ export class WizardFinish {
   }
 
   private async sendWhoever(): Promise<CreatedEvent | null> {
+    // The account on screen as "Crear" was pressed: with one, the form did not check the email.
+    const shown = this.account();
     const account = (await this.session.signedIn()) ? this.account() : null;
-    if (!account) {
+    if (account) {
+      const sent = await this.sendEvent();
+      if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
+      await this.session.refresh();
+      if (this.account()) {
+        // Still signed in: the refusal was not the session's.
+        this.failed.set(true);
+        return null;
+      }
+    }
+    const expired = account ?? shown;
+    if (!expired) {
       await this.sendCode(this.ending().email, false);
       return null;
     }
-    const sent = await this.sendEvent();
-    if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
-    await this.session.refresh();
-    if (this.account()) {
-      // Still signed in: the refusal was not the session's.
-      this.failed.set(true);
-      return null;
-    }
-    this.ending.update((ending) => ({ ...ending, email: account.email }));
-    await this.sendCode(account.email, true);
+    this.ending.update((ending) => ({ ...ending, email: expired.email }));
+    await this.sendCode(expired.email, true);
     return null;
   }
 
@@ -337,9 +352,11 @@ export class WizardFinish {
     this.failed.set(false);
     try {
       const sent = await this.api.send(sendSignInCodeEndpoint, { params: {}, body: { email } });
+      // Signed in another way while it was asked for: the event needs it no more.
+      if (this.account()) return;
       this.code.set({ email, resendAt: inSeconds(sent.resendAfterSeconds), sessionExpired });
     } catch (error: unknown) {
-      this.codeError.set(error);
+      if (!this.account()) this.codeError.set(error);
     }
   }
 

@@ -6,41 +6,12 @@
   padding: var(--q-space-8) var(--q-page-gutter);
 }
 
-// The same as the failed "Crear" (`.failure` and `.retry` in `wizard-finish.scss`), kept so by
-// hand.
 .failure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--q-space-5);
-  margin-top: var(--q-space-7);
-  padding: var(--q-space-5) var(--q-space-7);
-  border-radius: var(--q-radius-md);
-  background: var(--q-notice-error-bg);
-  color: var(--q-on-notice-error);
-  font-family: var(--q-font-brand);
-  font-size: var(--q-fs-sm-plus);
-  line-height: var(--q-lh-normal);
-
-  p {
-    margin: 0;
-  }
+  @include controls.failure-under-arrows;
 }
 
 .retry {
-  padding: var(--q-space-4) var(--q-space-7);
-  border: var(--q-border-raised);
-  border-radius: var(--q-radius-pill);
-  background: var(--q-button-bg);
-  box-shadow: var(--q-shadow-raised);
-  color: var(--q-text-emph);
-  font-family: var(--q-font-brand);
-  font-size: var(--q-fs-sm-plus);
-  font-weight: var(--q-fw-bold);
-  cursor: pointer;
-
-  @include controls.raised-hover;
+  @include controls.retry-button;
 }
 
 .leave {

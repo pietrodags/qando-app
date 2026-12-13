@@ -37,6 +37,13 @@ export function waiting(failure: RequestFailure | null): boolean {
   return failure?.kind === 'limited' && failure.seconds > 0;
 }
 
+/**
+ * The failure as a page tells it: null for a limit whose wait is over, of which it tells nothing.
+ */
+export function told(failure: RequestFailure | null): RequestFailure | null {
+  return failure?.kind === 'failed' || waiting(failure) ? failure : null;
+}
+
 function retryAfter(error: unknown): number | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 429) return null;
   if (!rateLimitedSchema.safeParse(error.error).success) return null;

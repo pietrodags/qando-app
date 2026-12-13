@@ -1,6 +1,6 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type RequestFailure, waiting } from '../../core/api/request-failure';
+import { type RequestFailure, told, waiting } from '../../core/api/request-failure';
 
 /**
  * Screen readers hear it once, with the seconds it starts with; the count shown goes down hidden
@@ -50,9 +50,9 @@ export class FailureNotice {
     // Read on every change of the failure, even while nothing shows, so the end of a count is
     // seen and the next limit starts with its own seconds.
     const firstSeconds = this.firstSeconds();
-    const failure = this.failure();
-    if (failure?.kind === 'failed') return failure;
-    return failure?.kind === 'limited' && failure.seconds > 0 ? { ...failure, firstSeconds } : null;
+    const failure = told(this.failure());
+    if (failure === null || failure.kind === 'failed') return failure;
+    return { ...failure, firstSeconds };
   });
 
   /** The seconds the limit shown started with: kept while it counts down, taken anew after it. */

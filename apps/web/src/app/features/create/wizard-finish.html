@@ -1,5 +1,5 @@
 @if (code(); as wait) {
-  <div class="code-step">
+  <div class="code-step" appSwap="brief">
     @if (wait.sessionExpired) {
       <p class="expired" role="alert">{{ 'create.finish.sessionExpired' | transloco }}</p>
     }
@@ -14,7 +14,7 @@
     />
   </div>
 } @else {
-  <form class="finish" [class.busy]="busy()" [formRoot]="fields">
+  <form class="finish" appSwap="brief" [class.busy]="busy()" [formRoot]="fields">
     <fieldset class="fields" [disabled]="busy()">
       <p id="deadline-label" class="label">{{ 'create.finish.deadlineLabel' | transloco }}</p>
       <app-deadline-field
@@ -25,9 +25,9 @@
 
       <!-- Always in the page, so that screen readers hear the warning when it comes. -->
       <div role="status">
-        @if (afterFirst(); as first) {
-          <p class="warning">{{ 'create.finish.afterFirst' | transloco: first }}</p>
-        }
+        <p class="warning" *appUnfold="afterFirst() as first">
+          {{ 'create.finish.afterFirst' | transloco: first }}
+        </p>
       </div>
 
       <div class="row">
@@ -118,46 +118,60 @@
         (proposed)="proposed.emit($event)"
       />
 
-      @if (account(); as account) {
-        <p class="email">{{ account.email }}</p>
-        <p class="not-you">
-          {{ 'create.finish.notYou' | transloco }}
-          <button type="button" class="link" (click)="signOut()">
-            {{ 'create.finish.signOut' | transloco }}
-          </button>
-        </p>
-      } @else {
-        <label class="label" for="event-email">{{ 'create.finish.emailLabel' | transloco }}</label>
-        <input
-          #emailField
-          id="event-email"
-          class="email-field"
-          type="email"
-          autocomplete="email"
-          autocapitalize="none"
-          spellcheck="false"
-          [placeholder]="'create.finish.emailPlaceholder' | transloco"
-          [formField]="fields.email"
-          [attr.aria-invalid]="emailRefused() ? 'true' : null"
-          [attr.aria-describedby]="emailRefused() ? 'event-email-error' : 'event-email-hint'"
-          (input)="emailChanged()"
-        />
-        @if (emailRefused()) {
-          <p id="event-email-error" class="email-said error" role="alert">
-            {{ 'signIn.email.invalid' | transloco }}
-          </p>
+      <div class="who">
+        @if (account(); as account) {
+          <div appSwap>
+            <p class="email">{{ account.email }}</p>
+            <p class="not-you">
+              {{ 'create.finish.notYou' | transloco }}
+              <button type="button" class="link" (click)="signOut()">
+                {{ 'create.finish.signOut' | transloco }}
+              </button>
+            </p>
+          </div>
         } @else {
-          <!-- The field is described by the sentence alone; the link closes the line, a space
-               apart. -->
-          <p class="email-said">
-            <span id="event-email-hint">{{ 'create.finish.codeHint' | transloco }} </span
-            ><app-privacy-link />
-          </p>
+          <div appSwap>
+            <label class="label" for="event-email">{{
+              'create.finish.emailLabel' | transloco
+            }}</label>
+            <input
+              #emailField
+              id="event-email"
+              class="email-field"
+              type="email"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              [placeholder]="'create.finish.emailPlaceholder' | transloco"
+              [formField]="fields.email"
+              [attr.aria-invalid]="emailRefused() ? 'true' : null"
+              [attr.aria-describedby]="emailRefused() ? 'event-email-error' : 'event-email-hint'"
+              (input)="emailChanged()"
+            />
+            <!-- As tall as the hint or the email refused, whichever is taller: saying one in place
+                 of the other moves nothing. -->
+            <div class="said">
+              <!-- The field is described by the sentence alone; the link closes the line, a space
+                   apart. -->
+              <p class="email-said" [class.unseen]="emailRefused()">
+                <span id="event-email-hint">{{ 'create.finish.codeHint' | transloco }} </span
+                ><app-privacy-link />
+              </p>
+              <p class="email-said error unseen" aria-hidden="true">
+                {{ 'signIn.email.invalid' | transloco }}
+              </p>
+              @if (emailRefused()) {
+                <p id="event-email-error" class="email-said error" role="alert">
+                  {{ 'signIn.email.invalid' | transloco }}
+                </p>
+              }
+            </div>
+          </div>
         }
-      }
+      </div>
     </fieldset>
 
-    <div class="nav">
+    <div class="nav" appSwapFoot>
       <button
         type="button"
         class="nav-button"
@@ -204,21 +218,19 @@
       </button>
     </div>
 
-    @if (failed()) {
-      <div class="failure">
-        <p role="alert">{{ 'create.finish.failed' | transloco }}</p>
-        <button type="button" class="retry" (click)="retry()">
-          {{ 'common.retry' | transloco }}
-        </button>
-      </div>
-    } @else if (codeFailure()) {
-      <app-failure-notice
-        class="failure"
-        [failure]="codeFailure()"
-        failedKey="signIn.email.notSent"
-        limitedKey="signIn.tooManyCodes"
-        waitKey="signIn.tooManyCodesWait"
-      />
-    }
+    <div class="failure" *appUnfold="failed()">
+      <p role="alert">{{ 'create.finish.failed' | transloco }}</p>
+      <button type="button" class="retry" (click)="retry()">
+        {{ 'common.retry' | transloco }}
+      </button>
+    </div>
+    <app-failure-notice
+      class="failure"
+      *appUnfold="codeFailureShown() as failure"
+      [failure]="failure"
+      failedKey="signIn.email.notSent"
+      limitedKey="signIn.tooManyCodes"
+      waitKey="signIn.tooManyCodesWait"
+    />
   </form>
 }
