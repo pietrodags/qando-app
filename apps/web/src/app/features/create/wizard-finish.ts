@@ -35,7 +35,7 @@ import {
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
-import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
+import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
@@ -170,10 +170,10 @@ export class WizardFinish {
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
   private readonly codeFailure = requestFailure(this.codeError);
-  /** Null once a limit's wait is over: the notice says nothing then, and its box folds. */
+  /** Null when nothing is told of it, for its box to fold. */
   protected readonly codeFailureShown = computed<RequestFailure | null>(() => {
     const failure = this.codeFailure();
-    return failure?.kind === 'failed' || waiting(failure) ? failure : null;
+    return told(failure) ? failure : null;
   });
   /** As of when `code` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
