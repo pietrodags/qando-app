@@ -92,13 +92,33 @@ export function expectSmooth(lengths: readonly number[], least: number): void {
   expect(new Set(between.map(Math.round)).size).toBeGreaterThan(5);
 }
 
-/** As far under them as the round arrows' shadow reaches (`--q-shadow-raised`). */
-const SHADOW_REACH = 22;
-
 export async function expectShadowRoomUnderArrows(page: Page, under: Locator): Promise<void> {
-  const arrows = await currentStep(page).locator('.nav').boundingBox();
+  const arrows = currentStep(page).locator('.nav :is(a, button)');
+  // Their shadows at rest: under the mouse that pressed one, it is a thin ring.
+  await page.mouse.move(0, 0);
+  await nextFrames(page);
+  await expect
+    .poll(() => arrows.evaluateAll((all) => all.flatMap((arrow) => arrow.getAnimations()).length))
+    .toBe(0);
+  const shadowsEnd = await arrows.evaluateAll((buttons) => {
+    const drawn = buttons.filter((button) => button.getBoundingClientRect().width > 0);
+    if (drawn.length === 0) return NaN;
+    return Math.max(
+      ...drawn.map((button) => {
+        // One reach per shadow; the commas inside a colour's parentheses split nothing.
+        const reaches = getComputedStyle(button)
+          .boxShadow.split(/,(?![^(]*\))/)
+          .filter((shadow) => !shadow.includes('inset'))
+          .map((shadow) => {
+            const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
+              parseFloat,
+            );
+            return y + blur + spread;
+          });
+        return button.getBoundingClientRect().bottom + Math.max(0, ...reaches);
+      }),
+    );
+  });
   const box = await under.boundingBox();
-  expect((box?.y ?? NaN) - ((arrows?.y ?? NaN) + (arrows?.height ?? NaN))).toBeGreaterThanOrEqual(
-    SHADOW_REACH,
-  );
+  expect(box?.y ?? NaN).toBeGreaterThanOrEqual(shadowsEnd);
 }
