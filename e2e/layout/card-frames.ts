@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
 /** How long the frames are recorded for once the motion may start: it takes 0.4 s. */
@@ -90,4 +90,16 @@ export function expectSmooth(lengths: readonly number[], least: number): void {
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
   expect(new Set(between.map(Math.round)).size).toBeGreaterThan(5);
+}
+
+/** As far under them as the round arrows' shadow reaches (`--q-shadow-raised`). */
+const SHADOW_REACH = 22;
+
+/** What is under the round arrows (`.nav`) of the step on screen starts past their shadow. */
+export async function expectShadowRoomUnderArrows(page: Page, under: Locator): Promise<void> {
+  const arrows = await currentStep(page).locator('.nav').boundingBox();
+  const box = await under.boundingBox();
+  expect((box?.y ?? NaN) - ((arrows?.y ?? NaN) + (arrows?.height ?? NaN))).toBeGreaterThanOrEqual(
+    SHADOW_REACH,
+  );
 }

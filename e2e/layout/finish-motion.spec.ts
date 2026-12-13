@@ -1,15 +1,17 @@
 // The wizard writes nothing to the database: its API is answered here.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesWhile, nextFrames } from './card-frames.js';
+import {
+  expectShadowRoomUnderArrows,
+  expectSmooth,
+  framesWhile,
+  nextFrames,
+} from './card-frames.js';
 
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const ANA = { name: 'Ana', email: 'ana@example.com' };
-
-/** The lowest a raised button's shadow reaches under it (`--q-shadow-raised`). */
-const SHADOW_REACH = 22;
 
 /**
  * Through the wizard to its last step, for an event on Saturday 20 June, with `account` signed in
@@ -199,9 +201,5 @@ test('a failed create unfolds its notice under the arrows, a shadow’s room bel
   expectSmooth(cards(came), 30);
   await still(page);
 
-  const arrows = await currentStep(page).locator('.nav').boundingBox();
-  const notice = await failure.boundingBox();
-  expect(
-    (notice?.y ?? NaN) - ((arrows?.y ?? NaN) + (arrows?.height ?? NaN)),
-  ).toBeGreaterThanOrEqual(SHADOW_REACH);
+  await expectShadowRoomUnderArrows(page, failure);
 });

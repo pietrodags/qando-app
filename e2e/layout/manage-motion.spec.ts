@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { expectShadowRoomUnderArrows } from './card-frames.js';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
@@ -445,7 +446,9 @@ test('a cancellation that did not get through unfolds its notice under the trash
   );
 });
 
-test("the options editor's failed save unfolds its notice", async ({ page }) => {
+test("the options editor's failed save unfolds its notice, a shadow's room under the arrows", async ({
+  page,
+}) => {
   await page.clock.setSystemTime(new Date('2026-06-15T10:00:00Z'));
   // Without votes: the options can be edited.
   await page.route(api, (route) => route.fulfill({ json: { ...event, voters: 0 } }));
@@ -461,6 +464,7 @@ test("the options editor's failed save unfolds its notice", async ({ page }) => 
 
   expectGlides(await heightsWhile(currentStep(page), () => save.click()));
   await expect(currentStep(page).getByRole('alert')).toBeVisible();
+  await expectShadowRoomUnderArrows(page, currentStep(page).locator('.failure'));
 });
 
 test('a section that glides shows what it holds down to the next one, never over it', async ({
