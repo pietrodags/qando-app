@@ -218,7 +218,8 @@ When('I type the title {string}', async ({ page }, title: string) => titleField(
 Then('the name field says {string}', async ({ page }, said: string) => {
   await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(nameField(page)).toHaveAccessibleDescription(said);
-  await expect(currentStep(page).getByText(said, { exact: true })).toBeVisible();
+  // Not by its text: the field keeps an unseen copy of each sentence for the room it needs.
+  await expect(currentStep(page).getByRole('alert').filter({ hasText: said })).toBeVisible();
 });
 
 Then('the name field says nothing', async ({ page }) => {
