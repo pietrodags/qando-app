@@ -205,6 +205,22 @@ describe('Swap', () => {
     expect(going.isConnected).toBe(false);
   });
 
+  it('lets a brief part go at once when it goes before it was seen at all', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(BriefHost);
+    await fixture.whenStable();
+    fixture.componentInstance.second.set(true);
+    await fixture.whenStable();
+
+    fixture.componentInstance.second.set(false);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.second')).toBeNull();
+    await advance(fixture, 151);
+    expect(get(fixture, '.first .text').style.opacity).toBe('');
+    expect(get(fixture, '.box').style.isolation).toBe('');
+  });
+
   it('fades the part that comes in from unseen, unseen from the change that brings it', async () => {
     const fixture = await render();
 

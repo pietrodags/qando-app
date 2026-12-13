@@ -420,17 +420,26 @@ export class Motion {
     const leave = (): void => {
       if (left) return;
       left = true;
-      fadeOut.kill();
       if (this.crossfades.get(box) === crossfade) {
         this.crossfades.delete(box);
         for (const written of CROSSFADE_WRITES) box.style.removeProperty(written);
       }
       gone();
     };
-    // When brief, as the part that comes fades in over it; else once it has. At the pace of a whole
-    // fade, from as far as it had faded in.
     const brief = this.marked(going).brief() || this.marked(coming).brief();
     const seconds = brief ? BRIEF_FADE_SECONDS : FADE_SECONDS;
+    const fadeIn = this.fadeIn(engine, comingFades, seconds);
+    const crossfade: Crossfade = {
+      fadeIn,
+      finish: () => {
+        fadeOut.kill();
+        leave();
+      },
+    };
+    this.crossfades.set(box, crossfade);
+    // When brief, as the part that comes fades in over it; else once it has. At the pace of a whole
+    // fade, from as far as it had faded in. Last: a brief part never seen has nothing to fade, and
+    // the engine ends a tween of no length with no delay before it returns, calling `leave`.
     const opacity = goingFades[0]?.style.opacity ?? '';
     const seen = opacity === '' ? 1 : Number(opacity);
     const fadeOut = engine.to(goingFades, {
@@ -440,9 +449,6 @@ export class Motion {
       ease: 'none',
       onComplete: leave,
     });
-    const fadeIn = this.fadeIn(engine, comingFades, seconds);
-    const crossfade: Crossfade = { fadeIn, finish: leave };
-    this.crossfades.set(box, crossfade);
   }
 
   private fadeIn(engine: Engine, elements: readonly HTMLElement[], seconds = FADE_SECONDS): Tween {
