@@ -593,6 +593,20 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(document.activeElement).toBe(element().querySelector('#organizer-name'));
     });
 
+    it('refuses the email, sending nothing, when the session is found ended as "Crear" is pressed', async () => {
+      await render({ account: ana });
+      void TestBed.inject(Session).refresh();
+
+      await click(button('Crear'));
+      httpTesting.expectOne(session).flush(null);
+      await pass();
+
+      httpTesting.expectNone(sendCode);
+      expect(alerts()).toEqual(['Revisa el email: no parece una dirección completa.']);
+      expect(document.activeElement).toBe(emailField());
+      expect(sending).toEqual([true, false]);
+    });
+
     it('says no more of an event that could not be created once signed out', async () => {
       await render({ account: ana });
       await click(button('Crear'));

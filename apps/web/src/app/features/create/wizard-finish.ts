@@ -340,10 +340,16 @@ export class WizardFinish {
     return null;
   }
 
-  /** `typed` is already an address: the schema's `parse` throws otherwise. */
   private async sendCode(typed: string, sessionExpired: boolean): Promise<void> {
     if (waiting(this.codeFailure())) return;
-    const { email } = signInCodeBodySchema.parse({ email: typed });
+    const parsed = signInCodeBodySchema.safeParse({ email: typed });
+    // Checked before only if no account was signed in as "Crear" was pressed.
+    if (!parsed.success) {
+      this.emailRefused.set(true);
+      this.focusEmail();
+      return;
+    }
+    const { email } = parsed.data;
     this.codeError.set(null);
     this.failed.set(false);
     try {
