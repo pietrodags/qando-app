@@ -169,10 +169,12 @@ export class WizardFinish {
   protected readonly busy = computed<boolean>(() => this.fields().submitting());
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
-  protected readonly codeFailure = requestFailure(this.codeError);
-  protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
-    this.failed() ? null : this.codeFailure(),
-  );
+  private readonly codeFailure = requestFailure(this.codeError);
+  /** Null once a limit's wait is over: the notice says nothing then, and its box folds. */
+  protected readonly codeFailureShown = computed<RequestFailure | null>(() => {
+    const failure = this.codeFailure();
+    return failure?.kind === 'failed' || waiting(failure) ? failure : null;
+  });
   /** As of when `code` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
     const wait = this.code();
@@ -215,9 +217,13 @@ export class WizardFinish {
     // The step asks for the name and the email of whoever is signed in: a session whose question
     // went unanswered when the app started is asked again now, not only once "Crear" is pressed.
     void this.session.signedIn();
-    // Signed in another way while a code was waited for: the event needs it no more.
+    // Signed in another way: the event needs no code, neither one waited for nor one not sent.
     effect(() => {
-      if (this.account() && untracked(this.code)) this.code.set(null);
+      if (!this.account()) return;
+      untracked(() => {
+        if (this.code()) this.code.set(null);
+        this.codeError.set(null);
+      });
     });
   }
 
@@ -342,9 +348,11 @@ export class WizardFinish {
     this.failed.set(false);
     try {
       const sent = await this.api.send(sendSignInCodeEndpoint, { params: {}, body: { email } });
+      // Signed in another way while it was asked for: the event needs it no more.
+      if (this.account()) return;
       this.code.set({ email, resendAt: inSeconds(sent.resendAfterSeconds), sessionExpired });
     } catch (error: unknown) {
-      this.codeError.set(error);
+      if (!this.account()) this.codeError.set(error);
     }
   }
 

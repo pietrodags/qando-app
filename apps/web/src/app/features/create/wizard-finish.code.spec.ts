@@ -453,7 +453,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(text('.email')).toBe('ana@example.com');
     });
 
-    it('says only that the event could not be created, once signed in another way after a code could not be sent', async () => {
+    it('says no more of a code that could not be sent once signed in another way', async () => {
       await render();
       await typeEmail('ana@example.com');
       await click(button('Crear'));
@@ -464,9 +464,12 @@ describe('WizardFinish, "Crear" with a code', () => {
           { status: 502, statusText: 'Bad Gateway' },
         );
       await pass();
+
       void TestBed.inject(Session).refresh();
       httpTesting.expectOne(session).flush(ana);
       await pass();
+      expect(alerts()).toEqual([]);
+      expect(element().querySelector('app-failure-notice')).toBeNull();
 
       await click(button('Crear'));
       httpTesting
@@ -478,6 +481,54 @@ describe('WizardFinish, "Crear" with a code', () => {
       await pass();
 
       expect(alerts()).toEqual(['No se ha podido crear el evento. Inténtalo de nuevo.']);
+    });
+
+    it.each([
+      ['sent', { sent: true, resendAfterSeconds: 30 }, { status: 200, statusText: 'OK' }],
+      [
+        'not sent',
+        { error: { code: 'CODE_NOT_DELIVERED', message: 'x', details: [] } },
+        { status: 502, statusText: 'Bad Gateway' },
+      ],
+    ])(
+      'says nothing of a code %s once signed in another way while it was asked for',
+      async (_, body, answer) => {
+        await render();
+        await typeEmail('ana@example.com');
+        await click(button('Crear'));
+        const asked = httpTesting.expectOne(sendCode);
+        void TestBed.inject(Session).refresh();
+        httpTesting.expectOne(session).flush(ana);
+        await pass();
+
+        asked.flush(body, answer);
+        await pass();
+
+        expect(code()).toBeNull();
+        expect(text('.email')).toBe('ana@example.com');
+        expect(alerts()).toEqual([]);
+      },
+    );
+
+    it('folds the limit of codes once its wait is over', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(now);
+      await render();
+      await typeEmail('ana@example.com');
+      await click(button('Crear'));
+      httpTesting
+        .expectOne(sendCode)
+        .flush(
+          { error: { code: 'RATE_LIMITED', message: 'x', details: [] } },
+          { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '25' } },
+        );
+      await pass();
+      expect(element().querySelector('.nav + .failure')).not.toBeNull();
+
+      vi.advanceTimersByTime(25_000);
+      await pass();
+
+      expect(element().querySelector('.nav + .failure')).toBeNull();
     });
 
     it('holds each new code sent from the code step for the page', async () => {
