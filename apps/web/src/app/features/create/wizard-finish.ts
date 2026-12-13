@@ -321,34 +321,33 @@ export class WizardFinish {
   }
 
   private async sendWhoever(): Promise<CreatedEvent | null> {
+    // The account on screen as "Crear" was pressed: with one, the form did not check the email.
+    const shown = this.account();
     const account = (await this.session.signedIn()) ? this.account() : null;
-    if (!account) {
+    if (account) {
+      const sent = await this.sendEvent();
+      if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
+      await this.session.refresh();
+      if (this.account()) {
+        // Still signed in: the refusal was not the session's.
+        this.failed.set(true);
+        return null;
+      }
+    }
+    const expired = account ?? shown;
+    if (!expired) {
       await this.sendCode(this.ending().email, false);
       return null;
     }
-    const sent = await this.sendEvent();
-    if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
-    await this.session.refresh();
-    if (this.account()) {
-      // Still signed in: the refusal was not the session's.
-      this.failed.set(true);
-      return null;
-    }
-    this.ending.update((ending) => ({ ...ending, email: account.email }));
-    await this.sendCode(account.email, true);
+    this.ending.update((ending) => ({ ...ending, email: expired.email }));
+    await this.sendCode(expired.email, true);
     return null;
   }
 
+  /** `typed` is already an address: the schema's `parse` throws otherwise. */
   private async sendCode(typed: string, sessionExpired: boolean): Promise<void> {
     if (waiting(this.codeFailure())) return;
-    const parsed = signInCodeBodySchema.safeParse({ email: typed });
-    // Checked before only if no account was signed in as "Crear" was pressed.
-    if (!parsed.success) {
-      this.emailRefused.set(true);
-      this.focusEmail();
-      return;
-    }
-    const { email } = parsed.data;
+    const { email } = signInCodeBodySchema.parse({ email: typed });
     this.codeError.set(null);
     this.failed.set(false);
     try {

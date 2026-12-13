@@ -593,17 +593,26 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(document.activeElement).toBe(element().querySelector('#organizer-name'));
     });
 
-    it('refuses the email, sending nothing, when the session is found ended as "Crear" is pressed', async () => {
+    it('sends a code to its email, saying so, when the session is found ended as "Crear" is pressed', async () => {
       await render({ account: ana });
       void TestBed.inject(Session).refresh();
 
       await click(button('Crear'));
       httpTesting.expectOne(session).flush(null);
       await pass();
+      const request = httpTesting.expectOne(sendCode);
+      expect(request.request.body).toEqual({ email: 'ana@example.com' });
+      request.flush({ sent: true, resendAfterSeconds: 30 });
+      await pass();
 
-      httpTesting.expectNone(sendCode);
-      expect(alerts()).toEqual(['Revisa el email: no parece una dirección completa.']);
-      expect(document.activeElement).toBe(emailField());
+      httpTesting.expectNone(createRequest);
+      expect(code()).toEqual({
+        email: 'ana@example.com',
+        resendAt: now + 30_000,
+        sessionExpired: true,
+      });
+      expect(ending().email).toBe('ana@example.com');
+      expect(alerts()).toEqual(['Tu sesión ha caducado.']);
       expect(sending).toEqual([true, false]);
     });
 
