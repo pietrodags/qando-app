@@ -95,7 +95,6 @@ export function expectSmooth(lengths: readonly number[], least: number): void {
 /** As far under them as the round arrows' shadow reaches (`--q-shadow-raised`). */
 const SHADOW_REACH = 22;
 
-/** What is under the round arrows (`.nav`) of the step on screen starts past their shadow. */
 export async function expectShadowRoomUnderArrows(page: Page, under: Locator): Promise<void> {
   const arrows = await currentStep(page).locator('.nav').boundingBox();
   const box = await under.boundingBox();
