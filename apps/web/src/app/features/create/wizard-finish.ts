@@ -171,10 +171,9 @@ export class WizardFinish {
   private readonly codeError = signal<unknown>(null);
   private readonly codeFailure = requestFailure(this.codeError);
   /** Null when nothing is told of it, for its box to fold. */
-  protected readonly codeFailureShown = computed<RequestFailure | null>(() => {
-    const failure = this.codeFailure();
-    return told(failure) ? failure : null;
-  });
+  protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
+    told(this.codeFailure()),
+  );
   /** As of when `code` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
     const wait = this.code();

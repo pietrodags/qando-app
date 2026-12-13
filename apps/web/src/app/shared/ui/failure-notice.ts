@@ -50,9 +50,9 @@ export class FailureNotice {
     // Read on every change of the failure, even while nothing shows, so the end of a count is
     // seen and the next limit starts with its own seconds.
     const firstSeconds = this.firstSeconds();
-    const failure = this.failure();
-    if (!told(failure)) return null;
-    return failure.kind === 'failed' ? failure : { ...failure, firstSeconds };
+    const failure = told(this.failure());
+    if (failure === null || failure.kind === 'failed') return failure;
+    return { ...failure, firstSeconds };
   });
 
   /** The seconds the limit shown started with: kept while it counts down, taken anew after it. */
