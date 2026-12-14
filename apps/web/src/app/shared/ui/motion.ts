@@ -164,8 +164,6 @@ export class Motion {
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
-  /** A block stays in it when its fold is stopped: `giveWay` reads it after its part's destroy. */
-  private readonly folding = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
   private scrolled = window.scrollY;
   private readonly sizes =
@@ -258,11 +256,9 @@ export class Motion {
     tween.progress(from, true);
     return {
       unfold: () => {
-        this.folding.delete(block);
         tween.play();
       },
       fold: () => {
-        this.folding.add(block);
         tween.reverse();
       },
       stop: () => {
@@ -394,21 +390,11 @@ export class Motion {
       gone();
       return;
     }
-    // A block stopped half folded as the part left would keep its room, and what is over it in the
-    // foot would ride that much above the box's edge. Only in the foot: in the rest of the part,
-    // what is under it would jump up as the part fades.
-    for (const element of this.foot(going)) {
-      for (const block of [element, ...element.querySelectorAll<HTMLElement>('*')]) {
-        if (this.folding.has(block)) block.style.display = 'none';
-      }
-    }
     this.crossfade(engine, box, { going, coming }, gone);
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
     if (around === null) {
-      // As it was drawn: what folded in it may have left the flow as it went.
-      const from = roomOf(going, this.drawn.get(going));
-      this.glide(engine, box, { fills: coming, feet: [going, coming], from });
+      this.glide(engine, box, { fills: coming, feet: [going, coming], from: roomOf(going) });
     } else if (around.parentElement !== null) {
       const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
@@ -642,6 +628,7 @@ class Folding {
   private block: HTMLElement | null = null;
   private moving: Unfolding | null = null;
   private closing = false;
+  private gone = false;
 
   constructor(
     private readonly motion: Motion,
@@ -653,7 +640,11 @@ class Folding {
     },
   ) {
     injector.get(DestroyRef).onDestroy(() => {
-      this.moving?.stop();
+      this.gone = true;
+      // A fold plays on to its end: what holds the block may keep it on the page as it leaves
+      // (`Swap`, `GiveWay`), and stopped half way it would keep its room there, holding a part's
+      // foot that much above the box's edge.
+      if (!this.closing) this.moving?.stop();
     });
   }
 
@@ -708,7 +699,9 @@ class Folding {
         this.moving = null;
       },
       folded: () => {
-        this.hide();
+        // Its view is gone, and with its own styles back it would take its whole room again.
+        if (this.gone) block.style.display = 'none';
+        else this.hide();
       },
     });
   }

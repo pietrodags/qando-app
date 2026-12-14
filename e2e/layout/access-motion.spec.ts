@@ -228,7 +228,7 @@ test("the account deletion's answers travel with the dialog's bottom edge as it 
   }
 });
 
-test("the account deletion's answers travel with its bottom edge also when the code is sent while what failed folds", async ({
+test("the account deletion's answers that leave glide down to its bottom edge as what failed folds on, those that come at the edge", async ({
   page,
 }) => {
   let asked = 0;
@@ -246,7 +246,26 @@ test("the account deletion's answers travel with its bottom edge also when the c
   const frames = await answersWhile(dialog, async () => {
     await send.click();
   });
-  expectAnswersAtEdge(frames, frames.at(-1)?.gaps[0] ?? NaN);
+  const atRest = frames.at(-1)?.gaps[0] ?? NaN;
+  const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
+  const crossing = frames.filter(({ gaps }) => gaps.length === 2);
+  expect(crossing.length, all).toBeGreaterThan(0);
+  for (const { gaps } of crossing)
+    expect(Math.abs(Math.min(...gaps) - atRest), all).toBeLessThan(1);
+  // The highest row: the one that leaves, while both are on the page; it goes once faded out.
+  const leaving = frames
+    .slice(0, frames.findLastIndex(({ gaps }) => gaps.length === 2) + 1)
+    .map(({ gaps }) => Math.max(...gaps));
+  const way = (leaving[0] ?? NaN) - atRest;
+  expect(way, all).toBeGreaterThan(30);
+  const left = leaving[frames.findIndex(({ gaps }) => gaps.length === 2)] ?? NaN;
+  expect(left - (leaving.at(-1) ?? NaN), all).toBeGreaterThan(1);
+  for (const [place, gap] of leaving.entries()) {
+    const before = leaving[place - 1] ?? gap;
+    expect(gap - before, all).toBeLessThan(1);
+    expect(before - gap, all).toBeLessThan(way / 2);
+  }
+  for (const { shadowRoom } of frames) expect(shadowRoom).toBeGreaterThanOrEqual(22);
 
   await page.getByRole('button', { name: 'Volver', exact: true }).click();
   await page
