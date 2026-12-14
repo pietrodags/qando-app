@@ -195,6 +195,28 @@ describe('AccountDeletion', () => {
     expect(texts('h2')).toEqual(['Escribe el código']);
   });
 
+  it('says when too many codes were asked, and leaves no room for it once the wait is over', async () => {
+    await render();
+
+    button('Enviar código').click();
+    await pass();
+    httpTesting
+      .expectOne(sendCode)
+      .flush(
+        { error: { code: 'RATE_LIMITED', message: 'Too many', details: [] } },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '2' } },
+      );
+    await pass();
+
+    expect(texts('[role="alert"]')).toEqual([
+      'Has pedido demasiados códigos. Podrás pedir otro en 2 s.',
+    ]);
+    expect(button('Enviar código').disabled).toBe(true);
+    await pass(2000);
+    expect(dialog().querySelector('.failed')).toBeNull();
+    expect(button('Enviar código').disabled).toBe(false);
+  });
+
   it('closes with "Volver" on the code too', async () => {
     await render();
     await codeSent();
