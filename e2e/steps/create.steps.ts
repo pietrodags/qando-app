@@ -1,6 +1,6 @@
 import { type APIResponse, type Locator, type Page, expect } from '@playwright/test';
 import { type DataTable, createBdd } from 'playwright-bdd';
-import { test } from './fixtures.js';
+import { sessionCookie, test } from './fixtures.js';
 import {
   calendar,
   datesOnScreen,
@@ -1509,7 +1509,6 @@ export async function reachLastStep(
   title: string,
   rows: readonly OptionRow[],
   name = 'Ana',
-  { nameProposed = false } = {},
 ): Promise<void> {
   await page.goto('/new');
   await titleField(page).fill(title);
@@ -1538,8 +1537,9 @@ export async function reachLastStep(
   }
   await next(page).click();
   await onLastStep(page);
-  // A name the account's last event proposes arrives on its own: typed over only once it has.
-  if (nameProposed) await nameQuestionAnswered(page);
+  // With a session the page asks for the name of the account's last event and may write it into
+  // the field on its own: between `fill`'s focus and its typing, it would end up before the name.
+  if (await sessionCookie(page.context(), page.url())) await nameQuestionAnswered(page);
   await nameField(page).fill(name);
 }
 

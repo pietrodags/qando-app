@@ -8,7 +8,13 @@ import {
 import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
 import type { Mailbox } from '../mailbox/mailbox.js';
-import { scenarioHeaders, test, type MySession, type ScenarioClock } from './fixtures.js';
+import {
+  scenarioHeaders,
+  sessionCookie,
+  test,
+  type MySession,
+  type ScenarioClock,
+} from './fixtures.js';
 import { openManagementLink } from './manage.steps.js';
 
 const { Given, When, Then } = createBdd(test);
@@ -342,9 +348,7 @@ async function signInAs(
   const headers = pageHeaders(baseURL, address, clock);
   // Through the browser's own requests, so the browser holds the session's cookie.
   await signInThroughTheApi(page.request, headers, mailbox, email);
-  const cookie = (await context.cookies(headers.origin)).find(({ name }) =>
-    name.endsWith('session_token'),
-  );
+  const cookie = await sessionCookie(context, headers.origin);
   if (!cookie) throw new Error('Signing in gave the browser no session cookie');
   mySession.email = email;
   mySession.cookie = `${cookie.name}=${cookie.value}`;
