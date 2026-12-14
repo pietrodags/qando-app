@@ -232,19 +232,32 @@ test("the account deletion's answers that leave glide down to its bottom edge as
   page,
 }) => {
   let asked = 0;
+  let holds = true;
+  let answer = (): void => undefined;
   const dialog = await openDeletion(page, (route) => {
     asked += 1;
-    return asked === 1
-      ? route.fulfill({ status: 500, json: errorOf('INTERNAL') })
-      : route.fulfill(SENT);
+    if (asked === 1) return route.fulfill({ status: 500, json: errorOf('INTERNAL') });
+    if (!holds) return route.fulfill(SENT);
+    holds = false;
+    answer = () => void route.fulfill(SENT);
+    return Promise.resolve();
   });
   const send = dialog.getByRole('button', { name: 'Enviar código', exact: true });
   await send.click();
   await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
   await still(page, dialog);
+  const noticeHeight = (): Promise<number> =>
+    dialog.evaluate(
+      (element) => element.querySelector('app-failure-notice')?.getBoundingClientRect().height ?? 0,
+    );
+  const unfolded = await noticeHeight();
 
   const frames = await answersWhile(dialog, async () => {
     await send.click();
+    // Answered at once, the brief fade would end before a fold that starts slow had moved the
+    // answers a pixel on a wide screen.
+    await expect.poll(noticeHeight, { intervals: [5] }).toBeLessThan(unfolded * 0.75);
+    answer();
   });
   const atRest = frames.at(-1)?.gaps[0] ?? NaN;
   const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
