@@ -350,11 +350,9 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
 
 interface Timed {
   readonly height: number;
-  /** When the frame was drawn, in ms. */
   readonly at: number;
 }
 
-/** A sample for `recordWhile`: `card`'s height, and when the frame was drawn. */
 function timedHeights(card: Element): () => Timed {
   return () => ({ height: card.getBoundingClientRect().height, at: performance.now() });
 }
