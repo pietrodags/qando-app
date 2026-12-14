@@ -1,12 +1,6 @@
 // The API is answered here, so no email is sent, no session is opened and no assistant connected.
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import {
-  expectGlides,
-  expectSmooth,
-  heightsWhile,
-  heldHeights,
-  recordWhile,
-} from './card-frames.js';
+import { expectGlides, expectSmooth, heldHeights, recordWhile } from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -354,13 +348,31 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   }
 });
 
+interface Timed {
+  readonly height: number;
+  /** When the frame was drawn, in ms. */
+  readonly at: number;
+}
+
+/** A sample for `recordWhile`: `card`'s height, and when the frame was drawn. */
+function timedHeights(card: Element): () => Timed {
+  return () => ({ height: card.getBoundingClientRect().height, at: performance.now() });
+}
+
+const FRAME_MS = 1000 / 60;
+
 /**
- * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
+ * No move faster than `most` px a frame of 1/60 s: a fold ends at its fastest, a few px a frame.
+ * Counted by the time between frames, as the motion moves by the clock: a busy browser that draws
+ * none for a while moves it further in the next.
  */
-function expectNoJump(heights: readonly number[], most: number): void {
-  const all = JSON.stringify(heights.map((height) => Math.round(height)));
-  for (const [place, height] of heights.entries())
-    expect(Math.abs(height - (heights[place - 1] ?? height)), all).toBeLessThan(most);
+function expectNoJump(frames: readonly Timed[], most: number): void {
+  const all = JSON.stringify(frames.map(({ height, at }) => [Math.round(height), Math.round(at)]));
+  for (const [place, { height, at }] of frames.entries()) {
+    const before = frames[place - 1] ?? { height, at };
+    const elapsed = Math.max(1, (at - before.at) / FRAME_MS);
+    expect(Math.abs(height - before.height) / elapsed, all).toBeLessThan(most);
+  }
 }
 
 test("what is said of a code not sent again in the account deletion's code step unfolds with its room, and folds with it", async ({
@@ -386,9 +398,13 @@ test("what is said of a code not sent again in the account deletion's code step 
   expectSmooth(failed, 30);
   await still(page, dialog);
 
-  const again = await heightsWhile(card, () => resend.click(), 1000);
+  const again = await recordWhile(
+    await card.evaluateHandle(timedHeights),
+    () => resend.click(),
+    1000,
+  );
   expectNoJump(again, 12);
-  expect(Math.abs((again.at(-1) ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
+  expect(Math.abs((again.at(-1)?.height ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
 });
 
 test('what is said of a check held back in the account deletion folds with its room as the wait ends', async ({
@@ -412,6 +428,7 @@ test('what is said of a check held back in the account deletion folds with its r
     if (!card) throw new Error('No card');
     return () => ({
       height: card.getBoundingClientRect().height,
+      at: performance.now(),
       said: element.querySelector('.line app-failure-notice')?.textContent ?? '',
     });
   });
@@ -419,10 +436,7 @@ test('what is said of a check held back in the account deletion folds with its r
   const frames = await recordWhile(sample, () => expect(notice).toHaveText(''), 1000);
   // Recorded only once the wait had ended, the frames would hold no fold, and pass.
   expect(frames[0]?.said).toContain('Podrás probar de nuevo');
-  expectNoJump(
-    frames.map(({ height }) => height),
-    12,
-  );
+  expectNoJump(frames, 12);
 });
 
 interface Application {
