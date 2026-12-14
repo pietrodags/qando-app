@@ -247,17 +247,29 @@ test("the account deletion's answers that leave glide down to its bottom edge as
   await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
   await still(page, dialog);
   const noticeHeight = (): Promise<number> =>
-    dialog.evaluate(
-      (element) => element.querySelector('app-failure-notice')?.getBoundingClientRect().height ?? 0,
-    );
+    dialog.evaluate(async (element) => {
+      // Once the motion has drawn the clock's time.
+      await new Promise(requestAnimationFrame);
+      return element.querySelector('app-failure-notice')?.getBoundingClientRect().height ?? 0;
+    });
   const unfolded = await noticeHeight();
 
+  // The clock, the motion's time, held from the click and moved on only here until the code step is
+  // on the page: the fold cannot end before the answer comes, however slow the browser.
+  let now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now);
   const frames = await answersWhile(dialog, async () => {
     await send.click();
     // Answered at once, the brief fade would end before a fold that starts slow had moved the
     // answers a pixel on a wide screen.
-    await expect.poll(noticeHeight, { intervals: [5] }).toBeLessThan(unfolded * 0.75);
+    while ((await noticeHeight()) >= unfolded * 0.75) {
+      // Two frames a step: few enough calls for the recording's time, too few pixels for a jump.
+      now += 32;
+      await page.clock.setFixedTime(now);
+    }
     answer();
+    await expect(dialog.getByLabel('Código', { exact: true })).toBeAttached();
+    await page.clock.setSystemTime(now);
   });
   const atRest = frames.at(-1)?.gaps[0] ?? NaN;
   const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
