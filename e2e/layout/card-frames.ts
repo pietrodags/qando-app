@@ -70,7 +70,6 @@ export async function heldHeights(
   return frames.map(({ height }) => height);
 }
 
-/** Holds the page's clock at its time, which it answers, once the engine has read it. */
 async function holdClock(page: Page): Promise<number> {
   const now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(now);
@@ -79,7 +78,6 @@ async function holdClock(page: Page): Promise<number> {
   return now;
 }
 
-/** Five frames on, lets the clock run from `now` and answers every frame recorded `ms` later. */
 async function releaseClock<T>(
   page: Page,
   recording: Recording<T>,
