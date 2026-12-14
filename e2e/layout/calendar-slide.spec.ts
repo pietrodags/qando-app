@@ -49,7 +49,6 @@ test('a slide begun while the days glide takes them from where they are', async 
   // A slide to the left, past a quarter of the calendar: July glides in from the right.
   await touch('touchStart', start);
   for (const step of [1, 2, 3, 4]) await touch('touchMove', start - step * box.width * 0.1);
-  // The glide is held a third of the way, for the measure.
   await holdFades(currentStep(page).locator('.strip'), 1 / 3, () => touch('touchEnd'));
   const before = await shown(page);
   await expect(currentStep(page).getByRole('heading', { name: 'Julio 2026' })).toBeVisible();
