@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type JSHandle, type Locator, type Page } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
 
 /** How long the frames are recorded for once the motion may start: it takes 0.4 s. */
@@ -14,49 +14,29 @@ interface Frame {
 }
 
 /**
- * The current step's card in each frame while `act` runs with the clock held, then for
- * `RECORDED_MS` more with it running. Held, the motion has not taken the card anywhere: every frame
- * shows it as it was.
+ * The current step's card in each frame from one taken before `act` starts, while it runs with the
+ * clock held, then for `RECORDED_MS` more with it running. Held, the motion has not taken the card
+ * anywhere: every frame shows it as it was.
  */
 export async function framesWhile(
   page: Page,
   under: string,
   act: () => Promise<void>,
 ): Promise<Frame[]> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setFixedTime(now);
-  // The engine reads the clock once a frame.
-  await nextFrames(page);
-  const recording = currentStep(page).evaluate(
-    (card, { ms, selector, held }) =>
-      new Promise<Frame[]>((resolve, reject) => {
-        const frames: Frame[] = [];
-        let released = NaN;
-        const frame = (): void => {
-          const below = card.querySelector(selector);
-          if (!below) {
-            reject(new Error(`No ${selector}`));
-            return;
-          }
-          const { top, height } = card.getBoundingClientRect();
-          frames.push({
-            card: height,
-            under: below.getBoundingClientRect().top - top,
-            at: Date.now(),
-          });
-          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
-          if (performance.now() - released > ms) resolve(frames);
-          else requestAnimationFrame(frame);
-        };
-        // As it is before the press, whose frame may be the next one.
-        frame();
-      }),
-    { ms: RECORDED_MS, selector: under, held: now },
+  const now = await holdClock(page);
+  const recording = await record(
+    await currentStep(page).evaluateHandle(
+      (card, selector) => () => {
+        const below = card.querySelector(selector);
+        if (!below) throw new Error(`No ${selector}`);
+        const { top, height } = card.getBoundingClientRect();
+        return { card: height, under: below.getBoundingClientRect().top - top, at: Date.now() };
+      },
+      under,
+    ),
   );
   await act();
-  await nextFrames(page);
-  await page.clock.setSystemTime(now);
-  const frames = await recording;
+  const frames = await releaseClock(page, recording, now, RECORDED_MS);
   const held = frames.filter(({ at }) => at === now);
   expect(held.length).toBeGreaterThan(5);
   for (const { card } of held) expect(card).toBeCloseTo(held[0]?.card ?? NaN, 0);
@@ -64,8 +44,9 @@ export async function framesWhile(
 }
 
 /**
- * `card`'s height in each frame while `act` runs with the clock held, then for `ms` more with it
- * running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
+ * `card`'s height in each frame from one taken before `act` starts, while it runs with the clock
+ * held, then for `ms` more with it running. Held, the motion has not taken the card anywhere: every
+ * frame shows it as it was.
  */
 export async function heldHeights(
   page: Page,
@@ -73,34 +54,100 @@ export async function heldHeights(
   act: () => Promise<void>,
   ms = RECORDED_MS,
 ): Promise<number[]> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setFixedTime(now);
-  // The engine reads the clock once a frame.
-  await nextFrames(page);
-  const recording = card.evaluate(
-    (element, { ms, held }) =>
-      new Promise<{ height: number; at: number }[]>((resolve) => {
-        const frames: { height: number; at: number }[] = [];
-        let released = NaN;
-        const frame = (): void => {
-          frames.push({ height: element.getBoundingClientRect().height, at: Date.now() });
-          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
-          if (performance.now() - released > ms) resolve(frames);
-          else requestAnimationFrame(frame);
-        };
-        frame();
-      }),
-    { ms, held: now },
+  const now = await holdClock(page);
+  const recording = await record(
+    await card.evaluateHandle((element) => () => ({
+      height: element.getBoundingClientRect().height,
+      at: Date.now(),
+    })),
   );
   await act();
-  await nextFrames(page);
-  await page.clock.setSystemTime(now);
-  const frames = await recording;
+  const frames = await releaseClock(page, recording, now, ms);
   const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
   const held = frames.filter(({ at }) => at === now);
   expect(held.length, all).toBeGreaterThanOrEqual(5);
   for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
   return frames.map(({ height }) => height);
+}
+
+/** Holds the page's clock at its time, which it answers, once the engine has read it. */
+async function holdClock(page: Page): Promise<number> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now);
+  // The engine reads the clock once a frame.
+  await nextFrames(page);
+  return now;
+}
+
+/** Five frames on, lets the clock run from `now` and answers every frame recorded `ms` later. */
+async function releaseClock<T>(
+  page: Page,
+  recording: Recording<T>,
+  now: number,
+  ms: number,
+): Promise<T[]> {
+  await recording.frames(5);
+  await page.clock.setSystemTime(now);
+  return recording.end(ms);
+}
+
+interface Recording<T> {
+  /** Resolves once `count` more frames are recorded. */
+  readonly frames: (count: number) => Promise<void>;
+  /** Records `ms` more, then answers every frame recorded, the first one taken as it started. */
+  readonly end: (ms: number) => Promise<T[]>;
+}
+
+/**
+ * Records what `sample` answers once a frame. Its first frame is taken before this resolves, so
+ * an action awaited after it comes after that frame: a recording started without waiting may
+ * begin after the action, and miss what the action did. A sample that throws ends the recording
+ * with its error.
+ */
+async function record<T>(sample: JSHandle<() => T>): Promise<Recording<T>> {
+  const recorder = await sample.evaluateHandle((sampled) => {
+    const frames = [sampled()];
+    const waiting: { readonly until: number; readonly resolve: () => void }[] = [];
+    let stop = Infinity;
+    let settle: (failure?: unknown) => void = () => undefined;
+    const done = new Promise<typeof frames>((resolve, reject) => {
+      settle = (failure) => {
+        if (failure === undefined) resolve(frames);
+        else reject(failure as Error);
+      };
+    });
+    const frame = (): void => {
+      try {
+        frames.push(sampled());
+      } catch (error) {
+        settle(error);
+        return;
+      }
+      for (const each of waiting.filter(({ until }) => frames.length >= until)) each.resolve();
+      if (performance.now() >= stop) settle();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    return {
+      frames: (count: number): Promise<unknown> =>
+        Promise.race([
+          new Promise<void>((resolve) => {
+            waiting.push({ until: frames.length + count, resolve });
+          }),
+          done,
+        ]),
+      end: (ms: number): Promise<typeof frames> => {
+        stop = performance.now() + ms;
+        return done;
+      },
+    };
+  });
+  return {
+    frames: async (count) => {
+      await recorder.evaluate((recording, more) => recording.frames(more), count);
+    },
+    end: (ms) => recorder.evaluate((recording, more) => recording.end(more), ms),
+  };
 }
 
 export async function nextFrames(page: Page): Promise<void> {
