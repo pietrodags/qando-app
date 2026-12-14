@@ -73,6 +73,7 @@ interface Marks {
   foot: HTMLElement | null;
   readonly cuts: HTMLElement[];
   readonly brief: () => boolean;
+  readonly byCut: () => boolean;
 }
 
 /**
@@ -378,6 +379,12 @@ export class Motion {
       gone();
       return;
     }
+    if (this.changesByCut(box, going, coming)) {
+      // What was still fading out under the part that goes would show under the one that comes.
+      this.crossfades.get(box)?.finish();
+      gone();
+      return;
+    }
     this.crossfade(engine, box, { going, coming }, gone);
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
@@ -387,6 +394,15 @@ export class Motion {
       const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
     }
+  }
+
+  /**
+   * Not while the box glides: its glide is to the height of the part that goes, which only a
+   * crossfade takes on to the one that comes.
+   */
+  private changesByCut(box: HTMLElement, going: HTMLElement, coming: HTMLElement): boolean {
+    const byCut = this.marked(going).byCut() || this.marked(coming).byCut();
+    return byCut && !this.glides.has(box) && Math.abs(roomOf(going) - roomOf(coming)) < 1;
   }
 
   private crossfade(
@@ -560,7 +576,7 @@ export class Motion {
   }
 
   private marked(part: HTMLElement): Marks {
-    return this.marks.get(part) ?? { foot: null, cuts: [], brief: () => false };
+    return this.marks.get(part) ?? { foot: null, cuts: [], brief: () => false, byCut: () => false };
   }
 
   private fading(part: HTMLElement): HTMLElement[] {
@@ -820,16 +836,18 @@ export class FoldAway {
  * `@else` that hold nothing else. A part that goes with none coming, as when what holds the box
  * goes, leaves at once. `appSwap="brief"` on either part: the one that goes fades out as the one
  * that comes fades in, both quicker, for large parts whose texts would show over each other.
+ * `appSwap="cut"` on either part, for texts: where the box keeps its height they change at once.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
-  readonly appSwap = input<'' | 'brief'>('');
+  readonly appSwap = input<'' | 'brief' | 'cut'>('');
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly marks: Marks = {
     foot: null,
     cuts: [],
     brief: () => this.appSwap() === 'brief',
+    byCut: () => this.appSwap() === 'cut',
   };
 
   constructor() {

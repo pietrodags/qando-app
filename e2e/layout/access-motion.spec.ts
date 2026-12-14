@@ -1,0 +1,176 @@
+// The API is answered here, so no email is sent, no session is opened and no assistant connected.
+import { expect, type Page, test } from '@playwright/test';
+import { expectSmooth, heightsWhile } from './card-frames.js';
+
+// With motion: it watches the cards as they grow and shrink.
+test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+const ANA = { name: 'Ana', email: 'ana@example.com' };
+
+function errorOf(code: string): object {
+  return { error: { code, message: 'x', details: [] } };
+}
+
+/** The sign-in page, where a code asked is "sent" and any code typed is refused as `refusal`. */
+async function openSignIn(page: Page, refusal = 'CODE_EXPIRED'): Promise<void> {
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
+  await page.route('**/api/auth/sign-in-code', (route) =>
+    route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
+  );
+  await page.route('**/api/auth/sign-in', (route) =>
+    route.fulfill({ status: 400, json: errorOf(refusal) }),
+  );
+  // A clock that runs: the motion counts its time by it.
+  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/sign-in');
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  await still(page);
+}
+
+/** Once nothing on the page glides, unfolds or fades. */
+async function still(page: Page): Promise<void> {
+  await expect(page.locator('main [style*="height"], main [style*="opacity"]')).toHaveCount(0);
+}
+
+function card(page: Page) {
+  return page.locator('main section.card');
+}
+
+test('the email gives way to the code, the card gliding to its height, and back', async ({
+  page,
+}) => {
+  await openSignIn(page);
+  await page.getByLabel('Tu email').fill(ANA.email);
+
+  const toCode = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await expect(page.getByRole('heading', { name: 'Escribe el código' })).toBeVisible();
+  });
+  expectSmooth(toCode, 0);
+  await still(page);
+
+  const back = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Cambiar email' }).click();
+  });
+  expectSmooth(back, 0);
+  expect(Math.abs((back.at(-1) ?? NaN) - (toCode[0] ?? NaN))).toBeLessThan(1);
+});
+
+test('what is said of an email that is not one unfolds, the card growing with it', async ({
+  page,
+}) => {
+  await openSignIn(page);
+  await page.getByLabel('Tu email').fill('ana@');
+
+  const heights = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+  });
+
+  expectSmooth(heights, 15);
+});
+
+test('a code that no longer works unfolds "Enviar código nuevo", the card growing with it', async ({
+  page,
+}) => {
+  await openSignIn(page);
+  await page.getByLabel('Tu email').fill(ANA.email);
+  await page.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(page.getByLabel('Código')).toBeFocused();
+  await still(page);
+
+  const heights = await heightsWhile(page, card(page), async () => {
+    await page.getByLabel('Código').fill('482915');
+    await expect(page.getByRole('button', { name: /^Enviar código nuevo/ })).toBeVisible();
+  });
+
+  console.log('HEIGHTS', JSON.stringify(heights.map((h) => Math.round(h * 10) / 10)));
+  expectSmooth(heights, 30);
+});
+
+interface Application {
+  readonly id: string;
+  readonly name: string;
+  readonly host: string;
+  readonly connectedAt: string;
+}
+
+const claude: Application = {
+  id: 'c1',
+  name: 'Claude',
+  host: 'claude.ai',
+  connectedAt: '2026-11-24T12:00:00.000Z',
+};
+const chatgpt: Application = {
+  id: 'c2',
+  name: 'ChatGPT',
+  host: 'chatgpt.com',
+  connectedAt: '2026-11-20T12:00:00.000Z',
+};
+
+async function openConnectedApps(page: Page, listed: readonly Application[]): Promise<void> {
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ANA }));
+  await page.route('**/api/me/connected-apps', (route) => route.fulfill({ json: listed }));
+  await page.route('**/api/me/connected-apps/*', (route) =>
+    route.fulfill({ json: { disconnected: true } }),
+  );
+  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/connected-apps');
+  await expect(page.getByRole('heading', { name: 'Apps conectadas' })).toBeVisible();
+  await still(page);
+}
+
+async function askToDisconnect(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: `Desconectar ${name}` }).click();
+  await still(page);
+}
+
+test('a disconnected application folds its row away, the card shrinking with it', async ({
+  page,
+}) => {
+  await openConnectedApps(page, [claude, chatgpt]);
+  await askToDisconnect(page, 'Claude');
+
+  const heights = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Sí' }).click();
+  });
+
+  expectSmooth(heights, -40);
+  await expect(page.getByRole('heading', { name: 'Apps conectadas' })).toBeFocused();
+});
+
+test('the last application disconnected gives way to what is said of none, the card gliding', async ({
+  page,
+}) => {
+  await openConnectedApps(page, [claude]);
+  await askToDisconnect(page, 'Claude');
+
+  const heights = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Sí' }).click();
+    await expect(page.getByText('No tienes ninguna aplicación conectada.')).toBeVisible();
+  });
+
+  expectSmooth(heights, 0);
+});
+
+test("the consent's notice that the answer could not be sent unfolds, the card growing with it", async ({
+  page,
+}) => {
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ANA }));
+  await page.route('**/api/auth/connecting-application', (route) =>
+    route.fulfill({ json: { name: 'Claude', host: 'claude.ai' } }),
+  );
+  await page.route('**/api/auth/oauth2/consent', (route) =>
+    route.fulfill({ status: 500, json: errorOf('INTERNAL_ERROR') }),
+  );
+  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/connect?response_type=code&client_id=https%3A%2F%2Fclaude.example%2Fmcp.json&sig=abc');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await still(page);
+
+  const heights = await heightsWhile(page, card(page), async () => {
+    await page.getByRole('button', { name: 'Permitir' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+  });
+
+  expectSmooth(heights, 15);
+});

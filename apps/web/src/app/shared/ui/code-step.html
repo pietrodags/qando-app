@@ -41,16 +41,17 @@
       : ('signIn.code.sendNew' | transloco)
   }}
 </button>
+<!-- Its texts change by cut where it keeps its height; the part with a button fades. -->
 <div class="line">
   @if (checking()) {
-    <div appSwap>
+    <div appSwap="cut">
       <p class="checking" role="status">
         <span class="spinner" aria-hidden="true"></span>
         {{ checkingKey() | transloco }}
       </p>
     </div>
   } @else if (refusal(); as refusal) {
-    <div appSwap>
+    <div appSwap="cut">
       <p class="error" role="alert">
         @switch (refusal.kind) {
           @case ('wrong') {
@@ -66,7 +67,7 @@
       </p>
     </div>
   } @else if (showsHint()) {
-    <div appSwap>
+    <div appSwap="cut">
       <p id="sign-in-code-hint" class="hint">{{ hintKey() | transloco }}</p>
     </div>
   } @else {

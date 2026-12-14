@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
@@ -129,7 +130,25 @@ describe('The motion of the code step', () => {
     expect(part?.getAttribute('aria-hidden')).toBe('true');
   }
 
-  it('crossfades the line under the field: the hint gives way to the check, the check to what it says', async () => {
+  it('changes the line under the field by cut where it keeps its height: the hint, the check, what it says', async () => {
+    const hint = partOf('.hint');
+
+    await type('482915');
+
+    expect(hint?.isConnected).toBe(false);
+    expect(find('.checking')).not.toBeNull();
+    const checking = partOf('.checking');
+
+    uses[0]?.reject(refusal('WRONG_CODE', { attemptsLeft: 4 }));
+    await pass();
+
+    expect(checking?.isConnected).toBe(false);
+    expect(find('.error')?.textContent).toContain('Código incorrecto. Te quedan 4 intentos.');
+  });
+
+  it('crossfades the line under the field where its height changes', async () => {
+    installHeights();
+    find('.hint')?.setAttribute('data-height', '40');
     const hint = partOf('.hint');
 
     await type('482915');
@@ -138,15 +157,7 @@ describe('The motion of the code step', () => {
     expect(find('.checking')).not.toBeNull();
     await advance(400);
     expect(hint?.isConnected).toBe(false);
-    const checking = partOf('.checking');
-
-    uses[0]?.reject(refusal('WRONG_CODE', { attemptsLeft: 4 }));
-    await pass();
-
-    expectGoing(checking);
-    expect(find('.error')?.textContent).toContain('Código incorrecto. Te quedan 4 intentos.');
-    await advance(400);
-    expect(checking?.isConnected).toBe(false);
+    uses[0]?.resolve(undefined);
   });
 
   it('unfolds "Enviar código nuevo" as the code turns void, and folds "Reenviar código"', async () => {

@@ -63,6 +63,44 @@ export async function framesWhile(
   return frames;
 }
 
+/**
+ * `card`'s height in each frame while `act` runs with the clock held, then for `RECORDED_MS` more
+ * with it running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
+ */
+export async function heightsWhile(
+  page: Page,
+  card: Locator,
+  act: () => Promise<void>,
+): Promise<number[]> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now);
+  // The engine reads the clock once a frame.
+  await nextFrames(page);
+  const recording = card.evaluate(
+    (element, { ms, held }) =>
+      new Promise<{ height: number; at: number }[]>((resolve) => {
+        const frames: { height: number; at: number }[] = [];
+        let released = NaN;
+        const frame = (): void => {
+          frames.push({ height: element.getBoundingClientRect().height, at: Date.now() });
+          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
+          if (performance.now() - released > ms) resolve(frames);
+          else requestAnimationFrame(frame);
+        };
+        frame();
+      }),
+    { ms: RECORDED_MS, held: now },
+  );
+  await act();
+  await nextFrames(page);
+  await page.clock.setSystemTime(now);
+  const frames = await recording;
+  const held = frames.filter(({ at }) => at === now);
+  expect(held.length).toBeGreaterThan(5);
+  for (const { height } of held) expect(height).toBeCloseTo(held[0]?.height ?? NaN, 0);
+  return frames.map(({ height }) => height);
+}
+
 export async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(async () => {
     for (let frame = 0; frame < 5; frame += 1) await new Promise(requestAnimationFrame);

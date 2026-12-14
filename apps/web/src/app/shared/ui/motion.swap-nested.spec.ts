@@ -53,6 +53,36 @@ class Host {
   readonly height = signal(300);
 }
 
+@Component({
+  selector: 'app-lines',
+  imports: [Swap],
+  hostDirectives: [Swap],
+  template: `<div class="line">
+    @switch (shown()) {
+      @case ('hint') {
+        <div class="hint" appSwap="cut" data-height="20"><p class="text">Pista</p></div>
+      }
+      @case ('checking') {
+        <div class="checking" appSwap="cut" data-height="20"><p class="text">Comprobando</p></div>
+      }
+      @default {
+        <div class="error" appSwap="cut" data-height="20"><p class="text">Incorrecto</p></div>
+      }
+    }
+  </div>`,
+})
+class Lines {
+  readonly shown = input.required<string>();
+}
+
+@Component({
+  imports: [Lines],
+  template: `<div class="box"><app-lines [shown]="shown()" /></div>`,
+})
+class LinesHost {
+  readonly shown = signal('hint');
+}
+
 describe('Swap, of parts inside another part', () => {
   let clock: MotionClock;
   let resizes: TestResizeObserver;
@@ -284,5 +314,26 @@ describe('Swap, of parts inside another part', () => {
 
       expect(TestBed.inject(Motion).growth(get(fixture, '.card'))).toBeCloseTo(12.5, 1);
     });
+  });
+  it('ends a crossfade still running in its box as a part marked `cut` changes by cut', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(LinesHost);
+    await fixture.whenStable();
+    const hint = (fixture.nativeElement as HTMLElement).querySelector('.hint');
+    // The hint gives way to the check while the box around is taller: they crossfade.
+    const line = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.line');
+    if (line === null) throw new Error('No line');
+    line.dataset['height'] = '20';
+    hint?.setAttribute('data-height', '30');
+    fixture.componentInstance.shown.set('checking');
+    await fixture.whenStable();
+    expect(hint?.isConnected).toBe(true);
+    clock.advance(100);
+
+    fixture.componentInstance.shown.set('error');
+    await fixture.whenStable();
+
+    expect(hint?.isConnected).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.checking')).toBeNull();
   });
 });
