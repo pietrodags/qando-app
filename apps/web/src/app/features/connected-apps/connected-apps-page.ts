@@ -3,7 +3,7 @@ import {
   computed,
   DestroyRef,
   DOCUMENT,
-  ElementRef,
+  type ElementRef,
   inject,
   signal,
   viewChild,
@@ -73,9 +73,7 @@ export class ConnectedAppsPage {
 
   private readonly leaving = new Set<string>();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly rowElements = viewChildren<string, ElementRef<HTMLElement>>('row', {
-    read: ElementRef,
-  });
+  private readonly rowElements = viewChildren<ElementRef<HTMLElement>>('row');
 
   constructor() {
     signInAgainOnceEnded(this.sessionEnded, '/connected-apps');
