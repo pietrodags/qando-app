@@ -37,8 +37,8 @@ export async function framesWhile(
 
 /**
  * `card`'s height in each frame from one taken before `act` starts, while it runs and five frames
- * more with the clock held, then for `ms` with it running. Held, the motion, whose engine counts its
- * time by the clock, has not moved the card: fails if its height changed then.
+ * more with the clock held, then for `ms` with it running. Held, the motion, whose engine counts
+ * its time by the clock, has not moved the card: fails if its height changed then.
  */
 export async function heldHeights(
   page: Page,
