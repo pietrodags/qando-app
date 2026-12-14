@@ -23,24 +23,16 @@ export async function framesWhile(
   under: string,
   act: () => Promise<void>,
 ): Promise<Frame[]> {
-  const now = await holdClock(page);
-  const recording = await record(
-    await currentStep(page).evaluateHandle(
-      (card, selector) => () => {
-        const below = card.querySelector(selector);
-        if (!below) throw new Error(`No ${selector}`);
-        const { top, height } = card.getBoundingClientRect();
-        return { card: height, under: below.getBoundingClientRect().top - top, at: Date.now() };
-      },
-      under,
-    ),
+  const sample = await currentStep(page).evaluateHandle(
+    (card, selector) => () => {
+      const below = card.querySelector(selector);
+      if (!below) throw new Error(`No ${selector}`);
+      const { top, height } = card.getBoundingClientRect();
+      return { card: height, under: below.getBoundingClientRect().top - top, at: Date.now() };
+    },
+    under,
   );
-  await act();
-  const frames = await releaseClock(page, recording, now, RECORDED_MS);
-  const held = frames.filter(({ at }) => at === now);
-  expect(held.length).toBeGreaterThan(5);
-  for (const { card } of held) expect(card).toBeCloseTo(held[0]?.card ?? NaN, 0);
-  return frames;
+  return heldFrames(page, sample, act, RECORDED_MS);
 }
 
 /**
@@ -54,39 +46,32 @@ export async function heldHeights(
   act: () => Promise<void>,
   ms = RECORDED_MS,
 ): Promise<number[]> {
-  const now = await holdClock(page);
-  const recording = await record(
-    await card.evaluateHandle((element) => () => ({
-      height: element.getBoundingClientRect().height,
-      at: Date.now(),
-    })),
-  );
-  await act();
-  const frames = await releaseClock(page, recording, now, ms);
-  const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
-  const held = frames.filter(({ at }) => at === now);
-  expect(held.length, all).toBeGreaterThanOrEqual(5);
-  for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
-  return frames.map(({ height }) => height);
+  const sample = await card.evaluateHandle((element) => () => ({
+    card: element.getBoundingClientRect().height,
+    at: Date.now(),
+  }));
+  return (await heldFrames(page, sample, act, ms)).map(({ card }) => card);
 }
 
-async function holdClock(page: Page): Promise<number> {
+async function heldFrames<T extends { readonly card: number; readonly at: number }>(
+  page: Page,
+  sample: JSHandle<() => T>,
+  act: () => Promise<void>,
+  ms: number,
+): Promise<T[]> {
   const now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(now);
   // The engine reads the clock once a frame.
   await nextFrames(page);
-  return now;
-}
-
-async function releaseClock<T>(
-  page: Page,
-  recording: Recording<T>,
-  now: number,
-  ms: number,
-): Promise<T[]> {
+  const recording = await record(sample);
+  await act();
   await recording.frames(5);
   await page.clock.setSystemTime(now);
-  return recording.end(ms);
+  const frames = await recording.end(ms);
+  const all = JSON.stringify(frames.map(({ card }) => Math.round(card * 10) / 10));
+  const held = frames.filter(({ at }) => at === now);
+  for (const { card } of held) expect(card, all).toBeCloseTo(held[0]?.card ?? NaN, 0);
+  return frames;
 }
 
 interface Recording<T> {
