@@ -729,7 +729,7 @@ describe('ConnectPage', () => {
       await pass(29_000);
       expect(buttons().map((found) => found.disabled)).toEqual([true, true]);
       await pass(1_000);
-      expect(notice()).toBe('');
+      expect(element().querySelector('app-failure-notice')).toBeNull();
       expect(buttons().map((found) => found.disabled)).toEqual([false, false]);
 
       button('Permitir').click();

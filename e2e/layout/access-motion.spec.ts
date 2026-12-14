@@ -1,5 +1,5 @@
 // The API is answered here, so no email is sent, no session is opened and no assistant connected.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectGlides, expectSmooth, heldHeights } from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
@@ -26,9 +26,9 @@ async function openSignIn(page: Page, refusal = 'CODE_EXPIRED'): Promise<void> {
   await still(page);
 }
 
-/** Once nothing on the page glides, unfolds or fades. */
-async function still(page: Page): Promise<void> {
-  await expect(page.locator('main [style*="height"], main [style*="opacity"]')).toHaveCount(0);
+/** Once nothing in `within` glides, unfolds or fades. */
+async function still(page: Page, within: Locator = page.locator('main')): Promise<void> {
+  await expect(within.locator('[style*="height"], [style*="opacity"]')).toHaveCount(0);
 }
 
 function card(page: Page) {
@@ -120,6 +120,42 @@ test('the line under the code changes by cut, the card not moving by a pixel', a
     expect(Math.max(...heights) - Math.min(...heights), all).toBeLessThan(0.5);
   }
   expect(Math.abs((refused[0] ?? NaN) - (checking[0] ?? NaN))).toBeLessThan(0.5);
+});
+
+test("the account deletion's hint gives way to its check by cut, the dialog not moving by a pixel", async ({
+  page,
+}, testInfo) => {
+  await page.route('**/api/auth/session', (route) => route.fulfill({ json: ANA }));
+  await page.route('**/api/me/deletion-code', (route) =>
+    route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
+  );
+  // Never answered: the check goes on.
+  await page.route('**/api/me/deletion', () => undefined);
+  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.goto('/new');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Cuenta de / })
+    .click();
+  const menu = page.locator('#account-menu');
+  await menu.getByText(ANA.email, { exact: true }).hover();
+  await menu.getByRole('button', { name: 'Eliminar mi cuenta', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  await expect(dialog.getByLabel('Código', { exact: true })).toBeFocused();
+  await still(page, dialog);
+
+  const checking = await heldHeights(page, dialog.locator('.card'), async () => {
+    await dialog.getByLabel('Código', { exact: true }).fill('482915');
+    await expect(dialog.locator('.checking')).toBeVisible();
+  });
+  if (testInfo.project.name === 'layout phone') {
+    // There the hint takes two lines: the dialog glides to the check's one.
+    expectGlides(checking);
+  } else {
+    const all = JSON.stringify(checking.map((height) => Math.round(height * 10) / 10));
+    expect(Math.max(...checking) - Math.min(...checking), all).toBeLessThan(0.5);
+  }
 });
 
 interface Application {
