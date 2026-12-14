@@ -94,7 +94,7 @@ describe('The motion of the account deletion', () => {
     expect(question?.inert).toBe(true);
     expect(question?.getAttribute('aria-hidden')).toBe('true');
     expect(find('app-code-step')).not.toBeNull();
-    await advance(150);
+    await advance(100);
     expect(question?.isConnected).toBe(false);
   });
 

@@ -5,7 +5,7 @@
       <h1 #heading class="heading" tabindex="-1">{{ 'pages.connectedApps.title' | transloco }}</h1>
       <div class="content">
         @if (shown.length > 0) {
-          <div appSwap>
+          <div appSwap="brief">
             <p class="lead">{{ 'connectedApps.lead' | transloco }}</p>
             <ul class="list">
               @for (row of shown; track row.id) {
@@ -27,7 +27,7 @@
             </ul>
           </div>
         } @else {
-          <div appSwap>
+          <div appSwap="brief">
             <p class="empty">{{ 'connectedApps.empty' | transloco }}</p>
             <app-connector-address />
           </div>

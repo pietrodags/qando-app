@@ -1,6 +1,6 @@
 @let shown = event();
 @if (shown.confirmedOption; as option) {
-  <div class="confirmed-part" appSwap>
+  <div class="confirmed-part" appSwap="brief">
     <div class="confirmed">
       <span class="icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -25,7 +25,7 @@
   </div>
 } @else {
   @let title = 'manage.choose.title' | transloco;
-  <app-manage-section appSwap [heading]="title" [(open)]="open">
+  <app-manage-section appSwap="brief" [heading]="title" [(open)]="open">
     <p class="help">{{ 'manage.choose.help' | transloco }}</p>
     <!-- Always in the page, so that screen readers hear the notice when it comes. -->
     <div class="notice" role="status">

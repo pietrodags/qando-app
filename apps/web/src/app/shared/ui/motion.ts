@@ -46,7 +46,7 @@ export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
 };
 const MOTION_SECONDS = 0.4;
 const FADE_SECONDS = 0.2;
-const BRIEF_FADE_SECONDS = 0.15;
+const BRIEF_FADE_SECONDS = 0.1;
 const REVEAL_ROOM_PX = 10;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
