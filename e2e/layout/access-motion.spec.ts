@@ -398,7 +398,7 @@ test('what is said of a check held back in the account deletion folds with its r
   await page.route('**/api/me/deletion', (route) =>
     route.fulfill({
       status: 429,
-      headers: { 'Retry-After': '2' },
+      headers: { 'Retry-After': '4' },
       json: { error: { code: 'RATE_LIMITED', message: 'Too many requests', details: [] } },
     }),
   );
@@ -407,13 +407,22 @@ test('what is said of a check held back in the account deletion folds with its r
   const notice = dialog.locator('.line app-failure-notice');
   await expect(notice).toContainText('Podrás probar de nuevo');
   await still(page, dialog);
+  const sample = await dialog.evaluateHandle((element) => {
+    const card = element.querySelector('.card');
+    if (!card) throw new Error('No card');
+    return () => ({
+      height: card.getBoundingClientRect().height,
+      said: element.querySelector('.line app-failure-notice')?.textContent ?? '',
+    });
+  });
 
-  const heights = await heightsWhile(
-    dialog.locator('.card'),
-    () => expect(notice).toHaveText(''),
-    1000,
+  const frames = await recordWhile(sample, () => expect(notice).toHaveText(''), 1000);
+  // Recorded only once the wait had ended, the frames would hold no fold, and pass.
+  expect(frames[0]?.said).toContain('Podrás probar de nuevo');
+  expectNoJump(
+    frames.map(({ height }) => height),
+    12,
   );
-  expectNoJump(heights, 12);
 });
 
 interface Application {

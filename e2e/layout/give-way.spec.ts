@@ -238,7 +238,8 @@ test.describe('the event cancelled', () => {
       });
       await confirm(page);
       await page.getByRole('button', { name: 'Plazo de votación' }).click();
-      await page.getByRole('button', { name: 'Cerrar votación' }).click();
+      // By the keys: a click while the section unfolds may land on what moves under the pointer.
+      await page.getByRole('button', { name: 'Cerrar votación' }).press('Enter');
       await expect(page.getByRole('dialog')).toBeVisible();
 
       give();

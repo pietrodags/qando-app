@@ -31,10 +31,6 @@ const withTimes = {
   ),
 };
 
-/**
- * The heights of the boxes `boxes` finds in the step's card, one list a frame, from before `go`
- * to a few frames after the steps have stopped moving; frames without them are left out.
- */
 async function heightsWhile(page: Page, boxes: string, go: () => Promise<void>): Promise<string[]> {
   const sample = await page.evaluateHandle(
     (selector) => () =>

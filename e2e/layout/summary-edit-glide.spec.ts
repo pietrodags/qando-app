@@ -48,9 +48,6 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
     const box = card.querySelector('app-wizard-summary')?.parentElement;
     if (!box) throw new Error('No box');
     const arrows = (): Element[] => [...card.querySelectorAll('app-step-pager .arrow')];
-    /**
-     * How far below its box a shadow reaches: its offset, blur and spread, if it is outside.
-     */
     const below = (shadow: string): number => {
       if (shadow.includes('inset')) return 0;
       const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat);

@@ -52,10 +52,15 @@ test('heightsWhile records from before the action until its time has passed afte
   page,
 }) => {
   await page.setContent('<section style="height: var(--height, 100px)"></section>');
-  const toHeight = (px: number): Promise<void> =>
-    page.evaluate((value) => {
-      document.documentElement.style.setProperty('--height', `${String(value)}px`);
-    }, px);
+  const toHeight = (px: number, inMs = 0): Promise<void> =>
+    page.evaluate(
+      ([value, delay]) => {
+        setTimeout(() => {
+          document.documentElement.style.setProperty('--height', `${String(value)}px`);
+        }, delay);
+      },
+      [px, inMs] as const,
+    );
 
   const heights = await heightsWhile(
     page.locator('section'),
@@ -63,11 +68,13 @@ test('heightsWhile records from before the action until its time has passed afte
       await toHeight(200);
       await page.waitForTimeout(1000);
       await toHeight(300);
+      await toHeight(400, 150);
     },
     300,
   );
 
   expect(heights[0]).toBe(100);
   expect(heights).toContain(200);
-  expect(heights.at(-1)).toBe(300);
+  expect(heights).toContain(300);
+  expect(heights.at(-1)).toBe(400);
 });

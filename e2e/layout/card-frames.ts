@@ -71,7 +71,7 @@ export async function recordWhile<T>(
 export async function heightsWhile(
   box: Locator,
   act: () => Promise<void>,
-  ms = RECORDED_MS,
+  ms: number,
 ): Promise<number[]> {
   const sample = await box.evaluateHandle(
     (element) => () => element.getBoundingClientRect().height,
