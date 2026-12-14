@@ -164,6 +164,8 @@ export class Motion {
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
+  /** A block stays in it when its fold is stopped: `giveWay` reads it after its part's destroy. */
+  private readonly folding = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
   private scrolled = window.scrollY;
   private readonly sizes =
@@ -256,9 +258,11 @@ export class Motion {
     tween.progress(from, true);
     return {
       unfold: () => {
+        this.folding.delete(block);
         tween.play();
       },
       fold: () => {
+        this.folding.add(block);
         tween.reverse();
       },
       stop: () => {
@@ -389,6 +393,14 @@ export class Motion {
       this.crossfades.get(box)?.finish();
       gone();
       return;
+    }
+    // A block stopped half folded as the part left would keep its room, and what is over it in the
+    // foot would ride that much above the box's edge. Only in the foot: in the rest of the part,
+    // what is under it would jump up as the part fades.
+    for (const element of this.foot(going)) {
+      for (const block of [element, ...element.querySelectorAll<HTMLElement>('*')]) {
+        if (this.folding.has(block)) block.style.display = 'none';
+      }
     }
     this.crossfade(engine, box, { going, coming }, gone);
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
@@ -642,10 +654,6 @@ class Folding {
   ) {
     injector.get(DestroyRef).onDestroy(() => {
       this.moving?.stop();
-      // A part that leaves (`Swap`) holds it on the page as it fades: stopped half folded, it would
-      // keep its room there, and what is over it in the part's foot would ride that much above the
-      // box's edge.
-      if (this.closing && this.block !== null) this.block.style.display = 'none';
     });
   }
 

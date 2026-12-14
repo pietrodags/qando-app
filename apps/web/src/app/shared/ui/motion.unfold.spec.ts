@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { Motion, type MotionCurve, Unfold } from './motion';
+import { Motion, type MotionCurve, Swap, SwapFoot, Unfold, Unfolded } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -16,6 +16,27 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 })
 class Host {
   readonly open = signal(false);
+}
+
+@Component({
+  imports: [Swap, SwapFoot, Unfold, Unfolded],
+  template: `<div class="box">
+    @if (left()) {
+      <div appSwap><p>Después</p></div>
+    } @else {
+      <div appSwap>
+        <div class="over-foot" *appUnfold="open()"><span>Encima</span></div>
+        <div appSwapFoot>
+          <div class="in-foot" *appUnfold="open()"><span>En el pie</span></div>
+          <div class="kept" [appUnfolded]="open()"><span>Guardado</span></div>
+        </div>
+      </div>
+    }
+  </div>`,
+})
+class PartHost {
+  readonly open = signal(true);
+  readonly left = signal(false);
 }
 
 describe('Unfold', () => {
@@ -268,7 +289,7 @@ describe('Unfold', () => {
     }).not.toThrow();
   });
 
-  it('takes the element out of the flow at once when what holds it goes while it folds', async () => {
+  it('leaves the element where it stopped when what holds it goes while it folds', async () => {
     const fixture = await render(true);
     await turn(fixture, false);
     const folding = shown(fixture);
@@ -276,7 +297,51 @@ describe('Unfold', () => {
 
     fixture.destroy();
 
-    expect(folding.style.display).toBe('none');
+    expect(folding.style.display).toBe('');
+    expect(folding.style.height).not.toBe('');
+  });
+
+  describe('in a part that leaves (`Swap`)', () => {
+    beforeEach(() => {
+      // A part that leaves is held on the page by Angular's leave animations, off in tests by
+      // default.
+      TestBed.configureTestingModule({ animationsEnabled: true });
+    });
+
+    it("takes the element out of the flow when it was folding in the part's foot, and leaves it where it stopped over the foot", async () => {
+      await TestBed.inject(Motion).load();
+      const fixture = TestBed.createComponent(PartHost);
+      await fixture.whenStable();
+      fixture.componentInstance.open.set(false);
+      await fixture.whenStable();
+      const page = fixture.nativeElement as HTMLElement;
+      const inFoot = page.querySelector<HTMLElement>('.in-foot');
+      const overFoot = page.querySelector<HTMLElement>('.over-foot');
+      clock.advance(100);
+
+      fixture.componentInstance.left.set(true);
+      await fixture.whenStable();
+
+      expect([inFoot?.style.display, overFoot?.style.display]).toEqual(['none', '']);
+    });
+
+    it("leaves the element where it stopped in the part's foot when it had turned round to unfold", async () => {
+      await TestBed.inject(Motion).load();
+      const fixture = TestBed.createComponent(PartHost);
+      await fixture.whenStable();
+      fixture.componentInstance.open.set(false);
+      await fixture.whenStable();
+      const kept = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.kept');
+      clock.advance(100);
+      fixture.componentInstance.open.set(true);
+      await fixture.whenStable();
+      clock.advance(100);
+
+      fixture.componentInstance.left.set(true);
+      await fixture.whenStable();
+
+      expect(kept?.style.display).toBe('');
+    });
   });
 
   describe('with reduced motion', () => {
