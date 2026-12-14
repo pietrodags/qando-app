@@ -8,10 +8,12 @@ import { eventOn, expectColumnsAndYear, toTimes } from './vote-times-step.js';
 test.use({
   // A computer's browser, not the phone's screen the project emulates: its scrollbars take room.
   isMobile: false,
-  launchOptions: { ...classicScrollbars, ignoreDefaultArgs: ['--hide-scrollbars'] },
+  launchOptions: classicScrollbars({ ignoreDefaultArgs: ['--hide-scrollbars'] }),
   viewport: { width: 380, height: 2000 },
   timezoneId: 'Europe/Madrid',
 });
+// Not in the test's body: there every other project would launch its browser only to skip it.
+test.skip(() => test.info().project.name !== 'layout phone', 'once, with the phone');
 
 /** How wide a scrollbar the page shows now. */
 function scrollbar(page: Page): Promise<number> {
@@ -25,8 +27,7 @@ for (const { width, columns, place } of [
 ]) {
   test(`At ${String(width)} px wide with a classic scrollbar, the times step keeps ${String(columns)} columns and the voter’s page while the scrollbar comes and goes`, async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'layout phone', 'once, with the phone');
+  }) => {
     await page.setViewportSize({ width, height: 2000 });
     // The scrollbars are classic and 15 px wide before anything is drawn.
     await page.addInitScript(() => {
