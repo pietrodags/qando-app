@@ -367,7 +367,9 @@ function heightsFor(card: Locator, ms: number): Promise<number[]> {
   );
 }
 
-/** No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame. */
+/**
+ * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
+ */
 function expectNoJump(heights: readonly number[], most: number): void {
   const all = JSON.stringify(heights.map((height) => Math.round(height)));
   for (const [place, height] of heights.entries())

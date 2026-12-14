@@ -33,7 +33,7 @@ export class AccountDeletion {
   protected readonly sent = signal<number | null>(null);
   protected readonly sending = signal(false);
   private readonly sendError = signal<unknown>(null);
-  protected readonly sendFailure = requestFailure(this.sendError);
+  private readonly sendFailure = requestFailure(this.sendError);
   /** Null when nothing is told of it, for its box to fold with the room over it. */
   protected readonly sendFailureShown = computed<RequestFailure | null>(() =>
     told(this.sendFailure()),

@@ -735,7 +735,9 @@ export interface UnfoldContext<T> {
  * `*appUnfold="shown"` on one element, in place of `@if (shown)`, `as` included: it unfolds as it
  * comes and folds before it goes. Closed while it unfolds, it folds from where it is; opened again
  * while it folds, a new element takes its place at once and unfolds from there. What it folds keeps
- * the last value it was given. Shown at once when the page first draws it.
+ * the last value it was given. When what holds it goes while it folds, the fold plays on to its end
+ * and the element then leaves the flow; while it unfolds, it stops where it is. Shown at once when
+ * the page first draws it.
  */
 @Directive({ selector: '[appUnfold]' })
 export class Unfold<T> {
@@ -783,7 +785,8 @@ export class Unfold<T> {
 /**
  * `[appUnfolded]="open"` on an element that stays on the page, hidden while closed, so that what it
  * holds keeps its state: it unfolds as it opens and folds before it hides; a change while it moves
- * turns it round. Shown at once when the page first draws it open.
+ * turns it round. When what holds it goes while it folds, the fold plays on to its end and the
+ * element then leaves the flow. Shown at once when the page first draws it open.
  */
 @Directive({ selector: '[appUnfolded]' })
 export class Unfolded {
