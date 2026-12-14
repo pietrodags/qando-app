@@ -2,7 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectGlides, expectShadowRoomUnderArrows, heldHeights } from './card-frames.js';
+import {
+  expectGlides,
+  expectShadowRoomUnderArrows,
+  heightsWhile,
+  heldHeights,
+  recordWhile,
+} from './card-frames.js';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
@@ -45,25 +51,6 @@ function card(page: Page): Locator {
 async function toggle(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
   await page.waitForTimeout(600);
-}
-
-async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<number[]> {
-  const recording = box.evaluate(
-    (element, ms) =>
-      new Promise<number[]>((resolve) => {
-        const heights: number[] = [];
-        const start = performance.now();
-        const frame = (): void => {
-          heights.push(element.getBoundingClientRect().height);
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve(heights);
-        };
-        requestAnimationFrame(frame);
-      }),
-    RECORDED_MS,
-  );
-  await act();
-  return recording;
 }
 
 function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
@@ -110,81 +97,66 @@ interface Clipped {
 }
 
 async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<Clipped[]> {
-  const recording = section.evaluate(
-    (host, ms) =>
-      new Promise<Clipped[]>((resolve, reject) => {
-        const box = host.querySelector('.content')?.parentElement;
-        const sections = [...document.querySelectorAll('app-manage-section')];
-        const next = sections[sections.indexOf(host) + 1];
-        if (!box || !next) {
-          reject(new Error('No box, or no section after it'));
-          return;
-        }
-        const below = (shadow: string): number => {
-          if (shadow.includes('inset')) return 0;
-          const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
-            parseFloat,
-          );
-          return Math.max(0, y + blur + spread);
-        };
-        const frames: Clipped[] = [];
-        const start = performance.now();
-        const frame = (): void => {
-          const clip = getComputedStyle(box).clipPath;
-          if (clip.startsWith('inset(')) {
-            // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
-            const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-            const bottom = (insets.length >= 3 ? insets[2] : insets[0]) ?? NaN;
-            const edge = box.getBoundingClientRect().bottom;
-            const followed = next.getBoundingClientRect().top;
-            const shadows = [...box.querySelectorAll('button')]
-              .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
-              .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge)
-              .map(({ button, drawn }) =>
-                Math.min(
-                  followed,
-                  drawn.bottom +
-                    Math.max(
-                      0,
-                      ...getComputedStyle(button)
-                        .boxShadow.split(/,(?![^(]*\))/)
-                        .map(below),
-                    ),
-                ),
-              );
-            const past = [...box.querySelectorAll('button')]
-              .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
-              .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge - bottom)
-              .map(
-                ({ button, drawn }) =>
-                  drawn.bottom +
-                  Math.max(
-                    0,
-                    ...getComputedStyle(button)
-                      .boxShadow.split(/,(?![^(]*\))/)
-                      .map(below),
-                  ) -
-                  followed,
-              );
-            frames.push({
-              past: Math.max(-100, ...past),
-              shown: edge - bottom,
-              next: followed,
-              shadows: Math.max(edge, ...shadows),
-              cut: [...box.querySelectorAll('*')].filter(
-                (element) => getComputedStyle(element).clipPath !== 'none',
-              ).length,
-            });
-          }
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve(frames);
-        };
-        requestAnimationFrame(frame);
-      }),
-    RECORDED_MS,
-  );
-  await act();
-  return recording;
+  const sample = await section.evaluateHandle((host) => {
+    const box = host.querySelector('.content')?.parentElement;
+    const sections = [...document.querySelectorAll('app-manage-section')];
+    const next = sections[sections.indexOf(host) + 1];
+    if (!box || !next) throw new Error('No box, or no section after it');
+    const below = (shadow: string): number => {
+      if (shadow.includes('inset')) return 0;
+      const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return Math.max(0, y + blur + spread);
+    };
+    return (): Clipped | null => {
+      const clip = getComputedStyle(box).clipPath;
+      if (!clip.startsWith('inset(')) return null;
+      // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
+      const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      const bottom = (insets.length >= 3 ? insets[2] : insets[0]) ?? NaN;
+      const edge = box.getBoundingClientRect().bottom;
+      const followed = next.getBoundingClientRect().top;
+      const shadows = [...box.querySelectorAll('button')]
+        .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
+        .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge)
+        .map(({ button, drawn }) =>
+          Math.min(
+            followed,
+            drawn.bottom +
+              Math.max(
+                0,
+                ...getComputedStyle(button)
+                  .boxShadow.split(/,(?![^(]*\))/)
+                  .map(below),
+              ),
+          ),
+        );
+      const past = [...box.querySelectorAll('button')]
+        .map((button) => ({ button, drawn: button.getBoundingClientRect() }))
+        .filter(({ drawn }) => drawn.width > 0 && drawn.bottom <= edge - bottom)
+        .map(
+          ({ button, drawn }) =>
+            drawn.bottom +
+            Math.max(
+              0,
+              ...getComputedStyle(button)
+                .boxShadow.split(/,(?![^(]*\))/)
+                .map(below),
+            ) -
+            followed,
+        );
+      return {
+        past: Math.max(-100, ...past),
+        shown: edge - bottom,
+        next: followed,
+        shadows: Math.max(edge, ...shadows),
+        cut: [...box.querySelectorAll('*')].filter(
+          (element) => getComputedStyle(element).clipPath !== 'none',
+        ).length,
+      };
+    };
+  });
+  const frames = await recordWhile(sample, act, RECORDED_MS);
+  return frames.filter((frame) => frame !== null);
 }
 
 function expectShownToNext(frames: readonly Clipped[]): void {
@@ -203,9 +175,9 @@ test('a section unfolds as it opens and folds as it closes, the card gliding wit
   await open(page);
   const links = page.getByRole('button', { name: 'Enlaces', exact: true });
 
-  expectGlides(await heightsWhile(card(page), () => links.click()));
+  expectGlides(await heightsWhile(card(page), () => links.click(), RECORDED_MS));
   await expect(page.getByText('Para votar', { exact: true })).toBeVisible();
-  expectGlides(await heightsWhile(card(page), () => links.click()));
+  expectGlides(await heightsWhile(card(page), () => links.click(), RECORDED_MS));
   await expect(page.getByText('Para votar', { exact: true })).toBeHidden();
 });
 
@@ -347,8 +319,10 @@ test('a notice unfolds in its section as it comes', async ({ page }) => {
   await page.getByRole('button', { name: 'Cerrar votación', exact: true }).click();
 
   expectGlides(
-    await heightsWhile(card(page), () =>
-      page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
+    await heightsWhile(
+      card(page),
+      () => page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
+      RECORDED_MS,
     ),
   );
   await expect(
@@ -370,9 +344,9 @@ test("an email's retry glides the card as its button goes, and its failure unfol
   await page.waitForTimeout(600);
   const retry = page.getByRole('button', { name: 'Reintentar', exact: true });
 
-  expectGlides(await heightsWhile(card(page), () => retry.click()));
+  expectGlides(await heightsWhile(card(page), () => retry.click(), RECORDED_MS));
   await expect(page.getByRole('alert')).toBeVisible();
-  expectGlides(await heightsWhile(card(page), () => retry.click()));
+  expectGlides(await heightsWhile(card(page), () => retry.click(), RECORDED_MS));
   await expect(retry).toHaveCount(0);
 });
 
@@ -386,8 +360,10 @@ test('a cancellation that did not get through unfolds its notice under the trash
   await page.getByRole('button', { name: 'Cancelar evento' }).click();
 
   expectGlides(
-    await heightsWhile(card(page), () =>
-      page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click(),
+    await heightsWhile(
+      card(page),
+      () => page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click(),
+      RECORDED_MS,
     ),
   );
 });
@@ -408,7 +384,7 @@ test("the options editor's failed save unfolds its notice, a shadow's room under
   await stepsSettled(page);
   const save = currentStep(page).getByRole('button', { name: 'Guardar opciones', exact: true });
 
-  expectGlides(await heightsWhile(currentStep(page), () => save.click()));
+  expectGlides(await heightsWhile(currentStep(page), () => save.click(), RECORDED_MS));
   await expect(currentStep(page).getByRole('alert')).toBeVisible();
   await expectShadowRoomUnderArrows(page, currentStep(page).locator('.failure'));
 });

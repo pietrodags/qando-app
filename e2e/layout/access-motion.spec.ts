@@ -1,6 +1,12 @@
 // The API is answered here, so no email is sent, no session is opened and no assistant connected.
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { expectGlides, expectSmooth, heldHeights } from './card-frames.js';
+import {
+  expectGlides,
+  expectSmooth,
+  heightsWhile,
+  heldHeights,
+  recordWhile,
+} from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -171,34 +177,20 @@ interface AnswersFrame {
 }
 
 async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<AnswersFrame[]> {
-  const recording = dialog.locator('.card').evaluate(
-    (element, ms) =>
-      new Promise<AnswersFrame[]>((resolve) => {
-        const frames: AnswersFrame[] = [];
-        const start = performance.now();
-        const frame = (): void => {
-          const { bottom } = element.getBoundingClientRect();
-          const steps = element.querySelector('.steps');
-          const answers = [...element.querySelectorAll('.answers')];
-          const clipBottom =
-            (steps?.getBoundingClientRect().bottom ?? NaN) +
-            (parseFloat(
-              steps ? getComputedStyle(steps).getPropertyValue('--glide-overhang') : '',
-            ) || 0);
-          frames.push({
-            gaps: answers.map((row) => bottom - row.getBoundingClientRect().bottom),
-            shadowRoom:
-              clipBottom - Math.max(...answers.map((row) => row.getBoundingClientRect().bottom)),
-          });
-          if (performance.now() - start > ms) resolve(frames);
-          else requestAnimationFrame(frame);
-        };
-        frame();
-      }),
-    1500,
-  );
-  await act();
-  return recording;
+  const sample = await dialog.locator('.card').evaluateHandle((element) => (): AnswersFrame => {
+    const { bottom } = element.getBoundingClientRect();
+    const steps = element.querySelector('.steps');
+    const answers = [...element.querySelectorAll('.answers')];
+    const clipBottom =
+      (steps?.getBoundingClientRect().bottom ?? NaN) +
+      (parseFloat(steps ? getComputedStyle(steps).getPropertyValue('--glide-overhang') : '') || 0);
+    return {
+      gaps: answers.map((row) => bottom - row.getBoundingClientRect().bottom),
+      shadowRoom:
+        clipBottom - Math.max(...answers.map((row) => row.getBoundingClientRect().bottom)),
+    };
+  });
+  return recordWhile(sample, act, 1500);
 }
 
 function expectAnswersAtEdge(frames: readonly AnswersFrame[], gap: number): void {
@@ -362,23 +354,6 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   }
 });
 
-function heightsFor(card: Locator, ms: number): Promise<number[]> {
-  return card.evaluate(
-    (element, ms) =>
-      new Promise<number[]>((resolve) => {
-        const heights: number[] = [];
-        const start = performance.now();
-        const frame = (): void => {
-          heights.push(element.getBoundingClientRect().height);
-          if (performance.now() - start > ms) resolve(heights);
-          else requestAnimationFrame(frame);
-        };
-        frame();
-      }),
-    ms,
-  );
-}
-
 /**
  * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
  */
@@ -411,9 +386,7 @@ test("what is said of a code not sent again in the account deletion's code step 
   expectSmooth(failed, 30);
   await still(page, dialog);
 
-  const folding = heightsFor(card, 1000);
-  await resend.click();
-  const again = await folding;
+  const again = await heightsWhile(card, () => resend.click(), 1000);
   expectNoJump(again, 12);
   expect(Math.abs((again.at(-1) ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
 });
@@ -435,9 +408,11 @@ test('what is said of a check held back in the account deletion folds with its r
   await expect(notice).toContainText('Podrás probar de nuevo');
   await still(page, dialog);
 
-  const heights = await heightsFor(dialog.locator('.card'), 2500);
-  // The wait ended while the frames were recorded.
-  expect(await notice.textContent()).toBe('');
+  const heights = await heightsWhile(
+    dialog.locator('.card'),
+    () => expect(notice).toHaveText(''),
+    1000,
+  );
   expectNoJump(heights, 12);
 });
 

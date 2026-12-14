@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { recordWhile } from './card-frames.js';
 
 // With motion: it watches the lists of hours while the step's card comes in.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -32,36 +33,26 @@ const withTimes = {
 
 /**
  * The heights of the boxes `boxes` finds in the step's card, one list a frame, from before `go`
- * to two frames after the steps have stopped moving; frames without them are left out.
+ * to a few frames after the steps have stopped moving; frames without them are left out.
  */
 async function heightsWhile(page: Page, boxes: string, go: () => Promise<void>): Promise<string[]> {
-  // Ends with the page's "recorded" event, sent below; its first frame is asked for before `go`.
-  const recorded = page.evaluate(
-    (selector) =>
-      new Promise<string[]>((resolve) => {
-        const frames: string[] = [];
-        let on = true;
-        window.addEventListener('recorded', () => (on = false), { once: true });
-        const look = (): void => {
-          const found = Array.from(document.querySelectorAll(selector), (box) =>
-            Math.round(box.getBoundingClientRect().height),
-          );
-          if (found.length > 0) frames.push(found.join(' '));
-          if (on) requestAnimationFrame(look);
-          else resolve(frames);
-        };
-        requestAnimationFrame(look);
-      }),
+  const sample = await page.evaluateHandle(
+    (selector) => () =>
+      Array.from(document.querySelectorAll(selector), (box) =>
+        Math.round(box.getBoundingClientRect().height),
+      ).join(' '),
     `.card ${boxes}`,
   );
-  await go();
-  await expect(page.locator(`.card ${boxes}`).first()).toBeVisible();
-  await stepsSettled(page);
-  await page.evaluate(async () => {
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    window.dispatchEvent(new Event('recorded'));
-  });
-  return recorded;
+  const frames = await recordWhile(
+    sample,
+    async () => {
+      await go();
+      await expect(page.locator(`.card ${boxes}`).first()).toBeVisible();
+      await stepsSettled(page);
+    },
+    50,
+  );
+  return frames.filter((heights) => heights !== '');
 }
 
 function expectOneSize(frames: readonly string[]): void {

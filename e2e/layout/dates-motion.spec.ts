@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesWhile, nextFrames } from './card-frames.js';
+import { expectSmooth, framesWhile, nextFrames, recordWhile } from './card-frames.js';
 import { openDates } from './times-step.js';
 
 // With motion: it watches the card as it grows and shrinks.
@@ -97,37 +97,31 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
   await openDates(page, { running: true });
   await toMonth(page, 'Julio 2026');
   const step = currentStep(page);
-  const recording = step.locator('.calendar').evaluate(
-    (calendar) =>
-      new Promise<{ uncovering: number; shown: number; past: number }>((resolve) => {
-        const grid = calendar.querySelector('.weeks .grid:not(.glimpse)');
-        const monday = calendar.querySelector('.weekday');
-        let uncovering = 0;
-        let shown = 0;
-        let past = 0;
-        const start = performance.now();
-        const frame = (): void => {
-          const edge = calendar.getBoundingClientRect().bottom;
-          if (grid && monday && grid.getBoundingClientRect().bottom > edge) {
-            uncovering += 1;
-            const { left, width } = monday.getBoundingClientRect();
-            // On the first column: where 31 August, the new week's only day, comes.
-            const point = document.elementFromPoint(left + width / 2, edge - 3);
-            if (point?.closest('.strip')) shown += 1;
-            if (document.elementFromPoint(left + width / 2, edge + 3)?.closest('.strip')) past += 1;
-          }
-          if (performance.now() - start < 1200) requestAnimationFrame(frame);
-          else resolve({ uncovering, shown, past });
-        };
-        requestAnimationFrame(frame);
-      }),
-  );
-  await press(page, step.getByRole('button', { name: 'Mes siguiente', exact: true }));
-  const { uncovering, shown, past } = await recording;
+  const sample = await step.locator('.calendar').evaluateHandle((calendar) => {
+    const grid = calendar.querySelector('.weeks .grid:not(.glimpse)');
+    const monday = calendar.querySelector('.weekday');
+    if (!grid || !monday) throw new Error('No grid, or no weekday');
+    return (): { shown: boolean; past: boolean } | null => {
+      const edge = calendar.getBoundingClientRect().bottom;
+      if (grid.getBoundingClientRect().bottom <= edge) return null;
+      const { left, width } = monday.getBoundingClientRect();
+      // On the first column: where 31 August, the new week's only day, comes.
+      const at = (y: number): boolean =>
+        Boolean(document.elementFromPoint(left + width / 2, y)?.closest('.strip'));
+      return { shown: at(edge - 3), past: at(edge + 3) };
+    };
+  });
+  const uncovering = (
+    await recordWhile(
+      sample,
+      () => press(page, step.getByRole('button', { name: 'Mes siguiente', exact: true })),
+      1200,
+    )
+  ).filter((frame) => frame !== null);
 
-  expect(uncovering).toBeGreaterThan(3);
-  expect(shown).toBe(uncovering);
-  expect(past).toBe(0);
+  expect(uncovering.length).toBeGreaterThan(3);
+  expect(uncovering.filter(({ shown }) => !shown)).toEqual([]);
+  expect(uncovering.filter(({ past }) => past)).toEqual([]);
 });
 
 test("the options editor's calendar grows and shrinks smoothly with the weeks of its months", async ({

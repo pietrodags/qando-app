@@ -42,9 +42,10 @@ async function relayed(
   selectors: { readonly going: string; readonly coming: string; readonly words: string },
   act: () => Promise<void>,
 ): Promise<Moment[]> {
-  const relay = page.evaluate(
-    ({ going, coming, words }) =>
-      new Promise<Moment[]>((resolve) => {
+  // Watching before `act` starts: begun after it, it would wait for a change already made.
+  const relay = await page.evaluateHandle(
+    ({ going, coming, words }) => ({
+      moments: new Promise<Moment[]>((resolve) => {
         const card = (selector: string): Card | null => {
           const element = document.querySelector(selector);
           if (!element) return null;
@@ -80,10 +81,11 @@ async function relayed(
         });
         started.observe(document, { attributeFilter: ['inert'], subtree: true });
       }),
+    }),
     selectors,
   );
   await act();
-  return relay;
+  return relay.evaluate(({ moments }) => moments);
 }
 
 async function expectRelay(
