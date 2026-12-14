@@ -12,7 +12,8 @@ test.use({
   viewport: { width: 380, height: 2000 },
   timezoneId: 'Europe/Madrid',
 });
-// Not in the test's body: there every other project would launch its browser only to skip it.
+// Here, not in the test's body: there every other project would launch the test's own browser,
+// only to skip it.
 test.skip(() => test.info().project.name !== 'layout phone', 'once, with the phone');
 
 /** How wide a scrollbar the page shows now. */
