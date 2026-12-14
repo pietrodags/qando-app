@@ -246,8 +246,29 @@ test("the account deletion's answers travel with its bottom edge also when the c
   const frames = await answersWhile(dialog, async () => {
     await send.click();
   });
-
   expectAnswersAtEdge(frames, frames.at(-1)?.gaps[0] ?? NaN);
+
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Cuenta de / })
+    .click();
+  await page.locator('#account-menu').getByText(ANA.email, { exact: true }).hover();
+  await page.getByRole('button', { name: 'Eliminar mi cuenta', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: '¿Eliminar tu cuenta?' })).toBeVisible();
+  asked = 0;
+  await send.click();
+  await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
+  await still(page, dialog);
+  await expect
+    .poll(() => dialog.locator('.card').evaluate((card) => card.getAnimations().length))
+    .toBe(0);
+  // Held, the notice has not started folding as the code comes: the card has not moved yet.
+  const heights = await heldHeights(page, dialog.locator('.card'), async () => {
+    await send.click();
+    await expect(dialog.getByLabel('Código', { exact: true })).toBeAttached();
+  });
+  expectGlides(heights);
 });
 
 test("what is said of an account deletion's code not sent unfolds with its room, and folds with it", async ({

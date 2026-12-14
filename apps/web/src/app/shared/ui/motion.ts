@@ -394,7 +394,9 @@ export class Motion {
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
     if (around === null) {
-      this.glide(engine, box, { fills: coming, feet: [going, coming], from: roomOf(going) });
+      // As it was drawn: what folded in it may have left the flow as it went.
+      const from = roomOf(going, this.drawn.get(going));
+      this.glide(engine, box, { fills: coming, feet: [going, coming], from });
     } else if (around.parentElement !== null) {
       const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
