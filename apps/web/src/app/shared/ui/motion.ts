@@ -622,7 +622,7 @@ export function provideMotion(): EnvironmentProviders {
  * A block that unfolds as it opens and folds before it closes; shown at once when it opens with
  * the first render of its directive. Opened again while it folds, it turns round, or, when
  * `renews`, a new block from `show` takes its place at once and unfolds from as far as it had
- * folded. `hide` is told once it has folded.
+ * folded. `hide` is told once it has folded, unless its view is gone by then.
  */
 class Folding {
   private block: HTMLElement | null = null;
