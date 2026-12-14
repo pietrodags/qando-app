@@ -457,6 +457,7 @@ test('what is said of a check held back in the account deletion folds with its r
   // Recorded only once the wait had ended, the frames would hold no fold, and pass.
   expect(frames[0]?.said).toContain('Podrás probar de nuevo');
   expect(frames.at(-1)?.said).toBe('');
+  expect((frames[0]?.height ?? NaN) - (frames.at(-1)?.height ?? NaN)).toBeGreaterThan(10);
   expectNoJump(
     frames.map(({ height }) => height),
     12,
