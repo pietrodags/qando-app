@@ -1,6 +1,6 @@
 import { type APIResponse, type Locator, type Page, expect } from '@playwright/test';
 import { type DataTable, createBdd } from 'playwright-bdd';
-import { test } from './fixtures.js';
+import { sessionCookie, test } from './fixtures.js';
 import {
   calendar,
   datesOnScreen,
@@ -134,15 +134,6 @@ async function nameQuestionAnswered(page: Page): Promise<void> {
       }),
     '/api/me/organizer-name',
   );
-}
-
-/**
- * By its cookie alone: a session the server has ended counts too, though the page then asks for no
- * name, and a wait for that question lasts until the step's time runs out.
- */
-async function hasSession(page: Page): Promise<boolean> {
-  const cookies = await page.context().cookies();
-  return cookies.some(({ name }) => name.endsWith('session_token'));
 }
 
 Then('step 1 has one field, {string}', async ({ page }, label: string) => {
@@ -1548,7 +1539,7 @@ export async function reachLastStep(
   await onLastStep(page);
   // With a session the page asks for the name of the account's last event and may write it into
   // the field on its own: between `fill`'s focus and its typing, it would end up before the name.
-  if (await hasSession(page)) await nameQuestionAnswered(page);
+  if (await sessionCookie(page.context(), page.url())) await nameQuestionAnswered(page);
   await nameField(page).fill(name);
 }
 

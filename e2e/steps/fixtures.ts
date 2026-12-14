@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { APIRequestContext, BrowserContext, Page, Request } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Cookie, Page, Request } from '@playwright/test';
 import {
   openSeeder,
   type EventSeed,
@@ -230,6 +230,14 @@ export class MySignIn {
   readonly wrongCodes: string[] = [];
   /** The private page the scenario opened without a session: where signing in comes back to. */
   askedFrom = '';
+}
+
+export async function sessionCookie(
+  context: BrowserContext,
+  url: string,
+): Promise<Cookie | undefined> {
+  const cookies = await context.cookies(url);
+  return cookies.find(({ name }) => name.endsWith('session_token'));
 }
 
 export class MySession {
