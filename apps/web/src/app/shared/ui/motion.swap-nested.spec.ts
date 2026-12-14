@@ -315,6 +315,55 @@ describe('Swap, of parts inside another part', () => {
       expect(TestBed.inject(Motion).growth(get(fixture, '.card'))).toBeCloseTo(12.5, 1);
     });
   });
+  it('glides a box that holds nothing but its parts itself, not the box of the part around: what is under it in that part follows it', async () => {
+    await TestBed.inject(Motion).load();
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = TestBed.createComponent(LinesHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    // Two lines, where the check takes one.
+    root.querySelector('.hint')?.setAttribute('data-height', '40');
+    resizes.draw();
+
+    fixture.componentInstance.shown.set('checking');
+    await fixture.whenStable();
+    const line = root.querySelector<HTMLElement>('.line');
+    expect(line?.style.height).toBe('40px');
+    expect(line?.style.clipPath).toBe(
+      'inset(-100vh -100vw calc(-1 * var(--glide-overhang, 0px)) -100vw)',
+    );
+    expect(root.querySelector<HTMLElement>('.box')?.getAttribute('style') ?? '').toBe('');
+
+    clock.advance(200);
+    expect(parseFloat(line?.style.height ?? '')).toBeCloseTo(22.5, 1);
+    expect(root.querySelector<HTMLElement>('.box')?.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('changes a part marked `cut` by cut while its box glides, the box gliding on from where it is to the part that comes', async () => {
+    await TestBed.inject(Motion).load();
+    TestBed.inject(Motion).curve.set('smooth');
+    const fixture = TestBed.createComponent(LinesHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector('.hint')?.setAttribute('data-height', '40');
+    fixture.componentInstance.shown.set('checking');
+    await fixture.whenStable();
+    clock.advance(100);
+    const line = root.querySelector<HTMLElement>('.line');
+    const checking = root.querySelector('.checking');
+
+    fixture.componentInstance.shown.set('error');
+    await fixture.whenStable();
+    // Off the page, as a browser lays it out.
+    checking?.setAttribute('data-height', '0');
+
+    expect(checking?.isConnected).toBe(false);
+    expect(root.querySelector<HTMLElement>('.error .text')?.style.opacity).toBe('');
+    expect(parseFloat(line?.style.height ?? '')).toBeCloseTo(28.44, 1);
+    clock.advance(200);
+    expect(parseFloat(line?.style.height ?? '')).toBeCloseTo(21.05, 1);
+  });
+
   it('ends a crossfade still running in its box as a part marked `cut` changes by cut', async () => {
     await TestBed.inject(Motion).load();
     const fixture = TestBed.createComponent(LinesHost);

@@ -372,9 +372,10 @@ export class Motion {
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
    * `gone` takes it off the page: once it has faded; at once when nothing came, nothing moves, it
    * is in something hidden or the parts change by cut.
-   * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
-   * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
-   * also when several of them change at once.
+   * Parts inside another part, in a box that holds more than them (a column of the summary, its
+   * boxes or its hours under its header), glide the box of the part around them instead, from how
+   * tall it was last drawn: the card glides once as a whole, also when several of them change at
+   * once.
    */
   giveWay(going: HTMLElement, gone: () => void): void {
     const box = going.parentElement;
@@ -384,10 +385,14 @@ export class Motion {
       gone();
       return;
     }
-    if (this.changesByCut(box, going, coming)) {
+    if (this.changesByCut(going, coming)) {
       // What was still fading out under the part that goes would show under the one that comes.
       this.crossfades.get(box)?.finish();
       gone();
+      // Its glide was to the part that went, which has no height off the page.
+      if (this.glides.has(box)) {
+        this.glide(engine, box, { fills: coming, feet: [coming], from: heightOf(box) });
+      }
       return;
     }
     this.crossfade(engine, box, { going, coming }, gone);
@@ -401,13 +406,9 @@ export class Motion {
     }
   }
 
-  /**
-   * Not while the box glides: its glide is to the height of the part that goes, which only a
-   * crossfade takes on to the one that comes.
-   */
-  private changesByCut(box: HTMLElement, going: HTMLElement, coming: HTMLElement): boolean {
+  private changesByCut(going: HTMLElement, coming: HTMLElement): boolean {
     const byCut = this.marked(going).byCut() || this.marked(coming).byCut();
-    return byCut && !this.glides.has(box) && Math.abs(roomOf(going) - roomOf(coming)) < 1;
+    return byCut && Math.abs(roomOf(going) - roomOf(coming)) < 1;
   }
 
   private crossfade(
@@ -572,7 +573,12 @@ export class Motion {
     for (const draw of draws) draw();
   }
 
+  /**
+   * The outermost part around `box`, whose own box glides in its place, when `box` holds more than
+   * its parts: its glide is to the height of the part that comes, which would leave the rest out.
+   */
   private around(box: HTMLElement): HTMLElement | null {
+    if ([...box.children].every((child) => this.marks.has(child as HTMLElement))) return null;
     let around: HTMLElement | null = null;
     for (let element: HTMLElement | null = box; element !== null; element = element.parentElement) {
       if (this.parts.has(element)) around = element;

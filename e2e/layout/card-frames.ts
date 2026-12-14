@@ -67,6 +67,49 @@ export async function recordWhile<T>(
   return recording.end(ms);
 }
 
+const FRAME_MS = 16;
+
+/**
+ * What `sample` answers in each frame from before `act` starts, the page's clock held from then
+ * and, once `act` ends, moved on `FRAME_MS` a drawn frame for `ms`. The motion counts its time by
+ * that clock, so it moves a frame's way between two frames however slowly the browser draws: a
+ * cut shows as one step, and a browser that draws none for a while makes none.
+ */
+export async function framesStepped<T>(
+  page: Page,
+  sample: JSHandle<() => T>,
+  act: () => Promise<void>,
+  ms: number,
+): Promise<T[]> {
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
+  return recordWhile(
+    sample,
+    async () => {
+      await act();
+      let now = await page.evaluate(() => Date.now());
+      for (let moved = 0; moved < ms; moved += FRAME_MS) {
+        now += FRAME_MS;
+        await page.clock.setFixedTime(now);
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await page.clock.setSystemTime(now);
+    },
+    0,
+  );
+}
+
+/**
+ * Where the lines under the code step's line start ("Reenviar código", the spam's), down from the
+ * top of the one code step in `within`.
+ */
+export async function linesUnderCode(within: Locator): Promise<JSHandle<() => number>> {
+  return within.locator('app-code-step').evaluateHandle((step) => () => {
+    const lines = step.querySelector('.more');
+    if (lines === null) throw new Error('No lines under the code');
+    return lines.getBoundingClientRect().top - step.getBoundingClientRect().top;
+  });
+}
+
 async function heldFrames<T extends { readonly card: number; readonly at: number }>(
   page: Page,
   sample: JSHandle<() => T>,

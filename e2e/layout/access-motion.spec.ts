@@ -1,6 +1,13 @@
 // The API is answered here, so no email is sent, no session is opened and no assistant connected.
-import { expect, type JSHandle, type Locator, type Page, test } from '@playwright/test';
-import { expectGlides, expectSmooth, heldHeights, recordWhile } from './card-frames.js';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import {
+  expectGlides,
+  expectSmooth,
+  framesStepped,
+  heldHeights,
+  linesUnderCode,
+  recordWhile,
+} from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -120,6 +127,37 @@ test('the line under the code changes by cut, the card not moving by a pixel', a
     expect(Math.max(...heights) - Math.min(...heights), all).toBeLessThan(0.5);
   }
   expect(Math.abs((refused[0] ?? NaN) - (checking[0] ?? NaN))).toBeLessThan(0.5);
+});
+
+test('the lines under the code follow its line as a check that failed takes its place, frame by frame', async ({
+  page,
+}) => {
+  await openSignIn(page);
+  let answer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/auth/sign-in', async (route) => {
+    await answered;
+    await route.fulfill({ status: 500, json: errorOf('INTERNAL') });
+  });
+  await page.getByLabel('Tu email').fill(ANA.email);
+  await page.getByRole('button', { name: 'Enviar código' }).click();
+  await page.getByLabel('Código').fill('482915');
+  await expect(page.getByRole('status').filter({ hasText: 'Comprobando' })).toBeVisible();
+  await still(page);
+
+  const tops = await framesStepped(
+    page,
+    await linesUnderCode(card(page)),
+    async () => {
+      answer();
+      await expect(page.getByText('No se ha podido comprobar el código.')).toBeVisible();
+    },
+    600,
+  );
+
+  expectGlides(tops);
 });
 
 async function openDeletion(
@@ -348,36 +386,27 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   }
 });
 
-const FRAME_MS = 16;
+test("the lines under the account deletion's code follow its hint as the check takes its place, frame by frame", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'only there the hint takes two lines');
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
+  await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  await expect(dialog.getByLabel('Código', { exact: true })).toBeFocused();
+  await still(page, dialog);
 
-/**
- * What `sample` answers in each frame from before `act` starts, the page's clock held from then
- * and, once `act` ends, moved on `FRAME_MS` a drawn frame for `ms`. The motion counts its time by
- * that clock, so it moves a frame's way between two frames however slowly the browser draws: a
- * cut shows as one step, and a browser that draws none for a while makes none.
- */
-async function framesStepped<T>(
-  page: Page,
-  sample: JSHandle<() => T>,
-  act: () => Promise<void>,
-  ms: number,
-): Promise<T[]> {
-  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
-  return recordWhile(
-    sample,
+  const tops = await framesStepped(
+    page,
+    await linesUnderCode(dialog),
     async () => {
-      await act();
-      let now = await page.evaluate(() => Date.now());
-      for (let moved = 0; moved < ms; moved += FRAME_MS) {
-        now += FRAME_MS;
-        await page.clock.setFixedTime(now);
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-      }
-      await page.clock.setSystemTime(now);
+      await dialog.getByLabel('Código', { exact: true }).fill('482915');
+      await expect(dialog.locator('.checking')).toBeVisible();
     },
-    0,
+    600,
   );
-}
+
+  expectGlides(tops);
+});
 
 /**
  * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
