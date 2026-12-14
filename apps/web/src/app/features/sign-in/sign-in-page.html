@@ -1,53 +1,54 @@
 <main class="page">
   <section class="card" appArrival>
-    @if (sent(); as sent) {
-      <app-sign-in-code
-        [email]="sent.email"
-        [resendAfterSeconds]="sent.resendAfterSeconds"
-        [connectionRequest]="connectionRequest"
-        (signedIn)="signedIn($event)"
-        (changeEmail)="changeEmail()"
-      />
-    } @else {
-      <div class="step">
-        <h1 class="title">{{ 'pages.signIn.title' | transloco }}</h1>
-        <p class="lead">{{ 'signIn.email.lead' | transloco }}</p>
+    <div class="steps">
+      @if (sent(); as sent) {
+        <app-sign-in-code
+          appSwap="brief"
+          [email]="sent.email"
+          [resendAfterSeconds]="sent.resendAfterSeconds"
+          [connectionRequest]="connectionRequest"
+          (signedIn)="signedIn($event)"
+          (changeEmail)="changeEmail()"
+        />
+      } @else {
+        <div class="step" appSwap="brief">
+          <h1 class="title">{{ 'pages.signIn.title' | transloco }}</h1>
+          <p class="lead">{{ 'signIn.email.lead' | transloco }}</p>
 
-        <form class="form" [formRoot]="fields">
-          <label class="label" for="sign-in-email">{{ 'signIn.email.label' | transloco }}</label>
-          <input
-            #emailField
-            id="sign-in-email"
-            class="field"
-            type="email"
-            autocomplete="email"
-            autocapitalize="none"
-            spellcheck="false"
-            [formField]="fields.email"
-            [attr.aria-invalid]="invalid() ? 'true' : null"
-            [attr.aria-describedby]="invalid() ? 'sign-in-email-error' : null"
-            (input)="invalid.set(false)"
-          />
-          <button class="action" type="submit" [disabled]="!canSend()">
-            {{ 'signIn.email.send' | transloco }}
-          </button>
-        </form>
+          <form class="form" [formRoot]="fields">
+            <label class="label" for="sign-in-email">{{ 'signIn.email.label' | transloco }}</label>
+            <input
+              #emailField
+              id="sign-in-email"
+              class="field"
+              type="email"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              [formField]="fields.email"
+              [attr.aria-invalid]="invalid() ? 'true' : null"
+              [attr.aria-describedby]="invalid() ? 'sign-in-email-error' : null"
+              (input)="invalid.set(false)"
+            />
+            <button class="action" type="submit" [disabled]="!canSend()">
+              {{ 'signIn.email.send' | transloco }}
+            </button>
+          </form>
 
-        @if (invalid()) {
-          <p id="sign-in-email-error" class="error" role="alert">
+          <p id="sign-in-email-error" class="error" role="alert" *appUnfold="invalid()">
             {{ 'signIn.email.invalid' | transloco }}
           </p>
-        }
-        <app-failure-notice
-          class="error"
-          [failure]="failure()"
-          failedKey="signIn.email.notSent"
-          limitedKey="signIn.tooManyCodes"
-          waitKey="signIn.tooManyCodesWait"
-        />
-        <p class="first-time">{{ 'signIn.email.firstTime' | transloco }}</p>
-        <p class="privacy"><app-privacy-link /></p>
-      </div>
-    }
+          <app-failure-notice
+            class="error"
+            [failure]="failure()"
+            failedKey="signIn.email.notSent"
+            limitedKey="signIn.tooManyCodes"
+            waitKey="signIn.tooManyCodesWait"
+          />
+          <p class="first-time">{{ 'signIn.email.firstTime' | transloco }}</p>
+          <p class="privacy"><app-privacy-link /></p>
+        </div>
+      }
+    </div>
   </section>
 </main>

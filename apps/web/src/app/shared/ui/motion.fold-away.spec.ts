@@ -1,0 +1,109 @@
+import { Component, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { FoldAway, Motion } from './motion';
+
+@Component({
+  imports: [FoldAway],
+  styles: 'li { height: 30px; padding: 4px 0; }',
+  template: `@if (shown()) {
+    <ul>
+      @for (row of rows(); track row) {
+        <li appFoldAway>
+          <button type="button">{{ row }}</button>
+        </li>
+      }
+    </ul>
+  }`,
+})
+class Host {
+  readonly shown = signal(true);
+  readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
+}
+
+describe('FoldAway', () => {
+  let clock: MotionClock;
+
+  beforeEach(() => {
+    // A row that leaves is held on the page by Angular's leave animations, off in tests by
+    // default.
+    TestBed.configureTestingModule({ animationsEnabled: true });
+    installTestScreen();
+    clock = installMotionClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
+
+  async function render({ loaded = true }: { loaded?: boolean } = {}): Promise<
+    ComponentFixture<Host>
+  > {
+    if (loaded) await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  function rows(fixture: ComponentFixture<Host>): HTMLElement[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li')];
+  }
+
+  function row(fixture: ComponentFixture<Host>, text: string): HTMLElement | undefined {
+    return rows(fixture).find((found) => found.textContent.trim() === text);
+  }
+
+  async function leave(fixture: ComponentFixture<Host>, text: string): Promise<void> {
+    fixture.componentInstance.rows.update((all) => all.filter((each) => each !== text));
+    await fixture.whenStable();
+  }
+
+  it('folds a row that leaves before it goes, out of reach meanwhile', async () => {
+    const fixture = await render();
+    const going = row(fixture, 'ChatGPT');
+
+    await leave(fixture, 'ChatGPT');
+
+    expect(going?.isConnected).toBe(true);
+    expect(going?.inert).toBe(true);
+    clock.advance(200);
+    expect(parseFloat(going?.style.height ?? '')).toBeGreaterThan(0);
+    expect(parseFloat(going?.style.height ?? '')).toBeLessThan(30);
+    clock.advance(200);
+    await vi.waitFor(() => {
+      expect(going?.isConnected).toBe(false);
+    });
+    expect(rows(fixture).map((found) => found.textContent.trim())).toEqual(['Claude', 'Gemini']);
+  });
+
+  it('takes the focus out of a row that leaves', async () => {
+    const fixture = await render();
+    row(fixture, 'ChatGPT')?.querySelector('button')?.focus();
+
+    await leave(fixture, 'ChatGPT');
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('takes a row away at once while nothing moves', async () => {
+    const fixture = await render({ loaded: false });
+
+    await leave(fixture, 'ChatGPT');
+
+    await vi.waitFor(() => {
+      expect(row(fixture, 'ChatGPT')).toBeUndefined();
+    });
+  });
+
+  it('takes the rows away at once with what holds them', async () => {
+    const fixture = await render();
+
+    fixture.componentInstance.shown.set(false);
+    await fixture.whenStable();
+
+    await vi.waitFor(() => {
+      expect(rows(fixture)).toEqual([]);
+    });
+  });
+});

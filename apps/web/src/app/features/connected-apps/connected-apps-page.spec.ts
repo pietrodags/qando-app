@@ -251,6 +251,7 @@ describe('ConnectedAppsPage', () => {
     );
     await settle();
     TestBed.tick();
+    await settle();
 
     expect(rows().map((each) => text(each.querySelector('.title')))).toEqual(['ChatGPT']);
     expect(document.activeElement).toBe(page().querySelector('h1'));

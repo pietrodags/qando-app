@@ -26,56 +26,63 @@
   />
 </form>
 
-@if (isVoid()) {
-  <!-- Never disabled, so it can take the cursor the field loses; it does nothing while off. -->
-  <button
-    #sendNew
-    class="send-new"
-    type="button"
-    [attr.aria-disabled]="canSend() ? null : 'true'"
-    (click)="sendCode()"
-  >
-    {{
-      resendWait() > 0
-        ? ('signIn.code.sendNewIn' | transloco: { seconds: resendWait() })
-        : ('signIn.code.sendNew' | transloco)
-    }}
-  </button>
-}
-@if (checking()) {
-  <p class="checking" role="status">
-    <span class="spinner" aria-hidden="true"></span>
-    {{ checkingKey() | transloco }}
-  </p>
-} @else if (refusal(); as refusal) {
-  <p class="error" role="alert">
-    @switch (refusal.kind) {
-      @case ('wrong') {
-        {{ 'signIn.code.wrong' | transloco: { attemptsLeft: refusal.attemptsLeft } }}
-      }
-      @case ('expired') {
-        {{ 'signIn.code.expired' | transloco }}
-      }
-      @case ('tooManyAttempts') {
-        {{ 'signIn.code.tooManyAttempts' | transloco }}
-      }
-    }
-  </p>
-} @else if (showsHint()) {
-  <p id="sign-in-code-hint" class="hint">{{ hintKey() | transloco }}</p>
-} @else {
-  <app-failure-notice
-    class="error"
-    [failure]="checkFailure()"
-    failedKey="signIn.code.notChecked"
-    waitKey="signIn.code.rateLimited"
-  />
-  @if (canRetry()) {
-    <button class="link retry" type="button" (click)="check()">
-      {{ 'common.retry' | transloco }}
-    </button>
+<!-- Never disabled, so it can take the cursor the field loses; it does nothing while off. -->
+<button
+  #sendNew
+  class="send-new"
+  type="button"
+  *appUnfold="isVoid()"
+  [attr.aria-disabled]="canSend() ? null : 'true'"
+  (click)="sendCode()"
+>
+  {{
+    resendWait() > 0
+      ? ('signIn.code.sendNewIn' | transloco: { seconds: resendWait() })
+      : ('signIn.code.sendNew' | transloco)
+  }}
+</button>
+<div class="line">
+  @if (checking()) {
+    <div appSwap="cut">
+      <p class="checking" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        {{ checkingKey() | transloco }}
+      </p>
+    </div>
+  } @else if (refusal(); as refusal) {
+    <div appSwap="cut">
+      <p class="error" role="alert">
+        @switch (refusal.kind) {
+          @case ('wrong') {
+            {{ 'signIn.code.wrong' | transloco: { attemptsLeft: refusal.attemptsLeft } }}
+          }
+          @case ('expired') {
+            {{ 'signIn.code.expired' | transloco }}
+          }
+          @case ('tooManyAttempts') {
+            {{ 'signIn.code.tooManyAttempts' | transloco }}
+          }
+        }
+      </p>
+    </div>
+  } @else if (showsHint()) {
+    <div appSwap="cut">
+      <p id="sign-in-code-hint" class="hint">{{ hintKey() | transloco }}</p>
+    </div>
+  } @else {
+    <div appSwap="cut">
+      <app-failure-notice
+        class="error"
+        [failure]="checkFailure()"
+        failedKey="signIn.code.notChecked"
+        waitKey="signIn.code.rateLimited"
+      />
+      <button class="link retry" type="button" *appUnfold="canRetry()" (click)="check()">
+        {{ 'common.retry' | transloco }}
+      </button>
+    </div>
   }
-}
+</div>
 
 <app-failure-notice
   class="error"
@@ -86,15 +93,19 @@
 />
 
 <div class="more">
-  @if (!isVoid()) {
-    <button class="link" type="button" [disabled]="!canSend()" (click)="sendCode()">
-      {{
-        resendWait() > 0
-          ? ('signIn.code.resendIn' | transloco: { seconds: resendWait() })
-          : ('signIn.code.resend' | transloco)
-      }}
-    </button>
-  }
+  <button
+    class="link resend"
+    type="button"
+    *appUnfold="!isVoid()"
+    [disabled]="!canSend()"
+    (click)="sendCode()"
+  >
+    {{
+      resendWait() > 0
+        ? ('signIn.code.resendIn' | transloco: { seconds: resendWait() })
+        : ('signIn.code.resend' | transloco)
+    }}
+  </button>
   <p>{{ 'signIn.code.spam' | transloco }}</p>
   <ng-content />
 </div>

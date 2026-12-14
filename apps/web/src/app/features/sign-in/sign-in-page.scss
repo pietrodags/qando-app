@@ -21,11 +21,18 @@
   background: var(--q-card-highlight), var(--q-card-bg);
   box-shadow: var(--q-shadow-card);
 
-  @include arrival.card(('> .step > *'));
+  @include arrival.card(('> .steps > .step > *'));
 
   @include bp.from-tablet {
     padding: var(--q-space-12) var(--q-space-10) var(--q-space-11);
   }
+}
+
+// The box whose parts take each other's place (`Swap`), laid out without collapsing their margins
+// through them.
+.steps {
+  display: flex;
+  flex-direction: column;
 }
 
 .step {

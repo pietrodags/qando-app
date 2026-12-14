@@ -58,8 +58,11 @@ const FOLDED = {
   marginBottom: 0,
   paddingTop: 0,
   paddingBottom: 0,
+  borderTopWidth: 0,
+  borderBottomWidth: 0,
 };
-const UNFOLD_WRITES = 'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,overflowY';
+const UNFOLD_WRITES =
+  'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,borderTopWidth,borderBottomWidth,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
 /**
@@ -73,6 +76,7 @@ interface Marks {
   foot: HTMLElement | null;
   readonly cuts: HTMLElement[];
   readonly brief: () => boolean;
+  readonly byCut: () => boolean;
 }
 
 /**
@@ -219,8 +223,8 @@ export class Motion {
   ): Unfolding | null {
     const engine = this.playing();
     if (engine === null) return null;
-    // Read before the tween writes `FOLDED`: its height with its padding, as every box is
-    // measured, and the room its styles give it.
+    // Read before the tween writes `FOLDED`: its height with its padding and borders, as every box
+    // is measured, and the room its styles give it.
     const own = getComputedStyle(block);
     const tween = engine.fromTo(
       block,
@@ -232,6 +236,8 @@ export class Motion {
         marginBottom: own.marginBottom,
         paddingTop: own.paddingTop,
         paddingBottom: own.paddingBottom,
+        borderTopWidth: own.borderTopWidth,
+        borderBottomWidth: own.borderBottomWidth,
         overflowY: 'clip',
         duration: MOTION_SECONDS,
         ease: MOTION_EASES[this.curve()],
@@ -364,8 +370,8 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
-   * `gone` takes it off the page: once it has faded, at once when nothing came, nothing moves or it
-   * is in something hidden.
+   * `gone` takes it off the page: once it has faded; at once when nothing came, nothing moves, it
+   * is in something hidden or the parts change by cut.
    * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
    * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
    * also when several of them change at once.
@@ -378,6 +384,12 @@ export class Motion {
       gone();
       return;
     }
+    if (this.changesByCut(box, going, coming)) {
+      // What was still fading out under the part that goes would show under the one that comes.
+      this.crossfades.get(box)?.finish();
+      gone();
+      return;
+    }
     this.crossfade(engine, box, { going, coming }, gone);
     // Measured with the part that goes out of the flow: what fills the box is as it will be.
     const around = this.around(box);
@@ -387,6 +399,15 @@ export class Motion {
       const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
     }
+  }
+
+  /**
+   * Not while the box glides: its glide is to the height of the part that goes, which only a
+   * crossfade takes on to the one that comes.
+   */
+  private changesByCut(box: HTMLElement, going: HTMLElement, coming: HTMLElement): boolean {
+    const byCut = this.marked(going).byCut() || this.marked(coming).byCut();
+    return byCut && !this.glides.has(box) && Math.abs(roomOf(going) - roomOf(coming)) < 1;
   }
 
   private crossfade(
@@ -560,7 +581,7 @@ export class Motion {
   }
 
   private marked(part: HTMLElement): Marks {
-    return this.marks.get(part) ?? { foot: null, cuts: [], brief: () => false };
+    return this.marks.get(part) ?? { foot: null, cuts: [], brief: () => false, byCut: () => false };
   }
 
   private fading(part: HTMLElement): HTMLElement[] {
@@ -780,20 +801,58 @@ export class Unfolded {
 }
 
 /**
+ * On an element that a `@for` takes away, such as a row of a list: it folds before it goes, out of
+ * reach meanwhile, and what is under it follows. It goes at once when none of the elements beside
+ * it stays, as when what holds them goes.
+ */
+@Directive({ selector: '[appFoldAway]', host: { '(animate.leave)': 'leave($event)' } })
+export class FoldAway {
+  private readonly motion = inject(Motion);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  protected leave(event: AnimationCallbackEvent): void {
+    const { host } = this;
+    // Marked as leaving for those beside it; and `inert` reaches the focus only once the page is
+    // next drawn.
+    host.inert = true;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
+    // Once every element that leaves with it is marked.
+    queueMicrotask(() => {
+      const stays = [...(host.parentElement?.children ?? [])].some(
+        (other) => other !== host && !(other as HTMLElement).inert,
+      );
+      const folding = stays
+        ? this.motion.unfolding(host, 1, {
+            unfolded: () => undefined,
+            folded: () => {
+              event.animationComplete();
+            },
+          })
+        : null;
+      if (folding === null) event.animationComplete();
+      else folding.fold();
+    });
+  }
+}
+
+/**
  * On each of the parts that take each other's place in one box: the branches of an `@if` and its
  * `@else` that hold nothing else. A part that goes with none coming, as when what holds the box
  * goes, leaves at once. `appSwap="brief"` on either part: the one that goes fades out as the one
  * that comes fades in, both quicker, for large parts whose texts would show over each other.
+ * `appSwap="cut"` on either part, for texts: where the box keeps its height they change at once.
  */
 @Directive({ selector: '[appSwap]', host: { '(animate.leave)': 'leave($event)' } })
 export class Swap {
-  readonly appSwap = input<'' | 'brief'>('');
+  readonly appSwap = input<'' | 'brief' | 'cut'>('');
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly marks: Marks = {
     foot: null,
     cuts: [],
     brief: () => this.appSwap() === 'brief',
+    byCut: () => this.appSwap() === 'cut',
   };
 
   constructor() {

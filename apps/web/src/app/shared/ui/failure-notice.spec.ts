@@ -2,12 +2,18 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { RequestFailure } from '../../core/api/request-failure';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { FailureNotice } from './failure-notice';
+import { Motion } from './motion';
 import noticeStyles from './failure-notice.scss' with { loader: 'text' };
 
 describe('FailureNotice', () => {
-  async function render(failure: RequestFailure | null): Promise<ComponentFixture<FailureNotice>> {
+  beforeEach(() => {
     TestBed.configureTestingModule({ imports: [FailureNotice], providers: [provideI18n()] });
+  });
+
+  async function render(failure: RequestFailure | null): Promise<ComponentFixture<FailureNotice>> {
     const fixture = TestBed.createComponent(FailureNotice);
     fixture.componentRef.setInput('failure', failure);
     fixture.componentRef.setInput('failedKey', 'vote.confirm.sendError');
@@ -92,6 +98,49 @@ describe('FailureNotice', () => {
     const fixture = await render({ kind: 'limited', seconds: 0 });
 
     expect(element(fixture).textContent.trim()).toBe('');
+  });
+
+  describe('with motion', () => {
+    let clock: MotionClock;
+
+    beforeEach(async () => {
+      installTestScreen();
+      clock = installMotionClock();
+      await TestBed.inject(Motion).load();
+    });
+
+    afterEach(() => {
+      clock.uninstall();
+    });
+
+    function said(fixture: ComponentFixture<FailureNotice>): HTMLElement | null {
+      return element(fixture).querySelector('p');
+    }
+
+    it('unfolds what it says as a failure comes, and folds it, still said, as the failure goes', async () => {
+      const fixture = await render(null);
+
+      fixture.componentRef.setInput('failure', { kind: 'failed' });
+      await fixture.whenStable();
+      expect(said(fixture)?.style.height).toBe('0px');
+      clock.advance(400);
+      expect(said(fixture)?.getAttribute('style') ?? '').toBe('');
+
+      fixture.componentRef.setInput('failure', null);
+      await fixture.whenStable();
+      clock.advance(200);
+      expect(alerted(fixture)).toEqual(['No se ha podido enviar tu voto. Inténtalo de nuevo.']);
+      clock.advance(200);
+      await vi.waitFor(() => {
+        expect(said(fixture)).toBeNull();
+      });
+    });
+
+    it('shows at once what it says as it is drawn', async () => {
+      const fixture = await render({ kind: 'failed' });
+
+      expect(said(fixture)?.getAttribute('style')).toBeNull();
+    });
   });
 
   describe('with its own text for the limit', () => {

@@ -8,7 +8,8 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 
 @Component({
   imports: [Unfold],
-  styles: '.block { height: 30px; margin: 16px 0 8px; padding: 4px 0 2px; }',
+  styles:
+    '.block { height: 30px; margin: 16px 0 8px; padding: 4px 0 2px; border: 0 solid; border-width: 1px 0 3px; }',
   template: `<p>Antes</p>
     <div class="block" *appUnfold="open()"><span>Dentro</span></div>
     <p>Después</p>`,
@@ -98,11 +99,13 @@ describe('Unfold', () => {
       'margin-bottom': '0px',
       'padding-top': '0px',
       'padding-bottom': '0px',
+      'border-top-width': '0px',
+      'border-bottom-width': '0px',
       'overflow-y': 'clip',
     });
   });
 
-  it('grows the room around the element to the room its styles give it', async () => {
+  it('grows the room around the element and its borders to those its styles give it', async () => {
     const fixture = await render(false);
     await turn(fixture, true);
 
@@ -113,6 +116,8 @@ describe('Unfold', () => {
     expect(parseFloat(style['margin-bottom'] ?? '')).toBeCloseTo(8, 0);
     expect(parseFloat(style['padding-top'] ?? '')).toBeCloseTo(4, 0);
     expect(parseFloat(style['padding-bottom'] ?? '')).toBeCloseTo(2, 0);
+    expect(parseFloat(style['border-top-width'] ?? '')).toBeCloseTo(1, 0);
+    expect(parseFloat(style['border-bottom-width'] ?? '')).toBeCloseTo(3, 0);
   });
 
   it('grows the element to the height its styles give it, its padding inside it', async () => {

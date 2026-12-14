@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   Component,
   computed,
   DestroyRef,
   DOCUMENT,
   type ElementRef,
   inject,
-  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -24,6 +22,7 @@ import { AskFirstButton } from '../../shared/ui/ask-first-button';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
+import { FoldAway, Swap } from '../../shared/ui/motion';
 import { Toaster } from '../../shared/ui/toast';
 import { longDate } from '../vote/display';
 import { ConnectorAddress } from './connector-address';
@@ -44,7 +43,9 @@ interface Row {
     AssistantName,
     ConnectorAddress,
     ErrorState,
+    FoldAway,
     LoadingState,
+    Swap,
     TranslocoPipe,
   ],
   styleUrl: './connected-apps-page.scss',
@@ -55,7 +56,6 @@ export class ConnectedAppsPage {
   private readonly locale = this.transloco.getActiveLang();
   private readonly api = inject(ApiClient);
   private readonly toaster = inject(Toaster);
-  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
 
@@ -91,20 +91,20 @@ export class ConnectedAppsPage {
       this.toaster.show(this.transloco.translate('connectedApps.disconnectFailed'));
       return;
     }
+    // Before the row starts to leave, which takes the focus out of it: the focus goes to the top
+    // of the card. Moved on meanwhile, it stays where the user put it.
+    if (this.focusLeavesWith(id)) this.heading().nativeElement.focus();
     this.applications.value.update((listed) => listed?.filter((each) => each.id !== id));
     // Not found: a connection the account no longer has. Disconnected meanwhile, connected again
     // since (under a new connection) or another account signed in, all in another tab: the list
     // is read again, to show what the account has now.
     if (status === 404) this.applications.reload();
-    afterNextRender(
-      () => {
-        // The focus left with its row: it goes to the top of the card. Moved on meanwhile, it
-        // stays where the user put it.
-        if (this.document.activeElement === this.document.body)
-          this.heading().nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+  }
+
+  private focusLeavesWith(id: string): boolean {
+    const focused = this.document.activeElement;
+    if (focused === this.document.body) return true;
+    return focused?.closest<HTMLElement>('[data-connection]')?.dataset['connection'] === id;
   }
 
   private async disconnection(id: string): Promise<number | undefined> {

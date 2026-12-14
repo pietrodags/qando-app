@@ -73,6 +73,23 @@ class BriefHost {
   readonly second = signal(false);
 }
 
+@Component({
+  imports: [Swap],
+  template: `<div class="box">
+    @if (second()) {
+      <div class="second" appSwap="cut" [attr.data-height]="secondHeight()">
+        <p class="text">Segunda</p>
+      </div>
+    } @else {
+      <div class="first" appSwap="cut" data-height="40"><p class="text">Primera</p></div>
+    }
+  </div>`,
+})
+class CutHost {
+  readonly second = signal(false);
+  readonly secondHeight = signal(40);
+}
+
 describe('Swap', () => {
   let clock: MotionClock;
 
@@ -203,6 +220,54 @@ describe('Swap', () => {
     await advance(fixture, 76);
     expect(coming.style.opacity).toBe('');
     expect(going.isConnected).toBe(false);
+  });
+
+  it("lets a part marked `cut` take the other's place at once where the box keeps its height", async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(CutHost);
+    await fixture.whenStable();
+    const going = get(fixture, '.first');
+
+    fixture.componentInstance.second.set(true);
+    await fixture.whenStable();
+
+    expect(going.isConnected).toBe(false);
+    expect(get(fixture, '.second .text').style.opacity).toBe('');
+    expect(get(fixture, '.box').style.height).toBe('');
+  });
+
+  it('crossfades parts marked `cut` as the box glides where its height changes', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(CutHost);
+    fixture.componentInstance.secondHeight.set(70);
+    await fixture.whenStable();
+    const going = get(fixture, '.first');
+
+    fixture.componentInstance.second.set(true);
+    await fixture.whenStable();
+
+    expect(going.isConnected).toBe(true);
+    expect(get(fixture, '.second .text').style.opacity).toBe('0');
+    expect(get(fixture, '.box').style.height).toBe('40px');
+  });
+
+  it('crossfades parts marked `cut` of one height while the box glides to the one that goes', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(CutHost);
+    fixture.componentInstance.secondHeight.set(70);
+    await fixture.whenStable();
+    fixture.componentInstance.second.set(true);
+    await fixture.whenStable();
+    clock.advance(100);
+    fixture.componentInstance.secondHeight.set(40);
+    await fixture.whenStable();
+    const going = get(fixture, '.second');
+
+    fixture.componentInstance.second.set(false);
+    await fixture.whenStable();
+
+    expect(going.isConnected).toBe(true);
+    expect(get(fixture, '.first .text').style.opacity).toBe('0');
   });
 
   it('lets a brief part go at once when it goes before it was seen at all', async () => {

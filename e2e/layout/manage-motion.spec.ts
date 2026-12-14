@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectShadowRoomUnderArrows } from './card-frames.js';
+import { expectGlides, expectShadowRoomUnderArrows, heldHeights } from './card-frames.js';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
@@ -66,62 +66,8 @@ async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<num
   return recording;
 }
 
-function expectGlides(heights: readonly number[]): void {
-  const first = heights[0] ?? NaN;
-  const last = heights.at(-1) ?? NaN;
-  const all = JSON.stringify(heights.map(Math.round));
-  expect(Math.abs(last - first), all).toBeGreaterThan(10);
-  const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
-  expect(Math.max(...steps), all).toBeLessThan(Math.abs(last - first) / 2);
-  const between = heights.filter(
-    (height) => Math.abs(height - first) > 1 && Math.abs(height - last) > 1,
-  );
-  expect(between.length, all).toBeGreaterThan(5);
-}
-
-async function nextFrames(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    for (let frame = 0; frame < 5; frame += 1) await new Promise(requestAnimationFrame);
-  });
-}
-
-/**
- * The card's height in each frame while `act` runs with the clock held, then for `ms` more with it
- * running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
- */
-async function heldWhile(
-  page: Page,
-  act: () => Promise<void>,
-  ms = RECORDED_MS,
-): Promise<number[]> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setFixedTime(now);
-  // The engine reads the clock once a frame.
-  await nextFrames(page);
-  const recording = card(page).evaluate(
-    (element, { recorded, held }) =>
-      new Promise<{ height: number; at: number }[]>((resolve) => {
-        const frames: { height: number; at: number }[] = [];
-        let released = NaN;
-        const frame = (): void => {
-          frames.push({ height: element.getBoundingClientRect().height, at: Date.now() });
-          if (Number.isNaN(released) && Date.now() !== held) released = performance.now();
-          if (performance.now() - released > recorded) resolve(frames);
-          else requestAnimationFrame(frame);
-        };
-        frame();
-      }),
-    { recorded: ms, held: now },
-  );
-  await act();
-  await nextFrames(page);
-  await page.clock.setSystemTime(now);
-  const frames = await recording;
-  const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
-  const held = frames.filter(({ at }) => at === now);
-  expect(held.length, all).toBeGreaterThan(5);
-  for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
-  return frames.map(({ height }) => height);
+function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
+  return heldHeights(page, card(page), act, ms);
 }
 
 /**

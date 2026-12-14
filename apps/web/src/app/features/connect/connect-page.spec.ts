@@ -7,10 +7,12 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { SignedInAccount } from '@qando/contracts';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { TestTransition } from '../../../test/scrolling-page';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { provideI18n } from '../../core/i18n/provide-i18n';
+import { Motion } from '../../shared/ui/motion';
 import { ConnectPage } from './connect-page';
 import pageStyles from './connect-page.scss' with { loader: 'text' };
 
@@ -660,6 +662,44 @@ describe('ConnectPage', () => {
       expect(left).toEqual([back]);
     });
 
+    describe('with motion', () => {
+      let clock: MotionClock;
+
+      beforeEach(async () => {
+        installTestScreen();
+        clock = installMotionClock();
+        await TestBed.inject(Motion).load();
+      });
+
+      afterEach(() => {
+        clock.uninstall();
+      });
+
+      it('unfolds under the buttons that the answer could not be sent, and folds it as it is sent again', async () => {
+        await renderAsked();
+        button('Permitir').click();
+        await pass();
+        httpTesting
+          .expectOne(consent)
+          .flush(errorBody('INTERNAL_ERROR'), { status: 500, statusText: 'x' });
+        await pass();
+
+        const shown = element().querySelector<HTMLElement>('app-failure-notice');
+        expect(shown?.style.height).toBe('0px');
+        clock.advance(400);
+        expect(shown?.getAttribute('style') ?? '').toBe('');
+
+        button('Permitir').click();
+        await pass();
+        expect(notice()).toBe('No se ha podido enviar tu respuesta. Inténtalo de nuevo.');
+        clock.advance(400);
+        await pass();
+        expect(element().querySelector('app-failure-notice')).toBeNull();
+        httpTesting.expectOne(consent).flush({ redirect: true, url: back });
+        await pass();
+      });
+    });
+
     it('says so when the answer never reaches the authorization server', async () => {
       await renderAsked();
       button('Permitir').click();
@@ -689,7 +729,7 @@ describe('ConnectPage', () => {
       await pass(29_000);
       expect(buttons().map((found) => found.disabled)).toEqual([true, true]);
       await pass(1_000);
-      expect(notice()).toBe('');
+      expect(element().querySelector('app-failure-notice')).toBeNull();
       expect(buttons().map((found) => found.disabled)).toEqual([false, false]);
 
       button('Permitir').click();
