@@ -350,7 +350,6 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   }
 });
 
-/** The card's height at each frame for `ms`. */
 function heightsFor(card: Locator, ms: number): Promise<number[]> {
   return card.evaluate(
     (element, ms) =>
