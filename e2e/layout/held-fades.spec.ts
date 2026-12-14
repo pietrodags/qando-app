@@ -32,11 +32,12 @@ test('holdFades holds once its action starts a fade, not for one under way befor
     element.style.translate = '100px';
   });
 
-  await holdFades(line, 0.5, () =>
-    line.evaluate((element) => {
+  await holdFades(line, 0.5, async () => {
+    await page.waitForTimeout(100);
+    await line.evaluate((element) => {
       element.style.opacity = '0';
-    }),
-  );
+    });
+  });
 
   expect(await opacity(line)).toBeCloseTo(0.5, 1);
 });
