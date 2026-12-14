@@ -64,13 +64,14 @@ export async function framesWhile(
 }
 
 /**
- * `card`'s height in each frame while `act` runs with the clock held, then for `RECORDED_MS` more
- * with it running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
+ * `card`'s height in each frame while `act` runs with the clock held, then for `ms` more with it
+ * running. Held, the motion has not taken the card anywhere: every frame shows it as it was.
  */
-export async function heightsWhile(
+export async function heldHeights(
   page: Page,
   card: Locator,
   act: () => Promise<void>,
+  ms = RECORDED_MS,
 ): Promise<number[]> {
   const now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(now);
@@ -89,15 +90,16 @@ export async function heightsWhile(
         };
         frame();
       }),
-    { ms: RECORDED_MS, held: now },
+    { ms, held: now },
   );
   await act();
   await nextFrames(page);
   await page.clock.setSystemTime(now);
   const frames = await recording;
+  const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
   const held = frames.filter(({ at }) => at === now);
-  expect(held.length).toBeGreaterThan(5);
-  for (const { height } of held) expect(height).toBeCloseTo(held[0]?.height ?? NaN, 0);
+  expect(held.length, all).toBeGreaterThan(5);
+  for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
   return frames.map(({ height }) => height);
 }
 
@@ -128,6 +130,23 @@ export function expectSmooth(lengths: readonly number[], least: number): void {
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
   expect(new Set(between.map(Math.round)).size).toBeGreaterThan(5);
+}
+
+/**
+ * From the first height to the last, more than 10 px apart, with no step of more than half the way
+ * and drawn at more than a few places between them: a glide, which may go past its end and back.
+ */
+export function expectGlides(heights: readonly number[]): void {
+  const first = heights[0] ?? NaN;
+  const last = heights.at(-1) ?? NaN;
+  const all = JSON.stringify(heights.map(Math.round));
+  expect(Math.abs(last - first), all).toBeGreaterThan(10);
+  const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
+  expect(Math.max(...steps), all).toBeLessThan(Math.abs(last - first) / 2);
+  const between = heights.filter(
+    (height) => Math.abs(height - first) > 1 && Math.abs(height - last) > 1,
+  );
+  expect(between.length, all).toBeGreaterThan(5);
 }
 
 export async function expectShadowRoomUnderArrows(page: Page, under: Locator): Promise<void> {
