@@ -46,7 +46,7 @@ export const MOTION_EASES: Readonly<Record<MotionCurve, string>> = {
 };
 const MOTION_SECONDS = 0.4;
 const FADE_SECONDS = 0.2;
-const BRIEF_FADE_SECONDS = 0.15;
+const BRIEF_FADE_SECONDS = 0.1;
 const REVEAL_ROOM_PX = 10;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -622,12 +622,13 @@ export function provideMotion(): EnvironmentProviders {
  * A block that unfolds as it opens and folds before it closes; shown at once when it opens with
  * the first render of its directive. Opened again while it folds, it turns round, or, when
  * `renews`, a new block from `show` takes its place at once and unfolds from as far as it had
- * folded. `hide` is told once it has folded.
+ * folded. `hide` is told once it has folded, unless its view is gone by then.
  */
 class Folding {
   private block: HTMLElement | null = null;
   private moving: Unfolding | null = null;
   private closing = false;
+  private gone = false;
 
   constructor(
     private readonly motion: Motion,
@@ -639,7 +640,11 @@ class Folding {
     },
   ) {
     injector.get(DestroyRef).onDestroy(() => {
-      this.moving?.stop();
+      this.gone = true;
+      // A fold plays on to its end: what holds the block may keep it on the page as it leaves
+      // (`Swap`, `GiveWay`), and stopped half way it would keep its room there, holding a part's
+      // foot that much above the box's edge.
+      if (!this.closing) this.moving?.stop();
     });
   }
 
@@ -694,7 +699,9 @@ class Folding {
         this.moving = null;
       },
       folded: () => {
-        this.hide();
+        // Its view is gone, and with its own styles back it would take its whole room again.
+        if (this.gone) block.style.display = 'none';
+        else this.hide();
       },
     });
   }
@@ -728,7 +735,9 @@ export interface UnfoldContext<T> {
  * `*appUnfold="shown"` on one element, in place of `@if (shown)`, `as` included: it unfolds as it
  * comes and folds before it goes. Closed while it unfolds, it folds from where it is; opened again
  * while it folds, a new element takes its place at once and unfolds from there. What it folds keeps
- * the last value it was given. Shown at once when the page first draws it.
+ * the last value it was given. When what holds it goes while it folds, the fold plays on to its end
+ * and the element then leaves the flow; while it unfolds, it stops where it is. Shown at once when
+ * the page first draws it.
  */
 @Directive({ selector: '[appUnfold]' })
 export class Unfold<T> {
@@ -776,7 +785,8 @@ export class Unfold<T> {
 /**
  * `[appUnfolded]="open"` on an element that stays on the page, hidden while closed, so that what it
  * holds keeps its state: it unfolds as it opens and folds before it hides; a change while it moves
- * turns it round. Shown at once when the page first draws it open.
+ * turns it round. When what holds it goes while it folds, the fold plays on to its end and the
+ * element then leaves the flow. Shown at once when the page first draws it open.
  */
 @Directive({ selector: '[appUnfolded]' })
 export class Unfolded {

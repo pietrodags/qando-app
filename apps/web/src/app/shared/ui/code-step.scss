@@ -116,8 +116,11 @@
     font-size: var(--q-fs-md);
   }
 
-  .error:empty {
-    display: none;
+  // Its room only while it says something, unfolding and folding with the text.
+  app-failure-notice.error {
+    --failure-notice-room: var(--q-space-7);
+
+    margin-top: 0;
   }
 
   .link:disabled {

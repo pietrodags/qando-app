@@ -4,13 +4,14 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CodeStep, type CodeActions } from '../../shared/ui/code-step';
 import { Dialog } from '../../shared/ui/dialog';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
 import { Toaster } from '../../shared/ui/toast';
-import { requestFailure, waiting } from '../api/request-failure';
+import { type RequestFailure, requestFailure, told, waiting } from '../api/request-failure';
 import { Session } from '../auth/session';
 
 @Component({
   selector: 'app-account-deletion',
-  imports: [CodeStep, Dialog, FailureNotice, TranslocoPipe],
+  imports: [CodeStep, Dialog, FailureNotice, Swap, SwapFoot, TranslocoPipe, Unfold],
   styleUrl: './account-deletion.scss',
   templateUrl: './account-deletion.html',
 })
@@ -32,7 +33,11 @@ export class AccountDeletion {
   protected readonly sent = signal<number | null>(null);
   protected readonly sending = signal(false);
   private readonly sendError = signal<unknown>(null);
-  protected readonly sendFailure = requestFailure(this.sendError);
+  private readonly sendFailure = requestFailure(this.sendError);
+  /** Null when nothing is told of it, for its box to fold with the room over it. */
+  protected readonly sendFailureShown = computed<RequestFailure | null>(() =>
+    told(this.sendFailure()),
+  );
   protected readonly canSend = computed<boolean>(
     () => !this.sending() && !waiting(this.sendFailure()),
   );

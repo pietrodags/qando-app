@@ -268,6 +268,34 @@ describe('Unfold', () => {
     }).not.toThrow();
   });
 
+  it('folds the element on to its end when what holds it goes while it folds, then takes it out of the flow', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    const folding = shown(fixture);
+    clock.advance(100);
+
+    fixture.destroy();
+    const stopped = parseFloat(folding.style.height);
+    clock.advance(100);
+
+    expect(parseFloat(folding.style.height)).toBeLessThan(stopped);
+    clock.advance(300);
+    expect(folding.style.display).toBe('none');
+  });
+
+  it('stops the element where it is when what holds it goes while it unfolds', async () => {
+    const fixture = await render(false);
+    await turn(fixture, true);
+    const unfolding = shown(fixture);
+    clock.advance(100);
+
+    fixture.destroy();
+    const stopped = unfolding.style.height;
+    clock.advance(100);
+
+    expect(unfolding.style.height).toBe(stopped);
+  });
+
   describe('with reduced motion', () => {
     beforeEach(() => {
       installTestScreen({ [REDUCED]: true });

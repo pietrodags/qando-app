@@ -3,5 +3,5 @@
 }
 
 p {
-  margin: 0;
+  margin: var(--failure-notice-room, 0) 0 0;
 }

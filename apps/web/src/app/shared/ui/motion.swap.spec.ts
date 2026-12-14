@@ -204,7 +204,7 @@ describe('Swap', () => {
     expect(parts(fixture)).toEqual(['Segunda']);
   });
 
-  it('fades brief parts into each other at once, in 0.15 s, and the one that goes leaves then', async () => {
+  it('fades brief parts into each other at once, in 0.1 s, and the one that goes leaves then', async () => {
     await TestBed.inject(Motion).load();
     const fixture = TestBed.createComponent(BriefHost);
     await fixture.whenStable();
@@ -213,11 +213,11 @@ describe('Swap', () => {
     const going = get(fixture, '.first .text');
     const coming = get(fixture, '.second .text');
 
-    clock.advance(75);
+    clock.advance(50);
     expect(seen(coming)).toBeCloseTo(0.5, 2);
     expect(seen(going)).toBeCloseTo(0.5, 2);
 
-    await advance(fixture, 76);
+    await advance(fixture, 51);
     expect(coming.style.opacity).toBe('');
     expect(going.isConnected).toBe(false);
   });

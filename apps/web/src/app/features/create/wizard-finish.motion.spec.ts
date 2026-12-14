@@ -227,14 +227,14 @@ describe('The motion of the last step', () => {
       const fields = get('form.finish');
       expect(find('app-sign-in-code')).not.toBeNull();
       expectGoing(fields);
-      await advance(150);
+      await advance(100);
       expect(fields.isConnected).toBe(false);
 
       await click(button('Cambiar email'));
 
       expectGoing(get('.code-step'));
       expect(document.activeElement).toBe(find('#event-email'));
-      await advance(150);
+      await advance(100);
       expect(find('.code-step')).toBeNull();
     });
   });

@@ -122,13 +122,12 @@ test('the line under the code changes by cut, the card not moving by a pixel', a
   expect(Math.abs((refused[0] ?? NaN) - (checking[0] ?? NaN))).toBeLessThan(0.5);
 });
 
-test("the account deletion's hint gives way to its check by cut, the dialog not moving by a pixel", async ({
-  page,
-}, testInfo) => {
+async function openDeletion(
+  page: Page,
+  deletionCode: Parameters<Page['route']>[1],
+): Promise<Locator> {
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: ANA }));
-  await page.route('**/api/me/deletion-code', (route) =>
-    route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
-  );
+  await page.route('**/api/me/deletion-code', deletionCode);
   // Never answered: the check goes on.
   await page.route('**/api/me/deletion', () => undefined);
   await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
@@ -141,6 +140,199 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   await menu.getByText(ANA.email, { exact: true }).hover();
   await menu.getByRole('button', { name: 'Eliminar mi cuenta', exact: true }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '¿Eliminar tu cuenta?' })).toBeVisible();
+  await still(page, dialog);
+  // Its card comes in growing a little.
+  await expect
+    .poll(() => dialog.locator('.card').evaluate((card) => card.getAnimations().length))
+    .toBe(0);
+  return dialog;
+}
+
+const SENT = { json: { sent: true, resendAfterSeconds: 30 } };
+
+test("the account deletion's question gives way to its code, the dialog gliding to its height", async ({
+  page,
+}) => {
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
+
+  const heights = await heldHeights(page, dialog.locator('.card'), async () => {
+    await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+    await expect(dialog.getByLabel('Código', { exact: true })).toBeAttached();
+  });
+
+  expectSmooth(heights, 0);
+});
+
+interface AnswersFrame {
+  readonly gaps: number[];
+  /** From the lowest row's bottom to where the box gliding cuts what it holds. */
+  readonly shadowRoom: number;
+}
+
+async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<AnswersFrame[]> {
+  const recording = dialog.locator('.card').evaluate(
+    (element, ms) =>
+      new Promise<AnswersFrame[]>((resolve) => {
+        const frames: AnswersFrame[] = [];
+        const start = performance.now();
+        const frame = (): void => {
+          const { bottom } = element.getBoundingClientRect();
+          const steps = element.querySelector('.steps');
+          const answers = [...element.querySelectorAll('.answers')];
+          const clipBottom =
+            (steps?.getBoundingClientRect().bottom ?? NaN) +
+            (parseFloat(
+              steps ? getComputedStyle(steps).getPropertyValue('--glide-overhang') : '',
+            ) || 0);
+          frames.push({
+            gaps: answers.map((row) => bottom - row.getBoundingClientRect().bottom),
+            shadowRoom:
+              clipBottom - Math.max(...answers.map((row) => row.getBoundingClientRect().bottom)),
+          });
+          if (performance.now() - start > ms) resolve(frames);
+          else requestAnimationFrame(frame);
+        };
+        frame();
+      }),
+    1500,
+  );
+  await act();
+  return recording;
+}
+
+function expectAnswersAtEdge(frames: readonly AnswersFrame[], gap: number): void {
+  const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
+  const crossing = frames.filter(({ gaps }) => gaps.length === 2);
+  expect(crossing.length, all).toBeGreaterThan(0);
+  for (const { gaps } of crossing) {
+    for (const each of gaps) expect(Math.abs(each - gap), all).toBeLessThan(1);
+  }
+  // The reach of a raised button's shadow under it.
+  for (const { shadowRoom } of frames) expect(shadowRoom).toBeGreaterThanOrEqual(22);
+}
+
+test("the account deletion's answers travel with the dialog's bottom edge as it glides, their shadows whole", async ({
+  page,
+}) => {
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
+
+  const frames = await answersWhile(dialog, async () => {
+    await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  });
+
+  const atRest = frames[0]?.gaps[0] ?? NaN;
+  expectAnswersAtEdge(frames, atRest);
+  for (const { gaps } of frames) {
+    for (const gap of gaps) expect(Math.abs(gap - atRest)).toBeLessThan(1);
+  }
+});
+
+test("the account deletion's answers that leave glide down to its bottom edge as what failed folds on, those that come at the edge", async ({
+  page,
+}) => {
+  let asked = 0;
+  let holds = true;
+  let answer = (): void => undefined;
+  const dialog = await openDeletion(page, (route) => {
+    asked += 1;
+    if (asked === 1) return route.fulfill({ status: 500, json: errorOf('INTERNAL') });
+    if (!holds) return route.fulfill(SENT);
+    holds = false;
+    answer = () => void route.fulfill(SENT);
+    return Promise.resolve();
+  });
+  const send = dialog.getByRole('button', { name: 'Enviar código', exact: true });
+  await send.click();
+  await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
+  await still(page, dialog);
+  const noticeHeight = (): Promise<number> =>
+    dialog.evaluate(
+      (element) => element.querySelector('app-failure-notice')?.getBoundingClientRect().height ?? 0,
+    );
+  const unfolded = await noticeHeight();
+
+  const frames = await answersWhile(dialog, async () => {
+    await send.click();
+    // Answered at once, the brief fade would end before a fold that starts slow had moved the
+    // answers a pixel on a wide screen.
+    await expect.poll(noticeHeight, { intervals: [5] }).toBeLessThan(unfolded * 0.75);
+    answer();
+  });
+  const atRest = frames.at(-1)?.gaps[0] ?? NaN;
+  const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
+  const crossing = frames.filter(({ gaps }) => gaps.length === 2);
+  expect(crossing.length, all).toBeGreaterThan(0);
+  for (const { gaps } of crossing)
+    expect(Math.abs(Math.min(...gaps) - atRest), all).toBeLessThan(1);
+  // The highest row: the one that leaves, while both are on the page; it goes once faded out.
+  const leaving = frames
+    .slice(0, frames.findLastIndex(({ gaps }) => gaps.length === 2) + 1)
+    .map(({ gaps }) => Math.max(...gaps));
+  const way = (leaving[0] ?? NaN) - atRest;
+  expect(way, all).toBeGreaterThan(30);
+  const left = leaving[frames.findIndex(({ gaps }) => gaps.length === 2)] ?? NaN;
+  expect(left - (leaving.at(-1) ?? NaN), all).toBeGreaterThan(1);
+  for (const [place, gap] of leaving.entries()) {
+    const before = leaving[place - 1] ?? gap;
+    expect(gap - before, all).toBeLessThan(1);
+    expect(before - gap, all).toBeLessThan(way / 2);
+  }
+  for (const { shadowRoom } of frames) expect(shadowRoom).toBeGreaterThanOrEqual(22);
+
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /^Cuenta de / })
+    .click();
+  await page.locator('#account-menu').getByText(ANA.email, { exact: true }).hover();
+  await page.getByRole('button', { name: 'Eliminar mi cuenta', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: '¿Eliminar tu cuenta?' })).toBeVisible();
+  asked = 0;
+  await send.click();
+  await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
+  await still(page, dialog);
+  await expect
+    .poll(() => dialog.locator('.card').evaluate((card) => card.getAnimations().length))
+    .toBe(0);
+  // Held, the notice has not started folding as the code comes: the card has not moved yet.
+  const heights = await heldHeights(page, dialog.locator('.card'), async () => {
+    await send.click();
+    await expect(dialog.getByLabel('Código', { exact: true })).toBeAttached();
+  });
+  expectGlides(heights);
+});
+
+test("what is said of an account deletion's code not sent unfolds with its room, and folds with it", async ({
+  page,
+}) => {
+  let asked = 0;
+  const dialog = await openDeletion(page, async (route) => {
+    asked += 1;
+    // The second is never answered: what was said folds as it is asked.
+    if (asked === 1) await route.fulfill({ status: 500, json: errorOf('INTERNAL') });
+  });
+  const card = dialog.locator('.card');
+  const send = dialog.getByRole('button', { name: 'Enviar código', exact: true });
+
+  const failed = await heldHeights(page, card, async () => {
+    await send.click();
+    await expect(dialog.getByText('No se ha podido enviar el código.')).toBeAttached();
+  });
+  expectSmooth(failed, 30);
+  await still(page, dialog);
+
+  const again = await heldHeights(page, card, async () => {
+    await send.click();
+  });
+  expectSmooth(again, -30);
+  expect(Math.abs((again.at(-1) ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
+});
+
+test("the account deletion's hint gives way to its check by cut, the dialog not moving by a pixel", async ({
+  page,
+}, testInfo) => {
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
   await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
   await expect(dialog.getByLabel('Código', { exact: true })).toBeFocused();
   await still(page, dialog);
@@ -156,6 +348,85 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
     const all = JSON.stringify(checking.map((height) => Math.round(height * 10) / 10));
     expect(Math.max(...checking) - Math.min(...checking), all).toBeLessThan(0.5);
   }
+});
+
+function heightsFor(card: Locator, ms: number): Promise<number[]> {
+  return card.evaluate(
+    (element, ms) =>
+      new Promise<number[]>((resolve) => {
+        const heights: number[] = [];
+        const start = performance.now();
+        const frame = (): void => {
+          heights.push(element.getBoundingClientRect().height);
+          if (performance.now() - start > ms) resolve(heights);
+          else requestAnimationFrame(frame);
+        };
+        frame();
+      }),
+    ms,
+  );
+}
+
+/**
+ * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
+ */
+function expectNoJump(heights: readonly number[], most: number): void {
+  const all = JSON.stringify(heights.map((height) => Math.round(height)));
+  for (const [place, height] of heights.entries())
+    expect(Math.abs(height - (heights[place - 1] ?? height)), all).toBeLessThan(most);
+}
+
+test("what is said of a code not sent again in the account deletion's code step unfolds with its room, and folds with it", async ({
+  page,
+}) => {
+  let asked = 0;
+  const dialog = await openDeletion(page, (route) => {
+    asked += 1;
+    return asked === 2
+      ? route.fulfill({ status: 500, json: errorOf('INTERNAL') })
+      : route.fulfill({ json: { sent: true, resendAfterSeconds: 1 } });
+  });
+  await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  const resend = dialog.getByRole('button', { name: 'Reenviar código', exact: true });
+  await expect(resend).toBeEnabled();
+  await still(page, dialog);
+  const card = dialog.locator('.card');
+
+  const failed = await heldHeights(page, card, async () => {
+    await resend.click();
+    await expect(dialog.getByText('No hemos podido enviarte el código.')).toBeAttached();
+  });
+  expectSmooth(failed, 30);
+  await still(page, dialog);
+
+  const folding = heightsFor(card, 1000);
+  await resend.click();
+  const again = await folding;
+  expectNoJump(again, 12);
+  expect(Math.abs((again.at(-1) ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
+});
+
+test('what is said of a check held back in the account deletion folds with its room as the wait ends', async ({
+  page,
+}) => {
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
+  await page.route('**/api/me/deletion', (route) =>
+    route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '2' },
+      json: { error: { code: 'RATE_LIMITED', message: 'Too many requests', details: [] } },
+    }),
+  );
+  await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  await dialog.getByLabel('Código', { exact: true }).fill('482915');
+  const notice = dialog.locator('.line app-failure-notice');
+  await expect(notice).toContainText('Podrás probar de nuevo');
+  await still(page, dialog);
+
+  const heights = await heightsFor(dialog.locator('.card'), 2500);
+  // The wait ended while the frames were recorded.
+  expect(await notice.textContent()).toBe('');
+  expectNoJump(heights, 12);
 });
 
 interface Application {

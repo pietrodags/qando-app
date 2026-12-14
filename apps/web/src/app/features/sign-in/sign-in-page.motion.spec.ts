@@ -109,7 +109,7 @@ describe('The motion of the sign-in page', () => {
 
     expectGoing(email);
     expect(find('app-sign-in-code')).not.toBeNull();
-    await advance(150);
+    await advance(100);
     expect(email?.isConnected).toBe(false);
 
     button('Cambiar email').click();
@@ -117,7 +117,7 @@ describe('The motion of the sign-in page', () => {
 
     expectGoing(find('app-sign-in-code'));
     expect(document.activeElement).toBe(find('#sign-in-email'));
-    await advance(150);
+    await advance(100);
     expect(find('app-sign-in-code')).toBeNull();
   });
 

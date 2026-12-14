@@ -157,7 +157,7 @@ describe('The motion of "Apps conectadas"', () => {
     expect(document.activeElement).toBe(page().querySelector('h1'));
   });
 
-  it('fades what is said of no application in over the list as the last one is disconnected', async () => {
+  it('fades what is said of no application in over the list in a brief crossfade as the last one is disconnected', async () => {
     await listed([claude]);
     const list = page().querySelector('.list')?.parentElement ?? null;
 
@@ -168,7 +168,7 @@ describe('The motion of "Apps conectadas"', () => {
     expect(list?.getAttribute('aria-hidden')).toBe('true');
     expect(page().querySelector('.empty')).not.toBeNull();
     expect(document.activeElement).toBe(page().querySelector('h1'));
-    clock.advance(400);
+    clock.advance(100);
     await vi.waitFor(() => {
       expect(list?.isConnected).toBe(false);
     });
