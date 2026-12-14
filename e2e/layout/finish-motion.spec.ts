@@ -2,9 +2,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import {
+  expectGlides,
   expectShadowRoomUnderArrows,
   expectSmooth,
+  framesStepped,
   framesWhile,
+  linesUnderCode,
   nextFrames,
 } from './card-frames.js';
 
@@ -183,6 +186,39 @@ test('the step glides from its fields to the code and back, each fading into the
   expectSmooth(cards(back), 60);
   await still(page);
   await expect(code).toHaveCount(0);
+});
+
+test('the lines under the code follow its line as a check that failed takes its place, frame by frame', async ({
+  page,
+}) => {
+  await toLastStep(page);
+  let answer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/auth/sign-in', async (route) => {
+    await answered;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  const step = currentStep(page);
+  await step.getByLabel(/^Tu nombre/).fill('Ana');
+  await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
+  await create(page);
+  await step.getByLabel('Código', { exact: true }).fill('482915');
+  await expect(step.locator('.checking')).toBeVisible();
+  await still(page);
+
+  const tops = await framesStepped(
+    page,
+    await linesUnderCode(step),
+    async () => {
+      answer();
+      await expect(step.getByText('No se ha podido comprobar el código.')).toBeVisible();
+    },
+    600,
+  );
+
+  expectGlides(tops);
 });
 
 test('a failed create unfolds its notice under the arrows, a shadow’s room below them', async ({

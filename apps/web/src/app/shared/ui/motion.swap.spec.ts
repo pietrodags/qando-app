@@ -251,7 +251,7 @@ describe('Swap', () => {
     expect(get(fixture, '.box').style.height).toBe('40px');
   });
 
-  it('crossfades parts marked `cut` of one height while the box glides to the one that goes', async () => {
+  it('lets parts marked `cut` of one height take each other’s place at once while the box glides, the box gliding on', async () => {
     await TestBed.inject(Motion).load();
     const fixture = TestBed.createComponent(CutHost);
     fixture.componentInstance.secondHeight.set(70);
@@ -266,8 +266,9 @@ describe('Swap', () => {
     fixture.componentInstance.second.set(false);
     await fixture.whenStable();
 
-    expect(going.isConnected).toBe(true);
-    expect(get(fixture, '.first .text').style.opacity).toBe('0');
+    expect(going.isConnected).toBe(false);
+    expect(get(fixture, '.first .text').style.opacity).toBe('');
+    expect(get(fixture, '.box').style.height).toBe('40px');
   });
 
   it('lets a brief part go at once when it goes before it was seen at all', async () => {

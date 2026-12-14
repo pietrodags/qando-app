@@ -191,27 +191,26 @@ describe('The motion of the last step', () => {
   });
 
   describe('signing out', () => {
-    it('fades the email field in over the account, the focus in it, the step gliding from how tall it was', async () => {
+    it('fades the email field in over the account, the focus in it, the box of both gliding from the account’s height, not the step', async () => {
       installHeights();
       await render();
       const account = get('.email').parentElement;
-      const fields = get('form.finish');
-      fields.dataset['height'] = '500';
+      account?.setAttribute('data-height', '60');
       resizes.draw();
-      fields.dataset['height'] = '560';
 
       await click(button('Cerrar sesión'));
       httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
       await pass();
 
       expectGoing(account);
-      expect(element().style.height).toBe('500px');
+      expect(get('.who').style.height).toBe('60px');
+      expect(element().style.height).toBe('');
       expect(document.activeElement).toBe(find('#event-email'));
       await advance(150);
       expect(account?.isConnected).toBe(true);
       await advance(250);
       expect(account?.isConnected).toBe(false);
-      expect(element().style.height).toBe('');
+      expect(get('.who').style.height).toBe('');
     });
   });
 
