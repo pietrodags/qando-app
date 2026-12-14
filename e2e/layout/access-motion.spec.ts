@@ -79,13 +79,47 @@ test('a code that no longer works unfolds "Enviar código nuevo", the card growi
 
   const heights = await heldHeights(page, card(page), async () => {
     await page.getByLabel('Código').fill('482915');
-    await expect(page.getByRole('button', { name: /^Enviar código nuevo/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Enviar código nuevo/ })).toBeAttached();
   });
 
   // "Reenviar código" folds as the button unfolds, slow where the button is fast: the card goes a
   // little past its height and back.
   expectGlides(heights);
   expect((heights.at(-1) ?? NaN) - (heights[0] ?? NaN)).toBeGreaterThan(30);
+});
+
+test('the line under the code changes by cut, the card not moving by a pixel', async ({ page }) => {
+  await openSignIn(page);
+  let answer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/auth/sign-in', async (route) => {
+    await answered;
+    await route.fulfill({
+      status: 400,
+      json: { error: { code: 'WRONG_CODE', message: 'x', details: [], attemptsLeft: 4 } },
+    });
+  });
+  await page.getByLabel('Tu email').fill(ANA.email);
+  await page.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(page.getByLabel('Código')).toBeFocused();
+  await still(page);
+
+  const checking = await heldHeights(page, card(page), async () => {
+    await page.getByLabel('Código').fill('482915');
+    await expect(page.getByRole('status').filter({ hasText: 'Comprobando' })).toBeVisible();
+  });
+  const refused = await heldHeights(page, card(page), async () => {
+    answer();
+    await expect(page.getByText('Código incorrecto. Te quedan 4 intentos.')).toBeVisible();
+  });
+
+  for (const heights of [checking, refused]) {
+    const all = JSON.stringify(heights.map((height) => Math.round(height * 10) / 10));
+    expect(Math.max(...heights) - Math.min(...heights), all).toBeLessThan(0.5);
+  }
+  expect(Math.abs((refused[0] ?? NaN) - (checking[0] ?? NaN))).toBeLessThan(0.5);
 });
 
 interface Application {

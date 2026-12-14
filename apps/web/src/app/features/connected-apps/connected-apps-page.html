@@ -9,7 +9,7 @@
             <p class="lead">{{ 'connectedApps.lead' | transloco }}</p>
             <ul class="list">
               @for (row of shown; track row.id) {
-                <li #row appFoldAway>
+                <li appFoldAway [attr.data-connection]="row.id">
                   <div class="row">
                     <span class="text">
                       <span class="title"><app-assistant-name [application]="row" /></span>

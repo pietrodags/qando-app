@@ -7,7 +7,6 @@ import {
   inject,
   signal,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -73,7 +72,6 @@ export class ConnectedAppsPage {
 
   private readonly leaving = new Set<string>();
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly rowElements = viewChildren<ElementRef<HTMLElement>>('row');
 
   constructor() {
     signInAgainOnceEnded(this.sessionEnded, '/connected-apps');
@@ -106,8 +104,7 @@ export class ConnectedAppsPage {
   private focusLeavesWith(id: string): boolean {
     const focused = this.document.activeElement;
     if (focused === this.document.body) return true;
-    const place = this.rows().findIndex((row) => row.id === id);
-    return this.rowElements()[place]?.nativeElement.contains(focused) ?? false;
+    return focused?.closest<HTMLElement>('[data-connection]')?.dataset['connection'] === id;
   }
 
   private async disconnection(id: string): Promise<number | undefined> {

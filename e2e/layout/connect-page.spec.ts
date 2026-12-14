@@ -117,8 +117,8 @@ test('the two answers sit side by side, "Permitir" last, over "Privacidad y cond
   expect(cancel!.y).toBe(allow!.y);
   expect(cancel!.x + cancel!.width).toBeLessThan(allow!.x);
   expect(privacy!.y).toBeGreaterThan(allow!.y + allow!.height);
-  // Nothing failed: the notice between them takes no room.
-  expect(await page.locator('main app-failure-notice').boundingBox()).toBeNull();
+  // Nothing failed: no notice between them.
+  await expect(page.locator('main app-failure-notice')).toHaveCount(0);
   const answers = await page.locator('main .answers').boundingBox();
   const hint = await page.locator('main .hint').boundingBox();
   expect(privacy!.y - (answers!.y + answers!.height)).toBeLessThan(

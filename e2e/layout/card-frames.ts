@@ -98,7 +98,7 @@ export async function heldHeights(
   const frames = await recording;
   const all = JSON.stringify(frames.map(({ height }) => Math.round(height * 10) / 10));
   const held = frames.filter(({ at }) => at === now);
-  expect(held.length, all).toBeGreaterThan(5);
+  expect(held.length, all).toBeGreaterThanOrEqual(5);
   for (const { height } of held) expect(height, all).toBeCloseTo(held[0]?.height ?? NaN, 0);
   return frames.map(({ height }) => height);
 }

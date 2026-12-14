@@ -58,8 +58,11 @@ const FOLDED = {
   marginBottom: 0,
   paddingTop: 0,
   paddingBottom: 0,
+  borderTopWidth: 0,
+  borderBottomWidth: 0,
 };
-const UNFOLD_WRITES = 'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,overflowY';
+const UNFOLD_WRITES =
+  'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,borderTopWidth,borderBottomWidth,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
 /**
@@ -220,8 +223,8 @@ export class Motion {
   ): Unfolding | null {
     const engine = this.playing();
     if (engine === null) return null;
-    // Read before the tween writes `FOLDED`: its height with its padding, as every box is
-    // measured, and the room its styles give it.
+    // Read before the tween writes `FOLDED`: its height with its padding and borders, as every box
+    // is measured, and the room its styles give it.
     const own = getComputedStyle(block);
     const tween = engine.fromTo(
       block,
@@ -233,6 +236,8 @@ export class Motion {
         marginBottom: own.marginBottom,
         paddingTop: own.paddingTop,
         paddingBottom: own.paddingBottom,
+        borderTopWidth: own.borderTopWidth,
+        borderBottomWidth: own.borderBottomWidth,
         overflowY: 'clip',
         duration: MOTION_SECONDS,
         ease: MOTION_EASES[this.curve()],
@@ -365,8 +370,8 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
-   * `gone` takes it off the page: once it has faded; at once when nothing came, nothing moves, it is
-   * in something hidden or the parts change by cut.
+   * `gone` takes it off the page: once it has faded; at once when nothing came, nothing moves, it
+   * is in something hidden or the parts change by cut.
    * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
    * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
    * also when several of them change at once.

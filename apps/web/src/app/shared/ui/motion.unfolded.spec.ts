@@ -88,6 +88,8 @@ describe('Unfolded', () => {
       'margin-bottom': '0px',
       'padding-top': '0px',
       'padding-bottom': '0px',
+      'border-top-width': '0px',
+      'border-bottom-width': '0px',
       'overflow-y': 'clip',
     });
   });

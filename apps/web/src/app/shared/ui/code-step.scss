@@ -29,6 +29,12 @@
     flex-direction: column;
     align-items: center;
   }
+
+  // As tall as "Comprobando…" and the errors it takes turns with, smaller as it is: of one height,
+  // they change by cut.
+  .hint {
+    line-height: calc(var(--q-lh-normal) * var(--q-fs-sm-plus));
+  }
 }
 
 .checking {
@@ -100,6 +106,10 @@
 
   .error {
     font-size: var(--q-fs-md);
+  }
+
+  .line .hint {
+    line-height: var(--q-lh-normal);
   }
 
   .email {

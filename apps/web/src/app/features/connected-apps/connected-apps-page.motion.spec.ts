@@ -121,6 +121,42 @@ describe('The motion of "Apps conectadas"', () => {
     });
   });
 
+  it('moves the focus to the heading when the answer comes with the focus nowhere', async () => {
+    await listed([claude, chatgpt]);
+    button(row('Claude'), 'Desconectar').click();
+    await pass();
+    clock.advance(400);
+    button(row('Claude'), 'Sí').click();
+    await pass();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    httpTesting.expectOne(`/api/me/connected-apps/${claude.id}`).flush({ disconnected: true });
+    await pass();
+
+    expect(document.activeElement).toBe(page().querySelector('h1'));
+  });
+
+  it('moves the focus to the heading from a row whose answer comes with another before a render', async () => {
+    await listed([claude, chatgpt]);
+    for (const application of [claude, chatgpt]) {
+      button(row(application.name), 'Desconectar').click();
+      await pass();
+      clock.advance(400);
+      button(row(application.name), 'Sí').click();
+      await pass();
+    }
+    const requests = [claude, chatgpt].map((application) =>
+      httpTesting.expectOne(`/api/me/connected-apps/${application.id}`),
+    );
+    row('ChatGPT').querySelector('button')?.focus();
+    expect(row('ChatGPT').contains(document.activeElement)).toBe(true);
+
+    for (const request of requests) request.flush({ disconnected: true });
+    await pass();
+
+    expect(document.activeElement).toBe(page().querySelector('h1'));
+  });
+
   it('fades what is said of no application in over the list as the last one is disconnected', async () => {
     await listed([claude]);
     const list = page().querySelector('.list')?.parentElement ?? null;
