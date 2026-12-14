@@ -14,9 +14,9 @@ interface Frame {
 }
 
 /**
- * The current step's card in each frame from one taken before `act` starts, while it runs with the
- * clock held, then for `RECORDED_MS` more with it running. Held, the motion has not taken the card
- * anywhere: every frame shows it as it was.
+ * The current step's card in each frame from one taken before `act` starts, while it runs and five
+ * frames more with the clock held, then for `RECORDED_MS` with it running. Held, the motion, whose
+ * engine counts its time by the clock, has not moved the card: fails if its height changed then.
  */
 export async function framesWhile(
   page: Page,
@@ -36,9 +36,9 @@ export async function framesWhile(
 }
 
 /**
- * `card`'s height in each frame from one taken before `act` starts, while it runs with the clock
- * held, then for `ms` more with it running. Held, the motion has not taken the card anywhere: every
- * frame shows it as it was.
+ * `card`'s height in each frame from one taken before `act` starts, while it runs and five frames
+ * more with the clock held, then for `ms` with it running. Held, the motion, whose engine counts its
+ * time by the clock, has not moved the card: fails if its height changed then.
  */
 export async function heldHeights(
   page: Page,
