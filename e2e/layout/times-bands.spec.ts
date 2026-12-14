@@ -513,8 +513,8 @@ test.describe('under the mouse', () => {
 test.describe('fading as the dates’ calendar does', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  async function halfway(column: Locator, hour: number): Promise<void> {
-    await holdFades(row(column, hour).locator('button.time'), 0.5);
+  async function halfway(column: Locator, hour: number, act: () => Promise<void>): Promise<void> {
+    await holdFades(row(column, hour).locator('button.time'), 0.5, act);
   }
 
   async function down(column: Locator, x: number, first: number, last: number): Promise<Rgb[]> {
@@ -540,9 +540,10 @@ test.describe('fading as the dates’ calendar does', () => {
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
     await stillAll(page);
 
-    await page.mouse.up();
-    await expect(row(column, 11)).toHaveClass(/lit/);
-    await halfway(column, 11);
+    await halfway(column, 11, async () => {
+      await page.mouse.up();
+      await expect(row(column, 11)).toHaveClass(/lit/);
+    });
 
     // Under the hour held, the gap and the hours after it light together.
     const [, ...fading] = await down(column, x, 10, 12);
@@ -566,8 +567,7 @@ test.describe('fading as the dates’ calendar does', () => {
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
     await stillAll(page);
 
-    await page.mouse.up();
-    await holdFades(row(column, 11).locator('button.time'), 0);
+    await holdFades(row(column, 11).locator('button.time'), 0, () => page.mouse.up());
 
     for (const [hour, outline] of [
       [11, 'band 2'],
@@ -639,9 +639,10 @@ test.describe('fading as the dates’ calendar does', () => {
     const x = (await bandOf(column, 10)).start + 3;
     await stillAll(page);
 
-    await row(column, 11).locator('button.time').hover();
-    await expect(row(column, 11)).toHaveClass(/lit/);
-    await halfway(column, 11);
+    await halfway(column, 11, async () => {
+      await row(column, 11).locator('button.time').hover();
+      await expect(row(column, 11)).toHaveClass(/lit/);
+    });
 
     const fading = await down(column, x, 10, 12);
     const [first] = fading;
