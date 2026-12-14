@@ -1,0 +1,49 @@
+import { expect, type Page, test } from '@playwright/test';
+import { framesWhile, heldHeights, nextFrames } from './card-frames.js';
+
+/**
+ * A step's card 100 px tall, with a line inside it, that comes onto the page a second from now:
+ * whatever waits for the card before recording starts that late, after an action that does not.
+ */
+async function cardComingLate(page: Page): Promise<void> {
+  await page.setContent(`<script>
+    setTimeout(() => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<section aria-label="paso 1" style="height: var(--height, 100px)"><p class="line">Una línea</p></section>',
+      );
+    }, 1000);
+  </script>`);
+}
+
+/**
+ * Makes the card 200 px tall at once, whether it is on the page yet or not, then waits for it and
+ * a few frames more, as an action waits for what it brings.
+ */
+function jump(page: Page): () => Promise<void> {
+  return async () => {
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--height', '200px');
+    });
+    await expect(page.locator('section')).toBeAttached();
+    await nextFrames(page);
+  };
+}
+
+test('heldHeights fails when the card jumps as the action starts, the recording slow to start', async ({
+  page,
+}) => {
+  await cardComingLate(page);
+
+  await expect(heldHeights(page, page.locator('section'), jump(page))).rejects.toThrow(
+    /toBeCloseTo/,
+  );
+});
+
+test('framesWhile fails when the card jumps as the action starts, the recording slow to start', async ({
+  page,
+}) => {
+  await cardComingLate(page);
+
+  await expect(framesWhile(page, '.line', jump(page))).rejects.toThrow(/toBeCloseTo/);
+});
