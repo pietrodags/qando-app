@@ -389,8 +389,11 @@ export class Motion {
       // What was still fading out under the part that goes would show under the one that comes.
       this.crossfades.get(box)?.finish();
       gone();
-      // Its glide was to the part that went, which has no height off the page.
       if (this.glides.has(box)) {
+        // Its glide was to the part that went, which has no height off the page. Out of the flow
+        // first: Angular takes it off only after this returns, and the glide measures where the
+        // part that came is.
+        going.style.display = 'none';
         this.glide(engine, box, { fills: coming, feet: [coming], from: heightOf(box) });
       }
       return;

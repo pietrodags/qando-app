@@ -321,7 +321,6 @@ describe('Swap, of parts inside another part', () => {
     const fixture = TestBed.createComponent(LinesHost);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    // Two lines, where the check takes one.
     root.querySelector('.hint')?.setAttribute('data-height', '40');
     resizes.draw();
 
@@ -358,6 +357,7 @@ describe('Swap, of parts inside another part', () => {
     checking?.setAttribute('data-height', '0');
 
     expect(checking?.isConnected).toBe(false);
+    expect((checking as HTMLElement | null)?.style.display).toBe('none');
     expect(root.querySelector<HTMLElement>('.error .text')?.style.opacity).toBe('');
     expect(parseFloat(line?.style.height ?? '')).toBeCloseTo(28.44, 1);
     clock.advance(200);
