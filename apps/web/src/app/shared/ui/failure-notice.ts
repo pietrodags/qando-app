@@ -7,7 +7,8 @@ import { Unfold } from './motion';
  * Screen readers hear it once, with the seconds it starts with; the count shown goes down hidden
  * from them, since a change inside an alert (or an alertdialog holding it) is read again. The page
  * styles it through its own class on the element, which stays on the page while there is nothing to
- * say: what it says unfolds and folds inside it.
+ * say: what it says unfolds and folds inside it, with the room over it that the page gives as
+ * `--failure-notice-room` (none by default).
  */
 @Component({
   selector: 'app-failure-notice',
