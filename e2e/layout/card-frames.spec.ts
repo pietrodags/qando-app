@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { framesWhile, heightsWhile, heldHeights, nextFrames } from './card-frames.js';
+import { framesWhile, heldHeights, nextFrames, recordWhile } from './card-frames.js';
 
 /**
  * A step's card 100 px tall, with a line inside it, that comes onto the page a second from now:
@@ -48,7 +48,7 @@ test('framesWhile fails when the card jumps as the action starts, the recording 
   await expect(framesWhile(page, '.line', jump(page))).rejects.toThrow(/toBeCloseTo/);
 });
 
-test('heightsWhile records from before the action until its time has passed after it, however long the action takes', async ({
+test('recordWhile records from before the action until its time has passed after it, however long the action takes', async ({
   page,
 }) => {
   await page.setContent('<section style="height: var(--height, 100px)"></section>');
@@ -62,8 +62,12 @@ test('heightsWhile records from before the action until its time has passed afte
       [px, inMs] as const,
     );
 
-  const heights = await heightsWhile(
-    page.locator('section'),
+  const height = await page
+    .locator('section')
+    .evaluateHandle((section) => () => section.getBoundingClientRect().height);
+
+  const heights = await recordWhile(
+    height,
     async () => {
       await toHeight(200);
       await page.waitForTimeout(1000);

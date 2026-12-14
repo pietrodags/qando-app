@@ -5,7 +5,6 @@ import { currentStep, stepsSettled } from '../steps/step-card.js';
 import {
   expectGlides,
   expectShadowRoomUnderArrows,
-  heightsWhile,
   heldHeights,
   recordWhile,
 } from './card-frames.js';
@@ -51,6 +50,13 @@ function card(page: Page): Locator {
 async function toggle(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
   await page.waitForTimeout(600);
+}
+
+async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<number[]> {
+  const height = await box.evaluateHandle(
+    (element) => () => element.getBoundingClientRect().height,
+  );
+  return recordWhile(height, act, RECORDED_MS);
 }
 
 function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
@@ -175,9 +181,9 @@ test('a section unfolds as it opens and folds as it closes, the card gliding wit
   await open(page);
   const links = page.getByRole('button', { name: 'Enlaces', exact: true });
 
-  expectGlides(await heightsWhile(card(page), () => links.click(), RECORDED_MS));
+  expectGlides(await heightsWhile(card(page), () => links.click()));
   await expect(page.getByText('Para votar', { exact: true })).toBeVisible();
-  expectGlides(await heightsWhile(card(page), () => links.click(), RECORDED_MS));
+  expectGlides(await heightsWhile(card(page), () => links.click()));
   await expect(page.getByText('Para votar', { exact: true })).toBeHidden();
 });
 
@@ -319,10 +325,8 @@ test('a notice unfolds in its section as it comes', async ({ page }) => {
   await page.getByRole('button', { name: 'Cerrar votación', exact: true }).click();
 
   expectGlides(
-    await heightsWhile(
-      card(page),
-      () => page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
-      RECORDED_MS,
+    await heightsWhile(card(page), () =>
+      page.getByRole('dialog').getByRole('button', { name: 'Cerrar votación' }).click(),
     ),
   );
   await expect(
@@ -344,9 +348,9 @@ test("an email's retry glides the card as its button goes, and its failure unfol
   await page.waitForTimeout(600);
   const retry = page.getByRole('button', { name: 'Reintentar', exact: true });
 
-  expectGlides(await heightsWhile(card(page), () => retry.click(), RECORDED_MS));
+  expectGlides(await heightsWhile(card(page), () => retry.click()));
   await expect(page.getByRole('alert')).toBeVisible();
-  expectGlides(await heightsWhile(card(page), () => retry.click(), RECORDED_MS));
+  expectGlides(await heightsWhile(card(page), () => retry.click()));
   await expect(retry).toHaveCount(0);
 });
 
@@ -360,10 +364,8 @@ test('a cancellation that did not get through unfolds its notice under the trash
   await page.getByRole('button', { name: 'Cancelar evento' }).click();
 
   expectGlides(
-    await heightsWhile(
-      card(page),
-      () => page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click(),
-      RECORDED_MS,
+    await heightsWhile(card(page), () =>
+      page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click(),
     ),
   );
 });
@@ -384,7 +386,7 @@ test("the options editor's failed save unfolds its notice, a shadow's room under
   await stepsSettled(page);
   const save = currentStep(page).getByRole('button', { name: 'Guardar opciones', exact: true });
 
-  expectGlides(await heightsWhile(currentStep(page), () => save.click(), RECORDED_MS));
+  expectGlides(await heightsWhile(currentStep(page), () => save.click()));
   await expect(currentStep(page).getByRole('alert')).toBeVisible();
   await expectShadowRoomUnderArrows(page, currentStep(page).locator('.failure'));
 });

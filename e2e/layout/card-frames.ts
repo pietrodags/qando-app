@@ -67,18 +67,6 @@ export async function recordWhile<T>(
   return recording.end(ms);
 }
 
-/** `box`'s height in each frame from one taken before `act` starts until `ms` after it ends. */
-export async function heightsWhile(
-  box: Locator,
-  act: () => Promise<void>,
-  ms: number,
-): Promise<number[]> {
-  const sample = await box.evaluateHandle(
-    (element) => () => element.getBoundingClientRect().height,
-  );
-  return recordWhile(sample, act, ms);
-}
-
 async function heldFrames<T extends { readonly card: number; readonly at: number }>(
   page: Page,
   sample: JSHandle<() => T>,

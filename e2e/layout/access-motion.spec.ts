@@ -1,5 +1,5 @@
 // The API is answered here, so no email is sent, no session is opened and no assistant connected.
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type JSHandle, type Locator, type Page, test } from '@playwright/test';
 import { expectGlides, expectSmooth, heldHeights, recordWhile } from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
@@ -348,29 +348,44 @@ test("the account deletion's hint gives way to its check by cut, the dialog not 
   }
 });
 
-interface Timed {
-  readonly height: number;
-  readonly at: number;
-}
-
-function timedHeights(card: Element): () => Timed {
-  return () => ({ height: card.getBoundingClientRect().height, at: performance.now() });
-}
-
-const FRAME_MS = 1000 / 60;
+const FRAME_MS = 16;
 
 /**
- * No move faster than `most` px a frame of 1/60 s: a fold ends at its fastest, a few px a frame.
- * Counted by the time between frames, as the motion moves by the clock: a busy browser that draws
- * none for a while moves it further in the next.
+ * What `sample` answers in each frame from before `act` starts, the page's clock held from then
+ * and, once `act` ends, moved on `FRAME_MS` a drawn frame for `ms`. The motion counts its time by
+ * that clock, so it moves a frame's way between two frames however slowly the browser draws: a
+ * cut shows as one step, and a browser that draws none for a while makes none.
  */
-function expectNoJump(frames: readonly Timed[], most: number): void {
-  const all = JSON.stringify(frames.map(({ height, at }) => [Math.round(height), Math.round(at)]));
-  for (const [place, { height, at }] of frames.entries()) {
-    const before = frames[place - 1] ?? { height, at };
-    const elapsed = Math.max(1, (at - before.at) / FRAME_MS);
-    expect(Math.abs(height - before.height) / elapsed, all).toBeLessThan(most);
-  }
+async function framesStepped<T>(
+  page: Page,
+  sample: JSHandle<() => T>,
+  act: () => Promise<void>,
+  ms: number,
+): Promise<T[]> {
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()));
+  return recordWhile(
+    sample,
+    async () => {
+      await act();
+      let now = await page.evaluate(() => Date.now());
+      for (let moved = 0; moved < ms; moved += FRAME_MS) {
+        now += FRAME_MS;
+        await page.clock.setFixedTime(now);
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+      }
+      await page.clock.setSystemTime(now);
+    },
+    0,
+  );
+}
+
+/**
+ * No frame further than `most` from the one before: a fold ends at its fastest, a few px a frame.
+ */
+function expectNoJump(heights: readonly number[], most: number): void {
+  const all = JSON.stringify(heights.map((height) => Math.round(height)));
+  for (const [place, height] of heights.entries())
+    expect(Math.abs(height - (heights[place - 1] ?? height)), all).toBeLessThan(most);
 }
 
 test("what is said of a code not sent again in the account deletion's code step unfolds with its room, and folds with it", async ({
@@ -396,13 +411,12 @@ test("what is said of a code not sent again in the account deletion's code step 
   expectSmooth(failed, 30);
   await still(page, dialog);
 
-  const again = await recordWhile(
-    await card.evaluateHandle(timedHeights),
-    () => resend.click(),
-    1000,
+  const height = await card.evaluateHandle(
+    (element) => () => element.getBoundingClientRect().height,
   );
+  const again = await framesStepped(page, height, () => resend.click(), 600);
   expectNoJump(again, 12);
-  expect(Math.abs((again.at(-1)?.height ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
+  expect(Math.abs((again.at(-1) ?? NaN) - (failed[0] ?? NaN))).toBeLessThan(1);
 });
 
 test('what is said of a check held back in the account deletion folds with its room as the wait ends', async ({
@@ -426,15 +440,27 @@ test('what is said of a check held back in the account deletion folds with its r
     if (!card) throw new Error('No card');
     return () => ({
       height: card.getBoundingClientRect().height,
-      at: performance.now(),
       said: element.querySelector('.line app-failure-notice')?.textContent ?? '',
     });
   });
 
-  const frames = await recordWhile(sample, () => expect(notice).toHaveText(''), 1000);
+  // The wait reads the clock once a second: set past its end, it ends within a second, and its
+  // notice folds while the clock is moved on.
+  const frames = await framesStepped(
+    page,
+    sample,
+    async () => {
+      await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 5000);
+    },
+    1600,
+  );
   // Recorded only once the wait had ended, the frames would hold no fold, and pass.
   expect(frames[0]?.said).toContain('Podrás probar de nuevo');
-  expectNoJump(frames, 12);
+  expect(frames.at(-1)?.said).toBe('');
+  expectNoJump(
+    frames.map(({ height }) => height),
+    12,
+  );
 });
 
 interface Application {
