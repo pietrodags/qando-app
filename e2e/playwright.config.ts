@@ -100,10 +100,13 @@ export default defineConfig({
         },
         {
           name: 'web',
-          command: 'npm run start --workspace @qando/web -- --port 4200',
+          // Built once and never reused: a server that rebuilds as the code is edited reloads the
+          // pages of the scenarios running at that moment, which then fail at random. A development
+          // server already on the port does, so the run stops instead; stop that server first.
+          command: 'npm run start --workspace @qando/web -- --port 4200 --no-watch',
           cwd: '..',
           url: 'http://localhost:4200',
-          reuseExistingServer: !ci,
+          reuseExistingServer: false,
           timeout: 120_000,
         },
       ],
