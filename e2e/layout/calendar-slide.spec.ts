@@ -1,6 +1,7 @@
 // The wizard writes nothing to the database before its last step.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep } from '../steps/step-card.js';
+import { holdFades } from './held-fades.js';
 
 // With motion: it watches the days' glide.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -48,20 +49,9 @@ test('a slide begun while the days glide takes them from where they are', async 
   // A slide to the left, past a quarter of the calendar: July glides in from the right.
   await touch('touchStart', start);
   for (const step of [1, 2, 3, 4]) await touch('touchMove', start - step * box.width * 0.1);
-  await touch('touchEnd');
   // The glide is held a third of the way, for the measure.
-  const before = await currentStep(page)
-    .locator('.strip')
-    .evaluate(async (strip) => {
-      while (strip.getAnimations().length === 0) {
-        await new Promise((frame) => requestAnimationFrame(frame));
-      }
-      for (const glide of strip.getAnimations()) {
-        glide.pause();
-        glide.currentTime = 100;
-      }
-      return Number.parseFloat(getComputedStyle(strip).translate);
-    });
+  await holdFades(currentStep(page).locator('.strip'), 1 / 3, () => touch('touchEnd'));
+  const before = await shown(page);
   await expect(currentStep(page).getByRole('heading', { name: 'Julio 2026' })).toBeVisible();
   expect(before).toBeGreaterThan(0);
 

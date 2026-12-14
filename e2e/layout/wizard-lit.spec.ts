@@ -131,8 +131,7 @@ test.describe('fading', () => {
     await expect(way).toHaveClass(/\bdrag-way\b/);
     const drawn = await outline();
 
-    await page.mouse.up();
-    await holdFades(way, 0);
+    await holdFades(way, 0, () => page.mouse.up());
 
     expect(await outline()).toBe(drawn);
   });
