@@ -268,6 +268,17 @@ describe('Unfold', () => {
     }).not.toThrow();
   });
 
+  it('takes the element out of the flow at once when what holds it goes while it folds', async () => {
+    const fixture = await render(true);
+    await turn(fixture, false);
+    const folding = shown(fixture);
+    clock.advance(100);
+
+    fixture.destroy();
+
+    expect(folding.style.display).toBe('none');
+  });
+
   describe('with reduced motion', () => {
     beforeEach(() => {
       installTestScreen({ [REDUCED]: true });

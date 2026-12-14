@@ -164,15 +164,19 @@ test("the account deletion's question gives way to its code, the dialog gliding 
   expectSmooth(heights, 0);
 });
 
-test("the account deletion's answers travel with the dialog's bottom edge as it glides, their shadows whole", async ({
-  page,
-}) => {
-  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
-  const card = dialog.locator('.card');
-  const recording = card.evaluate(
+interface AnswersFrame {
+  /** From each row of answers' bottom to the card's. */
+  readonly gaps: number[];
+  /** From the lowest row's bottom to where the box gliding cuts what it holds. */
+  readonly shadowRoom: number;
+}
+
+/** The dialog's rows of answers in each frame while `act` runs, and 1.5 s from its start. */
+async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<AnswersFrame[]> {
+  const recording = dialog.locator('.card').evaluate(
     (element, ms) =>
-      new Promise<{ gaps: number[]; shadowRoom: number }[]>((resolve) => {
-        const frames: { gaps: number[]; shadowRoom: number }[] = [];
+      new Promise<AnswersFrame[]>((resolve) => {
+        const frames: AnswersFrame[] = [];
         const start = performance.now();
         const frame = (): void => {
           const { bottom } = element.getBoundingClientRect();
@@ -195,20 +199,58 @@ test("the account deletion's answers travel with the dialog's bottom edge as it 
       }),
     1500,
   );
-  await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
-  const frames = await recording;
+  await act();
+  return recording;
+}
 
+/** Both parts' answers at `gap` from the card's bottom while they cross, their shadows whole. */
+function expectAnswersAtEdge(frames: readonly AnswersFrame[], gap: number): void {
   const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
-  const atRest = frames[0]?.gaps[0] ?? NaN;
-  expect(
-    frames.some(({ gaps }) => gaps.length === 2),
-    all,
-  ).toBe(true);
-  for (const { gaps } of frames) {
-    for (const gap of gaps) expect(Math.abs(gap - atRest), all).toBeLessThan(1);
+  const crossing = frames.filter(({ gaps }) => gaps.length === 2);
+  expect(crossing.length, all).toBeGreaterThan(0);
+  for (const { gaps } of crossing) {
+    for (const each of gaps) expect(Math.abs(each - gap), all).toBeLessThan(1);
   }
   // The reach of a raised button's shadow under it.
   for (const { shadowRoom } of frames) expect(shadowRoom).toBeGreaterThanOrEqual(22);
+}
+
+test("the account deletion's answers travel with the dialog's bottom edge as it glides, their shadows whole", async ({
+  page,
+}) => {
+  const dialog = await openDeletion(page, (route) => route.fulfill(SENT));
+
+  const frames = await answersWhile(dialog, async () => {
+    await dialog.getByRole('button', { name: 'Enviar código', exact: true }).click();
+  });
+
+  const atRest = frames[0]?.gaps[0] ?? NaN;
+  expectAnswersAtEdge(frames, atRest);
+  for (const { gaps } of frames) {
+    for (const gap of gaps) expect(Math.abs(gap - atRest)).toBeLessThan(1);
+  }
+});
+
+test("the account deletion's answers travel with its bottom edge also when the code is sent while what failed folds", async ({
+  page,
+}) => {
+  let asked = 0;
+  const dialog = await openDeletion(page, (route) => {
+    asked += 1;
+    return asked === 1
+      ? route.fulfill({ status: 500, json: errorOf('INTERNAL') })
+      : route.fulfill(SENT);
+  });
+  const send = dialog.getByRole('button', { name: 'Enviar código', exact: true });
+  await send.click();
+  await expect(dialog.getByText('No se ha podido enviar el código.')).toBeVisible();
+  await still(page, dialog);
+
+  const frames = await answersWhile(dialog, async () => {
+    await send.click();
+  });
+
+  expectAnswersAtEdge(frames, frames.at(-1)?.gaps[0] ?? NaN);
 });
 
 test("what is said of an account deletion's code not sent unfolds with its room, and folds with it", async ({
