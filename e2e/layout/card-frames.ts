@@ -107,18 +107,18 @@ async function record<T>(sample: JSHandle<() => T>): Promise<Recording<T>> {
     const frames = [sampled()];
     const waiting: { readonly until: number; readonly resolve: () => void }[] = [];
     let stop = Infinity;
-    let settle: (failure?: unknown) => void = () => undefined;
+    let settle: (failure?: Error) => void = () => undefined;
     const done = new Promise<typeof frames>((resolve, reject) => {
       settle = (failure) => {
         if (failure === undefined) resolve(frames);
-        else reject(failure as Error);
+        else reject(failure);
       };
     });
     const frame = (): void => {
       try {
         frames.push(sampled());
       } catch (error) {
-        settle(error);
+        settle(error as Error);
         return;
       }
       for (const each of waiting.filter(({ until }) => frames.length >= until)) each.resolve();
