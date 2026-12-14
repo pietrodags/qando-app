@@ -1,12 +1,13 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { recordWhile } from './card-frames.js';
 import { columns, openTimes } from './times-step.js';
 
 // With motion: it watches the box as it glides.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-/** How long the frames are recorded for: the glide takes 0.4 s, and the press a moment. */
+/** How long the frames are recorded for once pressed: the glide takes 0.4 s. */
 const RECORDED_MS = 1000;
 
 interface Frame {
@@ -21,59 +22,44 @@ interface Frame {
  * which the box that holds the times and the summary is clipped, as it is only while it glides.
  */
 async function framesWhileGliding(page: Page): Promise<Frame[]> {
-  const recording = currentStep(page).evaluate(
-    (card, ms) =>
-      new Promise<Frame[]>((resolve, reject) => {
-        const frames: Frame[] = [];
-        const start = performance.now();
-        /**
-         * How far below its box a shadow reaches: its offset, blur and spread, if it is outside.
-         */
-        const below = (shadow: string): number => {
-          if (shadow.includes('inset')) return 0;
-          const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
-            parseFloat,
-          );
-          return Math.max(0, y + blur + spread);
-        };
-        const frame = (): void => {
-          const box = card.querySelector('app-wizard-times, app-wizard-summary')?.parentElement;
-          if (!box) {
-            reject(new Error('No box'));
-            return;
-          }
-          const clip = getComputedStyle(box).clipPath;
-          if (clip.startsWith('inset(')) {
-            // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
-            const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-            const bottom = insets.length >= 3 ? insets[2] : insets[0];
-            frames.push({
-              shown: box.getBoundingClientRect().bottom - (bottom ?? NaN),
-              arrows: Math.max(
-                ...[...card.querySelectorAll('app-step-pager .arrow')].map(
-                  (arrow) =>
-                    arrow.getBoundingClientRect().bottom +
-                    Math.max(
-                      0,
-                      ...getComputedStyle(arrow)
-                        .boxShadow.split(/,(?![^(]*\))/)
-                        .map(below),
-                    ),
-                ),
+  const sample = await currentStep(page).evaluateHandle((card) => {
+    const below = (shadow: string): number => {
+      if (shadow.includes('inset')) return 0;
+      const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return Math.max(0, y + blur + spread);
+    };
+    return (): Frame | null => {
+      const box = card.querySelector('app-wizard-times, app-wizard-summary')?.parentElement;
+      if (!box) throw new Error('No box');
+      const clip = getComputedStyle(box).clipPath;
+      if (!clip.startsWith('inset(')) return null;
+      // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
+      const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      const bottom = insets.length >= 3 ? insets[2] : insets[0];
+      return {
+        shown: box.getBoundingClientRect().bottom - (bottom ?? NaN),
+        arrows: Math.max(
+          ...[...card.querySelectorAll('app-step-pager .arrow')].map(
+            (arrow) =>
+              arrow.getBoundingClientRect().bottom +
+              Math.max(
+                0,
+                ...getComputedStyle(arrow)
+                  .boxShadow.split(/,(?![^(]*\))/)
+                  .map(below),
               ),
-            });
-          }
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve(frames);
-        };
-        requestAnimationFrame(frame);
-      }),
+          ),
+        ),
+      };
+    };
+  });
+  const frames = await recordWhile(
+    sample,
+    () => currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click(),
     RECORDED_MS,
   );
-  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
-  const frames = await recording;
   await stepsSettled(page);
-  return frames;
+  return frames.filter((frame) => frame !== null);
 }
 
 test('the times and their summary glide without cutting the arrows or their shadows', async ({

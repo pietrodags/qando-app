@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
+import { recordWhile } from './card-frames.js';
 import { expectEveryStopShowsFocus } from './focus.js';
 import { sidewaysOverflow } from './page-overflow.js';
 import { expectReadable, furthestApart } from './screen-colours.js';
@@ -804,15 +805,13 @@ test.describe('with motion', () => {
       .evaluate(({ scrollTop }) => scrollTop);
     expect(scrolled).toBeGreaterThan(0);
 
-    const fading = hours.evaluate(async (playing) => {
+    const copied = await hours.evaluateHandle((playing) => {
       const tile = playing.closest('app-card-lens')!;
-      const copied = () => tile.querySelector('.before .hours');
-      while (copied() === null) await new Promise((drawn) => requestAnimationFrame(drawn));
-      return copied()?.scrollTop;
+      return () => tile.querySelector('.before .hours')?.scrollTop ?? null;
     });
-    await toStep(page, 3);
+    const fading = await recordWhile(copied, () => toStep(page, 3), 1000);
 
-    expect(await fading).toBe(scrolled);
+    expect(fading.find((top) => top !== null)).toBe(scrolled);
   });
 
   for (const { step, range } of [

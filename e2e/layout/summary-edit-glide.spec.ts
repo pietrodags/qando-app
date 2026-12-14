@@ -1,12 +1,13 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { recordWhile } from './card-frames.js';
 import { columns, openTimes } from './times-step.js';
 
 // With motion: it watches the card as it glides.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-/** How long the frames are recorded for: the glide takes 0.4 s, and the press a moment. */
+/** How long the frames are recorded for once pressed: the glide takes 0.4 s. */
 const RECORDED_MS = 1000;
 
 interface Frame {
@@ -43,78 +44,57 @@ const dayList = (page: Page, day: string) =>
  * box that holds the summary is clipped, as it is only while it glides.
  */
 async function framesWhile(page: Page, press: () => Promise<void>): Promise<Recording> {
-  const recording = currentStep(page).evaluate(
-    (card, ms) =>
-      new Promise<Recording>((resolve, reject) => {
-        const frames: Frame[] = [];
-        const start = performance.now();
-        const box = card.querySelector('app-wizard-summary')?.parentElement;
-        if (!box) {
-          reject(new Error('No box'));
-          return;
-        }
-        const before = box.getBoundingClientRect().height;
-        const arrows = (): Element[] => [...card.querySelectorAll('app-step-pager .arrow')];
-        const above = (): number =>
-          box.getBoundingClientRect().bottom -
-          Math.max(...arrows().map((arrow) => arrow.getBoundingClientRect().bottom));
-        const offer = (): number | null => {
-          const row = card.querySelector('app-save-offer');
-          return row === null
+  const sample = await currentStep(page).evaluateHandle((card) => {
+    const box = card.querySelector('app-wizard-summary')?.parentElement;
+    if (!box) throw new Error('No box');
+    const arrows = (): Element[] => [...card.querySelectorAll('app-step-pager .arrow')];
+    const below = (shadow: string): number => {
+      if (shadow.includes('inset')) return 0;
+      const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return Math.max(0, y + blur + spread);
+    };
+    return (): Frame & { readonly clipped: boolean } => {
+      const clip = getComputedStyle(box).clipPath;
+      // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
+      const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      const bottom = insets.length >= 3 ? insets[2] : insets[0];
+      const { height, bottom: edge } = box.getBoundingClientRect();
+      const row = card.querySelector('app-save-offer');
+      return {
+        clipped: clip.startsWith('inset('),
+        height,
+        shown: edge - (bottom ?? NaN),
+        above: edge - Math.max(...arrows().map((arrow) => arrow.getBoundingClientRect().bottom)),
+        offer:
+          row === null
             ? null
             : Math.min(...arrows().map((arrow) => arrow.getBoundingClientRect().top)) -
-                row.getBoundingClientRect().bottom;
-        };
-        /**
-         * How far below its box a shadow reaches: its offset, blur and spread, if it is outside.
-         */
-        const below = (shadow: string): number => {
-          if (shadow.includes('inset')) return 0;
-          const [, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(
-            parseFloat,
-          );
-          return Math.max(0, y + blur + spread);
-        };
-        const frame = (): void => {
-          const clip = getComputedStyle(box).clipPath;
-          if (clip.startsWith('inset(')) {
-            // `inset()` as computed: one to four lengths, the third (or the first) the bottom's.
-            const insets = (clip.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-            const bottom = insets.length >= 3 ? insets[2] : insets[0];
-            const { height, bottom: edge } = box.getBoundingClientRect();
-            frames.push({
-              height,
-              shown: edge - (bottom ?? NaN),
-              above: above(),
-              offer: offer(),
-              arrows: Math.max(
-                ...arrows().map(
-                  (arrow) =>
-                    arrow.getBoundingClientRect().bottom +
-                    Math.max(
-                      0,
-                      ...getComputedStyle(arrow)
-                        .boxShadow.split(/,(?![^(]*\))/)
-                        .map(below),
-                    ),
-                ),
+              row.getBoundingClientRect().bottom,
+        arrows: Math.max(
+          ...arrows().map(
+            (arrow) =>
+              arrow.getBoundingClientRect().bottom +
+              Math.max(
+                0,
+                ...getComputedStyle(arrow)
+                  .boxShadow.split(/,(?![^(]*\))/)
+                  .map(below),
               ),
-            });
-          }
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else {
-            const after = box.getBoundingClientRect().height;
-            resolve({ frames, before, after, above: above(), offer: offer() });
-          }
-        };
-        requestAnimationFrame(frame);
-      }),
-    RECORDED_MS,
-  );
-  await press();
-  const recorded = await recording;
+          ),
+        ),
+      };
+    };
+  });
+  const all = await recordWhile(sample, press, RECORDED_MS);
   await still(page);
-  return recorded;
+  const last = all.at(-1);
+  return {
+    frames: all.filter(({ clipped }) => clipped),
+    before: all[0]?.height ?? NaN,
+    after: last?.height ?? NaN,
+    above: last?.above ?? NaN,
+    offer: last?.offer ?? null,
+  };
 }
 
 /** The steps have settled, and the box that holds the summary glides no more. */

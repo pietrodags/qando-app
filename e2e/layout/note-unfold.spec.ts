@@ -1,14 +1,12 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
+import { RECORDED_MS, recordWhile } from './card-frames.js';
 
 // With motion: it watches the note as it unfolds and folds.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const NOTE_LABEL = 'Añade un comentario, si quieres.';
-
-/** How long the frames are recorded for: the motion takes 0.4 s, and the press a moment. */
-const RECORDED_MS = 1200;
 
 async function toLastStep(page: Page): Promise<void> {
   // A clock that runs from that day: the motion counts its time by the clock, so a clock stopped
@@ -31,32 +29,21 @@ interface Frame {
 }
 
 async function framesWhilePressed(page: Page): Promise<Frame[]> {
-  const recording = currentStep(page).evaluate(
-    (card, ms) =>
-      new Promise<Frame[]>((resolve, reject) => {
-        const frames: Frame[] = [];
-        const start = performance.now();
-        const frame = (): void => {
-          const row = card.querySelector('.row');
-          const name = card.querySelector('app-organizer-name-field');
-          if (!row || !name) {
-            reject(new Error('Not drawn'));
-            return;
-          }
-          const note = card.querySelector('.grow')?.parentElement;
-          frames.push({
-            name: name.getBoundingClientRect().top - row.getBoundingClientRect().top,
-            note: note?.getBoundingClientRect().height ?? 0,
-          });
-          if (performance.now() - start < ms) requestAnimationFrame(frame);
-          else resolve(frames);
-        };
-        requestAnimationFrame(frame);
-      }),
+  const sample = await currentStep(page).evaluateHandle((card) => (): Frame => {
+    const row = card.querySelector('.row');
+    const name = card.querySelector('app-organizer-name-field');
+    if (!row || !name) throw new Error('Not drawn');
+    const note = card.querySelector('.grow')?.parentElement;
+    return {
+      name: name.getBoundingClientRect().top - row.getBoundingClientRect().top,
+      note: note?.getBoundingClientRect().height ?? 0,
+    };
+  });
+  const frames = await recordWhile(
+    sample,
+    () => currentStep(page).getByRole('button', { name: NOTE_LABEL, exact: true }).click(),
     RECORDED_MS,
   );
-  await currentStep(page).getByRole('button', { name: NOTE_LABEL, exact: true }).click();
-  const frames = await recording;
   await settled(page);
   return frames;
 }

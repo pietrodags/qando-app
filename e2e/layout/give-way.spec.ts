@@ -42,9 +42,10 @@ async function relayed(
   selectors: { readonly going: string; readonly coming: string; readonly words: string },
   act: () => Promise<void>,
 ): Promise<Moment[]> {
-  const relay = page.evaluate(
-    ({ going, coming, words }) =>
-      new Promise<Moment[]>((resolve) => {
+  // Watching before `act` starts: begun after it, it would wait for a change already made.
+  const relay = await page.evaluateHandle(
+    ({ going, coming, words }) => ({
+      moments: new Promise<Moment[]>((resolve) => {
         const card = (selector: string): Card | null => {
           const element = document.querySelector(selector);
           if (!element) return null;
@@ -80,10 +81,11 @@ async function relayed(
         });
         started.observe(document, { attributeFilter: ['inert'], subtree: true });
       }),
+    }),
     selectors,
   );
   await act();
-  return relay;
+  return relay.evaluate(({ moments }) => moments);
 }
 
 async function expectRelay(
@@ -236,7 +238,8 @@ test.describe('the event cancelled', () => {
       });
       await confirm(page);
       await page.getByRole('button', { name: 'Plazo de votación' }).click();
-      await page.getByRole('button', { name: 'Cerrar votación' }).click();
+      // By the keys: a click while the section unfolds may land on what moves under the pointer.
+      await page.getByRole('button', { name: 'Cerrar votación' }).press('Enter');
       await expect(page.getByRole('dialog')).toBeVisible();
 
       give();

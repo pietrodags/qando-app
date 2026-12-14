@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { framesWhile, heldHeights, nextFrames } from './card-frames.js';
+import { framesWhile, heldHeights, nextFrames, recordWhile } from './card-frames.js';
 
 /**
  * A step's card 100 px tall, with a line inside it, that comes onto the page a second from now:
@@ -46,4 +46,39 @@ test('framesWhile fails when the card jumps as the action starts, the recording 
   await cardComingLate(page);
 
   await expect(framesWhile(page, '.line', jump(page))).rejects.toThrow(/toBeCloseTo/);
+});
+
+test('recordWhile records from before the action until its time has passed after it, however long the action takes', async ({
+  page,
+}) => {
+  await page.setContent('<section style="height: var(--height, 100px)"></section>');
+  const toHeight = (px: number, inMs = 0): Promise<void> =>
+    page.evaluate(
+      ([value, delay]) => {
+        setTimeout(() => {
+          document.documentElement.style.setProperty('--height', `${String(value)}px`);
+        }, delay);
+      },
+      [px, inMs] as const,
+    );
+
+  const height = await page
+    .locator('section')
+    .evaluateHandle((section) => () => section.getBoundingClientRect().height);
+
+  const heights = await recordWhile(
+    height,
+    async () => {
+      await toHeight(200);
+      await page.waitForTimeout(1000);
+      await toHeight(300);
+      await toHeight(400, 150);
+    },
+    300,
+  );
+
+  expect(heights[0]).toBe(100);
+  expect(heights).toContain(200);
+  expect(heights).toContain(300);
+  expect(heights.at(-1)).toBe(400);
 });

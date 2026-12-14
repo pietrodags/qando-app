@@ -53,6 +53,20 @@ export async function heldHeights(
   return (await heldFrames(page, sample, act, ms)).map(({ card }) => card);
 }
 
+/**
+ * What `sample` answers in each frame from one taken before `act` starts until `ms` after it ends,
+ * however long it takes. A sample that throws fails it with its error.
+ */
+export async function recordWhile<T>(
+  sample: JSHandle<() => T>,
+  act: () => Promise<void>,
+  ms: number,
+): Promise<T[]> {
+  const recording = await record(sample);
+  await act();
+  return recording.end(ms);
+}
+
 async function heldFrames<T extends { readonly card: number; readonly at: number }>(
   page: Page,
   sample: JSHandle<() => T>,
