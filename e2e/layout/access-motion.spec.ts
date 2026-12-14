@@ -165,13 +165,11 @@ test("the account deletion's question gives way to its code, the dialog gliding 
 });
 
 interface AnswersFrame {
-  /** From each row of answers' bottom to the card's. */
   readonly gaps: number[];
   /** From the lowest row's bottom to where the box gliding cuts what it holds. */
   readonly shadowRoom: number;
 }
 
-/** The dialog's rows of answers in each frame while `act` runs, and 1.5 s from its start. */
 async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<AnswersFrame[]> {
   const recording = dialog.locator('.card').evaluate(
     (element, ms) =>
@@ -203,7 +201,6 @@ async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<
   return recording;
 }
 
-/** Both parts' answers at `gap` from the card's bottom while they cross, their shadows whole. */
 function expectAnswersAtEdge(frames: readonly AnswersFrame[], gap: number): void {
   const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));
   const crossing = frames.filter(({ gaps }) => gaps.length === 2);

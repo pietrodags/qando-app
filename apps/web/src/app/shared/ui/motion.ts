@@ -640,8 +640,9 @@ class Folding {
   ) {
     injector.get(DestroyRef).onDestroy(() => {
       this.moving?.stop();
-      // A part that leaves (`Swap`) holds it on the page as it fades: folding half way, it would
-      // keep its room there, and the part's foot would travel with the box's edge above it.
+      // A part that leaves (`Swap`) holds it on the page as it fades: stopped half folded, it would
+      // keep its room there, and what is over it in the part's foot would ride that much above the
+      // box's edge.
       if (this.closing && this.block !== null) this.block.style.display = 'none';
     });
   }
