@@ -25,7 +25,7 @@ function measure(page: Page) {
   });
 }
 
-test.use({ launchOptions: classicScrollbars });
+test.use({ launchOptions: classicScrollbars() });
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.fulfill({ json: null }));
