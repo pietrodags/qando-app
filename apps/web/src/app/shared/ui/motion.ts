@@ -780,6 +780,42 @@ export class Unfolded {
 }
 
 /**
+ * On an element that a `@for` takes away, such as a row of a list: it folds before it goes, out of
+ * reach meanwhile, and what is under it follows. It goes at once when none of the elements beside
+ * it stays, as when what holds them goes.
+ */
+@Directive({ selector: '[appFoldAway]', host: { '(animate.leave)': 'leave($event)' } })
+export class FoldAway {
+  private readonly motion = inject(Motion);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  protected leave(event: AnimationCallbackEvent): void {
+    const { host } = this;
+    // Marked as leaving for those beside it; and `inert` reaches the focus only once the page is
+    // next drawn.
+    host.inert = true;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
+    // Once every element that leaves with it is marked.
+    queueMicrotask(() => {
+      const stays = [...(host.parentElement?.children ?? [])].some(
+        (other) => other !== host && !(other as HTMLElement).inert,
+      );
+      const folding = stays
+        ? this.motion.unfolding(host, 1, {
+            unfolded: () => undefined,
+            folded: () => {
+              event.animationComplete();
+            },
+          })
+        : null;
+      if (folding === null) event.animationComplete();
+      else folding.fold();
+    });
+  }
+}
+
+/**
  * On each of the parts that take each other's place in one box: the branches of an `@if` and its
  * `@else` that hold nothing else. A part that goes with none coming, as when what holds the box
  * goes, leaves at once. `appSwap="brief"` on either part: the one that goes fades out as the one

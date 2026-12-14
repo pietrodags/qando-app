@@ -17,6 +17,20 @@
   text-indent: var(--q-sign-in-code-tracking);
 }
 
+// The parts that take each other's place under the field (`Swap`), laid out without collapsing
+// their margins through them.
+.line {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+
+  > * {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
 .checking {
   display: flex;
   align-items: center;
@@ -49,17 +63,22 @@
   @extend .action;
 }
 
+// Margins, not a gap: "Reenviar código" unfolds and folds the room under it with it.
 .more {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--q-space-5);
   margin-top: var(--q-space-10);
   font-size: var(--q-fs-sm-plus);
   line-height: var(--q-lh-normal);
 
   p {
     margin: 0;
+  }
+
+  > .resend,
+  > p:not(:last-child) {
+    margin-bottom: var(--q-space-5);
   }
 }
 

@@ -402,7 +402,9 @@ describe('SignInCode', () => {
       // The field went off under the cursor: it is on the way out, which comes before its reason.
       const sendNew = button(/^Enviar código nuevo$/);
       expect(document.activeElement).toBe(sendNew);
-      expect(sendNew?.nextElementSibling).toBe(element().querySelector('[role="alert"]'));
+      expect(sendNew?.nextElementSibling?.contains(element().querySelector('[role="alert"]'))).toBe(
+        true,
+      );
     });
 
     it('sends the new code and starts again: field on, empty, with the cursor', async () => {

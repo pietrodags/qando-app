@@ -1,34 +1,30 @@
 import { Component, computed, input, linkedSignal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type RequestFailure, told, waiting } from '../../core/api/request-failure';
+import { Unfold } from './motion';
 
 /**
  * Screen readers hear it once, with the seconds it starts with; the count shown goes down hidden
  * from them, since a change inside an alert (or an alertdialog holding it) is read again. The page
- * styles it through its own class on the element.
+ * styles it through its own class on the element, which stays on the page while there is nothing to
+ * say: what it says unfolds and folds inside it.
  */
 @Component({
   selector: 'app-failure-notice',
-  imports: [TranslocoPipe],
+  imports: [TranslocoPipe, Unfold],
   styleUrl: './failure-notice.scss',
   template: `
-    @if (shown(); as shown) {
+    <p *appUnfold="shown() as shown">
       @if (shown.kind === 'failed') {
-        <p>
-          <span role="alert">{{ failedKey() | transloco }}</span>
-        </p>
+        <span role="alert">{{ failedKey() | transloco }}</span>
       } @else {
-        <p>
-          <span role="alert">
-            {{ limitedKey() | transloco }}
-            <span class="visually-hidden">{{
-              waitKey() | transloco: wait(shown.firstSeconds)
-            }}</span>
-          </span>
-          <span aria-hidden="true">{{ waitKey() | transloco: wait(shown.seconds) }}</span>
-        </p>
+        <span role="alert">
+          {{ limitedKey() | transloco }}
+          <span class="visually-hidden">{{ waitKey() | transloco: wait(shown.firstSeconds) }}</span>
+        </span>
+        <span aria-hidden="true">{{ waitKey() | transloco: wait(shown.seconds) }}</span>
       }
-    }
+    </p>
   `,
 })
 export class FailureNotice {

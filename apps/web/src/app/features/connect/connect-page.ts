@@ -13,7 +13,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ConnectingApplication } from '@qando/contracts';
-import { requestFailure, waiting } from '../../core/api/request-failure';
+import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
 import { connectionRequestOf } from '../../core/auth/connection-request';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
@@ -21,6 +21,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { Unfold } from '../../shared/ui/motion';
 import { GiveWay } from '../../shared/ui/give-way';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
@@ -72,6 +73,7 @@ type Shown =
     PrivacyLink,
     RouterLink,
     TranslocoPipe,
+    Unfold,
   ],
   styleUrl: './connect-page.scss',
   templateUrl: './connect-page.html',
@@ -105,6 +107,8 @@ export class ConnectPage {
   protected readonly sending = signal(false);
   private readonly sendError = signal<unknown>(null);
   protected readonly failure = requestFailure(this.sendError);
+  /** Null when nothing is told of it, for its box to fold with the room over it. */
+  protected readonly failureShown = computed<RequestFailure | null>(() => told(this.failure()));
   protected readonly canAnswer = computed<boolean>(
     () => !this.sending() && !waiting(this.failure()),
   );

@@ -70,7 +70,8 @@
         </div>
         <app-failure-notice
           class="error"
-          [failure]="failure()"
+          *appUnfold="failureShown() as failure"
+          [failure]="failure"
           failedKey="connect.failed"
           waitKey="signIn.code.rateLimited"
         />

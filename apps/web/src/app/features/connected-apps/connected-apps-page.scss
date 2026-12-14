@@ -5,6 +5,13 @@
   outline: none;
 }
 
+// The box whose parts take each other's place (`Swap`), laid out without collapsing their margins
+// through them.
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
 .lead {
   margin: 0 0 var(--q-space-7);
   font-size: var(--q-fs-md);

@@ -19,6 +19,7 @@ import { codeExpiredSchema, tooManyAttemptsSchema, wrongCodeSchema } from '@qand
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { secondsUntil } from '../../core/api/wait';
 import { FailureNotice } from './failure-notice';
+import { Swap, Unfold } from './motion';
 
 export interface CodeActions {
   /**
@@ -44,7 +45,7 @@ const CODE_LENGTH = 6;
 
 @Component({
   selector: 'app-code-step',
-  imports: [FailureNotice, FormField, FormRoot, TranslocoPipe],
+  imports: [FailureNotice, FormField, FormRoot, Swap, TranslocoPipe, Unfold],
   styleUrl: './code-step.scss',
   host: { '[class.dialog]': "look() === 'dialog'" },
   templateUrl: './code-step.html',
