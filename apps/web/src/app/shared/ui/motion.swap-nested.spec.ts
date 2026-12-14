@@ -320,10 +320,7 @@ describe('Swap, of parts inside another part', () => {
     const fixture = TestBed.createComponent(LinesHost);
     await fixture.whenStable();
     const hint = (fixture.nativeElement as HTMLElement).querySelector('.hint');
-    // The hint gives way to the check while the box around is taller: they crossfade.
-    const line = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.line');
-    if (line === null) throw new Error('No line');
-    line.dataset['height'] = '20';
+    // Taller than the check, the hint crossfades with it.
     hint?.setAttribute('data-height', '30');
     fixture.componentInstance.shown.set('checking');
     await fixture.whenStable();

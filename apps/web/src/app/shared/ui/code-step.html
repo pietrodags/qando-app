@@ -41,7 +41,6 @@
       : ('signIn.code.sendNew' | transloco)
   }}
 </button>
-<!-- Its texts change by cut where it keeps its height; the part with a button fades. -->
 <div class="line">
   @if (checking()) {
     <div appSwap="cut">
@@ -71,7 +70,7 @@
       <p id="sign-in-code-hint" class="hint">{{ hintKey() | transloco }}</p>
     </div>
   } @else {
-    <div appSwap>
+    <div appSwap="cut">
       <app-failure-notice
         class="error"
         [failure]="checkFailure()"

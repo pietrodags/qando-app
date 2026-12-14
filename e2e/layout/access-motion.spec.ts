@@ -11,7 +11,6 @@ function errorOf(code: string): object {
   return { error: { code, message: 'x', details: [] } };
 }
 
-/** The sign-in page, where a code asked is "sent" and any code typed is refused as `refusal`. */
 async function openSignIn(page: Page, refusal = 'CODE_EXPIRED'): Promise<void> {
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: null }));
   await page.route('**/api/auth/sign-in-code', (route) =>

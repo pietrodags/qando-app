@@ -365,8 +365,8 @@ export class Motion {
 
   /**
    * `going`, a part that left (`Swap`), gives way to the part that came in its box, if one did;
-   * `gone` takes it off the page: once it has faded, at once when nothing came, nothing moves or it
-   * is in something hidden.
+   * `gone` takes it off the page: once it has faded; at once when nothing came, nothing moves, it is
+   * in something hidden or the parts change by cut.
    * Parts inside another part (a column of the summary, its boxes or its hours) glide the box of
    * the part around them instead, from how tall it was last drawn: the card glides once as a whole,
    * also when several of them change at once.
