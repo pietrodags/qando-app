@@ -122,7 +122,6 @@ test('the line under the code changes by cut, the card not moving by a pixel', a
   expect(Math.abs((refused[0] ?? NaN) - (checking[0] ?? NaN))).toBeLessThan(0.5);
 });
 
-/** The account's deletion asked for, its dialog open on its question. */
 async function openDeletion(
   page: Page,
   deletionCode: Parameters<Page['route']>[1],
@@ -186,7 +185,6 @@ test("the account deletion's answers travel with the dialog's bottom edge as it 
             ) || 0);
           frames.push({
             gaps: answers.map((row) => bottom - row.getBoundingClientRect().bottom),
-            // Between the lowest answer's bottom and where the box cuts what it holds.
             shadowRoom:
               clipBottom - Math.max(...answers.map((row) => row.getBoundingClientRect().bottom)),
           });

@@ -11,7 +11,8 @@
 }
 
 // The box whose parts take each other's place (`Swap`), laid out without collapsing their margins
-// through them. As it glides, its answers' shadows show over the card's padding.
+// through them. Its overhang is the reach of the answers' shadows (22 px), past the card's padding
+// under it: a glide cuts them at less.
 .steps {
   --glide-overhang: var(--q-space-9);
 
