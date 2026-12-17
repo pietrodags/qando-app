@@ -103,8 +103,8 @@ export class ScrollFold {
         if (observer !== undefined) this.watch(observer);
       },
     });
-    // In the write phase, though it reads too: an unfolding that shows this box (`Unfold`,
-    // `Unfolded`) is measured later in that phase. If the box waited for a later one, it would
+    // In the write phase, though it reads too: an unfolding that shows this box after it was hidden
+    // (`Unfolded`) is measured later in that phase. If the box waited for a later one, it would
     // still have the height it had while hidden, and the unfolding would end in a jump.
     afterRenderEffect({
       write: () => {

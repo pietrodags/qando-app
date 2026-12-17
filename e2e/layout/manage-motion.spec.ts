@@ -5,6 +5,7 @@ import { currentStep, stepsSettled } from '../steps/step-card.js';
 import {
   expectGlides,
   expectShadowRoomUnderArrows,
+  framesStepped,
   heldHeights,
   recordWhile,
 } from './card-frames.js';
@@ -198,12 +199,16 @@ test('a section whose options pass what its box shows unfolds to its whole heigh
   await open(page, { ...event, options, recommendedOptionIds: [] });
   const choose = page.getByRole('button', { name: 'Elige la fecha final', exact: true });
 
-  const first = await heldWhile(page, () => choose.click());
+  const height = await card(page).evaluateHandle(
+    (element) => () => element.getBoundingClientRect().height,
+  );
+
+  const first = await framesStepped(page, height, () => choose.click(), RECORDED_MS);
   expectGlides(first);
   expectEndsStill(first);
 
   await toggle(page, 'Elige la fecha final');
-  const again = await heldWhile(page, () => choose.click());
+  const again = await framesStepped(page, height, () => choose.click(), RECORDED_MS);
   expectGlides(again);
   expectEndsStill(again);
 });
