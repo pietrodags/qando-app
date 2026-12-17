@@ -187,6 +187,27 @@ test('a section unfolds as it opens and folds as it closes, the card gliding wit
   await expect(page.getByText('Para votar', { exact: true })).toBeHidden();
 });
 
+test('a section whose options pass what its box shows unfolds to its whole height, also when opened again', async ({
+  page,
+}) => {
+  const options = Array.from({ length: 8 }, (_, place) => ({
+    id: randomUUID(),
+    dates: { kind: 'single', date: `2026-07-${String(place + 10)}` },
+    time: null,
+  }));
+  await open(page, { ...event, options, recommendedOptionIds: [] });
+  const choose = page.getByRole('button', { name: 'Elige la fecha final', exact: true });
+
+  const first = await heldWhile(page, () => choose.click());
+  expectGlides(first);
+  expectEndsStill(first);
+
+  await toggle(page, 'Elige la fecha final');
+  const again = await heldWhile(page, () => choose.click());
+  expectGlides(again);
+  expectEndsStill(again);
+});
+
 test('the confirmed date takes the place of the choice as the deadline folds', async ({ page }) => {
   await open(page);
   await page.route(`${api}/confirmation`, (route) =>

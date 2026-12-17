@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ScrollFold } from './scroll-fold';
 import { installTestScreen, type TestScreen } from '../../../test/media-queries';
@@ -421,6 +421,22 @@ describe('ScrollFold', () => {
 
       expect(box.style.blockSize).toBe(FOLDED);
       expect(scroller().atEnd()).toBe(false);
+    });
+
+    it('has its height by the time what shows it measures it, in the same render', () => {
+      let measured = '';
+      fixture.componentInstance.hidden.set(false);
+      afterNextRender(
+        {
+          write: () => {
+            measured = box.style.blockSize;
+          },
+        },
+        { injector: TestBed.inject(Injector) },
+      );
+      fixture.detectChanges();
+
+      expect(measured).toBe(FOLDED);
     });
 
     it('opens at the block asked for once shown, not while hidden', async () => {
