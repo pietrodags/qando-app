@@ -5,6 +5,7 @@ import { currentStep, stepsSettled } from '../steps/step-card.js';
 import {
   expectGlides,
   expectShadowRoomUnderArrows,
+  framesStepped,
   heldHeights,
   recordWhile,
 } from './card-frames.js';
@@ -185,6 +186,31 @@ test('a section unfolds as it opens and folds as it closes, the card gliding wit
   await expect(page.getByText('Para votar', { exact: true })).toBeVisible();
   expectGlides(await heightsWhile(card(page), () => links.click()));
   await expect(page.getByText('Para votar', { exact: true })).toBeHidden();
+});
+
+test('a section whose options pass what its box shows unfolds to its whole height, also when opened again', async ({
+  page,
+}) => {
+  const options = Array.from({ length: 8 }, (_, place) => ({
+    id: randomUUID(),
+    dates: { kind: 'single', date: `2026-07-${String(place + 10)}` },
+    time: null,
+  }));
+  await open(page, { ...event, options, recommendedOptionIds: [] });
+  const choose = page.getByRole('button', { name: 'Elige la fecha final', exact: true });
+
+  const height = await card(page).evaluateHandle(
+    (element) => () => element.getBoundingClientRect().height,
+  );
+
+  const first = await framesStepped(page, height, () => choose.click(), RECORDED_MS);
+  expectGlides(first);
+  expectEndsStill(first);
+
+  await toggle(page, 'Elige la fecha final');
+  const again = await framesStepped(page, height, () => choose.click(), RECORDED_MS);
+  expectGlides(again);
+  expectEndsStill(again);
 });
 
 test('the confirmed date takes the place of the choice as the deadline folds', async ({ page }) => {

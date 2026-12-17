@@ -103,29 +103,34 @@ export class ScrollFold {
         if (observer !== undefined) this.watch(observer);
       },
     });
-    afterRenderEffect(() => {
-      this.held();
-      this.resized();
-      // Hidden, the box has nothing laid out: no place to open at, nothing to bring into sight.
-      const laidOut = this.tall() > 0;
-      const limit = this.foldHeight();
-      const shown = this.shown(this.appScrollFold(), limit, this.foldLeast());
-      const folded = shown < this.box.children.length;
-      const height = this.heightOf(shown);
-      this.box.style.blockSize = folded ? `${String(height)}px` : '';
-      this.spare.set(limit === null ? null : limit - height);
-      // Marked here, with its height, and not by a binding, which would mark it a render late: a
-      // box whose stylesheet lets it scroll only once folded would not move for what is asked of
-      // it in this render, its first place or a child to bring into sight.
-      this.box.classList.toggle('folded', folded);
-      this.folded.set(folded);
-      if (folded && laidOut && !this.opened) {
-        // Before `locate()`, so the buttons are right from the first render.
-        this.box.scrollTop = this.stops()[this.foldStart()] ?? 0;
-        this.opened = true;
-      }
-      this.keepInSight(laidOut, folded);
-      this.locate();
+    // In the write phase, though it reads too: an unfolding that shows this box after it was hidden
+    // (`Unfolded`) is measured later in that phase. If the box waited for a later one, it would
+    // still have the height it had while hidden, and the unfolding would end in a jump.
+    afterRenderEffect({
+      write: () => {
+        this.held();
+        this.resized();
+        // Hidden, the box has nothing laid out: no place to open at, nothing to bring into sight.
+        const laidOut = this.tall() > 0;
+        const limit = this.foldHeight();
+        const shown = this.shown(this.appScrollFold(), limit, this.foldLeast());
+        const folded = shown < this.box.children.length;
+        const height = this.heightOf(shown);
+        this.box.style.blockSize = folded ? `${String(height)}px` : '';
+        this.spare.set(limit === null ? null : limit - height);
+        // Marked here, with its height, and not by a binding, which would mark it a render late: a
+        // box whose stylesheet lets it scroll only once folded would not move for what is asked of
+        // it in this render, its first place or a child to bring into sight.
+        this.box.classList.toggle('folded', folded);
+        this.folded.set(folded);
+        if (folded && laidOut && !this.opened) {
+          // Before `locate()`, so the buttons are right from the first render.
+          this.box.scrollTop = this.stops()[this.foldStart()] ?? 0;
+          this.opened = true;
+        }
+        this.keepInSight(laidOut, folded);
+        this.locate();
+      },
     });
   }
 
