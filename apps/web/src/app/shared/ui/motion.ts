@@ -452,7 +452,7 @@ export class Motion {
       if (moved.length === 0) return;
       const still = this.stillPlaces(engine, list, placeOf);
       // On one curve, whatever folds or unfolds around it meanwhile: following the layout as that
-      // plays it, a row would go past its place and back. What goes folds where it was.
+      // plays it, a row would go past its place and back.
       const paths = moved.map(({ element, at }) => ({
         element,
         from: at,
@@ -1033,8 +1033,8 @@ export class ComeAndGo {
         ? this.motion.unfolding(host, 1, {
             unfolded: () => undefined,
             folded: () => {
-              // Angular takes it away only at its next render: with its own styles back, it would
-              // show whole until then.
+              // Angular takes it away only once this task ends: with its own styles back, what
+              // else moves in this frame would measure it whole.
               host.style.display = 'none';
               event.animationComplete();
             },
