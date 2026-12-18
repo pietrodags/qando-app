@@ -250,6 +250,12 @@ export class Motion {
       this.unfoldings.delete(block);
       ends.folded();
     };
+    const reversed = (): void => {
+      // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
+      // shown again as it is when nothing moves.
+      engine.set(block, { clearProps: UNFOLD_WRITES });
+      folded();
+    };
     let tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
@@ -261,12 +267,7 @@ export class Motion {
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: unfolded,
-        onReverseComplete: () => {
-          // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
-          // shown again as it is when nothing moves.
-          engine.set(block, { clearProps: UNFOLD_WRITES });
-          folded();
-        },
+        onReverseComplete: reversed,
       },
     );
     // Without telling it the end it may be at.
@@ -303,6 +304,12 @@ export class Motion {
         if (gliding) glide(FOLDED, folded);
         else tween.reverse();
         this.turns(block, 'folded');
+        // GSAP tells of no reverse from a tween's start: one that no frame has unfolded yet folds
+        // at once.
+        if (!gliding && tween.progress() === 0) {
+          tween.kill();
+          reversed();
+        }
       },
       stop: () => {
         this.unfoldings.delete(block);
@@ -1023,8 +1030,9 @@ const arriving = new WeakSet<Element>();
 
 /**
  * On an element that a `@for` brings and takes away, such as a row of a list: it unfolds as it
- * comes, and folds before it goes, out of reach meanwhile; what is under it follows. It comes and
- * goes at once when none of the elements beside it stays, as with what holds them.
+ * comes, and folds before it goes, out of reach meanwhile, from where it is when it goes as it
+ * comes; what is under it follows. It comes and goes at once when none of the elements beside it
+ * stays, as with what holds them.
  */
 @Directive({
   selector: '[appComeAndGo]',
@@ -1037,6 +1045,12 @@ export class ComeAndGo {
   // Angular tells of an element that a `@for` moves as another leaves as if it came.
   private came = false;
 
+  private coming: Unfolding | null = null;
+  // Angular tells of one leave twice when the element is in a branch of an `@if` in the `@for`:
+  // each is told once it has gone.
+  private readonly leaves: AnimationCallbackEvent[] = [];
+  private folded = (): void => undefined;
+
   protected enter(event: AnimationCallbackEvent): void {
     const { host } = this;
     event.animationComplete();
@@ -1046,21 +1060,20 @@ export class ComeAndGo {
     // Once every element that comes with it is marked and drawn; unmarked only after each of them
     // has looked, their checks being queued before this one's unmarking.
     queueMicrotask(() => {
-      const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
-      );
+      const stays = this.othersStay();
       queueMicrotask(() => {
         arriving.delete(host);
       });
-      if (stays)
-        this.motion
-          .unfolding(host, 0, { unfolded: () => undefined, folded: () => undefined })
-          ?.unfold();
+      if (!stays) return;
+      this.coming = this.unfolding(0);
+      this.coming?.unfold();
     });
   }
 
   protected leave(event: AnimationCallbackEvent): void {
     const { host } = this;
+    this.leaves.push(event);
+    if (this.leaves.length > 1) return;
     // Marked as leaving for those beside it; and `inert` reaches the focus only once the page is
     // next drawn.
     host.inert = true;
@@ -1068,23 +1081,54 @@ export class ComeAndGo {
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
     // Once every element that leaves with it is marked.
     queueMicrotask(() => {
-      const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
+      const folding = this.othersStay() ? (this.coming ?? this.unfolding(1)) : null;
+      if (folding === null) {
+        this.gone();
+        return;
+      }
+      // Angular takes a leaving element away at once when it puts another element right after it
+      // (its cancelLeavingNodes), moved or new, and at any `animationend` in it: the comment keeps
+      // every element from being put right after it, and no animation's end reaches it.
+      const after = document.createComment('');
+      host.after(after);
+      host.addEventListener(
+        'animationend',
+        (ended) => {
+          ended.stopPropagation();
+        },
+        { capture: true },
       );
-      const folding = stays
-        ? this.motion.unfolding(host, 1, {
-            unfolded: () => undefined,
-            folded: () => {
-              // Angular takes it away only once this task ends: with its own styles back, what
-              // else moves in this frame would measure it whole.
-              host.style.display = 'none';
-              event.animationComplete();
-            },
-          })
-        : null;
-      if (folding === null) event.animationComplete();
-      else folding.fold();
+      this.folded = () => {
+        after.remove();
+        // Angular takes it away only once this task ends: with its own styles back, what else
+        // moves in this frame would measure it whole.
+        host.style.display = 'none';
+        this.gone();
+      };
+      folding.fold();
     });
+  }
+
+  private othersStay(): boolean {
+    const { host } = this;
+    return [...(host.parentElement?.children ?? [])].some(
+      (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
+    );
+  }
+
+  private unfolding(from: number): Unfolding | null {
+    return this.motion.unfolding(this.host, from, {
+      unfolded: () => {
+        this.coming = null;
+      },
+      folded: () => {
+        this.folded();
+      },
+    });
+  }
+
+  private gone(): void {
+    for (const leave of this.leaves) leave.animationComplete();
   }
 }
 

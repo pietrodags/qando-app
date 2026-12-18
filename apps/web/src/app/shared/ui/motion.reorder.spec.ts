@@ -462,6 +462,21 @@ describe('Reorder', () => {
     expect(Math.max(...drawn)).toBe(40);
   });
 
+  it('glides the rows to their places with no jump when a row that left while it came has gone', async () => {
+    const fixture = await render(Host);
+    await list(fixture, ['Claude', 'Mistral', 'ChatGPT', 'Gemini']);
+    clock.advance(200);
+    await list(fixture, ['Claude', 'ChatGPT', 'Gemini']);
+    clock.advance(250);
+    const at = drawnAt(fixture, 'ChatGPT');
+
+    await list(fixture, ['Gemini', 'Claude', 'ChatGPT']);
+
+    const drawn = [at, drawnAt(fixture, 'ChatGPT'), ...frames(fixture, 'ChatGPT', 30)];
+    expect(steepest(drawn)).toBeLessThan(15);
+    expect(drawn.at(-1)).toBe(80);
+  });
+
   it('moves the rows to their new places at once when less motion is asked for as they glide', async () => {
     const fixture = await render(Host);
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
