@@ -32,6 +32,16 @@ class HostOfLeaving {
   readonly rows = ['Luis'];
 }
 
+@Component({
+  imports: [Unfold],
+  styles: '.block { height: 30px; } .block.taller { height: 90px; }',
+  template: `<div class="block" [class.taller]="taller()" *appUnfold="open()">Dentro</div>`,
+})
+class HostOfGrowing {
+  readonly open = signal(false);
+  readonly taller = signal(false);
+}
+
 describe('Unfold of what Angular animates as it leaves', () => {
   let clock: MotionClock;
 
@@ -182,6 +192,25 @@ describe('Unfold', () => {
 
     clock.advance(10);
     expect(written(shown(fixture))).toEqual({});
+  });
+
+  it('folds from its height as it is now when what it holds has grown since it unfolded', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(HostOfGrowing);
+    const { open, taller } = fixture.componentInstance;
+    await fixture.whenStable();
+    open.set(true);
+    await fixture.whenStable();
+    clock.advance(400);
+    taller.set(true);
+    await fixture.whenStable();
+
+    open.set(false);
+    await fixture.whenStable();
+    clock.advance(16);
+
+    const folding = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.block');
+    expect(Number.parseFloat(folding?.style.height ?? '')).toBeGreaterThan(80);
   });
 
   it.each<[MotionCurve, number]>([

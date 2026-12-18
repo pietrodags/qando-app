@@ -4,6 +4,7 @@ import {
   Directive,
   ElementRef,
   type EnvironmentProviders,
+  type OnChanges,
   Injector,
   Service,
   TemplateRef,
@@ -69,6 +70,7 @@ const UNFOLD_WRITES =
   'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,borderTopWidth,borderBottomWidth,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
+const MOVE_WRITES = ['translate', 'z-index'];
 /**
  * What a gliding box clips: only what reaches below its bottom edge and the room its card leaves
  * under it (`--glide-overhang`), never above it or at its sides. That room is for the shadows of
@@ -170,6 +172,10 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
+  /** Each list whose rows glide to new places (`reorder`), and their glide. */
+  private readonly reorders = new Map<HTMLElement, Tween>();
+  /** Each block that folds or unfolds, and the end it goes to. */
+  private readonly unfoldings = new Map<HTMLElement, 'unfolded' | 'folded'>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
@@ -221,8 +227,8 @@ export class Motion {
 
   /**
    * An unfolding of `block`, which must be on the page with its content drawn: `null` while
-   * nothing moves. It starts `from` that far unfolded, 0 folded and
-   * 1 unfolded, written on the block at once; `ends` are told when it reaches one.
+   * nothing moves. It starts `from` that far unfolded, 0 folded and 1 unfolded, written on the
+   * block at once; `ends` are told when it reaches one.
    */
   unfolding(
     block: HTMLElement,
@@ -236,6 +242,14 @@ export class Motion {
     // screen.
     let room = this.ownRoom(engine, block);
     let gliding = false;
+    const unfolded = (): void => {
+      this.unfoldings.delete(block);
+      ends.unfolded();
+    };
+    const folded = (): void => {
+      this.unfoldings.delete(block);
+      ends.folded();
+    };
     let tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
@@ -246,12 +260,12 @@ export class Motion {
         ease,
         paused: true,
         clearProps: UNFOLD_WRITES,
-        onComplete: ends.unfolded,
+        onComplete: unfolded,
         onReverseComplete: () => {
           // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
           // shown again as it is when nothing moves.
           engine.set(block, { clearProps: UNFOLD_WRITES });
-          ends.folded();
+          folded();
         },
       },
     );
@@ -273,20 +287,25 @@ export class Motion {
       });
     };
     return {
+      // `turns` once its tween is started: the rows it re-aims then read each frame the block as
+      // that frame draws it, the engine updating its tweens in the order they were made.
       unfold: () => {
         const now = this.still(block, () => this.ownRoom(engine, block));
         if (!gliding && now.height === room.height) {
           tween.play();
-          return;
+        } else {
+          room = now;
+          glide(now, unfolded);
         }
-        room = now;
-        glide(now, ends.unfolded);
+        this.turns(block, 'unfolded');
       },
       fold: () => {
-        if (gliding) glide(FOLDED, ends.folded);
+        if (gliding) glide(FOLDED, folded);
         else tween.reverse();
+        this.turns(block, 'folded');
       },
       stop: () => {
+        this.unfoldings.delete(block);
         tween.kill();
         if (!gliding) return tween.progress();
         const tall =
@@ -295,6 +314,17 @@ export class Motion {
         return UNFOLD_STEPS.find((at) => curve(at) >= tall) ?? 1;
       },
     };
+  }
+
+  /**
+   * `block` now folds or unfolds to `end`: the rows gliding to new places in a list that holds it
+   * glide on, from where they are drawn, to where they will then be.
+   */
+  private turns(block: HTMLElement, end: 'unfolded' | 'folded'): void {
+    this.unfoldings.set(block, end);
+    for (const list of [...this.reorders.keys()].filter((list) => list.contains(block))) {
+      this.reorder(list)();
+    }
   }
 
   /**
@@ -423,6 +453,99 @@ export class Motion {
       clip: cut !== 'none',
     });
     this.fadeIn(engine, came);
+  }
+
+  /**
+   * Reads where each element in `list` is drawn now, and stops there the rows' glide. The function
+   * it returns, called once the list has changed and what comes or goes in it has started to,
+   * glides each one that changed place from there to where it will be once still; one that goes
+   * folds where it was. What moves up is drawn over what it passes.
+   */
+  reorder(list: HTMLElement): () => void {
+    const engine = this.playing();
+    if (engine === null) {
+      // Less motion asked for as they glide: kept on, the glide would draw them where the list
+      // had put them.
+      this.reorders.get(list)?.progress(1);
+      return () => undefined;
+    }
+    const placeOf = (element: Element): number =>
+      element.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const was = [...list.children].map((element) => ({
+      element: element as HTMLElement,
+      at: placeOf(element),
+    }));
+    this.reorders.get(list)?.kill();
+    this.reorders.delete(list);
+    return () => {
+      for (const { element } of was) {
+        for (const written of MOVE_WRITES) element.style.removeProperty(written);
+      }
+      const moved = was.filter(({ element, at }) => placeOf(element) !== at);
+      const still = this.stillPlaces(engine, list, placeOf);
+      // On one curve, whatever folds or unfolds around it meanwhile: following the layout as that
+      // plays it, a row would go past its place and back.
+      const paths = moved.map(({ element, at }) => ({
+        element,
+        from: at,
+        to: element.inert ? at : (still.get(element) ?? at),
+        by: 0,
+      }));
+      const progress = { done: 0 };
+      const follow = (): void => {
+        const laid = paths.map(({ element, by }) => placeOf(element) - by);
+        for (const [place, path] of paths.entries()) {
+          path.by = path.from + (path.to - path.from) * progress.done - (laid[place] ?? 0);
+          path.element.style.translate = `0px ${String(path.by)}px`;
+        }
+      };
+      for (const { element, from, to } of paths) {
+        // The distance, not 1: of those that move up, the one that goes furthest passes the
+        // others.
+        element.style.zIndex = String(Math.ceil(from - to));
+      }
+      // At once, not on the engine's next frame: the page is never drawn with them in their new
+      // places.
+      follow();
+      const glide = engine.to(progress, {
+        done: 1,
+        duration: MOTION_SECONDS,
+        ease: MOTION_EASES[this.curve()],
+        onUpdate: follow,
+        onComplete: () => {
+          this.reorders.delete(list);
+          for (const { element } of paths) {
+            for (const written of MOVE_WRITES) element.style.removeProperty(written);
+          }
+        },
+      });
+      this.reorders.set(list, glide);
+    };
+  }
+
+  /**
+   * Where each element of `list` will be once still: every box gliding in it, and every block
+   * folding or unfolding in it, at its end.
+   */
+  private stillPlaces(
+    engine: Engine,
+    list: HTMLElement,
+    placeOf: (element: Element) => number,
+  ): Map<Element, number> {
+    return this.still(list, () => {
+      const scrolled = window.scrollY;
+      const ending = [...this.unfoldings]
+        .filter(([block]) => list.contains(block))
+        .map(([block, end]) => ({ block, end, written: block.style.cssText }));
+      for (const { block, end } of ending) {
+        if (end === 'folded') block.style.display = 'none';
+        else engine.set(block, { clearProps: UNFOLD_WRITES });
+      }
+      const places = new Map([...list.children].map((child) => [child, placeOf(child)]));
+      for (const { block, written } of ending) block.style.cssText = written;
+      scrollBackTo(scrolled);
+      return places;
+    });
   }
 
   appear(element: HTMLElement): void {
@@ -911,9 +1034,14 @@ export class ComeAndGo {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  // Angular tells of an element that a `@for` moves as another leaves as if it came.
+  private came = false;
+
   protected enter(event: AnimationCallbackEvent): void {
     const { host } = this;
     event.animationComplete();
+    if (this.came) return;
+    this.came = true;
     arriving.add(host);
     // Once every element that comes with it is marked and drawn; unmarked only after each of them
     // has looked, their checks being queued before this one's unmarking.
@@ -947,6 +1075,9 @@ export class ComeAndGo {
         ? this.motion.unfolding(host, 1, {
             unfolded: () => undefined,
             folded: () => {
+              // Angular takes it away only once this task ends: with its own styles back, what
+              // else moves in this frame would measure it whole.
+              host.style.display = 'none';
               event.animationComplete();
             },
           })
@@ -954,6 +1085,49 @@ export class ComeAndGo {
       if (folding === null) event.animationComplete();
       else folding.fold();
     });
+  }
+}
+
+/**
+ * `[appReorder]="items"` on the element around a `@for` of `items`, a flex column: when `items`
+ * changes, each element that changes place glides there from where it was drawn, and one that
+ * goes (`ComeAndGo`) folds where it was; what moves up is drawn over what it passes. Its place
+ * changes at once while nothing moves.
+ */
+@Directive({
+  selector: '[appReorder]',
+  // For what moves in it to be drawn over what it passes there, and nowhere else.
+  host: { style: 'isolation: isolate' },
+})
+export class Reorder implements OnChanges {
+  readonly appReorder = input.required<unknown>();
+  private readonly motion = inject(Motion);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private glide = (): void => undefined;
+  private changes = 0;
+
+  // Angular tells an element's directives of a change before the `@for` inside it moves what it
+  // holds. Changed again in the same render, by its hooks, the rows were not drawn in between: they
+  // glide once, from the first change's reading, after the last one's render.
+  ngOnChanges(): void {
+    if (this.changes === 0) this.glide = this.motion.reorder(this.host);
+    this.changes += 1;
+    const change = this.changes;
+    afterNextRender(
+      {
+        // Angular starts what comes or goes in an earlier phase, and `ComeAndGo` folds what comes
+        // in a task it queues there: those after it are then where they are drawn first.
+        read: () => {
+          queueMicrotask(() => {
+            if (change < this.changes) return;
+            this.changes = 0;
+            this.glide();
+          });
+        },
+      },
+      { injector: this.injector },
+    );
   }
 }
 
