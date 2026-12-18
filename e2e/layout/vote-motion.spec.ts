@@ -163,6 +163,39 @@ test('chips that change as they unfold glide on to their new room, with no jump 
   expect(heights.at(-1)).toBeCloseTo(await chips.evaluate((height) => height()), 0);
 });
 
+test('chips closed as they glide fold from as tall as they are drawn', async ({ page }) => {
+  test.skip(isPhone(page), 'A phone answers the chips in the modal of each day.');
+  // July's two chips take a row, August's eight more; September has none.
+  const options = [
+    single('2026-06-15'),
+    range('2026-07-07', '2026-07-10'),
+    range('2026-07-08', '2026-07-11'),
+    ...[3, 4, 5, 10, 11, 12, 17, 18].map((day) =>
+      range(
+        `2026-08-${String(day).padStart(2, '0')}`,
+        `2026-08-${String(day + 3).padStart(2, '0')}`,
+      ),
+    ),
+    single('2026-09-14'),
+  ];
+  await toDays(page, () => eventWith(options));
+  const next = currentStep(page).getByRole('button', { name: 'Mes siguiente', exact: true });
+  await press(page, next);
+  await still(page);
+  const chips = await currentStep(page).evaluateHandle(
+    (card) => () => card.querySelector('.chips-block')?.getBoundingClientRect().height ?? 0,
+  );
+
+  const toAugust = await framesStepped(page, chips, () => press(page, next), 80);
+  const toSeptember = await framesStepped(page, chips, () => press(page, next), 1000);
+
+  await expect(currentStep(page).locator('.calendar .month')).toHaveText('Septiembre 2026');
+  const heights = [...toAugust, ...toSeptember];
+  const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
+  expect(Math.max(...steps), JSON.stringify(heights.map(Math.round))).toBeLessThan(25);
+  expect(heights.at(-1)).toBe(0);
+});
+
 test('a page of longer columns of times glides the card down to them, and the page before back up', async ({
   page,
 }) => {

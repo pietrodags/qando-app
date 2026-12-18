@@ -232,7 +232,8 @@ export class Motion {
     const engine = this.playing();
     if (engine === null) return null;
     const ease = MOTION_EASES[this.curve()];
-    let room = this.roomOf(engine, block);
+    // As drawn, each box gliding in it where it is: what folds from unfolded starts from the screen.
+    let room = this.ownRoom(engine, block);
     let gliding = false;
     let tween = engine.fromTo(
       block,
@@ -272,7 +273,7 @@ export class Motion {
     };
     return {
       unfold: () => {
-        const now = this.roomOf(engine, block);
+        const now = this.still(block, () => this.ownRoom(engine, block));
         if (!gliding && now.height === room.height) {
           tween.play();
           return;
@@ -297,27 +298,24 @@ export class Motion {
 
   /**
    * The room `block`'s own styles give it, its height with its padding and borders as every box is
-   * measured, with what it holds as drawn now and every box gliding in it still.
+   * measured, with what it holds as drawn now.
    */
-  private roomOf(engine: Engine, block: HTMLElement): Room {
+  private ownRoom(engine: Engine, block: HTMLElement): Room {
     const scrolled = window.scrollY;
-    const room = this.still(block, () => {
-      const written = block.style.cssText;
-      engine.set(block, { clearProps: UNFOLD_WRITES });
-      const own = getComputedStyle(block);
-      const measured: Room = {
-        height: own.height,
-        opacity: 1,
-        marginTop: own.marginTop,
-        marginBottom: own.marginBottom,
-        paddingTop: own.paddingTop,
-        paddingBottom: own.paddingBottom,
-        borderTopWidth: own.borderTopWidth,
-        borderBottomWidth: own.borderBottomWidth,
-      };
-      block.style.cssText = written;
-      return measured;
-    });
+    const written = block.style.cssText;
+    engine.set(block, { clearProps: UNFOLD_WRITES });
+    const own = getComputedStyle(block);
+    const room: Room = {
+      height: own.height,
+      opacity: 1,
+      marginTop: own.marginTop,
+      marginBottom: own.marginBottom,
+      paddingTop: own.paddingTop,
+      paddingBottom: own.paddingBottom,
+      borderTopWidth: own.borderTopWidth,
+      borderBottomWidth: own.borderBottomWidth,
+    };
+    block.style.cssText = written;
     scrollBackTo(scrolled);
     return room;
   }
