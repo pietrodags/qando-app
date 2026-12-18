@@ -7,7 +7,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
-import { ComeAndGo, Swap, Unfold } from '../../shared/ui/motion';
+import { ComeAndGo, Grow, Swap, Unfold } from '../../shared/ui/motion';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { zoneCity } from '../vote/display';
@@ -59,6 +59,7 @@ interface Counter {
     BackLink,
     ComeAndGo,
     ErrorState,
+    Grow,
     LoadingState,
     NameList,
     NotFoundCard,
