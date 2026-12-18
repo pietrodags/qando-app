@@ -17,7 +17,7 @@
     }
     <h2 class="month">{{ words.monthTitle(month.month) }}</h2>
     <div class="window">
-      <div class="weeks" [appGrow]="weeks()" appGrowCut="overhang">
+      <div class="weeks" [appGrow]="weeksOf(month)" appGrowCut="overhang">
         <div class="grid">
           @for (weekday of words.weekdays; track $index) {
             <span class="weekday" aria-hidden="true">{{ weekday }}</span>
@@ -80,8 +80,8 @@
                   {{ day.day }}
                 </button>
               } @else {
-                <!-- Answered by the chips below. The keyboard goes from day to chip without it, so the
-                 day is no button. -->
+                <!-- Answered by the chips below. The keyboard goes from day to chip without it,
+                     so the day is no button. -->
                 <span
                   [class]="outlineClass"
                   [class.painted]="paint"

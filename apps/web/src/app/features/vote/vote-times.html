@@ -27,8 +27,9 @@
     >
       @for (column of columns(); track column.key) {
         <div class="column">
-          <!-- Each time names its day, so screen readers skip the header; on a phone, a long column's
-           opens the day in the modal, for the finger (the keyboard reaches each time). -->
+          <!-- Each time names its day, so screen readers skip the header; on a phone, a long
+               column's opens the day in the modal, for the finger (the keyboard reaches each
+               time). -->
           @let days = daysOf(column);
           @if (phone() && scroller.folded()) {
             <button

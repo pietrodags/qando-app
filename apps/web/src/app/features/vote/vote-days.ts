@@ -131,12 +131,6 @@ export class VoteDays {
   /** The option under the mouse: all of its days lift together. */
   protected readonly hovered = signal<string | null>(null);
   protected readonly month = computed(() => this.months()[this.page()]);
-  // Not the month: while it plays, a glide cuts what reaches below the calendar's card, needless
-  // between months of as many weeks.
-  protected readonly weeks = computed<number>(() => {
-    const month = this.month();
-    return month === undefined ? 0 : Math.ceil((month.leadingBlanks + month.days.length) / 7);
-  });
   /** The chip whose days are painted in its answer over their outline. */
   protected readonly painted = signal<DateChoice | null>(null);
   protected readonly paintShape = computed<ReadonlyMap<string, Shape>>(() => {
@@ -182,6 +176,12 @@ export class VoteDays {
 
   protected blanksOf(month: CalendarMonth): undefined[] {
     return Array.from({ length: month.leadingBlanks });
+  }
+
+  // What the calendar's glide is given, not the month: while it plays, a glide cuts what reaches
+  // below the calendar's card, needless between months of as many weeks.
+  protected weeksOf(month: CalendarMonth): number {
+    return Math.ceil((month.leadingBlanks + month.days.length) / 7);
   }
 
   /**
