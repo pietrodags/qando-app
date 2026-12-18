@@ -50,8 +50,8 @@ test('framesWhile fails when the card jumps as the action starts, the recording 
 
 /**
  * A step's card that a script glides from 100 px to 200 px in 0.4 s by the clock, as the web's
- * motion does, once the action returned starts it; the page takes 60 ms to draw each frame, as a slow
- * runner does.
+ * motion does, once the action returned starts it; the page takes 60 ms to draw each frame, as a
+ * slow runner does.
  */
 async function slowGlide(page: Page): Promise<() => Promise<void>> {
   await page.setContent(`<section aria-label="paso 1" style="height: 100px"><p class="line">Una línea</p></section>
