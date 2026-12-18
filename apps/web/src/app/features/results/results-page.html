@@ -35,7 +35,7 @@
             <li appComeAndGo>
               <div>
                 <div [appGrow]="winner.option.id">
-                  <!-- One child, so that no part of a new label fades in: the text changes at once. -->
+                  <!-- One child, so that no part of a new label fades in: it changes at once. -->
                   <span>
                     @for (part of labels.long(winner.option); track $index) {
                       <span [class.minor]="part.minor">{{ part.text }}</span>
