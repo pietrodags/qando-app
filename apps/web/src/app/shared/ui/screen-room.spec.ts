@@ -114,6 +114,26 @@ class HostWithGrowingAside {
 }
 
 @Component({
+  imports: [Grow],
+  template: `
+    <div class="window">
+      <div [appGrow]="page()" [attr.data-height]="page() === 1 ? 60 : 100">
+        <div class="box long"></div>
+      </div>
+    </div>
+    <div class="end"></div>
+  `,
+})
+class HostWithGlidingBoxes {
+  readonly page = signal(1);
+  readonly room = screenRoom(
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    { boxes: '.box', end: '.end' },
+    () => true,
+  );
+}
+
+@Component({
   selector: 'app-boxes',
   template: `<div class="box long"></div>
     <div class="end"></div>`,
@@ -451,7 +471,9 @@ describe('screenRoom', () => {
       rect.mockImplementation(function (this: HTMLElement) {
         const { top, bottom } = drawn?.call(this) ?? new DOMRect();
         const { height } = tall?.call(this) ?? new DOMRect();
-        return { top, bottom, height } as DOMRect;
+        if (!this.classList.contains('card')) return { top, bottom, height } as DOMRect;
+        const boxesTop = stepTop - scrolled + boxesDown;
+        return { top, bottom: boxesTop + height + BELOW + 30, height } as DOMRect;
       });
     });
 
@@ -478,8 +500,35 @@ describe('screenRoom', () => {
       clock.advance(400);
       observer.resized();
       await fixture.whenStable();
-      // 1000 − 10 − 400 − 130.
-      expect(step.room()).toBe(460);
+      expect(step.room()).toBe(260);
+    });
+
+    it('measures the boxes that a box around them glides as they will be once it is still', async () => {
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+      const placed = rect.getMockImplementation();
+      rect.mockImplementation(function (this: HTMLElement) {
+        const drawn = placed?.call(this) ?? new DOMRect();
+        const around = this.parentElement?.querySelector('.window');
+        if (!this.classList.contains('end') || !around) return drawn;
+        const top = stepTop - scrolled + boxesDown;
+        const bottom = top + around.getBoundingClientRect().height + BELOW;
+        return { top: drawn.top, bottom, height: drawn.height } as DOMRect;
+      });
+      const drawing = installDrawingObserver();
+      await TestBed.inject(Motion).load();
+      const fixture = TestBed.createComponent(HostWithGlidingBoxes);
+      await fixture.whenStable();
+      drawing.draw();
+      await fixture.whenStable();
+      // 600 − 10 − 400 − (60 + 100 − 100).
+      expect(fixture.componentInstance.room()).toBe(130);
+
+      fixture.componentInstance.page.set(2);
+      await fixture.whenStable();
+      drawing.draw();
+      await fixture.whenStable();
+      // 600 − 10 − 400 − (100 + 100 − 100), while the box still glides from 60 px.
+      expect(fixture.componentInstance.room()).toBe(90);
     });
 
     it('leaves out of what goes below the boxes a box set aside as tall as it will be once still', async () => {

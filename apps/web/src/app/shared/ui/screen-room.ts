@@ -33,8 +33,8 @@ const NOISE_PX = 0.01;
 /**
  * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons) to
  * end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`, the
- * steps above it folded into their tabs, and every box gliding in what ends the step or in a box
- * set aside still (`Motion`): a card that comes in while the step before it still folds, or while
+ * steps above it folded into their tabs, and every box gliding in the step, or in the card that
+ * ends it, still (`Motion`): a card that comes in while the step before it still folds, or while
  * the box it is in glides from the part that was there, gets at once the room it keeps. `null`
  * while `active()` is false or until the parts are first on the page; then kept while they are off
  * it, as for a step moving out of its stack's card, which is what ends it, so that what it holds
@@ -98,21 +98,24 @@ function roomFor(
   screen: number,
   rise: number,
 ): number | null {
-  const boxes = Array.from(host.querySelectorAll(parts.boxes), (box) =>
-    box.getBoundingClientRect(),
-  );
   const end = host.querySelector(parts.end) ?? host.closest(parts.end);
-  const [first] = boxes;
-  if (first === undefined || end === null) return null;
-  const endBottom = end.getBoundingClientRect().bottom + motion.growth(end);
-  const aside = parts.aside === undefined ? [] : Array.from(host.querySelectorAll(parts.aside));
-  const asideHeight = Math.max(
-    0,
-    ...aside.map((box) => box.getBoundingClientRect().height + motion.growth(box)),
-  );
-  const below = endBottom - Math.max(...boxes.map(({ bottom }) => bottom)) - asideHeight;
-  const top = pageTop(host) - rise + first.top - host.getBoundingClientRect().top;
-  return Math.floor(screen - BOTTOM_ROOM_PX - top - below + NOISE_PX);
+  if (end === null) return null;
+  // A box gliding around the boxes moves what ends the step, not the boxes.
+  return motion.still(end.contains(host) ? end : host, () => {
+    const boxes = Array.from(host.querySelectorAll(parts.boxes), (box) =>
+      box.getBoundingClientRect(),
+    );
+    const [first] = boxes;
+    if (first === undefined) return null;
+    const aside = parts.aside === undefined ? [] : Array.from(host.querySelectorAll(parts.aside));
+    const asideHeight = Math.max(0, ...aside.map((box) => box.getBoundingClientRect().height));
+    const below =
+      end.getBoundingClientRect().bottom -
+      Math.max(...boxes.map(({ bottom }) => bottom)) -
+      asideHeight;
+    const top = pageTop(host) - rise + first.top - host.getBoundingClientRect().top;
+    return Math.floor(screen - BOTTOM_ROOM_PX - top - below + NOISE_PX);
+  });
 }
 
 /** How far down the page an element starts, whatever moves it while a step slides in. */

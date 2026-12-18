@@ -1,7 +1,10 @@
-@if (optionsChanged()) {
-  <!-- The catalogue's own markup (bold lead-in). It comes as the vote is refused: an alert. -->
-  <p class="changed" role="alert" [innerHTML]="'vote.optionsChanged' | transloco"></p>
-}
+<!-- The catalogue's own markup (bold lead-in). It comes as the vote is refused: an alert. -->
+<p
+  class="changed"
+  role="alert"
+  [innerHTML]="'vote.optionsChanged' | transloco"
+  *appUnfold="optionsChanged()"
+></p>
 <p class="instructions">{{ instructions() | transloco }}</p>
 <ng-container [ngTemplateOutlet]="legend" />
 <p class="visually-hidden" [id]="hintId">{{ keyboardHint() | transloco }}</p>
@@ -13,101 +16,111 @@
       <ng-container [ngTemplateOutlet]="timesPreview" />
     }
     <h2 class="month">{{ words.monthTitle(month.month) }}</h2>
-    <div class="grid">
-      @for (weekday of words.weekdays; track $index) {
-        <span class="weekday" aria-hidden="true">{{ weekday }}</span>
-      }
-      @for (blank of blanksOf(month); track $index) {
-        <span class="blank"></span>
-      }
-      @for (day of month.days; track day.date) {
-        @if (day.optionIds.length > 0) {
-          @let optionIds = day.optionIds;
-          @let state = stateOf(optionIds);
-          <button
-            #dayButton
-            type="button"
-            class="day {{ state }}"
-            [class.joins-previous]="day.joinsPrevious"
-            [class.joins-next]="day.joinsNext"
-            [class.cut-before]="day.cutBefore"
-            [class.cut-after]="day.cutAfter"
-            [class.middle]="day.middle"
-            [class.lifted]="hovered() === optionIds[0]"
-            [attr.aria-label]="
-              words.dayName(day.date) + ': ' + ('vote.days.state.' + state | transloco)
-            "
-            [attr.aria-describedby]="
-              previewed()?.anchor === dayButton ? hintId + ' ' + previewId : hintId
-            "
-            appLongPress
-            (longPress)="pressed(dayButton, optionIds)"
-            (click)="toggle(optionIds)"
-            (mouseenter)="hovered.set(optionIds[0] ?? null)"
-            (mouseleave)="hovered.set(null)"
-            (pointerenter)="pointerEntered($event, optionIds)"
-            (pointerleave)="pointerLeft($event)"
-            (dblclick)="lastPointer === 'touch' || prefer(optionIds)"
-            (keydown.shift.enter)="$event.preventDefault(); prefer(optionIds)"
-          >
-            {{ day.day }}
-          </button>
-        } @else if (day.overlaps.length > 0) {
-          @let paint = paintShape().get(day.date);
-          @let shape = paint ?? day;
-          @let outlineClass =
-            'day outlined ' +
-            (paint ? stateOf(painted()?.optionIds ?? []) : outlineState(day.overlaps));
-          @if (phone()) {
-            <button
-              type="button"
-              [class]="outlineClass"
-              [class.joins-previous]="shape.joinsPrevious"
-              [class.joins-next]="shape.joinsNext"
-              [class.cut-before]="shape.cutBefore"
-              [class.cut-after]="shape.cutAfter"
-              [class.middle]="shape.middle"
-              [attr.aria-label]="
-                words.dayName(day.date) + ': ' + ('vote.days.overlapsTitle' | transloco)
-              "
-              (click)="open(day)"
-            >
-              {{ day.day }}
-            </button>
-          } @else {
-            <!-- Answered by the chips below. The keyboard goes from day to chip without it, so the
-                 day is no button. -->
-            <span
-              [class]="outlineClass"
-              [class.painted]="paint"
-              [class.joins-previous]="shape.joinsPrevious"
-              [class.joins-next]="shape.joinsNext"
-              [class.cut-before]="shape.cutBefore"
-              [class.cut-after]="shape.cutAfter"
-              [class.middle]="shape.middle"
-              (pointerenter)="outlinedEntered($event, day.overlaps)"
-              (pointerleave)="liftedChips.set([])"
-              >{{ day.day }}</span
-            >
+    <div class="window">
+      <div class="weeks" [appGrow]="weeksOf(month)" appGrowCut="overhang">
+        <div class="grid">
+          @for (weekday of words.weekdays; track $index) {
+            <span class="weekday" aria-hidden="true">{{ weekday }}</span>
           }
-        } @else {
-          <span class="day">{{ day.day }}</span>
-        }
-      }
+          @for (blank of blanksOf(month); track $index) {
+            <span class="blank"></span>
+          }
+          @for (day of month.days; track day.date) {
+            @if (day.optionIds.length > 0) {
+              @let optionIds = day.optionIds;
+              @let state = stateOf(optionIds);
+              <button
+                #dayButton
+                type="button"
+                class="day {{ state }}"
+                [class.joins-previous]="day.joinsPrevious"
+                [class.joins-next]="day.joinsNext"
+                [class.cut-before]="day.cutBefore"
+                [class.cut-after]="day.cutAfter"
+                [class.middle]="day.middle"
+                [class.lifted]="hovered() === optionIds[0]"
+                [attr.aria-label]="
+                  words.dayName(day.date) + ': ' + ('vote.days.state.' + state | transloco)
+                "
+                [attr.aria-describedby]="
+                  previewed()?.anchor === dayButton ? hintId + ' ' + previewId : hintId
+                "
+                appLongPress
+                (longPress)="pressed(dayButton, optionIds)"
+                (click)="toggle(optionIds)"
+                (mouseenter)="hovered.set(optionIds[0] ?? null)"
+                (mouseleave)="hovered.set(null)"
+                (pointerenter)="pointerEntered($event, optionIds)"
+                (pointerleave)="pointerLeft($event)"
+                (dblclick)="lastPointer === 'touch' || prefer(optionIds)"
+                (keydown.shift.enter)="$event.preventDefault(); prefer(optionIds)"
+              >
+                {{ day.day }}
+              </button>
+            } @else if (day.overlaps.length > 0) {
+              @let paint = paintShape().get(day.date);
+              @let shape = paint ?? day;
+              @let outlineClass =
+                'day outlined ' +
+                (paint ? stateOf(painted()?.optionIds ?? []) : outlineState(day.overlaps));
+              @if (phone()) {
+                <button
+                  type="button"
+                  [class]="outlineClass"
+                  [class.joins-previous]="shape.joinsPrevious"
+                  [class.joins-next]="shape.joinsNext"
+                  [class.cut-before]="shape.cutBefore"
+                  [class.cut-after]="shape.cutAfter"
+                  [class.middle]="shape.middle"
+                  [attr.aria-label]="
+                    words.dayName(day.date) + ': ' + ('vote.days.overlapsTitle' | transloco)
+                  "
+                  (click)="open(day)"
+                >
+                  {{ day.day }}
+                </button>
+              } @else {
+                <!-- Answered by the chips below. The keyboard goes from day to chip without it,
+                     so the day is no button. -->
+                <span
+                  [class]="outlineClass"
+                  [class.painted]="paint"
+                  [class.joins-previous]="shape.joinsPrevious"
+                  [class.joins-next]="shape.joinsNext"
+                  [class.cut-before]="shape.cutBefore"
+                  [class.cut-after]="shape.cutAfter"
+                  [class.middle]="shape.middle"
+                  (pointerenter)="outlinedEntered($event, day.overlaps)"
+                  (pointerleave)="liftedChips.set([])"
+                  >{{ day.day }}</span
+                >
+              }
+            } @else {
+              <span class="day">{{ day.day }}</span>
+            }
+          }
+        </div>
+      </div>
     </div>
   </div>
 
-  @if (month.chips.length > 0 && !phone()) {
+  <div class="chips-block" *appUnfold="chips() as chips">
     <p class="chips-header">{{ chipsHeader | transloco }}</p>
-    <div class="chips">
-      @for (chip of month.chips; track chip) {
-        <ng-container
-          [ngTemplateOutlet]="chipButton"
-          [ngTemplateOutletContext]="{ $implicit: chip }"
-        />
-      }
+    <div class="chips-well">
+      <div class="chips-box">
+        <div class="chips-part" [appGrow]="chips" appGrowCut="overhang">
+          <div class="chips">
+            @for (chip of chips; track chip) {
+              <ng-container
+                [ngTemplateOutlet]="chipButton"
+                [ngTemplateOutletContext]="{ $implicit: chip }"
+              />
+            }
+          </div>
+        </div>
+      </div>
     </div>
-  }
+  </div>
 
   @for (open of openings(); track open) {
     <app-dialog [label]="'vote.days.overlapsTitle' | transloco" (closed)="closed(open)">
@@ -137,7 +150,7 @@
             >
           }
         </div>
-        <div class="chips">
+        <div class="chips chips-well">
           @for (chip of open.overlap.choices; track chip) {
             <ng-container
               [ngTemplateOutlet]="chipButton"

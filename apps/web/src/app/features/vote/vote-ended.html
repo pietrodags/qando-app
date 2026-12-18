@@ -51,10 +51,12 @@
   Always there on the closed and confirmed cards: a notice that arrives after it is read out.
   -->
   <div role="status">
-    @if (notice(); as notice) {
-      <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
-      <p class="notice" [innerHTML]="'vote.closed.' + notice | transloco"></p>
-    }
+    <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
+    <p
+      class="notice"
+      [innerHTML]="'vote.closed.' + notice | transloco"
+      *appUnfold="notice() as notice"
+    ></p>
   </div>
 }
 <!-- In one box, so that what the page adds arrives as one piece, the card's last. -->

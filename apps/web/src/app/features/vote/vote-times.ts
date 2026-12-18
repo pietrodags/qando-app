@@ -24,6 +24,7 @@ import type { VoteState } from '@qando/domain';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { Dialog } from '../../shared/ui/dialog';
 import { LongPress } from '../../shared/ui/long-press';
+import { Grow } from '../../shared/ui/motion';
 import { screenMatches } from '../../shared/ui/screen-matches';
 import { screenRoom } from '../../shared/ui/screen-room';
 import { ScrollFold } from '../../shared/ui/scroll-fold';
@@ -68,6 +69,7 @@ interface Expanded {
   imports: [
     ColumnHeader,
     Dialog,
+    Grow,
     LongPress,
     NgTemplateOutlet,
     ScrollFold,

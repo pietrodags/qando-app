@@ -19,6 +19,7 @@ import { chipLabel, DateChip } from '../../shared/ui/date-chip';
 import type { Shape } from '../../shared/ui/day-shape';
 import { Dialog } from '../../shared/ui/dialog';
 import { LongPress } from '../../shared/ui/long-press';
+import { Grow, Unfold } from '../../shared/ui/motion';
 import { StepPager } from '../../shared/ui/step-pager';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { type Answers, dayState, dayToggled, toggled, withPreferred } from './answers';
@@ -56,7 +57,17 @@ interface Opened {
 
 @Component({
   selector: 'app-vote-days',
-  imports: [DateChip, Dialog, LongPress, NgTemplateOutlet, StepPager, Tooltip, TranslocoPipe],
+  imports: [
+    DateChip,
+    Dialog,
+    Grow,
+    LongPress,
+    NgTemplateOutlet,
+    StepPager,
+    Tooltip,
+    TranslocoPipe,
+    Unfold,
+  ],
   styleUrl: './vote-days.scss',
   templateUrl: './vote-days.html',
   host: {
@@ -129,6 +140,10 @@ export class VoteDays {
   protected readonly liftedChips = signal<readonly DateChoice[]>([]);
   private readonly wide = signal(window.matchMedia(WIDE_QUERY).matches);
   protected readonly phone = computed(() => !this.wide());
+  protected readonly chips = computed<readonly DateChoice[] | null>(() => {
+    const chips = this.month()?.chips ?? [];
+    return chips.length > 0 && !this.phone() ? chips : null;
+  });
   protected readonly opened = signal<Opened | null>(null);
   /**
    * A list of at most one, so that `@for` builds a new dialog for each opening: one opened again
@@ -161,6 +176,12 @@ export class VoteDays {
 
   protected blanksOf(month: CalendarMonth): undefined[] {
     return Array.from({ length: month.leadingBlanks });
+  }
+
+  // What the calendar's glide is given, not the month: while it plays, a glide cuts what reaches
+  // below the calendar's card, needless between months of as many weeks.
+  protected weeksOf(month: CalendarMonth): number {
+    return Math.ceil((month.leadingBlanks + month.days.length) / 7);
   }
 
   /**

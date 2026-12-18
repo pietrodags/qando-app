@@ -16,6 +16,7 @@ import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
 import { type RequestFailure, waiting } from '../../core/api/request-failure';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { Swap, Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { capitalised, longDate } from './display';
@@ -27,7 +28,7 @@ const AUTOFOCUS_QUERY = '(min-width: 650px)';
 
 @Component({
   selector: 'app-vote-welcome',
-  imports: [CharacterLimit, FailureNotice, FormField, PrivacyLink, TranslocoPipe],
+  imports: [CharacterLimit, FailureNotice, FormField, PrivacyLink, Swap, TranslocoPipe, Unfold],
   styleUrl: './vote-welcome.scss',
   templateUrl: './vote-welcome.html',
 })

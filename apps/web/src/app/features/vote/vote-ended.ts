@@ -12,6 +12,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { Option } from '@qando/contracts';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
+import { Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { capitalised, optionInFull, zoneCity } from './display';
 
@@ -42,7 +43,7 @@ export type Ended =
  */
 @Component({
   selector: 'app-vote-ended',
-  imports: [TranslocoPipe],
+  imports: [TranslocoPipe, Unfold],
   hostDirectives: [Arrival],
   styleUrl: './vote-ended.scss',
   templateUrl: './vote-ended.html',
