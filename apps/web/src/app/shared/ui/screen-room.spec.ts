@@ -505,7 +505,7 @@ describe('screenRoom', () => {
     });
 
     it('measures the boxes that a box around them glides as they will be once it is still', async () => {
-      const rect = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
       const placed = rect.getMockImplementation();
       // What ends the step comes BELOW px under the box around the boxes, wherever it ends.
       rect.mockImplementation(function (this: HTMLElement) {
@@ -513,7 +513,8 @@ describe('screenRoom', () => {
         const around = this.parentElement?.querySelector('.window');
         if (!this.classList.contains('end') || !around) return drawn;
         const top = stepTop - scrolled + boxesDown;
-        return { ...drawn, bottom: top + around.getBoundingClientRect().height + BELOW } as DOMRect;
+        const bottom = top + around.getBoundingClientRect().height + BELOW;
+        return { top: drawn.top, bottom, height: drawn.height } as DOMRect;
       });
       const drawing = installDrawingObserver();
       await TestBed.inject(Motion).load();

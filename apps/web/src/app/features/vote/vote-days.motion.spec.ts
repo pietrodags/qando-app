@@ -139,8 +139,10 @@ describe('The motion of the days step', () => {
 
       expect(get('.window').style.clipPath).not.toBe('');
       expect(get('.grid').getAttribute('style') ?? '').toBe('');
-      for (const day of fixture.nativeElement.querySelectorAll('.grid > *')) {
-        expect((day as HTMLElement).style.opacity).toBe('');
+      for (const day of (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.grid > *',
+      )) {
+        expect(day.style.opacity).toBe('');
       }
     });
 
@@ -235,8 +237,10 @@ describe('The motion of the days step', () => {
 
       expect(get('.chips-box').style.height).toBe('40px');
       expect(chipNames()[0]).toContain('Mar 4 – Vie 7');
-      for (const chip of fixture.nativeElement.querySelectorAll('.chips > *')) {
-        expect((chip as HTMLElement).style.opacity).toBe('');
+      for (const chip of (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.chips > *',
+      )) {
+        expect(chip.style.opacity).toBe('');
       }
       clock.advance(400);
       expect(get('.chips-box').style.height).toBe('');

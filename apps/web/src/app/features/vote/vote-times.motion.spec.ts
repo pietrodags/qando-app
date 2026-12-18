@@ -94,8 +94,10 @@ describe('The motion of the times step', () => {
     await turn('Días siguientes');
 
     expect(get('.columns').getAttribute('style') ?? '').not.toContain('opacity');
-    for (const column of fixture.nativeElement.querySelectorAll('.column')) {
-      expect((column as HTMLElement).style.opacity).toBe('');
+    for (const column of (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.column',
+    )) {
+      expect(column.style.opacity).toBe('');
     }
   });
 
