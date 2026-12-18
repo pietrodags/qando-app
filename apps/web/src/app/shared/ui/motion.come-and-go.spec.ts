@@ -2,15 +2,15 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { FoldAway, Motion } from './motion';
+import { ComeAndGo, Motion } from './motion';
 
 @Component({
-  imports: [FoldAway],
+  imports: [ComeAndGo],
   styles: 'li { height: 30px; padding: 4px 0; }',
   template: `@if (shown()) {
     <ul>
       @for (row of rows(); track row) {
-        <li appFoldAway>
+        <li appComeAndGo>
           <button type="button">{{ row }}</button>
         </li>
       }
@@ -22,7 +22,7 @@ class Host {
   readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
 }
 
-describe('FoldAway', () => {
+describe('ComeAndGo', () => {
   let clock: MotionClock;
 
   beforeEach(() => {
@@ -54,10 +54,64 @@ describe('FoldAway', () => {
     return rows(fixture).find((found) => found.textContent.trim() === text);
   }
 
+  async function come(fixture: ComponentFixture<Host>, text: string): Promise<void> {
+    fixture.componentInstance.rows.update((all) => [...all.slice(0, 1), text, ...all.slice(1)]);
+    await fixture.whenStable();
+  }
+
   async function leave(fixture: ComponentFixture<Host>, text: string): Promise<void> {
     fixture.componentInstance.rows.update((all) => all.filter((each) => each !== text));
     await fixture.whenStable();
   }
+
+  it('unfolds a row that comes beside rows already there', async () => {
+    const fixture = await render();
+
+    await come(fixture, 'Mistral');
+
+    const coming = row(fixture, 'Mistral');
+    await vi.waitFor(() => {
+      expect(coming?.style.height).toBe('0px');
+    });
+    clock.advance(200);
+    expect(parseFloat(coming?.style.height ?? '')).toBeGreaterThan(0);
+    clock.advance(200);
+    expect(coming?.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('shows at once the rows that come together, with what holds them', async () => {
+    const fixture = await render();
+    fixture.componentInstance.shown.set(false);
+    await fixture.whenStable();
+    await vi.waitFor(() => {
+      expect(rows(fixture)).toEqual([]);
+    });
+
+    fixture.componentInstance.shown.set(true);
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    expect(rows(fixture).map((found) => found.getAttribute('style') ?? '')).toEqual(['', '', '']);
+  });
+
+  it('shows at once a row that comes as every row beside it leaves', async () => {
+    const fixture = await render();
+
+    fixture.componentInstance.rows.set(['Mistral']);
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    expect(row(fixture, 'Mistral')?.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('shows a row that comes at once while nothing moves', async () => {
+    const fixture = await render({ loaded: false });
+
+    await come(fixture, 'Mistral');
+    await Promise.resolve();
+
+    expect(row(fixture, 'Mistral')?.getAttribute('style') ?? '').toBe('');
+  });
 
   it('folds a row that leaves before it goes, out of reach meanwhile', async () => {
     const fixture = await render();
