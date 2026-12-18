@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { expectSmooth, framesStepped } from './card-frames.js';
 
-const OPTION_ID = randomUUID();
+const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 
 interface Names {
   preferred: string[];
   available: string[];
 }
 
-function results({ preferred, available }: Names) {
+function results({ preferred, available }: Names, option: object = july10) {
   const voters = preferred.length + available.length;
   return {
     title: 'Cena de verano',
@@ -23,7 +23,7 @@ function results({ preferred, available }: Names) {
     winnersListed: true,
     winners: [
       {
-        option: { id: OPTION_ID, dates: { kind: 'single', date: '2026-07-10' }, time: null },
+        option,
         preferred: preferred.length,
         available: available.length,
         unavailable: 0,
@@ -49,7 +49,6 @@ const nobodyCanAttend = {
   notAttending: 2,
 };
 
-/** The page as it reads `first`, then each later reading answered with what `answer` gives. */
 async function opened(page: Page, first: object, answer: () => object): Promise<void> {
   let read = false;
   await page.route('**/api/results/**', (route) => {
@@ -150,4 +149,54 @@ test('a name that comes into an open list fades in as the list glides to its new
     frames.map(({ under }) => under),
     15,
   );
+});
+
+/** How far down the card the tally starts, in each frame of a reading `next` answers. */
+async function tallyWhileRead(page: Page, read: () => Promise<void>): Promise<number[]> {
+  const sample = await page.locator('.card').evaluateHandle((card) => () => {
+    const tally = card.querySelector('.tally');
+    if (!tally) throw new Error('No tally');
+    return tally.getBoundingClientRect().top - card.getBoundingClientRect().top;
+  });
+  return framesStepped(page, sample, read, 600);
+}
+
+test('a winning date of more lines in another’s place glides its room to them', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'on a phone, where the dates wrap');
+  const names: Names = { preferred: ['Luis'], available: ['Marta'] };
+  let next = results(names);
+  await opened(page, next, () => next);
+  const september30At21 = {
+    id: randomUUID(),
+    dates: { kind: 'single', date: '2026-09-30' },
+    time: { kind: 'single', at: '21:00' },
+  };
+
+  const unders = await tallyWhileRead(page, async () => {
+    next = results(names, september30At21);
+    await expect(page.locator('.winning-dates li')).toContainText('septiembre');
+  });
+
+  expectSmooth(unders, 15);
+});
+
+test('the winner’s open attendee list closes gliding as another date wins', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'once, on a phone');
+  const names: Names = { preferred: ['Luis'], available: ['Álvaro', 'Beatriz', 'Marta'] };
+  let next = results(names);
+  await opened(page, next, () => next);
+  await page.locator('.winner-names button').click();
+  await page.waitForTimeout(800);
+  const july11 = { ...july10, id: randomUUID(), dates: { kind: 'single', date: '2026-07-11' } };
+
+  const unders = await tallyWhileRead(page, async () => {
+    next = results(names, july11);
+    await expect(page.locator('.winning-dates li')).toContainText('11');
+  });
+
+  expectSmooth(unders, -15);
 });

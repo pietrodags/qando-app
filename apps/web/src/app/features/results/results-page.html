@@ -33,9 +33,16 @@
         <ul class="winning-dates well">
           @for (winner of list.winners; track $index) {
             <li appComeAndGo>
-              @for (part of labels.long(winner.option); track $index) {
-                <span [class.minor]="part.minor">{{ part.text }}</span>
-              }
+              <!-- One child, so that no part of a new label fades in: the text changes at once. -->
+              <div>
+                <div [appGrow]="winner.option.id">
+                  <span>
+                    @for (part of labels.long(winner.option); track $index) {
+                      <span [class.minor]="part.minor">{{ part.text }}</span>
+                    }
+                  </span>
+                </div>
+              </div>
             </li>
           }
         </ul>
