@@ -61,6 +61,10 @@ const FOLDED = {
   borderTopWidth: 0,
   borderBottomWidth: 0,
 };
+type Room = {
+  readonly [Property in keyof typeof FOLDED]: Property extends 'opacity' ? number : string;
+};
+const UNFOLD_STEPS = Array.from({ length: 1001 }, (_, step) => step / 1000);
 const UNFOLD_WRITES =
   'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,borderTopWidth,borderBottomWidth,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
@@ -84,7 +88,11 @@ interface Marks {
  * turns it round from where it is.
  */
 export interface Unfolding {
-  /** Unfolds the block to its own height, opacity and room, and gives it its own styles back. */
+  /**
+   * Unfolds the block to its own height, opacity and room, and gives it its own styles back. What
+   * it holds may have changed since it was measured: then it glides from where it is to its room
+   * now, every box gliding in it as it will be once still, and folds by a glide too.
+   */
   unfold(): void;
   fold(): void;
   /**
@@ -223,24 +231,17 @@ export class Motion {
   ): Unfolding | null {
     const engine = this.playing();
     if (engine === null) return null;
-    // Read before the tween writes `FOLDED`: its height with its padding and borders, as every box
-    // is measured, and the room its styles give it.
-    const own = getComputedStyle(block);
-    const tween = engine.fromTo(
+    const ease = MOTION_EASES[this.curve()];
+    let room = this.roomOf(engine, block);
+    let gliding = false;
+    let tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
       {
-        height: own.height,
-        opacity: 1,
-        marginTop: own.marginTop,
-        marginBottom: own.marginBottom,
-        paddingTop: own.paddingTop,
-        paddingBottom: own.paddingBottom,
-        borderTopWidth: own.borderTopWidth,
-        borderBottomWidth: own.borderBottomWidth,
+        ...room,
         overflowY: 'clip',
         duration: MOTION_SECONDS,
-        ease: MOTION_EASES[this.curve()],
+        ease,
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: ends.unfolded,
@@ -254,18 +255,72 @@ export class Motion {
     );
     // Without telling it the end it may be at.
     tween.progress(from, true);
+    // In a glide's time, as a box gliding around what changed in it does, for both to end as one.
+    const glide = (to: Room | typeof FOLDED, ended: () => void): void => {
+      tween.kill();
+      gliding = true;
+      tween = engine.to(block, {
+        ...to,
+        overflowY: 'clip',
+        duration: MOTION_SECONDS,
+        ease,
+        onComplete: () => {
+          engine.set(block, { clearProps: UNFOLD_WRITES });
+          ended();
+        },
+      });
+    };
     return {
       unfold: () => {
-        tween.play();
+        const now = this.roomOf(engine, block);
+        if (!gliding && now.height === room.height) {
+          tween.play();
+          return;
+        }
+        room = now;
+        glide(now, ends.unfolded);
       },
       fold: () => {
-        tween.reverse();
+        if (gliding) glide(FOLDED, ends.folded);
+        else tween.reverse();
       },
       stop: () => {
         tween.kill();
-        return tween.progress();
+        if (!gliding) return tween.progress();
+        // How far an unfolding of its room plays to be as tall as it is.
+        const tall =
+          Number.parseFloat(getComputedStyle(block).height) / Number.parseFloat(room.height);
+        const curve = engine.parseEase(ease);
+        return UNFOLD_STEPS.find((at) => curve(at) >= tall) ?? 1;
       },
     };
+  }
+
+  /**
+   * The room `block`'s own styles give it, its height with its padding and borders as every box is
+   * measured, with what it holds as drawn now and every box gliding in it still.
+   */
+  private roomOf(engine: Engine, block: HTMLElement): Room {
+    const scrolled = window.scrollY;
+    const room = this.still(block, () => {
+      const written = block.style.cssText;
+      engine.set(block, { clearProps: UNFOLD_WRITES });
+      const own = getComputedStyle(block);
+      const measured: Room = {
+        height: own.height,
+        opacity: 1,
+        marginTop: own.marginTop,
+        marginBottom: own.marginBottom,
+        paddingTop: own.paddingTop,
+        paddingBottom: own.paddingBottom,
+        borderTopWidth: own.borderTopWidth,
+        borderBottomWidth: own.borderBottomWidth,
+      };
+      block.style.cssText = written;
+      return measured;
+    });
+    scrollBackTo(scrolled);
+    return room;
   }
 
   /**
@@ -669,10 +724,17 @@ class Folding {
   open(first: boolean): void {
     const going = this.block;
     if (going !== null && !(this.closing && this.ends.renews)) {
-      // Open already, or folding: it turns round.
+      // Open already, or folding: it turns round, to the room of what it holds once drawn.
       this.closing = false;
       going.inert = false;
-      this.moving?.unfold();
+      afterNextRender(
+        {
+          write: () => {
+            if (this.block === going && !this.closing) this.moving?.unfold();
+          },
+        },
+        { injector: this.injector },
+      );
       return;
     }
     const from = this.moving?.stop() ?? 0;

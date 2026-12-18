@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesWhile, nextFrames } from './card-frames.js';
+import { expectSmooth, framesStepped, framesWhile, nextFrames } from './card-frames.js';
 
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -128,6 +128,39 @@ test('the chips under the calendar unfold with a month that has some, and fold w
     gone.map(({ card }) => card),
     -30,
   );
+});
+
+test('chips that change as they unfold glide on to their new room, with no jump as they end', async ({
+  page,
+}) => {
+  test.skip(isPhone(page), 'A phone answers the chips in the modal of each day.');
+  // July's two chips take a row, August's eight more.
+  const options = [
+    single('2026-06-15'),
+    range('2026-07-07', '2026-07-10'),
+    range('2026-07-08', '2026-07-11'),
+    ...[3, 4, 5, 10, 11, 12, 17, 18].map((day) =>
+      range(
+        `2026-08-${String(day).padStart(2, '0')}`,
+        `2026-08-${String(day + 3).padStart(2, '0')}`,
+      ),
+    ),
+  ];
+  await toDays(page, () => eventWith(options));
+  const next = currentStep(page).getByRole('button', { name: 'Mes siguiente', exact: true });
+  const chips = await currentStep(page).evaluateHandle(
+    (card) => () => card.querySelector('.chips-block')?.getBoundingClientRect().height ?? 0,
+  );
+
+  const toJuly = await framesStepped(page, chips, () => press(page, next), 160);
+  const toAugust = await framesStepped(page, chips, () => press(page, next), 1000);
+
+  await expect(currentStep(page).locator('.chips .chip')).toHaveCount(8);
+  const heights = [...toJuly, ...toAugust];
+  const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
+  expect(Math.max(...steps), JSON.stringify(heights.map(Math.round))).toBeLessThan(25);
+  await still(page);
+  expect(heights.at(-1)).toBeCloseTo(await chips.evaluate((height) => height()), 0);
 });
 
 test('a page of longer columns of times glides the card down to them, and the page before back up', async ({
