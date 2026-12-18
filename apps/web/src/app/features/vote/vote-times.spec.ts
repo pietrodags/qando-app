@@ -336,7 +336,7 @@ describe('VoteTimes', () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.querySelector(':scope > .frame') !== null ? stepWidth : 0;
+        return this.querySelector(':scope > .window > .frame') !== null ? stepWidth : 0;
       });
     });
 
