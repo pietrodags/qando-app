@@ -23,6 +23,23 @@ class Host {
   readonly tall = signal<string | null>(null);
 }
 
+@Component({
+  imports: [ComeAndGo],
+  styles: 'li { height: 30px; }',
+  template: `<ul>
+    @for (row of rows(); track row) {
+      @if (row === 'Otras') {
+        <li appComeAndGo class="heading">{{ row }}</li>
+      } @else {
+        <li appComeAndGo>{{ row }}</li>
+      }
+    }
+  </ul>`,
+})
+class Branches {
+  readonly rows = signal(['Claude', 'Gemini']);
+}
+
 describe('ComeAndGo', () => {
   let clock: MotionClock;
 
@@ -178,6 +195,20 @@ describe('ComeAndGo', () => {
     expect(folding.at(-1)).toBe(0);
   });
 
+  it('takes away at once a row that leaves before it has started to come, leaving nothing of it', async () => {
+    const fixture = await render();
+    const list = (fixture.nativeElement as HTMLElement).querySelector('ul');
+    const nodes = list?.childNodes.length ?? 0;
+    await come(fixture, 'Mistral');
+
+    await leave(fixture, 'Mistral');
+    clock.advance(16);
+
+    await vi.waitFor(() => {
+      expect(list?.childNodes.length).toBe(nodes);
+    });
+  });
+
   it('folds a row that has come from its height as it leaves', async () => {
     const fixture = await render();
     await come(fixture, 'Mistral');
@@ -242,6 +273,26 @@ describe('ComeAndGo', () => {
 
     await vi.waitFor(() => {
       expect(list?.childNodes.length).toBe(nodes - 1);
+    });
+  });
+
+  it('leaves nothing of a row in a branch of the list once it has folded', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(Branches);
+    await fixture.whenStable();
+    const list = (fixture.nativeElement as HTMLElement).querySelector('ul');
+    const nodes = list?.childNodes.length ?? 0;
+    fixture.componentInstance.rows.set(['Claude', 'ChatGPT', 'Gemini']);
+    await fixture.whenStable();
+    clock.advance(400);
+
+    fixture.componentInstance.rows.set(['Claude', 'Gemini']);
+    await fixture.whenStable();
+    await Promise.resolve();
+    clock.advance(400);
+
+    await vi.waitFor(() => {
+      expect(list?.childNodes.length).toBe(nodes);
     });
   });
 

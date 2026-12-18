@@ -250,6 +250,12 @@ export class Motion {
       this.unfoldings.delete(block);
       ends.folded();
     };
+    const reversed = (): void => {
+      // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
+      // shown again as it is when nothing moves.
+      engine.set(block, { clearProps: UNFOLD_WRITES });
+      folded();
+    };
     let tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
@@ -261,12 +267,7 @@ export class Motion {
         paused: true,
         clearProps: UNFOLD_WRITES,
         onComplete: unfolded,
-        onReverseComplete: () => {
-          // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
-          // shown again as it is when nothing moves.
-          engine.set(block, { clearProps: UNFOLD_WRITES });
-          folded();
-        },
+        onReverseComplete: reversed,
       },
     );
     // Without telling it the end it may be at.
@@ -303,6 +304,12 @@ export class Motion {
         if (gliding) glide(FOLDED, folded);
         else tween.reverse();
         this.turns(block, 'folded');
+        // GSAP tells of no reverse from a tween's start: one that no frame has unfolded yet folds
+        // at once.
+        if (!gliding && tween.progress() === 0) {
+          tween.kill();
+          reversed();
+        }
       },
       stop: () => {
         this.unfoldings.delete(block);
@@ -1039,7 +1046,10 @@ export class ComeAndGo {
   private came = false;
 
   private coming: Unfolding | null = null;
-  private gone = (): void => undefined;
+  // Angular tells of one leave twice when the element is in a branch of an `@if` in the `@for`:
+  // each is told once it has gone.
+  private readonly leaves: AnimationCallbackEvent[] = [];
+  private folded = (): void => undefined;
 
   protected enter(event: AnimationCallbackEvent): void {
     const { host } = this;
@@ -1062,6 +1072,8 @@ export class ComeAndGo {
 
   protected leave(event: AnimationCallbackEvent): void {
     const { host } = this;
+    this.leaves.push(event);
+    if (this.leaves.length > 1) return;
     // Marked as leaving for those beside it; and `inert` reaches the focus only once the page is
     // next drawn.
     host.inert = true;
@@ -1071,7 +1083,7 @@ export class ComeAndGo {
     queueMicrotask(() => {
       const folding = this.othersStay() ? (this.coming ?? this.unfolding(1)) : null;
       if (folding === null) {
-        event.animationComplete();
+        this.gone();
         return;
       }
       // Angular takes a leaving element away at once when it puts another element right after it
@@ -1086,12 +1098,12 @@ export class ComeAndGo {
         },
         { capture: true },
       );
-      this.gone = () => {
+      this.folded = () => {
         after.remove();
         // Angular takes it away only once this task ends: with its own styles back, what else
         // moves in this frame would measure it whole.
         host.style.display = 'none';
-        event.animationComplete();
+        this.gone();
       };
       folding.fold();
     });
@@ -1110,9 +1122,13 @@ export class ComeAndGo {
         this.coming = null;
       },
       folded: () => {
-        this.gone();
+        this.folded();
       },
     });
+  }
+
+  private gone(): void {
+    for (const leave of this.leaves) leave.animationComplete();
   }
 }
 

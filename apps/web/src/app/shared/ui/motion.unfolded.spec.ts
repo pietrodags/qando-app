@@ -187,6 +187,17 @@ describe('Unfolded', () => {
     expect(block(fixture).hidden).toBe(true);
   });
 
+  it('hides it at once, nothing written on it, when closed before it has started to unfold', async () => {
+    const fixture = await render(false);
+    await turn(fixture, true);
+
+    await turn(fixture, false);
+    clock.advance(16);
+
+    expect(block(fixture).hidden).toBe(true);
+    expect(written(block(fixture))).toEqual({});
+  });
+
   it('stops once the page is gone', async () => {
     const fixture = await render(true);
     await turn(fixture, false);
