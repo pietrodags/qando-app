@@ -1,6 +1,15 @@
-import { Component, Directive, type Type, type WritableSignal, input, signal } from '@angular/core';
+import {
+  Component,
+  Directive,
+  Injector,
+  type Type,
+  type WritableSignal,
+  afterNextRender,
+  input,
+  signal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { installTestScreen } from '../../../test/media-queries';
+import { type TestScreen, installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { installScrollingPage, removeScrollingPage } from '../../../test/scrolling-page';
 import { ComeAndGo, Motion, Reorder, Unfold } from './motion';
@@ -43,6 +52,49 @@ class Names {
   readonly opened = signal<string | null>(null);
 }
 
+@Component({
+  imports: [Reorder, Unfold],
+  styles: 'span { display: block; height: 40px; } div { height: 30px; } div.two { height: 60px; }',
+  template: `<ul [appReorder]="rows()">
+    @for (row of rows(); track row) {
+      <li>
+        <span>{{ row }}</span>
+        <div *appUnfold="row === opened() && names(); let shown" [class.two]="shown.length > 1">
+          {{ shown.join(', ') }}
+        </div>
+      </li>
+    }
+  </ul>`,
+})
+class Voters {
+  readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
+  readonly opened = signal<string | null>(null);
+  readonly names = signal(['Ada']);
+}
+
+@Component({
+  imports: [Reorder, Unfold],
+  styles: 'span { display: block; height: 40px; } div { height: 30px; }',
+  template: `<ul [appReorder]="rows()">
+      @for (row of rows(); track row) {
+        <li>
+          <span>{{ row }}</span>
+        </li>
+      }
+    </ul>
+    <ol [appReorder]="others">
+      <li>
+        <span>Mistral</span>
+        <div *appUnfold="opened()">Ada</div>
+      </li>
+    </ol>`,
+})
+class Lists {
+  readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
+  readonly others = ['Mistral'];
+  readonly opened = signal(false);
+}
+
 interface Rows {
   readonly rows: WritableSignal<string[]>;
 }
@@ -80,11 +132,12 @@ function layOut(read: () => void = () => undefined): void {
 
 describe('Reorder', () => {
   let clock: MotionClock;
+  let screen: TestScreen;
 
   beforeEach(() => {
     // A row that comes or goes is heard through Angular's animations, off in tests by default.
     TestBed.configureTestingModule({ animationsEnabled: true });
-    installTestScreen();
+    screen = installTestScreen();
     layOut();
     clock = installMotionClock();
   });
@@ -209,6 +262,25 @@ describe('Reorder', () => {
     expect(row(fixture, 'ChatGPT').style.translate).toBe('');
   });
 
+  it('glides the rows from where they were drawn when the list changes twice in one render', async () => {
+    const fixture = await render(Host);
+    const { rows } = fixture.componentInstance;
+
+    rows.set(['Gemini', 'Claude', 'ChatGPT']);
+    afterNextRender(
+      () => {
+        rows.set(['Gemini', 'Mistral', 'ChatGPT', 'Claude']);
+      },
+      { injector: TestBed.inject(Injector) },
+    );
+    await settled(fixture);
+
+    expect(['Gemini', 'ChatGPT', 'Claude'].map((text) => drawnAt(fixture, text))).toEqual([
+      80, 40, 0,
+    ]);
+    expect(row(fixture, 'Mistral').style.height).toBe('0px');
+  });
+
   it('leaves a row whose place in the list stays where it is as the list moves', async () => {
     const fixture = await render(Host);
 
@@ -311,6 +383,56 @@ describe('Reorder', () => {
     expect(drawn.at(-1)).toBe(40);
   });
 
+  it('glides the rows against a block above them as each frame draws it when it grows as they glide', async () => {
+    const fixture = await render(Voters);
+    await list(fixture, ['Claude', 'Gemini', 'ChatGPT']);
+    clock.advance(50);
+    fixture.componentInstance.opened.set('Claude');
+    await settled(fixture);
+    clock.advance(50);
+
+    fixture.componentInstance.names.set(['Ada', 'Grace']);
+    await settled(fixture);
+
+    const block = row(fixture, 'Claude').querySelector('div') as HTMLElement;
+    let read: string[] = [];
+    layOut(() => {
+      read.push(block.style.height);
+    });
+    const behind = Array.from({ length: 25 }, (_, frame) => {
+      read = [];
+      clock.advance(16);
+      return read.some((height) => height !== block.style.height) ? [frame] : [];
+    }).flat();
+    expect(behind).toEqual([]);
+  });
+
+  it('leaves the rows of a list gliding on when a block unfolds in another list', async () => {
+    const fixture = await render(Lists);
+    await list(fixture, ['Gemini', 'Claude', 'ChatGPT']);
+    clock.advance(100);
+
+    fixture.componentInstance.opened.set(true);
+    await settled(fixture);
+
+    clock.advance(300);
+    expect(row(fixture, 'Gemini').style.translate).toBe('');
+    expect(drawnAt(fixture, 'Gemini')).toBe(0);
+  });
+
+  it('glides the rows on with no jump when a row comes among them as they glide', async () => {
+    const fixture = await render(Host);
+    await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
+    clock.advance(100);
+    const at = drawnAt(fixture, 'Claude');
+
+    await list(fixture, ['ChatGPT', 'Mistral', 'Gemini', 'Claude']);
+
+    const drawn = [at, drawnAt(fixture, 'Claude'), ...frames(fixture, 'Claude', 30)];
+    expect(steepest(drawn)).toBeLessThan(15);
+    expect(drawn.at(-1)).toBe(120);
+  });
+
   it('glides a row that goes from where it was when a row moves in before it', async () => {
     const fixture = await render(Host);
     await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
@@ -335,6 +457,21 @@ describe('Reorder', () => {
     });
     expect(drawn.every((at, frame) => at >= (drawn[frame - 1] ?? 0))).toBe(true);
     expect(Math.max(...drawn)).toBe(40);
+  });
+
+  it('moves the rows to their new places at once when less motion is asked for as they glide', async () => {
+    const fixture = await render(Host);
+    await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
+    clock.advance(200);
+
+    screen.set('(prefers-reduced-motion: reduce)', true);
+    await list(fixture, ['Gemini', 'ChatGPT', 'Claude']);
+
+    const places = (): number[] =>
+      ['Gemini', 'ChatGPT', 'Claude'].map((text) => drawnAt(fixture, text));
+    expect(places()).toEqual([0, 40, 80]);
+    clock.advance(16);
+    expect(places()).toEqual([0, 40, 80]);
   });
 
   it('moves the rows to their new places at once while nothing moves', async () => {

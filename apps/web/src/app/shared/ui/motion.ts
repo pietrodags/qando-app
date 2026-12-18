@@ -287,20 +287,22 @@ export class Motion {
       });
     };
     return {
+      // `turns` once its tween is started: the rows it re-aims then read each frame the block as
+      // that frame draws it, the engine updating its tweens in the order they were made.
       unfold: () => {
-        this.turns(block, 'unfolded');
         const now = this.still(block, () => this.ownRoom(engine, block));
         if (!gliding && now.height === room.height) {
           tween.play();
-          return;
+        } else {
+          room = now;
+          glide(now, unfolded);
         }
-        room = now;
-        glide(now, unfolded);
+        this.turns(block, 'unfolded');
       },
       fold: () => {
-        this.turns(block, 'folded');
         if (gliding) glide(FOLDED, folded);
         else tween.reverse();
+        this.turns(block, 'folded');
       },
       stop: () => {
         this.unfoldings.delete(block);
@@ -461,7 +463,12 @@ export class Motion {
    */
   reorder(list: HTMLElement): () => void {
     const engine = this.playing();
-    if (engine === null) return () => undefined;
+    if (engine === null) {
+      // Less motion asked for as they glide: kept on, the glide would draw them where the list
+      // had put them.
+      this.reorders.get(list)?.progress(1);
+      return () => undefined;
+    }
     const placeOf = (element: Element): number =>
       element.getBoundingClientRect().top - list.getBoundingClientRect().top;
     const was = [...list.children].map((element) => ({
@@ -1097,17 +1104,26 @@ export class Reorder implements OnChanges {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  private glide = (): void => undefined;
+  private changes = 0;
 
   // Angular tells an element's directives of a change before the `@for` inside it moves what it
-  // holds.
+  // holds. Changed again in the same render, by its hooks, the rows were not drawn in between: they
+  // glide once, from the first change's reading, after the last one's render.
   ngOnChanges(): void {
-    const glide = this.motion.reorder(this.host);
+    if (this.changes === 0) this.glide = this.motion.reorder(this.host);
+    this.changes += 1;
+    const change = this.changes;
     afterNextRender(
       {
         // Angular starts what comes or goes in an earlier phase, and `ComeAndGo` folds what comes
         // in a task it queues there: those after it are then where they are drawn first.
         read: () => {
-          queueMicrotask(glide);
+          queueMicrotask(() => {
+            if (change < this.changes) return;
+            this.changes = 0;
+            this.glide();
+          });
         },
       },
       { injector: this.injector },
