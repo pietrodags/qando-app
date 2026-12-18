@@ -51,9 +51,14 @@
   margin-top: var(--q-space-8);
 }
 
+.notices {
+  display: flow-root;
+  margin-top: var(--q-space-8);
+}
+
 .notice {
   max-width: var(--q-vote-notice-max);
-  margin: var(--q-space-8) auto 0;
+  margin: 0 auto;
   padding: var(--q-space-7) var(--q-space-8);
   border-radius: var(--q-radius-lg);
   background: var(--q-surface-translucent);

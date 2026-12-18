@@ -217,9 +217,24 @@ button.day.outlined {
   justify-content: center;
 }
 
+.chips-block {
+  margin-top: var(--q-space-10);
+}
+
 .chips-header {
-  margin: var(--q-space-10) 0 var(--q-space-4);
+  margin: 0 0 var(--q-space-4);
   font-size: var(--q-fs-sm);
+}
+
+.chips-well {
+  // Its padding under the chips: a glide of their height (`Grow`) shows what it uncovers down to
+  // the well's edge, not theirs.
+  --glide-overhang: var(--q-space-5);
+
+  padding: var(--q-space-5);
+  border-radius: var(--q-radius-md-plus);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-well-sm);
 }
 
 .chips {
@@ -227,10 +242,6 @@ button.day.outlined {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--q-space-4);
-  padding: var(--q-space-5);
-  border-radius: var(--q-radius-md-plus);
-  background: var(--q-surface);
-  box-shadow: var(--q-shadow-well-sm);
 }
 
 .chip {
