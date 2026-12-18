@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { Motion, type MotionCurve, Unfold } from './motion';
+import { ComeAndGo, Motion, type MotionCurve, Unfold } from './motion';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -17,6 +17,50 @@ const REDUCED = '(prefers-reduced-motion: reduce)';
 class Host {
   readonly open = signal(false);
 }
+
+@Component({
+  imports: [ComeAndGo, Unfold],
+  styles: '.block { height: 30px; }',
+  template: `<div class="block" *appUnfold="open()">
+    @for (row of rows; track row) {
+      <p appComeAndGo>{{ row }}</p>
+    }
+  </div>`,
+})
+class HostOfLeaving {
+  readonly open = signal(true);
+  readonly rows = ['Luis'];
+}
+
+describe('Unfold of what Angular animates as it leaves', () => {
+  let clock: MotionClock;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ animationsEnabled: true });
+    installTestScreen();
+    clock = installMotionClock();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+  });
+
+  it('shows nothing of the folded element while Angular has yet to take it away', async () => {
+    await TestBed.inject(Motion).load();
+    const fixture = TestBed.createComponent(HostOfLeaving);
+    await fixture.whenStable();
+    const block = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.block');
+
+    fixture.componentInstance.open.set(false);
+    await fixture.whenStable();
+    clock.advance(400);
+
+    expect(block?.isConnected === true ? getComputedStyle(block).display : 'none').toBe('none');
+    await vi.waitFor(() => {
+      expect(block?.isConnected).toBe(false);
+    });
+  });
+});
 
 describe('Unfold', () => {
   let clock: MotionClock;

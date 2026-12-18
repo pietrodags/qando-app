@@ -829,11 +829,19 @@ export class Unfold<T> {
   constructor() {
     const template = inject<TemplateRef<UnfoldContext<T>>>(TemplateRef);
     const container = inject(ViewContainerRef);
+    let shown: HTMLElement | null = null;
     const folding = new Folding(inject(Motion), inject(Injector), {
-      show: () =>
-        container.createEmbeddedView(template, this.context as UnfoldContext<T>)
-          .rootNodes[0] as HTMLElement,
+      show: () => {
+        shown = container.createEmbeddedView(template, this.context as UnfoldContext<T>)
+          .rootNodes[0] as HTMLElement;
+        return shown;
+      },
       hide: () => {
+        // What it holds that Angular animates as it leaves (`ComeAndGo`, `Swap`) keeps it on the
+        // page until Angular's next render, which may come after a frame is drawn: with its own
+        // styles back, it would show whole in that frame.
+        if (shown !== null) shown.style.display = 'none';
+        shown = null;
         container.clear();
       },
       // A new element, for a live region around it to tell of it as it does of what `@if` brings.
@@ -930,10 +938,10 @@ export class ComeAndGo {
     host.inert = true;
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
-    // Once every element that leaves with it is marked.
+    // Once every element that leaves with it is marked; what comes in its place does not stay.
     queueMicrotask(() => {
       const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !(other as HTMLElement).inert,
+        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
       );
       const folding = stays
         ? this.motion.unfolding(host, 1, {

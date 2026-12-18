@@ -94,7 +94,7 @@ describe('ComeAndGo', () => {
     expect(rows(fixture).map((found) => found.getAttribute('style') ?? '')).toEqual(['', '', '']);
   });
 
-  it('shows at once a row that comes as every row beside it leaves', async () => {
+  it('shows at once a row that comes as every row beside it leaves, which go at once', async () => {
     const fixture = await render();
 
     fixture.componentInstance.rows.set(['Mistral']);
@@ -102,6 +102,9 @@ describe('ComeAndGo', () => {
     await Promise.resolve();
 
     expect(row(fixture, 'Mistral')?.getAttribute('style') ?? '').toBe('');
+    await vi.waitFor(() => {
+      expect(rows(fixture).map((each) => each.textContent.trim())).toEqual(['Mistral']);
+    });
   });
 
   it('shows a row that comes at once while nothing moves', async () => {
