@@ -116,6 +116,16 @@ describe('ComeAndGo', () => {
     expect(row(fixture, 'Mistral')?.getAttribute('style') ?? '').toBe('');
   });
 
+  it('leaves as it is a row that a list moves as another row leaves', async () => {
+    const fixture = await render();
+
+    fixture.componentInstance.rows.set(['Gemini', 'Claude']);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(row(fixture, 'Claude')?.getAttribute('style') ?? '').toBe('');
+  });
+
   it('folds a row that leaves before it goes, out of reach meanwhile', async () => {
     const fixture = await render();
     const going = row(fixture, 'ChatGPT');

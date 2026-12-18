@@ -1,13 +1,20 @@
-import { Component, signal } from '@angular/core';
+import { Component, Directive, type Type, type WritableSignal, input, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
-import { ComeAndGo, Motion, Reorder } from './motion';
+import { installScrollingPage, removeScrollingPage } from '../../../test/scrolling-page';
+import { ComeAndGo, Motion, Reorder, Unfold } from './motion';
+
+// Angular writes an element's host bindings after it has told `Reorder` of the same change.
+@Directive({ selector: '[appTall]', host: { '[style.height.px]': 'appTall()' } })
+class Tall {
+  readonly appTall = input.required<number>();
+}
 
 @Component({
-  imports: [ComeAndGo, Reorder],
+  imports: [ComeAndGo, Reorder, Tall],
   styles: 'li { height: 40px; }',
-  template: `<p [style.height.px]="above()"></p>
+  template: `<p [appTall]="above()"></p>
     <ul [appReorder]="rows()">
       @for (row of rows(); track row) {
         <li appComeAndGo>{{ row }}</li>
@@ -19,18 +26,46 @@ class Host {
   readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
 }
 
+@Component({
+  imports: [Reorder, Unfold],
+  styles: 'span { display: block; height: 40px; } div { height: 30px; }',
+  template: `<ul [appReorder]="rows()">
+    @for (row of rows(); track row) {
+      <li>
+        <span>{{ row }}</span>
+        <div *appUnfold="row === opened()">Ada, Grace</div>
+      </li>
+    }
+  </ul>`,
+})
+class Names {
+  readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
+  readonly opened = signal<string | null>(null);
+}
+
+interface Rows {
+  readonly rows: WritableSignal<string[]>;
+}
+
 /**
- * jsdom lays nothing out: from here each element is as tall as its inline `height` or its
- * stylesheet's (0 with an inline `display: none`), starts under the elements before it in its
- * parent, and is moved by its `translate`.
+ * jsdom lays nothing out: from here each element is as tall as its inline `height`, or else its
+ * stylesheet's, or else the elements it holds (0 with an inline `display: none`).
  */
-function layOut(): void {
-  const heightOf = (element: Element): number =>
-    (element as HTMLElement).style.display === 'none'
-      ? 0
-      : parseFloat((element as HTMLElement).style.height) ||
-        parseFloat(getComputedStyle(element).height) ||
-        0;
+function heightOf(element: Element): number {
+  const { style } = element as HTMLElement;
+  if (style.display === 'none') return 0;
+  const inline = parseFloat(style.height);
+  if (!Number.isNaN(inline)) return inline;
+  const own = parseFloat(getComputedStyle(element).height);
+  if (!Number.isNaN(own)) return own;
+  return [...element.children].reduce((sum, child) => sum + heightOf(child), 0);
+}
+
+/**
+ * Each element starts under the elements before it in its parent, and is moved by its
+ * `translate`; `read` is called as the page is laid out for each measure.
+ */
+function layOut(read: () => void = () => undefined): void {
   const topOf = (element: Element | null): number => {
     if (!(element instanceof HTMLElement) || element.parentElement === null) return 0;
     const siblings = [...element.parentElement.children];
@@ -43,6 +78,7 @@ function layOut(): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
+    read();
     const top = topOf(this);
     const height = heightOf(this);
     return { top, bottom: top + height, height } as DOMRect;
@@ -65,39 +101,52 @@ describe('Reorder', () => {
     vi.restoreAllMocks();
   });
 
-  async function render({ loaded = true }: { loaded?: boolean } = {}): Promise<
-    ComponentFixture<Host>
-  > {
+  async function render<T>(
+    component: Type<T>,
+    { loaded = true }: { loaded?: boolean } = {},
+  ): Promise<ComponentFixture<T>> {
     if (loaded) await TestBed.inject(Motion).load();
-    const fixture = TestBed.createComponent(Host);
+    const fixture = TestBed.createComponent(component);
     await settled(fixture);
     return fixture;
   }
 
-  async function settled(fixture: ComponentFixture<Host>): Promise<void> {
+  async function settled(fixture: ComponentFixture<unknown>): Promise<void> {
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
   }
 
-  async function list(fixture: ComponentFixture<Host>, rows: string[]): Promise<void> {
+  async function list(fixture: ComponentFixture<Rows>, rows: string[]): Promise<void> {
     fixture.componentInstance.rows.set(rows);
     await settled(fixture);
   }
 
-  function row(fixture: ComponentFixture<Host>, text: string): HTMLElement {
+  function row(fixture: ComponentFixture<unknown>, text: string): HTMLElement {
     const found = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li'),
-    ].find((each) => each.textContent.trim() === text);
+    ].find((each) => (each.querySelector('span') ?? each).textContent.trim() === text);
     if (found === undefined) throw new Error(`No ${text}`);
     return found;
   }
 
-  function drawnAt(fixture: ComponentFixture<Host>, text: string): number {
+  function drawnAt(fixture: ComponentFixture<unknown>, text: string): number {
     return row(fixture, text).getBoundingClientRect().top;
   }
 
+  /** Where `text`'s row is drawn in each of the next `count` frames. */
+  function frames(fixture: ComponentFixture<unknown>, text: string, count: number): number[] {
+    return Array.from({ length: count }, () => {
+      clock.advance(16);
+      return drawnAt(fixture, text);
+    });
+  }
+
+  function steepest(drawn: number[]): number {
+    return Math.max(...drawn.slice(1).map((at, frame) => Math.abs(at - (drawn[frame] ?? at))));
+  }
+
   it('glides each row that changes place from where it was to its new place', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     await list(fixture, ['Gemini', 'Claude', 'ChatGPT']);
 
@@ -116,7 +165,7 @@ describe('Reorder', () => {
   });
 
   it('leaves where it is a row whose place does not change', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
 
@@ -125,7 +174,7 @@ describe('Reorder', () => {
   });
 
   it('draws a row that moves up over the rows it passes, within the list', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
 
@@ -140,7 +189,7 @@ describe('Reorder', () => {
   });
 
   it('draws the row that moves up the furthest over the others that do', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
     await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
     clock.advance(400);
 
@@ -153,7 +202,7 @@ describe('Reorder', () => {
   });
 
   it('glides on from where a row is drawn when the list changes again as it glides', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
     clock.advance(200);
     const at = drawnAt(fixture, 'ChatGPT');
@@ -161,13 +210,15 @@ describe('Reorder', () => {
     await list(fixture, ['Claude', 'ChatGPT', 'Gemini']);
 
     expect(drawnAt(fixture, 'ChatGPT')).toBeCloseTo(at);
-    clock.advance(400);
+    clock.advance(250);
+    expect(Number(row(fixture, 'Claude').style.zIndex)).toBeGreaterThan(0);
+    clock.advance(150);
     expect(drawnAt(fixture, 'ChatGPT')).toBe(40);
     expect(row(fixture, 'ChatGPT').style.translate).toBe('');
   });
 
   it('leaves a row whose place in the list stays where it is as the list moves', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     fixture.componentInstance.above.set(30);
     await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
@@ -177,7 +228,7 @@ describe('Reorder', () => {
   });
 
   it('leaves the rows after a row that comes to follow it as it unfolds', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     await list(fixture, ['Claude', 'Mistral', 'ChatGPT', 'Gemini']);
 
@@ -187,7 +238,7 @@ describe('Reorder', () => {
   });
 
   it('leaves the rows after a row that goes to follow it as it folds', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
 
     await list(fixture, ['Claude', 'Gemini']);
 
@@ -195,8 +246,81 @@ describe('Reorder', () => {
     expect(row(fixture, 'Gemini').style.translate).toBe('');
   });
 
+  it('leaves a row that comes as others move to unfold from nothing', async () => {
+    const fixture = await render(Host);
+
+    await list(fixture, ['Gemini', 'Mistral', 'Claude', 'ChatGPT']);
+
+    expect(row(fixture, 'Mistral').style.height).toBe('0px');
+  });
+
+  it('glides a row that moves to below a row that comes to where it is once that one has come', async () => {
+    const fixture = await render(Host);
+
+    await list(fixture, ['Gemini', 'Mistral', 'Claude', 'ChatGPT']);
+
+    clock.advance(390);
+    expect(drawnAt(fixture, 'Claude')).toBeGreaterThan(79);
+  });
+
+  it('leaves the page where it is scrolled to as it finds where the rows will be', async () => {
+    const fixture = await render(Host);
+    const page = installScrollingPage(80);
+    onTestFinished(removeScrollingPage);
+    const ul = (fixture.nativeElement as HTMLElement).querySelector('ul');
+    // A screen 40 px tall, at the bottom of a page that ends with the list.
+    layOut(() => {
+      page.reaches(() => (ul === null ? 0 : heightOf(ul)) - 40);
+    });
+
+    await list(fixture, ['Gemini', 'Claude']);
+
+    expect(page.y()).toBe(80);
+  });
+
+  it('glides a row to its place under a block that unfolds above it as the list changes', async () => {
+    const fixture = await render(Names);
+    fixture.componentInstance.opened.set('Claude');
+    await settled(fixture);
+    clock.advance(100);
+
+    await list(fixture, ['Claude', 'Gemini', 'ChatGPT']);
+
+    clock.advance(390);
+    expect(drawnAt(fixture, 'Gemini')).toBeGreaterThan(69);
+  });
+
+  it('glides the rows on to their places when a block above them unfolds as they glide', async () => {
+    const fixture = await render(Names);
+    await list(fixture, ['Claude', 'Gemini', 'ChatGPT']);
+    clock.advance(100);
+
+    fixture.componentInstance.opened.set('Claude');
+    await settled(fixture);
+
+    const drawn = [drawnAt(fixture, 'Gemini'), ...frames(fixture, 'Gemini', 30)];
+    expect(steepest(drawn)).toBeLessThan(10);
+    expect(drawn.at(-1)).toBe(70);
+  });
+
+  it('glides the rows on to their places when a block above them folds as they glide', async () => {
+    const fixture = await render(Names);
+    fixture.componentInstance.opened.set('Claude');
+    await settled(fixture);
+    clock.advance(400);
+    await list(fixture, ['Claude', 'Gemini', 'ChatGPT']);
+    clock.advance(50);
+
+    fixture.componentInstance.opened.set(null);
+    await settled(fixture);
+
+    const drawn = [drawnAt(fixture, 'Gemini'), ...frames(fixture, 'Gemini', 30)];
+    expect(steepest(drawn)).toBeLessThan(10);
+    expect(drawn.at(-1)).toBe(40);
+  });
+
   it('glides a row that goes from where it was when a row moves in before it', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
     await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
     clock.advance(400);
 
@@ -207,7 +331,7 @@ describe('Reorder', () => {
   });
 
   it('glides a row from where it was to its new place, whatever folds in between', async () => {
-    const fixture = await render();
+    const fixture = await render(Host);
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
     clock.advance(400);
 
@@ -222,7 +346,7 @@ describe('Reorder', () => {
   });
 
   it('moves the rows to their new places at once while nothing moves', async () => {
-    const fixture = await render({ loaded: false });
+    const fixture = await render(Host, { loaded: false });
 
     await list(fixture, ['Gemini', 'Claude', 'ChatGPT']);
 

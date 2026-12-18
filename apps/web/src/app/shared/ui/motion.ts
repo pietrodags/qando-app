@@ -172,7 +172,10 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
-  private readonly moves = new WeakMap<HTMLElement, Tween>();
+  /** Each list whose rows glide to new places (`reorder`), and their glide. */
+  private readonly reorders = new Map<HTMLElement, Tween>();
+  /** Each block that folds or unfolds, and the end it goes to. */
+  private readonly unfoldings = new Map<HTMLElement, 'unfolded' | 'folded'>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
@@ -239,6 +242,14 @@ export class Motion {
     // screen.
     let room = this.ownRoom(engine, block);
     let gliding = false;
+    const unfolded = (): void => {
+      this.unfoldings.delete(block);
+      ends.unfolded();
+    };
+    const folded = (): void => {
+      this.unfoldings.delete(block);
+      ends.folded();
+    };
     let tween = engine.fromTo(
       block,
       { ...FOLDED, overflowY: 'clip' },
@@ -249,12 +260,12 @@ export class Motion {
         ease,
         paused: true,
         clearProps: UNFOLD_WRITES,
-        onComplete: ends.unfolded,
+        onComplete: unfolded,
         onReverseComplete: () => {
           // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
           // shown again as it is when nothing moves.
           engine.set(block, { clearProps: UNFOLD_WRITES });
-          ends.folded();
+          folded();
         },
       },
     );
@@ -277,19 +288,22 @@ export class Motion {
     };
     return {
       unfold: () => {
+        this.turns(block, 'unfolded');
         const now = this.still(block, () => this.ownRoom(engine, block));
         if (!gliding && now.height === room.height) {
           tween.play();
           return;
         }
         room = now;
-        glide(now, ends.unfolded);
+        glide(now, unfolded);
       },
       fold: () => {
-        if (gliding) glide(FOLDED, ends.folded);
+        this.turns(block, 'folded');
+        if (gliding) glide(FOLDED, folded);
         else tween.reverse();
       },
       stop: () => {
+        this.unfoldings.delete(block);
         tween.kill();
         if (!gliding) return tween.progress();
         const tall =
@@ -298,6 +312,17 @@ export class Motion {
         return UNFOLD_STEPS.find((at) => curve(at) >= tall) ?? 1;
       },
     };
+  }
+
+  /**
+   * `block` now folds or unfolds to `end`: the rows gliding to new places in a list that holds it
+   * glide on, from where they are drawn, to where they will then be.
+   */
+  private turns(block: HTMLElement, end: 'unfolded' | 'folded'): void {
+    this.unfoldings.set(block, end);
+    for (const list of [...this.reorders.keys()].filter((list) => list.contains(block))) {
+      this.reorder(list)();
+    }
   }
 
   /**
@@ -429,10 +454,10 @@ export class Motion {
   }
 
   /**
-   * Reads where each element in `list` is drawn now. The function it returns, called once the list
-   * has changed and what comes or goes in it has started to, glides each one that changed place
-   * from there to where it will be once still; one that goes folds where it was. What moves up is
-   * drawn over what it passes.
+   * Reads where each element in `list` is drawn now, and stops there what glides. The function it
+   * returns, called once the list has changed and what comes or goes in it has started to, glides
+   * each one that changed place from there to where it will be once still; one that goes folds
+   * where it was. What moves up is drawn over what it passes.
    */
   reorder(list: HTMLElement): () => void {
     const engine = this.playing();
@@ -443,13 +468,13 @@ export class Motion {
       element: element as HTMLElement,
       at: placeOf(element),
     }));
+    this.reorders.get(list)?.kill();
+    this.reorders.delete(list);
     return () => {
       for (const { element } of was) {
-        this.moves.get(element)?.kill();
         for (const written of MOVE_WRITES) element.style.removeProperty(written);
       }
       const moved = was.filter(({ element, at }) => placeOf(element) !== at);
-      if (moved.length === 0) return;
       const still = this.stillPlaces(engine, list, placeOf);
       // On one curve, whatever folds or unfolds around it meanwhile: following the layout as that
       // plays it, a row would go past its place and back.
@@ -481,16 +506,20 @@ export class Motion {
         ease: MOTION_EASES[this.curve()],
         onUpdate: follow,
         onComplete: () => {
+          this.reorders.delete(list);
           for (const { element } of paths) {
             for (const written of MOVE_WRITES) element.style.removeProperty(written);
           }
         },
       });
-      for (const { element } of paths) this.moves.set(element, glide);
+      this.reorders.set(list, glide);
     };
   }
 
-  /** Where each element of `list` will be once still: what leaves gone, what comes unfolded. */
+  /**
+   * Where each element of `list` will be once still: every box gliding in it, and every block
+   * folding or unfolding in it, at its end.
+   */
   private stillPlaces(
     engine: Engine,
     list: HTMLElement,
@@ -498,14 +527,15 @@ export class Motion {
   ): Map<Element, number> {
     return this.still(list, () => {
       const scrolled = window.scrollY;
-      const children = [...list.children] as HTMLElement[];
-      const written = children.map((child) => child.style.cssText);
-      for (const child of children) {
-        if (child.inert) child.style.display = 'none';
-        else engine.set(child, { clearProps: UNFOLD_WRITES });
+      const ending = [...this.unfoldings]
+        .filter(([block]) => list.contains(block))
+        .map(([block, end]) => ({ block, end, written: block.style.cssText }));
+      for (const { block, end } of ending) {
+        if (end === 'folded') block.style.display = 'none';
+        else engine.set(block, { clearProps: UNFOLD_WRITES });
       }
-      const places = new Map(children.map((child) => [child, placeOf(child)]));
-      for (const [place, child] of children.entries()) child.style.cssText = written[place] ?? '';
+      const places = new Map([...list.children].map((child) => [child, placeOf(child)]));
+      for (const { block, written } of ending) block.style.cssText = written;
       scrollBackTo(scrolled);
       return places;
     });
@@ -997,9 +1027,14 @@ export class ComeAndGo {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  // Angular tells of an element that a `@for` moves as another leaves as if it came.
+  private came = false;
+
   protected enter(event: AnimationCallbackEvent): void {
     const { host } = this;
     event.animationComplete();
+    if (this.came) return;
+    this.came = true;
     arriving.add(host);
     // Once every element that comes with it is marked and drawn; unmarked only after each of them
     // has looked, their checks being queued before this one's unmarking.
