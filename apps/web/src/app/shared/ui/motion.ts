@@ -1048,9 +1048,9 @@ export class ComeAndGo {
 
 /**
  * `[appReorder]="items"` on the element around a `@for` of `items`, a flex column: when `items`
- * changes, each element that changes place glides there from where it was drawn, and one that goes
- * (`ComeAndGo`) folds where it was; what moves up is drawn over what it passes. Its place changes at
- * once while nothing moves.
+ * changes, each element that changes place glides there from where it was drawn, and one that
+ * goes (`ComeAndGo`) folds where it was; what moves up is drawn over what it passes. Its place
+ * changes at once while nothing moves.
  */
 @Directive({
   selector: '[appReorder]',
