@@ -43,7 +43,6 @@ async function press(page: Page, button: Locator): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-/** The voting page of `event`, at its welcome, the clock running from 1 June 2026. */
 async function openVote(page: Page, event: () => object): Promise<void> {
   await page.clock.setSystemTime(new Date('2026-06-01T12:00:00+02:00'));
   await page.route(eventApi, (route) => route.fulfill({ json: event() }));
@@ -57,7 +56,6 @@ async function toDays(page: Page, event: () => object): Promise<void> {
   await stepsSettled(page);
 }
 
-/** Once the step's boxes have stopped gliding and what unfolds in it has stopped. */
 async function still(page: Page): Promise<void> {
   // A glide starts only with the render after the change that makes it.
   await nextFrames(page);

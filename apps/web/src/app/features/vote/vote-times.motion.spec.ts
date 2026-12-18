@@ -12,7 +12,7 @@ import { VoteTimes } from './vote-times';
 
 const WIDE = '(min-width: 650px)';
 
-/** One option a day at 19:00 from 1 July: four days a page on a wide screen. */
+/** Four days a page on a wide screen. */
 function days(count: number): Option[] {
   return Array.from({ length: count }, (_, day) => ({
     id: `day-${String(day)}`,
@@ -61,7 +61,6 @@ describe('The motion of the times step', () => {
     return found;
   }
 
-  /** Its columns drawn `drawn` tall, then as tall as the next page's: `next`. */
   function drawnThen(drawn: number, next: number): void {
     get('.frame').dataset['height'] = String(drawn);
     resizes.draw();

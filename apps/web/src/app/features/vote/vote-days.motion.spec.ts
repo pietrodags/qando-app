@@ -24,7 +24,7 @@ function range(id: string, start: string, end: string): Option {
 const july = single('july', '2026-07-06');
 const august = single('august', '2026-08-10');
 const september = single('september', '2026-09-14');
-/** Two ranges that share days: a chip each under July's calendar. */
+/** A chip each under July's calendar. */
 const julyOverlaps = [
   range('first', '2026-07-07', '2026-07-10'),
   range('second', '2026-07-08', '2026-07-11'),
@@ -108,7 +108,6 @@ describe('The motion of the days step', () => {
       installHeights();
     });
 
-    /** Its days drawn `drawn` tall, then as tall as the next month's: `next`. */
     function drawnThen(drawn: number, next: number): void {
       get('.weeks').dataset['height'] = String(drawn);
       resizes.draw();

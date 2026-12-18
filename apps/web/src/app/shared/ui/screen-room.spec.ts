@@ -466,8 +466,7 @@ describe('screenRoom', () => {
       const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
       const drawn = rect.getMockImplementation();
       installHeights();
-      // Where the test says, and as tall as their parts say; a card ends BELOW + 30 px under what
-      // it holds, which starts at the boxes' top.
+      // Where the test says, and as tall as their parts say.
       const tall = rect.getMockImplementation();
       rect.mockImplementation(function (this: HTMLElement) {
         const { top, bottom } = drawn?.call(this) ?? new DOMRect();
@@ -507,7 +506,6 @@ describe('screenRoom', () => {
     it('measures the boxes that a box around them glides as they will be once it is still', async () => {
       const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
       const placed = rect.getMockImplementation();
-      // What ends the step comes BELOW px under the box around the boxes, wherever it ends.
       rect.mockImplementation(function (this: HTMLElement) {
         const drawn = placed?.call(this) ?? new DOMRect();
         const around = this.parentElement?.querySelector('.window');
