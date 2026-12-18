@@ -76,7 +76,6 @@ async function slowGlide(page: Page): Promise<() => Promise<void>> {
   };
 }
 
-/** The heights more than a pixel inside the glide from 100 px to 200 px, each once. */
 function between(heights: readonly number[]): Set<number> {
   return new Set(heights.filter((height) => height > 101 && height < 199).map(Math.round));
 }
