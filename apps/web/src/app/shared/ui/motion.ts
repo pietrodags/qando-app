@@ -938,7 +938,7 @@ export class ComeAndGo {
     host.inert = true;
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
-    // Once every element that leaves with it is marked; what comes in its place does not stay.
+    // Once every element that leaves with it is marked.
     queueMicrotask(() => {
       const stays = [...(host.parentElement?.children ?? [])].some(
         (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,

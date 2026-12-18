@@ -151,7 +151,6 @@ test('a name that comes into an open list fades in as the list glides to its new
   );
 });
 
-/** How far down the card the tally starts, in each frame of a reading `next` answers. */
 async function tallyWhileRead(page: Page, read: () => Promise<void>): Promise<number[]> {
   const sample = await page.locator('.card').evaluateHandle((card) => () => {
     const tally = card.querySelector('.tally');
