@@ -134,6 +134,16 @@ describe('ComeAndGo', () => {
     expect(rows(fixture).map((found) => found.textContent.trim())).toEqual(['Claude', 'Gemini']);
   });
 
+  it('shows nothing of a row that has folded while Angular has yet to take it away', async () => {
+    const fixture = await render();
+    const going = row(fixture, 'ChatGPT');
+
+    await leave(fixture, 'ChatGPT');
+    clock.advance(400);
+
+    expect(going?.isConnected === false || going?.style.display === 'none').toBe(true);
+  });
+
   it('takes the focus out of a row that leaves', async () => {
     const fixture = await render();
     row(fixture, 'ChatGPT')?.querySelector('button')?.focus();

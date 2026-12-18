@@ -7,13 +7,15 @@ import { ComeAndGo, Motion, Reorder } from './motion';
 @Component({
   imports: [ComeAndGo, Reorder],
   styles: 'li { height: 40px; }',
-  template: `<ul [appReorder]="rows()">
-    @for (row of rows(); track row) {
-      <li appComeAndGo>{{ row }}</li>
-    }
-  </ul>`,
+  template: `<p [style.height.px]="above()"></p>
+    <ul [appReorder]="rows()">
+      @for (row of rows(); track row) {
+        <li appComeAndGo>{{ row }}</li>
+      }
+    </ul>`,
 })
 class Host {
+  readonly above = signal(0);
   readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
 }
 
@@ -24,9 +26,11 @@ class Host {
  */
 function layOut(): void {
   const heightOf = (element: Element): number =>
-    parseFloat((element as HTMLElement).style.height) ||
-    parseFloat(getComputedStyle(element).height) ||
-    0;
+    (element as HTMLElement).style.display === 'none'
+      ? 0
+      : parseFloat((element as HTMLElement).style.height) ||
+        parseFloat(getComputedStyle(element).height) ||
+        0;
   const topOf = (element: Element | null): number => {
     if (!(element instanceof HTMLElement) || element.parentElement === null) return 0;
     const siblings = [...element.parentElement.children];
@@ -125,8 +129,9 @@ describe('Reorder', () => {
 
     await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
 
-    expect(Number(row(fixture, 'ChatGPT').style.zIndex)).toBeGreaterThan(0);
-    expect(row(fixture, 'Claude').style.zIndex).toBe('');
+    expect(Number(row(fixture, 'ChatGPT').style.zIndex)).toBeGreaterThan(
+      Number(row(fixture, 'Claude').style.zIndex),
+    );
     expect((fixture.nativeElement as HTMLElement).querySelector('ul')?.getAttribute('style')).toBe(
       'isolation: isolate;',
     );
@@ -161,6 +166,16 @@ describe('Reorder', () => {
     expect(row(fixture, 'ChatGPT').style.translate).toBe('');
   });
 
+  it('leaves a row whose place in the list stays where it is as the list moves', async () => {
+    const fixture = await render();
+
+    fixture.componentInstance.above.set(30);
+    await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
+
+    expect(row(fixture, 'Claude').style.translate).toBe('');
+    expect(drawnAt(fixture, 'Claude')).toBe(30);
+  });
+
   it('leaves the rows after a row that comes to follow it as it unfolds', async () => {
     const fixture = await render();
 
@@ -178,6 +193,32 @@ describe('Reorder', () => {
 
     expect(row(fixture, 'ChatGPT').inert).toBe(true);
     expect(row(fixture, 'Gemini').style.translate).toBe('');
+  });
+
+  it('glides a row that goes from where it was when a row moves in before it', async () => {
+    const fixture = await render();
+    await list(fixture, ['Claude', 'ChatGPT', 'Gemini', 'Mistral']);
+    clock.advance(400);
+
+    await list(fixture, ['Mistral', 'Claude', 'Gemini']);
+
+    expect(row(fixture, 'ChatGPT').inert).toBe(true);
+    expect(drawnAt(fixture, 'ChatGPT')).toBe(40);
+  });
+
+  it('glides a row from where it was to its new place, whatever folds in between', async () => {
+    const fixture = await render();
+    await list(fixture, ['ChatGPT', 'Claude', 'Gemini']);
+    clock.advance(400);
+
+    await list(fixture, ['Gemini', 'ChatGPT']);
+
+    const drawn = Array.from({ length: 30 }, () => {
+      clock.advance(16);
+      return drawnAt(fixture, 'ChatGPT');
+    });
+    expect(drawn.every((at, frame) => at >= (drawn[frame - 1] ?? 0))).toBe(true);
+    expect(Math.max(...drawn)).toBe(40);
   });
 
   it('moves the rows to their new places at once while nothing moves', async () => {

@@ -2,9 +2,9 @@ import {
   type AnimationCallbackEvent,
   DestroyRef,
   Directive,
-  type DoCheck,
   ElementRef,
   type EnvironmentProviders,
+  type OnChanges,
   Injector,
   Service,
   TemplateRef,
@@ -172,7 +172,7 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
-  private readonly moves = new Map<HTMLElement, Tween>();
+  private readonly moves = new WeakMap<HTMLElement, Tween>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
@@ -430,8 +430,9 @@ export class Motion {
 
   /**
    * Reads where each element in `list` is drawn now. The function it returns, called once the list
-   * has changed and what comes or goes in it has started to, glides each element still in it from
-   * there to its new place; what moves up is drawn over what it passes.
+   * has changed and what comes or goes in it has started to, glides each one that changed place
+   * from there to where it will be once still; one that goes folds where it was. What moves up is
+   * drawn over what it passes.
    */
   reorder(list: HTMLElement): () => void {
     const engine = this.playing();
@@ -443,42 +444,71 @@ export class Motion {
       at: placeOf(element),
     }));
     return () => {
-      const staying = was.filter(({ element }) => element.parentElement === list && !element.inert);
-      for (const { element } of staying) {
+      for (const { element } of was) {
         this.moves.get(element)?.kill();
         for (const written of MOVE_WRITES) element.style.removeProperty(written);
       }
-      const scale = list.getBoundingClientRect().height / heightOf(list) || 1;
-      const moving = staying.map(({ element, at }) => ({
+      const moved = was.filter(({ element, at }) => placeOf(element) !== at);
+      if (moved.length === 0) return;
+      const still = this.stillPlaces(engine, list, placeOf);
+      // On one curve, whatever folds or unfolds around it meanwhile: following the layout as that
+      // plays it, a row would go past its place and back. What goes folds where it was.
+      const paths = moved.map(({ element, at }) => ({
         element,
-        by: (at - placeOf(element)) / scale,
+        from: at,
+        to: element.inert ? at : (still.get(element) ?? at),
+        by: 0,
       }));
-      for (const { element, by } of moving) {
-        if (by === 0) continue;
-        const moved = { by };
-        const draw = (): void => {
-          element.style.translate = `0px ${String(moved.by)}px`;
-        };
-        // At once, not on the engine's next frame: the page is never drawn with it in its new
-        // place.
-        draw();
-        // Not 1: of those that move up, the one that goes furthest passes the others.
-        if (by > 0) element.style.zIndex = String(Math.ceil(by));
-        this.moves.set(
-          element,
-          engine.to(moved, {
-            by: 0,
-            duration: MOTION_SECONDS,
-            ease: MOTION_EASES[this.curve()],
-            onUpdate: draw,
-            onComplete: () => {
-              for (const written of MOVE_WRITES) element.style.removeProperty(written);
-              this.moves.delete(element);
-            },
-          }),
-        );
+      const progress = { done: 0 };
+      const follow = (): void => {
+        const laid = paths.map(({ element, by }) => placeOf(element) - by);
+        for (const [place, path] of paths.entries()) {
+          path.by = path.from + (path.to - path.from) * progress.done - (laid[place] ?? 0);
+          path.element.style.translate = `0px ${String(path.by)}px`;
+        }
+      };
+      for (const { element, from, to } of paths) {
+        // The distance, not 1: of those that move up, the one that goes furthest passes the
+        // others.
+        element.style.zIndex = String(Math.ceil(from - to));
       }
+      // At once, not on the engine's next frame: the page is never drawn with them in their new
+      // places.
+      follow();
+      const glide = engine.to(progress, {
+        done: 1,
+        duration: MOTION_SECONDS,
+        ease: MOTION_EASES[this.curve()],
+        onUpdate: follow,
+        onComplete: () => {
+          for (const { element } of paths) {
+            for (const written of MOVE_WRITES) element.style.removeProperty(written);
+          }
+        },
+      });
+      for (const { element } of paths) this.moves.set(element, glide);
     };
+  }
+
+  /** Where each element of `list` will be once still: what leaves gone, what comes unfolded. */
+  private stillPlaces(
+    engine: Engine,
+    list: HTMLElement,
+    placeOf: (element: Element) => number,
+  ): Map<Element, number> {
+    return this.still(list, () => {
+      const scrolled = window.scrollY;
+      const children = [...list.children] as HTMLElement[];
+      const written = children.map((child) => child.style.cssText);
+      for (const child of children) {
+        if (child.inert) child.style.display = 'none';
+        else engine.set(child, { clearProps: UNFOLD_WRITES });
+      }
+      const places = new Map(children.map((child) => [child, placeOf(child)]));
+      for (const [place, child] of children.entries()) child.style.cssText = written[place] ?? '';
+      scrollBackTo(scrolled);
+      return places;
+    });
   }
 
   appear(element: HTMLElement): void {
@@ -1003,6 +1033,9 @@ export class ComeAndGo {
         ? this.motion.unfolding(host, 1, {
             unfolded: () => undefined,
             folded: () => {
+              // Angular takes it away only at its next render: with its own styles back, it would
+              // show whole until then.
+              host.style.display = 'none';
               event.animationComplete();
             },
           })
@@ -1015,26 +1048,24 @@ export class ComeAndGo {
 
 /**
  * `[appReorder]="items"` on the element around a `@for` of `items`, a flex column: when `items`
- * changes, each element that stays and changes place glides there from where it was drawn, what
- * moves up drawn over what it passes. Its place changes at once while nothing moves.
+ * changes, each element that changes place glides there from where it was drawn, and one that goes
+ * (`ComeAndGo`) folds where it was; what moves up is drawn over what it passes. Its place changes at
+ * once while nothing moves.
  */
 @Directive({
   selector: '[appReorder]',
   // For what moves in it to be drawn over what it passes there, and nowhere else.
   host: { style: 'isolation: isolate' },
 })
-export class Reorder implements DoCheck {
+export class Reorder implements OnChanges {
   readonly appReorder = input.required<unknown>();
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
-  private given: unknown;
 
-  // Angular checks an element's directives before the `@for` inside it moves what it holds.
-  ngDoCheck(): void {
-    const given = this.appReorder();
-    if (given === this.given) return;
-    this.given = given;
+  // Angular tells an element's directives of a change before the `@for` inside it moves what it
+  // holds.
+  ngOnChanges(): void {
     const glide = this.motion.reorder(this.host);
     afterNextRender(
       {

@@ -221,20 +221,41 @@ function standings(winner: object, alternative: object) {
   };
 }
 
-test('two dates that trade places glide to them', async ({ page }, testInfo) => {
+test('two dates that trade places glide to them, the one that moves up over the other', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'layout phone', 'once, on a phone');
   const july11 = { ...july10, id: randomUUID(), dates: { kind: 'single', date: '2026-07-11' } };
   let next = standings(july10, july11);
   await opened(page, next, () => next);
+  const backgrounds = await page
+    .locator('app-results-chart')
+    .evaluate((chart) =>
+      [chart, ...chart.querySelectorAll('.option, .alternatives-title')].map(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    );
+  await page.locator('.rows').scrollIntoViewIfNeeded();
   const sample = await page.locator('.rows').evaluateHandle((rows) => () => {
-    const topOf = (day: string): number => {
+    const barOf = (day: string): Element => {
       const bar = [...rows.querySelectorAll('.option')].find((option) =>
         option.querySelector('.option-title')?.textContent.includes(day),
       );
       if (!bar) throw new Error(`No ${day}`);
-      return bar.getBoundingClientRect().top - rows.getBoundingClientRect().top;
+      return bar;
     };
-    return { tenth: topOf('10'), eleventh: topOf('11') };
+    const tenth = barOf('10').getBoundingClientRect();
+    const eleventh = barOf('11');
+    const { top, bottom, left, width } = eleventh.getBoundingClientRect();
+    const overlap = { top: Math.max(top, tenth.top), bottom: Math.min(bottom, tenth.bottom) };
+    const over =
+      overlap.bottom > overlap.top
+        ? document
+            .elementFromPoint(left + width / 2, (overlap.top + overlap.bottom) / 2)
+            ?.closest('.option') === eleventh
+        : null;
+    const from = rows.getBoundingClientRect().top;
+    return { tenth: tenth.top - from, eleventh: top - from, over };
   });
 
   const frames = await framesStepped(
@@ -255,4 +276,9 @@ test('two dates that trade places glide to them', async ({ page }, testInfo) => 
     frames.map(({ tenth }) => tenth),
     40,
   );
+  const crossing = frames.flatMap(({ over }) => (over === null ? [] : [over]));
+  expect(crossing.length).toBeGreaterThan(0);
+  expect(new Set(crossing)).toEqual(new Set([true]));
+  // The chart's white, which hides what a row passes over.
+  expect(new Set(backgrounds).size).toBe(1);
 });
