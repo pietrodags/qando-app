@@ -1023,8 +1023,9 @@ const arriving = new WeakSet<Element>();
 
 /**
  * On an element that a `@for` brings and takes away, such as a row of a list: it unfolds as it
- * comes, and folds before it goes, out of reach meanwhile; what is under it follows. It comes and
- * goes at once when none of the elements beside it stays, as with what holds them.
+ * comes, and folds before it goes, out of reach meanwhile, from where it is when it goes as it
+ * comes; what is under it follows. It comes and goes at once when none of the elements beside it
+ * stays, as with what holds them.
  */
 @Directive({
   selector: '[appComeAndGo]',
@@ -1036,6 +1037,8 @@ export class ComeAndGo {
 
   // Angular tells of an element that a `@for` moves as another leaves as if it came.
   private came = false;
+  private coming: Unfolding | null = null;
+  private gone = (): void => undefined;
 
   protected enter(event: AnimationCallbackEvent): void {
     const { host } = this;
@@ -1046,16 +1049,13 @@ export class ComeAndGo {
     // Once every element that comes with it is marked and drawn; unmarked only after each of them
     // has looked, their checks being queued before this one's unmarking.
     queueMicrotask(() => {
-      const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
-      );
+      const stays = this.othersStay();
       queueMicrotask(() => {
         arriving.delete(host);
       });
-      if (stays)
-        this.motion
-          .unfolding(host, 0, { unfolded: () => undefined, folded: () => undefined })
-          ?.unfold();
+      if (!stays) return;
+      this.coming = this.unfolding(0);
+      this.coming?.unfold();
     });
   }
 
@@ -1068,22 +1068,49 @@ export class ComeAndGo {
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
     // Once every element that leaves with it is marked.
     queueMicrotask(() => {
-      const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
+      const folding = this.othersStay() ? (this.coming ?? this.unfolding(1)) : null;
+      if (folding === null) {
+        event.animationComplete();
+        return;
+      }
+      // Angular takes a leaving element away at once when it puts an element it moves right after
+      // it (its cancelLeavingNodes), and at any `animationend` in it: nothing it moves can be put
+      // there, and no animation's end reaches it.
+      const after = document.createComment('');
+      host.after(after);
+      host.addEventListener(
+        'animationend',
+        (ended) => {
+          ended.stopPropagation();
+        },
+        { capture: true },
       );
-      const folding = stays
-        ? this.motion.unfolding(host, 1, {
-            unfolded: () => undefined,
-            folded: () => {
-              // Angular takes it away only once this task ends: with its own styles back, what
-              // else moves in this frame would measure it whole.
-              host.style.display = 'none';
-              event.animationComplete();
-            },
-          })
-        : null;
-      if (folding === null) event.animationComplete();
-      else folding.fold();
+      this.gone = () => {
+        after.remove();
+        // Angular takes it away only once this task ends: with its own styles back, what else
+        // moves in this frame would measure it whole.
+        host.style.display = 'none';
+        event.animationComplete();
+      };
+      folding.fold();
+    });
+  }
+
+  private othersStay(): boolean {
+    const { host } = this;
+    return [...(host.parentElement?.children ?? [])].some(
+      (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
+    );
+  }
+
+  private unfolding(from: number): Unfolding | null {
+    return this.motion.unfolding(this.host, from, {
+      unfolded: () => {
+        this.coming = null;
+      },
+      folded: () => {
+        this.gone();
+      },
     });
   }
 }

@@ -6,11 +6,11 @@ import { ComeAndGo, Motion } from './motion';
 
 @Component({
   imports: [ComeAndGo],
-  styles: 'li { height: 30px; padding: 4px 0; }',
+  styles: 'li { height: 30px; padding: 4px 0; } li.tall { height: 50px; }',
   template: `@if (shown()) {
     <ul>
       @for (row of rows(); track row) {
-        <li appComeAndGo>
+        <li appComeAndGo [class.tall]="row === tall()">
           <button type="button">{{ row }}</button>
         </li>
       }
@@ -20,6 +20,7 @@ import { ComeAndGo, Motion } from './motion';
 class Host {
   readonly shown = signal(true);
   readonly rows = signal(['Claude', 'ChatGPT', 'Gemini']);
+  readonly tall = signal<string | null>(null);
 }
 
 describe('ComeAndGo', () => {
@@ -152,6 +153,82 @@ describe('ComeAndGo', () => {
     clock.advance(400);
 
     expect(going?.isConnected === false || going?.style.display === 'none').toBe(true);
+  });
+
+  function heights(element: HTMLElement | undefined, frames: number): number[] {
+    return Array.from({ length: frames }, () => {
+      clock.advance(16);
+      const shown = element?.isConnected === true && element.style.display !== 'none';
+      return shown ? parseFloat(element.style.height) : 0;
+    });
+  }
+
+  it('folds a row that leaves while it comes from where it is drawn, as long as it had come', async () => {
+    const fixture = await render();
+    await come(fixture, 'Mistral');
+    clock.advance(200);
+    const coming = row(fixture, 'Mistral');
+    const drawn = parseFloat(coming?.style.height ?? '');
+
+    await leave(fixture, 'Mistral');
+
+    const folding = [parseFloat(coming?.style.height ?? ''), ...heights(coming, 16)];
+    expect(folding[0]).toBeCloseTo(drawn);
+    expect(folding.every((height, frame) => height <= (folding[frame - 1] ?? drawn))).toBe(true);
+    expect(folding.at(-1)).toBe(0);
+  });
+
+  it('folds a row that has come from its height as it leaves', async () => {
+    const fixture = await render();
+    await come(fixture, 'Mistral');
+    clock.advance(400);
+    fixture.componentInstance.tall.set('Mistral');
+    await fixture.whenStable();
+    const going = row(fixture, 'Mistral');
+
+    await leave(fixture, 'Mistral');
+
+    expect(heights(going, 1)[0]).toBeGreaterThan(45);
+  });
+
+  it('folds a row that leaves when a row that moves is put right after it', async () => {
+    const fixture = await render();
+    const going = row(fixture, 'Claude');
+    await leave(fixture, 'Claude');
+    clock.advance(100);
+
+    fixture.componentInstance.rows.set(['Gemini', 'ChatGPT']);
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    expect(going?.isConnected).toBe(true);
+    expect(parseFloat(going?.style.height ?? '')).toBeGreaterThan(0);
+  });
+
+  it('folds a row that leaves when an animation in it ends', async () => {
+    const fixture = await render();
+    const going = row(fixture, 'ChatGPT');
+    await leave(fixture, 'ChatGPT');
+    clock.advance(100);
+
+    going?.querySelector('button')?.dispatchEvent(new Event('animationend', { bubbles: true }));
+    going?.dispatchEvent(new Event('animationend'));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(going?.isConnected).toBe(true);
+  });
+
+  it('leaves nothing of a row in its list once it has folded', async () => {
+    const fixture = await render();
+    const list = (fixture.nativeElement as HTMLElement).querySelector('ul');
+    const nodes = list?.childNodes.length ?? 0;
+
+    await leave(fixture, 'ChatGPT');
+    clock.advance(400);
+
+    await vi.waitFor(() => {
+      expect(list?.childNodes.length).toBe(nodes - 1);
+    });
   });
 
   it('takes the focus out of a row that leaves', async () => {
