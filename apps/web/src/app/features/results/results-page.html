@@ -18,37 +18,44 @@
         <h1 class="title">{{ shown.title }}</h1>
       </div>
 
-      @if (shown.confirmedOption; as confirmed) {
-        <p class="confirmed">
-          {{ 'results.confirmed' | transloco }}
-          <strong>{{ labels.plain(confirmed) }}</strong>
-          @if (!shown.winnersListed && zone(); as city) {
-            <span class="zone">{{ 'vote.times.zone' | transloco: { city } }}</span>
-          }
-        </p>
-      }
+      <p class="confirmed" *appUnfold="shown.confirmedOption as confirmed">
+        {{ 'results.confirmed' | transloco }}
+        <strong>{{ labels.plain(confirmed) }}</strong>
+        @if (!shown.winnersListed && zone(); as city) {
+          <span class="zone">{{ 'vote.times.zone' | transloco: { city } }}</span>
+        }
+      </p>
 
-      <p class="sentence">{{ sentence() | transloco }}</p>
-      @if (shown.winnersListed) {
+      <div>
+        <p class="sentence" [appGrow]="sentence()">{{ sentence() | transloco }}</p>
+      </div>
+      <div class="winners" *appUnfold="listed() as list">
         <ul class="winning-dates well">
-          @for (winner of shown.winners; track $index) {
-            <li>
-              @for (part of labels.long(winner.option); track $index) {
-                <span [class.minor]="part.minor">{{ part.text }}</span>
-              }
+          @for (winner of list.winners; track $index) {
+            <li appComeAndGo>
+              <div>
+                <div [appGrow]="winner.option.id">
+                  <!-- One child, so that no part of a new label fades in: it changes at once. -->
+                  <span>
+                    @for (part of labels.long(winner.option); track $index) {
+                      <span [class.minor]="part.minor">{{ part.text }}</span>
+                    }
+                  </span>
+                </div>
+              </div>
             </li>
           }
         </ul>
-        @if (zone(); as city) {
-          <p class="zone">{{ 'vote.times.zone' | transloco: { city } }}</p>
-        }
-        @for (list of winnerList(); track list.id) {
-          <app-name-list class="winner-names" look="winner" [names]="list.names" />
-        }
-        @if (tieHint()) {
-          <p class="tie-hint">{{ 'results.tieHint' | transloco }}</p>
-        }
-      }
+        <p class="zone" *appUnfold="list.zone as city">
+          {{ 'vote.times.zone' | transloco: { city } }}
+        </p>
+        <div class="winner-names" *appUnfold="list.names as winner">
+          @for (one of [winner]; track one.id) {
+            <app-name-list appSwap="cut" look="winner" [names]="one.names" />
+          }
+        </div>
+        <p class="tie-hint" *appUnfold="list.tieHint">{{ 'results.tieHint' | transloco }}</p>
+      </div>
 
       <p class="tally">
         {{ (shown.final ? 'results.tally.final' : 'results.tally.provisional') | transloco }}
@@ -76,13 +83,12 @@
         </button>
       </p>
 
-      @if (charted()) {
-        <app-results-chart
-          [winners]="shown.winners"
-          [alternatives]="shown.alternatives"
-          [voters]="shown.voters"
-        />
-      }
+      <app-results-chart
+        *appUnfold="chart() as chart"
+        [winners]="chart.winners"
+        [alternatives]="chart.alternatives"
+        [voters]="chart.voters"
+      />
 
       <app-share-links
         class="share"

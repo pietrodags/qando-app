@@ -6,32 +6,35 @@
   }
 </ul>
 
-@for (bar of bars(); track bar.result.option.id) {
-  @let result = bar.result;
-  @if (bar.firstAlternative) {
-    <p class="alternatives-title">
-      {{ 'results.alternatives' | transloco: { count: alternatives().length } }}
-    </p>
-  }
-  <section class="option">
-    <h3 class="option-title">{{ labels.short(result.option) }}</h3>
-    <div class="bar">
-      @for (answer of answers; track answer) {
-        @if (result[answer] > 0) {
-          <span
-            class="segment"
-            [class]="answer"
-            [class.entering]="bar.entering.has(answer)"
-            [style.--share]="share(result[answer])"
-          >
-            {{ result[answer]
-            }}<span class="visually-hidden"> {{ 'results.legend.' + answer | transloco }}</span>
-          </span>
+<div class="rows">
+  @for (row of rows(); track row.key) {
+    @if (row.kind === 'alternatives') {
+      <p class="alternatives-title" appComeAndGo>
+        {{ 'results.alternatives' | transloco: { count: row.count } }}
+      </p>
+    } @else {
+      <section class="option" appComeAndGo>
+        @let result = row.result;
+        <h3 class="option-title">{{ labels.short(result.option) }}</h3>
+        <div class="bar">
+          @for (answer of answers; track answer) {
+            @if (result[answer] > 0) {
+              <span
+                class="segment"
+                [class]="answer"
+                [class.entering]="row.entering.has(answer)"
+                [style.--share]="share(result[answer])"
+              >
+                {{ result[answer]
+                }}<span class="visually-hidden"> {{ 'results.legend.' + answer | transloco }}</span>
+              </span>
+            }
+          }
+        </div>
+        @if (result.names; as names) {
+          <app-name-list [names]="names" />
         }
-      }
-    </div>
-    @if (result.names; as names) {
-      <app-name-list [names]="names" />
+      </section>
     }
-  </section>
-}
+  }
+</div>

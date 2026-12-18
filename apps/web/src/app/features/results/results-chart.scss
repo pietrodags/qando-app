@@ -39,8 +39,17 @@
   border-radius: var(--q-radius-2xs);
 }
 
+// A column whose margins never collapse: a row that comes or goes folds its own room, and folded to
+// nothing with collapsing margins it would let those around it jump together.
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
 .option {
-  margin: var(--q-space-5) auto var(--q-space-8);
+  // As wide as the chart up to its own width, which a column's centring margins would shrink.
+  width: 100%;
+  margin: 0 auto var(--q-space-8);
   max-width: var(--q-results-option-width);
 }
 
@@ -111,7 +120,7 @@
 }
 
 .alternatives-title {
-  margin: var(--q-space-8) 0 var(--q-space-5);
+  margin: 0 0 var(--q-space-5);
   padding-top: var(--q-space-8);
   border-top: var(--q-border-results-divider);
   color: var(--q-text);

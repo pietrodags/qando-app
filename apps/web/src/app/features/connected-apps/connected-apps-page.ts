@@ -22,7 +22,7 @@ import { AskFirstButton } from '../../shared/ui/ask-first-button';
 import { AssistantName } from '../../shared/ui/assistant-name';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
-import { FoldAway, Swap } from '../../shared/ui/motion';
+import { ComeAndGo, Swap } from '../../shared/ui/motion';
 import { Toaster } from '../../shared/ui/toast';
 import { longDate } from '../vote/display';
 import { ConnectorAddress } from './connector-address';
@@ -43,7 +43,7 @@ interface Row {
     AssistantName,
     ConnectorAddress,
     ErrorState,
-    FoldAway,
+    ComeAndGo,
     LoadingState,
     Swap,
     TranslocoPipe,

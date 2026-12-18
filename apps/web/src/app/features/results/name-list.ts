@@ -1,13 +1,13 @@
 import { Component, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ResultsOption } from '@qando/contracts';
-import { Unfold } from '../../shared/ui/motion';
+import { Grow, Unfold } from '../../shared/ui/motion';
 
 let nextListId = 0;
 
 @Component({
   selector: 'app-name-list',
-  imports: [TranslocoPipe, Unfold],
+  imports: [Grow, TranslocoPipe, Unfold],
   styleUrl: './name-list.scss',
   host: { '[class]': 'look()' },
   templateUrl: './name-list.html',

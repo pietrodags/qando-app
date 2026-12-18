@@ -829,11 +829,19 @@ export class Unfold<T> {
   constructor() {
     const template = inject<TemplateRef<UnfoldContext<T>>>(TemplateRef);
     const container = inject(ViewContainerRef);
+    let shown: HTMLElement | null = null;
     const folding = new Folding(inject(Motion), inject(Injector), {
-      show: () =>
-        container.createEmbeddedView(template, this.context as UnfoldContext<T>)
-          .rootNodes[0] as HTMLElement,
+      show: () => {
+        shown = container.createEmbeddedView(template, this.context as UnfoldContext<T>)
+          .rootNodes[0] as HTMLElement;
+        return shown;
+      },
       hide: () => {
+        // What it holds that Angular animates as it leaves (`ComeAndGo`, `Swap`) keeps it on the
+        // page until Angular's next render, which may come after a frame is drawn: with its own
+        // styles back, it would show whole in that frame.
+        if (shown !== null) shown.style.display = 'none';
+        shown = null;
         container.clear();
       },
       // A new element, for a live region around it to tell of it as it does of what `@if` brings.
@@ -888,15 +896,40 @@ export class Unfolded {
   }
 }
 
+const arriving = new WeakSet<Element>();
+
 /**
- * On an element that a `@for` takes away, such as a row of a list: it folds before it goes, out of
- * reach meanwhile, and what is under it follows. It goes at once when none of the elements beside
- * it stays, as when what holds them goes.
+ * On an element that a `@for` brings and takes away, such as a row of a list: it unfolds as it
+ * comes, and folds before it goes, out of reach meanwhile; what is under it follows. It comes and
+ * goes at once when none of the elements beside it stays, as with what holds them.
  */
-@Directive({ selector: '[appFoldAway]', host: { '(animate.leave)': 'leave($event)' } })
-export class FoldAway {
+@Directive({
+  selector: '[appComeAndGo]',
+  host: { '(animate.enter)': 'enter($event)', '(animate.leave)': 'leave($event)' },
+})
+export class ComeAndGo {
   private readonly motion = inject(Motion);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  protected enter(event: AnimationCallbackEvent): void {
+    const { host } = this;
+    event.animationComplete();
+    arriving.add(host);
+    // Once every element that comes with it is marked and drawn; unmarked only after each of them
+    // has looked, their checks being queued before this one's unmarking.
+    queueMicrotask(() => {
+      const stays = [...(host.parentElement?.children ?? [])].some(
+        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
+      );
+      queueMicrotask(() => {
+        arriving.delete(host);
+      });
+      if (stays)
+        this.motion
+          .unfolding(host, 0, { unfolded: () => undefined, folded: () => undefined })
+          ?.unfold();
+    });
+  }
 
   protected leave(event: AnimationCallbackEvent): void {
     const { host } = this;
@@ -908,7 +941,7 @@ export class FoldAway {
     // Once every element that leaves with it is marked.
     queueMicrotask(() => {
       const stays = [...(host.parentElement?.children ?? [])].some(
-        (other) => other !== host && !(other as HTMLElement).inert,
+        (other) => other !== host && !arriving.has(other) && !(other as HTMLElement).inert,
       );
       const folding = stays
         ? this.motion.unfolding(host, 1, {
