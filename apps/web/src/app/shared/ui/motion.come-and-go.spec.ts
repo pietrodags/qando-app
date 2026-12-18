@@ -205,6 +205,20 @@ describe('ComeAndGo', () => {
     expect(parseFloat(going?.style.height ?? '')).toBeGreaterThan(0);
   });
 
+  it('folds a row that leaves when a row that comes is put right after it', async () => {
+    const fixture = await render();
+    const going = row(fixture, 'Claude');
+    await leave(fixture, 'Claude');
+    clock.advance(100);
+
+    fixture.componentInstance.rows.set(['Mistral', 'ChatGPT', 'Gemini']);
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    expect(going?.isConnected).toBe(true);
+    expect(parseFloat(going?.style.height ?? '')).toBeGreaterThan(0);
+  });
+
   it('folds a row that leaves when an animation in it ends', async () => {
     const fixture = await render();
     const going = row(fixture, 'ChatGPT');

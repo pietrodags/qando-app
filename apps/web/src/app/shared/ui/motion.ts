@@ -1037,6 +1037,7 @@ export class ComeAndGo {
 
   // Angular tells of an element that a `@for` moves as another leaves as if it came.
   private came = false;
+
   private coming: Unfolding | null = null;
   private gone = (): void => undefined;
 
@@ -1073,9 +1074,9 @@ export class ComeAndGo {
         event.animationComplete();
         return;
       }
-      // Angular takes a leaving element away at once when it puts an element it moves right after
-      // it (its cancelLeavingNodes), and at any `animationend` in it: nothing it moves can be put
-      // there, and no animation's end reaches it.
+      // Angular takes a leaving element away at once when it puts another element right after it
+      // (its cancelLeavingNodes), moved or new, and at any `animationend` in it: the comment keeps
+      // every element from being put right after it, and no animation's end reaches it.
       const after = document.createComment('');
       host.after(after);
       host.addEventListener(
