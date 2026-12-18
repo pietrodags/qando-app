@@ -119,7 +119,9 @@ export class ResultsPage {
     const voted = confirmedOption === null ? '' : 'MostVoted';
     return `results.sentence.one${plural}${voted}`;
   });
-  /** All the winners' part draws, in one value: kept as the part folds, it folds as it was drawn. */
+  /**
+   * All the winners' part draws, in one value: kept as the part folds, it folds as it was drawn.
+   */
   protected readonly listed = computed<Listed | null>(() => {
     if (!this.results.hasValue()) return null;
     const { winnersListed, winners } = this.results.value();

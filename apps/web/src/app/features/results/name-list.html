@@ -12,9 +12,9 @@
   </svg>
 </button>
 <!-- Each name is one voter's, never repeated: a name that comes is the chip that fades in. -->
-<div class="names" [id]="listId" *appUnfold="open()">
+<div class="names" *appUnfold="open()">
   <div>
-    <ul class="chips" [appGrow]="names()">
+    <ul class="chips" [id]="listId" [appGrow]="names()">
       @for (name of names().preferred; track name) {
         <li class="preferred">
           {{ name
