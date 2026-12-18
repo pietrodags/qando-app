@@ -6,7 +6,7 @@
   }
 </ul>
 
-<div class="rows">
+<div class="rows" [appReorder]="rows()">
   @for (row of rows(); track row.key) {
     @if (row.kind === 'alternatives') {
       <p class="alternatives-title" appComeAndGo>

@@ -46,6 +46,12 @@
   flex-direction: column;
 }
 
+// A row that moves up is drawn over those it passes (`Reorder`), and hides them as it does.
+.option,
+.alternatives-title {
+  background: var(--q-surface);
+}
+
 .option {
   // As wide as the chart up to its own width, which a column's centring margins would shrink.
   width: 100%;

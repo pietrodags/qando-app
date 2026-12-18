@@ -2,6 +2,7 @@ import {
   type AnimationCallbackEvent,
   DestroyRef,
   Directive,
+  type DoCheck,
   ElementRef,
   type EnvironmentProviders,
   Injector,
@@ -69,6 +70,7 @@ const UNFOLD_WRITES =
   'height,opacity,marginTop,marginBottom,paddingTop,paddingBottom,borderTopWidth,borderBottomWidth,overflowY';
 const GLIDE_WRITES = ['height', 'clip-path'];
 const CROSSFADE_WRITES = ['position', 'isolation'];
+const MOVE_WRITES = ['translate', 'z-index'];
 /**
  * What a gliding box clips: only what reaches below its bottom edge and the room its card leaves
  * under it (`--glide-overhang`), never above it or at its sides. That room is for the shadows of
@@ -170,6 +172,7 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
+  private readonly moves = new Map<HTMLElement, Tween>();
   private readonly drawn = new WeakMap<Element, number>();
   private readonly hidden = new WeakSet<Element>();
   /** Where the page was scrolled to when it was last drawn. */
@@ -423,6 +426,60 @@ export class Motion {
       clip: cut !== 'none',
     });
     this.fadeIn(engine, came);
+  }
+
+  /**
+   * Reads where each element in `list` is drawn now. The function it returns, called once the list
+   * has changed and what comes or goes in it has started to, glides each element still in it from
+   * there to its new place; what moves up is drawn over what it passes.
+   */
+  reorder(list: HTMLElement): () => void {
+    const engine = this.playing();
+    if (engine === null) return () => undefined;
+    const placeOf = (element: Element): number =>
+      element.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const was = [...list.children].map((element) => ({
+      element: element as HTMLElement,
+      at: placeOf(element),
+    }));
+    return () => {
+      const staying = was.filter(({ element }) => element.parentElement === list && !element.inert);
+      for (const { element } of staying) {
+        this.moves.get(element)?.kill();
+        for (const written of MOVE_WRITES) element.style.removeProperty(written);
+      }
+      // 1 while the list has no height to tell it by.
+      const scale = list.getBoundingClientRect().height / heightOf(list) || 1;
+      const moving = staying.map(({ element, at }) => ({
+        element,
+        by: (at - placeOf(element)) / scale,
+      }));
+      for (const { element, by } of moving) {
+        if (by === 0) continue;
+        const moved = { by };
+        const draw = (): void => {
+          element.style.translate = `0px ${String(moved.by)}px`;
+        };
+        // At once, not on the engine's next frame: the page is never drawn with it in its new
+        // place.
+        draw();
+        // The further up, the higher.
+        if (by > 0) element.style.zIndex = String(Math.ceil(by));
+        this.moves.set(
+          element,
+          engine.to(moved, {
+            by: 0,
+            duration: MOTION_SECONDS,
+            ease: MOTION_EASES[this.curve()],
+            onUpdate: draw,
+            onComplete: () => {
+              for (const written of MOVE_WRITES) element.style.removeProperty(written);
+              this.moves.delete(element);
+            },
+          }),
+        );
+      }
+    };
   }
 
   appear(element: HTMLElement): void {
@@ -954,6 +1011,42 @@ export class ComeAndGo {
       if (folding === null) event.animationComplete();
       else folding.fold();
     });
+  }
+}
+
+/**
+ * `[appReorder]="items"` on the element around a `@for` of `items`, a flex column: when `items`
+ * changes, each element that stays and changes place glides there from where it was drawn, what
+ * moves up drawn over what it passes. Its place changes at once while nothing moves.
+ */
+@Directive({
+  selector: '[appReorder]',
+  // For what moves in it to be drawn over what it passes there, and nowhere else.
+  host: { style: 'isolation: isolate' },
+})
+export class Reorder implements DoCheck {
+  readonly appReorder = input.required<unknown>();
+  private readonly motion = inject(Motion);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private given: unknown;
+
+  // Angular checks an element's directives before the `@for` inside it moves what it holds.
+  ngDoCheck(): void {
+    const given = this.appReorder();
+    if (given === this.given) return;
+    this.given = given;
+    const glide = this.motion.reorder(this.host);
+    afterNextRender(
+      {
+        // Angular starts what comes or goes in an earlier phase, and `ComeAndGo` folds what comes
+        // in a task it queues there: those after it are then where they are drawn first.
+        read: () => {
+          queueMicrotask(glide);
+        },
+      },
+      { injector: this.injector },
+    );
   }
 }
 

@@ -1,7 +1,7 @@
 import { Component, inject, input, linkedSignal, type Signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ResultsOption } from '@qando/contracts';
-import { ComeAndGo } from '../../shared/ui/motion';
+import { ComeAndGo, Reorder } from '../../shared/ui/motion';
 import { NameList } from './name-list';
 import { OptionLabels } from './option-labels';
 
@@ -31,7 +31,7 @@ type Row = Bar | AlternativesTitle;
 
 @Component({
   selector: 'app-results-chart',
-  imports: [ComeAndGo, NameList, TranslocoPipe],
+  imports: [ComeAndGo, NameList, Reorder, TranslocoPipe],
   styleUrl: './results-chart.scss',
   templateUrl: './results-chart.html',
 })

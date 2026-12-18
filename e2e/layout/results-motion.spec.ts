@@ -59,9 +59,16 @@ async function opened(page: Page, first: object, answer: () => object): Promise<
   await page.goto(`/results/${'r'.repeat(22)}`);
   const card = page.locator('.card');
   await expect(card).toBeVisible();
-  await card.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map(({ finished }) => finished)),
-  );
+  // One cancelled as another takes its place ends with an error.
+  await card.evaluate(async (element) => {
+    for (
+      let animations = element.getAnimations({ subtree: true });
+      animations.length > 0;
+      animations = element.getAnimations({ subtree: true })
+    ) {
+      await Promise.allSettled(animations.map(({ finished }) => finished));
+    }
+  });
 }
 
 // The layout projects ask for reduced motion, which cuts every motion.
@@ -198,4 +205,54 @@ test('the winner’s open attendee list closes gliding as another date wins', as
   });
 
   expectSmooth(unders, -15);
+});
+
+function standings(winner: object, alternative: object) {
+  const bar = (option: object, preferred: number) => ({
+    option,
+    preferred,
+    available: 0,
+    unavailable: 0,
+  });
+  return {
+    ...results({ preferred: ['Luis', 'Marta'], available: [] }),
+    winners: [bar(winner, 2)],
+    alternatives: [bar(alternative, 1)],
+  };
+}
+
+test('two dates that trade places glide to them', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'once, on a phone');
+  const july11 = { ...july10, id: randomUUID(), dates: { kind: 'single', date: '2026-07-11' } };
+  let next = standings(july10, july11);
+  await opened(page, next, () => next);
+  const sample = await page.locator('.rows').evaluateHandle((rows) => () => {
+    const topOf = (day: string): number => {
+      const bar = [...rows.querySelectorAll('.option')].find((option) =>
+        option.querySelector('.option-title')?.textContent.includes(day),
+      );
+      if (!bar) throw new Error(`No ${day}`);
+      return bar.getBoundingClientRect().top - rows.getBoundingClientRect().top;
+    };
+    return { tenth: topOf('10'), eleventh: topOf('11') };
+  });
+
+  const frames = await framesStepped(
+    page,
+    sample,
+    async () => {
+      next = standings(july11, july10);
+      await expect(page.locator('.option-title').first()).toContainText('11');
+    },
+    600,
+  );
+
+  expectSmooth(
+    frames.map(({ eleventh }) => eleventh),
+    -40,
+  );
+  expectSmooth(
+    frames.map(({ tenth }) => tenth),
+    40,
+  );
 });
