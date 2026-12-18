@@ -273,17 +273,26 @@ export class Motion {
    * will be shorter, 0 when nothing glides in it.
    */
   growth(element: Element): number {
-    const gliding = [...this.glides.keys()].filter((box) => element.contains(box));
-    if (gliding.length === 0) return 0;
     const now = heightOf(element);
+    return this.still(element, () => heightOf(element)) - now;
+  }
+
+  /**
+   * What `measure` reads with every box gliding inside `within` laid out as it will be once still,
+   * then laid out back.
+   */
+  still<T>(within: Element, measure: () => T): T {
+    const gliding = [...this.glides.keys()].filter((box) => within.contains(box));
+    if (gliding.length === 0) return measure();
     const scrolled = window.scrollY;
-    // Laid out as it will be, and back: of several boxes side by side only the tallest counts.
     const heights = gliding.map((box) => box.style.height);
     for (const box of gliding) box.style.removeProperty('height');
-    const still = heightOf(element);
-    for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
-    scrollBackTo(scrolled);
-    return still - now;
+    try {
+      return measure();
+    } finally {
+      for (const [place, box] of gliding.entries()) box.style.height = heights[place] ?? '';
+      scrollBackTo(scrolled);
+    }
   }
 
   /**

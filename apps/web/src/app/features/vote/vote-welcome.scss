@@ -48,11 +48,11 @@
 }
 
 .deadline {
-  margin-top: var(--q-space-8);
+  // None under it: the notices unfolding there would add it at once, uncollapsed.
+  margin: var(--q-space-8) 0 0;
 }
 
 .notices {
-  display: flow-root;
   margin-top: var(--q-space-8);
 }
 
