@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
-import { RECORDED_MS, framesStepped } from './card-frames.js';
+import { RECORDED_MS, distinct, framesStepped } from './card-frames.js';
 
 // With motion: it watches the note as it unfolds and folds.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -65,12 +65,11 @@ function expectNoJump(frames: readonly Frame[]): void {
   }
 }
 
-/** The motion was seen while it moved, over more than a few frames, not only at its ends. */
 function expectMoving(frames: readonly Frame[]): void {
-  const tallest = Math.max(...frames.map(({ note }) => note));
+  const notes = frames.map(({ note }) => note);
+  const tallest = Math.max(...notes);
   expect(tallest).toBeGreaterThan(0);
-  const between = frames.filter(({ note }) => note > 0 && note < tallest - 1);
-  expect(between.length).toBeGreaterThan(5);
+  expect(distinct(notes.filter((note) => note > 0 && note < tallest - 1))).toBeGreaterThan(5);
 }
 
 test('what is under the comment follows its box as it unfolds and folds, without a jump', async ({

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
 import {
+  distinct,
   expectGlides,
   expectShadowRoomUnderArrows,
   framesStepped,
@@ -89,12 +90,13 @@ interface Clipped {
   /** Where the next section starts, its divider. */
   readonly next: number;
   /**
-   * The lowest that a button wholly above the box's bottom edge reaches with its shadow, down to
-   * the next section at most: what is past it is not the section's to draw.
+   * The lowest of the box's bottom edge and of what a button wholly above it reaches with its
+   * shadow, down to the next section at most: what is past it is not the section's to draw.
    */
   readonly shadows: number;
   /** How many of the elements it holds clip themselves. */
   readonly cut: number;
+  readonly at: number;
   /**
    * How far past the next section's line the shadow of a button wholly shown reaches, at most
    * (negative: clear of it).
@@ -158,6 +160,7 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
         cut: [...box.querySelectorAll('*')].filter(
           (element) => getComputedStyle(element).clipPath !== 'none',
         ).length,
+        at: Date.now(),
       };
     };
   });
@@ -167,7 +170,7 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
 
 function expectShownToNext(frames: readonly Clipped[]): void {
   const all = JSON.stringify(frames);
-  expect(frames.length, all).toBeGreaterThan(5);
+  expect(distinct(frames.map(({ at }) => at)), all).toBeGreaterThan(5);
   for (const { shown, next, shadows, cut } of frames) {
     expect(cut, all).toBe(0);
     expect(shown, all).toBeLessThanOrEqual(next + 0.5);

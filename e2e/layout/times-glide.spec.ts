@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { framesStepped } from './card-frames.js';
+import { distinct, framesStepped } from './card-frames.js';
 import { columns, openTimes } from './times-step.js';
 
 // With motion: it watches the box as it glides.
@@ -15,6 +15,7 @@ interface Frame {
   readonly shown: number;
   /** The lowest the step's round arrows reach, with their shadows. */
   readonly arrows: number;
+  readonly at: number;
 }
 
 /**
@@ -50,6 +51,7 @@ async function framesWhileGliding(page: Page): Promise<Frame[]> {
               ),
           ),
         ),
+        at: Date.now(),
       };
     };
   });
@@ -76,8 +78,7 @@ test('the times and their summary glide without cutting the arrows or their shad
   const frames = await framesWhileGliding(page);
 
   await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
-  // Seen while it glides, over more than a few frames.
-  expect(frames.length).toBeGreaterThan(5);
+  expect(distinct(frames.map(({ at }) => at))).toBeGreaterThan(5);
   for (const [place, { shown, arrows }] of frames.entries()) {
     expect(shown, `frame ${String(place)}`).toBeGreaterThanOrEqual(arrows - 0.5);
   }

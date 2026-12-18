@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesStepped, framesWhile, nextFrames } from './card-frames.js';
+import { distinct, expectSmooth, framesStepped, framesWhile, nextFrames } from './card-frames.js';
 import { openDates } from './times-step.js';
 
 // With motion: it watches the card as it grows and shrinks.
@@ -101,14 +101,14 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
     const grid = calendar.querySelector('.weeks .grid:not(.glimpse)');
     const monday = calendar.querySelector('.weekday');
     if (!grid || !monday) throw new Error('No grid, or no weekday');
-    return (): { shown: boolean; past: boolean } | null => {
+    return (): { shown: boolean; past: boolean; at: number } | null => {
       const edge = calendar.getBoundingClientRect().bottom;
       if (grid.getBoundingClientRect().bottom <= edge) return null;
       const { left, width } = monday.getBoundingClientRect();
       // On the first column: where 31 August, the new week's only day, comes.
       const at = (y: number): boolean =>
         Boolean(document.elementFromPoint(left + width / 2, y)?.closest('.strip'));
-      return { shown: at(edge - 3), past: at(edge + 3) };
+      return { shown: at(edge - 3), past: at(edge + 3), at: Date.now() };
     };
   });
   const uncovering = (
@@ -120,7 +120,7 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
     )
   ).filter((frame) => frame !== null);
 
-  expect(uncovering.length).toBeGreaterThan(3);
+  expect(distinct(uncovering.map(({ at }) => at))).toBeGreaterThan(3);
   expect(uncovering.filter(({ shown }) => !shown)).toEqual([]);
   expect(uncovering.filter(({ past }) => past)).toEqual([]);
 });

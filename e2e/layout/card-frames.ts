@@ -213,7 +213,7 @@ export function expectSmooth(lengths: readonly number[], least: number): void {
   const between = lengths.filter(
     (length) => (length - first) * way > 1 && (last - length) * way > 1,
   );
-  expect(new Set(between.map(Math.round)).size).toBeGreaterThan(5);
+  expect(distinct(between)).toBeGreaterThan(5);
 }
 
 /**
@@ -230,7 +230,16 @@ export function expectGlides(heights: readonly number[]): void {
   const between = heights.filter(
     (height) => Math.abs(height - first) > 1 && Math.abs(height - last) > 1,
   );
-  expect(between.length, all).toBeGreaterThan(5);
+  expect(distinct(between), all).toBeGreaterThan(5);
+}
+
+/**
+ * How many different whole values (pixels, milliseconds) `values` holds: what a recording with the
+ * clock held or stepped is counted by, never its frames, as a slow runner draws one time of that
+ * clock, so one place, in several frames.
+ */
+export function distinct(values: readonly number[]): number {
+  return new Set(values.map(Math.round)).size;
 }
 
 export async function expectShadowRoomUnderArrows(page: Page, under: Locator): Promise<void> {
