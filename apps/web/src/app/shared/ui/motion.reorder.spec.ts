@@ -18,23 +18,21 @@ class Host {
 }
 
 /**
- * jsdom lays nothing out: from here each element starts under the elements before it in its
- * parent, as tall as its inline `height` or its stylesheet's, moved by its `translate`.
+ * jsdom lays nothing out: from here each element is as tall as its inline `height` or its
+ * stylesheet's, starts under the elements before it in its parent, and is moved by its
+ * `translate`.
  */
 function layOut(): void {
+  const heightOf = (element: Element): number =>
+    parseFloat((element as HTMLElement).style.height) ||
+    parseFloat(getComputedStyle(element).height) ||
+    0;
   const topOf = (element: Element | null): number => {
     if (!(element instanceof HTMLElement) || element.parentElement === null) return 0;
     const siblings = [...element.parentElement.children];
     const above = siblings
       .slice(0, siblings.indexOf(element))
-      .reduce(
-        (sum, sibling) =>
-          sum +
-          (parseFloat((sibling as HTMLElement).style.height) ||
-            parseFloat(getComputedStyle(sibling).height) ||
-            0),
-        0,
-      );
+      .reduce((sum, sibling) => sum + heightOf(sibling), 0);
     const moved = parseFloat(element.style.translate.split(' ')[1] ?? '') || 0;
     return topOf(element.parentElement) + above + moved;
   };
@@ -42,7 +40,8 @@ function layOut(): void {
     this: HTMLElement,
   ) {
     const top = topOf(this);
-    return { top, bottom: top, height: 0 } as DOMRect;
+    const height = heightOf(this);
+    return { top, bottom: top + height, height } as DOMRect;
   });
 }
 
@@ -50,8 +49,7 @@ describe('Reorder', () => {
   let clock: MotionClock;
 
   beforeEach(() => {
-    // A row that leaves is held on the page by Angular's leave animations, off in tests by
-    // default.
+    // A row that comes or goes is heard through Angular's animations, off in tests by default.
     TestBed.configureTestingModule({ animationsEnabled: true });
     installTestScreen();
     layOut();

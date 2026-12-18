@@ -448,7 +448,6 @@ export class Motion {
         this.moves.get(element)?.kill();
         for (const written of MOVE_WRITES) element.style.removeProperty(written);
       }
-      // 1 while the list has no height to tell it by.
       const scale = list.getBoundingClientRect().height / heightOf(list) || 1;
       const moving = staying.map(({ element, at }) => ({
         element,
@@ -463,7 +462,7 @@ export class Motion {
         // At once, not on the engine's next frame: the page is never drawn with it in its new
         // place.
         draw();
-        // The further up, the higher.
+        // Not 1: of those that move up, the one that goes furthest passes the others.
         if (by > 0) element.style.zIndex = String(Math.ceil(by));
         this.moves.set(
           element,
