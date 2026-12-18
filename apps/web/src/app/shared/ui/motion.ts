@@ -232,7 +232,8 @@ export class Motion {
     const engine = this.playing();
     if (engine === null) return null;
     const ease = MOTION_EASES[this.curve()];
-    // As drawn, each box gliding in it where it is: what folds from unfolded starts from the screen.
+    // As drawn, each box gliding in it where it is: what folds from unfolded starts from the
+    // screen.
     let room = this.ownRoom(engine, block);
     let gliding = false;
     let tween = engine.fromTo(
