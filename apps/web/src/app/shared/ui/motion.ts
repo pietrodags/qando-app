@@ -220,8 +220,8 @@ export class Motion {
   }
 
   /**
-   * An unfolding of `block`, which must be on the page with its content drawn and none of the
-   * styles of another: `null` while nothing moves. It starts `from` that far unfolded, 0 folded and
+   * An unfolding of `block`, which must be on the page with its content drawn: `null` while
+   * nothing moves. It starts `from` that far unfolded, 0 folded and
    * 1 unfolded, written on the block at once; `ends` are told when it reaches one.
    */
   unfolding(
@@ -246,8 +246,8 @@ export class Motion {
         clearProps: UNFOLD_WRITES,
         onComplete: ends.unfolded,
         onReverseComplete: () => {
-          // GSAP clears them only at the forward end; a block kept on the page unfolds again from
-          // its own styles.
+          // GSAP clears them only at the forward end; a block kept on the page (`Unfolded`) is
+          // shown again as it is when nothing moves.
           engine.set(block, { clearProps: UNFOLD_WRITES });
           ends.folded();
         },
@@ -287,7 +287,6 @@ export class Motion {
       stop: () => {
         tween.kill();
         if (!gliding) return tween.progress();
-        // How far an unfolding of its room plays to be as tall as it is.
         const tall =
           Number.parseFloat(getComputedStyle(block).height) / Number.parseFloat(room.height);
         const curve = engine.parseEase(ease);
