@@ -279,6 +279,9 @@ describe('Reorder', () => {
       80, 40, 0,
     ]);
     expect(row(fixture, 'Mistral').style.height).toBe('0px');
+    const drawn = [40, ...frames(fixture, 'ChatGPT', 30)];
+    expect(steepest(drawn)).toBeLessThan(15);
+    expect(drawn.at(-1)).toBe(80);
   });
 
   it('leaves a row whose place in the list stays where it is as the list moves', async () => {
