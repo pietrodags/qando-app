@@ -12,7 +12,13 @@ import {
   save,
   saveRange,
 } from './times-step.js';
-import { RECORDED_MS, expectSmooth, framesWhile, nextFrames, recordWhile } from './card-frames.js';
+import {
+  RECORDED_MS,
+  expectSmooth,
+  framesStepped,
+  framesWhile,
+  nextFrames,
+} from './card-frames.js';
 
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -248,7 +254,7 @@ async function scrollsWhilePressed(page: Page, button: Locator): Promise<number[
     for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   });
   const scroll = await page.evaluateHandle(() => () => window.scrollY);
-  return recordWhile(scroll, () => page.keyboard.press('Enter'), RECORDED_MS);
+  return framesStepped(page, scroll, () => page.keyboard.press('Enter'), RECORDED_MS);
 }
 
 test('A page scrolled to its end goes down little by little as the card shrinks, its ranges gone', async ({

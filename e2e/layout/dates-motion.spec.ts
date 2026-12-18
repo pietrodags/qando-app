@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesWhile, nextFrames, recordWhile } from './card-frames.js';
+import { expectSmooth, framesStepped, framesWhile, nextFrames } from './card-frames.js';
 import { openDates } from './times-step.js';
 
 // With motion: it watches the card as it grows and shrinks.
@@ -112,7 +112,8 @@ test('the days a month of more weeks brings show down to the calendar’s edge a
     };
   });
   const uncovering = (
-    await recordWhile(
+    await framesStepped(
+      page,
       sample,
       () => press(page, step.getByRole('button', { name: 'Mes siguiente', exact: true })),
       1200,

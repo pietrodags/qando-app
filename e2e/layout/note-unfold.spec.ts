@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled as settled } from '../steps/step-card.js';
-import { RECORDED_MS, recordWhile } from './card-frames.js';
+import { RECORDED_MS, framesStepped } from './card-frames.js';
 
 // With motion: it watches the note as it unfolds and folds.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -39,7 +39,8 @@ async function framesWhilePressed(page: Page): Promise<Frame[]> {
       note: note?.getBoundingClientRect().height ?? 0,
     };
   });
-  const frames = await recordWhile(
+  const frames = await framesStepped(
+    page,
     sample,
     () => currentStep(page).getByRole('button', { name: NOTE_LABEL, exact: true }).click(),
     RECORDED_MS,

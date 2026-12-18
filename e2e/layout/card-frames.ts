@@ -15,8 +15,9 @@ interface Frame {
 
 /**
  * The current step's card in each frame from one taken before `act` starts, while it runs and five
- * frames more with the clock held, then for `RECORDED_MS` with it running. Held, the motion, whose
- * engine counts its time by the clock, has not moved the card: fails if its height changed then.
+ * frames more with the clock held, then for `RECORDED_MS` of it stepped as `framesStepped` does.
+ * Held, the motion, whose engine counts its time by the clock, has not moved the card: fails if
+ * its height changed then.
  */
 export async function framesWhile(
   page: Page,
@@ -37,8 +38,9 @@ export async function framesWhile(
 
 /**
  * `card`'s height in each frame from one taken before `act` starts, while it runs and five frames
- * more with the clock held, then for `ms` with it running. Held, the motion, whose engine counts
- * its time by the clock, has not moved the card: fails if its height changed then.
+ * more with the clock held, then for `ms` of it stepped as `framesStepped` does. Held, the motion,
+ * whose engine counts its time by the clock, has not moved the card: fails if its height changed
+ * then.
  */
 export async function heldHeights(
   page: Page,
@@ -125,11 +127,15 @@ async function heldFrames<T extends { readonly card: number; readonly at: number
   await page.clock.setFixedTime(now);
   // The engine reads the clock once a frame.
   await nextFrames(page);
-  const recording = await record(sample);
-  await act();
-  await recording.frames(5);
-  await page.clock.setSystemTime(now);
-  const frames = await recording.end(ms);
+  const frames = await framesStepped(
+    page,
+    sample,
+    async () => {
+      await act();
+      await nextFrames(page);
+    },
+    ms,
+  );
   const all = JSON.stringify(frames.map(({ card }) => Math.round(card * 10) / 10));
   const held = frames.filter(({ at }) => at === now);
   for (const { card } of held) expect(card, all).toBeCloseTo(held[0]?.card ?? NaN, 0);
@@ -137,8 +143,6 @@ async function heldFrames<T extends { readonly card: number; readonly at: number
 }
 
 interface Recording<T> {
-  /** Resolves once `count` more frames are recorded. */
-  readonly frames: (count: number) => Promise<void>;
   /** Records `ms` more, then answers every frame recorded, the first one taken as it started. */
   readonly end: (ms: number) => Promise<T[]>;
 }
@@ -152,7 +156,6 @@ interface Recording<T> {
 async function record<T>(sample: JSHandle<() => T>): Promise<Recording<T>> {
   const recorder = await sample.evaluateHandle((sampled) => {
     const frames = [sampled()];
-    const waiting: { readonly until: number; readonly resolve: () => void }[] = [];
     let stop = Infinity;
     let settle: (failure?: Error) => void = () => undefined;
     const done = new Promise<typeof frames>((resolve, reject) => {
@@ -168,19 +171,11 @@ async function record<T>(sample: JSHandle<() => T>): Promise<Recording<T>> {
         settle(error as Error);
         return;
       }
-      for (const each of waiting.filter(({ until }) => frames.length >= until)) each.resolve();
       if (performance.now() >= stop) settle();
       else requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
     return {
-      frames: (count: number): Promise<unknown> =>
-        Promise.race([
-          new Promise<void>((resolve) => {
-            waiting.push({ until: frames.length + count, resolve });
-          }),
-          done,
-        ]),
       end: (ms: number): Promise<typeof frames> => {
         stop = performance.now() + ms;
         return done;
@@ -188,9 +183,6 @@ async function record<T>(sample: JSHandle<() => T>): Promise<Recording<T>> {
     };
   });
   return {
-    frames: async (count) => {
-      await recorder.evaluate((recording, more) => recording.frames(more), count);
-    },
     end: (ms) => recorder.evaluate((recording, more) => recording.end(more), ms),
   };
 }

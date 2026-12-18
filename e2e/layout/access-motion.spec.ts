@@ -6,7 +6,6 @@ import {
   framesStepped,
   heldHeights,
   linesUnderCode,
-  recordWhile,
 } from './card-frames.js';
 
 // With motion: it watches the cards as they grow and shrink.
@@ -222,7 +221,7 @@ async function answersWhile(dialog: Locator, act: () => Promise<void>): Promise<
         clipBottom - Math.max(...answers.map((row) => row.getBoundingClientRect().bottom)),
     };
   });
-  return recordWhile(sample, act, 1500);
+  return framesStepped(dialog.page(), sample, act, 1500);
 }
 
 function expectAnswersAtEdge(frames: readonly AnswersFrame[], gap: number): void {
@@ -279,7 +278,8 @@ test("the account deletion's answers that leave glide down to its bottom edge as
   const unfolded = await noticeHeight();
 
   // The clock, the motion's time, held from the click and moved on only here until the code step is
-  // on the page: the fold cannot end before the answer comes, however slow the browser.
+  // on the page, then a frame's time a frame: the fold cannot end before the answer comes, however
+  // slow the browser.
   let now = await page.evaluate(() => Date.now());
   await page.clock.setFixedTime(now);
   const frames = await answersWhile(dialog, async () => {
@@ -293,7 +293,6 @@ test("the account deletion's answers that leave glide down to its bottom edge as
     }
     answer();
     await expect(dialog.getByLabel('Código', { exact: true })).toBeAttached();
-    await page.clock.setSystemTime(now);
   });
   const atRest = frames.at(-1)?.gaps[0] ?? NaN;
   const all = JSON.stringify(frames.map(({ gaps }) => gaps.map(Math.round)));

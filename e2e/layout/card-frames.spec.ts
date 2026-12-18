@@ -48,6 +48,60 @@ test('framesWhile fails when the card jumps as the action starts, the recording 
   await expect(framesWhile(page, '.line', jump(page))).rejects.toThrow(/toBeCloseTo/);
 });
 
+/**
+ * A step's card that a script glides from 100 px to 200 px in 0.4 s by the clock, as the web's
+ * motion does, once the action returned starts it; the page takes 60 ms to draw each frame, as a
+ * slow runner does.
+ */
+async function slowGlide(page: Page): Promise<() => Promise<void>> {
+  await page.setContent(`<section aria-label="paso 1" style="height: 100px"><p class="line">Una línea</p></section>
+  <script>
+    const card = document.querySelector('section');
+    let start;
+    document.addEventListener('glide', () => {
+      start = Date.now();
+    });
+    const frame = () => {
+      const drawn = performance.now() + 60;
+      while (performance.now() < drawn);
+      if (start !== undefined) {
+        card.style.height = String(100 + 100 * Math.min(1, (Date.now() - start) / 400)) + 'px';
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  </script>`);
+  return async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('glide')));
+  };
+}
+
+function between(heights: readonly number[]): Set<number> {
+  return new Set(heights.filter((height) => height > 101 && height < 199).map(Math.round));
+}
+
+test('heldHeights sees a glide at a frame’s step of its clock, however slowly the page draws', async ({
+  page,
+}) => {
+  const glide = await slowGlide(page);
+
+  const heights = await heldHeights(page, page.locator('section'), glide, 600);
+
+  expect(between(heights).size).toBeGreaterThan(20);
+  expect(heights.at(-1)).toBe(200);
+});
+
+test('framesWhile sees a glide at a frame’s step of its clock, however slowly the page draws', async ({
+  page,
+}) => {
+  const glide = await slowGlide(page);
+
+  const frames = await framesWhile(page, '.line', glide);
+
+  expect(between(frames.map(({ card }) => card)).size).toBeGreaterThan(20);
+  expect(frames.at(-1)?.card).toBe(200);
+});
+
 test('recordWhile records from before the action until its time has passed after it, however long the action takes', async ({
   page,
 }) => {
