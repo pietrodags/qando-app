@@ -234,9 +234,9 @@ export function expectGlides(heights: readonly number[]): void {
 }
 
 /**
- * How many different whole values (pixels, milliseconds) `values` holds. A recording's frames are
- * never counted: a slow runner draws a motion at the same time of the clock, so at the same place,
- * in several frames.
+ * How many different whole values (pixels, milliseconds) `values` holds: what a recording with the
+ * clock held or stepped is counted by, never its frames, as a slow runner draws one time of that
+ * clock, so one place, in several frames.
  */
 export function distinct(values: readonly number[]): number {
   return new Set(values.map(Math.round)).size;

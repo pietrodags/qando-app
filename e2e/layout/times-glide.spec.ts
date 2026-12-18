@@ -78,7 +78,6 @@ test('the times and their summary glide without cutting the arrows or their shad
   const frames = await framesWhileGliding(page);
 
   await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
-  // Seen while it glides, at more than a few times of the clock.
   expect(distinct(frames.map(({ at }) => at))).toBeGreaterThan(5);
   for (const [place, { shown, arrows }] of frames.entries()) {
     expect(shown, `frame ${String(place)}`).toBeGreaterThanOrEqual(arrows - 0.5);

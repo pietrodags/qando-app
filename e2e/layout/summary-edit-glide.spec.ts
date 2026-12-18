@@ -112,7 +112,7 @@ async function still(page: Page): Promise<void> {
 }
 
 function expectGlide({ frames, before, after, above: still, offer: row }: Recording): void {
-  // Seen while it glides, at more than a few times of the clock.
+  // Times of the clock, not heights: from one column's edit to another's, the box keeps its height.
   expect(distinct(frames.map(({ at }) => at))).toBeGreaterThan(5);
   const low = Math.min(before, after) - 0.5;
   const high = Math.max(before, after) + 0.5;

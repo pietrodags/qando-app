@@ -90,8 +90,8 @@ interface Clipped {
   /** Where the next section starts, its divider. */
   readonly next: number;
   /**
-   * The lowest that a button wholly above the box's bottom edge reaches with its shadow, down to
-   * the next section at most: what is past it is not the section's to draw.
+   * The lowest of the box's bottom edge and of what a button wholly above it reaches with its
+   * shadow, down to the next section at most: what is past it is not the section's to draw.
    */
   readonly shadows: number;
   /** How many of the elements it holds clip themselves. */

@@ -65,7 +65,6 @@ function expectNoJump(frames: readonly Frame[]): void {
   }
 }
 
-/** The motion was seen while it moved, at more than a few places, not only at its ends. */
 function expectMoving(frames: readonly Frame[]): void {
   const notes = frames.map(({ note }) => note);
   const tallest = Math.max(...notes);
