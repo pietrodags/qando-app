@@ -21,8 +21,8 @@ class Host {
 
 /**
  * jsdom lays nothing out: from here each element is as tall as its inline `height` or its
- * stylesheet's (0 with an inline `display: none`), starts under the elements before it in its parent, and is moved by its
- * `translate`.
+ * stylesheet's (0 with an inline `display: none`), starts under the elements before it in its
+ * parent, and is moved by its `translate`.
  */
 function layOut(): void {
   const heightOf = (element: Element): number =>
