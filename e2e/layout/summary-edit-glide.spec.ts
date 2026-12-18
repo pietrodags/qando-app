@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { recordWhile } from './card-frames.js';
+import { framesStepped } from './card-frames.js';
 import { columns, openTimes } from './times-step.js';
 
 // With motion: it watches the card as it glides.
@@ -85,7 +85,7 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
       };
     };
   });
-  const all = await recordWhile(sample, press, RECORDED_MS);
+  const all = await framesStepped(page, sample, press, RECORDED_MS);
   await still(page);
   const last = all.at(-1);
   return {

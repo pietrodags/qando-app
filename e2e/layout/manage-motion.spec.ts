@@ -7,7 +7,6 @@ import {
   expectShadowRoomUnderArrows,
   framesStepped,
   heldHeights,
-  recordWhile,
 } from './card-frames.js';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -57,7 +56,7 @@ async function heightsWhile(box: Locator, act: () => Promise<void>): Promise<num
   const height = await box.evaluateHandle(
     (element) => () => element.getBoundingClientRect().height,
   );
-  return recordWhile(height, act, RECORDED_MS);
+  return framesStepped(box.page(), height, act, RECORDED_MS);
 }
 
 function heldWhile(page: Page, act: () => Promise<void>, ms = RECORDED_MS): Promise<number[]> {
@@ -162,7 +161,7 @@ async function clipsWhile(section: Locator, act: () => Promise<void>): Promise<C
       };
     };
   });
-  const frames = await recordWhile(sample, act, RECORDED_MS);
+  const frames = await framesStepped(section.page(), sample, act, RECORDED_MS);
   return frames.filter((frame) => frame !== null);
 }
 
