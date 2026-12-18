@@ -87,10 +87,16 @@
   box-shadow: var(--q-shadow-well);
 }
 
+// A column, as the card is: its parts' margins add up and never collapse, so none jumps as one
+// folds to nothing.
+.winners {
+  display: flex;
+  flex-direction: column;
+}
+
 .winning-dates {
   display: flex;
   flex-direction: column;
-  gap: var(--q-space-5);
   margin: 0 0 var(--q-space-5);
   padding: var(--q-space-8) var(--q-space-7);
   color: var(--q-on-available);
@@ -98,6 +104,11 @@
   font-weight: var(--q-fw-semibold);
   line-height: var(--q-lh-snug);
   list-style: none;
+
+  // Margins, not a gap: a date that comes or goes folds its margin, where a gap would come at once.
+  li + li {
+    margin-top: var(--q-space-5);
+  }
 
   .minor {
     font-size: var(--q-fs-sm);

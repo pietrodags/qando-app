@@ -122,10 +122,11 @@ describe('The motion of the results page as the results are read again', () => {
     return found;
   }
 
+  // jsdom lays nothing out: what unfolds has no height to reach, only its start and its end.
   function unfolds(element: HTMLElement): void {
     expect(element.style.height).toBe('0px');
     clock.advance(200);
-    expect(parseFloat(element.style.height)).toBeGreaterThan(0);
+    expect(element.style.opacity).not.toBe('');
     clock.advance(200);
     expect(element.getAttribute('style') ?? '').toBe('');
   }
@@ -164,9 +165,10 @@ describe('The motion of the results page as the results are read again', () => {
     await readAgain(fixture, twoTied);
 
     expect(list.isConnected).toBe(true);
-    clock.advance(200);
-    expect(parseFloat(list.style.height)).toBeLessThan(parseFloat(list.style.height) + 1);
     expect(list.inert).toBe(true);
+    clock.advance(400);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(list.isConnected).toBe(false);
   });
 
   it('folds the listed dates, as they were, once too many dates tie to list them', async () => {
@@ -180,8 +182,37 @@ describe('The motion of the results page as the results are read again', () => {
       winners: [...twoTied.winners, counted(july6, [1, 2, 1]), counted(july12, [1, 2, 1])],
     });
 
+    expect(listed.inert).toBe(true);
     expect(listed.querySelectorAll('.winning-dates li')).toHaveLength(2);
-    expect(listed.style.height).not.toBe('');
+  });
+
+  it('unfolds the time zone as a date with a time joins the listed ones', async () => {
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const otherZone = browserZone === 'America/New_York' ? 'Asia/Tokyo' : 'America/New_York';
+    const july11At21: Option = { ...july11, time: { kind: 'single', at: '21:00' } };
+    const fixture = await opened({ ...oneWinner, timeZone: otherZone });
+
+    await readAgain(fixture, {
+      ...twoTied,
+      timeZone: otherZone,
+      winners: [counted(july10, [1, 2, 1]), counted(july11At21, [1, 2, 1])],
+    });
+
+    unfolds(one(fixture, '.zone'));
+  });
+
+  it('unfolds the title of the alternatives with the first of them', async () => {
+    const fixture = await opened(oneWinner);
+
+    await readAgain(fixture, {
+      ...oneWinner,
+      voters: 4,
+      attending: 4,
+      winners: [counted(july10, [2, 2, 0])],
+      alternatives: [counted(july11, [1, 3, 0])],
+    });
+
+    unfolds(one(fixture, '.alternatives-title'));
   });
 
   it('unfolds the bar of a date that comes into the chart', async () => {
@@ -195,7 +226,7 @@ describe('The motion of the results page as the results are read again', () => {
       alternatives: [counted(july11, [1, 3, 0])],
     });
 
-    const [, coming] = all(fixture, 'app-results-chart .option');
+    const [, coming] = all(fixture, 'app-results-chart section.option');
     if (coming === undefined) throw new Error('No second bar');
     unfolds(coming);
   });

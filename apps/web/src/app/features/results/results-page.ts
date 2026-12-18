@@ -7,6 +7,7 @@ import { Arrival } from '../../shared/ui/arrival';
 import { BackLink, backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
+import { ComeAndGo, Swap, Unfold } from '../../shared/ui/motion';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { zoneCity } from '../vote/display';
@@ -32,6 +33,20 @@ interface WinnerList {
   readonly names: NonNullable<ResultsOption['names']>;
 }
 
+interface Listed {
+  readonly winners: readonly ResultsOption[];
+  readonly zone: string | null;
+  /** Tracked by its date: an open list closes when another date wins. */
+  readonly names: WinnerList | null;
+  readonly tieHint: boolean;
+}
+
+interface Charted {
+  readonly winners: readonly ResultsOption[];
+  readonly alternatives: readonly ResultsOption[];
+  readonly voters: number;
+}
+
 interface Counter {
   readonly label: string;
   readonly count: number;
@@ -42,13 +57,16 @@ interface Counter {
   imports: [
     Arrival,
     BackLink,
+    ComeAndGo,
     ErrorState,
     LoadingState,
     NameList,
     NotFoundCard,
     ResultsChart,
     ShareLinks,
+    Swap,
     TranslocoPipe,
+    Unfold,
     VoteEnded,
   ],
   styleUrl: './results-page.scss',
@@ -100,19 +118,21 @@ export class ResultsPage {
     const voted = confirmedOption === null ? '' : 'MostVoted';
     return `results.sentence.one${plural}${voted}`;
   });
-  /** A list of one, tracked by its date: an open list closes when another date wins. */
-  protected readonly winnerList = computed<readonly WinnerList[]>(() => {
-    if (!this.results.hasValue()) return [];
+  /** All the winners' part draws, in one value: kept as the part folds, it folds as it was drawn. */
+  protected readonly listed = computed<Listed | null>(() => {
+    if (!this.results.hasValue()) return null;
     const { winnersListed, winners } = this.results.value();
+    if (!winnersListed) return null;
     const [winner] = winners;
-    return winnersListed && winners.length === 1 && winner?.names !== undefined
-      ? [{ id: winner.option.id, names: winner.names }]
-      : [];
-  });
-  protected readonly tieHint = computed<boolean>(() => {
-    if (!this.results.hasValue()) return false;
-    const { winnersListed, winners } = this.results.value();
-    return winnersListed && winners.length > 1 && winners.some(({ names }) => names !== undefined);
+    return {
+      winners,
+      zone: this.zone(),
+      names:
+        winners.length === 1 && winner?.names !== undefined
+          ? { id: winner.option.id, names: winner.names }
+          : null,
+      tieHint: winners.length > 1 && winners.some(({ names }) => names !== undefined),
+    };
   });
   /**
    * The times are the event's, never converted: their zone is named when a date the page names in
@@ -135,12 +155,14 @@ export class ResultsPage {
       { label: 'results.notAttending', count: notAttending },
     ];
   });
-  protected readonly charted = computed<boolean>(
-    () =>
-      this.results.hasValue() &&
-      this.results.value().outcome !== 'no-votes' &&
-      this.results.value().outcome !== 'nobody-can-attend',
-  );
+  /** In one value: kept as the chart folds, it folds as it was drawn. */
+  protected readonly chart = computed<Charted | null>(() => {
+    if (!this.results.hasValue()) return null;
+    const { outcome, winners, alternatives, voters } = this.results.value();
+    return outcome === 'no-votes' || outcome === 'nobody-can-attend'
+      ? null
+      : { winners, alternatives, voters };
+  });
 
   /** The results link itself, without anything the address may carry after it. */
   protected readonly shareUrl = computed<string>(
