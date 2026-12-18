@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { framesStepped } from './card-frames.js';
+import { distinct, framesStepped } from './card-frames.js';
 import { columns, openTimes } from './times-step.js';
 
 // With motion: it watches the card as it glides.
@@ -20,6 +20,7 @@ interface Frame {
   readonly above: number;
   /** How far above the arrows the row of the "+" button ends, while it is there. */
   readonly offer: number | null;
+  readonly at: number;
 }
 
 /**
@@ -82,6 +83,7 @@ async function framesWhile(page: Page, press: () => Promise<void>): Promise<Reco
               ),
           ),
         ),
+        at: Date.now(),
       };
     };
   });
@@ -110,8 +112,8 @@ async function still(page: Page): Promise<void> {
 }
 
 function expectGlide({ frames, before, after, above: still, offer: row }: Recording): void {
-  // Seen while it glides, over more than a few frames.
-  expect(frames.length).toBeGreaterThan(5);
+  // Seen while it glides, at more than a few times of the clock.
+  expect(distinct(frames.map(({ at }) => at))).toBeGreaterThan(5);
   const low = Math.min(before, after) - 0.5;
   const high = Math.max(before, after) + 0.5;
   let last = before;

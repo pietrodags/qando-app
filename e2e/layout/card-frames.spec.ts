@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { framesWhile, heldHeights, nextFrames, recordWhile } from './card-frames.js';
+import { expectGlides, framesWhile, heldHeights, nextFrames, recordWhile } from './card-frames.js';
 
 /**
  * A step's card 100 px tall, with a line inside it, that comes onto the page a second from now:
@@ -100,6 +100,13 @@ test('framesWhile sees a glide at a frame’s step of its clock, however slowly 
 
   expect(between(frames.map(({ card }) => card)).size).toBeGreaterThan(20);
   expect(frames.at(-1)?.card).toBe(200);
+});
+
+test('expectGlides fails on a glide seen at two places between its ends, each drawn in several frames', () => {
+  // `\S*`: the colour's code before the number, when the output is coloured.
+  expect(() => {
+    expectGlides([100, 100, 130, 130, 130, 170, 170, 170, 200, 200]);
+  }).toThrow(/Expected: > \S*5\b/);
 });
 
 test('recordWhile records from before the action until its time has passed after it, however long the action takes', async ({
