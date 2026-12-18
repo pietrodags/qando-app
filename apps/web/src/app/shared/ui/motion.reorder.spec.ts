@@ -47,10 +47,7 @@ interface Rows {
   readonly rows: WritableSignal<string[]>;
 }
 
-/**
- * jsdom lays nothing out: from here each element is as tall as its inline `height`, or else its
- * stylesheet's, or else the elements it holds (0 with an inline `display: none`).
- */
+// jsdom lays nothing out.
 function heightOf(element: Element): number {
   const { style } = element as HTMLElement;
   if (style.display === 'none') return 0;
@@ -61,10 +58,6 @@ function heightOf(element: Element): number {
   return [...element.children].reduce((sum, child) => sum + heightOf(child), 0);
 }
 
-/**
- * Each element starts under the elements before it in its parent, and is moved by its
- * `translate`; `read` is called as the page is laid out for each measure.
- */
 function layOut(read: () => void = () => undefined): void {
   const topOf = (element: Element | null): number => {
     if (!(element instanceof HTMLElement) || element.parentElement === null) return 0;
@@ -133,7 +126,6 @@ describe('Reorder', () => {
     return row(fixture, text).getBoundingClientRect().top;
   }
 
-  /** Where `text`'s row is drawn in each of the next `count` frames. */
   function frames(fixture: ComponentFixture<unknown>, text: string, count: number): number[] {
     return Array.from({ length: count }, () => {
       clock.advance(16);

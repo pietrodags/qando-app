@@ -227,8 +227,8 @@ export class Motion {
 
   /**
    * An unfolding of `block`, which must be on the page with its content drawn: `null` while
-   * nothing moves. It starts `from` that far unfolded, 0 folded and
-   * 1 unfolded, written on the block at once; `ends` are told when it reaches one.
+   * nothing moves. It starts `from` that far unfolded, 0 folded and 1 unfolded, written on the
+   * block at once; `ends` are told when it reaches one.
    */
   unfolding(
     block: HTMLElement,
@@ -454,10 +454,10 @@ export class Motion {
   }
 
   /**
-   * Reads where each element in `list` is drawn now, and stops there what glides. The function it
-   * returns, called once the list has changed and what comes or goes in it has started to, glides
-   * each one that changed place from there to where it will be once still; one that goes folds
-   * where it was. What moves up is drawn over what it passes.
+   * Reads where each element in `list` is drawn now, and stops there the rows' glide. The function
+   * it returns, called once the list has changed and what comes or goes in it has started to,
+   * glides each one that changed place from there to where it will be once still; one that goes
+   * folds where it was. What moves up is drawn over what it passes.
    */
   reorder(list: HTMLElement): () => void {
     const engine = this.playing();
