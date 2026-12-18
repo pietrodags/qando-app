@@ -86,16 +86,21 @@ export async function framesStepped<T>(
     sample,
     async () => {
       await act();
-      let now = await page.evaluate(() => Date.now());
-      for (let moved = 0; moved < ms; moved += FRAME_MS) {
-        now += FRAME_MS;
-        await page.clock.setFixedTime(now);
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-      }
-      await page.clock.setSystemTime(now);
+      await stepFrames(page, ms);
+      await page.clock.setSystemTime(await page.evaluate(() => Date.now()));
     },
     0,
   );
+}
+
+/** With the page's clock held, moves it on `FRAME_MS` a drawn frame for `ms`, and keeps it held. */
+export async function stepFrames(page: Page, ms: number): Promise<void> {
+  let now = await page.evaluate(() => Date.now());
+  for (let moved = 0; moved < ms; moved += FRAME_MS) {
+    now += FRAME_MS;
+    await page.clock.setFixedTime(now);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
 }
 
 /**

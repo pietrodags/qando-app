@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { expectSmooth, framesStepped, framesWhile, nextFrames } from './card-frames.js';
+import { expectSmooth, framesStepped, framesWhile, nextFrames, stepFrames } from './card-frames.js';
 
 // With motion: it watches the card as it grows and shrinks.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -152,11 +152,18 @@ test('chips that change as they unfold glide on to their new room, with no jump 
     (card) => () => card.querySelector('.chips-block')?.getBoundingClientRect().height ?? 0,
   );
 
-  const toJuly = await framesStepped(page, chips, () => press(page, next), 160);
-  const toAugust = await framesStepped(page, chips, () => press(page, next), 1000);
+  const heights = await framesStepped(
+    page,
+    chips,
+    async () => {
+      await press(page, next);
+      await stepFrames(page, 160);
+      await press(page, next);
+    },
+    1000,
+  );
 
   await expect(currentStep(page).locator('.chips .chip')).toHaveCount(8);
-  const heights = [...toJuly, ...toAugust];
   const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
   expect(Math.max(...steps), JSON.stringify(heights.map(Math.round))).toBeLessThan(25);
   await still(page);
@@ -186,11 +193,18 @@ test('chips closed as they glide fold from as tall as they are drawn', async ({ 
     (card) => () => card.querySelector('.chips-block')?.getBoundingClientRect().height ?? 0,
   );
 
-  const toAugust = await framesStepped(page, chips, () => press(page, next), 80);
-  const toSeptember = await framesStepped(page, chips, () => press(page, next), 1000);
+  const heights = await framesStepped(
+    page,
+    chips,
+    async () => {
+      await press(page, next);
+      await stepFrames(page, 80);
+      await press(page, next);
+    },
+    1000,
+  );
 
   await expect(currentStep(page).locator('.calendar .month')).toHaveText('Septiembre 2026');
-  const heights = [...toAugust, ...toSeptember];
   const steps = heights.slice(1).map((height, place) => Math.abs(height - (heights[place] ?? 0)));
   expect(Math.max(...steps), JSON.stringify(heights.map(Math.round))).toBeLessThan(25);
   expect(heights.at(-1)).toBe(0);
