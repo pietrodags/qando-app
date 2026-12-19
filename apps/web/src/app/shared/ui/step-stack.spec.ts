@@ -806,7 +806,8 @@ describe('StepStack, measured while a box glides in its card', () => {
       holds.push(hold);
       return new HeldAnimation(hold);
     };
-    const stack = fixture.debugElement.query(By.directive(StepStack)).componentInstance as StepStack;
+    const stack = fixture.debugElement.query(By.directive(StepStack))
+      .componentInstance as StepStack;
     expect(content?.getBoundingClientRect().height).toBe(344);
 
     stack.still(() => undefined);
