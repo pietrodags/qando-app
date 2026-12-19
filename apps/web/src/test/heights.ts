@@ -15,11 +15,16 @@ export function installHeights({ scale = 1 } = {}): void {
   const computed = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
     const style = computed(element, pseudo);
+    const height = (): string => `${String(heightOf(element as HTMLElement))}px`;
     return new Proxy(style, {
-      get: (target, name) =>
-        name === 'height'
-          ? `${String(heightOf(element as HTMLElement))}px`
-          : (Reflect.get(target, name) as unknown),
+      get: (target, name) => {
+        if (name === 'height') return height();
+        if (name === 'getPropertyValue') {
+          return (property: string) =>
+            property === 'height' ? height() : target.getPropertyValue(property);
+        }
+        return Reflect.get(target, name) as unknown;
+      },
     });
   });
 }

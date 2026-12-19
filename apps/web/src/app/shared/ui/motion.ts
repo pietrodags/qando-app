@@ -129,6 +129,20 @@ function roomOf(part: Element, height = heightOf(part)): number {
   return height + (parseFloat(marginTop) || 0) + (parseFloat(marginBottom) || 0);
 }
 
+/**
+ * Where `element` starts on the page as laid out: how far what moves it and its boxes up or down
+ * (`translate`, `transform`, as it arrives) draws it from there is left out.
+ */
+function laidOutTop(element: Element): number {
+  let moved = 0;
+  for (let at: Element | null = element; at !== null; at = at.parentElement) {
+    const { transform, translate } = getComputedStyle(at);
+    if (transform && transform !== 'none') moved += new DOMMatrixReadOnly(transform).m42;
+    moved += parseFloat(translate.split(' ')[1] ?? '') || 0;
+  }
+  return element.getBoundingClientRect().top - moved;
+}
+
 function scrolledToEnd(): boolean {
   const { scrollHeight } = document.documentElement;
   return window.scrollY + window.innerHeight >= scrollHeight - 1;
@@ -174,6 +188,8 @@ export class Motion {
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   /** Each list whose rows glide to new places (`reorder`), and their glide. */
   private readonly reorders = new Map<HTMLElement, Tween>();
+  /** Each card that glides as one with another (`relay`), and the glide that draws it now. */
+  private readonly relays = new Map<HTMLElement, Tween>();
   /** Each block that folds or unfolds, and the end it goes to. */
   private readonly unfoldings = new Map<HTMLElement, 'unfolded' | 'folded'>();
   private readonly drawn = new WeakMap<Element, number>();
@@ -372,7 +388,9 @@ export class Motion {
    * then laid out back.
    */
   still<T>(within: Element, measure: () => T): T {
-    const gliding = [...this.glides.keys()].filter((box) => within.contains(box));
+    const gliding = [...this.glides.keys(), ...this.relays.keys()].filter((box) =>
+      within.contains(box),
+    );
     if (gliding.length === 0) return measure();
     const scrolled = window.scrollY;
     const heights = gliding.map((box) => box.style.height);
@@ -599,6 +617,48 @@ export class Motion {
       const from = roomOf(around, this.drawn.get(around));
       this.glide(engine, around.parentElement, { fills: around, feet: [around], from });
     }
+  }
+
+  /**
+   * `going`, a card that gives way, and `coming`, the card that takes its place over it, glide as
+   * one card from `going`'s height to `coming`'s: both drawn down to one bottom edge, which moves,
+   * what they hold cut at it. `coming` gets its own height back at the end; `going` keeps the one it
+   * glided to for as long as it is seen.
+   */
+  relay(going: HTMLElement, coming: HTMLElement): void {
+    const engine = this.playing();
+    if (engine === null) return;
+    const goingTop = laidOutTop(going);
+    const comingTop = laidOutTop(coming);
+    const tops = new Map([
+      [going, goingTop],
+      [coming, comingTop],
+    ]);
+    const edge = { at: goingTop + heightOf(going) };
+    const draw = (): void => {
+      for (const [card, top] of tops) {
+        if (this.relays.get(card) === tween) card.style.height = `${String(edge.at - top)}px`;
+      }
+    };
+    const tween = engine.to(edge, {
+      at: comingTop + heightOf(coming),
+      duration: MOTION_SECONDS,
+      ease: MOTION_EASES[this.curve()],
+      onUpdate: draw,
+      onComplete: () => {
+        for (const card of tops.keys()) {
+          if (this.relays.get(card) === tween) this.relays.delete(card);
+        }
+        if (this.relays.has(coming)) return;
+        coming.style.removeProperty('height');
+        coming.style.removeProperty('overflow-y');
+      },
+    });
+    for (const card of tops.keys()) {
+      this.relays.set(card, tween);
+      card.style.overflowY = 'clip';
+    }
+    draw();
   }
 
   private changesByCut(going: HTMLElement, coming: HTMLElement): boolean {

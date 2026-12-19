@@ -3,7 +3,9 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { provideI18n } from '../../core/i18n/provide-i18n';
+import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import {
   type ScrollingPage,
   TestTransition,
@@ -12,6 +14,8 @@ import {
 } from '../../../test/scrolling-page';
 import { GiveWay } from './give-way';
 import { LoadingState } from './loading-state';
+import { Motion } from './motion';
+import { Step, StepStack } from './step-stack';
 
 @Component({
   imports: [GiveWay, LoadingState],
@@ -37,6 +41,27 @@ class Page {
   readonly open = signal(true);
   readonly done = signal(false);
   readonly waiting = signal(false);
+}
+
+@Component({
+  imports: [GiveWay, Step, StepStack],
+  template: `
+    <main>
+      @if (done()) {
+        <p class="done" appGiveWay data-height="120">Hecho</p>
+      } @else if (steps()) {
+        <app-step-stack appGiveWay [current]="1">
+          <ng-template appStep="paso 1"><p data-height="300">Tu nombre</p></ng-template>
+        </app-step-stack>
+      } @else {
+        <form appGiveWay data-height="300"></form>
+      }
+    </main>
+  `,
+})
+class CardsPage {
+  readonly done = signal(false);
+  readonly steps = signal(false);
 }
 
 describe('GiveWay', () => {
@@ -283,5 +308,110 @@ describe('GiveWay', () => {
     expect(find('main')).toBeNull();
     expect(page.y()).toBe(300);
     expect(animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('GiveWay, as one card with what takes its place', () => {
+  let fixture: ComponentFixture<CardsPage>;
+  let clock: MotionClock;
+  let fades: TestTransition[];
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ animationsEnabled: true, providers: [provideRouter([])] });
+    installTestScreen();
+    installScrollingPage(0);
+    installHeights();
+    clock = installMotionClock();
+    fades = [];
+    HTMLElement.prototype.animate = vi.fn<HTMLElement['animate']>(() => {
+      const fade = new TestTransition('opacity');
+      fades.push(fade);
+      return fade;
+    });
+    await TestBed.inject(Motion).load();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    vi.restoreAllMocks();
+    removeScrollingPage();
+  });
+
+  async function opened(steps: boolean): Promise<void> {
+    fixture = TestBed.createComponent(CardsPage);
+    fixture.componentInstance.steps.set(steps);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+  }
+
+  function find(selector: string): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(selector);
+  }
+
+  function drawn(selector: string): number | undefined {
+    return find(selector)?.getBoundingClientRect().height;
+  }
+
+  async function show(done: boolean): Promise<void> {
+    fixture.componentInstance.done.set(done);
+    await fixture.whenStable();
+  }
+
+  it('glides from its height to that of the card that takes its place', async () => {
+    await opened(false);
+
+    await show(true);
+
+    expect(drawn('.done')).toBe(300);
+    expect(drawn('form')).toBe(300);
+
+    clock.advance(400);
+
+    expect(drawn('.done')).toBe(120);
+    expect(drawn('form')).toBe(120);
+  });
+
+  it('glides by the card of the current step where steps give way or come', async () => {
+    await opened(true);
+
+    await show(true);
+
+    expect(drawn('.done')).toBe(300);
+    expect(find('app-step-stack .card')?.style.height).toBe('300px');
+
+    clock.advance(400);
+    await show(false);
+
+    expect(drawn('app-step-stack:not([inert]) .card')).toBe(120);
+  });
+
+  it('keeps the room the page had until it goes, for a page scrolled down not to be cut short', async () => {
+    await opened(false);
+
+    await show(true);
+
+    expect(find('main')?.style.minHeight).toBe('420px');
+
+    clock.advance(400);
+    fades[0]?.finish();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(find('form')).toBeNull();
+    expect(find('main')?.style.minHeight).toBe('');
+  });
+
+  it('leaves the room alone once a card that came gives way in its turn', async () => {
+    await opened(false);
+    await show(true);
+    clock.advance(400);
+
+    await show(false);
+    const room = find('main')?.style.minHeight;
+    fades[0]?.finish();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(room).toBe('420px');
+    expect(find('main')?.style.minHeight).toBe(room);
   });
 });
