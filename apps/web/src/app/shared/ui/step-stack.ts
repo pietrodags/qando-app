@@ -225,7 +225,7 @@ export class StepStack {
    * the card grown from its tab and every box gliding in the stack still, then laid out back, its
    * motion going on untouched and the page scrolled where it was. A step that leaves after the card
    * is still there, at the end of its fade. Of anything outside the card (a step folding into its
-   * tab or leaving), what it reads as it is drawn: it will not be there once still.
+   * tab or leaving), what it reads as it is drawn: what it holds will not be there once still.
    */
   still<T>(element: Element, measure: () => T): T {
     if (!cardOf(this.host).contains(element)) return measure();

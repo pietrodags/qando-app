@@ -727,7 +727,7 @@ describe('StepStack', () => {
       expect(heldWhile().size).toBe(0);
     });
 
-    it('measures what is not in the card as it is drawn, holding nothing: a step folding into its tab or leaving will not be there once still', async () => {
+    it('measures what is not in the card as it is drawn, holding nothing: what a step folding into its tab or leaving holds will not be there once still', async () => {
       motion.start();
       await goTo(2);
       const [tab, card] = steps();
