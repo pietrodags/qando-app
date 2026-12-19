@@ -122,45 +122,48 @@ async function scrolledDown(page: Page): Promise<void> {
   });
 }
 
-interface Edge {
-  /** Where it ends as laid out: what it rises from as it arrives is left out. */
-  readonly bottom: number;
-  readonly height: number;
+interface Drawn {
+  readonly going: { readonly bottom: number; readonly held: number } | null;
+  readonly coming: { readonly bottom: number } | null;
 }
 
 /**
  * The card that goes and the one that comes after `act` read as one card that changes: in every
- * frame where both are drawn they end at the same place, and the one that comes glides from there
- * to its own height.
+ * frame where both are drawn they end at the same place, which glides from where the one that goes
+ * ended to where the one that comes ends, and what the one that goes holds (`held`, in it) stays
+ * where it was.
  */
 async function expectOneCard(
   page: Page,
-  frames: { readonly going: string; readonly coming: string },
+  cards: { readonly going: string; readonly coming: string; readonly held: string },
   act: () => Promise<void>,
 ): Promise<void> {
   const sample = await page.evaluateHandle(
-    ({ going, coming }) =>
-      () => {
-        const edge = (selector: string): Edge | null => {
-          const element = document.querySelector(selector);
-          if (!element) return null;
-          let rise = 0;
-          for (
-            let at: Element | null = element;
-            at && at.tagName !== 'MAIN';
-            at = at.parentElement
-          ) {
-            const style = getComputedStyle(at);
-            if (style.transform !== 'none') rise += new DOMMatrixReadOnly(style.transform).m42;
-            rise += parseFloat(style.translate.split(' ')[1] ?? '') || 0;
-          }
-          const { bottom, height } = element.getBoundingClientRect();
-          return { bottom: bottom - rise, height };
+    ({ going, coming, held }) =>
+      (): Drawn => {
+        const bottom = (element: Element): number =>
+          element.getBoundingClientRect().bottom + window.scrollY;
+        const left = document.querySelector(going);
+        const came = document.querySelector(coming);
+        const inside = left?.querySelector(held);
+        return {
+          going:
+            left && inside
+              ? { bottom: bottom(left), held: inside.getBoundingClientRect().top + window.scrollY }
+              : null,
+          coming: came && { bottom: bottom(came) },
         };
-        return { going: edge(going), coming: edge(coming) };
       },
-    frames,
+    cards,
   );
+
+  // The card that goes still, not rising from its own arrival.
+  await expect(page.locator('.arriving')).toHaveCount(0);
+  // Nor the card that comes, which the glide follows by itself (unit tests): its rise runs by the
+  // browser's clock and the glide by the one this steps, a frame or two apart.
+  await page.addStyleTag({
+    content: '.arriving { translate: none !important } .entering { transform: none !important }',
+  });
 
   const drawn = await framesStepped(page, sample, act, RECORDED_MS);
 
@@ -169,8 +172,10 @@ async function expectOneCard(
   for (const [place, { going, coming }] of both.entries()) {
     expect(Math.abs(going.bottom - coming.bottom), `frame ${String(place)}`).toBeLessThan(1);
   }
-  const heights = drawn.flatMap(({ coming }) => (coming ? [coming.height] : []));
-  expectSmooth(heights, (heights.at(-1) ?? NaN) - (heights[0] ?? NaN));
+  const held = drawn.flatMap(({ going }) => (going ? [going.held] : []));
+  expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1);
+  const bottoms = drawn.flatMap(({ coming }) => (coming ? [coming.bottom] : []));
+  expectSmooth(bottoms, (bottoms.at(-1) ?? NaN) - (bottoms[0] ?? NaN));
 }
 
 async function toLastStep(page: Page): Promise<void> {
@@ -304,7 +309,7 @@ test.describe('the event cancelled', () => {
   test('its card and the management glide as one card', async ({ page }) => {
     await expectOneCard(
       page,
-      { going: 'app-manage-page article.card', coming: 'app-vote-ended' },
+      { going: 'app-manage-page article.card', coming: 'app-vote-ended', held: 'h1' },
       () => confirm(page),
     );
   });
@@ -349,12 +354,12 @@ test.describe('as one card, from the top of the page', () => {
   test('the wizard and "¡Hecho!", either way', async ({ page }) => {
     await toLastStep(page);
 
-    await expectOneCard(page, { going: stepCard, coming: done }, () =>
+    await expectOneCard(page, { going: stepCard, coming: done, held: '#organizer-name' }, () =>
       currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click(),
     );
     await expect(page.locator(steps)).toHaveCount(0);
 
-    await expectOneCard(page, { going: done, coming: stepCard }, () =>
+    await expectOneCard(page, { going: done, coming: stepCard, held: 'h2' }, () =>
       page.getByRole('button', { name: 'Crear otro evento' }).click(),
     );
   });
@@ -362,7 +367,7 @@ test.describe('as one card, from the top of the page', () => {
   test('the vote and the thanks', async ({ page }) => {
     await toVoteSent(page);
 
-    await expectOneCard(page, { going: stepCard, coming: 'app-vote-thanks' }, () =>
+    await expectOneCard(page, { going: stepCard, coming: 'app-vote-thanks', held: '.bubble' }, () =>
       page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
     );
   });
@@ -370,7 +375,7 @@ test.describe('as one card, from the top of the page', () => {
   test('the consent and the card after it', async ({ page }) => {
     await toConsent(page);
 
-    await expectOneCard(page, { going: consent, coming: handed }, () =>
+    await expectOneCard(page, { going: consent, coming: handed, held: 'h1' }, () =>
       page.getByRole('button', { name: 'Permitir' }).click(),
     );
   });

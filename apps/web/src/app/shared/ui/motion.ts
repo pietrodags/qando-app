@@ -130,17 +130,43 @@ function roomOf(part: Element, height = heightOf(part)): number {
 }
 
 /**
- * Where `element` starts on the page as laid out: how far what moves it and its boxes up or down
- * (`translate`, `transform`, as it arrives) draws it from there is left out.
+ * How far what moves `element` and its boxes up or down (`translate`, `transform`, as it arrives)
+ * draws it from where it is laid out.
  */
-function laidOutTop(element: Element): number {
+function movedOf(element: Element): number {
   let moved = 0;
   for (let at: Element | null = element; at !== null; at = at.parentElement) {
     const { transform, translate } = getComputedStyle(at);
     if (transform && transform !== 'none') moved += new DOMMatrixReadOnly(transform).m42;
     moved += parseFloat(translate.split(' ')[1] ?? '') || 0;
   }
-  return element.getBoundingClientRect().top - moved;
+  return moved;
+}
+
+/**
+ * What is placed against `card`'s edges (an overlay over it, centring what it holds) keeps where
+ * it is and how tall, whatever height the card is given: what the card holds stays where it was.
+ */
+function pinPlaced(card: HTMLElement): void {
+  const { top } = card.getBoundingClientRect();
+  for (const element of card.querySelectorAll<HTMLElement>('*')) {
+    if (getComputedStyle(element).position !== 'absolute' || placedIn(element) !== card) continue;
+    const placed = element.getBoundingClientRect();
+    Object.assign(element.style, {
+      top: `${String(placed.top - top - card.clientTop)}px`,
+      bottom: 'auto',
+      height: `${String(placed.height)}px`,
+    });
+  }
+}
+
+/** The box `element`, placed absolutely, is placed in: the nearest one around it that is placed. */
+function placedIn(element: HTMLElement): Element | null {
+  let around = element.parentElement;
+  while (around !== null && getComputedStyle(around).position === 'static') {
+    around = around.parentElement;
+  }
+  return around;
 }
 
 function scrolledToEnd(): boolean {
@@ -188,8 +214,11 @@ export class Motion {
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   /** Each list whose rows glide to new places (`reorder`), and their glide. */
   private readonly reorders = new Map<HTMLElement, Tween>();
-  /** Each card that glides as one with another (`relay`), and the glide that draws it now. */
-  private readonly relays = new Map<HTMLElement, Tween>();
+  /**
+   * Each card that glides as one with another (`relay`), and what draws it at the edge as it is now:
+   * that of the last relay it is in.
+   */
+  private readonly relays = new Map<HTMLElement, () => void>();
   /** Each block that folds or unfolds, and the end it goes to. */
   private readonly unfoldings = new Map<HTMLElement, 'unfolded' | 'folded'>();
   private readonly drawn = new WeakMap<Element, number>();
@@ -622,14 +651,14 @@ export class Motion {
   /**
    * `going`, a card that gives way, and `coming`, the card that takes its place over it, glide as
    * one card from `going`'s height to `coming`'s: both drawn down to one bottom edge, which moves,
-   * what they hold cut at it. `coming` gets its own height back at the end; `going` keeps the one it
-   * glided to for as long as it is seen.
+   * what they hold cut at it, and what `going` holds where it was. `coming` gets its own height back
+   * at the end; `going` keeps the one it glided to for as long as it is seen.
    */
   relay(going: HTMLElement, coming: HTMLElement): void {
     const engine = this.playing();
     if (engine === null) return;
-    const goingTop = laidOutTop(going);
-    const comingTop = laidOutTop(coming);
+    const goingTop = going.getBoundingClientRect().top - movedOf(going);
+    const comingTop = coming.getBoundingClientRect().top - movedOf(coming);
     const tops = new Map([
       [going, goingTop],
       [coming, comingTop],
@@ -637,25 +666,28 @@ export class Motion {
     const edge = { at: goingTop + heightOf(going) };
     const draw = (): void => {
       for (const [card, top] of tops) {
-        if (this.relays.get(card) === tween) card.style.height = `${String(edge.at - top)}px`;
+        // At the edge as it is drawn: the card that comes may still rise to its place.
+        const height = edge.at - top - movedOf(card);
+        if (this.relays.get(card) === draw) card.style.height = `${String(height)}px`;
       }
     };
-    const tween = engine.to(edge, {
+    engine.to(edge, {
       at: comingTop + heightOf(coming),
       duration: MOTION_SECONDS,
       ease: MOTION_EASES[this.curve()],
       onUpdate: draw,
       onComplete: () => {
         for (const card of tops.keys()) {
-          if (this.relays.get(card) === tween) this.relays.delete(card);
+          if (this.relays.get(card) === draw) this.relays.delete(card);
         }
         if (this.relays.has(coming)) return;
         coming.style.removeProperty('height');
         coming.style.removeProperty('overflow-y');
       },
     });
+    pinPlaced(going);
     for (const card of tops.keys()) {
-      this.relays.set(card, tween);
+      this.relays.set(card, draw);
       card.style.overflowY = 'clip';
     }
     draw();
@@ -826,6 +858,8 @@ export class Motion {
     // Everything read before anything is written, for the page to be laid out once.
     const draws = [...this.glides.values()].map(({ follow }) => follow());
     for (const draw of draws) draw();
+    // A card that comes may start to rise to its place only now (a step that enters).
+    for (const draw of new Set(this.relays.values())) draw();
   }
 
   /**

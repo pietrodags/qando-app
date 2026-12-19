@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
@@ -120,7 +121,7 @@ describe('Motion.relay', () => {
     expect(drawn(coming)).toBe(270);
   });
 
-  it('leaves out how far the card that comes still rises as it arrives', async () => {
+  it('ends the card that comes at the edge as it is drawn, while it rises to its place', async () => {
     const motion = await loaded();
     const going = card(500);
     // Drawn 12 px lower than it is laid out.
@@ -129,7 +130,51 @@ describe('Motion.relay', () => {
 
     motion.relay(going, coming);
 
-    expect(drawn(coming)).toBe(500);
+    expect(drawn(coming)).toBe(488);
+
+    coming.style.setProperty('translate', '0px 6px');
+    clock.advance(200);
+
+    expect(drawn(coming)).toBeCloseTo(500 - 230 * HALFWAY - 6, 1);
+  });
+
+  it('draws the card that comes again before the page shows, as it starts to rise', async () => {
+    const motion = await loaded();
+    const coming = card(270);
+    motion.relay(card(500), coming);
+
+    coming.dataset['top'] = '12';
+    coming.style.setProperty('translate', '0px 12px');
+    TestBed.inject(ApplicationRef).tick();
+
+    expect(drawn(coming)).toBe(488);
+  });
+
+  it('keeps what is placed against the edges of the card that goes where and as tall as it was', async () => {
+    const motion = await loaded();
+    const going = card(500);
+    going.style.position = 'relative';
+    const overlay = document.createElement('div');
+    Object.assign(overlay.style, { position: 'absolute', inset: '0px' });
+    Object.assign(overlay.dataset, { height: '480', top: '10' });
+    const inner = document.createElement('div');
+    inner.style.position = 'relative';
+    const placedInInner = document.createElement('span');
+    placedInInner.style.position = 'absolute';
+    inner.append(placedInInner);
+    const text = document.createElement('p');
+    going.append(overlay, inner, text);
+
+    motion.relay(going, card(270));
+    clock.advance(400);
+
+    expect([overlay.style.top, overlay.style.bottom, overlay.style.height]).toEqual([
+      '10px',
+      'auto',
+      '480px',
+    ]);
+    expect(placedInInner.style.top).toBe('');
+    expect(text.style.cssText).toBe('');
   });
 
   it('lays the card that comes out at its own height for what measures it as it will be', async () => {
