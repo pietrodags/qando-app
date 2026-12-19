@@ -13,7 +13,6 @@ import {
   linkedSignal,
   model,
   untracked,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import { type Glide, glideToTop } from './page-glide';
@@ -60,6 +59,13 @@ interface StepView {
   readonly returning: boolean;
   readonly content: boolean;
   readonly depth: number;
+}
+
+/** A step's own motion: its place's, and its body's as it folds or unfolds. */
+function motionsOf(step: HTMLElement): Animation[] {
+  return [step, step.querySelector('.body')].flatMap((moving) =>
+    moving && 'getAnimations' in moving ? moving.getAnimations() : [],
+  );
 }
 
 function shownOf(stack: Stack): number {
@@ -141,7 +147,6 @@ export class StepStack {
   });
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
-  private readonly folded = viewChild.required<ElementRef<HTMLElement>>('folded');
   private glide: Glide | null = null;
 
   constructor() {
@@ -185,21 +190,25 @@ export class StepStack {
   }
 
   /**
-   * How much higher on the page `element`, in the current card, will be once the steps above the
-   * card have folded into their tabs: while one still folds, the card sits lower than it will,
-   * for as long as the motion lasts. 0 when nothing above it moves, and for what is not in the
-   * card.
+   * What `measure` reads with every step laid out where its motion ends (the steps above the card
+   * folded into their tabs, the card grown from its tab), then laid out back. What moves inside a
+   * step is not the stack's: `Motion.still` lays that out.
    */
-  rise(element: Element): number {
-    const steps = this.elements();
-    const current = this.current();
-    const card = steps[current - 1]?.nativeElement;
-    if (!card?.contains(element)) return 0;
-    // The room a tab takes on the page, read from a folded step that never moves.
-    const folded = this.folded().nativeElement;
-    const tab = folded.offsetHeight + parseFloat(getComputedStyle(folded).marginBottom);
-    const settledTop = (steps[0]?.nativeElement.offsetTop ?? 0) + (current - 1) * tab;
-    return card.offsetTop - settledTop;
+  still<T>(measure: () => T): T {
+    const held = this.elements()
+      .flatMap(({ nativeElement }) => motionsOf(nativeElement))
+      .map((animation) => ({ animation, time: animation.currentTime }));
+    for (const { animation } of held) {
+      const end = animation.effect?.getComputedTiming().endTime;
+      if (end !== undefined) animation.currentTime = end;
+    }
+    try {
+      return measure();
+    } finally {
+      // Back before any microtask or frame: the browser ends a motion, and draws it, only if it is
+      // still at its end then.
+      for (const { animation, time } of held) animation.currentTime = time;
+    }
   }
 
   /**
@@ -227,11 +236,8 @@ export class StepStack {
   }
 
   private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
-    const running = [element, element.querySelector('.body')].flatMap((moving) =>
-      moving && 'getAnimations' in moving ? moving.getAnimations() : [],
-    );
     const waits = [
-      ...running.map((animation) => animation.finished),
+      ...motionsOf(element).map((animation) => animation.finished),
       // The steps that go leave the page only once it has glided to its top: a page shorter under
       // its scroll would be put back by the browser at once, everything on it jumping.
       ...(this.glide ? [this.glide.done] : []),

@@ -163,6 +163,12 @@ describe('StepStack', () => {
     expect(literalValues(stackStyles)).toEqual([]);
   });
 
+  it('moves every part of a step, going forward or back, in one time and on one curve', () => {
+    const timings = new Set(stackStyles.match(/--q-step-[a-z-]*(?:duration|easing)/g));
+
+    expect(timings).toEqual(new Set(['--q-step-duration', '--q-step-easing']));
+  });
+
   it('shows the current step, labelled, and nothing of the steps after it', () => {
     const card = element().querySelector('.card');
 
@@ -551,67 +557,72 @@ describe('StepStack', () => {
     });
   });
 
-  describe('how much higher the card will be once the steps above it have folded', () => {
-    /**
-     * A folded step is 76 px tall and goes 24 px under the next one (the card's rounded top): each
-     * tab takes 52 px of the page.
-     */
-    function layOut(tops: readonly number[]): void {
-      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return tops[steps().indexOf(this)] ?? 0;
-      });
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return this.classList.contains('folded') ? 76 : 0;
-      });
-      const computed = window.getComputedStyle.bind(window);
-      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
-        element.classList.contains('folded')
-          ? ({ marginBottom: '-24px' } as CSSStyleDeclaration)
-          : computed(element, pseudo),
-      );
-    }
-
+  describe('a measure of the steps as they will be once still', () => {
     function stack(): StepStack {
       return fixture.debugElement.query(By.directive(StepStack)).componentInstance as StepStack;
     }
 
-    function inCard(): Element {
-      const found = cards()[0]?.querySelector('p');
-      if (!found) throw new Error('Nothing in the card');
-      return found;
+    function moving(transitions: ReadonlyMap<Element | undefined | null, TestTransition[]>): void {
+      vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+        return transitions.get(this) ?? [];
+      });
     }
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
+    function at(time: number): TestTransition {
+      const transition = new TestTransition('padding-top', 400);
+      transition.currentTime = time;
+      return transition;
+    }
 
-    it("is how much lower the card sits than a tab's room for each step above it", async () => {
+    it('reads what the measure reads with every motion of the steps and of their bodies at its end, then puts them back', async () => {
       motion.start();
       await goTo(3);
-      // The first step starts 10 px down; the second still folds: the card is not yet at 114.
-      layOut([10, 62, 310]);
+      const [first, second, card] = steps();
+      const tab = at(100);
+      const fold = at(150);
+      const grows = at(50);
+      moving(
+        new Map([
+          [first, [tab]],
+          [second?.querySelector('.body'), [fold]],
+          [card, [grows]],
+        ]),
+      );
 
-      expect(stack().rise(inCard())).toBe(196);
+      const read = stack().still(() => [tab, fold, grows].map(({ currentTime }) => currentTime));
+
+      expect(read).toEqual([400, 400, 400]);
+      expect([tab, fold, grows].map(({ currentTime }) => currentTime)).toEqual([100, 150, 50]);
     });
 
-    it('is nothing once they have folded', async () => {
-      await goTo(3);
-      layOut([10, 62, 114]);
-
-      expect(stack().rise(inCard())).toBe(0);
-    });
-
-    it('is nothing for what is not in the card', async () => {
+    it('leaves the motion of what a step holds where it is', async () => {
       motion.start();
       await goTo(3);
-      layOut([10, 62, 310]);
+      const inside = at(100);
+      moving(new Map([[cards()[0]?.querySelector('p'), [inside]]]));
 
-      expect(stack().rise(tabs()[0] ?? element())).toBe(0);
-      expect(stack().rise(document.body)).toBe(0);
+      expect(stack().still(() => inside.currentTime)).toBe(100);
+    });
+
+    it('puts the motions back also when the measure fails', async () => {
+      motion.start();
+      await goTo(3);
+      const grows = at(50);
+      moving(new Map([[cards()[0], [grows]]]));
+
+      expect(() =>
+        stack().still(() => {
+          throw new Error('failed');
+        }),
+      ).toThrow('failed');
+      expect(grows.currentTime).toBe(50);
+    });
+
+    it('reads what the measure reads when nothing moves', async () => {
+      await goTo(3);
+      await motion.end();
+
+      expect(stack().still(() => 'read')).toBe('read');
     });
   });
 

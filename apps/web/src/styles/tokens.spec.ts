@@ -232,6 +232,11 @@ describe('design tokens', () => {
     expect(token('--q-chatgpt-logo')).toBe(token('--q-text'));
   });
 
+  it("moves the steps in the motion's time and on its smooth curve, GSAP's power2.out written for CSS", () => {
+    expect(token('--q-step-duration')).toBe('400ms');
+    expect(token('--q-step-easing')).toBe('cubic-bezier(0.333, 1, 0.667, 1)');
+  });
+
   it("turns every duration off when the user prefers reduced motion, but the loading spinner's pulse, which plays then in place of its turn, and its wait, which is not motion", () => {
     const block = /@media \(prefers-reduced-motion: reduce\)\s*\{(?:\s*:root\s*\{)?([^}]*)\}/;
     const reduced = [tokensSource, landingSource]

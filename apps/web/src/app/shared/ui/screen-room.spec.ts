@@ -12,6 +12,7 @@ import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { installResizeObserver as installDrawingObserver } from '../../../test/resize-observer';
+import { TestTransition } from '../../../test/scrolling-page';
 import { restoreWindow, setWindow } from '../../../test/window-values';
 import { Grow, Motion, Swap } from './motion';
 import { screenRoom } from './screen-room';
@@ -164,8 +165,11 @@ describe('screenRoom', () => {
   let scrolled: number;
   let innerHeight: number;
   let heightReads: number;
+  /** How far under the boxes what ends the step ends. */
+  let endBelow: () => number;
 
   beforeEach(() => {
+    endBelow = () => BELOW;
     stepTop = 0;
     boxesDown = 400;
     scrolled = 0;
@@ -182,7 +186,7 @@ describe('screenRoom', () => {
       const boxTop = top + boxesDown;
       if (this.classList.contains('long')) return { top: boxTop, bottom: boxTop + 100 } as DOMRect;
       if (this.classList.contains('box')) return { top: boxTop, bottom: boxTop + 50 } as DOMRect;
-      if (this.classList.contains('end')) return { bottom: boxTop + 100 + BELOW } as DOMRect;
+      if (this.classList.contains('end')) return { bottom: boxTop + 100 + endBelow() } as DOMRect;
       if (this.classList.contains('aside'))
         return { height: Number(this.dataset['height']) } as DOMRect;
       if (this.classList.contains('card')) return { bottom: boxTop + 100 + BELOW + 30 } as DOMRect;
@@ -276,35 +280,30 @@ describe('screenRoom', () => {
     expect(room(fixture)).toBe(190);
   });
 
-  it('measures the boxes of a step in a stack where they will be once the steps above have folded', async () => {
-    // The first step is a tab still folding: the card starts 150 px down, and will start 52 px
-    // down once that tab takes only its room (76 px tall, 24 px under the card).
-    const fixture = TestBed.createComponent(Stack);
-    const steps = (): Element[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('section.step'));
-    const tops = [0, 150];
+  it('measures the boxes of a step in a stack as they will be once the stack is still: the steps above folded, the card grown', async () => {
+    // While the stack moves, the boxes start 250 px down the page and their step ends 40 px above
+    // their bottom; once still, 152 px down and 100 px under it.
+    boxesDown = 100;
+    const grows = new TestTransition('padding-top', 400);
+    grows.currentTime = 200;
+    const still = (): boolean => grows.currentTime === 400;
+    vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+      return this.matches('section.step.card') ? [grows] : [];
+    });
     vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return tops[steps().indexOf(this)] ?? 0;
+      return this.matches('app-boxes') ? (still() ? 52 : 150) : 0;
     });
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      return this.classList.contains('folded') ? 76 : 0;
-    });
-    const computed = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
-      element.classList.contains('folded')
-        ? ({ marginBottom: '-24px' } as CSSStyleDeclaration)
-        : computed(element, pseudo),
-    );
+    endBelow = () => (still() ? BELOW : -40);
+    const fixture = TestBed.createComponent(Stack);
     await fixture.whenStable();
     const boxes = fixture.debugElement.query(By.directive(StackedBoxes))
       .componentInstance as StackedBoxes;
 
-    // 600 − 10 − (400 − (150 − 52)) − 100.
-    expect(boxes.room()).toBe(188);
+    // 600 − 10 − (52 + 100) − 100.
+    expect(boxes.room()).toBe(338);
+    expect(grows.currentTime).toBe(200);
   });
 
   it('gives no room while it is not active, and measures once it is', async () => {

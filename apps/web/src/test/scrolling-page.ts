@@ -68,11 +68,17 @@ export class TestTransition extends EventTarget implements Animation {
   private progress: number | null = 0;
   private settle: (cut: boolean) => void = () => undefined;
 
-  /** `transitionProperty`: what the transition moves, a step's fold unless said. */
-  constructor(readonly transitionProperty = 'grid-template-rows') {
+  /**
+   * `transitionProperty`: what the transition moves, a step's fold unless said; `endTime`: when it
+   * ends, in milliseconds.
+   */
+  constructor(
+    readonly transitionProperty = 'grid-template-rows',
+    endTime = 400,
+  ) {
     super();
     this.effect = {
-      getComputedTiming: () => ({ progress: this.progress }),
+      getComputedTiming: () => ({ progress: this.progress, endTime }),
       getTiming: () => ({}),
       updateTiming: () => undefined,
     };
