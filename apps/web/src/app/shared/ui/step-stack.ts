@@ -24,11 +24,9 @@ import { type Glide, glideToTop } from './page-glide';
  */
 export const STEP_CARD = '.card';
 
-const STACK = 'app-step-stack';
-
 /** What draws the card `element` is: a stack's current step, and anything else itself. */
 export function cardOf(element: HTMLElement): HTMLElement {
-  if (!element.matches(STACK)) return element;
+  if (!element.matches('app-step-stack')) return element;
   return element.querySelector<HTMLElement>(`:scope > ${STEP_CARD}`) ?? element;
 }
 
@@ -100,7 +98,7 @@ function settled(stack: Stack, n: number, motion: Motion): Stack {
  * once.
  */
 @Component({
-  selector: STACK,
+  selector: 'app-step-stack',
   imports: [NgTemplateOutlet],
   templateUrl: './step-stack.html',
   styleUrl: './step-stack.scss',

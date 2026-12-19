@@ -174,10 +174,11 @@ async function expectOneCard(
   }
   const held = drawn.flatMap(({ going }) => (going ? [going.held] : []));
   expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1);
-  const bottoms = drawn.flatMap(({ coming }) => (coming ? [coming.bottom] : []));
-  const ended = drawn[0]?.going?.bottom ?? NaN;
-  expect(Math.abs((bottoms[0] ?? NaN) - ended)).toBeLessThan(1);
-  expectSmooth(bottoms, (bottoms.at(-1) ?? NaN) - ended);
+  const edge = drawn.flatMap(({ going, coming }) => {
+    const card = going ?? coming;
+    return card ? [card.bottom] : [];
+  });
+  expectSmooth(edge, (edge.at(-1) ?? NaN) - (edge[0] ?? NaN));
 }
 
 async function toLastStep(page: Page): Promise<void> {

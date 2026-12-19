@@ -153,7 +153,7 @@ describe('Motion.relay', () => {
   });
 
   it('ends the card that comes at the edge as it is drawn, while what holds it rises', async () => {
-    // jsdom has none: this one reads the rise of a `matrix(…)`, as the browser computes a transform.
+    // jsdom has none: this one reads the rise of a `matrix(…)`, as browsers compute a transform.
     vi.stubGlobal(
       'DOMMatrixReadOnly',
       class {
@@ -192,20 +192,26 @@ describe('Motion.relay', () => {
 
   it('keeps what is placed against the edges of the card that goes where and as tall as it was', async () => {
     const motion = await loaded();
-    const going = card(500);
+    const going = card(500, 100);
     going.style.position = 'relative';
+    Object.defineProperty(going, 'clientTop', { value: 2 });
     const overlay = document.createElement('div');
     Object.assign(overlay.style, { position: 'absolute', inset: '0px' });
-    Object.assign(overlay.dataset, { height: '480', top: '10' });
+    Object.assign(overlay.dataset, { height: '480', top: '112' });
     const inner = document.createElement('div');
     inner.style.position = 'relative';
     const placedInInner = document.createElement('span');
     placedInInner.style.position = 'absolute';
     inner.append(placedInInner);
+    const wrapper = document.createElement('div');
+    const placedThroughWrapper = document.createElement('span');
+    placedThroughWrapper.style.position = 'absolute';
+    Object.assign(placedThroughWrapper.dataset, { height: '20', top: '150' });
+    wrapper.append(placedThroughWrapper);
     const text = document.createElement('p');
-    going.append(overlay, inner, text);
+    going.append(overlay, inner, wrapper, text);
 
-    motion.relay(going, card(270));
+    motion.relay(going, card(270, 100));
     clock.advance(400);
 
     expect([overlay.style.top, overlay.style.bottom, overlay.style.height]).toEqual([
@@ -213,8 +219,21 @@ describe('Motion.relay', () => {
       'auto',
       '480px',
     ]);
+    expect(placedThroughWrapper.style.top).toBe('48px');
     expect(placedInInner.style.top).toBe('');
     expect(text.style.cssText).toBe('');
+  });
+
+  it('leaves alone what is placed against a box further out than the card that goes', async () => {
+    const motion = await loaded();
+    const going = card(500);
+    const placed = document.createElement('div');
+    placed.style.position = 'absolute';
+    going.append(placed);
+
+    motion.relay(going, card(270));
+
+    expect(placed.style.cssText).toBe('position: absolute;');
   });
 
   it('lays the card that comes out at its own height for what measures it as it will be', async () => {
@@ -228,11 +247,23 @@ describe('Motion.relay', () => {
 
   it('lays the card that goes out at the height it glides to, for what measures it as it will be', async () => {
     const motion = await loaded();
-    const going = card(500);
+    const going = card(500, 100);
 
-    motion.relay(going, card(270));
+    motion.relay(going, card(270, 100));
 
     expect(motion.growth(going)).toBe(-230);
+  });
+
+  it('leaves a card that glides as it is drawn for what measures elsewhere', async () => {
+    const motion = await loaded();
+    const going = card(500);
+    motion.relay(going, card(270));
+    clock.advance(200);
+    const elsewhere = document.createElement('div');
+    document.body.append(elsewhere);
+
+    expect(motion.still(elsewhere, () => drawn(going))).toBeCloseTo(500 - 230 * HALFWAY, 1);
+    elsewhere.remove();
   });
 
   it('glides a card that gives way while it still comes on from where it is drawn, and the one before it to its end', async () => {
@@ -253,6 +284,7 @@ describe('Motion.relay', () => {
     expect(drawn(second)).toBe(350);
     expect(drawn(third)).toBe(350);
     expect(third.style.height).toBe('');
+    expect(second.style.overflowY).toBe('clip');
   });
 
   it('moves nothing before its engine has loaded', () => {
