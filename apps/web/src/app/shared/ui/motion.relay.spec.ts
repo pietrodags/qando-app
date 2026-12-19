@@ -25,6 +25,7 @@ describe('Motion.relay', () => {
     clock.uninstall();
     box.remove();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function card(height: number, top = 0): HTMLElement {
@@ -136,6 +137,32 @@ describe('Motion.relay', () => {
     clock.advance(200);
 
     expect(drawn(coming)).toBeCloseTo(500 - 230 * HALFWAY - 6, 1);
+  });
+
+  it('ends the card that comes at the edge as it is drawn, while what holds it rises', async () => {
+    // jsdom has none: this one reads the rise of a `matrix(…)`, as the browser computes a transform.
+    vi.stubGlobal(
+      'DOMMatrixReadOnly',
+      class {
+        readonly m42: number;
+        constructor(transform: string) {
+          this.m42 = Number(/^matrix\((.*)\)$/.exec(transform)?.[1]?.split(',')[5]);
+        }
+      },
+    );
+    const motion = await loaded();
+    const going = card(500);
+    const coming = card(270, 30);
+    const step = document.createElement('div');
+    box.append(step);
+    step.append(coming);
+    step.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 30)');
+
+    motion.relay(going, coming);
+    step.style.setProperty('transform', 'matrix(1, 0, 0, 1, 0, 15)');
+    clock.advance(200);
+
+    expect(drawn(coming)).toBeCloseTo(500 - 230 * HALFWAY - 15, 1);
   });
 
   it('draws the card that comes again before the page shows, as it starts to rise', async () => {
