@@ -61,10 +61,40 @@ interface StepView {
   readonly depth: number;
 }
 
-/** A step's own motion: its place's, and its body's as it folds or unfolds. */
-function motionsOf(step: HTMLElement): Animation[] {
-  return [step, step.querySelector('.body')].flatMap((moving) =>
-    moving && 'getAnimations' in moving ? moving.getAnimations() : [],
+interface End {
+  readonly element: HTMLElement;
+  readonly keyframe: Keyframe;
+}
+
+/** Where `element`'s CSS transitions end, `ends` in place of what they say; `null` when none runs. */
+function endOf(element: HTMLElement, ends: Keyframe = {}): End | null {
+  const transitions = element
+    .getAnimations()
+    .filter((animation) => 'transitionProperty' in animation);
+  if (transitions.length === 0) return null;
+  const keyframe: Keyframe = Object.assign(
+    {},
+    ...transitions.map(({ effect }) => (effect as KeyframeEffect).getKeyframes().at(-1)),
+    ends,
+  );
+  return { element, keyframe };
+}
+
+/**
+ * Holds an element at its end by an animation of its own over its transitions, which the caller
+ * cancels: a transition moved to its end instead is no longer WebKit's own, and a change of step
+ * meanwhile runs a second one beside it.
+ */
+function hold({ element, keyframe }: End): Animation {
+  return element.animate(
+    [
+      { ...keyframe, offset: 0 },
+      { ...keyframe, offset: 1 },
+    ],
+    {
+      duration: 1,
+      fill: 'both',
+    },
   );
 }
 
@@ -191,23 +221,31 @@ export class StepStack {
 
   /**
    * What `measure` reads with every step laid out where its motion ends (the steps above the card
-   * folded into their tabs, the card grown from its tab), then laid out back. What moves inside a
-   * step is not the stack's: `Motion.still` lays that out.
+   * folded into their tabs, the card grown from its tab), then laid out back, its motion going on
+   * untouched. What moves inside a step is not the stack's: `Motion.still` lays that out.
    */
   still<T>(measure: () => T): T {
-    const held = this.elements()
-      .flatMap(({ nativeElement }) => motionsOf(nativeElement))
-      .map((animation) => ({ animation, time: animation.currentTime }));
-    for (const { animation } of held) {
-      const end = animation.effect?.getComputedTiming().endTime;
-      if (end !== undefined) animation.currentTime = end;
-    }
+    const views = this.shown();
+    // Every end read before anything is held: WebKit tells of no motion inside an element that has
+    // just been given an animation.
+    const ends = this.elements().flatMap(({ nativeElement: step }, index) => {
+      const body = step.querySelector<HTMLElement>('.body');
+      const content = body?.querySelector('.content');
+      const height = views[index]?.folded ? 0 : (content?.getBoundingClientRect().height ?? 0);
+      return [
+        endOf(step),
+        // Held by its height, which what it holds gives at once (laid out whole as it folds), not
+        // where its rows' transition says it ends: WebKit holds no rows by an animation, and
+        // Chromium gives that end in the pixels of what the step held as it started, which a
+        // column opened since makes taller.
+        body && endOf(body, { height: `${String(height)}px` }),
+      ];
+    });
+    const holds = ends.map((end) => end && hold(end));
     try {
       return measure();
     } finally {
-      // Back before any microtask or frame: the browser ends a motion, and draws it, only if it is
-      // still at its end then.
-      for (const { animation, time } of held) animation.currentTime = time;
+      for (const hold of holds) hold?.cancel();
     }
   }
 
@@ -236,8 +274,11 @@ export class StepStack {
   }
 
   private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
+    const running = [element, element.querySelector('.body')].flatMap((moving) =>
+      moving && 'getAnimations' in moving ? moving.getAnimations() : [],
+    );
     const waits = [
-      ...motionsOf(element).map((animation) => animation.finished),
+      ...running.map((animation) => animation.finished),
       // The steps that go leave the page only once it has glided to its top: a page shorter under
       // its scroll would be put back by the browser at once, everything on it jumping.
       ...(this.glide ? [this.glide.done] : []),

@@ -117,6 +117,23 @@ class RunningAnimation extends EventTarget implements Animation {
   updatePlaybackRate(): void {}
 }
 
+interface Hold {
+  readonly element: Element;
+  readonly keyframes: Keyframe[];
+  cancelled: boolean;
+}
+
+/** What `animate` gives while it stands in for the browser's: it tells when it is cancelled. */
+class HeldAnimation extends RunningAnimation {
+  constructor(private readonly hold: Hold) {
+    super(new Promise(() => undefined));
+  }
+
+  override cancel(): void {
+    this.hold.cancelled = true;
+  }
+}
+
 describe('StepStack', () => {
   let fixture: ComponentFixture<Host>;
 
@@ -558,71 +575,147 @@ describe('StepStack', () => {
   });
 
   describe('a measure of the steps as they will be once still', () => {
+    let holds: Hold[];
+
+    beforeEach(() => {
+      holds = [];
+      HTMLElement.prototype.animate = function (this: HTMLElement, keyframes) {
+        const hold: Hold = { element: this, keyframes: keyframes as Keyframe[], cancelled: false };
+        holds.push(hold);
+        return new HeldAnimation(hold);
+      };
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
+
     function stack(): StepStack {
       return fixture.debugElement.query(By.directive(StepStack)).componentInstance as StepStack;
     }
 
-    function moving(transitions: ReadonlyMap<Element | undefined | null, TestTransition[]>): void {
+    function moving(transitions: ReadonlyMap<Element | undefined | null, Animation[]>): void {
       vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
         return transitions.get(this) ?? [];
       });
     }
 
-    function at(time: number): TestTransition {
-      const transition = new TestTransition('padding-top', 400);
-      transition.currentTime = time;
-      return transition;
+    /** What is held, at both ends of its hold, element by element, while the measure reads. */
+    function heldWhile(): Map<Element, Keyframe[]> {
+      return stack().still(
+        () =>
+          new Map(
+            holds
+              .filter(({ cancelled }) => !cancelled)
+              .map(({ element, keyframes }) => [element, keyframes]),
+          ),
+      );
     }
 
-    it('reads what the measure reads with every motion of the steps and of their bodies at its end, then puts them back', async () => {
+    it('holds every step and its body where their transitions end while the measure reads, then lets them go', async () => {
       motion.start();
       await goTo(3);
-      const [first, second, card] = steps();
-      const tab = at(100);
-      const fold = at(150);
-      const grows = at(50);
+      const [first, , card] = steps();
+      if (!first || !card) throw new Error('No steps');
       moving(
         new Map([
-          [first, [tab]],
-          [second?.querySelector('.body'), [fold]],
-          [card, [grows]],
+          [
+            first,
+            [
+              new TestTransition('padding-top', { paddingTop: '74px' }),
+              new TestTransition('margin-bottom', { marginBottom: '-24px' }),
+            ],
+          ],
+          [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
         ]),
       );
 
-      const read = stack().still(() => [tab, fold, grows].map(({ currentTime }) => currentTime));
+      const held = heldWhile();
 
-      expect(read).toEqual([400, 400, 400]);
-      expect([tab, fold, grows].map(({ currentTime }) => currentTime)).toEqual([100, 150, 50]);
+      expect([...held.keys()]).toEqual([first, card]);
+      for (const keyframes of [held.get(first), held.get(card)]) {
+        expect(keyframes?.map(({ offset }) => offset)).toEqual([0, 1]);
+      }
+      expect(held.get(first)?.[0]).toMatchObject({ paddingTop: '74px', marginBottom: '-24px' });
+      expect(held.get(first)?.[1]).toMatchObject({ paddingTop: '74px', marginBottom: '-24px' });
+      expect(held.get(card)?.[1]).toMatchObject({ paddingTop: '55px' });
+      expect(holds.every(({ cancelled }) => cancelled)).toBe(true);
     });
 
-    it('leaves the motion of what a step holds where it is', async () => {
+    it('holds the body of the card as tall as what it holds, and that of a tab at none, wherever their folds say they end', async () => {
       motion.start();
-      await goTo(3);
-      const inside = at(100);
-      moving(new Map([[cards()[0]?.querySelector('p'), [inside]]]));
+      await goTo(2);
+      const [tabBody, cardBody] = steps().map((step) => step.querySelector('.body'));
+      if (!tabBody || !cardBody) throw new Error('No bodies');
+      const content = cardBody.querySelector('.content');
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return { height: this === content ? 344.59375 : 0 } as DOMRect;
+      });
+      const folds = (end: string): TestTransition[] => [
+        new TestTransition('grid-template-rows', { gridTemplateRows: end }),
+      ];
+      moving(
+        new Map([
+          [tabBody, folds('0px')],
+          [cardBody, folds('143.5px')],
+        ]),
+      );
 
-      expect(stack().still(() => inside.currentTime)).toBe(100);
+      const held = heldWhile();
+
+      expect(held.get(tabBody)?.[0]).toMatchObject({ height: '0px' });
+      expect(held.get(cardBody)?.[0]).toMatchObject({ height: '344.59375px' });
+      expect(held.get(cardBody)?.[1]).toMatchObject({ height: '344.59375px' });
     });
 
-    it('puts the motions back also when the measure fails', async () => {
+    it('holds a body also where, as WebKit does, the browser tells of no motion inside a step it has just been told to hold', async () => {
+      motion.start();
+      await goTo(2);
+      const [, card] = steps();
+      const body = card?.querySelector('.body');
+      if (!card || !body) throw new Error('No card');
+      const transitions = new Map<Element, Animation[]>([
+        [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
+        [body, [new TestTransition('grid-template-rows')]],
+      ]);
+      vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+        const inHeld = holds.some(
+          ({ element, cancelled }) => !cancelled && element !== this && element.contains(this),
+        );
+        return inHeld ? [] : (transitions.get(this) ?? []);
+      });
+
+      expect([...heldWhile().keys()]).toEqual([card, body]);
+    });
+
+    it('holds nothing that is not a transition of a step or of its body', async () => {
       motion.start();
       await goTo(3);
-      const grows = at(50);
-      moving(new Map([[cards()[0], [grows]]]));
+      moving(
+        new Map<Element | undefined, Animation[]>([
+          [cards()[0]?.querySelector('p') ?? undefined, [new TestTransition('padding-top')]],
+          [steps()[0], [new RunningAnimation(new Promise(() => undefined))]],
+        ]),
+      );
 
+      expect(heldWhile().size).toBe(0);
+    });
+
+    it('reads what the measure reads, and lets the steps go also when it fails', async () => {
+      motion.start();
+      await goTo(3);
+      moving(new Map([[cards()[0], [new TestTransition('padding-top')]]]));
+
+      expect(stack().still(() => 'read')).toBe('read');
       expect(() =>
         stack().still(() => {
           throw new Error('failed');
         }),
       ).toThrow('failed');
-      expect(grows.currentTime).toBe(50);
-    });
-
-    it('reads what the measure reads when nothing moves', async () => {
-      await goTo(3);
-      await motion.end();
-
-      expect(stack().still(() => 'read')).toBe('read');
+      expect(holds).toHaveLength(2);
+      expect(holds.every(({ cancelled }) => cancelled)).toBe(true);
     });
   });
 

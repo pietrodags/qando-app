@@ -198,6 +198,7 @@ describe('screenRoom', () => {
     vi.restoreAllMocks();
     restoreWindow();
     Reflect.deleteProperty(window, 'ResizeObserver');
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   });
 
   async function render(prepare?: (host: Host) => void): Promise<ComponentFixture<Host>> {
@@ -284,11 +285,20 @@ describe('screenRoom', () => {
     // While the stack moves, the boxes start 250 px down the page and their step ends 40 px above
     // their bottom; once still, 152 px down and 100 px under it.
     boxesDown = 100;
-    const grows = new TestTransition('padding-top', 400);
-    grows.currentTime = 200;
-    const still = (): boolean => grows.currentTime === 400;
+    let held = false;
+    const hold = new TestTransition('padding-top');
+    hold.cancel = () => {
+      held = false;
+    };
+    HTMLElement.prototype.animate = function (this: HTMLElement) {
+      held ||= this.matches('section.step.card');
+      return hold;
+    };
+    const still = (): boolean => held;
     vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
-      return this.matches('section.step.card') ? [grows] : [];
+      return this.matches('section.step.card')
+        ? [new TestTransition('padding-top', { paddingTop: '55px' })]
+        : [];
     });
     vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
       this: HTMLElement,
@@ -303,7 +313,7 @@ describe('screenRoom', () => {
 
     // 600 − 10 − (52 + 100) − 100.
     expect(boxes.room()).toBe(338);
-    expect(grows.currentTime).toBe(200);
+    expect(held).toBe(false);
   });
 
   it('gives no room while it is not active, and measures once it is', async () => {
