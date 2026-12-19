@@ -22,9 +22,9 @@ const keepers = new WeakMap<HTMLElement, object>();
  * On what a card takes the place of, a branch of an `@if` or a `@switch`, in a box that holds
  * nothing else (`give-way.box`, in the page's stylesheet): it stays under the card as the card
  * comes, both gliding as one card from its height to the card's (`Motion.relay`), the page going
- * to its top meanwhile. The pieces of a card that arrives (`arrival.card`)
- * wait for its words to be covered. It leaves at once with nothing to give way to, as when the
- * page goes, or only a wait (`LoadingState`), which `PageScroll` takes the page back through.
+ * to its top meanwhile. The pieces of a card that arrives (`arrival.card`) wait for its words to
+ * be covered. It leaves at once with nothing to give way to, as when the page goes, or only a wait
+ * (`LoadingState`), which `PageScroll` takes the page back through.
  */
 @Directive({ selector: '[appGiveWay]', host: { '(animate.leave)': 'leave($event)' } })
 export class GiveWay {
@@ -56,8 +56,7 @@ export class GiveWay {
       return;
     }
     for (const each of coming) each.style.setProperty('--q-arrive-wait', 'var(--q-duration-quick)');
-    // Its room kept until it goes, as its card glides to the other's height: a page made shorter
-    // as it glides to its top would be cut there.
+    // As tall until it goes, though its card glides to the other's height: for the reason below.
     const keeper = {};
     keepers.set(box, keeper);
     box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
@@ -75,7 +74,6 @@ export class GiveWay {
     // A page made shorter before it is at its top would jump: the browser puts it at its new end.
     void Promise.allSettled([fade.finished, glide?.done]).then(() => {
       going.unsubscribe();
-      // A card that came in its place may be giving way in its turn, with the room it keeps.
       if (keepers.get(box) === keeper) box.style.removeProperty('min-height');
       leaveNow();
     });

@@ -129,10 +129,6 @@ function roomOf(part: Element, height = heightOf(part)): number {
   return height + (parseFloat(marginTop) || 0) + (parseFloat(marginBottom) || 0);
 }
 
-/**
- * How far what moves `element` and its boxes up or down (`translate`, `transform`, as it arrives)
- * draws it from where it is laid out.
- */
 function movedOf(element: Element): number {
   let moved = 0;
   for (let at: Element | null = element; at !== null; at = at.parentElement) {
@@ -160,7 +156,6 @@ function pinPlaced(card: HTMLElement): void {
   }
 }
 
-/** The box `element`, placed absolutely, is placed in: the nearest one around it that is placed. */
 function placedIn(element: HTMLElement): Element | null {
   let around = element.parentElement;
   while (around !== null && getComputedStyle(around).position === 'static') {
@@ -193,6 +188,13 @@ interface Glide {
   readonly cut: ReadonlySet<HTMLElement>;
 }
 
+interface Relayed {
+  /** Reads where its card is to be drawn; the function it returns draws it there. */
+  readonly follow: () => () => void;
+  /** How tall its card will be once still: its own height (`null`), or the one it glides to. */
+  readonly still: number | null;
+}
+
 interface Crossfade {
   readonly fadeIn: Tween;
   readonly finish: () => void;
@@ -214,11 +216,8 @@ export class Motion {
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
   /** Each list whose rows glide to new places (`reorder`), and their glide. */
   private readonly reorders = new Map<HTMLElement, Tween>();
-  /**
-   * Each card that glides as one with another (`relay`), and what draws it at the edge as it is now:
-   * that of the last relay it is in.
-   */
-  private readonly relays = new Map<HTMLElement, () => void>();
+  /** Each card that glides as one with another (`relay`), as the last relay it is in draws it. */
+  private readonly relays = new Map<HTMLElement, Relayed>();
   /** Each block that folds or unfolds, and the end it goes to. */
   private readonly unfoldings = new Map<HTMLElement, 'unfolded' | 'folded'>();
   private readonly drawn = new WeakMap<Element, number>();
@@ -417,13 +416,16 @@ export class Motion {
    * then laid out back.
    */
   still<T>(within: Element, measure: () => T): T {
-    const gliding = [...this.glides.keys(), ...this.relays.keys()].filter((box) =>
-      within.contains(box),
-    );
-    if (gliding.length === 0) return measure();
+    const gliding = [...this.glides.keys()].filter((box) => within.contains(box));
+    const relayed = [...this.relays].filter(([card]) => within.contains(card));
+    if (gliding.length === 0 && relayed.length === 0) return measure();
     const scrolled = window.scrollY;
+    gliding.push(...relayed.map(([card]) => card));
     const heights = gliding.map((box) => box.style.height);
     for (const box of gliding) box.style.removeProperty('height');
+    for (const [card, { still }] of relayed) {
+      if (still !== null) card.style.height = `${String(still)}px`;
+    }
     try {
       return measure();
     } finally {
@@ -651,8 +653,8 @@ export class Motion {
   /**
    * `going`, a card that gives way, and `coming`, the card that takes its place over it, glide as
    * one card from `going`'s height to `coming`'s: both drawn down to one bottom edge, which moves,
-   * what they hold cut at it, and what `going` holds where it was. `coming` gets its own height back
-   * at the end; `going` keeps the one it glided to for as long as it is seen.
+   * what they hold cut at it, and what `going` holds where it was. `coming` gets its own height
+   * back at the end; `going` keeps the one it glided to for as long as it is seen.
    */
   relay(going: HTMLElement, coming: HTMLElement): void {
     const engine = this.playing();
@@ -664,21 +666,28 @@ export class Motion {
       [coming, comingTop],
     ]);
     const edge = { at: goingTop + heightOf(going) };
-    const draw = (): void => {
-      for (const [card, top] of tops) {
-        // At the edge as it is drawn: the card that comes may still rise to its place.
-        const height = edge.at - top - movedOf(card);
-        if (this.relays.get(card) === draw) card.style.height = `${String(height)}px`;
-      }
+    const to = comingTop + heightOf(coming);
+    const follow = (): (() => void) => {
+      // At the edge as it is drawn: the card that comes may still rise to its place.
+      const heights = [...tops].map(
+        ([card, top]) => [card, edge.at - top - movedOf(card)] as const,
+      );
+      return () => {
+        for (const [card, height] of heights) {
+          if (this.relays.get(card)?.follow === follow) card.style.height = `${String(height)}px`;
+        }
+      };
     };
     engine.to(edge, {
-      at: comingTop + heightOf(coming),
+      at: to,
       duration: MOTION_SECONDS,
       ease: MOTION_EASES[this.curve()],
-      onUpdate: draw,
+      onUpdate: () => {
+        follow()();
+      },
       onComplete: () => {
         for (const card of tops.keys()) {
-          if (this.relays.get(card) === draw) this.relays.delete(card);
+          if (this.relays.get(card)?.follow === follow) this.relays.delete(card);
         }
         if (this.relays.has(coming)) return;
         coming.style.removeProperty('height');
@@ -686,11 +695,10 @@ export class Motion {
       },
     });
     pinPlaced(going);
-    for (const card of tops.keys()) {
-      this.relays.set(card, draw);
-      card.style.overflowY = 'clip';
-    }
-    draw();
+    this.relays.set(going, { follow, still: to - goingTop });
+    this.relays.set(coming, { follow, still: null });
+    for (const card of tops.keys()) card.style.overflowY = 'clip';
+    follow()();
   }
 
   private changesByCut(going: HTMLElement, coming: HTMLElement): boolean {
@@ -855,11 +863,13 @@ export class Motion {
   }
 
   private followAll(): void {
-    // Everything read before anything is written, for the page to be laid out once.
-    const draws = [...this.glides.values()].map(({ follow }) => follow());
+    // Everything read before anything is written, for the page to be laid out once. The cards that
+    // relay too: one that comes may start to rise to its place only now (a step that enters).
+    const follows = new Set(
+      [...this.glides.values(), ...this.relays.values()].map(({ follow }) => follow),
+    );
+    const draws = [...follows].map((follow) => follow());
     for (const draw of draws) draw();
-    // A card that comes may start to rise to its place only now (a step that enters).
-    for (const draw of new Set(this.relays.values())) draw();
   }
 
   /**

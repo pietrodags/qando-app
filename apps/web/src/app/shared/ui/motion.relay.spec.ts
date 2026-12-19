@@ -186,6 +186,15 @@ describe('Motion.relay', () => {
     expect(motion.growth(coming)).toBe(-230);
   });
 
+  it('lays the card that goes out at the height it glides to, for what measures it as it will be', async () => {
+    const motion = await loaded();
+    const going = card(500);
+
+    motion.relay(going, card(270));
+
+    expect(motion.growth(going)).toBe(-230);
+  });
+
   it('glides a card that gives way while it still comes on from where it is drawn, and the one before it to its end', async () => {
     const motion = await loaded();
     const first = card(500);
