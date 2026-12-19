@@ -2,12 +2,17 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
+import { installHeights } from '../../../test/heights';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { installResizeObserver } from '../../../test/resize-observer';
 import {
   type ScrollingPage,
   TestTransition,
   installScrollingPage,
   removeScrollingPage,
 } from '../../../test/scrolling-page';
+import { Grow, Motion as Glides } from './motion';
 import { Step, StepStack, cardOf } from './step-stack';
 import stackStyles from './step-stack.scss' with { loader: 'text' };
 
@@ -38,6 +43,26 @@ class Host {
 class BareHost {
   readonly current = signal(1);
 }
+
+@Component({
+  selector: 'app-list',
+  imports: [Grow],
+  template: `<div [appGrow]="open()" [attr.data-height]="open() ? 455 : 344"></div>`,
+})
+class GrowingList {
+  readonly open = signal(false);
+}
+
+@Component({
+  imports: [Step, StepStack, GrowingList],
+  template: `
+    <app-step-stack [current]="2">
+      <ng-template appStep="paso 1"><p>Your name</p></ng-template>
+      <ng-template appStep="paso 2"><app-list /></ng-template>
+    </app-step-stack>
+  `,
+})
+class GlidingHost {}
 
 class Motion {
   constructor(private readonly stable: () => Promise<void>) {}
@@ -737,5 +762,57 @@ describe('StepStack', () => {
 
       expect(cardOf(other)).toBe(other);
     });
+  });
+});
+
+describe('StepStack, measured while a box glides in its card', () => {
+  let clock: MotionClock;
+
+  beforeEach(() => {
+    installTestScreen();
+    clock = installMotionClock();
+    installHeights();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(window, 'ResizeObserver');
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  });
+
+  it('holds the body of the card as tall as what it holds will be once the box is still', async () => {
+    const drawing = installResizeObserver();
+    await TestBed.inject(Glides).load();
+    const fixture = TestBed.createComponent(GlidingHost);
+    await fixture.whenStable();
+    drawing.draw();
+    await fixture.whenStable();
+    const list = fixture.debugElement.query(By.directive(GrowingList))
+      .componentInstance as GrowingList;
+    list.open.set(true);
+    await fixture.whenStable();
+    drawing.draw();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const body = host.querySelector('.card .body');
+    const content = body?.querySelector('.content');
+    vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+      return this === body ? [new TestTransition('grid-template-rows')] : [];
+    });
+    const holds: Hold[] = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement, keyframes) {
+      const hold: Hold = { element: this, keyframes: keyframes as Keyframe[], cancelled: false };
+      holds.push(hold);
+      return new HeldAnimation(hold);
+    };
+    const stack = fixture.debugElement.query(By.directive(StepStack)).componentInstance as StepStack;
+    expect(content?.getBoundingClientRect().height).toBe(344);
+
+    stack.still(() => undefined);
+
+    expect(holds.map(({ element, keyframes }) => [element, keyframes[0]?.['height']])).toEqual([
+      [body, '455px'],
+    ]);
   });
 });

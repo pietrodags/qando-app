@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import type { ElementRef } from '@angular/core';
 import {
   Component,
   DestroyRef,
   Directive,
+  ElementRef,
   TemplateRef,
   afterRenderEffect,
   computed,
@@ -15,6 +15,7 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
+import { Motion } from './motion';
 import { type Glide, glideToTop } from './page-glide';
 
 /**
@@ -41,14 +42,14 @@ export class Step {
  * `returning`: it is becoming the card, from a tab or from fading out. `content`: it was the card
  * when it started moving, so its content stays on screen until it is still.
  */
-interface Motion {
+interface StepMotion {
   readonly returning: boolean;
   readonly content: boolean;
 }
 
 interface Stack {
   readonly current: number;
-  readonly motions: ReadonlyMap<number, Motion>;
+  readonly motions: ReadonlyMap<number, StepMotion>;
 }
 
 interface StepView {
@@ -119,7 +120,7 @@ function moved(stack: Stack, to: number): Stack {
   return { current: to, motions };
 }
 
-function settled(stack: Stack, n: number, motion: Motion): Stack {
+function settled(stack: Stack, n: number, motion: StepMotion): Stack {
   // A later change gave the step a new motion: that one settles on its own.
   if (stack.motions.get(n) !== motion) return stack;
   const motions = new Map(stack.motions);
@@ -177,6 +178,8 @@ export class StepStack {
   });
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly motion = inject(Motion);
   private glide: Glide | null = null;
 
   constructor() {
@@ -220,11 +223,16 @@ export class StepStack {
   }
 
   /**
-   * What `measure` reads with every step laid out where its motion ends (the steps above the card
-   * folded into their tabs, the card grown from its tab), then laid out back, its motion going on
-   * untouched. What moves inside a step is not the stack's: `Motion.still` lays that out.
+   * What `measure` reads with the stack laid out as it will be once still (the steps above the card
+   * folded into their tabs, the card grown from its tab, every box gliding in it still), then laid
+   * out back, its motion going on untouched.
    */
   still<T>(measure: () => T): T {
+    // The glides first: the card's body is held as tall as what it holds once they end.
+    return this.motion.still(this.host, () => this.heldStill(measure));
+  }
+
+  private heldStill<T>(measure: () => T): T {
     const views = this.shown();
     // Every end read before anything is held: WebKit tells of no motion inside an element that has
     // just been given an animation.
@@ -273,7 +281,7 @@ export class StepStack {
     });
   }
 
-  private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
+  private settleWhenStill(element: HTMLElement, n: number, motion: StepMotion): void {
     const running = [element, element.querySelector('.body')].flatMap((moving) =>
       moving && 'getAnimations' in moving ? moving.getAnimations() : [],
     );
