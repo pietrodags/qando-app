@@ -661,13 +661,14 @@ export class Motion {
   relay(going: HTMLElement, coming: HTMLElement): void {
     const engine = this.playing();
     if (engine === null) return;
-    const goingTop = going.getBoundingClientRect().top - movedOf(going);
+    const goingDrawn = going.getBoundingClientRect().top;
+    const goingTop = goingDrawn - movedOf(going);
     const comingTop = coming.getBoundingClientRect().top - movedOf(coming);
     const tops = new Map([
       [going, goingTop],
       [coming, comingTop],
     ]);
-    const edge = { at: goingTop + heightOf(going) };
+    const edge = { at: goingDrawn + heightOf(going) };
     const to = comingTop + heightOf(coming);
     const follow = (): (() => void) => {
       // At the edge as it is drawn: the card that comes may still rise to its place.

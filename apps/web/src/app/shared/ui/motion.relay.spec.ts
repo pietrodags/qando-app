@@ -122,6 +122,19 @@ describe('Motion.relay', () => {
     expect(drawn(coming)).toBe(270);
   });
 
+  it('starts both at the edge of the card that goes as it is drawn, while it rises to its place', async () => {
+    const motion = await loaded();
+    // Drawn 12 px lower than it is laid out.
+    const going = card(500, 12);
+    going.style.setProperty('translate', '0px 12px');
+    const coming = card(270);
+
+    motion.relay(going, coming);
+
+    expect(drawn(going)).toBe(500);
+    expect(drawn(coming)).toBe(512);
+  });
+
   it('ends the card that comes at the edge as it is drawn, while it rises to its place', async () => {
     const motion = await loaded();
     const going = card(500);
