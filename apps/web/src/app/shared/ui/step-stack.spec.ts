@@ -8,7 +8,7 @@ import {
   installScrollingPage,
   removeScrollingPage,
 } from '../../../test/scrolling-page';
-import { Step, StepStack } from './step-stack';
+import { Step, StepStack, cardOf } from './step-stack';
 import stackStyles from './step-stack.scss' with { loader: 'text' };
 
 @Component({
@@ -612,6 +612,26 @@ describe('StepStack', () => {
 
       expect(stack().rise(tabs()[0] ?? element())).toBe(0);
       expect(stack().rise(document.body)).toBe(0);
+    });
+  });
+
+  describe('the card it draws', () => {
+    it('is its current step’s, also while the step changes', async () => {
+      const stack = element().querySelector<HTMLElement>('app-step-stack');
+
+      expect(stack && cardOf(stack)).toBe(steps()[0]);
+
+      motion.start();
+      await goTo(2);
+
+      expect(stack && cardOf(stack)).toBe(steps()[1]);
+    });
+
+    it('is its own for anything else', () => {
+      const other = document.createElement('article');
+      other.append(Object.assign(document.createElement('div'), { className: 'card' }));
+
+      expect(cardOf(other)).toBe(other);
     });
   });
 });

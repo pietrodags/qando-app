@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
+import { expectSmooth, framesStepped, RECORDED_MS } from './card-frames.js';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
@@ -121,17 +122,66 @@ async function scrolledDown(page: Page): Promise<void> {
   });
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
-  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
-  await page.route('**/api/auth/session', (route) =>
-    route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
-  );
-});
+interface Drawn {
+  readonly going: { readonly bottom: number; readonly held: number } | null;
+  readonly coming: { readonly bottom: number } | null;
+}
 
-test('the event created, "¡Hecho!" takes the place of the wizard, and the wizard its own back', async ({
-  page,
-}) => {
+/**
+ * The card that goes and the one that comes after `act` read as one card that changes: in every
+ * frame where both are drawn they end at the same place, which glides from where the one that goes
+ * ended to where the one that comes ends, and what the one that goes holds (`held`, in it) stays
+ * where it was.
+ */
+async function expectOneCard(
+  page: Page,
+  cards: { readonly going: string; readonly coming: string; readonly held: string },
+  act: () => Promise<void>,
+): Promise<void> {
+  const sample = await page.evaluateHandle(
+    ({ going, coming, held }) =>
+      (): Drawn => {
+        const bottom = (element: Element): number =>
+          element.getBoundingClientRect().bottom + window.scrollY;
+        const left = document.querySelector(going);
+        const came = document.querySelector(coming);
+        const inside = left?.querySelector(held);
+        return {
+          going:
+            left && inside
+              ? { bottom: bottom(left), held: inside.getBoundingClientRect().top + window.scrollY }
+              : null,
+          coming: came && { bottom: bottom(came) },
+        };
+      },
+    cards,
+  );
+
+  // The card that goes still, not rising from its own arrival.
+  await expect(page.locator('.arriving')).toHaveCount(0);
+  // Nor the card that comes, which the glide follows by itself (unit tests): its rise runs by the
+  // browser's clock and the glide by the one this steps, a frame or two apart.
+  await page.addStyleTag({
+    content: '.arriving { translate: none !important } .entering { transform: none !important }',
+  });
+
+  const drawn = await framesStepped(page, sample, act, RECORDED_MS);
+
+  const both = drawn.flatMap(({ going, coming }) => (going && coming ? [{ going, coming }] : []));
+  expect(both.length).toBeGreaterThan(5);
+  for (const [place, { going, coming }] of both.entries()) {
+    expect(Math.abs(going.bottom - coming.bottom), `frame ${String(place)}`).toBeLessThan(1);
+  }
+  const held = drawn.flatMap(({ going }) => (going ? [going.held] : []));
+  expect(Math.max(...held) - Math.min(...held)).toBeLessThan(1);
+  const edge = drawn.flatMap(({ going, coming }) => {
+    const card = going ?? coming;
+    return card ? [card.bottom] : [];
+  });
+  expectSmooth(edge, (edge.at(-1) ?? NaN) - (edge[0] ?? NaN));
+}
+
+async function toLastStep(page: Page): Promise<void> {
   await page.route('**/api/events', (route) =>
     route.fulfill({ status: 201, json: { participationId, resultsId: 'r'.repeat(22) } }),
   );
@@ -143,23 +193,9 @@ test('the event created, "¡Hecho!" takes the place of the wizard, and the wizar
   await expect(currentStep(page)).toHaveAccessibleName('último paso');
   await currentStep(page).locator('#organizer-name').fill('Ana');
   await stepsSettled(page);
-  await scrolledDown(page);
-  const steps = 'app-step-stack';
-  const done = 'app-create-done';
+}
 
-  await expectRelay(page, { going: steps, coming: done, words: 'h2' }, async () => {
-    await currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click();
-  });
-  await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
-
-  await scrolledDown(page);
-  await expectRelay(page, { going: done, coming: `${steps} .step.card`, words: '.body' }, () =>
-    page.getByRole('button', { name: 'Crear otro evento' }).click(),
-  );
-  await expect(currentStep(page).getByLabel('¿Qué organizamos?')).toHaveValue('');
-});
-
-test('the vote sent, the thanks take the place of the steps', async ({ page }) => {
+async function toVoteSent(page: Page): Promise<void> {
   await page.route(`**/api/public/events/${participationId}`, (route) =>
     route.fulfill({
       json: {
@@ -183,6 +219,54 @@ test('the vote sent, the thanks take the place of the steps', async ({ page }) =
   await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
   await stepsSettled(page);
   await page.getByRole('button', { name: 'Confirmar mis días' }).click();
+  await stepsSettled(page);
+}
+
+async function toConsent(page: Page): Promise<void> {
+  await page.route('**/api/auth/connecting-application', (route) =>
+    route.fulfill({ json: { name: 'Claude', host: 'claude.example' } }),
+  );
+  await page.route('**/api/auth/oauth2/consent', (route) =>
+    route.fulfill({ json: { redirect: true, url: 'cursor://mcp/callback?code=c0de' } }),
+  );
+  await page.goto('/connect?response_type=code&sig=abc');
+  await expect(page.getByRole('heading', { name: 'Conectar Claude con qando' })).toBeFocused();
+}
+
+const steps = 'app-step-stack';
+const stepCard = `${steps} .step.card`;
+const done = 'app-create-done';
+const consent = '.card:has(.can)';
+const handed = '.card:not(:has(.can))';
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
+  );
+});
+
+test('the event created, "¡Hecho!" takes the place of the wizard, and the wizard its own back', async ({
+  page,
+}) => {
+  await toLastStep(page);
+  await scrolledDown(page);
+
+  await expectRelay(page, { going: steps, coming: done, words: 'h2' }, async () => {
+    await currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click();
+  });
+  await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
+
+  await scrolledDown(page);
+  await expectRelay(page, { going: done, coming: stepCard, words: '.body' }, () =>
+    page.getByRole('button', { name: 'Crear otro evento' }).click(),
+  );
+  await expect(currentStep(page).getByLabel('¿Qué organizamos?')).toHaveValue('');
+});
+
+test('the vote sent, the thanks take the place of the steps', async ({ page }) => {
+  await toVoteSent(page);
   await scrolledDown(page);
 
   await expectRelay(page, { going: 'app-step-stack', coming: 'app-vote-thanks', words: 'h2' }, () =>
@@ -225,6 +309,14 @@ test.describe('the event cancelled', () => {
     await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
   });
 
+  test('its card and the management glide as one card', async ({ page }) => {
+    await expectOneCard(
+      page,
+      { going: 'app-manage-page article.card', coming: 'app-vote-ended', held: 'h1' },
+      () => confirm(page),
+    );
+  });
+
   for (const [answer, heading] of [
     [cancelled, 'Evento cancelado'],
     [refused, 'No tienes acceso a este evento'],
@@ -252,20 +344,42 @@ test.describe('the event cancelled', () => {
 test('an assistant allowed, the card that says to go back to it takes the place of the consent', async ({
   page,
 }) => {
-  await page.route('**/api/auth/connecting-application', (route) =>
-    route.fulfill({ json: { name: 'Claude', host: 'claude.example' } }),
-  );
-  await page.route('**/api/auth/oauth2/consent', (route) =>
-    route.fulfill({ json: { redirect: true, url: 'cursor://mcp/callback?code=c0de' } }),
-  );
-  await page.goto('/connect?response_type=code&sig=abc');
-  await expect(page.getByRole('heading', { name: 'Conectar Claude con qando' })).toBeFocused();
+  await toConsent(page);
   await scrolledDown(page);
 
-  await expectRelay(
-    page,
-    { going: '.card:has(.can)', coming: '.card:not(:has(.can))', words: 'h1' },
-    () => page.getByRole('button', { name: 'Permitir' }).click(),
+  await expectRelay(page, { going: consent, coming: handed, words: 'h1' }, () =>
+    page.getByRole('button', { name: 'Permitir' }).click(),
   );
   await expect(page.getByRole('heading', { name: 'Vuelve a Claude' })).toBeFocused();
+});
+
+test.describe('as one card, from the top of the page', () => {
+  test('the wizard and "¡Hecho!", either way', async ({ page }) => {
+    await toLastStep(page);
+
+    await expectOneCard(page, { going: stepCard, coming: done, held: '#organizer-name' }, () =>
+      currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click(),
+    );
+    await expect(page.locator(steps)).toHaveCount(0);
+
+    await expectOneCard(page, { going: done, coming: stepCard, held: 'h2' }, () =>
+      page.getByRole('button', { name: 'Crear otro evento' }).click(),
+    );
+  });
+
+  test('the vote and the thanks', async ({ page }) => {
+    await toVoteSent(page);
+
+    await expectOneCard(page, { going: stepCard, coming: 'app-vote-thanks', held: '.bubble' }, () =>
+      page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
+    );
+  });
+
+  test('the consent and the card after it', async ({ page }) => {
+    await toConsent(page);
+
+    await expectOneCard(page, { going: consent, coming: handed, held: 'h1' }, () =>
+      page.getByRole('button', { name: 'Permitir' }).click(),
+    );
+  });
 });

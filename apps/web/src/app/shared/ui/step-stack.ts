@@ -24,6 +24,12 @@ import { type Glide, glideToTop } from './page-glide';
  */
 export const STEP_CARD = '.card';
 
+/** What draws the card `element` is: a stack's current step, and anything else itself. */
+export function cardOf(element: HTMLElement): HTMLElement {
+  if (!element.matches('app-step-stack')) return element;
+  return element.querySelector<HTMLElement>(`:scope > ${STEP_CARD}`) ?? element;
+}
+
 @Directive({ selector: 'ng-template[appStep]' })
 export class Step {
   /** The step's label, already translated (named as the selector, so no alias is needed). */
