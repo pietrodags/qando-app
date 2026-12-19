@@ -69,8 +69,8 @@ export class TestTransition extends EventTarget implements Animation {
   private settle: (cut: boolean) => void = () => undefined;
 
   /**
-   * `transitionProperty`: what the transition moves, a step's fold unless said; `end`: the values it
-   * ends at, as its last keyframe gives them.
+   * `transitionProperty`: what the transition moves, a step's fold unless said; `end`: the values
+   * it ends at, as its last keyframe gives them.
    */
   constructor(
     readonly transitionProperty = 'grid-template-rows',

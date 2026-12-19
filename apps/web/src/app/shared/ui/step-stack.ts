@@ -67,18 +67,16 @@ interface End {
   readonly keyframe: Keyframe;
 }
 
-/** Where `element`'s CSS transitions end, `ends` in place of what they say; `null` when none runs. */
 function endOf(element: HTMLElement, ends: Keyframe = {}): End | null {
   const transitions = element
     .getAnimations()
     .filter((animation) => 'transitionProperty' in animation);
   if (transitions.length === 0) return null;
-  const keyframe: Keyframe = Object.assign(
-    {},
-    ...transitions.map(({ effect }) => (effect as KeyframeEffect).getKeyframes().at(-1)),
-    ends,
-  );
-  return { element, keyframe };
+  const keyframe: Keyframe = {};
+  for (const { effect } of transitions) {
+    Object.assign(keyframe, (effect as KeyframeEffect).getKeyframes().at(-1));
+  }
+  return { element, keyframe: Object.assign(keyframe, ends) };
 }
 
 /**
@@ -223,16 +221,20 @@ export class StepStack {
   }
 
   /**
-   * What `measure` reads with the stack laid out as it will be once still (the steps above the card
-   * folded into their tabs, the card grown from its tab, every box gliding in it still), then laid
-   * out back, its motion going on untouched.
+   * What `measure` reads of `element` in the card with the steps above it folded into their tabs,
+   * the card grown from its tab and every box gliding in the stack still, then laid out back, its
+   * motion going on untouched and the page scrolled where it was. A step that leaves after the card
+   * is still there, at the end of its fade. Of anything outside the card (a step folding into its
+   * tab or leaving), what it reads as it is drawn: it will not be there once still.
    */
-  still<T>(measure: () => T): T {
+  still<T>(element: Element, measure: () => T): T {
+    if (!cardOf(this.host).contains(element)) return measure();
     // The glides first: the card's body is held as tall as what it holds once they end.
     return this.motion.still(this.host, () => this.heldStill(measure));
   }
 
   private heldStill<T>(measure: () => T): T {
+    const scrolled = window.scrollY;
     const views = this.shown();
     // Every end read before anything is held: WebKit tells of no motion inside an element that has
     // just been given an animation.
@@ -242,10 +244,9 @@ export class StepStack {
       const height = views[index]?.folded ? 0 : (content?.getBoundingClientRect().height ?? 0);
       return [
         endOf(step),
-        // Held by its height, which what it holds gives at once (laid out whole as it folds), not
-        // where its rows' transition says it ends: WebKit holds no rows by an animation, and
-        // Chromium gives that end in the pixels of what the step held as it started, which a
-        // column opened since makes taller.
+        // Its height decides, what it holds laid out whole (as it folds), not its rows' end held
+        // beside it: WebKit holds no rows by an animation, and Chromium gives that end in the
+        // pixels of what the step held as it started, which a column opened since makes taller.
         body && endOf(body, { height: `${String(height)}px` }),
       ];
     });
@@ -254,6 +255,8 @@ export class StepStack {
       return measure();
     } finally {
       for (const hold of holds) hold?.cancel();
+      // The held stack may have been shorter than the page under its scroll, which the browser cut.
+      if (window.scrollY < scrolled) window.scrollTo({ top: scrolled, behavior: 'instant' });
     }
   }
 

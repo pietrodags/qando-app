@@ -148,7 +148,6 @@ interface Hold {
   cancelled: boolean;
 }
 
-/** What `animate` gives while it stands in for the browser's: it tells when it is cancelled. */
 class HeldAnimation extends RunningAnimation {
   constructor(private readonly hold: Hold) {
     super(new Promise(() => undefined));
@@ -625,9 +624,9 @@ describe('StepStack', () => {
       });
     }
 
-    /** What is held, at both ends of its hold, element by element, while the measure reads. */
     function heldWhile(): Map<Element, Keyframe[]> {
       return stack().still(
+        cards()[0] ?? element(),
         () =>
           new Map(
             holds
@@ -728,14 +727,48 @@ describe('StepStack', () => {
       expect(heldWhile().size).toBe(0);
     });
 
+    it('measures what is not in the card as it is drawn, holding nothing: a step folding into its tab or leaving will not be there once still', async () => {
+      motion.start();
+      await goTo(2);
+      const [tab, card] = steps();
+      if (!tab || !card) throw new Error('No steps');
+      moving(
+        new Map([
+          [tab, [new TestTransition('padding-top', { paddingTop: '74px' })]],
+          [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
+        ]),
+      );
+
+      expect(stack().still(tab, () => holds.length)).toBe(0);
+    });
+
+    it('puts the page back where it was scrolled to, when the held stack was shorter than the page under its scroll', async () => {
+      motion.start();
+      await goTo(2);
+      const [tab, card] = steps();
+      if (!tab || !card) throw new Error('No steps');
+      moving(new Map([[tab, [new TestTransition('padding-top', { paddingTop: '74px' })]]]));
+      const page = installScrollingPage(80);
+      onTestFinished(removeScrollingPage);
+
+      stack().still(card, () => {
+        page.scroll(20);
+      });
+
+      expect(page.y()).toBe(80);
+    });
+
     it('reads what the measure reads, and lets the steps go also when it fails', async () => {
       motion.start();
       await goTo(3);
       moving(new Map([[cards()[0], [new TestTransition('padding-top')]]]));
 
-      expect(stack().still(() => 'read')).toBe('read');
+      const [card] = cards();
+      if (!card) throw new Error('No card');
+
+      expect(stack().still(card, () => 'read')).toBe('read');
       expect(() =>
-        stack().still(() => {
+        stack().still(card, () => {
           throw new Error('failed');
         }),
       ).toThrow('failed');
@@ -810,7 +843,7 @@ describe('StepStack, measured while a box glides in its card', () => {
       .componentInstance as StepStack;
     expect(content?.getBoundingClientRect().height).toBe(344);
 
-    stack.still(() => undefined);
+    stack.still(content ?? host, () => undefined);
 
     expect(holds.map(({ element, keyframes }) => [element, keyframes[0]?.['height']])).toEqual([
       [body, '455px'],

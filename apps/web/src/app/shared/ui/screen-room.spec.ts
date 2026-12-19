@@ -165,7 +165,6 @@ describe('screenRoom', () => {
   let scrolled: number;
   let innerHeight: number;
   let heightReads: number;
-  /** How far under the boxes what ends the step ends. */
   let endBelow: () => number;
 
   beforeEach(() => {
