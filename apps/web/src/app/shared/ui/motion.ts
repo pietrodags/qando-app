@@ -189,7 +189,10 @@ interface Glide {
 }
 
 interface Relayed {
-  /** Reads where its card is to be drawn; the function it returns draws it there. */
+  /**
+   * One for both cards of a relay: reads where they are to be drawn, and returns what draws there
+   * those of them this relay still draws.
+   */
   readonly follow: () => () => void;
   /** How tall its card will be once still: its own height (`null`), or the one it glides to. */
   readonly still: number | null;
@@ -214,7 +217,6 @@ export class Motion {
   private readonly glides = new Map<HTMLElement, Glide>();
   private follower: Tween | null = null;
   private readonly crossfades = new Map<HTMLElement, Crossfade>();
-  /** Each list whose rows glide to new places (`reorder`), and their glide. */
   private readonly reorders = new Map<HTMLElement, Tween>();
   /** Each card that glides as one with another (`relay`), as the last relay it is in draws it. */
   private readonly relays = new Map<HTMLElement, Relayed>();

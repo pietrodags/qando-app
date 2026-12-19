@@ -56,7 +56,8 @@ export class GiveWay {
       return;
     }
     for (const each of coming) each.style.setProperty('--q-arrive-wait', 'var(--q-duration-quick)');
-    // As tall until it goes, though its card glides to the other's height: for the reason below.
+    // As tall until it goes, though its card glides to the other's height: the page glides to its
+    // top meanwhile, and a page made shorter on its way would jump.
     const keeper = {};
     keepers.set(box, keeper);
     box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
