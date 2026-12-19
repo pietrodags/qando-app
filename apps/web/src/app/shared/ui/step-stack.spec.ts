@@ -2,12 +2,17 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { literalValues } from '../../../styles/token-usage';
+import { installHeights } from '../../../test/heights';
+import { installTestScreen } from '../../../test/media-queries';
+import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
+import { installResizeObserver } from '../../../test/resize-observer';
 import {
   type ScrollingPage,
   TestTransition,
   installScrollingPage,
   removeScrollingPage,
 } from '../../../test/scrolling-page';
+import { Grow, Motion as Glides } from './motion';
 import { Step, StepStack, cardOf } from './step-stack';
 import stackStyles from './step-stack.scss' with { loader: 'text' };
 
@@ -38,6 +43,26 @@ class Host {
 class BareHost {
   readonly current = signal(1);
 }
+
+@Component({
+  selector: 'app-list',
+  imports: [Grow],
+  template: `<div [appGrow]="open()" [attr.data-height]="open() ? 455 : 344"></div>`,
+})
+class GrowingList {
+  readonly open = signal(false);
+}
+
+@Component({
+  imports: [Step, StepStack, GrowingList],
+  template: `
+    <app-step-stack [current]="2">
+      <ng-template appStep="paso 1"><p>Your name</p></ng-template>
+      <ng-template appStep="paso 2"><app-list /></ng-template>
+    </app-step-stack>
+  `,
+})
+class GlidingHost {}
 
 class Motion {
   constructor(private readonly stable: () => Promise<void>) {}
@@ -117,6 +142,22 @@ class RunningAnimation extends EventTarget implements Animation {
   updatePlaybackRate(): void {}
 }
 
+interface Hold {
+  readonly element: Element;
+  readonly keyframes: Keyframe[];
+  cancelled: boolean;
+}
+
+class HeldAnimation extends RunningAnimation {
+  constructor(private readonly hold: Hold) {
+    super(new Promise(() => undefined));
+  }
+
+  override cancel(): void {
+    this.hold.cancelled = true;
+  }
+}
+
 describe('StepStack', () => {
   let fixture: ComponentFixture<Host>;
 
@@ -161,6 +202,12 @@ describe('StepStack', () => {
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(stackStyles)).toEqual([]);
+  });
+
+  it('moves every part of a step, going forward or back, in one time and on one curve', () => {
+    const timings = new Set(stackStyles.match(/--q-step-[a-z-]*(?:duration|easing)/g));
+
+    expect(timings).toEqual(new Set(['--q-step-duration', '--q-step-easing']));
   });
 
   it('shows the current step, labelled, and nothing of the steps after it', () => {
@@ -551,67 +598,182 @@ describe('StepStack', () => {
     });
   });
 
-  describe('how much higher the card will be once the steps above it have folded', () => {
-    /**
-     * A folded step is 76 px tall and goes 24 px under the next one (the card's rounded top): each
-     * tab takes 52 px of the page.
-     */
-    function layOut(tops: readonly number[]): void {
-      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return tops[steps().indexOf(this)] ?? 0;
-      });
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return this.classList.contains('folded') ? 76 : 0;
-      });
-      const computed = window.getComputedStyle.bind(window);
-      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
-        element.classList.contains('folded')
-          ? ({ marginBottom: '-24px' } as CSSStyleDeclaration)
-          : computed(element, pseudo),
-      );
-    }
+  describe('a measure of the steps as they will be once still', () => {
+    let holds: Hold[];
+
+    beforeEach(() => {
+      holds = [];
+      HTMLElement.prototype.animate = function (this: HTMLElement, keyframes) {
+        const hold: Hold = { element: this, keyframes: keyframes as Keyframe[], cancelled: false };
+        holds.push(hold);
+        return new HeldAnimation(hold);
+      };
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
 
     function stack(): StepStack {
       return fixture.debugElement.query(By.directive(StepStack)).componentInstance as StepStack;
     }
 
-    function inCard(): Element {
-      const found = cards()[0]?.querySelector('p');
-      if (!found) throw new Error('Nothing in the card');
-      return found;
+    function moving(transitions: ReadonlyMap<Element | undefined | null, Animation[]>): void {
+      vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+        return transitions.get(this) ?? [];
+      });
     }
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
+    function heldWhile(): Map<Element, Keyframe[]> {
+      return stack().still(
+        cards()[0] ?? element(),
+        () =>
+          new Map(
+            holds
+              .filter(({ cancelled }) => !cancelled)
+              .map(({ element, keyframes }) => [element, keyframes]),
+          ),
+      );
+    }
 
-    it("is how much lower the card sits than a tab's room for each step above it", async () => {
+    it('holds every step and its body where their transitions end while the measure reads, then lets them go', async () => {
       motion.start();
       await goTo(3);
-      // The first step starts 10 px down; the second still folds: the card is not yet at 114.
-      layOut([10, 62, 310]);
+      const [first, , card] = steps();
+      if (!first || !card) throw new Error('No steps');
+      moving(
+        new Map([
+          [
+            first,
+            [
+              new TestTransition('padding-top', { paddingTop: '74px' }),
+              new TestTransition('margin-bottom', { marginBottom: '-24px' }),
+            ],
+          ],
+          [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
+        ]),
+      );
 
-      expect(stack().rise(inCard())).toBe(196);
+      const held = heldWhile();
+
+      expect([...held.keys()]).toEqual([first, card]);
+      for (const keyframes of [held.get(first), held.get(card)]) {
+        expect(keyframes?.map(({ offset }) => offset)).toEqual([0, 1]);
+      }
+      expect(held.get(first)?.[0]).toMatchObject({ paddingTop: '74px', marginBottom: '-24px' });
+      expect(held.get(first)?.[1]).toMatchObject({ paddingTop: '74px', marginBottom: '-24px' });
+      expect(held.get(card)?.[1]).toMatchObject({ paddingTop: '55px' });
+      expect(holds.every(({ cancelled }) => cancelled)).toBe(true);
     });
 
-    it('is nothing once they have folded', async () => {
-      await goTo(3);
-      layOut([10, 62, 114]);
+    it('holds the body of the card as tall as what it holds, and that of a tab at none, wherever their folds say they end', async () => {
+      motion.start();
+      await goTo(2);
+      const [tabBody, cardBody] = steps().map((step) => step.querySelector('.body'));
+      if (!tabBody || !cardBody) throw new Error('No bodies');
+      const content = cardBody.querySelector('.content');
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return { height: this === content ? 344.59375 : 0 } as DOMRect;
+      });
+      const folds = (end: string): TestTransition[] => [
+        new TestTransition('grid-template-rows', { gridTemplateRows: end }),
+      ];
+      moving(
+        new Map([
+          [tabBody, folds('0px')],
+          [cardBody, folds('143.5px')],
+        ]),
+      );
 
-      expect(stack().rise(inCard())).toBe(0);
+      const held = heldWhile();
+
+      expect(held.get(tabBody)?.[0]).toMatchObject({ height: '0px' });
+      expect(held.get(cardBody)?.[0]).toMatchObject({ height: '344.59375px' });
+      expect(held.get(cardBody)?.[1]).toMatchObject({ height: '344.59375px' });
     });
 
-    it('is nothing for what is not in the card', async () => {
+    it('holds a body also where, as WebKit does, the browser tells of no motion inside a step it has just been told to hold', async () => {
+      motion.start();
+      await goTo(2);
+      const [, card] = steps();
+      const body = card?.querySelector('.body');
+      if (!card || !body) throw new Error('No card');
+      const transitions = new Map<Element, Animation[]>([
+        [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
+        [body, [new TestTransition('grid-template-rows')]],
+      ]);
+      vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+        const inHeld = holds.some(
+          ({ element, cancelled }) => !cancelled && element !== this && element.contains(this),
+        );
+        return inHeld ? [] : (transitions.get(this) ?? []);
+      });
+
+      expect([...heldWhile().keys()]).toEqual([card, body]);
+    });
+
+    it('holds nothing that is not a transition of a step or of its body', async () => {
       motion.start();
       await goTo(3);
-      layOut([10, 62, 310]);
+      moving(
+        new Map<Element | undefined, Animation[]>([
+          [cards()[0]?.querySelector('p') ?? undefined, [new TestTransition('padding-top')]],
+          [steps()[0], [new RunningAnimation(new Promise(() => undefined))]],
+        ]),
+      );
 
-      expect(stack().rise(tabs()[0] ?? element())).toBe(0);
-      expect(stack().rise(document.body)).toBe(0);
+      expect(heldWhile().size).toBe(0);
+    });
+
+    it('measures what is not in the card as it is drawn, holding nothing: what a step folding into its tab or leaving holds will not be there once still', async () => {
+      motion.start();
+      await goTo(2);
+      const [tab, card] = steps();
+      if (!tab || !card) throw new Error('No steps');
+      moving(
+        new Map([
+          [tab, [new TestTransition('padding-top', { paddingTop: '74px' })]],
+          [card, [new TestTransition('padding-top', { paddingTop: '55px' })]],
+        ]),
+      );
+
+      expect(stack().still(tab, () => holds.length)).toBe(0);
+    });
+
+    it('puts the page back where it was scrolled to, when the held stack was shorter than the page under its scroll', async () => {
+      motion.start();
+      await goTo(2);
+      const [tab, card] = steps();
+      if (!tab || !card) throw new Error('No steps');
+      moving(new Map([[tab, [new TestTransition('padding-top', { paddingTop: '74px' })]]]));
+      const page = installScrollingPage(80);
+      onTestFinished(removeScrollingPage);
+
+      stack().still(card, () => {
+        page.scroll(20);
+      });
+
+      expect(page.y()).toBe(80);
+    });
+
+    it('reads what the measure reads, and lets the steps go also when it fails', async () => {
+      motion.start();
+      await goTo(3);
+      moving(new Map([[cards()[0], [new TestTransition('padding-top')]]]));
+
+      const [card] = cards();
+      if (!card) throw new Error('No card');
+
+      expect(stack().still(card, () => 'read')).toBe('read');
+      expect(() =>
+        stack().still(card, () => {
+          throw new Error('failed');
+        }),
+      ).toThrow('failed');
+      expect(holds).toHaveLength(2);
+      expect(holds.every(({ cancelled }) => cancelled)).toBe(true);
     });
   });
 
@@ -633,5 +795,58 @@ describe('StepStack', () => {
 
       expect(cardOf(other)).toBe(other);
     });
+  });
+});
+
+describe('StepStack, measured while a box glides in its card', () => {
+  let clock: MotionClock;
+
+  beforeEach(() => {
+    installTestScreen();
+    clock = installMotionClock();
+    installHeights();
+  });
+
+  afterEach(() => {
+    clock.uninstall();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(window, 'ResizeObserver');
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  });
+
+  it('holds the body of the card as tall as what it holds will be once the box is still', async () => {
+    const drawing = installResizeObserver();
+    await TestBed.inject(Glides).load();
+    const fixture = TestBed.createComponent(GlidingHost);
+    await fixture.whenStable();
+    drawing.draw();
+    await fixture.whenStable();
+    const list = fixture.debugElement.query(By.directive(GrowingList))
+      .componentInstance as GrowingList;
+    list.open.set(true);
+    await fixture.whenStable();
+    drawing.draw();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const body = host.querySelector('.card .body');
+    const content = body?.querySelector('.content');
+    vi.spyOn(Element.prototype, 'getAnimations').mockImplementation(function (this: Element) {
+      return this === body ? [new TestTransition('grid-template-rows')] : [];
+    });
+    const holds: Hold[] = [];
+    HTMLElement.prototype.animate = function (this: HTMLElement, keyframes) {
+      const hold: Hold = { element: this, keyframes: keyframes as Keyframe[], cancelled: false };
+      holds.push(hold);
+      return new HeldAnimation(hold);
+    };
+    const stack = fixture.debugElement.query(By.directive(StepStack))
+      .componentInstance as StepStack;
+    expect(content?.getBoundingClientRect().height).toBe(344);
+
+    stack.still(content ?? host, () => undefined);
+
+    expect(holds.map(({ element, keyframes }) => [element, keyframes[0]?.['height']])).toEqual([
+      [body, '455px'],
+    ]);
   });
 });

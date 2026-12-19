@@ -1,13 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { Step, StepStack } from '../shared/ui/step-stack';
 
-const motionTokens = [
-  '--q-step-duration',
-  '--q-step-collapse-duration',
-  '--q-step-radius-duration',
-  '--q-step-return-duration',
-];
-
 /** A burst of changes, a little faster than one motion, so each one cuts the last short. */
 const burst = [2, 3, 1];
 const burstGap = 120;
@@ -27,10 +20,10 @@ export class StepStackPlayground {
 
   protected readonly slowMotion = computed(() => {
     if (!this.slow()) return {};
-    const root = getComputedStyle(document.documentElement);
-    return Object.fromEntries(
-      motionTokens.map((token) => [token, `calc(${root.getPropertyValue(token).trim()} * 4)`]),
+    const duration = getComputedStyle(document.documentElement).getPropertyValue(
+      '--q-step-duration',
     );
+    return { '--q-step-duration': `calc(${duration.trim()} * 4)` };
   });
 
   protected playBurst(): void {

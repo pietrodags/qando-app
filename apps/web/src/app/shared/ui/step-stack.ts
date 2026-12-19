@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import type { ElementRef } from '@angular/core';
 import {
   Component,
   DestroyRef,
   Directive,
+  ElementRef,
   TemplateRef,
   afterRenderEffect,
   computed,
@@ -13,9 +13,9 @@ import {
   linkedSignal,
   model,
   untracked,
-  viewChild,
   viewChildren,
 } from '@angular/core';
+import { Motion } from './motion';
 import { type Glide, glideToTop } from './page-glide';
 
 /**
@@ -42,14 +42,14 @@ export class Step {
  * `returning`: it is becoming the card, from a tab or from fading out. `content`: it was the card
  * when it started moving, so its content stays on screen until it is still.
  */
-interface Motion {
+interface StepMotion {
   readonly returning: boolean;
   readonly content: boolean;
 }
 
 interface Stack {
   readonly current: number;
-  readonly motions: ReadonlyMap<number, Motion>;
+  readonly motions: ReadonlyMap<number, StepMotion>;
 }
 
 interface StepView {
@@ -60,6 +60,41 @@ interface StepView {
   readonly returning: boolean;
   readonly content: boolean;
   readonly depth: number;
+}
+
+interface End {
+  readonly element: HTMLElement;
+  readonly keyframe: Keyframe;
+}
+
+function endOf(element: HTMLElement, ends: Keyframe = {}): End | null {
+  const transitions = element
+    .getAnimations()
+    .filter((animation) => 'transitionProperty' in animation);
+  if (transitions.length === 0) return null;
+  const keyframe: Keyframe = {};
+  for (const { effect } of transitions) {
+    Object.assign(keyframe, (effect as KeyframeEffect).getKeyframes().at(-1));
+  }
+  return { element, keyframe: Object.assign(keyframe, ends) };
+}
+
+/**
+ * Holds an element at its end by an animation of its own over its transitions, which the caller
+ * cancels: a transition moved to its end instead is no longer WebKit's own, and a change of step
+ * meanwhile runs a second one beside it.
+ */
+function hold({ element, keyframe }: End): Animation {
+  return element.animate(
+    [
+      { ...keyframe, offset: 0 },
+      { ...keyframe, offset: 1 },
+    ],
+    {
+      duration: 1,
+      fill: 'both',
+    },
+  );
 }
 
 function shownOf(stack: Stack): number {
@@ -83,7 +118,7 @@ function moved(stack: Stack, to: number): Stack {
   return { current: to, motions };
 }
 
-function settled(stack: Stack, n: number, motion: Motion): Stack {
+function settled(stack: Stack, n: number, motion: StepMotion): Stack {
   // A later change gave the step a new motion: that one settles on its own.
   if (stack.motions.get(n) !== motion) return stack;
   const motions = new Map(stack.motions);
@@ -141,7 +176,8 @@ export class StepStack {
   });
 
   private readonly elements = viewChildren<ElementRef<HTMLElement>>('step');
-  private readonly folded = viewChild.required<ElementRef<HTMLElement>>('folded');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly motion = inject(Motion);
   private glide: Glide | null = null;
 
   constructor() {
@@ -185,21 +221,43 @@ export class StepStack {
   }
 
   /**
-   * How much higher on the page `element`, in the current card, will be once the steps above the
-   * card have folded into their tabs: while one still folds, the card sits lower than it will,
-   * for as long as the motion lasts. 0 when nothing above it moves, and for what is not in the
-   * card.
+   * What `measure` reads of `element` in the card with the steps above it folded into their tabs,
+   * the card grown from its tab and every box gliding in the stack still, then laid out back, its
+   * motion going on untouched and the page scrolled where it was. A step that leaves after the card
+   * is still there, at the end of its fade. Of anything outside the card (a step folding into its
+   * tab or leaving), what it reads as it is drawn: what it holds will not be there once still.
    */
-  rise(element: Element): number {
-    const steps = this.elements();
-    const current = this.current();
-    const card = steps[current - 1]?.nativeElement;
-    if (!card?.contains(element)) return 0;
-    // The room a tab takes on the page, read from a folded step that never moves.
-    const folded = this.folded().nativeElement;
-    const tab = folded.offsetHeight + parseFloat(getComputedStyle(folded).marginBottom);
-    const settledTop = (steps[0]?.nativeElement.offsetTop ?? 0) + (current - 1) * tab;
-    return card.offsetTop - settledTop;
+  still<T>(element: Element, measure: () => T): T {
+    if (!cardOf(this.host).contains(element)) return measure();
+    // The glides first: the card's body is held as tall as what it holds once they end.
+    return this.motion.still(this.host, () => this.heldStill(measure));
+  }
+
+  private heldStill<T>(measure: () => T): T {
+    const scrolled = window.scrollY;
+    const views = this.shown();
+    // Every end read before anything is held: WebKit tells of no motion inside an element that has
+    // just been given an animation.
+    const ends = this.elements().flatMap(({ nativeElement: step }, index) => {
+      const body = step.querySelector<HTMLElement>('.body');
+      const content = body?.querySelector('.content');
+      const height = views[index]?.folded ? 0 : (content?.getBoundingClientRect().height ?? 0);
+      return [
+        endOf(step),
+        // Its height decides, what it holds laid out whole (as it folds), not its rows' end held
+        // beside it: WebKit holds no rows by an animation, and Chromium gives that end in the
+        // pixels of what the step held as it started, which a column opened since makes taller.
+        body && endOf(body, { height: `${String(height)}px` }),
+      ];
+    });
+    const holds = ends.map((end) => end && hold(end));
+    try {
+      return measure();
+    } finally {
+      for (const hold of holds) hold?.cancel();
+      // The held stack may have been shorter than the page under its scroll, which the browser cut.
+      if (window.scrollY < scrolled) window.scrollTo({ top: scrolled, behavior: 'instant' });
+    }
   }
 
   /**
@@ -226,7 +284,7 @@ export class StepStack {
     });
   }
 
-  private settleWhenStill(element: HTMLElement, n: number, motion: Motion): void {
+  private settleWhenStill(element: HTMLElement, n: number, motion: StepMotion): void {
     const running = [element, element.querySelector('.body')].flatMap((moving) =>
       moving && 'getAnimations' in moving ? moving.getAnimations() : [],
     );

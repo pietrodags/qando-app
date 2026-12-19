@@ -32,15 +32,16 @@ const NOISE_PX = 0.01;
 
 /**
  * The height, in pixels, that the boxes of a step may take for what ends the step (its buttons) to
- * end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`, the
- * steps above it folded into their tabs, and every box gliding in the step, or in the card that
- * ends it, still (`Motion`): a card that comes in while the step before it still folds, or while
- * the box it is in glides from the part that was there, gets at once the room it keeps. `null`
- * while `active()` is false or until the parts are first on the page; then kept while they are off
- * it, as for a step moving out of its stack's card, which is what ends it, so that what it holds
- * keeps its shape as it goes. Measured again when a signal read by `active` changes and when the
- * window, the host, anything it is in or the page changes size; the boxes' own height never
- * changes the room they have, so the measure settles. Must be called in an injection context.
+ * end above the bottom of the screen with the page scrolled to its top and, in a `StepStack`'s
+ * card, the stack still (the steps above folded into their tabs, the card grown from its tab), and
+ * every box gliding in the step, or in the card that ends it, still (`Motion`): a card that comes
+ * in while the step before it still folds, that grows back from its tab, or whose box glides from
+ * the part that was there, gets at once the room it keeps. `null` while `active()` is false or
+ * until the parts are first on the page; then kept while they are off it, as for a step moving out
+ * of its stack's card, which is what ends it, so that what it holds keeps its shape as it goes.
+ * Measured again when a signal read by `active` changes and when the window, the host, anything it
+ * is in or the page changes size; the boxes' own height never changes the room they have, so the
+ * measure settles. Must be called in an injection context.
  */
 export function screenRoom(
   host: HTMLElement,
@@ -84,20 +85,15 @@ export function screenRoom(
         room.set(null);
         return;
       }
-      const measured = roomFor(host, parts, motion, screen, stack?.rise(host) ?? 0);
+      const measure = (): number | null => roomFor(host, parts, motion, screen);
+      const measured = stack ? stack.still(host, measure) : measure();
       if (measured !== null) room.set(measured);
     },
   });
   return room.asReadonly();
 }
 
-function roomFor(
-  host: HTMLElement,
-  parts: Parts,
-  motion: Motion,
-  screen: number,
-  rise: number,
-): number | null {
+function roomFor(host: HTMLElement, parts: Parts, motion: Motion, screen: number): number | null {
   const end = host.querySelector(parts.end) ?? host.closest(parts.end);
   if (end === null) return null;
   // A box gliding around the boxes moves what ends the step, not the boxes.
@@ -113,7 +109,7 @@ function roomFor(
       end.getBoundingClientRect().bottom -
       Math.max(...boxes.map(({ bottom }) => bottom)) -
       asideHeight;
-    const top = pageTop(host) - rise + first.top - host.getBoundingClientRect().top;
+    const top = pageTop(host) + first.top - host.getBoundingClientRect().top;
     return Math.floor(screen - BOTTOM_ROOM_PX - top - below + NOISE_PX);
   });
 }

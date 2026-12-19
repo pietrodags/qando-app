@@ -17,13 +17,9 @@
   box-shadow: var(--q-shadow-card);
   color: var(--q-text);
   font-family: var(--q-font-brand);
-  transition:
-    transform var(--q-step-duration) var(--q-step-easing),
-    opacity var(--q-step-duration) var(--q-step-easing),
-    padding var(--q-step-collapse-duration) var(--q-step-easing),
-    margin var(--q-step-collapse-duration) var(--q-step-easing),
-    border-radius var(--q-step-radius-duration) var(--q-step-easing),
-    color var(--q-step-duration) var(--q-step-easing);
+  transition-property: transform, opacity, padding, margin, border-radius, color;
+  transition-duration: var(--q-step-duration);
+  transition-timing-function: var(--q-step-easing);
 
   @include bp.from-tablet {
     --step-foot-room: var(--q-space-11);
@@ -80,9 +76,9 @@
 .body {
   display: grid;
   grid-template-rows: 1fr;
-  transition:
-    grid-template-rows var(--q-step-collapse-duration) var(--q-step-easing),
-    opacity var(--q-step-duration) var(--q-step-easing);
+  transition-property: grid-template-rows, opacity;
+  transition-duration: var(--q-step-duration);
+  transition-timing-function: var(--q-step-easing);
 }
 
 .content {
@@ -137,12 +133,6 @@
   }
 }
 
-.measure {
-  position: absolute;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .leaving {
   opacity: 0;
   transform: translateY(var(--q-step-enter-offset));
@@ -151,12 +141,6 @@
 .folded .body {
   grid-template-rows: 0fr;
   opacity: 0;
-}
-
-.returning,
-.returning .body {
-  transition-duration: var(--q-step-return-duration);
-  transition-timing-function: var(--q-step-return-easing);
 }
 
 .step-label {

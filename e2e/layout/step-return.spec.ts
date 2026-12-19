@@ -1,7 +1,7 @@
 // The wizard writes nothing to the database until "Crear" is pressed.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currentStep, stepsSettled } from '../steps/step-card.js';
-import { openDates, openTimes } from './times-step.js';
+import { columns, openDates, openTimes } from './times-step.js';
 
 declare global {
   interface Window {
@@ -107,4 +107,48 @@ test('going back to step 1, the lists of hours keep their height while the times
   await expect(leaving.locator('.hours')).toHaveCount(shown.length);
   await heldAt(page, 0.5);
   expect(await heights(leaving)).toEqual(shown);
+});
+
+/** The height of `hours` once the box that holds the summary glides no more. */
+async function stillHeight(page: Page, hours: Locator): Promise<number> {
+  await expect
+    .poll(() =>
+      currentStep(page)
+        .locator('app-wizard-summary')
+        .evaluate((summary) => getComputedStyle(summary.parentElement ?? summary).clipPath),
+    )
+    .toBe('none');
+  return height(hours);
+}
+
+test('going back to step 3, a day opened as the card grows back lists its hours at the size they keep', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'layout phone', 'once, on a phone');
+  // Tall enough for the hours to get more room than their least.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTimes(page, { running: true });
+  await columns(page)
+    .first()
+    .locator('button.time', { hasText: /^\s*9\s*:/ })
+    .focus();
+  await page.keyboard.press('Enter');
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect(currentStep(page).locator('app-wizard-summary')).toBeVisible();
+  await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await expect(currentStep(page)).toHaveAccessibleName('último paso');
+  await stepsSettled(page);
+  await holdTheMotion(page);
+
+  await page.getByRole('button', { name: 'paso 3', exact: true }).click();
+  await expect(stack(page).locator('section.step.returning')).toHaveCount(1);
+  await heldAt(page, 0.5);
+  await currentStep(page).getByRole('list', { name: 'sábado, 20 de junio', exact: true }).click();
+
+  const hours = currentStep(page).locator('app-hour-column .hours');
+  const growing = await stillHeight(page, hours);
+  await letGo(page);
+  const kept = await stillHeight(page, hours);
+  expect(kept).toBeLessThan(await hours.evaluate((list) => list.scrollHeight));
+  expect(growing).toBe(kept);
 });

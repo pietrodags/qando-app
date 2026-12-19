@@ -68,14 +68,26 @@ export class TestTransition extends EventTarget implements Animation {
   private progress: number | null = 0;
   private settle: (cut: boolean) => void = () => undefined;
 
-  /** `transitionProperty`: what the transition moves, a step's fold unless said. */
-  constructor(readonly transitionProperty = 'grid-template-rows') {
+  /**
+   * `transitionProperty`: what the transition moves, a step's fold unless said; `end`: the values
+   * it ends at, as its last keyframe gives them.
+   */
+  constructor(
+    readonly transitionProperty = 'grid-template-rows',
+    end: Record<string, string> = {},
+  ) {
     super();
-    this.effect = {
+    const keyframe = { easing: 'linear', composite: 'auto' as const };
+    const effect: AnimationEffect & Pick<KeyframeEffect, 'getKeyframes'> = {
       getComputedTiming: () => ({ progress: this.progress }),
+      getKeyframes: () => [
+        { ...keyframe, offset: 0, computedOffset: 0 },
+        { ...keyframe, offset: 1, computedOffset: 1, ...end },
+      ],
       getTiming: () => ({}),
       updateTiming: () => undefined,
     };
+    this.effect = effect;
     this.finished = new Promise((resolve, reject) => {
       this.settle = (cut) => {
         if (cut) reject(new DOMException('cut short', 'AbortError'));

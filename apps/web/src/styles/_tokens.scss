@@ -382,12 +382,9 @@
   --q-ease-substep: cubic-bezier(0.2, 0.6, 0.2, 1);
   --q-ease-curtain: cubic-bezier(0.45, 0, 0.55, 1);
 
-  --q-step-duration: 350ms;
-  --q-step-collapse-duration: 400ms;
-  --q-step-radius-duration: 600ms;
-  --q-step-return-duration: 400ms;
-  --q-step-easing: ease-in-out;
-  --q-step-return-easing: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --q-step-duration: 400ms;
+  // The motion's smooth curve (`Motion`), GSAP's power2.out written for CSS.
+  --q-step-easing: cubic-bezier(0.333, 1, 0.667, 1);
   --q-step-enter-offset: 30px;
   --q-step-tab-height: 50px;
   --q-step-tab-scale: 0.05;
@@ -433,9 +430,6 @@
     --q-mic-bar-beat: 0ms;
     --q-results-bar-change: 0ms;
     --q-step-duration: 0ms;
-    --q-step-collapse-duration: 0ms;
-    --q-step-radius-duration: 0ms;
-    --q-step-return-duration: 0ms;
     --q-arrive-duration: 0ms;
     --q-arrive-piece-duration: 0ms;
     --q-arrive-stagger-duration: 0ms;
