@@ -70,20 +70,30 @@
     outline-offset: var(--q-focus-offset);
     opacity: 1;
   }
+
+  // Pressed, it has done its work: gone at once, not faded out over the hours that come.
+  .open & {
+    opacity: 0;
+    transition: none;
+  }
 }
 
-.column[data-opens]:has(.edit:focus-visible) .block {
+.column[data-opens]:has(.edit:focus-visible) .block,
+// Its focus is on the hours by the time they are drawn: without a mouse, nothing else holds the
+// green the hint gave the boxes that go.
+.from-hint .open .block {
   background: var(--q-available-bg);
 }
 
 @media (hover: hover) {
-  .column[data-opens]:hover {
-    .block {
-      background: var(--q-available-bg);
-    }
+  // What goes as its column opens keeps the green it was pressed with, wherever the pointer goes:
+  // the block changes green once, in the crossfade.
+  .column[data-opens]:hover .block,
+  .open .block {
+    background: var(--q-available-bg);
+  }
 
-    .edit {
-      opacity: 1;
-    }
+  .column[data-opens]:not(.open):hover .edit {
+    opacity: 1;
   }
 }

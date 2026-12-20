@@ -276,6 +276,25 @@ describe('WizardSummary, correcting a column', () => {
     expect((await focused())?.getAttribute('aria-label')).toBe('domingo, 21 de junio');
   });
 
+  it('marks a column opened with its "Editar", which only the keyboard presses, as opened from its hint, and one pressed elsewhere as not', async () => {
+    await render(withTimes());
+    const fromHint = (): (string | null)[] =>
+      [...step().querySelectorAll('.from-hint .open app-hour-column')].map((column) =>
+        column.getAttribute('aria-label'),
+      );
+
+    await click(edit('domingo, 21 de junio'));
+    expect(fromHint()).toEqual(['domingo, 21 de junio']);
+
+    await click(list('sábado, 20 de junio')!.querySelector('li')!);
+    expect(open()).toEqual(['sábado, 20 de junio']);
+    expect(fromHint()).toEqual([]);
+
+    await escape();
+    await click(edit('sábado, 20 de junio'));
+    expect(fromHint()).toEqual(['sábado, 20 de junio']);
+  });
+
   it('gives the dates what is corrected in the open column, and shows it once closed', async () => {
     await render(withTimes({ [SATURDAY]: { marked: [at('18:00')] } }));
     await click(edit('sábado, 20 de junio'));

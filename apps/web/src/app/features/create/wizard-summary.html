@@ -21,7 +21,12 @@
       <span class="year">{{ years().start }}</span
       ><span class="year">{{ years().end }}</span>
     </div>
-    <div class="strip" [class.with-finger]="strip.withFinger()" [style.--first]="strip.moved()">
+    <div
+      class="strip"
+      [class.with-finger]="strip.withFinger()"
+      [class.from-hint]="openedFromHint()"
+      [style.--first]="strip.moved()"
+    >
       @for (column of columns(); track column.key) {
         <!--
         `data-opens`: a press on a date's column, but on its ︿ or ﹀, opens it (`clicked`).
