@@ -56,6 +56,12 @@ app-account-corner {
   }
 }
 
+@include landing.narrowest {
+  .links {
+    display: none;
+  }
+}
+
 .links a,
 .foot a {
   color: var(--q-text);

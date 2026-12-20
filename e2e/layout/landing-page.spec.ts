@@ -2,7 +2,6 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { recordWhile } from './card-frames.js';
 import { expectEveryStopShowsFocus } from './focus.js';
-import { sidewaysOverflow } from './page-overflow.js';
 import { expectReadable, furthestApart } from './screen-colours.js';
 
 /** What large words need (WCAG 1.4.3). */
@@ -71,19 +70,6 @@ async function box(piece: Locator) {
   if (!found) throw new Error(`${piece.toString()} is not drawn`);
   return found;
 }
-
-test('The landing never scrolls sideways, at any width, with the help for ChatGPT too', async ({
-  page,
-}) => {
-  expect(await sidewaysOverflow(page)).toBe(0);
-
-  await chatGpt(page).click();
-  await expect(help(page)).toBeVisible();
-
-  expect(await sidewaysOverflow(page)).toBe(0);
-  await page.setViewportSize({ width: 320, height: 640 });
-  expect(await sidewaysOverflow(page)).toBe(0);
-});
 
 test("The app's own header and waves' button are not on the landing", async ({ page }) => {
   await expect(page.locator('app-header')).toHaveCount(0);

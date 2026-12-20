@@ -161,6 +161,14 @@
   }
 }
 
+// Narrower windows leave a page under 330 px where the scrollbars keep their room: too narrow for
+// the date's names in full at the foot, or for the header's link beside the logo.
+@mixin narrowest {
+  @media (width < 360px) {
+    @content;
+  }
+}
+
 @mixin pill {
   display: inline-flex;
   align-items: center;
