@@ -1,8 +1,9 @@
-// jsdom has neither modal dialogs nor popovers. A dialog taken away open closes itself, also as a
-// spec's fixture is destroyed, after the spec has removed its own stand-ins; and one that closes
-// shows itself on as a popover while it fades. These let any spec run with dialogs; a spec that
-// looks at them stands in its own on `HTMLDialogElement.prototype`, which hides these.
-const everyElement: Partial<HTMLDialogElement> = HTMLElement.prototype;
+// jsdom has neither modal dialogs nor popovers. A dialog closes itself when it is destroyed open,
+// also as a spec's fixture is destroyed after the spec removed its own stand-ins, and shows itself
+// as a popover while it fades. On `Element.prototype`, under the stand-ins specs put on
+// `HTMLElement.prototype` and `HTMLDialogElement.prototype` and delete afterwards: the specs share
+// their workers, and a deleted base stand-in would be missing in every later spec file.
+const everyElement: Partial<HTMLDialogElement> = Element.prototype;
 everyElement.showModal ??= function (this: HTMLElement): void {
   this.setAttribute('open', '');
 };

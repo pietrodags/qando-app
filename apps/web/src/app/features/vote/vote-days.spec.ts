@@ -1026,7 +1026,7 @@ describe('VoteDays', () => {
 
         button(fixture, /Listo/).click();
         fixture.detectChanges();
-        // The dialog leaves the page with what it holds once it has faded, a promise later.
+        // Even with animations off, the dialog's leave takes it off the page a promise later.
         await vi.advanceTimersByTimeAsync(0);
         expect(element(fixture).querySelector('[role="tooltip"]')).toBeNull();
       });

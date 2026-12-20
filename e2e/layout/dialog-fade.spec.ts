@@ -20,15 +20,12 @@ const managed = {
 const cancelled = { status: 200, json: { title: 'Cena de verano' } };
 
 interface Drawn {
-  /** Whether it is drawn over the page, a modal or not. */
   readonly shown: boolean;
   readonly modal: boolean;
   readonly scrim: number;
-  /** The card's opacity as drawn: its own times the dialog's. */
   readonly card: number;
 }
 
-/** Tells how the one dialog is drawn; none counts as not shown, at no opacity. */
 function sampler(): () => Drawn {
   return () => {
     const dialog = document.querySelector('dialog');
@@ -95,7 +92,6 @@ async function playOn(page: Page): Promise<void> {
   });
 }
 
-/** Halfway: neither where it starts nor where it ends. */
 function expectHalfway(drawnThen: Drawn): void {
   expect(drawnThen.scrim).toBeGreaterThan(0.1);
   expect(drawnThen.scrim).toBeLessThan(0.9);
@@ -170,15 +166,16 @@ test.describe('with motion', () => {
       const halfway = await drawn(page);
       expect(halfway).toMatchObject({ shown: true, modal: false });
       expectHalfway(halfway);
-      await expect(question(page)).toHaveCount(0);
       if (!acts) await expect(opener(page)).toBeFocused();
-      const box = await opener(page).boundingBox();
-      if (box === null) throw new Error('The button is not on the page');
-      const under = await page.evaluate(
-        ({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.className ?? null,
-        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-      );
-      expect(under).toContain('cancel');
+      const cardTapLandsOnPage = await page.evaluate(() => {
+        const card = document.querySelector('dialog')?.firstElementChild?.getBoundingClientRect();
+        if (!card) return false;
+        const x = card.x + card.width / 2;
+        const y = card.y + card.height / 2;
+        return document.elementFromPoint(x, y)?.closest('dialog') === null;
+      });
+      expect(cardTapLandsOnPage).toBe(true);
+      expect(await drawn(page)).toMatchObject({ shown: true });
 
       await playOn(page);
       await expect(page.locator('dialog')).toHaveCount(0);

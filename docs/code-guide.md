@@ -1666,7 +1666,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Summary:** Helpers for the web's own tests.
 
-**Purpose:** What the browser has and jsdom does not, played by real objects the test controls. Left out of the app build and of mutation testing. `web-animations.ts`, used only by the `test` build configuration in `apps/web/angular.json`, gives jsdom a `document.documentElement.getAnimations` that finds none, without which Angular's `animate.leave` never runs. `dialogs.ts`, in the same configuration, gives every element a `showModal`, a `close` and a `showPopover` under the ones a spec stands in on `HTMLDialogElement.prototype`: a `Dialog` destroyed open closes itself, also as a fixture is destroyed after the spec removed its own.
+**Purpose:** What the browser has and jsdom does not, played by real objects the test controls. Left out of the app build and of mutation testing. `web-animations.ts`, used only by the `test` build configuration in `apps/web/angular.json`, gives jsdom a `document.documentElement.getAnimations` that finds none, without which Angular's `animate.leave` never runs. `dialogs.ts`, in the same configuration, gives every element a `showModal`, a `close` and a `showPopover`, on `Element.prototype`, under the ones specs stand in on `HTMLElement.prototype` and `HTMLDialogElement.prototype` and delete: a `Dialog` destroyed open closes itself, also as a fixture is destroyed after the spec removed its own.
 
 **Exports:**
 

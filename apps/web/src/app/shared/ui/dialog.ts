@@ -21,7 +21,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   imports: [TranslocoPipe],
   styleUrl: './dialog.scss',
   // The scrim is the dialog itself around the card: a tap on it lands on the dialog. Its
-  // keyboard counterpart is Escape, which the browser handles.
+  // keyboard counterpart is Escape (`cancelled`).
   host: { '(click)': 'closeOnScrim($event)', '(animate.leave)': 'stayUntilFaded($event)' },
   templateUrl: './dialog.html',
 })
@@ -122,7 +122,6 @@ export class Dialog {
     // its scrolled parts would lose their place.
     dialog.classList.add('leaving');
     dialog.close();
-    // A modal dialog would hold the page.
     dialog.popover = 'manual';
     dialog.inert = true;
     dialog.showPopover();
