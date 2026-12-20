@@ -13,11 +13,8 @@ const DAY = 'sábado, 20 de junio';
 const RECORDED_MS = 600;
 
 interface Look {
-  /** Whether the column is open: its boxes are going. */
   readonly open: boolean;
-  /** The "Editar" hint's opacity. */
   readonly edit: string;
-  /** The background of the column's first box. */
   readonly block: string;
 }
 
@@ -59,13 +56,10 @@ const lookNow = async (page: Page, day: string): Promise<Look | null> =>
   (await lookOf(page, day)).evaluate((look) => look());
 
 interface Recording {
-  /** The look the boxes were pressed with. */
   readonly pressed: Look;
-  /** Their look in each frame drawn with the column open, until they are gone. */
   readonly going: Look[];
 }
 
-/** The look of `day`'s boxes from just before `press` until they are gone. */
 async function framesWhile(
   page: Page,
   day: string,
@@ -78,14 +72,12 @@ async function framesWhile(
   return { pressed, going: after.filter((frame): frame is Look => frame?.open === true) };
 }
 
-/** The background of a box that nothing points at: Sunday's, which has no time. */
 const restingGreen = (page: Page): Promise<string> =>
   dayList(page, 'domingo, 21 de junio')
     .locator('.block')
     .first()
     .evaluate((block) => getComputedStyle(block).backgroundColor);
 
-/** The boxes fade out with no hint over them and the one green `block`. */
 function expectGoing(going: Look[], block: string): void {
   expect(going.length).toBeGreaterThan(5);
   for (const [place, look] of going.entries()) {
@@ -93,7 +85,6 @@ function expectGoing(going: Look[], block: string): void {
   }
 }
 
-/** Pressed with the hint shown, the block changes green once, in the crossfade. */
 function expectHintGone({ pressed, going }: Recording, resting: string): void {
   expect(pressed.edit).toBe('1');
   expect(pressed.block).not.toBe(resting);
