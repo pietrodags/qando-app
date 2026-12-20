@@ -67,7 +67,7 @@
               "conditions": ["@qando/source", "module", "development"]
             },
             "test": {
-              "polyfills": ["src/test/web-animations.ts"]
+              "polyfills": ["src/test/web-animations.ts", "src/test/dialogs.ts"]
             }
           },
           "defaultConfiguration": "production"

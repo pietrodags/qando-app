@@ -1,6 +1,6 @@
 import { type AnimationCallbackEvent, Directive, ElementRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Motion } from './motion';
+import { Motion, holdLeave } from './motion';
 import { glideToTop } from './page-glide';
 import { cardOf } from './step-stack';
 
@@ -45,9 +45,8 @@ export class GiveWay {
       return;
     }
     host.inert = true;
-    // `inert` reaches neither a modal dialog, drawn over the page, nor, until the page is next
-    // drawn, the focus: either would keep the focus from what comes (`PageFocus`).
-    for (const dialog of host.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
+    // `inert` reaches the focus only once the page is next drawn: kept, it would keep the focus
+    // from what comes (`PageFocus`). A dialog that was open in it closed as it was taken away.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
@@ -62,20 +61,16 @@ export class GiveWay {
     keepers.set(box, keeper);
     box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
     this.motion.relay(cardOf(host), cardOf(card));
-    // Angular takes what leaves off the page as soon as anything in it ends an animation.
-    const unheard = (ended: Event): void => {
-      ended.stopPropagation();
-    };
-    host.addEventListener('animationend', unheard, { capture: true });
+    const letGo = holdLeave(host);
     const fade = host.animate(FADE, FADE_TIMING);
     const glide = glideToTop(fade);
     const going = this.router.events.subscribe(() => {
       glide?.stop();
     });
-    // A page made shorter before it is at its top would jump: the browser puts it at its new end.
     void Promise.allSettled([fade.finished, glide?.done]).then(() => {
       going.unsubscribe();
       if (keepers.get(box) === keeper) box.style.removeProperty('min-height');
+      letGo();
       leaveNow();
     });
   }

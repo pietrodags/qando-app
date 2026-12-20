@@ -1136,6 +1136,27 @@ export class Unfolded {
 const arriving = new WeakSet<Element>();
 
 /**
+ * Keeps Angular from taking `host` off the page before its leave is complete: Angular takes a
+ * leaving element away at once when it puts another element right after it (its
+ * cancelLeavingNodes), moved or new, and at any `animationend` in it. Call what it returns just
+ * before completing the leave.
+ */
+export function holdLeave(host: HTMLElement): () => void {
+  const after = document.createComment('');
+  host.after(after);
+  host.addEventListener(
+    'animationend',
+    (ended) => {
+      ended.stopPropagation();
+    },
+    { capture: true },
+  );
+  return () => {
+    after.remove();
+  };
+}
+
+/**
  * On an element that a `@for` brings and takes away, such as a row of a list: it unfolds as it
  * comes, and folds before it goes, out of reach meanwhile, from where it is when it goes as it
  * comes; what is under it follows. It comes and goes at once when none of the elements beside it
@@ -1193,20 +1214,9 @@ export class ComeAndGo {
         this.gone();
         return;
       }
-      // Angular takes a leaving element away at once when it puts another element right after it
-      // (its cancelLeavingNodes), moved or new, and at any `animationend` in it: the comment keeps
-      // every element from being put right after it, and no animation's end reaches it.
-      const after = document.createComment('');
-      host.after(after);
-      host.addEventListener(
-        'animationend',
-        (ended) => {
-          ended.stopPropagation();
-        },
-        { capture: true },
-      );
+      const letGo = holdLeave(host);
       this.folded = () => {
-        after.remove();
+        letGo();
         // Angular takes it away only once this task ends: with its own styles back, what else
         // moves in this frame would measure it whole.
         host.style.display = 'none';

@@ -19,10 +19,27 @@ dialog {
     background: var(--q-scrim);
   }
 
-  &[open] {
+  &[open]::backdrop {
+    animation: fade-in var(--q-duration-base) var(--q-ease-out);
+  }
+
+  &[open],
+  &.leaving {
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+
+  // Closed already (`Dialog.leave`): a tap lands on the page under it.
+  &.leaving,
+  &.leaving::backdrop {
+    pointer-events: none;
+    animation: fade-out var(--q-duration-quick) var(--q-ease-out) forwards;
+  }
+
+  // From where its fade in has got to (`Dialog.leave`).
+  &.leaving::backdrop {
+    animation-name: scrim-out;
   }
 }
 
@@ -67,6 +84,28 @@ dialog {
   svg {
     width: var(--q-icon-size);
     height: var(--q-icon-size);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes scrim-out {
+  from {
+    opacity: var(--scrim-from);
+  }
+
+  to {
+    opacity: 0;
   }
 }
 

@@ -2,7 +2,7 @@
   #dialog
   [attr.aria-label]="label()"
   [attr.data-waiting]="waiting() ? '' : null"
-  (cancel)="holdOnCancel($event)"
+  (cancel)="cancelled($event)"
   (close)="closed.emit()"
 >
   <div class="card">

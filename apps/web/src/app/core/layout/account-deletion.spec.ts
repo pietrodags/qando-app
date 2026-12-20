@@ -4,7 +4,7 @@ import {
   type TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { literalValues } from '../../../styles/token-usage';
@@ -17,6 +17,18 @@ import deletionStyles from './account-deletion.scss' with { loader: 'text' };
 
 @Component({ template: '' })
 class Blank {}
+
+@Component({
+  imports: [AccountDeletion],
+  template: `
+    @if (shown()) {
+      <app-account-deletion email="ana@example.com" (closed)="shown.set(false)" />
+    }
+  `,
+})
+class Menu {
+  readonly shown = signal(true);
+}
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
 const sendCode = { method: 'POST', url: '/api/me/deletion-code' };
@@ -399,5 +411,68 @@ describe('AccountDeletion', () => {
     await pass();
 
     expect(buttons()).toContain('Reenviar código en 45 s');
+  });
+});
+
+describe('AccountDeletion as it closes', () => {
+  let fixture: ComponentFixture<Menu>;
+  let fadeEnds: () => void;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    const fade = {
+      finished: new Promise<Animation>((resolve) => {
+        fadeEnds = () => {
+          resolve(fade);
+        };
+      }),
+    } as Animation;
+    vi.spyOn(HTMLDialogElement.prototype, 'getAnimations').mockReturnValue([fade]);
+    TestBed.configureTestingModule({
+      imports: [Menu],
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: '**', component: Blank }]),
+      ],
+      // What leaves is held on the page by Angular's leave animations, off in tests by default.
+      animationsEnabled: true,
+    });
+    fixture = TestBed.createComponent(Menu);
+    await pass();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function pass(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  function deletion(): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('app-account-deletion');
+  }
+
+  it('stays on the page, closed, until its dialog has faded out', async () => {
+    const closing = deletion()!;
+    const back = [...closing.querySelectorAll('button')].find(
+      (each) => each.textContent.trim() === 'Volver',
+    )!;
+    back.click();
+    await pass();
+
+    expect(fixture.componentInstance.shown()).toBe(false);
+    expect(deletion()).toBe(closing);
+    expect(closing.querySelector('dialog')?.open).toBe(false);
+
+    fadeEnds();
+    await pass();
+
+    expect(deletion()).toBeNull();
   });
 });

@@ -1,4 +1,14 @@
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  type AnimationCallbackEvent,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CodeStep, type CodeActions } from '../../shared/ui/code-step';
@@ -11,6 +21,7 @@ import { Session } from '../auth/session';
 
 @Component({
   selector: 'app-account-deletion',
+  host: { '(animate.leave)': 'fadeOut($event)' },
   imports: [CodeStep, Dialog, FailureNotice, Swap, SwapFoot, TranslocoPipe, Unfold],
   styleUrl: './account-deletion.scss',
   templateUrl: './account-deletion.html',
@@ -25,6 +36,7 @@ export class AccountDeletion {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
   private readonly dialog = viewChild.required(Dialog);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly step = viewChild(CodeStep);
 
   protected readonly checking = computed<boolean>(() => this.step()?.checking() ?? false);
@@ -69,6 +81,10 @@ export class AccountDeletion {
     } finally {
       this.sending.set(false);
     }
+  }
+
+  protected fadeOut(event: AnimationCallbackEvent): void {
+    this.dialog().stayUntilFaded(event, this.host);
   }
 
   protected back(): void {
