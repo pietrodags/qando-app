@@ -20,8 +20,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   selector: 'app-dialog',
   imports: [TranslocoPipe],
   styleUrl: './dialog.scss',
-  // The scrim is the dialog itself around the card: a tap on it lands on the dialog. Its
-  // keyboard counterpart is Escape (`cancelled`).
+  // The scrim is the dialog itself around the card: a tap on it lands on the dialog.
   host: { '(click)': 'closeOnScrim($event)', '(animate.leave)': 'stayUntilFaded($event)' },
   templateUrl: './dialog.html',
 })
