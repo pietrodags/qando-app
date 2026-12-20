@@ -142,6 +142,8 @@ export class WizardSummary {
 
   protected readonly touch = window.matchMedia(TOUCH_QUERY).matches;
   protected readonly opened = signal<string | null>(null);
+  /** Whether the open column was opened with its "Editar", which only the keyboard presses. */
+  protected readonly openedFromHint = signal(false);
   readonly correcting: Signal<boolean> = computed(() => this.opened() !== null);
   private readonly openColumn = viewChild(HourColumn);
   protected readonly editingSaved: WritableSignal<boolean> = linkedSignal<string | null, boolean>({
@@ -200,6 +202,7 @@ export class WizardSummary {
     const date = column && this.host.contains(column) ? (column.dataset['opens'] ?? null) : null;
     if (date !== null && this.finish()?.busy) return;
     this.opened.set(date);
+    this.openedFromHint.set(target.closest('.edit') !== null);
     if (date !== null) this.focusOnceDrawn('.open app-hour-column');
   }
 
