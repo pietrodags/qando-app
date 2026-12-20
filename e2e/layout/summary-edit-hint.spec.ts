@@ -100,22 +100,24 @@ async function showHintByKeys(page: Page): Promise<void> {
   await expect.poll(async () => (await lookNow(page, DAY))?.edit).toBe('1');
 }
 
-test('a column opened by the mouse fades out with no "Editar" over the hours that come, wherever the pointer goes', async ({
-  page,
-}) => {
-  await toSummary(page);
-  const resting = await restingGreen(page);
-  await dayList(page, DAY).hover();
-  await expect.poll(async () => (await lookNow(page, DAY))?.edit).toBe('1');
+for (const away of [false, true]) {
+  test(`a column opened by the mouse fades out with no "Editar" over the hours that come, the pointer ${away ? 'moved away' : 'kept on it'}`, async ({
+    page,
+  }) => {
+    await toSummary(page);
+    const resting = await restingGreen(page);
+    await dayList(page, DAY).hover();
+    await expect.poll(async () => (await lookNow(page, DAY))?.edit).toBe('1');
 
-  const recording = await framesWhile(page, DAY, async () => {
-    await dayList(page, DAY).click();
-    // Away at once: the clock held, the boxes have not started to fade.
-    await page.mouse.move(1, 1);
+    const recording = await framesWhile(page, DAY, async () => {
+      await dayList(page, DAY).click();
+      // Away at once: the clock held, the boxes have not started to fade.
+      if (away) await page.mouse.move(1, 1);
+    });
+
+    expectHintGone(recording, resting);
   });
-
-  expectHintGone(recording, resting);
-});
+}
 
 test('a column opened from the keyboard fades out with no "Editar" over the hours that come', async ({
   page,
