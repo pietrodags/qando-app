@@ -410,3 +410,177 @@ describe('Dialog held with answers of its own', () => {
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
 });
+
+@Component({
+  imports: [Dialog],
+  selector: 'app-held-inside',
+  template: `<app-dialog label="martes, 8 de diciembre"><p>8:00</p></app-dialog>`,
+})
+class Inside {}
+
+@Component({
+  imports: [Dialog, Inside],
+  template: `
+    @if (shown()) {
+      <app-dialog
+        label="martes, 8 de diciembre"
+        (closed)="closings = closings + 1; shown.set(false)"
+      >
+        <button type="button" class="inside">8:00</button>
+      </app-dialog>
+    }
+    @if (insideShown()) {
+      <app-held-inside />
+    }
+  `,
+})
+class LeavingHost {
+  readonly shown = signal(true);
+  readonly insideShown = signal(false);
+  closings = 0;
+}
+
+describe('Dialog as it closes', () => {
+  let fixture: ComponentFixture<LeavingHost>;
+  let fadeEnds: () => void;
+  let popovers: HTMLElement[];
+  let leavingAsItClosed: boolean[];
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    popovers = [];
+    leavingAsItClosed = [];
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return;
+      leavingAsItClosed.push(this.classList.contains('leaving'));
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
+    vi.spyOn(HTMLElement.prototype, 'showPopover').mockImplementation(function (this: HTMLElement) {
+      popovers.push(this);
+    });
+    const fade = {
+      finished: new Promise<Animation>((resolve) => {
+        fadeEnds = () => {
+          resolve(fade);
+        };
+      }),
+    } as Animation;
+    vi.spyOn(HTMLDialogElement.prototype, 'getAnimations').mockReturnValue([fade]);
+    TestBed.configureTestingModule({
+      imports: [LeavingHost],
+      providers: [provideI18n()],
+      // What leaves is held on the page by Angular's leave animations, off in tests by default.
+      animationsEnabled: true,
+    });
+    fixture = TestBed.createComponent(LeavingHost);
+    await pass(fixture);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  });
+
+  function dialog(): HTMLDialogElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector('dialog');
+  }
+
+  async function faded(): Promise<void> {
+    fadeEnds();
+    await pass(fixture);
+  }
+
+  it('is closed at once, and stays drawn over the page as a popover, out of reach, until its fade ends', async () => {
+    const closing = dialog()!;
+    closing.querySelector<HTMLButtonElement>('button.done')!.click();
+    await pass(fixture);
+
+    expect(fixture.componentInstance.closings).toBe(1);
+    expect(dialog()).toBe(closing);
+    expect(closing.hasAttribute('open')).toBe(false);
+    expect(leavingAsItClosed).toEqual([true]);
+    expect(popovers).toEqual([closing]);
+    expect(closing.popover).toBe('manual');
+    expect(closing.inert).toBe(true);
+
+    await faded();
+
+    expect(dialog()).toBeNull();
+  });
+
+  it('fades its scrim out from where its opening has got to', async () => {
+    const closing = dialog()!;
+    const drawn = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element === closing && pseudo === '::backdrop'
+        ? ({
+            opacity: closing.open && !closing.classList.contains('leaving') ? '0.4' : '1',
+          } as CSSStyleDeclaration)
+        : drawn(element, pseudo),
+    );
+
+    closing.querySelector<HTMLButtonElement>('button.done')!.click();
+    await pass(fixture);
+
+    expect(closing.style.getPropertyValue('--scrim-from')).toBe('0.4');
+  });
+
+  it('closes the same way with Escape, or back on a phone', async () => {
+    const closing = dialog()!;
+    const asked = new Event('cancel', { cancelable: true });
+    closing.dispatchEvent(asked);
+    await pass(fixture);
+
+    expect(asked.defaultPrevented).toBe(false);
+    expect(fixture.componentInstance.closings).toBe(1);
+    expect(popovers).toEqual([closing]);
+    expect(closing.classList.contains('leaving')).toBe(true);
+  });
+
+  it('is held until its fade ends, though what it holds ends an animation meanwhile', async () => {
+    const closing = dialog()!;
+    closing.querySelector<HTMLButtonElement>('button.done')!.click();
+    await pass(fixture);
+
+    closing.querySelector('.inside')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    await pass(fixture);
+
+    expect(dialog()).toBe(closing);
+  });
+
+  it('taken away open, closes and fades the same way, saying nothing', async () => {
+    const closing = dialog()!;
+    fixture.componentInstance.shown.set(false);
+    await pass(fixture);
+
+    expect(fixture.componentInstance.closings).toBe(0);
+    expect(closing.hasAttribute('open')).toBe(false);
+    expect(popovers).toEqual([closing]);
+    expect(dialog()).toBe(closing);
+
+    await faded();
+
+    expect(dialog()).toBeNull();
+  });
+
+  it('taken off the page with what holds it, is gone at once', async () => {
+    fixture.componentInstance.shown.set(false);
+    await pass(fixture);
+    await faded();
+    fixture.componentInstance.insideShown.set(true);
+    await pass(fixture);
+    popovers = [];
+
+    fixture.componentInstance.insideShown.set(false);
+    await pass(fixture);
+
+    expect(dialog()).toBeNull();
+    expect(popovers).toEqual([]);
+  });
+});

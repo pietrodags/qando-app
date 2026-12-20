@@ -1,7 +1,10 @@
 import {
+  type AnimationCallbackEvent,
   Component,
-  type ElementRef,
+  DestroyRef,
+  ElementRef,
   afterNextRender,
+  inject,
   input,
   output,
   signal,
@@ -19,7 +22,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   styleUrl: './dialog.scss',
   // The scrim is the dialog itself around the card: a tap on it lands on the dialog. Its
   // keyboard counterpart is Escape, which the browser handles.
-  host: { '(click)': 'closeOnScrim($event)' },
+  host: { '(click)': 'closeOnScrim($event)', '(animate.leave)': 'stayUntilFaded($event)' },
   templateUrl: './dialog.html',
 })
 export class Dialog {
@@ -40,6 +43,8 @@ export class Dialog {
   readonly closed = output();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private faded: Promise<unknown> = Promise.resolve();
 
   /**
    * Just opened, it takes no tap: the second tap of a double tap on what opened it would land on an
@@ -59,11 +64,16 @@ export class Dialog {
         }, WAIT_MS);
       },
     });
+    inject(DestroyRef).onDestroy(() => {
+      // Taken away open. Still on the page while a page's leave holds it, or what holds it, it
+      // fades; already off it, it is gone.
+      if (this.dialog().nativeElement.isConnected) this.leave();
+    });
   }
 
   /** Unless it is held; `closed` follows. */
   close(): void {
-    if (!this.held()) this.dialog().nativeElement.close();
+    if (!this.held()) this.leave();
   }
 
   protected confirm(): void {
@@ -76,9 +86,47 @@ export class Dialog {
     if (event.target === this.dialog().nativeElement && !this.waiting()) this.close();
   }
 
-  /** Escape, or back on a phone: the browser asks before it closes the dialog. */
-  protected holdOnCancel(event: Event): void {
+  /**
+   * Escape, or back on a phone: the browser asks before it closes the dialog, and then closes it
+   * itself only if it is still open.
+   */
+  protected cancelled(event: Event): void {
     if (this.held()) event.preventDefault();
+    else this.leave();
+  }
+
+  protected stayUntilFaded(event: AnimationCallbackEvent): void {
+    // Angular takes what leaves off the page as soon as anything in it ends an animation.
+    this.host.addEventListener(
+      'animationend',
+      (ended) => {
+        ended.stopPropagation();
+      },
+      { capture: true },
+    );
+    void this.faded.then(() => {
+      event.animationComplete();
+    });
+  }
+
+  /**
+   * Closed at once, the page is the person's again (the focus back where it was, `closed`
+   * queued), and it stays drawn over it as a popover, out of reach, while it fades out.
+   */
+  private leave(): void {
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) return;
+    // Read first: marked leaving, its scrim's fade in ends; closed, it has no scrim.
+    dialog.style.setProperty('--scrim-from', getComputedStyle(dialog, '::backdrop').opacity);
+    // Drawn while it closes: undrawn even between two of these lines, as when the focus goes back,
+    // its scrolled parts would lose their place.
+    dialog.classList.add('leaving');
+    dialog.close();
+    // A modal dialog would hold the page.
+    dialog.popover = 'manual';
+    dialog.inert = true;
+    dialog.showPopover();
+    this.faded = Promise.allSettled(dialog.getAnimations().map(({ finished }) => finished));
   }
 }
 

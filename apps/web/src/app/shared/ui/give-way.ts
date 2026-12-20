@@ -45,9 +45,8 @@ export class GiveWay {
       return;
     }
     host.inert = true;
-    // `inert` reaches neither a modal dialog, drawn over the page, nor, until the page is next
-    // drawn, the focus: either would keep the focus from what comes (`PageFocus`).
-    for (const dialog of host.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
+    // `inert` reaches the focus only once the page is next drawn: kept, it would keep the focus
+    // from what comes (`PageFocus`). A dialog that was open in it closed as it was taken away.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {

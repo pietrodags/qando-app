@@ -30,7 +30,6 @@ import { Step, StepStack } from './step-stack';
         } @else {
           <form appGiveWay>
             <button type="button" class="inside">Dentro</button>
-            <dialog>¿Seguro?</dialog>
           </form>
         }
       </main>
@@ -182,19 +181,6 @@ describe('GiveWay', () => {
     await finish();
 
     expect(document.activeElement).toBe(find('.outside'));
-  });
-
-  it('closes a dialog open in it, which would stay over what comes and keep the focus from it', async () => {
-    const closed: unknown[] = [];
-    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-      closed.push(this);
-    };
-    find('dialog')?.setAttribute('open', '');
-
-    await finish();
-
-    expect(closed).toEqual([find('dialog')]);
-    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
 
   it('leaves the page where it is once the person goes to another', async () => {
