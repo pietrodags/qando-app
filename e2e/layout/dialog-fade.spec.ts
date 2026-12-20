@@ -149,7 +149,13 @@ test.describe('with motion', () => {
       (page) => question(page).getByRole('button', { name: 'Cancelar evento' }).click(),
       true,
     ],
-    ['a tap on its scrim', (page) => page.mouse.click(5, 5), false],
+    [
+      'a tap on its scrim',
+      // In its own box: a computer's browser keeps its scrollbars' room on each side of the page,
+      // which no scrim covers.
+      (page) => question(page).click({ position: { x: 5, y: 5 } }),
+      false,
+    ],
     ['Escape', (page) => page.keyboard.press('Escape'), false],
   ];
 
@@ -224,6 +230,37 @@ test.describe('with motion', () => {
 
     await playOn(page);
     await expect(page.getByRole('heading', { name: 'Evento cancelado' })).toBeFocused();
+    await expect(page.locator('dialog')).toHaveCount(0);
+  });
+});
+
+test.describe("with motion, the account's deletion", () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('taken away by its menu as it closes, it fades out too', async ({ page }) => {
+    await page.route('**/api/auth/session', (route) =>
+      route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
+    );
+    await page.goto('/new');
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /^Cuenta de / })
+      .click();
+    const menu = page.locator('#account-menu');
+    await menu.getByText('ana@example.com', { exact: true }).hover();
+    await menu.getByRole('button', { name: 'Eliminar mi cuenta', exact: true }).click();
+    const deletion = page.getByRole('dialog', { name: '¿Eliminar tu cuenta?' });
+    await expect(deletion).toBeVisible();
+    await expect.poll(() => drawn(page)).toEqual({ shown: true, modal: true, scrim: 1, card: 1 });
+    await expect(page.locator('dialog[data-waiting]')).toHaveCount(0);
+
+    await heldHalfway(page, () => deletion.getByRole('button', { name: 'Volver' }).click());
+
+    const halfway = await drawn(page);
+    expect(halfway).toMatchObject({ shown: true, modal: false });
+    expectHalfway(halfway);
+
+    await playOn(page);
     await expect(page.locator('dialog')).toHaveCount(0);
   });
 });

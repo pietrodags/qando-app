@@ -63,6 +63,75 @@ class CardsPage {
   readonly steps = signal(false);
 }
 
+@Component({
+  imports: [GiveWay],
+  template: `
+    <main>
+      @if (done()) {
+        <p class="done" appGiveWay>Hecho</p>
+      }
+      @if (!done()) {
+        <form appGiveWay></form>
+      }
+    </main>
+  `,
+})
+class BackAndForthPage {
+  readonly done = signal(false);
+}
+
+describe('GiveWay, put back as it leaves', () => {
+  let fixture: ComponentFixture<BackAndForthPage>;
+  let fades: TestTransition[];
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    TestBed.configureTestingModule({
+      animationsEnabled: true,
+      providers: [provideI18n(), provideRouter([])],
+    });
+    installTestScreen();
+    installScrollingPage(0);
+    fades = [];
+    HTMLElement.prototype.animate = vi.fn<HTMLElement['animate']>(() => {
+      const fade = new TestTransition('opacity');
+      fades.push(fade);
+      return fade;
+    });
+    fixture = TestBed.createComponent(BackAndForthPage);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    removeScrollingPage();
+  });
+
+  function forms(): HTMLFormElement[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('form')];
+  }
+
+  it('stays until its fade ends, though the page puts it back meanwhile', async () => {
+    const [leaving] = forms();
+    fixture.componentInstance.done.set(true);
+    await fixture.whenStable();
+
+    fixture.componentInstance.done.set(false);
+    await fixture.whenStable();
+
+    const [, back] = forms();
+    expect(forms()).toEqual([leaving, back]);
+
+    for (const fade of fades) fade.finish();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(forms()).toEqual([back]);
+  });
+});
+
 describe('GiveWay', () => {
   let fixture: ComponentFixture<Page>;
   let page: ScrollingPage;
@@ -397,7 +466,8 @@ describe('GiveWay, as one card with what takes its place', () => {
     fades[0]?.finish();
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(room).toBe('420px');
+    // The heights' stand-in adds up the cards in the box, the form still fading among them.
+    expect(room).toBe('540px');
     expect(find('main')?.style.minHeight).toBe(room);
   });
 });

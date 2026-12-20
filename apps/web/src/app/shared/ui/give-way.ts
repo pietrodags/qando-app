@@ -1,6 +1,6 @@
 import { type AnimationCallbackEvent, Directive, ElementRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Motion } from './motion';
+import { Motion, holdLeave } from './motion';
 import { glideToTop } from './page-glide';
 import { cardOf } from './step-stack';
 
@@ -61,11 +61,7 @@ export class GiveWay {
     keepers.set(box, keeper);
     box.style.minHeight = `${String(box.getBoundingClientRect().height)}px`;
     this.motion.relay(cardOf(host), cardOf(card));
-    // Angular takes what leaves off the page as soon as anything in it ends an animation.
-    const unheard = (ended: Event): void => {
-      ended.stopPropagation();
-    };
-    host.addEventListener('animationend', unheard, { capture: true });
+    const letGo = holdLeave(host);
     const fade = host.animate(FADE, FADE_TIMING);
     const glide = glideToTop(fade);
     const going = this.router.events.subscribe(() => {
@@ -75,6 +71,7 @@ export class GiveWay {
     void Promise.allSettled([fade.finished, glide?.done]).then(() => {
       going.unsubscribe();
       if (keepers.get(box) === keeper) box.style.removeProperty('min-height');
+      letGo();
       leaveNow();
     });
   }

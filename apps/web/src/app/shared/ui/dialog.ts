@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { holdLeave } from './motion';
 
 /**
  * Open while it is in the page (the browser's modal `<dialog>`): `closed` asks the page to remove
@@ -94,16 +95,15 @@ export class Dialog {
     else this.leave();
   }
 
-  protected stayUntilFaded(event: AnimationCallbackEvent): void {
-    // Angular takes what leaves off the page as soon as anything in it ends an animation.
-    this.host.addEventListener(
-      'animationend',
-      (ended) => {
-        ended.stopPropagation();
-      },
-      { capture: true },
-    );
+  /**
+   * Holds `host`, which Angular is taking off the page with this dialog in it, there until the
+   * dialog has faded out. A component whose own view holds the dialog hands its host's leave here:
+   * Angular looks for no leave inside a component it takes away.
+   */
+  stayUntilFaded(event: AnimationCallbackEvent, host: HTMLElement = this.host): void {
+    const letGo = holdLeave(host);
     void this.faded.then(() => {
+      letGo();
       event.animationComplete();
     });
   }

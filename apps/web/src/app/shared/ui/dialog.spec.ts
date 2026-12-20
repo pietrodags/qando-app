@@ -554,6 +554,25 @@ describe('Dialog as it closes', () => {
     expect(dialog()).toBe(closing);
   });
 
+  it('is held until its fade ends, though the page opens it again meanwhile', async () => {
+    const closing = dialog()!;
+    closing.querySelector<HTMLButtonElement>('button.done')!.click();
+    await pass(fixture);
+
+    fixture.componentInstance.shown.set(true);
+    await pass(fixture);
+
+    const dialogs = (): HTMLDialogElement[] => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('dialog'),
+    ];
+    const [, opened] = dialogs();
+    expect(dialogs()).toEqual([closing, opened]);
+
+    await faded();
+
+    expect(dialogs()).toEqual([opened]);
+  });
+
   it('taken away open, closes and fades the same way, saying nothing', async () => {
     const closing = dialog()!;
     fixture.componentInstance.shown.set(false);
