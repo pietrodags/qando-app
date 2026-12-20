@@ -3,3 +3,17 @@
 time {
   @include landing.pill;
 }
+
+.short {
+  display: none;
+}
+
+@include landing.narrowest {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
