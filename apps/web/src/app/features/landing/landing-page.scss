@@ -56,7 +56,6 @@ app-account-corner {
   }
 }
 
-// The narrowest has room for none.
 @include landing.narrowest {
   .links {
     display: none;

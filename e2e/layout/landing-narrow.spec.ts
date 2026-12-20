@@ -14,8 +14,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: '¿Cuándo quedamos?' })).toBeVisible();
 });
 
-async function dates(page: Page): Promise<string[]> {
-  return page.locator('time').evaluateAll((times) => times.map((time) => time.innerText));
+function dates(page: Page): Promise<string[]> {
+  return page.locator('time').allInnerTexts();
 }
 
 test('The landing never scrolls sideways, at any width, with the help for ChatGPT too', async ({

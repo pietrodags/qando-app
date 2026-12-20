@@ -27,7 +27,6 @@ describe('NowPill', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('time')!;
   }
 
-  // A screen shows one of the two: the stylesheet hides the other.
   function said(names: 'full' | 'short' = 'full'): string {
     return pill().querySelector(`.${names}`)!.textContent.trim();
   }
@@ -71,6 +70,14 @@ describe('NowPill', () => {
     expect(said()).toBe('miércoles 9 diciembre - 16:37');
     expect(said('short')).toBe('mié 9 dic - 16:37');
     expect(pill().getAttribute('datetime')).toBe('2026-12-09T16:37');
+  });
+
+  it('waits for the next minute to start, not less', () => {
+    render(new Date(2026, 11, 9, 16, 35, 20));
+
+    vi.advanceTimersToNextTimer();
+
+    expect(Date.now()).toBe(new Date(2026, 11, 9, 16, 36).getTime());
   });
 
   it('once gone, leaves no clock running', () => {
