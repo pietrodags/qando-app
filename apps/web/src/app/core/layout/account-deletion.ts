@@ -83,7 +83,6 @@ export class AccountDeletion {
     }
   }
 
-  /** The page takes it away as it closes: its dialog fades out first. */
   protected fadeOut(event: AnimationCallbackEvent): void {
     this.dialog().stayUntilFaded(event, this.host);
   }

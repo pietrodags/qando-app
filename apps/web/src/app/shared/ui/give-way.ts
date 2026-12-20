@@ -67,7 +67,6 @@ export class GiveWay {
     const going = this.router.events.subscribe(() => {
       glide?.stop();
     });
-    // A page made shorter before it is at its top would jump: the browser puts it at its new end.
     void Promise.allSettled([fade.finished, glide?.done]).then(() => {
       going.unsubscribe();
       if (keepers.get(box) === keeper) box.style.removeProperty('min-height');
