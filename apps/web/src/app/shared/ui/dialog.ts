@@ -38,7 +38,7 @@ export class Dialog {
    * (`close()`): no ✓, no "Volver".
    */
   readonly ownAnswers = input(false);
-  /** It stays open: neither the scrim, Escape, back on a phone nor its answers close it or act. */
+  /** Its answers, the scrim, Escape and back neither close it nor act (`keepOpen`). */
   readonly held = input(false);
   /** The action of the question was chosen; `closed` follows. */
   readonly confirmed = output();
@@ -91,15 +91,6 @@ export class Dialog {
 
   protected closeOnScrim(event: Event): void {
     if (event.target === this.dialog().nativeElement && !this.waiting()) this.close();
-  }
-
-  /**
-   * Escape, or back on a phone: the browser asks before it closes the dialog, and then closes it
-   * itself only if it is still open. Held, `keepOpen` leaves it only back in a Chrome before 134.
-   */
-  protected cancelled(event: Event): void {
-    if (this.held()) event.preventDefault();
-    else this.leave();
   }
 
   /**

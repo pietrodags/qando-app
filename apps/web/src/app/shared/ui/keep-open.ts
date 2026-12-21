@@ -1,10 +1,11 @@
 /**
- * Keeps an open modal `dialog` open, whatever the browser is asked (Escape, back on an Android
- * phone), until what it returns is called. Cancelling its `cancel` event is not enough: of several
- * requests in a row, a browser lets a page refuse only the first.
+ * Keeps an open modal `dialog` open, however many times the browser is asked to close it (Escape,
+ * back on an Android phone), until what it returns is called. Cancelling its `cancel` events is
+ * not enough: of several in a row, a browser lets a page cancel only the first. So a second back
+ * still closes it in Chrome 126 to 133, which know no `closedby`.
  */
 export function keepOpen(dialog: HTMLDialogElement): () => void {
-  if (!('closedBy' in dialog)) return stopEscape();
+  if (!('closedBy' in dialog)) return refuseRequests(dialog);
   dialog.setAttribute('closedby', 'none');
   const stop = takeCloseRequests();
   return () => {
@@ -29,15 +30,20 @@ function takeCloseRequests(): () => void {
   };
 }
 
-/** For the browsers with that limit and no `closedby`: Chrome before 134. */
-function stopEscape(): () => void {
-  const stop = (event: KeyboardEvent): void => {
+/** Where `closedby` is not known: Escape is stopped before it asks the dialog anything. */
+function refuseRequests(dialog: HTMLDialogElement): () => void {
+  const refuse = (event: Event): void => {
+    event.preventDefault();
+  };
+  const stopEscape = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') event.preventDefault();
   };
+  dialog.addEventListener('cancel', refuse);
   // As it goes down, before anything in the page can keep it to itself.
-  document.addEventListener('keydown', stop, { capture: true });
+  document.addEventListener('keydown', stopEscape, { capture: true });
   return () => {
-    document.removeEventListener('keydown', stop, { capture: true });
+    dialog.removeEventListener('cancel', refuse);
+    document.removeEventListener('keydown', stopEscape, { capture: true });
   };
 }
 

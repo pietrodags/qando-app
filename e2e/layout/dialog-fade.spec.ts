@@ -237,7 +237,6 @@ test.describe('with motion', () => {
 test.describe("with motion, the account's deletion", () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  /** Asked from the account's menu, the question settled in, its wait over. */
   async function deletionAsked(page: Page): Promise<Locator> {
     await page.route('**/api/auth/session', (route) =>
       route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
@@ -270,7 +269,6 @@ test.describe("with motion, the account's deletion", () => {
     await expect(page.locator('dialog')).toHaveCount(0);
   });
 
-  // The browser asks a dialog the same for Escape and for back on an Android phone.
   test('while the code is checked no Escape closes it, however many, nor moves anything in it', async ({
     page,
   }) => {
@@ -289,6 +287,21 @@ test.describe("with motion, the account's deletion", () => {
       });
     });
     const deletion = await deletionAsked(page);
+    // Back on an Android phone goes to the same `CloseWatcher` as Escape, and leaves the page when
+    // none takes it.
+    const taken = await page.evaluateHandle(() => {
+      const count = { requests: 0 };
+      const own = window as Window & { CloseWatcher?: new () => EventTarget };
+      const { CloseWatcher } = own;
+      if (!CloseWatcher) throw new Error('This browser has no CloseWatcher');
+      own.CloseWatcher = class extends CloseWatcher {
+        constructor() {
+          super();
+          this.addEventListener('close', () => (count.requests += 1));
+        }
+      };
+      return count;
+    });
     await deletion.getByRole('button', { name: 'Enviar código' }).click();
     const code = deletion.getByLabel('Código');
     await code.fill('482913');
@@ -307,6 +320,7 @@ test.describe("with motion, the account's deletion", () => {
     expect(frames.filter((frame) => JSON.stringify(frame) !== JSON.stringify(settled))).toEqual([]);
     expect(await focused.evaluate((element) => element === document.activeElement)).toBe(true);
     await expect(code).toHaveValue('482913');
+    expect(await taken.evaluate(({ requests }) => requests)).toBe(4);
 
     refuse();
     await expect(deletion.getByRole('alert')).toContainText('Código incorrecto');

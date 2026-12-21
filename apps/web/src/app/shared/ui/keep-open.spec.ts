@@ -1,6 +1,5 @@
 import { keepOpen } from './keep-open';
 
-/** The browser's `CloseWatcher`: the last one made takes what is asked, and is then spent. */
 class Watcher {
   static readonly active: Watcher[] = [];
   onclose: (() => void) | null = null;
@@ -10,7 +9,8 @@ class Watcher {
   }
 
   destroy(): void {
-    Watcher.active.splice(Watcher.active.indexOf(this), 1);
+    const at = Watcher.active.indexOf(this);
+    if (at >= 0) Watcher.active.splice(at, 1);
   }
 
   asked(): void {
@@ -86,6 +86,15 @@ describe('keepOpen', () => {
 
       letGo!();
       expect(pressed('Escape').defaultPrevented).toBe(false);
+    });
+
+    it('refuses what the browser asks the dialog until it lets go', () => {
+      const asked = (): boolean => !dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+      keep();
+      expect(asked()).toBe(true);
+
+      letGo!();
+      expect(asked()).toBe(false);
     });
 
     it('stops Escape though the content keeps the key to itself', () => {
