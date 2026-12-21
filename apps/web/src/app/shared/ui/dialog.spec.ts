@@ -354,6 +354,37 @@ describe('Dialog whose content brings its own answers', () => {
     expect(dialog()?.hasAttribute('open')).toBe(true);
   });
 
+  function escapeStopped(): boolean {
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    dialog()!.dispatchEvent(press);
+    return press.defaultPrevented;
+  }
+
+  it('is kept open against the browser only while it is held', async () => {
+    expect(escapeStopped()).toBe(false);
+
+    fixture.componentInstance.held.set(true);
+    await pass(fixture);
+    expect(escapeStopped()).toBe(true);
+
+    fixture.componentInstance.held.set(false);
+    await pass(fixture);
+    expect(escapeStopped()).toBe(false);
+  });
+
+  it('taken away held, keeps nothing from the page', async () => {
+    fixture.componentInstance.held.set(true);
+    await pass(fixture);
+    fixture.componentInstance.shown.set(false);
+    await pass(fixture);
+
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(press);
+
+    expect(dialog()).toBeNull();
+    expect(press.defaultPrevented).toBe(false);
+  });
+
   it('closes again once it is no longer held', async () => {
     fixture.componentInstance.held.set(true);
     await pass(fixture);

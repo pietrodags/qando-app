@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  afterRenderEffect,
   inject,
   input,
   output,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { keepOpen } from './keep-open';
 import { holdLeave } from './motion';
 
 /**
@@ -64,6 +66,11 @@ export class Dialog {
         }, WAIT_MS);
       },
     });
+    afterRenderEffect({
+      write: (onCleanup) => {
+        if (this.held()) onCleanup(keepOpen(this.dialog().nativeElement));
+      },
+    });
     inject(DestroyRef).onDestroy(() => {
       // Taken away open. Still on the page while a page's leave holds it, or what holds it, it
       // fades; already off it, it is gone.
@@ -88,7 +95,7 @@ export class Dialog {
 
   /**
    * Escape, or back on a phone: the browser asks before it closes the dialog, and then closes it
-   * itself only if it is still open.
+   * itself only if it is still open. Held, `keepOpen` leaves it only back in a Chrome before 134.
    */
   protected cancelled(event: Event): void {
     if (this.held()) event.preventDefault();
