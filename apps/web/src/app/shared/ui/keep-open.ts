@@ -1,20 +1,23 @@
 /**
  * Keeps an open modal `dialog` open, however many times the browser is asked to close it (Escape,
  * back on an Android phone), until what it returns is called. Cancelling its `cancel` events is
- * not enough: of several in a row, a browser lets a page cancel only the first. So a second back
- * still closes it in Chrome 126 to 133, which know no `closedby`.
+ * not enough: of several in a row, a browser lets a page cancel only the first. So a few backs in
+ * a row still close it in Chrome 126 to 133, which know no `closedby`.
  */
 export function keepOpen(dialog: HTMLDialogElement): () => void {
-  if (!('closedBy' in dialog)) return refuseRequests(dialog);
-  dialog.setAttribute('closedby', 'none');
-  const stop = takeCloseRequests();
+  const releases = [
+    takeCloseRequests(),
+    'closedBy' in dialog ? closeByNothing(dialog) : refuseRequests(dialog),
+  ];
   return () => {
-    stop();
-    dialog.removeAttribute('closedby');
+    for (const release of releases) release();
   };
 }
 
-/** Untaken, as the dialog no longer takes it, back on an Android phone would leave the page. */
+/**
+ * With `closedby`, back on an Android phone would leave the page if nothing took it. Without it,
+ * the dialog is not asked what is taken here.
+ */
 function takeCloseRequests(): () => void {
   const { CloseWatcher } = window as WindowWithCloseWatcher;
   if (!CloseWatcher) return () => undefined;
@@ -30,7 +33,13 @@ function takeCloseRequests(): () => void {
   };
 }
 
-/** Where `closedby` is not known: Escape is stopped before it asks the dialog anything. */
+function closeByNothing(dialog: HTMLDialogElement): () => void {
+  dialog.setAttribute('closedby', 'none');
+  return () => {
+    dialog.removeAttribute('closedby');
+  };
+}
+
 function refuseRequests(dialog: HTMLDialogElement): () => void {
   const refuse = (event: Event): void => {
     event.preventDefault();

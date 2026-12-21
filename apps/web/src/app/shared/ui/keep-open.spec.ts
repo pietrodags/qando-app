@@ -88,6 +88,16 @@ describe('keepOpen', () => {
       expect(pressed('Escape').defaultPrevented).toBe(false);
     });
 
+    it('takes the requests to close itself too, where the browser lets it', () => {
+      vi.stubGlobal('CloseWatcher', Watcher);
+      keep();
+      Watcher.active[0]!.asked();
+      expect(Watcher.active).toHaveLength(1);
+
+      letGo!();
+      expect(Watcher.active).toHaveLength(0);
+    });
+
     it('refuses what the browser asks the dialog until it lets go', () => {
       const asked = (): boolean => !dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
       keep();

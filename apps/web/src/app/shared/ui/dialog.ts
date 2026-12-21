@@ -38,7 +38,7 @@ export class Dialog {
    * (`close()`): no ✓, no "Volver".
    */
   readonly ownAnswers = input(false);
-  /** Its answers, the scrim, Escape and back neither close it nor act (`keepOpen`). */
+  /** Nothing closes it (`keepOpen`), `close()` included, and it emits no `confirmed`. */
   readonly held = input(false);
   /** The action of the question was chosen; `closed` follows. */
   readonly confirmed = output();
