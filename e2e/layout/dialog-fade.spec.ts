@@ -237,7 +237,7 @@ test.describe('with motion', () => {
 test.describe("with motion, the account's deletion", () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  test('taken away by its menu as it closes, it fades out too', async ({ page }) => {
+  async function deletionAsked(page: Page): Promise<Locator> {
     await page.route('**/api/auth/session', (route) =>
       route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
     );
@@ -253,6 +253,11 @@ test.describe("with motion, the account's deletion", () => {
     await expect(deletion).toBeVisible();
     await expect.poll(() => drawn(page)).toEqual({ shown: true, modal: true, scrim: 1, card: 1 });
     await expect(page.locator('dialog[data-waiting]')).toHaveCount(0);
+    return deletion;
+  }
+
+  test('taken away by its menu as it closes, it fades out too', async ({ page }) => {
+    const deletion = await deletionAsked(page);
 
     await heldHalfway(page, () => deletion.getByRole('button', { name: 'Volver' }).click());
 
@@ -261,6 +266,65 @@ test.describe("with motion, the account's deletion", () => {
     expectHalfway(halfway);
 
     await playOn(page);
+    await expect(page.locator('dialog')).toHaveCount(0);
+  });
+
+  test('while the code is checked no Escape closes it, however many, nor moves anything in it', async ({
+    page,
+  }) => {
+    let refuse = (): void => undefined;
+    const refused = new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    await page.route('**/api/me/deletion-code', (route) =>
+      route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
+    );
+    await page.route('**/api/me/deletion', async (route) => {
+      await refused;
+      await route.fulfill({
+        status: 400,
+        json: { error: { code: 'WRONG_CODE', message: 'x', details: [], attemptsLeft: 4 } },
+      });
+    });
+    const deletion = await deletionAsked(page);
+    // Back on an Android phone goes to the same `CloseWatcher` as Escape, and leaves the page when
+    // none takes it.
+    const taken = await page.evaluateHandle(() => {
+      const count = { requests: 0 };
+      const own = window as Window & { CloseWatcher?: new () => EventTarget };
+      const { CloseWatcher } = own;
+      if (!CloseWatcher) throw new Error('This browser has no CloseWatcher');
+      own.CloseWatcher = class extends CloseWatcher {
+        constructor() {
+          super();
+          this.addEventListener('close', () => (count.requests += 1));
+        }
+      };
+      return count;
+    });
+    await deletion.getByRole('button', { name: 'Enviar código' }).click();
+    const code = deletion.getByLabel('Código');
+    await code.fill('482913');
+    await expect(deletion.getByText('Eliminando…')).toBeVisible();
+    const focused = await page.evaluateHandle(() => document.activeElement);
+
+    const frames = await recordWhile(
+      await page.evaluateHandle(sampler),
+      async () => {
+        for (let press = 0; press < 4; press++) await page.keyboard.press('Escape');
+      },
+      300,
+    );
+
+    const settled = { shown: true, modal: true, scrim: 1, card: 1 };
+    expect(frames.filter((frame) => JSON.stringify(frame) !== JSON.stringify(settled))).toEqual([]);
+    expect(await focused.evaluate((element) => element === document.activeElement)).toBe(true);
+    await expect(code).toHaveValue('482913');
+    expect(await taken.evaluate(({ requests }) => requests)).toBe(4);
+
+    refuse();
+    await expect(deletion.getByRole('alert')).toContainText('Código incorrecto');
+    await page.keyboard.press('Escape');
     await expect(page.locator('dialog')).toHaveCount(0);
   });
 });

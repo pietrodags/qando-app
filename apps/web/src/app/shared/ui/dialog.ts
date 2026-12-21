@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  afterRenderEffect,
   inject,
   input,
   output,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { keepOpen } from './keep-open';
 import { holdLeave } from './motion';
 
 /**
@@ -36,7 +38,7 @@ export class Dialog {
    * (`close()`): no ✓, no "Volver".
    */
   readonly ownAnswers = input(false);
-  /** It stays open: neither the scrim, Escape, back on a phone nor its answers close it or act. */
+  /** Nothing closes it (`keepOpen`), `close()` included, and it emits no `confirmed`. */
   readonly held = input(false);
   /** The action of the question was chosen; `closed` follows. */
   readonly confirmed = output();
@@ -64,6 +66,11 @@ export class Dialog {
         }, WAIT_MS);
       },
     });
+    afterRenderEffect({
+      write: (onCleanup) => {
+        if (this.held()) onCleanup(keepOpen(this.dialog().nativeElement));
+      },
+    });
     inject(DestroyRef).onDestroy(() => {
       // Taken away open. Still on the page while a page's leave holds it, or what holds it, it
       // fades; already off it, it is gone.
@@ -84,15 +91,6 @@ export class Dialog {
 
   protected closeOnScrim(event: Event): void {
     if (event.target === this.dialog().nativeElement && !this.waiting()) this.close();
-  }
-
-  /**
-   * Escape, or back on a phone: the browser asks before it closes the dialog, and then closes it
-   * itself only if it is still open.
-   */
-  protected cancelled(event: Event): void {
-    if (this.held()) event.preventDefault();
-    else this.leave();
   }
 
   /**

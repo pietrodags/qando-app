@@ -1,8 +1,9 @@
+<!-- After `cancel` the browser closes it, unless it is closed by then or `keepOpen` refused. -->
 <dialog
   #dialog
   [attr.aria-label]="label()"
   [attr.data-waiting]="waiting() ? '' : null"
-  (cancel)="cancelled($event)"
+  (cancel)="close()"
   (close)="closed.emit()"
 >
   <div class="card">
