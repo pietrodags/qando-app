@@ -1,8 +1,8 @@
 /**
  * Keeps an open modal `dialog` open, however many times the browser is asked to close it (Escape,
  * back on an Android phone), until what it returns is called. Cancelling its `cancel` events is
- * not enough: of several in a row, a browser lets a page cancel only the first. So a few backs in
- * a row still close it in Chrome 126 to 133, which know no `closedby`.
+ * not enough: of several in a row, a browser lets a page cancel only the first. In Chrome 126 to
+ * 133, which know no `closedby`, a few backs in a row still close it (`takeCloseRequests`).
  */
 export function keepOpen(dialog: HTMLDialogElement): () => void {
   const releases = [
@@ -16,7 +16,7 @@ export function keepOpen(dialog: HTMLDialogElement): () => void {
 
 /**
  * With `closedby`, back on an Android phone would leave the page if nothing took it. Without it,
- * the dialog is not asked what is taken here.
+ * only the first few in a row are taken here in the dialog's place; then one closes both.
  */
 function takeCloseRequests(): () => void {
   const { CloseWatcher } = window as WindowWithCloseWatcher;
