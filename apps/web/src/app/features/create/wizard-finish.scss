@@ -206,6 +206,12 @@
   cursor: pointer;
 }
 
+.google {
+  gap: var(--q-space-7);
+  margin-bottom: var(--q-space-7);
+  font-family: var(--q-font-brand);
+}
+
 // The same field as `.field` in `organizer-name-field.scss`.
 .email-field {
   width: 100%;

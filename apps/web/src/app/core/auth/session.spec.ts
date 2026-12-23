@@ -490,6 +490,75 @@ describe('Session', () => {
       });
     });
 
+    describe('signed in at another site', () => {
+      afterEach(() => {
+        sessionStorage.clear();
+      });
+
+      async function toldInTheEnd(): Promise<unknown[]> {
+        // A message would have arrived by the time this one of the test's own does.
+        const echo = new BroadcastChannel('qando.session');
+        echo.postMessage('echo');
+        await vi.waitFor(() => {
+          expect(told).toContain('echo');
+        });
+        echo.close();
+        return told;
+      }
+
+      /** The page leaves, and the browser comes back to it: the app starts again. */
+      async function backWith(answer: typeof ana | null): Promise<void> {
+        const leaving = await sessionAnswered(null);
+        leaving.signingInElsewhere();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        httpTesting = TestBed.inject(HttpTestingController);
+        await sessionAnswered(answer);
+      }
+
+      it('tells them to ask again once the browser is back with a session', async () => {
+        await backWith(ana);
+
+        expect(await toldInTheEnd()).toEqual(['signed-in', 'echo']);
+      });
+
+      it('tells them nothing when it comes back without one', async () => {
+        await backWith(null);
+
+        expect(await toldInTheEnd()).toEqual(['echo']);
+      });
+
+      it('tells them once: not as the page is loaded again', async () => {
+        await backWith(ana);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+        httpTesting = TestBed.inject(HttpTestingController);
+        await sessionAnswered(ana);
+
+        expect(await toldInTheEnd()).toEqual(['signed-in', 'echo']);
+      });
+
+      it('leaves and starts as ever in a browser that keeps nothing for the page', async () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new DOMException('refused', 'QuotaExceededError');
+        });
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new DOMException('refused', 'SecurityError');
+        });
+        try {
+          await backWith(ana);
+        } finally {
+          vi.restoreAllMocks();
+        }
+
+        expect(TestBed.inject(Session).account()).toEqual(ana);
+      });
+    });
+
     it('tells them nothing when it only asks again after a question without an answer', async () => {
       const session = TestBed.inject(Session);
       httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));

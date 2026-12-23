@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Session } from '../../core/auth/session';
+import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { type DateSelection, NO_DATES } from './date-selection';
@@ -36,8 +37,10 @@ describe('WizardFinish, "Crear" with a code', () => {
   let httpTesting: HttpTestingController;
   let sending: boolean[];
   let createdEvents: CreatedEvent[];
+  let opened: string[];
 
   beforeEach(() => {
+    opened = [];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
     TestBed.configureTestingModule({
@@ -47,6 +50,8 @@ describe('WizardFinish, "Crear" with a code', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        // The browser's own navigation, which would unload the tests' page.
+        { provide: WholeNavigation, useValue: { open: (to: string) => opened.push(to) } },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -55,7 +60,9 @@ describe('WizardFinish, "Crear" with a code', () => {
   afterEach(() => {
     httpTesting.verify();
     vi.useRealTimers();
+    vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     document.body.replaceChildren();
   });
 
@@ -187,6 +194,50 @@ describe('WizardFinish, "Crear" with a code', () => {
         'Privacidad y condiciones',
       );
       expect(element().querySelector('#event-email-hint app-privacy-link')).toBeNull();
+    });
+
+    describe('with Google', () => {
+      const startGoogle = { method: 'POST', url: '/api/auth/google' };
+
+      it('is offered between the label and the field, and comes back to the wizard', async () => {
+        await render();
+
+        const label = element().querySelector('label[for="event-email"]');
+        const offer = label?.nextElementSibling;
+        expect(offer?.tagName).toBe('APP-CONTINUE-WITH-GOOGLE');
+        expect(offer?.nextElementSibling).toBe(emailField());
+        expect(offer?.querySelector('.or')?.textContent.trim()).toBe('o escríbelo aquí');
+
+        await click(button('Continuar con Google'));
+        const asked = httpTesting.expectOne(startGoogle);
+        expect(asked.request.body).toMatchObject({ returnTo: '/new' });
+        expect(asked.request.body).not.toHaveProperty('email');
+        asked.flush({ continueTo: 'https://accounts.google.com/x' });
+        await pass();
+
+        expect(opened).toEqual(['https://accounts.google.com/x']);
+        expect(sending).toEqual([]);
+      });
+
+      it('is off while a code is on its way', async () => {
+        await render();
+        await typeEmail('ana@example.com');
+
+        await click(button('Crear'));
+
+        expect(button('Continuar con Google').matches(':disabled')).toBe(true);
+        httpTesting.expectOne(sendCode).flush({ sent: true, resendAfterSeconds: 30 });
+        await pass();
+      });
+
+      it('is not offered in a browser Google refuses', async () => {
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('x; wv) Safari/537.36');
+        await render();
+
+        expect(buttonNamed('Continuar con Google')).toBeUndefined();
+        expect(element().textContent).not.toContain('o escríbelo aquí');
+        expect(emailField()).not.toBeNull();
+      });
     });
 
     it('sends no code without a name: the cursor goes to the name, the email refused said too', async () => {
@@ -549,6 +600,12 @@ describe('WizardFinish, "Crear" with a code', () => {
   });
 
   describe('with a session', () => {
+    it('offers no Google: the event is the account’s shown', async () => {
+      await render({ account: ana });
+
+      expect(buttonNamed('Continuar con Google')).toBeUndefined();
+    });
+
     it('offers "¿No eres tú? Cerrar sesión" under the email', async () => {
       await render({ account: ana });
 

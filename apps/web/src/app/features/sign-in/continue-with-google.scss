@@ -1,0 +1,81 @@
+@use 'controls';
+
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+// Google's rules for its button fix the fill, the text's colour and font, and the G's room and
+// size beside the text.
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--q-google-g);
+  padding: 0;
+  border: 0;
+  border-radius: var(--q-radius-pill);
+  background: var(--q-google-bg);
+  color: var(--q-text-google);
+  font-family: var(--q-font-google);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-medium);
+  line-height: var(--q-lh-normal);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  @include controls.raised-hover;
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: var(--q-busy-opacity);
+    cursor: default;
+  }
+}
+
+.g {
+  flex: none;
+  width: var(--q-google-g);
+  height: var(--q-google-g);
+}
+
+// The file's own room at the left of the G is a quarter of its width: as much after the text
+// leaves the two centred.
+.words {
+  padding-inline-end: calc(var(--q-google-g) / 4);
+}
+
+.notice {
+  --failure-notice-room: var(--q-space-6);
+
+  max-width: var(--q-sign-in-text-max);
+  margin-inline: auto;
+  color: var(--q-on-notice-error);
+  font-size: var(--q-fs-sm-plus);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-normal);
+  text-align: center;
+
+  // Focused to be read, not to be used.
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--q-space-6);
+  margin: 0;
+  color: var(--q-text-subtle);
+  font-size: var(--q-fs-sm-plus);
+  line-height: var(--q-lh-normal);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: var(--q-border-list-divider);
+  }
+}

@@ -80,6 +80,7 @@ const textPairs: Record<string, string[]> = {
   '--q-text-muted': [...neutralSurfaces, shadedRow, '--q-hover-tint over --q-card-bg'],
   '--q-text-subtle': [...cardSurfaces, '--q-tab-bg', well],
   '--q-text-typed': [...cardSurfaces, well],
+  '--q-text-google': ['--q-google-bg'],
   '--q-text-day-header': cardSurfaces,
   '--q-text-option-flexible': ['--q-button-bg'],
   '--q-text-option-choose': ['--q-button-bg'],

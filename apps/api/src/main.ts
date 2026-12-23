@@ -97,7 +97,14 @@ const auth = createAuth({
   ...(process.env.QANDO_TEST_APPLICATIONS === 'on' && {
     fetchApplicationDocument: exampleApplications,
   }),
-  ...(googleId && googleSecret && { google: { clientId: googleId, clientSecret: googleSecret } }),
+  ...(googleId &&
+    googleSecret && {
+      google: {
+        clientId: googleId,
+        clientSecret: googleSecret,
+        ...(process.env.QANDO_TEST_GOOGLE && { tokenUrl: process.env.QANDO_TEST_GOOGLE }),
+      },
+    }),
 });
 await auth.started();
 

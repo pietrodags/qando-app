@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 import { apiCommand, apiEnvironment } from './api-process.js';
+import { googlePort } from './google/google.js';
 import { mailboxPorts } from './mailbox/mailbox.js';
 
 const baseURL = process.env.E2E_BASE_URL;
@@ -22,6 +23,7 @@ const testDir = defineBddConfig({
     : [
         'features/smoke.feature',
         'features/hu01-sign-in-with-code.feature',
+        'features/hu01-sign-in-with-google.feature',
         'features/hu03-create-event.feature',
         'features/hu04-manage-event.feature',
         'features/hu05-share-link.feature',
@@ -87,6 +89,13 @@ export default defineConfig({
           command: 'npx tsx e2e/mailbox/server.ts',
           cwd: '..',
           port: mailboxPorts.http,
+          reuseExistingServer: false,
+        },
+        {
+          name: 'google',
+          command: 'npx tsx --conditions=@qando/source e2e/google/server.ts',
+          cwd: '..',
+          port: googlePort,
           reuseExistingServer: false,
         },
         {

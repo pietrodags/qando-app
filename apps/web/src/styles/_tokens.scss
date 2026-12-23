@@ -24,6 +24,8 @@
   // Darkened until it reads at 4.5:1 as the text of a white button.
   --q-action: var(--q-green-700);
   --q-text-action: var(--q-action);
+  // Fixed, with the text on it, by Google's rules for its button.
+  --q-google-bg: #f2f2f2;
   --q-menu-item-hover-bg: var(--q-grey-100);
   // Translucent: a shade on the card, whatever its colour.
   --q-list-row-hover-bg: rgba(0, 0, 0, 0.035);
@@ -57,6 +59,7 @@
   --q-text-muted: var(--q-grey-650);
   --q-text-subtle: var(--q-grey-600);
   --q-text-typed: var(--q-grey-600);
+  --q-text-google: #1f1f1f;
   --q-text-day-header: var(--q-slate-600);
   --q-text-option-flexible: var(--q-peach-800);
   --q-text-option-choose: var(--q-blue-700);
@@ -133,6 +136,7 @@
 
   --q-font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --q-font-brand: 'Comfortaa Variable', var(--q-font-ui);
+  --q-font-google: 'Google Sans', var(--q-font-ui);
 
   --q-fs-3xs: 0.5rem;
   --q-fs-2xs: 0.5625rem;
@@ -218,6 +222,8 @@
   --q-vote-notice-max: 420px;
   --q-sign-in-text-max: 440px;
   --q-sign-in-field-max: 380px;
+  // Google's own file of the G, drawn for a button of 40 px, 1.15 times as large.
+  --q-google-g: 46px;
   --q-sign-in-code-max: 260px;
   --q-sign-in-code-tracking: 0.3em;
   --q-ended-icon-size: 76px;

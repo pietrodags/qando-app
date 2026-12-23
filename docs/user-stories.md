@@ -58,7 +58,7 @@ A story is done when:
 
 ---
 
-## HU01 — Sign in with an email code · Must
+## HU01 — Sign in with an email code or with Google · Must
 
 **As an** organizer, **I want** my account to be created when I verify my email with a code, without a password, and to sign in and out from any device, **so that** I manage all my events in one place without a sign-up form.
 
@@ -66,6 +66,7 @@ A story is done when:
 - No passwords and no sign-up form: verifying the email *is* the registration. Participants never need an account.
 - The first time a browser creates an event, "Crear" sends a 6-digit code to the email given in the last step. Verifying it is two steps: the code signs in through the sign-in route (creating the account if new and opening the session), then the event is created with that session. If the second step fails, the organizer stays signed in and the wizard keeps the draft, so retrying needs no new code.
 - "Entrar" in the header: email → code → back to the page where it was pressed ("Mis eventos" from the home page or the wizard). It also creates the account if none exists.
+- **"Continuar con Google"**, above the email on the sign-in page and on the wizard's last step, signs in without a code. The same email is the same account whichever way the organizer comes in. Only an email Google answers for is taken: Gmail's, or one of a company that uses Google Workspace; any other signs in with the code. When the email of an account changes at Google, the account takes the new one the next time it signs in with Google, joined with the account that email had, if any. The button is not offered in the browsers inside apps such as Instagram, which Google refuses. It never creates an event by itself: back on the last step, the organizer presses "Crear".
 - Session in an HttpOnly, Secure, SameSite cookie, validated by the API on every private request, with CSRF protection.
 - Codes are stored hashed, expire after about 10 minutes and allow 5 attempts. Sending is limited per email and per IP. A new code cancels the previous one.
 
@@ -76,6 +77,7 @@ A story is done when:
 4. Opening a private route ("Mis eventos", "Perfil") without a session asks to sign in, then continues to that route.
 5. "Cerrar sesión" deletes the session on the server, returns to the home page with "Has cerrado sesión" and removes from the browser every management link it stores (also those of other accounts' events opened there: on a shared computer nothing stays open; the links remain in their emails). The voters' edit tokens are kept.
 6. The organizer deletes their account from the header menu: a red trash beside their email (shown on hover, always on a phone) opens a dialog that sends a code to the email and deletes once the code is typed: the account, its sessions on every device, all its events with their votes and emails, and what is left of the events it cancelled. They land on the home page, signed out, with "Se han eliminado tu cuenta y tus eventos."; the events' links show "Página no encontrada". A wrong code deletes nothing.
+7. "Continuar con Google" on the last step comes back to it with everything as it was, the email set and an empty name filled in; "Crear" asks for no code. On the sign-in page it goes on to the page that asked to sign in, or with the assistant being connected.
 
 **Validations, errors and edge cases**
 - Wrong code: "Código incorrecto. Te quedan N intentos."; after 5 attempts the code is void: "Demasiados intentos" + "Enviar código nuevo".
@@ -88,10 +90,11 @@ A story is done when:
 - The code email is sent at once (not queued). If sending fails, the page says so and the code can be asked again at once.
 - An email that is not an address sends nothing: "Revisa el email: no parece una dirección completa."
 - A session that expires while the wizard is filled in: "Crear" sends a code to the account's email and says "Tu sesión ha caducado."; the right code creates the event.
+- A sign-in with Google that fails comes back to where it started and says "No hemos podido entrar con Google. Inténtalo de nuevo o usa tu email." under the button; one with an email Google does not answer for, "Google no puede confirmar que este email sea tuyo. Escríbelo abajo y te enviamos un código."; whoever gives up at Google comes back with nothing said.
 - The API rejects private requests with no session, an expired session, or on another owner's events (`401` / `403`).
 
 **Done when:** the shared definition of done is met, and the code paths are tested against a fake SMTP server.
-**Feature:** [`e2e/features/hu01-sign-in-with-code.feature`](../e2e/features/hu01-sign-in-with-code.feature)
+**Features:** [`e2e/features/hu01-sign-in-with-code.feature`](../e2e/features/hu01-sign-in-with-code.feature), [`e2e/features/hu01-sign-in-with-google.feature`](../e2e/features/hu01-sign-in-with-google.feature)
 
 ---
 

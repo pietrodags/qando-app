@@ -28,7 +28,7 @@ describe('PrivacyPage', () => {
 
     expect(text(element.querySelector('h1'))).toBe('Privacidad y condiciones');
     expect(text(element.querySelector('.updated'))).toBe(
-      'Última actualización: 23 de diciembre de 2026',
+      'Última actualización: 24 de diciembre de 2026',
     );
     const intro = element.querySelector('.intro');
     expect(text(intro)).toBe(
@@ -93,9 +93,36 @@ describe('PrivacyPage', () => {
     const element = await render();
 
     const others = [...element.querySelectorAll('.others li strong')].map(text);
-    expect(others).toEqual(['Render', 'Scaleway', 'Cloudflare', 'OVHcloud', 'Google']);
+    expect(others).toEqual(['Render', 'Scaleway', 'Cloudflare', 'OVHcloud', 'Google', 'Google']);
     expect(text(element.querySelector('.others'))).toContain(
       'Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.',
+    );
+  });
+
+  it('says what a sign-in with Google gives qando, what Google learns and how to take it back', async () => {
+    const element = await render();
+
+    const kept = [...element.querySelectorAll('.kept li')].map(text);
+    expect(kept).toHaveLength(3);
+    expect(kept[1]).toBe(
+      'Si entras con Google: además, el identificador de tu cuenta de Google, para reconocerte la próxima vez. Google nos dice tu email y tu nombre; también nos envía tu apellido y tu foto, que no guardamos. Nunca vemos tu contraseña ni nada más de tu cuenta de Google. Si allí cambias de email, el de qando cambia la próxima vez que entres con Google.',
+    );
+    expect([...element.querySelectorAll('.kept li strong')].map(text)).toEqual([
+      'Si organizas un evento:',
+      'Si entras con Google:',
+      'Si votas:',
+    ]);
+    expect([...element.querySelectorAll('.others li')].map(text)).toContain(
+      'Google, si entras con tu cuenta de Google, sabe que usas qando y cuándo entras. De tus eventos no recibe nada por ello. Puedes retirarle el permiso a qando en los ajustes de tu cuenta de Google.',
+    );
+    expect(text(element.querySelector('.purpose'))).toContain('para que entres en tu cuenta,');
+  });
+
+  it('counts the cookies, the one of a sign-in with Google among them', async () => {
+    const element = await render();
+
+    expect(text(element.querySelector('.cookies'))).toBe(
+      'qando usa dos cookies cuando entras en tu cuenta: la de tu sesión, para no pedirte que entres cada vez, y otra que solo dice que has entrado, para abrirte qando sin pasar por la página de presentación. Las dos se borran al cerrar sesión. Si entras con Google, hay una tercera mientras vas a Google y vuelves, de 5 minutos como mucho. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos.',
     );
   });
 

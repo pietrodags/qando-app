@@ -36,6 +36,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
+import { googleOffered } from '../../core/auth/google-offered';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
@@ -46,6 +47,7 @@ import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
 import { Tooltip } from '../../shared/ui/tooltip';
+import { ContinueWithGoogle } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
@@ -92,6 +94,7 @@ export interface CreatedEvent {
   selector: 'app-wizard-finish',
   imports: [
     CharacterLimit,
+    ContinueWithGoogle,
     DeadlineField,
     FailureNotice,
     FormField,
@@ -134,6 +137,7 @@ export class WizardFinish {
   private readonly injector = inject(Injector);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
+  protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
   protected readonly nameRefused = signal(false);

@@ -150,4 +150,4 @@ Added on 2026-11-24 with HU11. Order of work: #360 (its mockups can wait for app
 
 ## Not in the backlog yet
 
-The Could items (advanced events table, FullCalendar, categories, charts, extra roles, dark mode, "fecha confirmada" email, regenerate the management link, "Continuar con Google") are added as Could issues only when the Must and Should work is done and tested.
+The Could items (advanced events table, FullCalendar, categories, charts, extra roles, dark mode, "fecha confirmada" email, regenerate the management link) are added as Could issues only when the Must and Should work is done and tested.

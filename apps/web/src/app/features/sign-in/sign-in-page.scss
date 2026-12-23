@@ -42,6 +42,17 @@
   text-align: center;
 }
 
+.google {
+  gap: var(--q-space-8);
+  width: 100%;
+  max-width: var(--q-sign-in-field-max);
+  margin-block: var(--q-space-10) var(--q-space-8);
+
+  + .form .label {
+    margin-top: 0;
+  }
+}
+
 .first-time {
   max-width: var(--q-sign-in-text-max);
   margin: var(--q-space-8) 0 0;

@@ -134,6 +134,11 @@
             <label class="label" for="event-email">{{
               'create.finish.emailLabel' | transloco
             }}</label>
+            @if (withGoogle) {
+              <app-continue-with-google class="google" returnTo="/new">{{
+                'create.finish.orEmail' | transloco
+              }}</app-continue-with-google>
+            }
             <input
               #emailField
               id="event-email"

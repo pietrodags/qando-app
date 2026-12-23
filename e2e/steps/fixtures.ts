@@ -12,6 +12,7 @@ import { test as base } from 'playwright-bdd';
 import { RestartedApi } from '../api-process.js';
 import { Assistants } from '../assistants.js';
 import { databaseUrl } from '../database-url.js';
+import { Google } from '../google/google.js';
 import { Mailbox } from '../mailbox/mailbox.js';
 
 const MINUTE_MS = 60_000;
@@ -309,6 +310,7 @@ export const test = base.extend<
     mySession: MySession;
     apiSessions: ApiSessions;
     assistants: Assistants;
+    google: Google;
   },
   { seeder: Seeder }
 >({
@@ -404,6 +406,11 @@ export const test = base.extend<
     );
     await assistants.serveIn(context);
     await use(assistants);
+  },
+  google: async ({ context }, use) => {
+    const google = new Google();
+    await google.serveIn(context);
+    await use(google);
   },
   // Playwright reads the fixtures a fixture needs from this pattern.
   // eslint-disable-next-line no-empty-pattern

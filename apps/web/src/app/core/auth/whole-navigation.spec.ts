@@ -15,4 +15,13 @@ describe('WholeNavigation', () => {
     expect(location.hash).toBe('#next');
     expect(history.length).toBe(pages);
   });
+
+  it('opens the address after the page it leaves, for the browser to go back to it', () => {
+    const pages = history.length;
+
+    TestBed.inject(WholeNavigation).open('#further');
+
+    expect(location.hash).toBe('#further');
+    expect(history.length).toBe(pages + 1);
+  });
 });

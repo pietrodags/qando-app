@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import type { Page } from '@playwright/test';
+import { clientId, clientSecret } from '@qando/api/fake-google';
+import { googlePort } from './google/google.js';
 import { mailboxPorts } from './mailbox/mailbox.js';
 
 export const apiEnvironment = {
@@ -8,6 +10,9 @@ export const apiEnvironment = {
   QANDO_TEST_APPLICATIONS: 'on',
   // Empty even when the shell that starts the run holds one: phrases are read as written.
   GEMINI_API_KEY: '',
+  GOOGLE_CLIENT_ID: clientId,
+  GOOGLE_CLIENT_SECRET: clientSecret,
+  QANDO_TEST_GOOGLE: `http://127.0.0.1:${String(googlePort)}/token`,
   // Sessions are trusted from the web dev server's origin, which forwards /api to the API.
   BETTER_AUTH_URL: 'http://localhost:4200',
   BETTER_AUTH_SECRET: 'end-to-end-tests-secret-never-deployed-0123456789',
