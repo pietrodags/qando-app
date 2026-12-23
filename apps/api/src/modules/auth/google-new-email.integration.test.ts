@@ -73,21 +73,26 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       log,
       google: google.credentials,
     });
+    const codes = emailCodesOf(auth, {
+      sendEmail: () => Promise.reject(new Error('No email is sent in this test')),
+      log,
+    });
     app = createApp({
       ...testDependencies(),
       sessions: sessionsOf(auth),
       googleSignIn: googleSignInOf(auth, { log }),
-      signInCodes: emailCodesOf(auth, {
-        sendEmail: () => Promise.reject(new Error('No email is sent in this test')),
-        log,
-      }).signInCodes,
+      signInCodes: codes.signInCodes,
+      accountDeletion: codes.accountDeletion,
       managedEvents: createManagedEvents(db),
       now: () => new Date(),
     });
   });
 
+  /** Ana's browser from before her email changed. */
+  let earlier: string;
+
   beforeEach(async () => {
-    await signIn(ana);
+    earlier = cookiesOf(await signIn(ana));
   });
 
   afterEach(async () => {
@@ -176,6 +181,25 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     await signIn(renamed);
 
     expect(await recipients('Cine')).toEqual([`summary: ${before}`, `voting_closed: ${today}`]);
+  });
+
+  it('ends what the account was open in, which may be of whoever has the old email now', async () => {
+    const byOldEmail = await signedInCookie(auth, before);
+    const id = await idOf(before);
+    await storeConnectedApplication(db, id);
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(earlier)).toBeNull();
+    expect(await accountIn(byOldEmail)).toBeNull();
+    expect(await connectedApplicationRows(db, id)).toEqual({ consents: 0, refreshTokens: 0 });
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: today });
+  });
+
+  it('ends nothing when the email has not changed', async () => {
+    await signIn(ana);
+
+    expect(await accountIn(earlier)).toEqual({ name: 'Ana', email: before });
   });
 
   it('leaves the events of others as they were', async () => {
@@ -344,6 +368,39 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       await holder.query('COMMIT');
 
       expect(await titlesIn(cookiesOf(await joining))).toEqual(['Cena']);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it.each([
+    ['the account it joins', today],
+    ['the account itself', before],
+  ])('deletes nothing when the deletion of %s was asked for meanwhile', async (_, email) => {
+    const cookie = await signedInCookie(auth, email);
+    if (email !== today) await signedInCookie(auth, today);
+    await organize(before, 'Cine');
+    await organize(today, 'Cena');
+    const code = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN; SELECT id FROM notifications FOR UPDATE');
+      const joining = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      const deleting = request(app)
+        .post('/api/me/deletion')
+        .set('Origin', origin)
+        .set('Cookie', cookie)
+        .send({ code })
+        .then((response) => response);
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      const deleted = await deleting;
+      expect(deleted.status).toBe(400);
+      expect(deleted.body).toMatchObject({ error: { code: 'CODE_EXPIRED' } });
+      expect(await titlesIn(cookiesOf(await joining))).toEqual(['Cena', 'Cine']);
     } finally {
       await holder.query('ROLLBACK');
       holder.release();

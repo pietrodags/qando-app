@@ -205,7 +205,6 @@ export function createAuth({
 }: AuthDependencies) {
   const whole = wholeRequests(db);
   const issuedFor = `${baseURL}${connectorPath}`;
-  /** A use of the account, the date the scheduled deletion reads (`deleteNoLongerKept`). */
   const recordUse = async ({ userId, updatedAt }: { userId: string; updatedAt: Date }) => {
     await whole.write((queries) =>
       queries.update(users).set({ lastSeenAt: updatedAt }).where(eq(users.id, userId)),
@@ -766,8 +765,16 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
       },
       delete: async (accountId, code) => {
         const email = await emailOf(accountId);
-        if (email === undefined) return { status: 'deleted', events: 0 };
+        if (email === undefined) return { status: 'expired' };
         return tryCode(email, async (queries) => {
+          // Read again, and held: a sign-in with Google may have given it another email since, or
+          // joined it to another account, and the code was sent before that.
+          const [account] = await queries
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, accountId))
+            .for('update');
+          if (account?.email !== email) return { status: 'expired' } as const;
           // Checks the code and counts a wrong try, leaving it stored: the deletion uses it up,
           // in the same turn and transaction.
           await auth.api.checkVerificationOTP({ body: { email, type: 'sign-in', otp: code } });

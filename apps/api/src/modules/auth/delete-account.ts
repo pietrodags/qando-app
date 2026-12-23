@@ -6,8 +6,7 @@ import type { Queries } from './whole-requests.js';
 /**
  * Deletes, in one transaction (part of the one `queries` is in, if any), the account with
  * everything it owns, and the stored code under `codeIdentifier`, used up. What is not deleted by
- * name goes by the cascade of its key to the account. Answers how many of its events it deleted:
- * none for an account already gone, whose code is used up all the same.
+ * name goes by the cascade of its key to the account. Answers how many of its events it deleted.
  */
 export async function deleteAccount(
   queries: Queries,
@@ -24,29 +23,30 @@ export async function deleteAccount(
       .returning({ id: events.id });
     // After the events: a cancellation the deletion waited for has written its tombstone.
     await tx.delete(cancelledEvents).where(eq(cancelledEvents.ownerId, accountId));
-    await deleteWithItsAccess(tx, accountId);
+    await endAccess(tx, accountId);
+    await tx.delete(users).where(eq(users.id, accountId));
     await tx.delete(verifications).where(eq(verifications.identifier, codeIdentifier));
     return deleted.length;
   });
 }
 
 /**
- * Deletes the account, its sessions and what it allowed applications to do. The caller's
- * transaction holds its row, and leaves it no event: the key of one stops the deletion.
+ * Ends the account's sessions and withdraws what it allowed applications to do, in the caller's
+ * transaction, which holds the account's row.
  *
- * Its sessions are held and its connections withdrawn by name, the refresh tokens last: a
+ * Its sessions are held first and its connections withdrawn by name, the refresh tokens last: a
  * sign-out deletes a session and then sets the refresh tokens that name it to none, and a
  * disconnection deletes a consent and then its refresh tokens (`withdrawConnections`), so neither
- * of the two at once waits for the deletion while the deletion waits for it. Left to the keys'
- * cascade, the order would be the one PostgreSQL follows them in, by the names it gave them, which
- * a key declared again changes.
+ * of the two at once waits for this while this waits for it. The sessions deleted before the
+ * consents, or either left to the cascade of an account's deletion, would take the refresh tokens
+ * sooner.
  */
-export async function deleteWithItsAccess(tx: Queries, accountId: string): Promise<void> {
+export async function endAccess(tx: Queries, accountId: string): Promise<void> {
   await tx
     .select({ id: sessions.id })
     .from(sessions)
     .where(eq(sessions.userId, accountId))
     .for('update');
   await withdrawConnections(tx, accountId);
-  await tx.delete(users).where(eq(users.id, accountId));
+  await tx.delete(sessions).where(eq(sessions.userId, accountId));
 }

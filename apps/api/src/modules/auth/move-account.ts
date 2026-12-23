@@ -1,13 +1,14 @@
 import { eq, inArray, or } from 'drizzle-orm';
 import { accounts, cancelledEvents, events, users } from '../../db/schema.js';
 import { readdressUnsent } from '../../email/outbox.js';
-import { deleteWithItsAccess } from './delete-account.js';
+import { endAccess } from './delete-account.js';
 import type { Queries } from './whole-requests.js';
 
 /**
  * Makes `email`, which the caller knows to be the person's today, the account's and the one its
- * events' emails go to. Another account that has it is joined to this one: its events pass to it,
- * and its sessions and connections end.
+ * events' emails go to. Another account that has it is joined to this one: its events pass to it.
+ * The sessions and connections of both end, as somebody else may have entered with the email the
+ * account leaves.
  *
  * Nothing changes when more than one Google account signs in to the two: one of them may be of
  * somebody else, who had the email before or has the one the account leaves.
@@ -47,8 +48,9 @@ export async function moveAccountTo(
         .update(cancelledEvents)
         .set({ ownerId: accountId })
         .where(eq(cancelledEvents.ownerId, other));
-      await deleteWithItsAccess(tx, other);
     }
+    for (const id of ids) await endAccess(tx, id);
+    if (other !== undefined) await tx.delete(users).where(eq(users.id, other));
     await tx.update(users).set({ email }).where(eq(users.id, accountId));
   });
 }
