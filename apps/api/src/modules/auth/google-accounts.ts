@@ -3,8 +3,9 @@ import { organizerNameProblem } from '@qando/domain';
 import { genericOAuth } from 'better-auth/plugins';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as z from 'zod';
-import type { Database } from '../../db/database.js';
 import { accounts, users } from '../../db/schema.js';
+import { moveAccountTo } from './move-account.js';
+import type { Queries } from './whole-requests.js';
 
 export interface GoogleCredentials {
   readonly clientId: string;
@@ -16,6 +17,12 @@ export interface GoogleCredentials {
 }
 
 export const googleProvider = 'google';
+
+/**
+ * Does the work in one transaction, after any other sign-in with the email, the code's included,
+ * so that neither makes the account the other is making.
+ */
+export type InEmailsTurn = <T>(email: string, work: (queries: Queries) => Promise<T>) => Promise<T>;
 
 const googleClaims = z.object({
   sub: z.string().min(1),
@@ -34,7 +41,10 @@ type GoogleClaims = z.infer<typeof googleClaims>;
  * `linkGoogleAccount` finds or makes the account, never Better Auth, which takes any email Google
  * calls verified and refuses one of two first sign-ins at once.
  */
-export function googleAccounts(db: Database, credentials: GoogleCredentials | undefined) {
+export function googleAccounts(
+  inEmailsTurn: InEmailsTurn,
+  credentials: GoogleCredentials | undefined,
+) {
   if (!credentials) return genericOAuth({ config: [] });
   const { clientId, clientSecret } = credentials;
   return genericOAuth({
@@ -56,7 +66,7 @@ export function googleAccounts(db: Database, credentials: GoogleCredentials | un
         getToken: async (exchange) => ({ raw: await claimsFor(credentials, exchange) }),
         getUserInfo: async ({ raw }) => {
           const claims = googleClaims.parse(raw);
-          return (await linkGoogleAccount(db, claims))
+          return (await linkGoogleAccount(inEmailsTurn, claims))
             ? { id: claims.sub, email: claims.email, emailVerified: false }
             : null;
         },
@@ -102,20 +112,29 @@ async function claimsFor(
  * whatever its email is now, or the one of the email, made if there is none and linked from then
  * on. None when it is not linked and Google does not answer for the email.
  */
-async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<boolean> {
+async function linkGoogleAccount(
+  inEmailsTurn: InEmailsTurn,
+  claims: GoogleClaims,
+): Promise<boolean> {
   const { email } = claims;
   const name = organizerNameIn(claims);
-  return db.transaction(async (tx) => {
+  return inEmailsTurn(email, async (tx) => {
     const linked = tx
       .select({ id: accounts.userId })
       .from(accounts)
       .where(and(eq(accounts.providerId, googleProvider), eq(accounts.accountId, claims.sub)));
-    if ((await linked).length === 0) {
+    const [account] = await tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(inArray(users.id, linked));
+    if (!account) {
       if (!vouchesFor(claims)) return false;
       await tx
         .insert(users)
         .values({ id: randomUUID(), name, email, emailVerified: true })
-        .onConflictDoNothing({ target: users.email });
+        // Written over with the email it has, to hold it: an account leaving the email for another
+        // is waited for, and then no longer has it.
+        .onConflictDoUpdate({ target: users.email, set: { email } });
       await tx
         .insert(accounts)
         .values({
@@ -125,6 +144,8 @@ async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<bo
           userId: sql`(select ${users.id} from ${users} where ${users.email} = ${email})`,
         })
         .onConflictDoNothing({ target: [accounts.providerId, accounts.accountId] });
+    } else if (account.email !== email && vouchesFor(claims)) {
+      await moveAccountTo(tx, account.id, email);
     }
     await tx
       .update(users)

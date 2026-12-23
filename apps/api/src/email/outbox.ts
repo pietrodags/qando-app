@@ -84,6 +84,18 @@ export async function dropUnsentVotingClosed(
     );
 }
 
+/** The failed ones too, for when their organizer asks for them again. */
+export async function readdressUnsent(
+  queries: Database | Transaction,
+  eventIds: readonly string[],
+  recipient: string,
+): Promise<void> {
+  await queries
+    .update(notifications)
+    .set({ recipient })
+    .where(and(inArray(notifications.eventId, [...eventIds]), ne(notifications.status, 'sent')));
+}
+
 /**
  * One more attempt for a failed email, when its organizer asks. Its attempts keep counting, so
  * with the automatic waits spent a new failure records it failed at once. Answers whether it had

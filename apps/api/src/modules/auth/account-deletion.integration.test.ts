@@ -293,6 +293,15 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     expect(await accountOf('ana@example.com')).toBeDefined();
   });
 
+  it('does not say it deleted an account that is not there', async () => {
+    const { accountDeletion } = emailCodesOf(
+      createAuth({ db, secret, baseURL: origin, log: () => undefined }),
+      { sendEmail: () => Promise.resolve(), log: () => undefined },
+    );
+
+    expect(await accountDeletion.delete('nobody', '482913')).toEqual({ status: 'expired' });
+  });
+
   it('lets the email sign in again afterwards, as a new account', async () => {
     const cookie = await signedIn('ana@example.com');
     const before = await accountOf('ana@example.com');

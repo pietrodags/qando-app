@@ -205,7 +205,6 @@ export function createAuth({
 }: AuthDependencies) {
   const whole = wholeRequests(db);
   const issuedFor = `${baseURL}${connectorPath}`;
-  /** A use of the account, the date the scheduled deletion reads (`deleteNoLongerKept`). */
   const recordUse = async ({ userId, updatedAt }: { userId: string; updatedAt: Date }) => {
     await whole.write((queries) =>
       queries.update(users).set({ lastSeenAt: updatedAt }).where(eq(users.id, userId)),
@@ -329,7 +328,7 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
-      googleAccounts(db, google),
+      googleAccounts((email, work) => whole.inTurn(storedCodeOf(email), work), google),
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -746,7 +745,13 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         // code is used up and the session open.
         const continueTo =
           connectionRequest === undefined ? undefined : await continuing(auth, connectionRequest);
-        const outcome = await tryCode(email, async () => {
+        const outcome = await tryCode(email, async (queries) => {
+          // An account that is leaving this email for another is waited for, and not found then.
+          await queries
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, email))
+            .for('no key update');
           // Better Auth gives the name only to an account it creates.
           const { headers } = await auth.api.signInEmailOTP({
             body: { email, otp: code, ...(name !== undefined && { name }) },
@@ -766,8 +771,16 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
       },
       delete: async (accountId, code) => {
         const email = await emailOf(accountId);
-        if (email === undefined) return { status: 'deleted', events: 0 };
+        if (email === undefined) return { status: 'expired' };
         return tryCode(email, async (queries) => {
+          // Looked for again, and held: another account may have taken its place, events included,
+          // since its email was read (`moveAccountTo`).
+          const held = await queries
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, accountId))
+            .for('update');
+          if (held.length === 0) return { status: 'expired' } as const;
           // Checks the code and counts a wrong try, leaving it stored: the deletion uses it up,
           // in the same turn and transaction.
           await auth.api.checkVerificationOTP({ body: { email, type: 'sign-in', otp: code } });

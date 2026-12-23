@@ -11,7 +11,7 @@ export interface GooglePerson {
   readonly name?: string;
   readonly picture?: string;
   /** The organization's domain, only of an account of Google Workspace. */
-  readonly hd?: string;
+  readonly hd?: string | undefined;
 }
 
 export interface FakeGoogle {

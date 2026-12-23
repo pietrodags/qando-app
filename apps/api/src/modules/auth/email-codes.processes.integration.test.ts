@@ -6,6 +6,7 @@ import { runMigrations } from '../../db/migrate.js';
 import { users } from '../../db/schema.js';
 import type { SendEmail } from '../../email/email.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createAuth, emailCodesOf, type EmailCodes } from './auth.js';
 
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
@@ -68,18 +69,6 @@ describe('email codes served by two processes over one database', () => {
     holding?.release();
   }
 
-  const waitingInTheDatabase = (requests: number) =>
-    vi.waitFor(
-      async () => {
-        const { rows } = await pool.query(
-          `SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        expect(rows).toEqual([{ waiting: requests }]);
-      },
-      { timeout: 5000, interval: 20 },
-    );
-
   const heldOnItsWay = () =>
     vi.waitFor(
       () => {
@@ -116,10 +105,10 @@ describe('email codes served by two processes over one database', () => {
     await holdStoredCode('ana@example.com');
     held?.arrive();
     held = undefined;
-    await waitingInTheDatabase(1);
+    await waitingInTheDatabase(pool, 1);
     takes = 'refusing';
     const sendingAgain = second.signInCodes.send('ana@example.com');
-    await waitingInTheDatabase(2);
+    await waitingInTheDatabase(pool, 2);
     await letGo();
 
     expect(await sending).toBe('sent');
@@ -137,9 +126,9 @@ describe('email codes served by two processes over one database', () => {
     await holdStoredCode('blas@example.com');
     held?.arrive();
     held = undefined;
-    await waitingInTheDatabase(1);
+    await waitingInTheDatabase(pool, 1);
     const trying = second.signInCodes.signIn('blas@example.com', lastDelivered());
-    await waitingInTheDatabase(2);
+    await waitingInTheDatabase(pool, 2);
     await letGo();
 
     expect(await sending).toBe('sent');
@@ -151,7 +140,7 @@ describe('email codes served by two processes over one database', () => {
     expect(await first.signInCodes.send('carla@example.com')).toBe('sent');
     await holdStoredCode('carla@example.com');
     const sending = first.signInCodes.send('carla@example.com');
-    await waitingInTheDatabase(1);
+    await waitingInTheDatabase(pool, 1);
 
     expect(await second.signInCodes.send('dario@example.com')).toBe('sent');
     const signedIn = await second.signInCodes.signIn('dario@example.com', lastDelivered());

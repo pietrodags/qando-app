@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -250,6 +251,22 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
       expect(await accountExists(used)).toBe(true);
     });
 
+    it('leaves an account being changed meanwhile for a later run, without waiting for it', async () => {
+      const unused = await storeUser(db);
+      await lastSeen(unused, '2026-07-18T10:00:00Z');
+      const now = at('2027-01-18T10:01:00Z');
+
+      const whileChanged = await db.transaction(async (change) => {
+        await change.select().from(users).where(eq(users.id, unused)).for('update');
+        return deleteExpired(db, now);
+      });
+
+      expect(whileChanged.accounts).toBe(0);
+      expect(await accountExists(unused)).toBe(true);
+      await deleteExpired(db, now);
+      expect(await accountExists(unused)).toBe(false);
+    });
+
     it('deletes with an unused account what it allowed applications to do, leaving another account’s', async () => {
       const unused = await storeUser(db);
       const used = await storeUser(db);
@@ -349,6 +366,66 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
       await deleteExpired(db, now);
 
       expect(await storedIds(oauthRefreshTokens)).toEqual([expiringNow.id, replaced.id].sort());
+    });
+
+    it('leaves a refresh token a request holds for a later run, without waiting for it', async () => {
+      const userId = await storeUser(db);
+      const { clientId } = await application();
+      const held = refreshToken(clientId, userId, '2026-11-23T11:59:00Z');
+      const free = refreshToken(clientId, userId, '2026-11-23T11:59:00Z');
+      await db.insert(oauthRefreshTokens).values([held, free]);
+
+      await db.transaction(async (request) => {
+        await request
+          .select()
+          .from(oauthRefreshTokens)
+          .where(eq(oauthRefreshTokens.id, held.id))
+          .for('update');
+        await deleteExpired(db, now);
+      });
+
+      expect(await storedIds(oauthRefreshTokens)).toEqual([held.id]);
+      await deleteExpired(db, now);
+      expect(await storedIds(oauthRefreshTokens)).toEqual([]);
+    });
+
+    it('gives a run up at once when it cannot go on without waiting for a request', async () => {
+      const userId = await storeUser(db);
+      const { clientId } = await application();
+      const session = {
+        id: randomUUID(),
+        token: randomUUID(),
+        userId,
+        expiresAt: at('2026-11-23T11:59:00Z'),
+      };
+      await db.insert(sessions).values(session);
+      // The deletion of the session, which nobody holds, changes the token that names it.
+      const token = {
+        ...refreshToken(clientId, userId, '2026-12-20T10:00:00Z'),
+        sessionId: session.id,
+      };
+      await db.insert(oauthRefreshTokens).values(token);
+
+      const whileHeld = await db.transaction(async (request) => {
+        await request
+          .select()
+          .from(oauthRefreshTokens)
+          .where(eq(oauthRefreshTokens.id, token.id))
+          .for('update');
+        return Promise.race([
+          deleteExpired(db, now).then(
+            () => 'done',
+            () => 'given up',
+          ),
+          sleep(4000, 'waiting'),
+        ]);
+      });
+
+      expect(whileHeld).toBe('given up');
+      expect(await db.$count(sessions)).toBe(1);
+      await deleteExpired(db, now);
+      expect(await db.$count(sessions)).toBe(0);
+      expect(await storedIds(oauthRefreshTokens)).toEqual([token.id]);
     });
 
     it('deletes the access tokens stored past their expiry', async () => {
@@ -477,6 +554,28 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
       expect(await db.select({ id: verifications.id }).from(verifications)).toEqual([
         { id: pending.id },
       ]);
+    });
+
+    it('leaves an expired session a request holds for a later run, without waiting for it', async () => {
+      const now = at('2026-11-23T12:00:00Z');
+      const userId = await storeUser(db);
+      const session = () => ({
+        id: randomUUID(),
+        token: randomUUID(),
+        userId,
+        expiresAt: at('2026-11-23T11:59:00Z'),
+      });
+      const held = session();
+      await db.insert(sessions).values([held, session()]);
+
+      await db.transaction(async (request) => {
+        await request.select().from(sessions).where(eq(sessions.id, held.id)).for('update');
+        await deleteExpired(db, now);
+      });
+
+      expect(await db.select({ id: sessions.id }).from(sessions)).toEqual([{ id: held.id }]);
+      await deleteExpired(db, now);
+      expect(await db.$count(sessions)).toBe(0);
     });
 
     it('deletes the sessions that have expired, keeping the account', async () => {

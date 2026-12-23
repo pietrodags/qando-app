@@ -183,7 +183,7 @@ const deleting = clock
         console.error(
           JSON.stringify({
             level: 'error',
-            message: 'Expired data not deleted: the database could not be reached',
+            message: 'Expired data not deleted: left for the next run',
             ...describeError(error),
           }),
         );
