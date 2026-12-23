@@ -28,7 +28,9 @@ export class Session {
   private readonly api = inject(ApiClient);
   private readonly managementTokens = inject(ManagementTokens);
 
-  private readonly known = signal<SignedInAccount | null | undefined>(undefined);
+  private readonly known = signal<SignedInAccount | null | undefined>(undefined, {
+    equal: sameAccount,
+  });
   /** The account signed in: `undefined` until the API first answers, `null` without a session. */
   readonly account = this.known.asReadonly();
   private readonly hasAnswer = signal(false);
@@ -40,16 +42,17 @@ export class Session {
 
   /** Counts the questions and the sign-outs: only the answer to the last one is kept. */
   private turn = 0;
+  private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
 
   constructor() {
     const destroyed = inject(DestroyRef);
     const page = inject(DOCUMENT);
-    // A sign-in that ends at another site may open no page of the app that tells this one.
+    // A sign-in with Google tells no other tab: the app it comes back to only asks for itself.
     const toTheFront = () => {
-      if (page.hidden || this.known() !== null || !markedSignedIn()) return;
-      this.asking = this.ask();
+      if (page.hidden || this.onItsWay || !markedSignedIn()) return;
+      this.asking = this.ask({ keeping: true });
     };
     page.addEventListener('visibilitychange', toTheFront);
     window.addEventListener('focus', toTheFront);
@@ -61,6 +64,7 @@ export class Session {
     const tabs = this.otherTabs;
     if (!tabs) return;
     tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
+      // The mark is left: a tab that slept hears it late, perhaps with a new session open.
       if (data === 'signed-out') this.forget();
       if (data === 'signed-in') this.asking = this.ask();
     };
@@ -133,19 +137,22 @@ export class Session {
 
   private ended(): void {
     this.forget();
+    removeSignedInMark();
     this.otherTabs?.postMessage('signed-out' satisfies SessionChange);
   }
 
   private forget(): void {
     this.turn++;
+    this.onItsWay = false;
     this.hasAnswer.set(true);
     this.managementTokens.forgetAll();
-    removeSignedInMark();
     this.known.set(null);
   }
 
-  private async ask(): Promise<void> {
+  /** With `keeping`, no answer changes nothing: a phone that wakes offline is still signed in. */
+  private async ask({ keeping = false } = {}): Promise<void> {
     const turn = ++this.turn;
+    this.onItsWay = true;
     let account: SignedInAccount | null = null;
     let answered = true;
     try {
@@ -154,9 +161,19 @@ export class Session {
       answered = false;
     }
     if (turn !== this.turn) return;
+    this.onItsWay = false;
+    if (keeping && !answered) return;
     this.hasAnswer.set(answered);
     this.known.set(account);
   }
+}
+
+function sameAccount(
+  one: SignedInAccount | null | undefined,
+  other: SignedInAccount | null | undefined,
+): boolean {
+  if (!one || !other) return one === other;
+  return one.email === other.email && one.name === other.name;
 }
 
 function otherTabs(): BroadcastChannel | undefined {

@@ -7,7 +7,6 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -47,14 +46,9 @@ export class ContinueWithGoogle {
 
   private readonly error = signal<unknown>(this.cameBackWith());
   protected readonly failure = requestFailure(this.error);
-  /** Kept as the error goes: the notice still shows it while it folds away. */
-  protected readonly failedKey = linkedSignal<unknown, string>({
-    source: this.error,
-    computation: (error, previous) => {
-      if (error === null && previous) return previous.value;
-      return error === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed';
-    },
-  });
+  protected readonly failedKey = computed(() =>
+    this.error() === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed',
+  );
 
   private readonly leaving = signal(false);
   private leavingLimit: ReturnType<typeof setTimeout> | undefined;

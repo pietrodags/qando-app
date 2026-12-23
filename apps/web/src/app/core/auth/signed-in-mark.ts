@@ -11,7 +11,6 @@ import { signedInMark } from '@qando/contracts';
 export const unmarkedOnly: CanMatchFn = (route) =>
   inject(Router).routerState.snapshot.root.firstChild?.routeConfig === route || !markedSignedIn();
 
-/** Whether the server says that this browser is signed in, as far as it knows. */
 export function markedSignedIn(): boolean {
   return document.cookie.split('; ').some((cookie) => cookie.startsWith(`${signedInMark}=`));
 }

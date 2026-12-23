@@ -537,13 +537,71 @@ describe('Session', () => {
         httpTesting.expectNone(sessionUrl);
       });
 
-      it('asks nothing with an account, as another tab says when it signs out', async () => {
-        await sessionAnswered(ana);
+      it('learns of another account in the place of its own', async () => {
+        const session = await sessionAnswered(ana);
         marked(`${signedInMark}=1`);
 
         comesToTheFront();
+        httpTesting.expectOne(sessionUrl).flush({ name: 'Luis', email: 'luis@example.com' });
+        await settle();
 
-        httpTesting.expectNone(sessionUrl);
+        expect(session.account()?.email).toBe('luis@example.com');
+      });
+
+      it('goes on with its account, the same one, when the answer names it again', async () => {
+        const session = await sessionAnswered(ana);
+        const account = session.account();
+        marked(`${signedInMark}=1`);
+
+        comesToTheFront();
+        httpTesting.expectOne(sessionUrl).flush({ ...ana });
+        await settle();
+
+        expect(session.account()).toBe(account);
+      });
+
+      it('goes on with its account when there is no answer, as a phone that wakes offline', async () => {
+        const session = await sessionAnswered(ana);
+        marked(`${signedInMark}=1`);
+
+        comesToTheFront();
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        await settle();
+
+        expect(session.account()).toEqual(ana);
+        expect(session.answered()).toBe(true);
+      });
+
+      it('asks once, however it comes to the front, and never over a question on its way', async () => {
+        const session = TestBed.inject(Session);
+        marked(`${signedInMark}=1`);
+        comesToTheFront();
+        httpTesting.expectOne(sessionUrl).flush(null);
+        await settle();
+
+        comesToTheFront();
+        window.dispatchEvent(new Event('focus'));
+        httpTesting.expectOne(sessionUrl).flush(ana);
+        await settle();
+
+        expect(session.account()).toEqual(ana);
+      });
+
+      it('asks again after signing out while a question was on its way', async () => {
+        const session = await sessionAnswered(ana);
+        marked(`${signedInMark}=1`);
+        comesToTheFront();
+        const before = httpTesting.expectOne(sessionUrl);
+        const leaving = session.signOut();
+        httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
+        await leaving;
+
+        comesToTheFront();
+        httpTesting.expectOne(sessionUrl).flush(null);
+        before.flush(ana);
+        await settle();
+
+        expect(session.account()).toBeNull();
       });
 
       it('asks nothing as it goes to the back', async () => {
@@ -556,19 +614,15 @@ describe('Session', () => {
         httpTesting.expectNone(sessionUrl);
       });
 
-      it('asks nothing once the app is gone', async () => {
+      it('looks at nothing once the app is gone', async () => {
         await sessionAnswered(null);
-        marked(`${signedInMark}=1`);
         TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-          providers: [provideHttpClient(), provideHttpClientTesting()],
-        });
-        httpTesting = TestBed.inject(HttpTestingController);
+        const cookie = vi.spyOn(document, 'cookie', 'get');
 
         comesToTheFront();
         window.dispatchEvent(new Event('focus'));
 
-        httpTesting.expectNone(sessionUrl);
+        expect(cookie).not.toHaveBeenCalled();
       });
     });
 
@@ -601,6 +655,19 @@ describe('Session', () => {
       await settle();
       expect(session.account()).toBeNull();
       await expect(session.signedIn()).resolves.toBe(false);
+    });
+
+    it('leaves the mark of a session opened since, when it hears late that another tab signed out', async () => {
+      const session = await sessionAnswered(ana);
+      document.cookie = `${signedInMark}=1; path=/`;
+
+      otherTab.postMessage('signed-out');
+      await vi.waitFor(() => {
+        expect(session.account()).toBeNull();
+      });
+
+      expect(document.cookie).toContain(signedInMark);
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });
 
     it('asks the API again when another tab signs in', async () => {

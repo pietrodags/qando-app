@@ -17,7 +17,7 @@ import { Unfold } from './motion';
   template: `
     <p *appUnfold="shown() as shown">
       @if (shown.kind === 'failed') {
-        <span role="alert">{{ failedKey() | transloco }}</span>
+        <span role="alert">{{ shown.key | transloco }}</span>
       } @else {
         <span role="alert">
           {{ limitedKey() | transloco }}
@@ -48,7 +48,8 @@ export class FailureNotice {
     // seen and the next limit starts with its own seconds.
     const firstSeconds = this.firstSeconds();
     const failure = told(this.failure());
-    if (failure === null || failure.kind === 'failed') return failure;
+    if (failure === null) return null;
+    if (failure.kind === 'failed') return { ...failure, key: this.failedKey() };
     return { ...failure, firstSeconds };
   });
 
@@ -63,7 +64,7 @@ export class FailureNotice {
 }
 
 type Shown =
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly key: string }
   | { readonly kind: 'limited'; readonly seconds: number; readonly firstSeconds: number };
 
 interface WaitParams {
