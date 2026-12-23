@@ -50,7 +50,6 @@ describe('WizardFinish, "Crear" with a code', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        // The browser's own navigation, which would unload the tests' page.
         { provide: WholeNavigation, useValue: { open: (to: string) => opened.push(to) } },
       ],
     });

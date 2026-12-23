@@ -35,7 +35,6 @@ describe('SignInPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
-        // The browser's own navigation, which would unload the tests' page.
         {
           provide: WholeNavigation,
           useValue: {

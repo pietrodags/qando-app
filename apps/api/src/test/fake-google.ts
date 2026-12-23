@@ -16,7 +16,6 @@ export interface GooglePerson {
 
 export interface FakeGoogle {
   readonly credentials: GoogleCredentials;
-  allow: typeof allowAtGoogle;
   /** How the token address answers from now on, whatever the code; `undefined`, as Google does. */
   answerWith(answer: 'silence' | { status: number; body: string } | undefined): void;
   close(): Promise<void>;
@@ -115,7 +114,6 @@ export async function startFakeGoogle(port = 0): Promise<FakeGoogle> {
       tokenUrl: `http://127.0.0.1:${String(listening.port)}/token`,
       patienceMs: 500,
     },
-    allow: allowAtGoogle,
     answerWith: (answer) => {
       fixed = answer;
     },

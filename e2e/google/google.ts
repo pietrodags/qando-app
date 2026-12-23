@@ -18,7 +18,7 @@ export class Google {
   /** The same Google account through the scenario, whatever its email. */
   readonly #sub = randomUUID();
 
-  /** `email` is an address of the scenario's own; `company`, one that uses Google Workspace. */
+  /** `email` is an address of the scenario's own; `company`, the domain of a Google Workspace. */
   isOf(name: string, email: string, company?: string): void {
     this.#person = {
       sub: this.#sub,

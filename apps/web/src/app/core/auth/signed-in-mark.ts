@@ -9,8 +9,12 @@ import { signedInMark } from '@qando/contracts';
  * elsewhere.
  */
 export const unmarkedOnly: CanMatchFn = (route) =>
-  inject(Router).routerState.snapshot.root.firstChild?.routeConfig === route ||
-  !document.cookie.split('; ').some((cookie) => cookie.startsWith(`${signedInMark}=`));
+  inject(Router).routerState.snapshot.root.firstChild?.routeConfig === route || !markedSignedIn();
+
+/** Whether the server says that this browser is signed in, as far as it knows. */
+export function markedSignedIn(): boolean {
+  return document.cookie.split('; ').some((cookie) => cookie.startsWith(`${signedInMark}=`));
+}
 
 /** For a browser that knows its session ended by other means than the server's sign-out. */
 export function removeSignedInMark(): void {

@@ -1,6 +1,6 @@
 /**
  * Whether Google signs people in from this browser: it refuses the ones that apps carry inside. On
- * Apple's systems those are told by what they leave out, as only a browser says it is like Safari.
+ * Apple's systems most of those give no name of their own, only leave out Safari's.
  */
 export function googleOffered(): boolean {
   const browser = navigator.userAgent;

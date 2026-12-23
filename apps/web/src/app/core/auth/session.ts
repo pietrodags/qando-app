@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Service, inject, signal } from '@angular/core';
 import {
   deleteAccountEndpoint,
   sendDeletionCodeEndpoint,
@@ -9,14 +9,11 @@ import {
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
-import { removeSignedInMark } from './signed-in-mark';
+import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
 type SessionChange = 'signed-in' | 'signed-out';
 
 const CHANNEL = 'qando.session';
-
-/** In the tab's own storage while the browser is at the other site. */
-const ELSEWHERE = 'qando.signingInElsewhere';
 
 /** Past it the deletion rejects, so the dialog that waits for it can be left again. */
 const DELETION_TIME_LIMIT_MS = 20_000;
@@ -47,19 +44,27 @@ export class Session {
   private readonly otherTabs = otherTabs();
 
   constructor() {
+    const destroyed = inject(DestroyRef);
+    const page = inject(DOCUMENT);
+    // A sign-in that ends at another site may open no page of the app that tells this one.
+    const toTheFront = () => {
+      if (page.hidden || this.known() !== null || !markedSignedIn()) return;
+      this.asking = this.ask();
+    };
+    page.addEventListener('visibilitychange', toTheFront);
+    window.addEventListener('focus', toTheFront);
+    destroyed.onDestroy(() => {
+      page.removeEventListener('visibilitychange', toTheFront);
+      window.removeEventListener('focus', toTheFront);
+    });
+
     const tabs = this.otherTabs;
-    const back = backFromElsewhere();
     if (!tabs) return;
-    if (back) {
-      void this.asking.then(() => {
-        if (this.known()) tabs.postMessage('signed-in' satisfies SessionChange);
-      });
-    }
     tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (data === 'signed-out') this.forget();
       if (data === 'signed-in') this.asking = this.ask();
     };
-    inject(DestroyRef).onDestroy(() => {
+    destroyed.onDestroy(() => {
       tabs.close();
     });
   }
@@ -74,18 +79,6 @@ export class Session {
     this.asking = this.ask();
     this.otherTabs?.postMessage('signed-in' satisfies SessionChange);
     return this.asking;
-  }
-
-  /**
-   * For a sign-in that ends at another site: the app that starts once the browser is back tells the
-   * other tabs, as `refresh` does.
-   */
-  signingInElsewhere(): void {
-    try {
-      sessionStorage.setItem(ELSEWHERE, 'yes');
-    } catch {
-      // The other tabs find out when they next ask.
-    }
   }
 
   async signOut(): Promise<void> {
@@ -168,14 +161,4 @@ export class Session {
 
 function otherTabs(): BroadcastChannel | undefined {
   return typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(CHANNEL);
-}
-
-function backFromElsewhere(): boolean {
-  try {
-    const back = sessionStorage.getItem(ELSEWHERE) !== null;
-    sessionStorage.removeItem(ELSEWHERE);
-    return back;
-  } catch {
-    return false;
-  }
 }

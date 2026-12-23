@@ -51,6 +51,7 @@ describe('returnTarget', () => {
       'https://evil.example/x',
       '//evil.example/x',
       '/\\evil.example/x',
+      '/\t/evil.example/x',
       'evil.example',
       'javascript:alert(1)',
     ]) {

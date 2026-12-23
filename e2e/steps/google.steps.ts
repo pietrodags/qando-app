@@ -40,7 +40,6 @@ Given('I will give up at Google', ({ google }) => {
   google.willAnswer('gives up');
 });
 
-/** Goes to Google and waits for the page it sends the browser back to. */
 async function continueWithGoogle(page: Page): Promise<void> {
   const back = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/auth/callback/google',

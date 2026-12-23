@@ -41,6 +41,7 @@ export {
   type GoogleSignInBody,
   type GoogleSignInStarted,
 } from './auth/google-sign-in.js';
+export { ownPathSchema } from './auth/own-path.js';
 export {
   sessionEndpoint,
   signedInAccountSchema,

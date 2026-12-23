@@ -2,11 +2,12 @@ import { Location, NgOptimizedImage } from '@angular/common';
 import {
   Component,
   DestroyRef,
-  ElementRef,
+  type ElementRef,
   afterNextRender,
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -14,7 +15,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { googleEmailNotVouched, googleSignInEndpoint, googleSignInFailed } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
-import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 
@@ -41,24 +41,27 @@ export class ContinueWithGoogle {
   private readonly api = inject(ApiClient);
   private readonly browser = inject(WholeNavigation);
   private readonly location = inject(Location);
-  private readonly session = inject(Session);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private readonly notice = viewChild.required<unknown, ElementRef<HTMLElement>>('notice', {
-    read: ElementRef,
-  });
+  private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
 
   private readonly error = signal<unknown>(this.cameBackWith());
   protected readonly failure = requestFailure(this.error);
-  protected readonly failedKey = signal(
-    this.error() === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed',
-  );
+  /** Kept as the error goes: the notice still shows it while it folds away. */
+  protected readonly failedKey = linkedSignal<unknown, string>({
+    source: this.error,
+    computation: (error, previous) => {
+      if (error === null && previous) return previous.value;
+      return error === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed';
+    },
+  });
 
   private readonly leaving = signal(false);
   private leavingLimit: ReturnType<typeof setTimeout> | undefined;
   protected readonly off = computed<boolean>(() => this.leaving() || waiting(this.failure()));
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       clearTimeout(this.leavingLimit);
     });
     if (this.error() === null) return;
@@ -82,23 +85,23 @@ export class ContinueWithGoogle {
           connectionRequest: this.connectionRequest(),
         },
       });
-      this.session.signingInElsewhere();
+      if (this.destroyRef.destroyed) return;
       this.browser.open(continueTo);
       this.leavingLimit = setTimeout(() => {
         this.leaving.set(false);
       }, LEAVING_LIMIT_MS);
     } catch (error: unknown) {
-      this.failedKey.set('signIn.google.failed');
       this.error.set(error);
       this.leaving.set(false);
     }
   }
 
-  /** The browser may go back to the page as it was left: with the button off. */
+  /**
+   * The browser may go back to the page as it was left: without the session opened since, and with
+   * the event that may have been created since still to be sent.
+   */
   protected shownAgain({ persisted }: PageTransitionEvent): void {
-    if (!persisted) return;
-    clearTimeout(this.leavingLimit);
-    this.leaving.set(false);
+    if (persisted) this.browser.reload();
   }
 
   /** Taken off the address, so that loading the page again does not say it again. */

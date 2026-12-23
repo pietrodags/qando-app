@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { WholeNavigation } from './whole-navigation';
 
@@ -23,5 +24,14 @@ describe('WholeNavigation', () => {
 
     expect(location.hash).toBe('#further');
     expect(history.length).toBe(pages + 1);
+  });
+
+  it('loads the page again', () => {
+    const reload = vi.fn();
+    TestBed.overrideProvider(DOCUMENT, { useValue: { location: { reload } } });
+
+    TestBed.inject(WholeNavigation).reload();
+
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

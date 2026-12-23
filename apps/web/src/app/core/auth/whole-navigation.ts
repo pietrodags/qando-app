@@ -8,12 +8,15 @@ import { DOCUMENT, Service, inject } from '@angular/core';
 export class WholeNavigation {
   private readonly location = inject(DOCUMENT).location;
 
-  /** The browser can go back from it to the page it leaves. */
   open(address: string): void {
     this.location.assign(address);
   }
 
   replaceWith(address: string): void {
     this.location.replace(address);
+  }
+
+  reload(): void {
+    this.location.reload();
   }
 }

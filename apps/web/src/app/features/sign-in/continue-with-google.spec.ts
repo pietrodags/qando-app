@@ -5,10 +5,12 @@ import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { literalValues } from '../../../styles/token-usage';
-import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
+import { Motion } from '../../shared/ui/motion';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { ContinueWithGoogle } from './continue-with-google';
+import { installTestScreen } from '../../../test/media-queries';
+import { installMotionClock } from '../../../test/motion-clock';
 import buttonStyles from './continue-with-google.scss' with { loader: 'text' };
 
 const start = { method: 'POST', url: '/api/auth/google' };
@@ -31,11 +33,13 @@ describe('ContinueWithGoogle', () => {
   let fixture: ComponentFixture<Page>;
   let httpTesting: HttpTestingController;
   let opened: string[];
+  let reloaded: number;
   let shown: Element[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     opened = [];
+    reloaded = 0;
     shown = [];
     Element.prototype.scrollIntoView = function (this: Element, options) {
       expect(options).toEqual({ block: 'center' });
@@ -47,8 +51,10 @@ describe('ContinueWithGoogle', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        // The browser's own navigation, which would unload the tests' page.
-        { provide: WholeNavigation, useValue: { open: (to: string) => opened.push(to) } },
+        {
+          provide: WholeNavigation,
+          useValue: { open: (to: string) => opened.push(to), reload: () => reloaded++ },
+        },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -69,8 +75,6 @@ describe('ContinueWithGoogle', () => {
 
   async function openAt(address: string, state: unknown = null): Promise<void> {
     TestBed.inject(Location).replaceState(address, '', state);
-    TestBed.inject(Session);
-    httpTesting.expectOne('/api/auth/session').flush(null);
     fixture = TestBed.createComponent(Page);
     await pass();
   }
@@ -93,7 +97,7 @@ describe('ContinueWithGoogle', () => {
       alert.textContent.trim().replace(/\s+/g, ' '),
     );
 
-  const notice = () => element().querySelector('app-failure-notice');
+  const notice = () => element().querySelector('.notice');
 
   it('styles itself only with design tokens', () => {
     expect(literalValues(buttonStyles)).toEqual([]);
@@ -145,16 +149,16 @@ describe('ContinueWithGoogle', () => {
     await pass();
   });
 
-  it('has the other tabs told of the session it comes back with', async () => {
+  it('stays in qando when its page is left before the API answers', async () => {
     await openAt('/sign-in');
-    const elsewhere = vi.spyOn(TestBed.inject(Session), 'signingInElsewhere');
-
     await press();
-    expect(elsewhere).not.toHaveBeenCalled();
-    httpTesting.expectOne(start).flush({ continueTo: atGoogle });
-    await pass();
+    const asked = httpTesting.expectOne(start);
 
-    expect(elsewhere).toHaveBeenCalledOnce();
+    fixture.destroy();
+    asked.flush({ continueTo: atGoogle });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(opened).toEqual([]);
   });
 
   describe('while the browser leaves', () => {
@@ -187,17 +191,12 @@ describe('ContinueWithGoogle', () => {
       expect(button().getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('can be pressed again once the browser goes back to the page as it was left', async () => {
+    it('loads the page again when the browser goes back to it as it was left', async () => {
       await leave();
 
       comeBack(true);
-      await pass();
-      expect(button().getAttribute('aria-disabled')).toBeNull();
-      await press();
 
-      httpTesting.expectOne(start).flush({ continueTo: atGoogle });
-      await pass();
-      expect(opened).toEqual([atGoogle, atGoogle]);
+      expect(reloaded).toBe(1);
     });
 
     it('stays off as the page itself has just been shown for the first time', async () => {
@@ -206,6 +205,7 @@ describe('ContinueWithGoogle', () => {
       comeBack(false);
       await pass();
 
+      expect(reloaded).toBe(0);
       expect(button().getAttribute('aria-disabled')).toBe('true');
     });
 
@@ -312,6 +312,26 @@ describe('ContinueWithGoogle', () => {
       expect(TestBed.inject(Location).path(true)).toBe('/new#part');
       expect(alerts()).toEqual([]);
       expect(document.activeElement).toBe(document.body);
+    });
+
+    it('keeps its words while the notice folds away', async () => {
+      installTestScreen();
+      const clock = installMotionClock();
+      onTestFinished(() => {
+        clock.uninstall();
+      });
+      await TestBed.inject(Motion).load();
+      await openAt('/sign-in#google-email-not-vouched');
+
+      await press();
+      clock.advance(200);
+      await pass();
+
+      expect(alerts()).toEqual([
+        'Google no puede confirmar que este email sea tuyo. Escríbelo abajo y te enviamos un código.',
+      ]);
+      httpTesting.expectOne(start).flush({ continueTo: atGoogle });
+      await pass();
     });
 
     it('says another failure in its own words after an email Google did not answer for', async () => {

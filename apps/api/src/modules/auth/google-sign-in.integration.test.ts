@@ -7,7 +7,12 @@ import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { accounts, sessions, users, verifications } from '../../db/schema.js';
 import { askToConnect, publishedApplications } from '../../test/published-application.js';
-import { startFakeGoogle, type FakeGoogle, type GooglePerson } from '../../test/fake-google.js';
+import {
+  allowAtGoogle,
+  startFakeGoogle,
+  type FakeGoogle,
+  type GooglePerson,
+} from '../../test/fake-google.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { markSet } from '../../test/signed-in-mark.js';
@@ -96,7 +101,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
 
   const signIn = async (person: GooglePerson, body: object = fromWizard) => {
     const { address, cookie } = await start(body);
-    return comeBack(google.allow(address, person), cookie);
+    return comeBack(allowAtGoogle(address, person), cookie);
   };
 
   const accountOf = async (response: request.Response) =>
@@ -301,7 +306,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const { address, cookie } = await start();
 
     const back = await googleSignInOf(unreachable, { log: (entry) => logged.push(entry) }).finish(
-      google.allow(address, ana),
+      allowAtGoogle(address, ana),
       { cookie },
     );
 
@@ -319,7 +324,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     await pool.query('alter table sessions rename to sessions_gone');
     let back: request.Response;
     try {
-      back = await comeBack(google.allow(address, ana), cookie);
+      back = await comeBack(allowAtGoogle(address, ana), cookie);
     } finally {
       await pool.query('alter table sessions_gone rename to sessions');
     }
@@ -360,7 +365,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const { address, cookie } = await start();
     google.answerWith(answer);
 
-    const back = await comeBack(google.allow(address, ana), cookie);
+    const back = await comeBack(allowAtGoogle(address, ana), cookie);
 
     expect(back.headers.location).toBe('/new#google-sign-in-failed');
     expect(logged).toHaveLength(1);
@@ -371,7 +376,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   it('signs in no other browser than the one that started', async () => {
     const { address } = await start();
 
-    const back = await comeBack(google.allow(address, ana), '');
+    const back = await comeBack(allowAtGoogle(address, ana), '');
 
     expect(back.headers.location).toBe('/new#google-sign-in-failed');
     expect(await db.$count(users)).toBe(0);
@@ -379,7 +384,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
 
   it('sends to the sign-in page, failed, whoever comes back from a sign-in that is no more', async () => {
     const { address, cookie } = await start();
-    const query = google.allow(address, ana);
+    const query = allowAtGoogle(address, ana);
     await comeBack(query, cookie);
 
     const again = await comeBack(query, cookie);
@@ -421,7 +426,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     `);
       try {
         const back = await comeBack(
-          google.allow(address, { ...ana, email: 'luis@empresa.example' }),
+          allowAtGoogle(address, { ...ana, email: 'luis@empresa.example' }),
           cookie,
         );
 
