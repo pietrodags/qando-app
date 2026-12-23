@@ -97,6 +97,7 @@ function eventSaid(event: PublicEvent, results: Results, votingLink: string): st
     ...event.options.map(({ dates, time }) => say.option(dates, time)),
     ...(confirmed === null ? [] : [say.confirmed(confirmed.dates, confirmed.time)]),
     ...resultsSaid(results),
+    say.peoplesTexts,
   ].join('\n');
 }
 
