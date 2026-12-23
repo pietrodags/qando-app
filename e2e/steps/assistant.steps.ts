@@ -486,7 +486,7 @@ When(
   'the assistant creates the event {string} with those options and the deadline {string}',
   async ({ assistants, seeder }, title: string, deadline: string) => {
     const { reading } = lastReading(assistants);
-    // As an assistant sends it: with no name, which is then the one of the account's last event.
+    // As an assistant sends it, with no name.
     await create(
       { assistants, seeder },
       { title, options: reading.options as ProposedOption[], deadline, timeZone },

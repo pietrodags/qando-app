@@ -2,7 +2,7 @@ import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { createResourceServerChallenge, verifyOAuthQueryParams } from '@better-auth/oauth-provider';
-import { connectorPath } from '@qando/contracts';
+import { connectorPath, googleEmailNotVouched, googleSignInFailed } from '@qando/contracts';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, isAPIError } from 'better-auth/api';
@@ -38,6 +38,8 @@ import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
+import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';
+import { googleReturnPath, type GoogleReturn, type GoogleSignIn } from './google-sign-in.js';
 import {
   deletionCodeEmail,
   signInCodeEmail,
@@ -69,6 +71,7 @@ export interface AuthDependencies {
    * no fetch is limited: an acceptance run connects more new applications in a minute than that.
    */
   readonly fetchApplicationDocument?: ApplicationDocumentFetch;
+  readonly google?: GoogleCredentials;
 }
 
 type ApplicationDocumentFetch = Parameters<typeof cimd>[0]['fetchClientMetadataResource'];
@@ -174,11 +177,23 @@ const handingBack =
 const applicationScopes = ['events:read', 'events:manage', 'offline_access'];
 
 /**
- * Which of Better Auth's routes are served, `authorizationServerOf` says. Of them, a token request
- * and one that hands a refresh token back are whole (`WholeRequests`): theirs are the writes that
- * cost an application its connection, or leave it one it gave up, and every wait of theirs for
- * another server goes through the `fetchClientMetadataResource` given to `cimd`, before which the
- * request gives its connection back.
+ * The codes of the errors that anyone can cause by opening the address Google sends the browser
+ * back to, with a sign-in or a code made up, used, expired or another browser's.
+ */
+const ofTheRequest = new Set([
+  'state_mismatch',
+  'state_security_mismatch',
+  'invalid_grant',
+  // PostgreSQL's, for a text with a NUL character.
+  '22021',
+]);
+
+/**
+ * Which of Better Auth's routes are served, `authorizationServerOf` and `googleSignInOf` say. Of
+ * them, a token request and one that hands a refresh token back are whole (`WholeRequests`):
+ * theirs are the writes that cost an application its connection, or leave it one it gave up, and
+ * every wait of theirs for another server goes through the `fetchClientMetadataResource` given to
+ * `cimd`, before which the request gives its connection back.
  */
 export function createAuth({
   db,
@@ -186,6 +201,7 @@ export function createAuth({
   baseURL,
   log,
   fetchApplicationDocument,
+  google,
 }: AuthDependencies) {
   const whole = wholeRequests(db);
   const issuedFor = `${baseURL}${connectorPath}`;
@@ -196,10 +212,11 @@ export function createAuth({
     );
   };
   // The scheduled deletion (`deleteNoLongerKept`) deletes the expired codes, never a request:
-  // Better Auth would delete every expired code of every sign-in in whichever request reads a
-  // code, and hold them there until it is over, after the account's row in a code exchange and
-  // before it in a sign-in, so two such requests could each wait for the other. A request still
-  // deletes its own code, and every reader of a code refuses it once expired, deleted or not.
+  // once a minute Better Auth would delete every expired code of every sign-in in whichever
+  // request reads a code, and hold them there until it is over, after the account's row in a code
+  // exchange and before it in a sign-in, so two such requests could each wait for the other. A
+  // request still deletes its own code, and every reader of a code refuses it once expired,
+  // deleted or not.
   // Typed as Better Auth's own setting: a plugin declares only the part of it that it reads.
   const verification: BetterAuthOptions['verification'] = { disableCleanup: true };
   const auth = betterAuth({
@@ -208,16 +225,19 @@ export function createAuth({
     basePath,
     // A line without an error is a notice, mostly a request Better Auth refuses, which anyone
     // can send (a page of another site, an address of another site to return to): logged, a
-    // line would stop meaning that something is broken.
+    // line would stop meaning that something is broken. So are the errors of `ofTheRequest`.
     logger: {
       level: 'warn',
       log: (level, _message, ...args: unknown[]) => {
         const error = args.find((arg) => arg instanceof Error);
         if (error === undefined) return;
+        const described = describeError(error);
+        const codes = [(error as { code?: unknown }).code, described.code];
+        if (codes.some((code) => ofTheRequest.has(String(code)))) return;
         log({
           level: level === 'error' ? 'error' : 'warn',
           message: 'Authentication problem',
-          ...describeError(error),
+          ...described,
         });
       },
     },
@@ -232,7 +252,7 @@ export function createAuth({
     // stays on the site it asked.
     onAPIError: { throw: true, errorURL: consentPage },
     // Better Auth's own limit reads no client address behind the hosting's proxies, so it would
-    // count every caller as one: `authorizationServerOf` limits the routes that are served.
+    // count every caller as one: qando limits the routes it serves itself.
     rateLimit: { enabled: false },
     advanced: {
       cookiePrefix,
@@ -309,6 +329,7 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
+      googleAccounts(db, google),
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -536,8 +557,7 @@ export function connectorAccessOf(auth: Auth, db: Database): ConnectorAccess {
 
 /**
  * Only `metadataRoute` and `servedRoutes`, by method and exact path, are served: any other
- * request goes on, so none of Better Auth's other routes is served, nor one an upgrade adds.
- * Mounted before any body is read: the token route takes a form, which Better Auth reads itself.
+ * request goes on, so it serves none of Better Auth's other routes, nor one an upgrade adds.
  *
  * Better Auth routes no `HEAD`, so it is asked the `GET` the `HEAD` stands for and counted with
  * it; Node sends no body to a `HEAD`, whatever the answer carries.
@@ -636,11 +656,6 @@ export interface EmailCodes {
   readonly accountDeletion: AccountDeletion;
 }
 
-/**
- * An email has one stored code, whatever it was sent for, and only a delivered code replaces
- * the last one: until the new one is delivered, and after a delivery that failed, the code the
- * person already holds is the one accepted, with its own tries and expiry.
- */
 export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependencies): EmailCodes {
   const inTurn = <T>(email: string, steps: (queries: Queries) => Promise<T>) =>
     auth.inTurn(storedCodeOf(email), steps);
@@ -720,22 +735,6 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
       }
     });
 
-  /**
-   * Where a browser goes on, once signed in, with the request to connect its sign-in page was
-   * opened with: at the authorization server again, with what the application asked,
-   * which takes the request now that there is a session. Better Auth's own way to go on, inside
-   * the sign-in, is not taken: going on may read the application's document again, a wait for
-   * another server, which the turn the code is tried in never makes. A request Better Auth did
-   * not sign, or signed more than 10 minutes ago, goes on nowhere: the consent page without a
-   * request says to start again from the application.
-   */
-  const continuing = async (connectionRequest: string): Promise<string> => {
-    const { secret } = await auth.$context;
-    return (await verifyOAuthQueryParams(connectionRequest, secret))
-      ? `${connectPath}?${askedAgain(connectionRequest)}`
-      : consentPage;
-  };
-
   const emailOf = async (accountId: string) =>
     (await (await auth.$context).internalAdapter.findUserById(accountId))?.email;
 
@@ -746,7 +745,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         // Where to go on is known before the code is tried: nothing is left to fail once the
         // code is used up and the session open.
         const continueTo =
-          connectionRequest === undefined ? undefined : await continuing(connectionRequest);
+          connectionRequest === undefined ? undefined : await continuing(auth, connectionRequest);
         const outcome = await tryCode(email, async () => {
           // Better Auth gives the name only to an account it creates.
           const { headers } = await auth.api.signInEmailOTP({
@@ -776,6 +775,82 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
           return { status: 'deleted', events } as const;
         });
       },
+    },
+  };
+}
+
+/**
+ * Better Auth's own way to go on, inside the sign-in, is not taken: going on may read the
+ * application's document again, a wait for another server, which the turn the code is tried in
+ * never makes.
+ */
+async function continuing(auth: Auth, connectionRequest: string): Promise<string> {
+  const { secret } = await auth.$context;
+  return (await verifyOAuthQueryParams(connectionRequest, secret))
+    ? `${connectPath}?${askedAgain(connectionRequest)}`
+    : consentPage;
+}
+
+export function googleSignInOf(
+  auth: Auth,
+  { log }: Pick<EmailCodeDependencies, 'log'>,
+): GoogleSignIn {
+  /**
+   * Better Auth answers with one of these two, and the page to go to as `to`, or with neither
+   * when it does not know the sign-in or the database fails. Never served: they tell how it ended
+   * apart from any page asked for.
+   */
+  const signedInAddress = `${basePath}/signed-in`;
+  const notSignedInAddress = `${basePath}/not-signed-in`;
+  const goingTo = (address: string, to: string) =>
+    `${address}?${new URLSearchParams({ to }).toString()}`;
+  const unknownSignIn = `/sign-in#${googleSignInFailed}`;
+
+  const finish = async (query: string, headers: Headers): Promise<GoogleReturn> => {
+    const { baseURL } = auth.options;
+    const answer = await auth.handler(
+      new Request(`${baseURL}${googleReturnPath}?${query}`, { headers }),
+    );
+    const cookies = answer.headers.getSetCookie();
+    const { pathname, searchParams } = new URL(answer.headers.get('location') ?? '', baseURL);
+    const to = searchParams.get('to');
+    if (pathname === signedInAddress && to !== null) return { signedIn: true, goTo: to, cookies };
+    if (pathname !== notSignedInAddress || to === null) {
+      return { signedIn: false, goTo: unknownSignIn, cookies };
+    }
+    switch (searchParams.get('error')) {
+      case 'access_denied':
+        return { signedIn: false, goTo: to, cookies };
+      case 'unable_to_get_user_info':
+        return { signedIn: false, goTo: `${to}#${googleEmailNotVouched}`, cookies };
+      default:
+        return { signedIn: false, goTo: `${to}#${googleSignInFailed}`, cookies };
+    }
+  };
+
+  return {
+    start: async ({ from, returnTo, connectionRequest }) => {
+      const { headers, response } = await auth.api.signInSocial({
+        body: {
+          provider: googleProvider,
+          callbackURL: goingTo(
+            signedInAddress,
+            connectionRequest === undefined ? returnTo : await continuing(auth, connectionRequest),
+          ),
+          errorCallbackURL: goingTo(notSignedInAddress, from.replace(/#.*$/s, '')),
+        },
+        returnHeaders: true,
+      });
+      if (response.url === undefined) throw new Error('Better Auth gave no address at Google');
+      return { continueTo: response.url, cookies: headers.getSetCookie() };
+    },
+    finish: async (query, headers) => {
+      try {
+        return await finish(query, fromNodeHeaders(headers));
+      } catch (error) {
+        log({ level: 'error', message: 'Authentication problem', ...describeError(error) });
+        return { signedIn: false, goTo: unknownSignIn, cookies: [] };
+      }
     },
   };
 }

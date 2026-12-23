@@ -37,7 +37,7 @@ function storedEvents(answer: EventCreated | 'taken' = links) {
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('Not created once in this test')),
-    lastOrganizerName: () => Promise.reject(new Error('No name is looked up in this test')),
+    proposedOrganizerName: () => Promise.reject(new Error('No name is looked up in this test')),
   };
   return { stored, newEvents };
 }
@@ -126,7 +126,7 @@ describe('createEvent', () => {
 
 function storedOnce(
   answer: EventCreated | { retryAt: Date } = links,
-  lastName: string | null = 'Ana G.',
+  proposed: string | null = 'Ana G.',
 ) {
   const stored: { ownerId: string; event: NewEvent; rules: unknown }[] = [];
   const asked: string[] = [];
@@ -136,9 +136,9 @@ function storedOnce(
       stored.push({ ownerId, event, rules });
       return Promise.resolve(answer);
     },
-    lastOrganizerName: (ownerId) => {
+    proposedOrganizerName: (ownerId) => {
       asked.push(ownerId);
-      return Promise.resolve(lastName ?? undefined);
+      return Promise.resolve(proposed ?? undefined);
     },
   };
   return { stored, asked, newEvents };
@@ -174,7 +174,7 @@ describe('createEventOnce', () => {
   it.each([
     ['no name', unnamed],
     ['a name of spaces', { ...cena, organizerName: '  ' }],
-  ])('takes the name of the account’s last event for %s', async (_case, input) => {
+  ])('takes the name proposed to the account for %s', async (_case, input) => {
     const { stored, asked, newEvents } = storedOnce();
 
     await createEventOnce(newEvents, 'ana', input, morning);
@@ -183,7 +183,7 @@ describe('createEventOnce', () => {
     expect(stored.map(({ event }) => event.organizerName)).toEqual(['Ana G.']);
   });
 
-  it('keeps the name sent, even when the account’s last event has another', async () => {
+  it('keeps the name sent, even when the one proposed is another', async () => {
     const { stored, newEvents } = storedOnce();
 
     await createEventOnce(newEvents, 'ana', { ...cena, organizerName: ' Ana ' }, morning);
@@ -191,7 +191,7 @@ describe('createEventOnce', () => {
     expect(stored.map(({ event }) => event.organizerName)).toEqual(['Ana']);
   });
 
-  it('stores nothing and answers the name missing when none is sent and the account has no event yet', async () => {
+  it('stores nothing and answers the name missing when none is sent and there is none to propose', async () => {
     const { stored, newEvents } = storedOnce(links, null);
 
     const creation = await createEventOnce(newEvents, 'ana', unnamed, morning);

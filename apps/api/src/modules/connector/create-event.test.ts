@@ -53,7 +53,7 @@ function store({
       stored.push({ ownerId, event, rules });
       return Promise.resolve(answer);
     },
-    lastOrganizerName: (ownerId) => Promise.resolve(names[ownerId]),
+    proposedOrganizerName: (ownerId) => Promise.resolve(names[ownerId]),
   };
   return { stored, newEvents };
 }
@@ -145,7 +145,7 @@ describe('"Crear un evento" (create_event)', () => {
       expect(JSON.stringify(answer)).not.toMatch(/manage|results/);
     });
 
-    it('takes the name of the account’s last event when the call gives none, and voting with names when it does not say', async () => {
+    it('takes the name proposed to the account when the call gives none, and voting with names when it does not say', async () => {
       const { stored, newEvents } = store();
       const unnamed = { ...cena, organizerName: undefined };
 
@@ -242,7 +242,7 @@ describe('"Crear un evento" (create_event)', () => {
       );
     });
 
-    it('says a name is missing when the call gives none and the account has created no event to take it from', async () => {
+    it('says a name is missing when the call gives none and there is none to propose to the account', async () => {
       const { stored, newEvents } = store({ names: {} });
 
       const answer = await creating(newEvents, { ...cena, organizerName: '  ' });

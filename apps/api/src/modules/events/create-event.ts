@@ -11,10 +11,10 @@ export interface NewEvents {
   /**
    * Stores the event owned by the account, managed with the token given, with its options in
    * their order, two new links and its emails queued to the account, in one transaction: all of
-   * it or nothing. An account without a name yet takes the event's organizer name, as accounts
-   * are named by their first event. Answers the links. When the token already holds an event of
-   * the account (a repeated send, also one running at the same time), nothing is stored and that
-   * event's links are answered; when it holds one of another account, `taken`.
+   * it or nothing. An account without a name yet takes the event's organizer name. Answers the
+   * links. When the token already holds an event of the account (a repeated send, also one running
+   * at the same time), nothing is stored and that event's links are answered; when it holds one of
+   * another account, `taken`.
    */
   create(
     ownerId: string,
@@ -36,7 +36,8 @@ export interface NewEvents {
     event: NewEvent,
     rules: OnceRules,
   ): Promise<EventCreated | { readonly retryAt: Date }>;
-  lastOrganizerName(ownerId: string): Promise<string | undefined>;
+  /** The one of the account's last event or, before the first, the account's own, if any. */
+  proposedOrganizerName(ownerId: string): Promise<string | undefined>;
 }
 
 export interface OnceRules {
@@ -83,8 +84,8 @@ export type OnceCreation =
   | { readonly status: 'limited'; readonly retryAfterSeconds: number };
 
 /**
- * A name left out, or only spaces, is the organizer name of the account's last event, as the web
- * proposes it; an account without one is answered that the name is missing.
+ * A name left out, or only spaces, is the one proposed to the account; with none to propose, the
+ * name is answered missing.
  */
 export async function createEventOnce(
   newEvents: NewEvents,
@@ -94,7 +95,7 @@ export async function createEventOnce(
 ): Promise<OnceCreation> {
   const organizerName = input.organizerName?.trim()
     ? input.organizerName
-    : ((await newEvents.lastOrganizerName(ownerId)) ?? '');
+    : ((await newEvents.proposedOrganizerName(ownerId)) ?? '');
   const validation = validateNewEvent({ ...input, organizerName }, now);
   if (!validation.ok) return { status: 'rejected', problems: validation.problems };
   const stored = await newEvents.createOnce(ownerId, validation.event, assistantRules);

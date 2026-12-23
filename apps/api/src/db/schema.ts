@@ -35,10 +35,10 @@ const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull(
 /** No default: the library sets the dates of the OAuth provider's tables. */
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-/** An organizer's account, created by its first sign-in code. */
+/** An organizer's account, created by its first sign-in. */
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
-  /** Empty until the account's first event, whose organizer's name it takes. */
+  /** Empty until a sign-in or the account's first event gives it one. */
   name: text('name').notNull(),
   /** Lowercase, as Better Auth stores it. */
   email: text('email').notNull().unique(),
@@ -73,8 +73,9 @@ export const sessions = pgTable(
 );
 
 /**
- * Social sign-in or a password: qando offers neither, so it stays empty; Better Auth's core schema
- * requires it.
+ * The Google accounts people sign in with, one row each (`accountId` is Google's identifier). Its
+ * tokens are never stored, and qando has no passwords: Better Auth's core schema requires the
+ * columns.
  */
 export const accounts = pgTable(
   'accounts',
@@ -95,14 +96,19 @@ export const accounts = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('accounts_user_id_idx').on(table.userId)],
+  (table) => [
+    index('accounts_user_id_idx').on(table.userId),
+    // With two rows Better Auth refuses every sign-in with that Google account.
+    uniqueIndex('accounts_provider_id_account_id_idx').on(table.providerId, table.accountId),
+  ],
 );
 
 /**
- * Codes pending until they expire: a sign-in code, for an email that may have no account yet
- * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), and a
- * code given to an application that connects (`value` a JSON object whose `type` is
- * `authorization_code`).
+ * What is pending until it expires: a sign-in code, for an email that may have no account yet
+ * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), a code
+ * given to an application that connects (`value` a JSON object whose `type` is
+ * `authorization_code`), a proof that an application holds its key, once used
+ * (`dpop-proof:<key>`), and a sign-in with Google under way (`auth-state:<state>`).
  */
 export const verifications = pgTable(
   'verifications',

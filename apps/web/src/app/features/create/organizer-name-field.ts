@@ -51,7 +51,7 @@ export class OrganizerNameField {
   readonly name = model.required<string>();
   /** The name was refused when the event was to be sent; typing clears it. */
   readonly refused = model(false);
-  /** The name of the account's last event, just filled in for the organizer. */
+  /** The name the API proposes, just filled in for the organizer. */
   readonly proposed = output<ProposedName>();
 
   protected readonly field = form(this.name);
@@ -92,7 +92,7 @@ export class OrganizerNameField {
     try {
       ({ organizerName: proposed } = await this.api.send(organizerNameEndpoint, { params: {} }));
     } catch {
-      // The organizer types the name, as without an event.
+      // The organizer types the name, as when there is none to propose.
       return;
     }
     if (proposed === null || this.destroyRef.destroyed) return;

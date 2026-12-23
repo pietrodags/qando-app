@@ -14,6 +14,7 @@ import {
   connectingApplicationRouter,
   type ConnectionRequests,
 } from './modules/auth/connecting-application.js';
+import { googleSignInRouter, type GoogleSignIn } from './modules/auth/google-sign-in.js';
 import { signInRouter, type SignInCodes } from './modules/auth/sign-in.js';
 import { sessionRouter } from './modules/auth/session.js';
 import { signOutRouter } from './modules/auth/sign-out.js';
@@ -45,6 +46,7 @@ export interface AppDependencies {
   newEvents: NewEvents;
   sessions: Sessions;
   signInCodes: SignInCodes;
+  googleSignIn: GoogleSignIn;
   accountDeletion: AccountDeletion;
   authorizationServer: RequestHandler;
   connectionRequests: ConnectionRequests;
@@ -67,6 +69,7 @@ export function createApp({
   newEvents,
   sessions,
   signInCodes,
+  googleSignIn,
   accountDeletion,
   authorizationServer,
   connectionRequests,
@@ -86,6 +89,7 @@ export function createApp({
   // library reads itself.
   app.use(authorizationServer);
   app.use(signInRouter(signInCodes, sessions, now));
+  app.use(googleSignInRouter(googleSignIn, sessions));
   app.use(signOutRouter(sessions));
   app.use(sessionRouter(sessions));
   app.use(accountDeletionRouter(accountDeletion, sessions, now));

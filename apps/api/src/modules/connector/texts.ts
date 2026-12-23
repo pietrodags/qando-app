@@ -143,7 +143,7 @@ export const texts = {
       input: {
         title: 'El título del evento, de hasta 50 letras (por ejemplo, "Cena con el grupo").',
         organizerName:
-          'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Si no lo das, se usa el del último evento que creó.',
+          'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Si no lo das, se usa el del último evento que creó o, si no hay ninguno, el de su cuenta.',
         note: 'Una nota opcional para los participantes, de hasta 150 letras.',
         options: 'Las fechas que se proponen, de 1 a 60, dentro de los próximos 12 meses.',
         deadline:

@@ -45,14 +45,19 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
         if (!links) throw new Error('A new management token is held already');
         return links;
       }),
-    lastOrganizerName: async (ownerId) => {
+    proposedOrganizerName: async (ownerId) => {
       const [last] = await db
-        .select({ organizerName: events.organizerName })
+        .select({ name: events.organizerName })
         .from(events)
         .where(eq(events.ownerId, ownerId))
         .orderBy(desc(events.createdAt))
         .limit(1);
-      return last?.organizerName;
+      if (last) return last.name;
+      const [account] = await db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, ownerId));
+      return account?.name === '' ? undefined : account?.name;
     },
   };
 }

@@ -41,7 +41,7 @@ function recordingNewEvents(answer: EventCreated | 'taken' = links) {
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('The page always sends a token')),
-    lastOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
+    proposedOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
   };
   return { created, newEvents };
 }
@@ -280,7 +280,7 @@ describe('POST /api/events', () => {
     const failing: NewEvents = {
       create: () => Promise.reject(new Error('connection lost')),
       createOnce: () => Promise.reject(new Error('The page always sends a token')),
-      lastOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
+      proposedOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
     };
 
     const response = await request(appWith(failing, (entry) => logged.push(entry)))
@@ -301,7 +301,7 @@ function namedNewEvents(names: Record<string, string>) {
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('No event is created by this route')),
     createOnce: () => Promise.reject(new Error('No event is created by this route')),
-    lastOrganizerName: (ownerId) => {
+    proposedOrganizerName: (ownerId) => {
       asked.push(ownerId);
       return Promise.resolve(names[ownerId]);
     },
@@ -315,7 +315,7 @@ const organizerName = (newEvents: NewEvents, cookie: string | undefined) => {
 };
 
 describe('GET /api/me/organizer-name', () => {
-  it('answers the organizer name of the last event of the session’s account, never cached', async () => {
+  it('answers the organizer name to propose to the session’s account, never cached', async () => {
     const { asked, newEvents } = namedNewEvents({ ana: 'Ana G.', bea: 'Bea' });
 
     const response = await organizerName(newEvents, sessionOf('ana'));
@@ -326,7 +326,7 @@ describe('GET /api/me/organizer-name', () => {
     expect(asked).toEqual(['ana']);
   });
 
-  it('answers no name to an account without events', async () => {
+  it('answers no name to an account with none to propose', async () => {
     const { newEvents } = namedNewEvents({ bea: 'Bea' });
 
     const response = await organizerName(newEvents, sessionOf('carla'));

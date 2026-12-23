@@ -4,6 +4,7 @@ import {
   disconnectApplicationEndpoint,
 } from './auth/connected-applications.js';
 import { connectingApplicationEndpoint } from './auth/connecting-application.js';
+import { googleSignInEndpoint } from './auth/google-sign-in.js';
 import { sendSignInCodeEndpoint, signInEndpoint } from './auth/sign-in.js';
 import { sessionEndpoint } from './auth/session.js';
 import { signOutEndpoint } from './auth/sign-out.js';
@@ -26,7 +27,8 @@ import { resultsEndpoint } from './results/results.js';
 
 /**
  * The endpoints the OpenAPI document lists, each one served by the API. The authorization server,
- * the connector and the document's own pages serve routes of their own, left out of it.
+ * the return from Google, the connector and the document's own pages serve routes of their own,
+ * left out of it.
  */
 export const endpoints: readonly Endpoint[] = [
   healthEndpoint,
@@ -47,6 +49,7 @@ export const endpoints: readonly Endpoint[] = [
   organizerNameEndpoint,
   sendSignInCodeEndpoint,
   signInEndpoint,
+  googleSignInEndpoint,
   signOutEndpoint,
   sessionEndpoint,
   sendDeletionCodeEndpoint,

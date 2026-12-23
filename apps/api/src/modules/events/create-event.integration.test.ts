@@ -513,15 +513,9 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  describe('the name of the account’s last event (lastOrganizerName)', () => {
-    it('answers none for an account without events', async () => {
-      const ana = await storeAccount('Ana');
-
-      expect(await createNewEvents(db, () => morning).lastOrganizerName(ana)).toBeUndefined();
-    });
-
-    it('answers the organizer name of the account’s most recently created event, never another account’s', async () => {
-      const ana = await storeAccount();
+  describe('the name proposed for a new event (proposedOrganizerName)', () => {
+    it('is the organizer name of the account’s most recently created event, whatever its own, never another account’s', async () => {
+      const ana = await storeAccount('Anita');
       const bea = await storeAccount();
       const clock = movingClock(morning);
       const newEvents = createNewEvents(db, clock.now);
@@ -536,7 +530,16 @@ describe('POST /api/events against PostgreSQL', () => {
       clock.advance(60_000);
       await newEvents.create(bea, newCapabilityToken(), named('Bea', 'Tercero'));
 
-      expect(await newEvents.lastOrganizerName(ana)).toBe('Ana G.');
+      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana G.');
+    });
+
+    it('is the account’s own before its first event, and none when it has no name', async () => {
+      const ana = await storeAccount('Ana');
+      const nameless = await storeAccount('');
+      const newEvents = createNewEvents(db, () => morning);
+
+      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana');
+      expect(await newEvents.proposedOrganizerName(nameless)).toBeUndefined();
     });
   });
 
