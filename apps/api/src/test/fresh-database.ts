@@ -5,14 +5,13 @@ import pg from 'pg';
 export interface FreshDatabase {
   url: string;
   /**
-   * Drops the database once its connections have closed, or after a while cutting off those
-   * left open: a pool's `end()` resolves before its connections have closed on the server, and
-   * one cut off by the drop raises an error in the test file.
+   * Drops the database once its connections have closed, or after `closingTime` milliseconds
+   * (2,000 by default) cutting off those left open: a pool's `end()` resolves before its
+   * connections have closed on the server, and one cut off by the drop raises an error in the
+   * test file.
    */
-  drop(): Promise<void>;
+  drop(closingTime?: number): Promise<void>;
 }
-
-const closingTime = 2000;
 
 export function testServerUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
@@ -35,15 +34,19 @@ export async function createFreshDatabase(): Promise<FreshDatabase> {
 
   return {
     url: url.toString(),
-    drop: () =>
+    drop: (closingTime = 2000) =>
       withAdmin(serverUrl, async (admin) => {
-        await connectionsClosed(admin, name);
+        await connectionsClosed(admin, name, closingTime);
         await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
       }),
   };
 }
 
-async function connectionsClosed(admin: pg.Client, name: string): Promise<void> {
+async function connectionsClosed(
+  admin: pg.Client,
+  name: string,
+  closingTime: number,
+): Promise<void> {
   const deadline = Date.now() + closingTime;
   for (;;) {
     const { rows } = await admin.query<{ open: number }>(

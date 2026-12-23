@@ -37,16 +37,14 @@ describe('a fresh database', () => {
     const database = await createFreshDatabase();
     const { client, errors } = await connectionTo(database.url);
 
-    const dropped = database.drop();
+    // Longer than a test may take: a drop that waits it out never passes, on any computer.
+    const dropped = database.drop(60_000);
     await delay(300);
     expect(await exists(database.url)).toBe(true);
 
-    const closed = Date.now();
     await client.end();
     await dropped;
 
-    // At once, not at the end of the time it gives a connection to close.
-    expect(Date.now() - closed).toBeLessThan(1000);
     expect(await exists(database.url)).toBe(false);
     expect(errors).toEqual([]);
   });

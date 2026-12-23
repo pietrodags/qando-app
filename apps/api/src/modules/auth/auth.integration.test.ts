@@ -52,14 +52,15 @@ describe('createAuth against PostgreSQL', () => {
     const before = Date.now();
 
     const code = await sendCode('Gema@Example.com');
+    const after = Date.now();
 
     expect(code).toMatch(/^\d{6}$/);
     const [stored, ...others] = await storedCodes('gema@example.com');
     expect(others).toEqual([]);
     expect(stored?.value).not.toContain(code);
-    const lifetime = stored!.expiresAt.getTime() - before;
-    expect(lifetime).toBeGreaterThan(9.9 * 60_000);
-    expect(lifetime).toBeLessThanOrEqual(10 * 60_000 + 5_000);
+    const sentAt = stored!.expiresAt.getTime() - 10 * 60_000;
+    expect(sentAt).toBeGreaterThanOrEqual(before);
+    expect(sentAt).toBeLessThanOrEqual(after);
   });
 
   it('signs in a new email: a verified account, a session, and the code used up', async () => {
