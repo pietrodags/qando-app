@@ -1,5 +1,4 @@
 import type { Endpoint, FieldProblem, ValidationFailedBody } from '@qando/contracts';
-import type { Request } from 'express';
 import type { z } from 'zod';
 
 type ReadingEndpoint = Endpoint;
@@ -19,6 +18,12 @@ type Read<E extends ReadingEndpoint> =
     }
   | { readonly ok: false; readonly problems: FieldProblem[] };
 
+interface UnreadRequest {
+  readonly params: unknown;
+  readonly headers: unknown;
+  readonly body: unknown;
+}
+
 type Parsed<Schema extends z.ZodType> = z.ZodSafeParseResult<z.output<Schema>>;
 
 const noBody = { success: true, data: undefined, error: undefined } as const;
@@ -29,7 +34,10 @@ const nothingDeclared = { success: true, data: {}, error: undefined } as const;
  * A problem names where its part travels and the path to it, never the value, which may be a
  * token or personal data.
  */
-export function readRequest<E extends ReadingEndpoint>(endpoint: E, request: Request): Read<E> {
+export function readRequest<E extends ReadingEndpoint>(
+  endpoint: E,
+  request: UnreadRequest,
+): Read<E> {
   // Zod types a generic schema's result loosely; each result is the output of its own schema.
   const params = (endpoint.params?.safeParse(request.params) ?? nothingDeclared) as
     Parsed<z.ZodType<PartOf<E['params']>>> | typeof nothingDeclared;

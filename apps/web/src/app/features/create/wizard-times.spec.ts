@@ -727,8 +727,9 @@ describe('WizardTimes', () => {
 
       it('stay still when there is one column alone, and nothing fails', async () => {
         const failures: unknown[] = [];
-        const handler: ErrorHandler = { handleError: (error) => failures.push(error) };
-        TestBed.overrideProvider(ErrorHandler, { useValue: handler });
+        TestBed.overrideProvider(ErrorHandler, {
+          useValue: { handleError: (error: unknown) => failures.push(error) },
+        });
         await render(timed({ singles: ['2026-06-20'] }));
 
         await slide(SATURDAY, -200);

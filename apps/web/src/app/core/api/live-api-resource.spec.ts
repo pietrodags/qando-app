@@ -4,12 +4,7 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import {
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  runInInjectionContext,
-  signal,
-} from '@angular/core';
+import { type DestroyableInjector, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Results, resultsEndpoint } from '@qando/contracts';
 import { liveApiResource } from './live-api-resource';
@@ -34,7 +29,7 @@ function results(voters: number): Results {
 
 describe('liveApiResource', () => {
   let httpTesting: HttpTestingController;
-  let page: EnvironmentInjector;
+  let page: DestroyableInjector;
   let pageGone: boolean;
 
   beforeEach(() => {
@@ -43,7 +38,7 @@ describe('liveApiResource', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     httpTesting = TestBed.inject(HttpTestingController);
-    page = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    page = Injector.create({ providers: [], parent: TestBed.inject(Injector) });
     pageGone = false;
   });
 

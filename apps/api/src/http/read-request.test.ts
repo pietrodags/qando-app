@@ -1,4 +1,3 @@
-import type { Request } from 'express';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { defineEndpoint } from '@qando/contracts';
@@ -15,8 +14,12 @@ const endpoint = defineEndpoint({
   responses: {},
 });
 
-const requestWith = (parts: { params?: unknown; headers?: unknown; body?: unknown }) =>
-  ({ params: { id: 'ab' }, headers: { 'x-key': 'abc' }, body: {}, ...parts }) as Request;
+const requestWith = (parts: { params?: unknown; headers?: unknown; body?: unknown }) => ({
+  params: { id: 'ab' },
+  headers: { 'x-key': 'abc' },
+  body: {},
+  ...parts,
+});
 
 describe('readRequest', () => {
   it('answers the parsed path, headers and body', () => {
