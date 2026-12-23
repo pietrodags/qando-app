@@ -108,11 +108,11 @@ const nameField = (page: Page): Locator => currentStep(page).getByLabel('Tu nomb
 const titleField = (page: Page): Locator => currentStep(page).getByLabel('¿Qué organizamos?');
 
 /**
- * The name of the account's last event has been asked and its answer drawn: the page's own record
- * shows the question answered (a wait for the network to fall quiet returns at once in this page,
- * which it did when it loaded), and two frames later the field holds whatever it brought. The
- * scenario's clock stands in for `performance`, whose list of requests is then empty; an observer
- * still reads the page's record, the requests made before it included.
+ * The name to propose has been asked and its answer drawn: the page's own record shows the
+ * question answered (a wait for the network to fall quiet returns at once in this page, which it
+ * did when it loaded), and two frames later the field holds whatever it brought. The scenario's
+ * clock stands in for `performance`, whose list of requests is then empty; an observer still reads
+ * the page's record, the requests made before it included.
  */
 async function nameQuestionAnswered(page: Page): Promise<void> {
   await page.evaluate(
@@ -150,7 +150,7 @@ Then('no field is marked as valid', async ({ page }) => {
 });
 
 Then('the name field holds {string}', async ({ page }, name: string) => {
-  // Empty once the API was asked for a name: one it proposed would be there.
+  // An empty field would pass at once, before a proposed name arrives.
   if (name === '') await nameQuestionAnswered(page);
   await expect(nameField(page)).toHaveValue(name);
 });
@@ -1537,8 +1537,8 @@ export async function reachLastStep(
   }
   await next(page).click();
   await onLastStep(page);
-  // With a session the page asks for the name of the account's last event and may write it into
-  // the field on its own: between `fill`'s focus and its typing, it would end up before the name.
+  // With a session the page asks for a name to propose and may write it into the field on its own:
+  // between `fill`'s focus and its typing, it would end up before the name.
   if (await sessionCookie(page.context(), page.url())) await nameQuestionAnswered(page);
   await nameField(page).fill(name);
 }

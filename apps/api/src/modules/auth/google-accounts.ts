@@ -100,8 +100,7 @@ async function claimsFor(
 /**
  * Whether the person has an account to sign in to: the one their Google account is linked to,
  * whatever its email is now, or the one of the email, made if there is none and linked from then
- * on. None when it is not linked and Google does not answer for the email. An account without a
- * name takes the one Google gives.
+ * on. None when it is not linked and Google does not answer for the email.
  */
 async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<boolean> {
   const { email } = claims;
