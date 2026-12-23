@@ -53,6 +53,7 @@ function store({
       stored.push({ ownerId, event, rules });
       return Promise.resolve(answer);
     },
+    proposedOrganizerName: () => Promise.reject(new Error('An assistant is proposed no name')),
     lastOrganizerName: (ownerId) => Promise.resolve(names[ownerId]),
   };
   return { stored, newEvents };

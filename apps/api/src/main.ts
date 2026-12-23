@@ -14,6 +14,7 @@ import {
   connectionRequestsOf,
   connectorAccessOf,
   createAuth,
+  googleSignInOf,
   emailCodesOf,
   sessionsOf,
   type AuthLogEntry,
@@ -79,6 +80,15 @@ if (!geminiKey) {
   console.warn('GEMINI_API_KEY is not set: date phrases are read as written, never copy-edited');
 }
 
+const googleId = process.env.GOOGLE_CLIENT_ID;
+const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+if (!googleId || !googleSecret) {
+  console.warn(
+    'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not set: nobody can sign in with Google',
+  );
+}
+
 const auth = createAuth({
   db,
   secret: authSecret,
@@ -87,6 +97,7 @@ const auth = createAuth({
   ...(process.env.QANDO_TEST_APPLICATIONS === 'on' && {
     fetchApplicationDocument: exampleApplications,
   }),
+  ...(googleId && googleSecret && { google: { clientId: googleId, clientSecret: googleSecret } }),
 });
 await auth.started();
 
@@ -106,6 +117,7 @@ const app = createApp({
   newEvents: createNewEvents(db, now),
   sessions: sessionsOf(auth),
   signInCodes: codes.signInCodes,
+  googleSignIn: googleSignInOf(auth, { log }),
   accountDeletion: codes.accountDeletion,
   authorizationServer: authorizationServerOf(auth),
   connectionRequests: connectionRequestsOf(auth, db),

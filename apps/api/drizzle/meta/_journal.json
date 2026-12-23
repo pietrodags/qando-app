@@ -78,6 +78,13 @@
       "when": 1795734228227,
       "tag": "0010_one_consent_per_account_and_application",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798056186639,
+      "tag": "0011_google_accounts",
+      "breakpoints": true
     }
   ]
 }

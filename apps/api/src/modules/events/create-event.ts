@@ -37,6 +37,8 @@ export interface NewEvents {
     rules: OnceRules,
   ): Promise<EventCreated | { readonly retryAt: Date }>;
   lastOrganizerName(ownerId: string): Promise<string | undefined>;
+  /** `lastOrganizerName` or, before the first event, the account's own, if it has one. */
+  proposedOrganizerName(ownerId: string): Promise<string | undefined>;
 }
 
 export interface OnceRules {

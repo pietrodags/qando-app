@@ -7,6 +7,7 @@ import {
   rateLimitedResponse,
   validationFailedSchema,
 } from '../error.js';
+import { ownPathSchema } from './own-path.js';
 
 const accountEmailSchema = z
   .string()
@@ -96,16 +97,10 @@ export type SignInBody = z.input<typeof signInBodySchema>;
 export const signedInSchema = z
   .object({
     signedIn: z.literal(true),
-    continueTo: z
-      .string()
-      // A path of qando's own site: its first slash is not followed by another or by a backslash,
-      // which browsers read as another host, not even past tabs and line breaks, which they drop.
-      .regex(/^\/(?![\t\n\r]*[/\\])/)
-      .optional()
-      .meta({
-        description:
-          'Only when the sign-in carried a request to connect: the path on qando’s own site that the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.',
-      }),
+    continueTo: ownPathSchema.optional().meta({
+      description:
+        'Only when the sign-in carried a request to connect: the path on qando’s own site that the browser opens next, with a whole navigation. It is the authorization server’s address with what the application asked, which takes the request again now that there is a session; or the consent page without a request, which says to start again from the application, when the request is older than 10 minutes or is not one the authorization server signed.',
+    }),
   })
   .meta({
     id: 'SignedIn',

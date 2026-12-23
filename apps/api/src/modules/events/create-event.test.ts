@@ -38,6 +38,7 @@ function storedEvents(answer: EventCreated | 'taken' = links) {
     },
     createOnce: () => Promise.reject(new Error('Not created once in this test')),
     lastOrganizerName: () => Promise.reject(new Error('No name is looked up in this test')),
+    proposedOrganizerName: () => Promise.reject(new Error('No name is looked up in this test')),
   };
   return { stored, newEvents };
 }
@@ -136,6 +137,7 @@ function storedOnce(
       stored.push({ ownerId, event, rules });
       return Promise.resolve(answer);
     },
+    proposedOrganizerName: () => Promise.reject(new Error('An assistant is proposed no name')),
     lastOrganizerName: (ownerId) => {
       asked.push(ownerId);
       return Promise.resolve(lastName ?? undefined);

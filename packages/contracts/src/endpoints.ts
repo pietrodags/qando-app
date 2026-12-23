@@ -4,6 +4,7 @@ import {
   disconnectApplicationEndpoint,
 } from './auth/connected-applications.js';
 import { connectingApplicationEndpoint } from './auth/connecting-application.js';
+import { googleSignInEndpoint } from './auth/google-sign-in.js';
 import { sendSignInCodeEndpoint, signInEndpoint } from './auth/sign-in.js';
 import { sessionEndpoint } from './auth/session.js';
 import { signOutEndpoint } from './auth/sign-out.js';
@@ -47,6 +48,7 @@ export const endpoints: readonly Endpoint[] = [
   organizerNameEndpoint,
   sendSignInCodeEndpoint,
   signInEndpoint,
+  googleSignInEndpoint,
   signOutEndpoint,
   sessionEndpoint,
   sendDeletionCodeEndpoint,

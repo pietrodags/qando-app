@@ -73,8 +73,9 @@ export const sessions = pgTable(
 );
 
 /**
- * Social sign-in or a password: qando offers neither, so it stays empty; Better Auth's core schema
- * requires it.
+ * The Google accounts people sign in with, one row each (`accountId` is Google's identifier). Its
+ * tokens are never stored, and qando has no passwords: Better Auth's core schema requires the
+ * columns.
  */
 export const accounts = pgTable(
   'accounts',
@@ -95,14 +96,20 @@ export const accounts = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('accounts_user_id_idx').on(table.userId)],
+  (table) => [
+    index('accounts_user_id_idx').on(table.userId),
+    // Better Auth looks first and then writes, so two sign-ins at once would both write one; with
+    // two rows it refuses every sign-in of that person from then on.
+    uniqueIndex('accounts_provider_id_account_id_idx').on(table.providerId, table.accountId),
+  ],
 );
 
 /**
- * Codes pending until they expire: a sign-in code, for an email that may have no account yet
+ * What is pending until it expires: a sign-in code, for an email that may have no account yet
  * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), and a
  * code given to an application that connects (`value` a JSON object whose `type` is
- * `authorization_code`).
+ * `authorization_code`), and a sign-in with Google under way (`identifier` is
+ * `auth-state:<state>`).
  */
 export const verifications = pgTable(
   'verifications',

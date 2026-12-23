@@ -41,6 +41,12 @@ services:
       # tier, set by hand in Render, never here. Without it every phrase is read as written.
       - key: GEMINI_API_KEY
         sync: false
+      # "Continuar con Google": the OAuth client registered in Google Cloud, set by hand in Render,
+      # never here. Without them the button answers that it could not sign in.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
 
   - type: web
     name: qando-web

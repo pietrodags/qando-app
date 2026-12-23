@@ -540,6 +540,27 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
+  describe('the name proposed for a new event (proposedOrganizerName)', () => {
+    it('is the last event’s, whatever the account’s own', async () => {
+      const ana = await storeAccount('Anita');
+      const newEvents = createNewEvents(db, () => morning);
+      const validation = validateNewEvent({ ...cena, organizerName: 'Ana G.' }, morning);
+      if (!validation.ok) throw new Error('The event of the test breaks a rule');
+      await newEvents.create(ana, newCapabilityToken(), validation.event);
+
+      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana G.');
+    });
+
+    it('is the account’s own before its first event, and none when it has no name', async () => {
+      const ana = await storeAccount('Ana');
+      const nameless = await storeAccount('');
+      const newEvents = createNewEvents(db, () => morning);
+
+      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana');
+      expect(await newEvents.proposedOrganizerName(nameless)).toBeUndefined();
+    });
+  });
+
   describe('when a step of the transaction fails', () => {
     const valid: NewEvent = {
       organizerName: 'Ana',
