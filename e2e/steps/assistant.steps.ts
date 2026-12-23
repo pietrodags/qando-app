@@ -575,7 +575,6 @@ const addressesIn = (said: string): string[] => said.match(/https?:\/\/[^\s"]+/g
 Then(
   'the answer gives the voting link, and neither the management link nor the results link',
   ({ assistants, baseURL }) => {
-    // Any tool's answer that gives an event: its identifier and voting link in the data.
     const { text, data, error } = answered(lastAnswer(assistants));
     expect(error).toBe(false);
     const { id, votingLink } = data as { id: string; votingLink: string };

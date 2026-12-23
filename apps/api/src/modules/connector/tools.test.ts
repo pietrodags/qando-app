@@ -490,6 +490,15 @@ describe('the tools of the connector (/api/mcp)', () => {
       },
     );
 
+    it('announces what each tool answers without closing any of it, so an application that keeps the list it has read takes an answer with a part added later', async () => {
+      const response = await ask(connector(), '2026-07-28', 'tools/list', {}, as('ana'));
+
+      const { tools } = resultOf(response) as { tools: { outputSchema: unknown }[] };
+      const announced = JSON.stringify(tools.map(({ outputSchema }) => outputSchema));
+      expect(announced).toContain('"properties"');
+      expect(announced).not.toContain('"additionalProperties":false');
+    });
+
     it('says to every revision that its tools stay the same: no assistant needs to listen for changes', async () => {
       const app = connector();
 

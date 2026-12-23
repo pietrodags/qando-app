@@ -1,4 +1,8 @@
-import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
+import {
+  McpServer,
+  type CallToolResult,
+  type StandardSchemaWithJSON,
+} from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { Quota } from '../../http/quota.js';
 import { icon } from './icon.js';
@@ -68,6 +72,29 @@ const hints = {
   changes: { readOnlyHint: false, destructiveHint: true },
 } as const;
 
+/**
+ * The same shape, announced open to other parts, which Zod's own announcement forbids: an
+ * application may check the answers of a new deployment against the list it read from an earlier
+ * one, and would refuse any with a part added since.
+ */
+function announcedOpen(shape: z.ZodObject): StandardSchemaWithJSON {
+  const standard = shape['~standard'];
+  const libraryOptions = {
+    override: ({ jsonSchema }: { jsonSchema: z.core.JSONSchema.BaseSchema }) => {
+      if (jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
+    },
+  };
+  return {
+    '~standard': {
+      ...standard,
+      jsonSchema: {
+        ...standard.jsonSchema,
+        output: ({ target }) => standard.jsonSchema.output({ target, libraryOptions }),
+      },
+    },
+  };
+}
+
 const notDone = (text: string): CallToolResult => ({
   content: [{ type: 'text', text }],
   isError: true,
@@ -97,7 +124,7 @@ export function serverFor(caller: Caller, { tools, calls, failed, website }: Ser
         title: tool.title,
         description: tool.description,
         inputSchema: tool.input,
-        outputSchema,
+        outputSchema: announcedOpen(outputSchema),
         annotations: hints[tool.effect],
       },
       async (input) => {
