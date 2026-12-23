@@ -2,7 +2,7 @@ import type { EventCreated } from '@qando/contracts';
 import { closingInstant, type NewEvent, type ProposedOption } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { callTool, resultOf, revisions, type Revision } from '../../test/assistant.js';
+import { answerOf, callTool, revisions, type Answer, type Revision } from '../../test/assistant.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import type { NewEvents, OnceRules } from '../events/create-event.js';
 
@@ -67,26 +67,13 @@ function connector(newEvents: NewEvents) {
   });
 }
 
-interface Answer {
-  content: { type: string; text: string }[];
-  structuredContent?: unknown;
-  isError?: boolean;
-}
-
-/** Without what the current revision adds to every answer. */
 async function creating(
   newEvents: NewEvents,
   args: Record<string, unknown>,
   revision: Revision = '2026-07-28',
 ): Promise<Answer> {
   const response = await callTool(connector(newEvents), revision, 'create_event', {}, args);
-  expect(response.status).toBe(200);
-  const { content, structuredContent, isError } = resultOf(response) as Answer;
-  return {
-    content,
-    ...(structuredContent !== undefined && { structuredContent }),
-    ...(isError !== undefined && { isError }),
-  };
+  return answerOf(response);
 }
 
 const notCreated = (...problems: string[]) => ({

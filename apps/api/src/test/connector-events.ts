@@ -1,9 +1,8 @@
 import type { Option } from '@qando/contracts';
 import request from 'supertest';
-import { expect } from 'vitest';
 import { createApp } from '../app.js';
 import type { ManagedEvents, StoredManagedEvent } from '../modules/management/managed-events.js';
-import { callTool, resultOf, type Revision } from './assistant.js';
+import { answerOf, callTool, type Answer, type Revision } from './assistant.js';
 import { movingClock, type MovingClock } from './moving-clock.js';
 import { testDependencies, testSessionCookie, type TestManagedEvent } from './test-dependencies.js';
 
@@ -118,13 +117,6 @@ export function connector({
 
 export type App = ReturnType<typeof connector>;
 
-/** What a tool answered, without what the current revision adds to every answer. */
-export interface Answer {
-  content: { type: string; text: string }[];
-  structuredContent?: unknown;
-  isError?: boolean;
-}
-
 export async function calling(
   app: App,
   name: string,
@@ -135,13 +127,7 @@ export async function calling(
   }: { headers?: Record<string, string>; revision?: Revision } = {},
 ): Promise<Answer> {
   const response = await callTool(app, revision, name, headers, args);
-  expect(response.status).toBe(200);
-  const { content, structuredContent, isError } = resultOf(response) as Answer;
-  return {
-    content,
-    ...(structuredContent !== undefined && { structuredContent }),
-    ...(isError !== undefined && { isError }),
-  };
+  return answerOf(response);
 }
 
 export const lines = ({ content }: Answer): string[] =>

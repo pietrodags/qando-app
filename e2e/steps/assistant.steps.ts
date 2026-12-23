@@ -575,13 +575,12 @@ const addressesIn = (said: string): string[] => said.match(/https?:\/\/[^\s"]+/g
 Then(
   'the answer gives the voting link, and neither the management link nor the results link',
   ({ assistants, baseURL }) => {
-    // Any tool's answer that gives an event: its identifier and voting link in the data.
     const { text, data, error } = answered(lastAnswer(assistants));
     expect(error).toBe(false);
     const { id, votingLink } = data as { id: string; votingLink: string };
     expect(votingLink).toBe(new URL(`/vote/${id}`, baseURL).href);
     expect(text).toContain(votingLink);
-    const json = JSON.stringify(data);
+    const json = JSON.stringify(data).replaceAll('\\n', '\n');
     expect(new Set([...addressesIn(text), ...addressesIn(json)])).toEqual(new Set([votingLink]));
     for (const said of [text, json]) expect(said).not.toMatch(/\/(manage|results)\b/);
   },
@@ -770,11 +769,8 @@ Then('it does not get {string}', ({ assistants }, title: string) => {
 
 Then('the answer says in words that the organizer has no events yet', ({ assistants }) => {
   const answer = answered(lastAnswer(assistants));
-  expect(answer).toEqual({
-    text: 'Aún no has creado ningún evento.',
-    data: { events: [] },
-    error: false,
-  });
+  const words = 'Aún no has creado ningún evento.';
+  expect(answer).toEqual({ text: words, data: { words, events: [] }, error: false });
 });
 
 When(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { callTool, resultOf, revisions, type Revision } from '../../test/assistant.js';
+import { answerOf, callTool, revisions, type Answer, type Revision } from '../../test/assistant.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 
 /** 10:00 in Madrid. */
@@ -22,19 +22,12 @@ function connector({ now = mondayMorning, edited = [] as string[] } = {}) {
 
 type App = ReturnType<typeof connector>;
 
-interface Answer {
-  content: { type: string; text: string }[];
-  structuredContent?: unknown;
-  isError?: boolean;
-}
-
 async function reading(
   args: Record<string, unknown>,
   { app = connector(), revision = '2026-07-28' }: { app?: App; revision?: Revision } = {},
 ): Promise<Answer> {
   const response = await callTool(app, revision, 'read_date_phrase', {}, args);
-  expect(response.status).toBe(200);
-  return resultOf(response) as Answer;
+  return answerOf(response);
 }
 
 async function words(phrase: string, app = connector()): Promise<string> {
