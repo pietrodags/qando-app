@@ -633,7 +633,7 @@ describe('Session', () => {
       });
     });
 
-    /** Ends the app, which would answer the test's own message. */
+    /** Ends the app first: it would take the test's own message for another account's, and ask. */
     async function toldInTheEnd(): Promise<unknown[]> {
       TestBed.resetTestingModule();
       // A message would have arrived by the time this one of the test's own does.

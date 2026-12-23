@@ -11,7 +11,6 @@ import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
-/** What a tab tells the others: that it signed out, or the email of the account it learned of. */
 type Told = 'signed-out' | { readonly signedInAs: string };
 
 const CHANNEL = 'qando.session';

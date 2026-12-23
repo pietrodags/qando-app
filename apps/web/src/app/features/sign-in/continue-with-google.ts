@@ -46,7 +46,7 @@ export class ContinueWithGoogle {
 
   private readonly error = signal<unknown>(this.cameBackWith());
   protected readonly failure = requestFailure(this.error);
-  protected readonly failedKey = computed(() =>
+  protected readonly failedKey = computed<string>(() =>
     this.error() === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed',
   );
 
