@@ -420,6 +420,7 @@ describe('Session', () => {
   describe('with other tabs of the browser', () => {
     let otherTab: BroadcastChannel;
     let told: unknown[];
+    const asAna = { signedInAs: ana.email };
 
     beforeEach(() => {
       told = [];
@@ -442,7 +443,7 @@ describe('Session', () => {
       await signedOut;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual([asAna, 'signed-out']);
       });
     });
 
@@ -462,7 +463,7 @@ describe('Session', () => {
       await deleted;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual([asAna, 'signed-out']);
       });
     });
 
@@ -474,168 +475,18 @@ describe('Session', () => {
       await sent;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual([asAna, 'signed-out']);
       });
     });
 
-    async function toldInTheEnd(): Promise<unknown[]> {
-      // A message would have arrived by the time this one of the test's own does.
-      const echo = new BroadcastChannel('qando.session');
-      echo.postMessage('echo');
-      await vi.waitFor(() => {
-        expect(told).toContain('echo');
-      });
-      echo.close();
-      return told;
-    }
-
-    it('tells them to ask again once a code signed in', async () => {
+    it('tells them of the account each time it learns of one, after a code or as the app starts', async () => {
       const session = await sessionAnswered(null);
 
       const refreshed = session.refresh();
       httpTesting.expectOne(sessionUrl).flush(ana);
       await refreshed;
 
-      await vi.waitFor(() => {
-        expect(told).toEqual(['signed-in']);
-      });
-    });
-
-    describe('signed in without telling it', () => {
-      function marked(cookie: string): void {
-        vi.spyOn(document, 'cookie', 'get').mockReturnValue(cookie);
-      }
-
-      function comesToTheFront(): void {
-        document.dispatchEvent(new Event('visibilitychange'));
-      }
-
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
-      it.each([
-        ['the tab', comesToTheFront],
-        ['the window', () => window.dispatchEvent(new Event('focus'))],
-      ])('asks again once %s comes to the front', async (_what, comes) => {
-        const session = await sessionAnswered(null);
-        marked(`${signedInMark}=1`);
-
-        comes();
-        httpTesting.expectOne(sessionUrl).flush(ana);
-        await expect(session.signedIn()).resolves.toBe(true);
-
-        expect(session.account()).toEqual(ana);
-      });
-
-      it('asks nothing while the server says that nobody is signed in', async () => {
-        await sessionAnswered(null);
-        marked('');
-
-        comesToTheFront();
-
-        httpTesting.expectNone(sessionUrl);
-      });
-
-      it('learns of another account in the place of its own', async () => {
-        const session = await sessionAnswered(ana);
-        marked(`${signedInMark}=1`);
-
-        comesToTheFront();
-        httpTesting.expectOne(sessionUrl).flush({ name: 'Luis', email: 'luis@example.com' });
-        await settle();
-
-        expect(session.account()?.email).toBe('luis@example.com');
-      });
-
-      it('goes on with its account, the same one, when the answer names it again', async () => {
-        const session = await sessionAnswered(ana);
-        const account = session.account();
-        marked(`${signedInMark}=1`);
-
-        comesToTheFront();
-        httpTesting.expectOne(sessionUrl).flush({ ...ana });
-        await settle();
-
-        expect(session.account()).toBe(account);
-      });
-
-      it('goes on with its account when there is no answer, as a phone that wakes offline', async () => {
-        const session = await sessionAnswered(ana);
-        marked(`${signedInMark}=1`);
-
-        comesToTheFront();
-        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
-        await settle();
-
-        expect(session.account()).toEqual(ana);
-        expect(session.answered()).toBe(true);
-      });
-
-      it('asks once, however it comes to the front, and never over a question on its way', async () => {
-        const session = TestBed.inject(Session);
-        marked(`${signedInMark}=1`);
-        comesToTheFront();
-        httpTesting.expectOne(sessionUrl).flush(null);
-        await settle();
-
-        comesToTheFront();
-        window.dispatchEvent(new Event('focus'));
-        httpTesting.expectOne(sessionUrl).flush(ana);
-        await settle();
-
-        expect(session.account()).toEqual(ana);
-      });
-
-      it('asks again after signing out while a question was on its way', async () => {
-        const session = await sessionAnswered(ana);
-        marked(`${signedInMark}=1`);
-        comesToTheFront();
-        const before = httpTesting.expectOne(sessionUrl);
-        const leaving = session.signOut();
-        httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
-        await leaving;
-
-        comesToTheFront();
-        httpTesting.expectOne(sessionUrl).flush(null);
-        before.flush(ana);
-        await settle();
-
-        expect(session.account()).toBeNull();
-      });
-
-      it('asks nothing as it goes to the back', async () => {
-        await sessionAnswered(null);
-        marked(`${signedInMark}=1`);
-        vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-
-        comesToTheFront();
-
-        httpTesting.expectNone(sessionUrl);
-      });
-
-      it('looks at nothing once the app is gone', async () => {
-        await sessionAnswered(null);
-        TestBed.resetTestingModule();
-        const cookie = vi.spyOn(document, 'cookie', 'get');
-
-        comesToTheFront();
-        window.dispatchEvent(new Event('focus'));
-
-        expect(cookie).not.toHaveBeenCalled();
-      });
-    });
-
-    it('tells them nothing when it only asks again after a question without an answer', async () => {
-      const session = TestBed.inject(Session);
-      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
-      await settle();
-      const signedIn = session.signedIn();
-      await settle();
-      httpTesting.expectOne(sessionUrl).flush(ana);
-      await signedIn;
-
-      expect(await toldInTheEnd()).toEqual(['echo']);
+      expect(await toldInTheEnd()).toEqual([asAna, 'echo']);
     });
 
     it('forgets the account and the management links when another tab signs out, asking nothing', async () => {
@@ -670,10 +521,13 @@ describe('Session', () => {
       document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });
 
-    it('asks the API again when another tab signs in', async () => {
-      const session = await sessionAnswered(null);
+    it.each([
+      ['none', null],
+      ['another one', { name: 'Luis', email: 'luis@example.com' }],
+    ])('asks the API again when another tab learns of an account and it has %s', async (_, had) => {
+      const session = await sessionAnswered(had);
 
-      otherTab.postMessage('signed-in');
+      otherTab.postMessage(asAna);
 
       await vi.waitFor(() => {
         httpTesting.expectOne(sessionUrl).flush(ana);
@@ -682,19 +536,114 @@ describe('Session', () => {
       expect(session.account()).toEqual(ana);
     });
 
-    it('stops listening to them once the app is gone', async () => {
-      const session = await sessionAnswered(ana);
+    it('asks nothing when another tab learns of the same account, or before it knows its own', async () => {
+      const session = TestBed.inject(Session);
+      const first = httpTesting.expectOne(sessionUrl);
+
+      otherTab.postMessage(asAna);
+      await settle();
+      first.flush(ana);
+      await settle();
+      expect(session.account()).toEqual(ana);
+      otherTab.postMessage(asAna);
+      otherTab.postMessage('signed-out');
+      await vi.waitFor(() => {
+        expect(session.account()).toBeNull();
+      });
+
+      httpTesting.expectNone(sessionUrl);
+    });
+
+    it('stops listening to them once the app is gone, and tells them nothing', async () => {
+      const session = await sessionAnswered(null);
+      void session.refresh();
+      const onItsWay = httpTesting.expectOne(sessionUrl);
 
       TestBed.resetTestingModule();
-      otherTab.postMessage('signed-out');
+      otherTab.postMessage(asAna);
+      if (!onItsWay.cancelled) onItsWay.flush(ana);
+      await settle();
+
+      expect(await toldInTheEnd()).toEqual(['echo']);
+      expect(session.account()).toBeNull();
+    });
+
+    describe('when none could tell it', () => {
+      function comesToTheFront(): void {
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+
+      beforeEach(() => {
+        vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('asks the API again as it comes to the front without an account', async () => {
+        const session = await sessionAnswered(null);
+
+        comesToTheFront();
+        httpTesting.expectOne(sessionUrl).flush(ana);
+
+        await expect(session.signedIn()).resolves.toBe(true);
+      });
+
+      it('asks nothing while the server says that nobody is signed in', async () => {
+        await sessionAnswered(null);
+        vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
+
+        comesToTheFront();
+
+        httpTesting.expectNone(sessionUrl);
+      });
+
+      it('asks nothing with an account, nor before it knows whether it has one', async () => {
+        TestBed.inject(Session);
+        const first = httpTesting.expectOne(sessionUrl);
+        comesToTheFront();
+        httpTesting.expectNone(sessionUrl);
+        first.flush(ana);
+        await settle();
+
+        comesToTheFront();
+
+        httpTesting.expectNone(sessionUrl);
+      });
+
+      it('asks nothing as it goes to the back', async () => {
+        await sessionAnswered(null);
+        vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+
+        comesToTheFront();
+
+        httpTesting.expectNone(sessionUrl);
+      });
+
+      it('looks at nothing once the app is gone', async () => {
+        await sessionAnswered(null);
+        TestBed.resetTestingModule();
+        const cookie = vi.spyOn(document, 'cookie', 'get');
+        cookie.mockClear();
+
+        comesToTheFront();
+
+        expect(cookie).not.toHaveBeenCalled();
+      });
+    });
+
+    /** Ends the app, which would answer the test's own message. */
+    async function toldInTheEnd(): Promise<unknown[]> {
+      TestBed.resetTestingModule();
+      // A message would have arrived by the time this one of the test's own does.
       const echo = new BroadcastChannel('qando.session');
       echo.postMessage('echo');
       await vi.waitFor(() => {
-        expect(told).toEqual(['echo']);
+        expect(told).toContain('echo');
       });
       echo.close();
-
-      expect(session.account()).toEqual(ana);
-    });
+      return told;
+    }
   });
 });

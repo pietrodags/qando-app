@@ -11,7 +11,8 @@ import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
-type SessionChange = 'signed-in' | 'signed-out';
+/** What a tab tells the others: that it signed out, or the email of the account it learned of. */
+type Told = 'signed-out' | { readonly signedInAs: string };
 
 const CHANNEL = 'qando.session';
 
@@ -21,56 +22,45 @@ const DELETION_TIME_LIMIT_MS = 20_000;
 /**
  * The account signed in is asked to the API when the app starts: the cookie that holds the session
  * cannot be read by the page. A question the API could not answer counts as no session, and is
- * asked again the next time a page needs to know (`signedIn`), save the one asked as the tab comes
- * to the front, which then changes nothing: a phone that wakes offline is still signed in.
+ * asked again the next time a page needs to know (`signedIn`).
  */
 @Service()
 export class Session {
   private readonly api = inject(ApiClient);
   private readonly managementTokens = inject(ManagementTokens);
 
-  private readonly known = signal<SignedInAccount | null | undefined>(undefined, {
-    equal: sameAccount,
-  });
+  private readonly known = signal<SignedInAccount | null | undefined>(undefined);
   /** The account signed in: `undefined` until the API first answers, `null` without a session. */
   readonly account = this.known.asReadonly();
   private readonly hasAnswer = signal(false);
   /**
-   * False until the API first answers and while a question without an answer counts as no session
-   * (`account` is then `null` all the same).
+   * False until the API first answers and while the last question got no answer (`account` is then
+   * `null` all the same).
    */
   readonly answered = this.hasAnswer.asReadonly();
 
   /** Counts the questions and the sign-outs: only the answer to the last one is kept. */
   private turn = 0;
-  private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
 
   constructor() {
-    const destroyed = inject(DestroyRef);
     const page = inject(DOCUMENT);
-    // A sign-in with Google tells no other tab: the app it comes back to only asks for itself.
+    // No tab learns of a sign-in with Google that leads straight to an assistant's own page.
     const toTheFront = () => {
-      if (page.hidden || this.onItsWay || !markedSignedIn()) return;
-      this.asking = this.ask({ keeping: true });
+      if (page.hidden || this.known() !== null || !markedSignedIn()) return;
+      this.asking = this.ask();
     };
     page.addEventListener('visibilitychange', toTheFront);
-    window.addEventListener('focus', toTheFront);
-    destroyed.onDestroy(() => {
+    if (this.otherTabs) {
+      this.otherTabs.onmessage = ({ data }: MessageEvent<Told>) => {
+        this.hear(data);
+      };
+    }
+    inject(DestroyRef).onDestroy(() => {
+      this.turn++;
       page.removeEventListener('visibilitychange', toTheFront);
-      window.removeEventListener('focus', toTheFront);
-    });
-
-    const tabs = this.otherTabs;
-    if (!tabs) return;
-    tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
-      // The mark is left: a tab that slept hears it late, perhaps with a new session open.
-      if (data === 'signed-out') this.forget();
-      if (data === 'signed-in') this.asking = this.ask();
-    };
-    destroyed.onDestroy(() => {
-      tabs.close();
+      this.otherTabs?.close();
     });
   }
 
@@ -81,9 +71,7 @@ export class Session {
   }
 
   refresh(): Promise<void> {
-    this.asking = this.ask();
-    this.otherTabs?.postMessage('signed-in' satisfies SessionChange);
-    return this.asking;
+    return (this.asking = this.ask());
   }
 
   async signOut(): Promise<void> {
@@ -136,23 +124,31 @@ export class Session {
     }
   }
 
+  private hear(told: Told): void {
+    const account = this.known();
+    if (told === 'signed-out') {
+      // The mark is left: a tab that slept hears it late, perhaps with a new session open.
+      this.forget();
+    } else if (account !== undefined && account?.email !== told.signedInAs) {
+      this.asking = this.ask();
+    }
+  }
+
   private ended(): void {
     this.forget();
     removeSignedInMark();
-    this.otherTabs?.postMessage('signed-out' satisfies SessionChange);
+    this.otherTabs?.postMessage('signed-out' satisfies Told);
   }
 
   private forget(): void {
     this.turn++;
-    this.onItsWay = false;
     this.hasAnswer.set(true);
     this.managementTokens.forgetAll();
     this.known.set(null);
   }
 
-  private async ask({ keeping = false } = {}): Promise<void> {
+  private async ask(): Promise<void> {
     const turn = ++this.turn;
-    this.onItsWay = true;
     let account: SignedInAccount | null = null;
     let answered = true;
     try {
@@ -161,19 +157,10 @@ export class Session {
       answered = false;
     }
     if (turn !== this.turn) return;
-    this.onItsWay = false;
-    if (keeping && !answered) return;
     this.hasAnswer.set(answered);
     this.known.set(account);
+    if (account) this.otherTabs?.postMessage({ signedInAs: account.email } satisfies Told);
   }
-}
-
-function sameAccount(
-  one: SignedInAccount | null | undefined,
-  other: SignedInAccount | null | undefined,
-): boolean {
-  if (!one || !other) return one === other;
-  return one.email === other.email && one.name === other.name;
 }
 
 function otherTabs(): BroadcastChannel | undefined {
