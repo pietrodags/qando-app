@@ -1,0 +1,46 @@
+@use 'connect';
+@use 'reading';
+
+.page {
+  @include reading.page;
+}
+
+.card {
+  @include reading.card;
+}
+
+.heading {
+  @include reading.heading;
+}
+
+.section {
+  @include reading.section;
+}
+
+.lead {
+  .card & {
+    margin-block-start: var(--q-space-8);
+  }
+}
+
+.way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--q-space-7);
+  justify-items: start;
+  margin-block: var(--q-space-5) var(--q-space-9);
+
+  .card & p {
+    margin: 0;
+  }
+}
+
+.way-in {
+  @include connect.way-in;
+}
+
+.address {
+  max-width: 100%;
+  margin-block-end: var(--q-space-5);
+  @include connect.address;
+}

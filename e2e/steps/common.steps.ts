@@ -16,6 +16,10 @@ When('I open {string}', async ({ page }, path: string) => {
   await page.goto(path);
 });
 
+When('I follow the link {string}', async ({ page }, name: string) => {
+  await page.getByRole('link', { name, exact: true }).click();
+});
+
 Then('I see {string}', async ({ page }, text: string) => {
   await expect(page.getByText(text, { exact: true })).toBeVisible();
 });

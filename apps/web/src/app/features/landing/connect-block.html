@@ -48,16 +48,17 @@
                 }}
               </button>
             </div>
-            <a
-              class="connect-with"
-              target="_blank"
-              rel="noopener"
-              href="https://chatgpt.com/plugins"
-              >{{ 'landing.connect.help.open' | transloco }}</a
-            >
+            <a class="connect-with" target="_blank" rel="noopener" [href]="chatGpt">{{
+              'landing.connect.help.open' | transloco
+            }}</a>
           </div>
         }
       </div>
+      <p class="more" appEnters="rise" [at]="0.24">
+        <a routerLink="/assistants" [class.covered]="helping()">{{
+          'landing.connect.more' | transloco
+        }}</a>
+      </p>
     </div>
     <div class="chat" aria-hidden="true">
       <img class="mark" ngSrc="/icon.png" width="192" height="192" alt="" />

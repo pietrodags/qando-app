@@ -64,6 +64,12 @@ export function appRoutes(): Routes {
       loadComponent: () => import('./features/privacy/privacy-page').then((m) => m.PrivacyPage),
     },
     {
+      path: 'assistants',
+      title: 'pages.assistants.title',
+      loadComponent: () =>
+        import('./features/assistants/assistants-page').then((m) => m.AssistantsPage),
+    },
+    {
       path: 'results/:resultsId',
       title: 'pages.results.title',
       loadComponent: () => import('./features/results/results-page').then((m) => m.ResultsPage),

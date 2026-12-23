@@ -55,6 +55,10 @@ function chatGpt(page: Page): Locator {
   return page.getByRole('button', { name: 'Conectar con ChatGPT' });
 }
 
+function more(page: Page): Locator {
+  return page.getByRole('link', { name: 'Cómo se conecta y qué puede hacer' });
+}
+
 function help(page: Page): Locator {
   return page.locator('#chatgpt-help');
 }
@@ -428,7 +432,9 @@ test.describe('with motion', () => {
       return [...document.querySelectorAll(pieces)].map((piece) => {
         const { x, y, width, height } = piece.getBoundingClientRect();
         const opacity = getComputedStyle(piece).opacity;
-        return [x, y, width, height].map(Math.round).join(' ') + ` at ${opacity}`;
+        // The minute may change between two readings, and the pill's width with it: its middle.
+        const across = piece.matches('app-now-pill') ? [x + width / 2] : [x, width];
+        return [...across, y, height].map(Math.round).join(' ') + ` at ${opacity}`;
       });
     });
   }
@@ -884,6 +890,28 @@ test('The help for ChatGPT comes whole over what follows, and stays while its wo
   await expect(help(page)).toHaveCount(0);
 });
 
+test('With the help for ChatGPT open, the link it covers neither shows nor is pressed, until the keyboard reaches it', async ({
+  page,
+}) => {
+  await chatGpt(page).click();
+  await expect(help(page)).toBeVisible();
+  await expect(more(page)).toHaveCSS('opacity', '0');
+  await more(page).scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await box(more(page));
+  const pressed = await page.evaluate(
+    ([across, down]) => document.elementFromPoint(across!, down!)?.closest('[id]')?.id,
+    [x + width / 2, y + height / 2],
+  );
+  expect(pressed).toBe('chatgpt-help');
+
+  await help(page).getByRole('link', { name: 'Abrir ChatGPT' }).focus();
+  await page.keyboard.press('Tab');
+
+  await expect(more(page)).toBeFocused();
+  await expect(help(page)).toHaveCount(0);
+  await expect(more(page)).toHaveCSS('opacity', '1');
+});
+
 test('The landing is used with the keyboard alone, every stop showing the focus', async ({
   page,
 }) => {
@@ -895,6 +923,7 @@ test('The landing is used with the keyboard alone, every stop showing the focus'
     'Crear un evento',
     'Conectar con Claude',
     'Conectar con ChatGPT',
+    'Cómo se conecta y qué puede hacer',
     'Crear un evento',
     'Privacidad y condiciones',
   ]);
@@ -942,7 +971,8 @@ test('Back with the keyboard, no stop is under the corners, where it would not b
   const block = connecting(page);
   await page.getByRole('link', { name: 'Crear un evento' }).last().focus();
 
-  for (const stop of [chatGpt(page), block.getByRole('link', { name: 'Conectar con Claude' })]) {
+  const claude = block.getByRole('link', { name: 'Conectar con Claude' });
+  for (const stop of [more(page), chatGpt(page), claude]) {
     // Only its top is out of the window: one wholly out, the browser brings to the middle.
     await stop.evaluate((element) => {
       const top = element.getBoundingClientRect().top + 10;
@@ -1005,6 +1035,7 @@ test('The words on the drawing read at 4.5:1 on every colour behind them, on the
     [heading('Pon fecha a tu próximo plan'), LARGE],
     [page.getByRole('link', { name: 'Privacidad y condiciones' }), 4.5],
     [connecting(page).locator('.lead'), 4.5],
+    [more(page), 4.5],
     [heading('O pídeselo a tu IA'), LARGE],
   ];
   for (const [words, ratio] of last) {

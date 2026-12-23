@@ -181,6 +181,7 @@ describe('appRoutes', () => {
   it.each([
     ['/sign-in', 'Entrar'],
     ['/privacy', 'Privacidad y condiciones'],
+    ['/assistants', 'qando en tu IA'],
   ])('resolves %s to its own page', async (url, title) => {
     await harness.navigateByUrl(url);
 

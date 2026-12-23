@@ -80,6 +80,9 @@
     },
     "privacy": {
       "title": "Privacidad y condiciones"
+    },
+    "assistants": {
+      "title": "qando en tu IA"
     }
   },
   "vote": {
@@ -602,7 +605,7 @@
     }
   },
   "privacy": {
-    "updated": "Última actualización: 9 de diciembre de 2026",
+    "updated": "Última actualización: 23 de diciembre de 2026",
     "intro": "qando lo ofrece <strong>Pietro D’Agostino</strong>. Para cualquier pregunta sobre tus datos, escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>.",
     "privacy": "Privacidad",
     "kept": {
@@ -625,7 +628,7 @@
       "title": "Quién más los trata",
       "hosting": "<strong>Render</strong> aloja qando y su base de datos en Frankfurt (Unión Europea). Es una empresa de Estados Unidos.",
       "email": "<strong>Scaleway</strong> envía los emails de qando desde Francia.",
-      "domain": "<strong>Cloudflare</strong> gestiona el dominio qando.app y reenvía los emails que llegan a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>.",
+      "domain": "<strong>Cloudflare</strong> gestiona el dominio qando.app y reenvía los emails que llegan a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> y a <a href=\"mailto:soporte@qando.app\">soporte@qando.app</a>.",
       "dates": "<strong>Google</strong>, con su IA Gemini, corrige la frase con la que describes las fechas al crear un evento, por ejemplo «los viernes de diciembre por la tarde», para que qando la entienda. Solo recibe esa frase. qando no la guarda; Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.",
       "dictation": "Si dictas la frase, es tu navegador quien convierte la voz en texto, con su propio servicio (por ejemplo, Chrome con Google y Safari con Apple), no qando."
     },
@@ -655,6 +658,47 @@
       "changes": "Esta página puede cambiar. La fecha de arriba dice cuándo cambió por última vez."
     }
   },
+  "assistants": {
+    "lead": "Conecta qando a Claude o ChatGPT y organiza con tus palabras: el asistente lee las fechas que le dices, crea el evento, te da el enlace para que el grupo vote y te cuenta cómo va la votación. Es gratis.",
+    "connect": {
+      "title": "Cómo conectarlo",
+      "add": "Añade qando a tu asistente.",
+      "claude": "En Claude, pulsa el botón: se abre con qando ya escrito y solo tienes que confirmar.",
+      "chatgpt": "En ChatGPT, pulsa + y elige «Añadir servidor MCP personalizado». Ponle de nombre «qando» y pega esta dirección:",
+      "signIn": "<strong>Entra en qando</strong> con tu email y el código que te enviamos. Si es la primera vez, tu cuenta se crea sola.",
+      "allow": "<strong>Pulsa «Permitir».</strong> Ya puedes volver a tu asistente y pedirle lo que necesites."
+    },
+    "ask": {
+      "title": "Qué le puedes pedir",
+      "create": "<strong>«Organiza una cena con los del equipo la semana que viene, de martes a jueves por la noche.»</strong> Te enseña las fechas que ha leído, crea el evento y te da el enlace para compartir.",
+      "follow": "<strong>«¿Cómo va la votación de la cena del equipo?»</strong> Te dice cuántas personas han votado y qué fecha va ganando.",
+      "deadline": "<strong>«Da tres días más para votar la cena del equipo.»</strong> Cambia el plazo y, si la votación estaba cerrada, la reabre.",
+      "confirm": "<strong>«Confirma el jueves para la cena del equipo.»</strong> Te explica qué pasará y la confirma cuando dices que sí."
+    },
+    "can": {
+      "title": "Qué puede hacer y qué no",
+      "does": "<strong>Puede</strong> ver tus eventos con sus votos, crear eventos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento.",
+      "asks": "<strong>Confirmar una fecha y cancelar un evento son definitivos,</strong> así que qando le pide al asistente que te pregunte antes.",
+      "doesNot": "<strong>No puede</strong> votar, cambiar las fechas propuestas ni eliminar tu cuenta. Eso se hace en qando."
+    },
+    "fails": {
+      "title": "Si algo no va",
+      "access": "<strong>El asistente ha perdido el acceso a qando.</strong> Caduca si pasas 30 días sin usarlo. Conéctalo otra vez.",
+      "code": "<strong>No te llega el código.</strong> Revisa la carpeta de spam o pide otro.",
+      "request": "<strong>«Esta solicitud ha caducado».</strong> Vuelve a tu asistente y empieza la conexión otra vez.",
+      "date": "<strong>No entiende una fecha.</strong> Dile el día y la hora completos, por ejemplo «el viernes de la semana que viene a las 21:00».",
+      "created": "<strong>No sabes si el evento se ha creado.</strong> Pregúntale «¿qué eventos tengo en qando?» antes de crearlo otra vez."
+    },
+    "data": {
+      "title": "Tus datos",
+      "company": "Lo que el asistente lee de tus eventos lo trata su empresa (Anthropic en Claude, OpenAI en ChatGPT) según sus condiciones. Lo explicamos en",
+      "disconnect": "Para desconectarlo, abre «Apps conectadas» en el menú de tu cuenta: deja de tener acceso al momento."
+    },
+    "help": {
+      "title": "Ayuda",
+      "write": "Para una duda, un fallo o un problema de seguridad, escribe a <a href=\"mailto:soporte@qando.app\">soporte@qando.app</a>."
+    }
+  },
   "landing": {
     "now": "{weekday} {day} {month} - {time}",
     "toTour": "Cómo funciona",
@@ -669,7 +713,10 @@
       "pause": "Pausar la demostración",
       "play": "Reproducir la demostración",
       "steps": {
-        "details": { "label": "paso 1", "asks": "Ponle nombre" },
+        "details": {
+          "label": "paso 1",
+          "asks": "Ponle nombre"
+        },
         "dates": {
           "label": "paso 2",
           "asks": "Propón los días",
@@ -710,6 +757,7 @@
       "lead": "Conecta qando y organiza con tus palabras: la IA propone las fechas, crea el evento y te da el enlace para compartir.",
       "claude": "Conectar con Claude",
       "chatgpt": "Conectar con ChatGPT",
+      "more": "Cómo se conecta y qué puede hacer",
       "help": {
         "title": "Cómo añadir qando a ChatGPT",
         "add": "Abre ChatGPT, pulsa + y elige «Añadir servidor MCP personalizado».",

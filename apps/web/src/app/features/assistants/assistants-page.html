@@ -1,0 +1,69 @@
+<!-- The catalogue's own markup (bold lead-ins, the contact's link), never anyone's text. -->
+<main class="page">
+  <article class="card" appArrival data-text-links>
+    <h1 class="heading">{{ 'pages.assistants.title' | transloco }}</h1>
+    <p class="lead">{{ 'assistants.lead' | transloco }}</p>
+
+    <h2 class="section">{{ 'assistants.connect.title' | transloco }}</h2>
+    <ol>
+      <li>
+        <strong>{{ 'assistants.connect.add' | transloco }}</strong>
+        <div class="way">
+          <p>{{ 'assistants.connect.claude' | transloco }}</p>
+          <a class="way-in" target="_blank" rel="noopener" [href]="claudeForm">
+            <app-assistant-logo assistant="claude" />{{ 'landing.connect.claude' | transloco }}
+          </a>
+        </div>
+        <div class="way">
+          <p>{{ 'assistants.connect.chatgpt' | transloco }}</p>
+          <div class="address">
+            <code>{{ address }}</code>
+            <button type="button" (click)="copy()">
+              {{ 'landing.connect.help.copy' | transloco }}
+            </button>
+          </div>
+          <a class="way-in" target="_blank" rel="noopener" [href]="chatGpt">{{
+            'landing.connect.help.open' | transloco
+          }}</a>
+        </div>
+      </li>
+      <li [innerHTML]="'assistants.connect.signIn' | transloco"></li>
+      <li [innerHTML]="'assistants.connect.allow' | transloco"></li>
+    </ol>
+
+    <h2 class="section">{{ 'assistants.ask.title' | transloco }}</h2>
+    <ul>
+      <li [innerHTML]="'assistants.ask.create' | transloco"></li>
+      <li [innerHTML]="'assistants.ask.follow' | transloco"></li>
+      <li [innerHTML]="'assistants.ask.deadline' | transloco"></li>
+      <li [innerHTML]="'assistants.ask.confirm' | transloco"></li>
+    </ul>
+
+    <h2 class="section">{{ 'assistants.can.title' | transloco }}</h2>
+    <ul>
+      <li [innerHTML]="'assistants.can.does' | transloco"></li>
+      <li [innerHTML]="'assistants.can.asks' | transloco"></li>
+      <li [innerHTML]="'assistants.can.doesNot' | transloco"></li>
+    </ul>
+
+    <h2 class="section">{{ 'assistants.fails.title' | transloco }}</h2>
+    <ul>
+      <li [innerHTML]="'assistants.fails.access' | transloco"></li>
+      <li [innerHTML]="'assistants.fails.code' | transloco"></li>
+      <li [innerHTML]="'assistants.fails.request' | transloco"></li>
+      <li [innerHTML]="'assistants.fails.date' | transloco"></li>
+      <li [innerHTML]="'assistants.fails.created' | transloco"></li>
+    </ul>
+
+    <h2 class="section">{{ 'assistants.data.title' | transloco }}</h2>
+    <p>
+      {{ 'assistants.data.company' | transloco }}
+      <a routerLink="/privacy">{{ 'shell.privacy' | transloco }}</a
+      >.
+    </p>
+    <p>{{ 'assistants.data.disconnect' | transloco }}</p>
+
+    <h2 class="section">{{ 'assistants.help.title' | transloco }}</h2>
+    <p [innerHTML]="'assistants.help.write' | transloco"></p>
+  </article>
+</main>
