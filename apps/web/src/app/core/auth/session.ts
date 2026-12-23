@@ -21,7 +21,8 @@ const DELETION_TIME_LIMIT_MS = 20_000;
 /**
  * The account signed in is asked to the API when the app starts: the cookie that holds the session
  * cannot be read by the page. A question the API could not answer counts as no session, and is
- * asked again the next time a page needs to know (`signedIn`).
+ * asked again the next time a page needs to know (`signedIn`), save the one asked as the tab comes
+ * to the front, which then changes nothing: a phone that wakes offline is still signed in.
  */
 @Service()
 export class Session {
@@ -35,8 +36,8 @@ export class Session {
   readonly account = this.known.asReadonly();
   private readonly hasAnswer = signal(false);
   /**
-   * False until the API first answers and while the last question got no answer (`account` is then
-   * `null` all the same).
+   * False until the API first answers and while a question without an answer counts as no session
+   * (`account` is then `null` all the same).
    */
   readonly answered = this.hasAnswer.asReadonly();
 
@@ -149,7 +150,6 @@ export class Session {
     this.known.set(null);
   }
 
-  /** With `keeping`, no answer changes nothing: a phone that wakes offline is still signed in. */
   private async ask({ keeping = false } = {}): Promise<void> {
     const turn = ++this.turn;
     this.onItsWay = true;
