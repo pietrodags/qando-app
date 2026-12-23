@@ -32,6 +32,7 @@ const testDir = defineBddConfig({
         'features/hu10-plain-language-dates.feature',
         'features/hu11-assistant-connector.feature',
         'features/privacy.feature',
+        'features/assistants.feature',
       ],
   steps: 'steps/**/*.ts',
   // Steps are written with the scenario that uses them, so a pending scenario may still have

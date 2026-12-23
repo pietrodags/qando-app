@@ -1,7 +1,12 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, DestroyRef, type ElementRef, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { connectorAddress } from '../../core/api/connector-address';
+import {
+  chatGptPlugins,
+  claudeConnectorForm,
+  connectorAddress,
+} from '../../core/api/connector-address';
 import { AssistantLogo } from '../../shared/ui/assistant-logo';
 import { copyText } from '../../shared/ui/link-copier';
 import { BrandText } from './brand-text';
@@ -16,7 +21,7 @@ const COPIED_MS = 1800;
  */
 @Component({
   selector: 'app-connect-block',
-  imports: [AssistantLogo, BrandText, Enters, Letters, NgOptimizedImage, TranslocoPipe],
+  imports: [AssistantLogo, BrandText, Enters, Letters, NgOptimizedImage, RouterLink, TranslocoPipe],
   styleUrl: './connect-block.scss',
   templateUrl: './connect-block.html',
   host: {
@@ -31,11 +36,8 @@ export class ConnectBlock {
   private readonly help = viewChild<ElementRef<HTMLElement>>('help');
 
   protected readonly address = connectorAddress();
-  protected readonly claudeForm = `https://claude.ai/customize/connectors?${new URLSearchParams({
-    modal: 'add-custom-connector',
-    connectorName: 'qando',
-    connectorUrl: this.address,
-  }).toString()}`;
+  protected readonly claudeForm = claudeConnectorForm();
+  protected readonly chatGpt = chatGptPlugins();
 
   protected readonly helping = signal(false);
   protected readonly copied = signal(false);

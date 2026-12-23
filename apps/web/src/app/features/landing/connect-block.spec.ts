@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { ConnectBlock } from './connect-block';
@@ -14,7 +15,10 @@ describe('ConnectBlock', () => {
     vi.useFakeTimers();
     writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    TestBed.configureTestingModule({ imports: [ConnectBlock], providers: [provideI18n()] });
+    TestBed.configureTestingModule({
+      imports: [ConnectBlock],
+      providers: [provideI18n(), provideRouter([])],
+    });
     fixture = TestBed.createComponent(ConnectBlock);
     document.body.append(element());
     fixture.detectChanges();
@@ -101,6 +105,12 @@ describe('ConnectBlock', () => {
 
     expect(logo(named('a', 'Conectar con Claude'))).toBe('claude');
     expect(logo(chatGpt())).toBe('chatgpt');
+  });
+
+  it('leads to the page that says how to connect and what it can do', () => {
+    const more = named('a', 'Cómo se conecta y qué puede hacer');
+
+    expect(more?.getAttribute('href')).toBe('/assistants');
   });
 
   it('keeps the help for ChatGPT away until it is asked for', () => {

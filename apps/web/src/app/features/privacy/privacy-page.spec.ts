@@ -28,7 +28,7 @@ describe('PrivacyPage', () => {
 
     expect(text(element.querySelector('h1'))).toBe('Privacidad y condiciones');
     expect(text(element.querySelector('.updated'))).toBe(
-      'Última actualización: 9 de diciembre de 2026',
+      'Última actualización: 23 de diciembre de 2026',
     );
     const intro = element.querySelector('.intro');
     expect(text(intro)).toBe(
@@ -95,6 +95,14 @@ describe('PrivacyPage', () => {
     expect(others).toEqual(['Render', 'Scaleway', 'Cloudflare', 'Google']);
     expect(text(element.querySelector('.others'))).toContain(
       'Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.',
+    );
+  });
+
+  it('names every address whose emails another service forwards', async () => {
+    const element = await render();
+
+    expect([...element.querySelectorAll('.others li')].map(text)).toContain(
+      'Cloudflare gestiona el dominio qando.app y reenvía los emails que llegan a privacidad@qando.app y a soporte@qando.app.',
     );
   });
 
