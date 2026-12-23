@@ -27,7 +27,14 @@ import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createNewEvents } from '../events/new-events-repository.js';
 import { actingOrganizer } from '../management/managed-events.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
-import { createAuth, googleSignInOf, sessionsOf, type Auth, type AuthLogEntry } from './auth.js';
+import {
+  createAuth,
+  emailCodesOf,
+  googleSignInOf,
+  sessionsOf,
+  type Auth,
+  type AuthLogEntry,
+} from './auth.js';
 
 const origin = 'http://localhost:4200';
 
@@ -70,6 +77,10 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       ...testDependencies(),
       sessions: sessionsOf(auth),
       googleSignIn: googleSignInOf(auth, { log }),
+      signInCodes: emailCodesOf(auth, {
+        sendEmail: () => Promise.reject(new Error('No email is sent in this test')),
+        log,
+      }).signInCodes,
       managedEvents: createManagedEvents(db),
       now: () => new Date(),
     });
@@ -219,6 +230,20 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     expect(await db.$count(accounts)).toBe(2);
   });
 
+  it('leaves its email as it was once another Google account signs in to it too', async () => {
+    const luis = { ...ana, sub: '2002', given_name: 'Luis' };
+    await signIn(luis);
+    await organize(before, 'Cine');
+    await signedInCookie(auth, today);
+    await organize(today, 'Cena');
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: before });
+    expect(await titlesIn(cookiesOf(back))).toEqual(['Cine']);
+    expect(await recipients('Cine')).toEqual([`summary: ${before}`, `voting_closed: ${before}`]);
+  });
+
   it('joins them once when several sign-ins come at once', async () => {
     await signedInCookie(auth, today);
     await organize(today, 'Cena');
@@ -231,6 +256,74 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     }
     expect(await db.$count(users)).toBe(1);
     expect(logged).toEqual([]);
+  });
+
+  it('joins the account a code is making for the new email meanwhile', async () => {
+    const code = await auth.api.createVerificationOTP({ body: { email: today, type: 'sign-in' } });
+    const holder = await pool.connect();
+    try {
+      // The code's sign-in has made the account, and waits to open its session.
+      await holder.query('BEGIN; LOCK TABLE sessions IN SHARE MODE');
+      const byCode = request(app)
+        .post('/api/auth/sign-in')
+        .set('Origin', origin)
+        .send({ email: today, code })
+        .then((response) => response);
+      await waitingInTheDatabase(pool, 1);
+      const byGoogle = signIn(renamed);
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      expect((await byCode).status).toBe(200);
+      expect(await accountIn(cookiesOf(await byGoogle))).toEqual({ name: 'Ana', email: today });
+      expect(await db.$count(users)).toBe(1);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it('leaves the email it had to whoever signs in with it meanwhile, with an account of their own', async () => {
+    await organize(before, 'Cine');
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN; SELECT id FROM notifications FOR UPDATE');
+      const moving = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      const taking = signIn({ ...ana, sub: '2002', given_name: 'Luis' });
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      expect(await accountIn(cookiesOf(await moving))).toEqual({ name: 'Ana', email: today });
+      expect(await accountIn(cookiesOf(await taking))).toEqual({ name: 'Luis', email: before });
+      expect(await titlesIn(cookiesOf(await taking))).toEqual([]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it('joins what is left of an event the other account is cancelling meanwhile', async () => {
+    await signedInCookie(auth, today);
+    await organize(today, 'Ruta');
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        `WITH gone AS (DELETE FROM events RETURNING public_id, results_id, title, owner_id)
+         INSERT INTO cancelled_events (public_id, results_id, title, owner_id) SELECT * FROM gone`,
+      );
+      const joining = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      await holder.query('COMMIT');
+      await joining;
+
+      const [left] = await db.select({ ownerId: cancelledEvents.ownerId }).from(cancelledEvents);
+      expect(left?.ownerId).toBe(await idOf(today));
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
   });
 
   it('joins an event the other account is creating meanwhile', async () => {

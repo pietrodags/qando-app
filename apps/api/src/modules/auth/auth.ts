@@ -329,7 +329,7 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
-      googleAccounts(db, google),
+      googleAccounts((email, work) => whole.inTurn(storedCodeOf(email), work), google),
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({

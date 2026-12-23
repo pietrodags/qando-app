@@ -1,11 +1,12 @@
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { accounts, sessions, users, verifications } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { wholeRequests, type Queries, type WholeRequests } from './whole-requests.js';
 
 // One connection in the pool, so a request that kept its own while it waited, or needed a second
@@ -91,18 +92,6 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
       CREATE CONSTRAINT TRIGGER refused_at_commit AFTER INSERT ON users
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse()`);
-
-  const waitingInTheDatabase = (requests: number) =>
-    vi.waitFor(
-      async () => {
-        const { rows } = await pool.query(
-          `SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        expect(rows).toEqual([{ waiting: requests }]);
-      },
-      { timeout: 5000, interval: 20 },
-    );
 
   function gate() {
     let open = (): void => undefined;
@@ -889,7 +878,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         read = await take('a code');
       });
       try {
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
       } finally {
         first.goOn();
         await Promise.all([first.over, second]);
@@ -905,7 +894,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         read = await take('a code');
       });
       try {
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
       } finally {
         first.goOn();
         await Promise.all([first.over, second]);
@@ -951,7 +940,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         // Another code: it is the row itself that the second waits for.
         const second = presenting(200, 'another code');
         try {
-          await waitingInTheDatabase(1);
+          await waitingInTheDatabase(pool, 1);
         } finally {
           held.open();
           await Promise.allSettled([first.over, second.over]);
@@ -968,7 +957,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         await first.whole;
         const second = presenting(200, 'a code');
         try {
-          await waitingInTheDatabase(1);
+          await waitingInTheDatabase(pool, 1);
         } finally {
           held.open();
           await Promise.allSettled([first.over, second.over]);
@@ -985,7 +974,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         const second = presenting(200, 'a code', undefined, 'bea');
         let third: Response | undefined;
         try {
-          await waitingInTheDatabase(1);
+          await waitingInTheDatabase(pool, 1);
           // Over while the second still waits for its turn: it has not stored its row yet.
           third = await presenting(200, 'another code', undefined, 'bea').over;
         } finally {
@@ -1163,7 +1152,7 @@ describe('requests whose writes are kept whole or not at all, against PostgreSQL
         const second = processes[1]!.inTurn('a turn', async (queries) => {
           read = await names(queries);
         });
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
 
         expect(await names(dbs[1]!)).toEqual([]);
         expect(read).toBeUndefined();

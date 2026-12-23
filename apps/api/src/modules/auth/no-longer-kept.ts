@@ -33,21 +33,33 @@ export async function deleteNoLongerKept(
   queries: Database | Transaction,
   now: Date,
 ): Promise<number> {
+  const unused = and(
+    // 6 months by the calendar in UTC, whatever the database's time zone.
+    lt(
+      users.lastSeenAt,
+      sql`(${now}::timestamptz at time zone 'UTC' - interval '6 months') at time zone 'UTC'`,
+    ),
+    notExists(
+      queries.select({ owner: events.ownerId }).from(events).where(eq(events.ownerId, users.id)),
+    ),
+  );
+  // One being signed in to is left for the next run: whoever holds it may be waiting for its
+  // events, which this transaction holds.
+  const held = await queries
+    .select({ id: users.id })
+    .from(users)
+    .where(unused)
+    .for('update', { skipLocked: true });
+  // Checked again by a new statement, which sees what was committed before they were held.
   const deleted = await queries
     .delete(users)
     .where(
       and(
-        // 6 months by the calendar in UTC, whatever the database's time zone.
-        lt(
-          users.lastSeenAt,
-          sql`(${now}::timestamptz at time zone 'UTC' - interval '6 months') at time zone 'UTC'`,
+        inArray(
+          users.id,
+          held.map(({ id }) => id),
         ),
-        notExists(
-          queries
-            .select({ owner: events.ownerId })
-            .from(events)
-            .where(eq(events.ownerId, users.id)),
-        ),
+        unused,
       ),
     )
     .returning({ id: users.id });

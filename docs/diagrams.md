@@ -146,7 +146,7 @@ erDiagram
   }
 ```
 
-`VERIFICATION` (sign-in codes) has no relation: a code belongs to an email that may have no account yet. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner. The ones cancelled before owners were kept have none.
+`VERIFICATION` (sign-in codes) has no relation: a code belongs to an email that may have no account yet. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner, or gives them to the account it is joined to. The ones cancelled before owners were kept have none.
 
 **Constraints**
 

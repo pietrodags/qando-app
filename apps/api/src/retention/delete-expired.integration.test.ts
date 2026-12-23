@@ -250,6 +250,31 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
       expect(await accountExists(used)).toBe(true);
     });
 
+    it('leaves an account being changed meanwhile for a later run, without waiting for it', async () => {
+      const unused = await storeUser(db);
+      await lastSeen(unused, '2026-07-18T10:00:00Z');
+      const now = at('2027-01-18T10:01:00Z');
+
+      // A wait for the account fails the run in place of never ending it.
+      const impatient = new pg.Pool({
+        connectionString: database.url,
+        options: '-c lock_timeout=1000',
+      });
+      try {
+        const whileChanged = await db.transaction(async (change) => {
+          await change.select().from(users).where(eq(users.id, unused)).for('update');
+          return deleteExpired(createDatabase(impatient), now);
+        });
+
+        expect(whileChanged.accounts).toBe(0);
+        expect(await accountExists(unused)).toBe(true);
+        await deleteExpired(db, now);
+        expect(await accountExists(unused)).toBe(false);
+      } finally {
+        await impatient.end();
+      }
+    });
+
     it('deletes with an unused account what it allowed applications to do, leaving another account’s', async () => {
       const unused = await storeUser(db);
       const used = await storeUser(db);

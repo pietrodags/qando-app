@@ -34,12 +34,12 @@ export async function deleteAccount(
  * Deletes the account, its sessions and what it allowed applications to do. The caller's
  * transaction holds its row, and leaves it no event: the key of one stops the deletion.
  *
- * Its sessions are held and its connections withdrawn by name and in this order, the one every
- * other request takes them in: a sign-out deletes a session and then sets the refresh tokens that
- * name it to none, and a disconnection deletes a consent and then its refresh tokens
- * (`withdrawConnections`), so neither of the two at once waits for the deletion while the deletion
- * waits for it. Left to the keys' cascade, the order would be the one PostgreSQL follows them in,
- * by the names it gave them, which a key declared again changes.
+ * Its sessions are held and its connections withdrawn by name, the refresh tokens last: a
+ * sign-out deletes a session and then sets the refresh tokens that name it to none, and a
+ * disconnection deletes a consent and then its refresh tokens (`withdrawConnections`), so neither
+ * of the two at once waits for the deletion while the deletion waits for it. Left to the keys'
+ * cascade, the order would be the one PostgreSQL follows them in, by the names it gave them, which
+ * a key declared again changes.
  */
 export async function deleteWithItsAccess(tx: Queries, accountId: string): Promise<void> {
   await tx

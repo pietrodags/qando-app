@@ -1,13 +1,16 @@
-import { and, eq, inArray, ne, or } from 'drizzle-orm';
-import { accounts, cancelledEvents, events, notifications, users } from '../../db/schema.js';
+import { eq, inArray, or } from 'drizzle-orm';
+import { accounts, cancelledEvents, events, users } from '../../db/schema.js';
+import { readdressUnsent } from '../../email/outbox.js';
 import { deleteWithItsAccess } from './delete-account.js';
 import type { Queries } from './whole-requests.js';
 
 /**
  * Makes `email`, which the caller knows to be the person's today, the account's and the one its
  * events' emails go to. Another account that has it is joined to this one: its events pass to it,
- * and its sessions and connections end. Unless a Google account signs in to that other one too: it
- * may be of somebody who had the email before, and nothing changes.
+ * and its sessions and connections end.
+ *
+ * Nothing changes when more than one Google account signs in to the two: one of them may be of
+ * somebody else, who had the email before or has the one the account leaves.
  */
 export async function moveAccountTo(
   queries: Queries,
@@ -25,26 +28,19 @@ export async function moveAccountTo(
       .for('update');
     const ids = held.map(({ id }) => id);
     if (!ids.includes(accountId)) return;
-    const other = ids.find((id) => id !== accountId);
-    if (other !== undefined && (await tx.$count(accounts, eq(accounts.userId, other))) > 0) return;
+    if ((await tx.$count(accounts, inArray(accounts.userId, ids))) > 1) return;
 
     const moved = await tx
       .update(events)
       .set({ ownerId: accountId, organizerEmail: email })
       .where(inArray(events.ownerId, ids))
       .returning({ id: events.id });
-    await tx
-      .update(notifications)
-      .set({ recipient: email })
-      .where(
-        and(
-          inArray(
-            notifications.eventId,
-            moved.map(({ id }) => id),
-          ),
-          ne(notifications.status, 'sent'),
-        ),
-      );
+    await readdressUnsent(
+      tx,
+      moved.map(({ id }) => id),
+      email,
+    );
+    const other = ids.find((id) => id !== accountId);
     if (other !== undefined) {
       // After the events: a cancellation their change waited for has written its tombstone.
       await tx

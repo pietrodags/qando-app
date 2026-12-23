@@ -42,6 +42,7 @@ import {
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { testDependencies } from '../../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import {
   authorizationServerOf,
   connectionRequestsOf,
@@ -126,18 +127,6 @@ describe('the authorization server for applications, against PostgreSQL', () => 
   const accountOf = async (email: string) =>
     (await db.select().from(users).where(eq(users.email, email)))[0]!;
 
-  const waitingInTheDatabase = (requests: number) =>
-    vi.waitFor(
-      async () => {
-        const { rows } = await pool.query(
-          `SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        expect(rows).toEqual([{ waiting: requests }]);
-      },
-      { timeout: 5000, interval: 20 },
-    );
-
   /** The account's sessions are held as deleting one holds them, until both requests wait. */
   async function whileTheSessionsAreHeld<First, Second>(
     account: string,
@@ -149,9 +138,9 @@ describe('the authorization server for applications, against PostgreSQL', () => 
       await holder.query('BEGIN');
       await holder.query('SELECT id FROM sessions WHERE user_id = $1 FOR UPDATE', [account]);
       const sentFirst = first();
-      await waitingInTheDatabase(1);
+      await waitingInTheDatabase(pool, 1);
       const sentSecond = second();
-      await waitingInTheDatabase(2);
+      await waitingInTheDatabase(pool, 2);
       await holder.query('COMMIT');
       return await Promise.all([sentFirst, sentSecond]);
     } finally {
@@ -408,7 +397,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         const sent = pages.map((consentPage) =>
           answerConsent(app, { consentPage, accept: true, cookie, origin }),
         );
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const answers = await Promise.all(sent);
 
@@ -1328,7 +1317,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         await holder.query('BEGIN; SELECT id FROM oauth_refresh_tokens FOR UPDATE');
         const sent = renewAccess(app, claude, first.refresh_token);
         const sentAgain = renewAccess(app, claude, first.refresh_token);
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [one, other] = await Promise.all([sent, sentAgain]);
 
@@ -1731,7 +1720,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         await holder.query('BEGIN');
         await holder.query('SELECT id FROM sessions WHERE user_id = $1 FOR KEY SHARE', [id]);
         const deleting = db.transaction((tx) => deleteNoLongerKept(tx, new Date()));
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const free = await pool.query(
           'SELECT id FROM verifications WHERE id = $1 FOR UPDATE SKIP LOCKED',
           [code],
