@@ -63,13 +63,14 @@ export interface Serving {
 }
 
 /**
- * The protocol takes a tool that does not say it only reads as one that may destroy, so one that
- * adds says it does not.
+ * ChatGPT's directory asks every tool for the three hints, also where the protocol would not need
+ * one. None reaches past qando (`openWorldHint`) while emails go to the organizer alone: a tool
+ * that wrote to the voters would.
  */
 const hints = {
-  reads: { readOnlyHint: true },
-  adds: { readOnlyHint: false, destructiveHint: false },
-  changes: { readOnlyHint: false, destructiveHint: true },
+  reads: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  adds: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  changes: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
 } as const;
 
 /**
