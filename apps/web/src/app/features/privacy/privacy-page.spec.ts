@@ -85,6 +85,7 @@ describe('PrivacyPage', () => {
       'Al cancelar un evento se borran al momento sus fechas y sus votos; su título, 6 meses después.',
       'Tu cuenta se borra cuando no tiene ningún evento y llevas 6 meses sin usarla.',
       'El código para entrar caduca a los 10 minutos, y la sesión, a los 90 días sin usarla.',
+      'Los emails que nos escribes se borran un año después del último mensaje.',
     ]);
   });
 
@@ -92,18 +93,27 @@ describe('PrivacyPage', () => {
     const element = await render();
 
     const others = [...element.querySelectorAll('.others li strong')].map(text);
-    expect(others).toEqual(['Render', 'Scaleway', 'Cloudflare', 'Google']);
+    expect(others).toEqual(['Render', 'Scaleway', 'Cloudflare', 'OVHcloud', 'Google']);
     expect(text(element.querySelector('.others'))).toContain(
       'Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.',
     );
   });
 
-  it('names every address whose emails another service forwards', async () => {
+  it('says who keeps the emails sent to each of qando’s addresses, and where', async () => {
     const element = await render();
 
-    expect([...element.querySelectorAll('.others li')].map(text)).toContain(
-      'Cloudflare gestiona el dominio qando.app y reenvía los emails que llegan a privacidad@qando.app y a soporte@qando.app.',
+    const others = [...element.querySelectorAll('.others li')];
+    expect(others.map(text)).toEqual(
+      expect.arrayContaining([
+        'Cloudflare gestiona el dominio qando.app.',
+        'OVHcloud guarda en Francia los emails que envías a privacidad@qando.app y a soporte@qando.app.',
+      ]),
     );
+    const mailbox = others.find((other) => text(other).startsWith('OVHcloud'));
+    expect([...(mailbox?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual([
+      'mailto:privacidad@qando.app',
+      'mailto:soporte@qando.app',
+    ]);
   });
 
   it('tells a voter how to have their vote deleted, and where to complain', async () => {

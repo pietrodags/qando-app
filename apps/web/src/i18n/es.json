@@ -622,13 +622,15 @@
       "event": "Un evento, con sus fechas y sus votos, se borra <strong>6 meses después de su fecha</strong>: el último día de la fecha confirmada o, si no se confirmó ninguna, el fin del plazo para votar.",
       "cancelled": "Al cancelar un evento se borran al momento sus fechas y sus votos; su título, 6 meses después.",
       "account": "Tu cuenta se borra cuando no tiene ningún evento y llevas 6 meses sin usarla.",
-      "codes": "El código para entrar caduca a los 10 minutos, y la sesión, a los 90 días sin usarla."
+      "codes": "El código para entrar caduca a los 10 minutos, y la sesión, a los 90 días sin usarla.",
+      "mailbox": "Los emails que nos escribes se borran un año después del último mensaje."
     },
     "others": {
       "title": "Quién más los trata",
       "hosting": "<strong>Render</strong> aloja qando y su base de datos en Frankfurt (Unión Europea). Es una empresa de Estados Unidos.",
       "email": "<strong>Scaleway</strong> envía los emails de qando desde Francia.",
-      "domain": "<strong>Cloudflare</strong> gestiona el dominio qando.app y reenvía los emails que llegan a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> y a <a href=\"mailto:soporte@qando.app\">soporte@qando.app</a>.",
+      "domain": "<strong>Cloudflare</strong> gestiona el dominio qando.app.",
+      "mailbox": "<strong>OVHcloud</strong> guarda en Francia los emails que envías a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> y a <a href=\"mailto:soporte@qando.app\">soporte@qando.app</a>.",
       "dates": "<strong>Google</strong>, con su IA Gemini, corrige la frase con la que describes las fechas al crear un evento, por ejemplo «los viernes de diciembre por la tarde», para que qando la entienda. Solo recibe esa frase. qando no la guarda; Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.",
       "dictation": "Si dictas la frase, es tu navegador quien convierte la voz en texto, con su propio servicio (por ejemplo, Chrome con Google y Safari con Apple), no qando."
     },

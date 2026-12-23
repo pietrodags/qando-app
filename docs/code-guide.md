@@ -889,7 +889,7 @@ Entry points (no exports): `main.ts` starts the API on `PORT` with `DATABASE_URL
 
 **Summary:** Delete what qando no longer keeps, 6 months after it is of no use or on request.
 
-**Purpose:** The periods the privacy page states, applied by the API itself once an hour (`apps/api/src/main.ts`): an event 6 months after its date, what is left of a cancelled event 6 months after its cancellation, an account that owns no event 6 months after its last use, and the sign-in codes and sessions once expired. Nothing of what it deletes is kept: a deleted event's links lead nowhere, as a link of no event does. Also one participant's vote, deleted by hand on the participant's request (`npm run db:delete-participant`, `apps/api/src/delete-participant.ts`): qando keeps no participant's email, so the request names the vote by the edit link or by the event's link and the name.
+**Purpose:** The periods the privacy page states for what the database holds (the emails people write to qando are deleted in their mailbox, outside the app), applied by the API itself once an hour (`apps/api/src/main.ts`): an event 6 months after its date, what is left of a cancelled event 6 months after its cancellation, an account that owns no event 6 months after its last use, and the sign-in codes and sessions once expired. Nothing of what it deletes is kept: a deleted event's links lead nowhere, as a link of no event does. Also one participant's vote, deleted by hand on the participant's request (`npm run db:delete-participant`, `apps/api/src/delete-participant.ts`): qando keeps no participant's email, so the request names the vote by the edit link or by the event's link and the name.
 
 **Exports:**
 
