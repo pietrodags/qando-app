@@ -402,25 +402,6 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     expect(back.headers.location).toBe('/sign-in?a=1#google-email-not-vouched');
   });
 
-  it('leaves out whoever had the email before, once its new holder signs in', async () => {
-    const before = { ...ana, email: 'ana@empresa.example', hd: 'empresa.example' };
-    await signIn(before);
-    await signIn({ ...before, sub: '2002' });
-
-    const back = await signIn({ ...before, email: 'ana.antes@empresa.example' });
-
-    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana.antes@empresa.example' });
-    const holders = await db
-      .select({ email: users.email, google: accounts.accountId })
-      .from(accounts)
-      .innerJoin(users, eq(users.id, accounts.userId))
-      .orderBy(accounts.accountId);
-    expect(holders).toEqual([
-      { email: 'ana.antes@empresa.example', google: '1001' },
-      { email: 'ana@empresa.example', google: '2002' },
-    ]);
-  });
-
   it.each([
     ['of nobody', false],
     ['of somebody else', true],

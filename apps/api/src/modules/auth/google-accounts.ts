@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { organizerNameProblem } from '@qando/domain';
 import { genericOAuth } from 'better-auth/plugins';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import type { Database } from '../../db/database.js';
 import { accounts, users } from '../../db/schema.js';
@@ -48,8 +48,8 @@ export function googleAccounts(db: Database, credentials: GoogleCredentials | un
         // Otherwise Google signs in again, without asking, whoever has just signed out to change
         // accounts.
         prompt: 'select_account',
-        // With the email not verified, Better Auth neither makes nor links an account when the
-        // one linked is deleted before it looks for it.
+        // With `emailVerified: false` below, keeps Better Auth from making or linking an account
+        // when the one linked is deleted before it looks for it.
         disableSignUp: true,
         // Google's tokens open the person's data there: Better Auth stores the ones it is given,
         // so it is given none.
@@ -100,9 +100,8 @@ async function claimsFor(
 /**
  * Whether the person has an account to sign in to: the one their Google account is linked to,
  * whatever its email is now, or the one of the email, made if there is none and linked from then
- * on. None when it is not linked and Google does not answer for the email. A new Google account
- * takes the place of the one linked to the email's account: a company gave the email to somebody
- * else. An account without a name takes the one Google gives.
+ * on. None when it is not linked and Google does not answer for the email. An account without a
+ * name takes the one Google gives.
  */
 async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<boolean> {
   const { email } = claims;
@@ -118,23 +117,13 @@ async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<bo
         .insert(users)
         .values({ id: randomUUID(), name, email, emailVerified: true })
         .onConflictDoNothing({ target: users.email });
-      const holder = sql`(select ${users.id} from ${users} where ${users.email} = ${email})`;
-      await tx
-        .delete(accounts)
-        .where(
-          and(
-            eq(accounts.providerId, googleProvider),
-            eq(accounts.userId, holder),
-            ne(accounts.accountId, claims.sub),
-          ),
-        );
       await tx
         .insert(accounts)
         .values({
           id: randomUUID(),
           providerId: googleProvider,
           accountId: claims.sub,
-          userId: holder,
+          userId: sql`(select ${users.id} from ${users} where ${users.email} = ${email})`,
         })
         .onConflictDoNothing({ target: [accounts.providerId, accounts.accountId] });
     }

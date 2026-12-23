@@ -92,7 +92,7 @@ export class OrganizerNameField {
     try {
       ({ organizerName: proposed } = await this.api.send(organizerNameEndpoint, { params: {} }));
     } catch {
-      // The organizer types the name, as without an event.
+      // The organizer types the name, as when there is none to propose.
       return;
     }
     if (proposed === null || this.destroyRef.destroyed) return;

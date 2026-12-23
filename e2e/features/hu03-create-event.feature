@@ -265,8 +265,13 @@ Feature: Create an event with date and time options
     Then the name field holds "Ana G."
     And no field is marked as valid
 
-  Scenario: Without an event of mine, the name field of the last step starts empty
+  Scenario: Without an event of mine, the name field of the last step starts with my account's name
     Given I am signed in as "ana@example.com" with the name "Ana"
+    When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    Then the name field holds "Ana"
+
+  Scenario: Without an event of mine nor a name in my account, the name field of the last step starts empty
+    Given I am signed in as "ana@example.com"
     When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
     Then the name field holds ""
 

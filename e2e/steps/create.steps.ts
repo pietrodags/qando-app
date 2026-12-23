@@ -150,7 +150,7 @@ Then('no field is marked as valid', async ({ page }) => {
 });
 
 Then('the name field holds {string}', async ({ page }, name: string) => {
-  // Empty once the name of the account's last event was asked: a name proposed would be there.
+  // Empty once the API was asked for a name: one it proposed would be there.
   if (name === '') await nameQuestionAnswered(page);
   await expect(nameField(page)).toHaveValue(name);
 });

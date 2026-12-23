@@ -11,7 +11,6 @@ export const sessionDays = 90;
 
 export interface SessionAccount {
   readonly id: string;
-  /** Empty until a sign-in or the account's first event gives it one. */
   readonly name: string;
   readonly email: string;
 }

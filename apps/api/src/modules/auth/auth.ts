@@ -212,10 +212,11 @@ export function createAuth({
     );
   };
   // The scheduled deletion (`deleteNoLongerKept`) deletes the expired codes, never a request:
-  // Better Auth would delete every expired code of every sign-in in whichever request reads a
-  // code, and hold them there until it is over, after the account's row in a code exchange and
-  // before it in a sign-in, so two such requests could each wait for the other. A request still
-  // deletes its own code, and every reader of a code refuses it once expired, deleted or not.
+  // once a minute Better Auth would delete every expired code of every sign-in in whichever
+  // request reads a code, and hold them there until it is over, after the account's row in a code
+  // exchange and before it in a sign-in, so two such requests could each wait for the other. A
+  // request still deletes its own code, and every reader of a code refuses it once expired,
+  // deleted or not.
   // Typed as Better Auth's own setting: a plugin declares only the part of it that it reads.
   const verification: BetterAuthOptions['verification'] = { disableCleanup: true };
   const auth = betterAuth({
@@ -795,9 +796,9 @@ export function googleSignInOf(
   { log }: Pick<EmailCodeDependencies, 'log'>,
 ): GoogleSignIn {
   /**
-   * Better Auth answers with one of these two, and the page to go to as `to`, or with
-   * `consentPage` when it does not know the sign-in. Never served: they tell how it ended apart
-   * from any page asked for.
+   * Better Auth answers with one of these two, and the page to go to as `to`, or with neither
+   * when it does not know the sign-in or the database fails. Never served: they tell how it ended
+   * apart from any page asked for.
    */
   const signedInAddress = `${basePath}/signed-in`;
   const notSignedInAddress = `${basePath}/not-signed-in`;
