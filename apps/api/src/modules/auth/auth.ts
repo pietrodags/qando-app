@@ -745,7 +745,13 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         // code is used up and the session open.
         const continueTo =
           connectionRequest === undefined ? undefined : await continuing(auth, connectionRequest);
-        const outcome = await tryCode(email, async () => {
+        const outcome = await tryCode(email, async (queries) => {
+          // An account that is leaving this email for another is waited for, and not found then.
+          await queries
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, email))
+            .for('no key update');
           // Better Auth gives the name only to an account it creates.
           const { headers } = await auth.api.signInEmailOTP({
             body: { email, otp: code, ...(name !== undefined && { name }) },
@@ -767,14 +773,14 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         const email = await emailOf(accountId);
         if (email === undefined) return { status: 'expired' };
         return tryCode(email, async (queries) => {
-          // Read again, and held: a sign-in with Google may have given it another email since, or
-          // joined it to another account, and the code was sent before that.
-          const [account] = await queries
-            .select({ email: users.email })
+          // Looked for again, and held: another account may have taken its place, events included,
+          // since its email was read (`moveAccountTo`).
+          const held = await queries
+            .select({ id: users.id })
             .from(users)
             .where(eq(users.id, accountId))
             .for('update');
-          if (account?.email !== email) return { status: 'expired' } as const;
+          if (held.length === 0) return { status: 'expired' } as const;
           // Checks the code and counts a wrong try, leaving it stored: the deletion uses it up,
           // in the same turn and transaction.
           await auth.api.checkVerificationOTP({ body: { email, type: 'sign-in', otp: code } });

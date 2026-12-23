@@ -90,11 +90,10 @@ export function consentsOf(account: string, application: string, given?: Date): 
  * written over by another answer of the consent page, and the session's, the share that writing
  * a token naming it takes, leaves it free to be renewed. That is where a renewal, or the exchange
  * of a code, first reads what it takes, before it writes anything, and in the order a deletion
- * takes them: the account's deletion (`deleteAccount`, and the scheduled one) holds the account
- * before its sessions and consents go, a disconnection deletes the consent before any token, and
- * a sign-out (or the scheduled deletion of an expired session) deletes the session before the
- * refresh tokens that name it are set to name none, and before any code. None of them waits for
- * a request that waits for it.
+ * takes them: the account's deletion holds the account before its sessions and consents go, a
+ * disconnection deletes the consent before any token, and a sign-out deletes the session before
+ * the refresh tokens that name it are set to name none. None of them waits for a request that
+ * waits for it, and the scheduled deletion waits for none (`deleteNoLongerKept`).
  */
 export function onlyWhileConnected<Adapter extends Calls>(
   queries: Queries,
@@ -158,8 +157,8 @@ export function onlyWhileConnected<Adapter extends Calls>(
  * Withdraws the account's connections, or only `connectionId` if it is one of them, in one
  * transaction (part of the one `queries` is in, if any): their consents first, and then every
  * refresh token of the account for their applications; no access token is stored (`createAuth`).
- * A disconnection and the account's deletion both withdraw them here, so in this order: neither
- * of the two at once waits for the other while the other waits for it. Answers how many it
+ * A disconnection and the deletion of the account both withdraw them here, so in this order:
+ * neither of the two at once waits for the other while the other waits for it. Answers how many it
  * withdrew.
  */
 export async function withdrawConnections(

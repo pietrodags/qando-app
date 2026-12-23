@@ -35,8 +35,7 @@ export interface AccountDeletion {
   /**
    * Checks the code; the right one deletes, in one transaction, the account with its sessions,
    * its events with everything under them and what is left of the events it cancelled, and uses
-   * the code up. One whose email has changed, or that is gone, answers `expired`: the code was not
-   * for it.
+   * the code up. An account that is gone answers `expired`.
    */
   delete(accountId: string, code: string): Promise<DeletionOutcome>;
 }

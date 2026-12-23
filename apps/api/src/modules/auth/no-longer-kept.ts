@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, notExists, sql, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../../db/database.js';
 import {
   cancelledEvents,
@@ -43,8 +44,7 @@ export async function deleteNoLongerKept(
       queries.select({ owner: events.ownerId }).from(events).where(eq(events.ownerId, users.id)),
     ),
   );
-  // One being signed in to is left for the next run: whoever holds it may be waiting for its
-  // events, which this transaction holds.
+  // Not one another request holds, as in `free`.
   const held = await queries
     .select({ id: users.id })
     .from(users)
@@ -70,10 +70,10 @@ export async function deleteNoLongerKept(
       deleted.map(({ id }) => id),
     ),
   );
-  // The sessions before the codes, as the exchange of a code holds the session it was given in
-  // before it uses the code up (`onlyWhileConnected`).
-  await queries.delete(sessions).where(lt(sessions.expiresAt, now));
-  await queries.delete(verifications).where(lt(verifications.expiresAt, now));
+  await queries.delete(sessions).where(free(queries, sessions, lt(sessions.expiresAt, now)));
+  await queries
+    .delete(verifications)
+    .where(free(queries, verifications, lt(verifications.expiresAt, now)));
   await deleteUsedUpAccess(queries, now);
   return deleted.length;
 }
@@ -95,33 +95,62 @@ export async function deleteNoLongerKept(
  *   (`verifications`), deleted with the codes.
  */
 async function deleteUsedUpAccess(queries: Database | Transaction, now: Date): Promise<void> {
-  await queries.delete(oauthRefreshTokens).where(lt(oauthRefreshTokens.expiresAt, now));
-  await queries.delete(oauthAccessTokens).where(lt(oauthAccessTokens.expiresAt, now));
+  await queries
+    .delete(oauthRefreshTokens)
+    .where(free(queries, oauthRefreshTokens, lt(oauthRefreshTokens.expiresAt, now)));
+  await queries
+    .delete(oauthAccessTokens)
+    .where(free(queries, oauthAccessTokens, lt(oauthAccessTokens.expiresAt, now)));
   await queries
     .delete(oauthClients)
     .where(
-      and(
-        isNotNull(oauthClients.clientDiscoveryId),
-        lt(oauthClients.updatedAt, new Date(now.getTime() - applicationKeptFor)),
-        notExists(
-          queries
-            .select({ id: oauthConsents.id })
-            .from(oauthConsents)
-            .where(eq(oauthConsents.clientId, oauthClients.clientId)),
-        ),
-        notExists(
-          queries
-            .select({ id: oauthRefreshTokens.id })
-            .from(oauthRefreshTokens)
-            .where(eq(oauthRefreshTokens.clientId, oauthClients.clientId)),
-        ),
-        notExists(
-          queries
-            .select({ id: oauthAccessTokens.id })
-            .from(oauthAccessTokens)
-            .where(eq(oauthAccessTokens.clientId, oauthClients.clientId)),
+      free(
+        queries,
+        oauthClients,
+        and(
+          isNotNull(oauthClients.clientDiscoveryId),
+          lt(oauthClients.updatedAt, new Date(now.getTime() - applicationKeptFor)),
+          notExists(
+            queries
+              .select({ id: oauthConsents.id })
+              .from(oauthConsents)
+              .where(eq(oauthConsents.clientId, oauthClients.clientId)),
+          ),
+          notExists(
+            queries
+              .select({ id: oauthRefreshTokens.id })
+              .from(oauthRefreshTokens)
+              .where(eq(oauthRefreshTokens.clientId, oauthClients.clientId)),
+          ),
+          notExists(
+            queries
+              .select({ id: oauthAccessTokens.id })
+              .from(oauthAccessTokens)
+              .where(eq(oauthAccessTokens.clientId, oauthClients.clientId)),
+          ),
         ),
       ),
     );
-  await queries.delete(oauthClientAssertions).where(lt(oauthClientAssertions.expiresAt, now));
+  await queries
+    .delete(oauthClientAssertions)
+    .where(free(queries, oauthClientAssertions, lt(oauthClientAssertions.expiresAt, now)));
+}
+
+/**
+ * The rows no other request holds; the others are left for the next run. One waited for may be
+ * waiting for what this transaction holds.
+ */
+function free(
+  queries: Database | Transaction,
+  table: PgTable & { readonly id: PgColumn },
+  condition: SQL | undefined,
+): SQL {
+  return inArray(
+    table.id,
+    queries
+      .select({ id: table.id })
+      .from(table as PgTable)
+      .where(condition)
+      .for('update', { skipLocked: true }),
+  );
 }

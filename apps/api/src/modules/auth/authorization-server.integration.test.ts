@@ -24,7 +24,6 @@ import {
   oauthRefreshTokens,
   sessions,
   users,
-  verifications,
 } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import {
@@ -1692,49 +1691,18 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         .set({ expiresAt: new Date(Date.now() - minute) })
         .where(eq(sessions.userId, id));
 
-      const [, renewed] = await whileTheSessionsAreHeld(
-        id,
-        () => db.transaction((tx) => deleteNoLongerKept(tx, new Date())),
-        () => renewAccess(app, claude, access.refresh_token),
-      );
+      const { renewing } = await db.transaction(async (tx) => {
+        await deleteNoLongerKept(tx, new Date());
+        const renewing = renewAccess(app, claude, access.refresh_token);
+        await waitingInTheDatabase(pool, 1);
+        return { renewing };
+      });
+      const renewed = await renewing;
 
       expect(renewed.status).toBe(200);
       expect(await db.$count(sessions, eq(sessions.userId, id))).toBe(0);
       const { refresh_token } = renewed.body as ApplicationAccess;
       expect((await renewAccess(app, claude, refresh_token)).status).toBe(200);
-    });
-
-    it('takes the expired sessions before the expired codes, as a code exchanged takes the session the code was given in before the code, so neither of the two at once waits for the other while the other waits for it', async () => {
-      await signedInCookie(auth, 'otilia@example.com');
-      const { id } = await accountOf('otilia@example.com');
-      const expired = new Date(Date.now() - minute);
-      await db.update(sessions).set({ expiresAt: expired }).where(eq(sessions.userId, id));
-      const code = randomUUID();
-      await db
-        .insert(verifications)
-        .values({ id: code, identifier: code, value: '{}', expiresAt: expired });
-      // The deletion is held at the expired session (an exchange holds a share of it); the
-      // expired code is still free to take then.
-      const holder = await pool.connect();
-      try {
-        await holder.query('BEGIN');
-        await holder.query('SELECT id FROM sessions WHERE user_id = $1 FOR KEY SHARE', [id]);
-        const deleting = db.transaction((tx) => deleteNoLongerKept(tx, new Date()));
-        await waitingInTheDatabase(pool, 1);
-        const free = await pool.query(
-          'SELECT id FROM verifications WHERE id = $1 FOR UPDATE SKIP LOCKED',
-          [code],
-        );
-        await holder.query('COMMIT');
-        await deleting;
-
-        expect(free.rowCount).toBe(1);
-        expect(await db.$count(verifications, eq(verifications.id, code))).toBe(0);
-        expect(await db.$count(sessions, eq(sessions.userId, id))).toBe(0);
-      } finally {
-        await holder.query('ROLLBACK');
-        holder.release();
-      }
     });
   });
 

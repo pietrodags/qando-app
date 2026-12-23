@@ -88,7 +88,6 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     });
   });
 
-  /** Ana's browser from before her email changed. */
   let earlier: string;
 
   beforeEach(async () => {
@@ -321,6 +320,60 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       expect(await accountIn(cookiesOf(await moving))).toEqual({ name: 'Ana', email: today });
       expect(await accountIn(cookiesOf(await taking))).toEqual({ name: 'Luis', email: before });
       expect(await titlesIn(cookiesOf(await taking))).toEqual([]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it('leaves the email it had to whoever enters with its code meanwhile, with an account of their own', async () => {
+    await organize(before, 'Cine');
+    const code = await auth.api.createVerificationOTP({ body: { email: before, type: 'sign-in' } });
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN; SELECT id FROM notifications FOR UPDATE');
+      const moving = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      const entering = request(app)
+        .post('/api/auth/sign-in')
+        .set('Origin', origin)
+        .send({ email: before, code })
+        .then((response) => response);
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      const entered = await entering;
+      expect(entered.status).toBe(200);
+      expect(await accountIn(cookiesOf(entered))).toEqual({ name: '', email: before });
+      expect(await titlesIn(cookiesOf(entered))).toEqual([]);
+      expect(await titlesIn(cookiesOf(await moving))).toEqual(['Cine']);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it('takes no connection an earlier session of the account is making meanwhile', async () => {
+    await organize(before, 'Cine');
+    const id = await idOf(before);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN; SELECT id FROM notifications FOR UPDATE');
+      const moving = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      const connecting = storeConnectedApplication(db, id).then(
+        () => 'connected',
+        () => 'refused',
+      );
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+      await moving;
+
+      expect(await connecting).toBe('refused');
+      expect(await connectedApplicationRows(db, await idOf(today))).toEqual({
+        consents: 0,
+        refreshTokens: 0,
+      });
     } finally {
       await holder.query('ROLLBACK');
       holder.release();

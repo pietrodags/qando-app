@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { cancelledEvents, events, sessions, users, verifications } from '../../db/schema.js';
 import { withdrawConnections } from './account-connections.js';
 import type { Queries } from './whole-requests.js';
@@ -23,30 +23,32 @@ export async function deleteAccount(
       .returning({ id: events.id });
     // After the events: a cancellation the deletion waited for has written its tombstone.
     await tx.delete(cancelledEvents).where(eq(cancelledEvents.ownerId, accountId));
-    await endAccess(tx, accountId);
-    await tx.delete(users).where(eq(users.id, accountId));
+    await deleteWithTheirAccess(tx, [accountId]);
     await tx.delete(verifications).where(eq(verifications.identifier, codeIdentifier));
     return deleted.length;
   });
 }
 
 /**
- * Ends the account's sessions and withdraws what it allowed applications to do, in the caller's
- * transaction, which holds the account's row.
+ * Deletes the accounts, their sessions and what they allowed applications to do. The caller's
+ * transaction holds their rows, and leaves them no event: the key of one stops the deletion.
  *
- * Its sessions are held first and its connections withdrawn by name, the refresh tokens last: a
- * sign-out deletes a session and then sets the refresh tokens that name it to none, and a
+ * Their sessions are held first and their connections withdrawn by name, the refresh tokens last:
+ * a sign-out deletes a session and then sets the refresh tokens that name it to none, and a
  * disconnection deletes a consent and then its refresh tokens (`withdrawConnections`), so neither
- * of the two at once waits for this while this waits for it. The sessions deleted before the
- * consents, or either left to the cascade of an account's deletion, would take the refresh tokens
- * sooner.
+ * of the two at once waits for the deletion while the deletion waits for it. Left to the keys'
+ * cascade, the order would be the one PostgreSQL follows them in, by the names it gave them, which
+ * a key declared again changes.
  */
-export async function endAccess(tx: Queries, accountId: string): Promise<void> {
+export async function deleteWithTheirAccess(
+  tx: Queries,
+  accountIds: readonly string[],
+): Promise<void> {
   await tx
     .select({ id: sessions.id })
     .from(sessions)
-    .where(eq(sessions.userId, accountId))
+    .where(inArray(sessions.userId, [...accountIds]))
     .for('update');
-  await withdrawConnections(tx, accountId);
-  await tx.delete(sessions).where(eq(sessions.userId, accountId));
+  for (const accountId of accountIds) await withdrawConnections(tx, accountId);
+  await tx.delete(users).where(inArray(users.id, [...accountIds]));
 }
