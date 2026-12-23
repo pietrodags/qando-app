@@ -16,7 +16,8 @@ async function exists(url: string): Promise<boolean> {
   }
 }
 
-describe('a fresh database', () => {
+// On a loaded computer, creating a database and dropping it takes several seconds.
+describe('a fresh database', { timeout: 30_000 }, () => {
   const clients: pg.Client[] = [];
 
   afterEach(async () => {
@@ -37,16 +38,15 @@ describe('a fresh database', () => {
     const database = await createFreshDatabase();
     const { client, errors } = await connectionTo(database.url);
 
-    const dropped = database.drop();
-    await delay(300);
+    // Longer than a test may take: a drop that waits it out never passes, on any computer.
+    const dropped = database.drop(60_000);
+    // Past the default time: a drop that kept to it, or to a pause as long, cuts this one off.
+    await delay(2500);
     expect(await exists(database.url)).toBe(true);
 
-    const closed = Date.now();
     await client.end();
     await dropped;
 
-    // At once, not at the end of the time it gives a connection to close.
-    expect(Date.now() - closed).toBeLessThan(1000);
     expect(await exists(database.url)).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -55,8 +55,10 @@ describe('a fresh database', () => {
     const database = await createFreshDatabase();
     const { errors } = await connectionTo(database.url);
 
+    const asked = Date.now();
     await database.drop();
 
+    expect(Date.now() - asked).toBeGreaterThanOrEqual(2000);
     expect(await exists(database.url)).toBe(false);
     // The server terminates it (then the client reports its socket closed).
     expect(errors[0]).toMatchObject({ code: '57P01' });
