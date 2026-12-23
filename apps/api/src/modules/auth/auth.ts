@@ -177,24 +177,24 @@ const handingBack =
 const applicationScopes = ['events:read', 'events:manage', 'offline_access'];
 
 /**
- * Which of Better Auth's routes are served, `authorizationServerOf` and `googleSignInOf` say. Of
- * them, a token request
- * and one that hands a refresh token back are whole (`WholeRequests`): theirs are the writes that
- * cost an application its connection, or leave it one it gave up, and every wait of theirs for
- * another server goes through the `fetchClientMetadataResource` given to `cimd`, before which the
- * request gives its connection back.
- */
-/**
- * The codes of the errors that whoever opens the address Google sends the browser back to can
- * cause, with a sign-in or a code made up, used already or grown old.
+ * The codes of the errors that anyone can cause by opening the address Google sends the browser
+ * back to, with a sign-in or a code made up, used, expired or another browser's.
  */
 const ofTheRequest = new Set([
-  'state_not_found',
   'state_mismatch',
   'state_security_mismatch',
   'invalid_grant',
+  // PostgreSQL's, for a text with a NUL character.
+  '22021',
 ]);
 
+/**
+ * Which of Better Auth's routes are served, `authorizationServerOf` and `googleSignInOf` say. Of
+ * them, a token request and one that hands a refresh token back are whole (`WholeRequests`):
+ * theirs are the writes that cost an application its connection, or leave it one it gave up, and
+ * every wait of theirs for another server goes through the `fetchClientMetadataResource` given to
+ * `cimd`, before which the request gives its connection back.
+ */
 export function createAuth({
   db,
   secret,
@@ -229,12 +229,14 @@ export function createAuth({
       level: 'warn',
       log: (level, _message, ...args: unknown[]) => {
         const error = args.find((arg) => arg instanceof Error);
-        if (error === undefined || ofTheRequest.has(String((error as { code?: unknown }).code)))
-          return;
+        if (error === undefined) return;
+        const described = describeError(error);
+        const codes = [(error as { code?: unknown }).code, described.code];
+        if (codes.some((code) => ofTheRequest.has(String(code)))) return;
         log({
           level: level === 'error' ? 'error' : 'warn',
           message: 'Authentication problem',
-          ...describeError(error),
+          ...described,
         });
       },
     },
@@ -249,7 +251,7 @@ export function createAuth({
     // stays on the site it asked.
     onAPIError: { throw: true, errorURL: consentPage },
     // Better Auth's own limit reads no client address behind the hosting's proxies, so it would
-    // count every caller as one: each route that is served has a limit of its own.
+    // count every caller as one: qando limits the routes it serves itself.
     rateLimit: { enabled: false },
     advanced: {
       cookiePrefix,
@@ -555,7 +557,6 @@ export function connectorAccessOf(auth: Auth, db: Database): ConnectorAccess {
 /**
  * Only `metadataRoute` and `servedRoutes`, by method and exact path, are served: any other
  * request goes on, so it serves none of Better Auth's other routes, nor one an upgrade adds.
- * Mounted before any body is read: the token route takes a form, which Better Auth reads itself.
  *
  * Better Auth routes no `HEAD`, so it is asked the `GET` the `HEAD` stands for and counted with
  * it; Node sends no body to a `HEAD`, whatever the answer carries.
@@ -654,11 +655,6 @@ export interface EmailCodes {
   readonly accountDeletion: AccountDeletion;
 }
 
-/**
- * An email has one stored code, whatever it was sent for, and only a delivered code replaces
- * the last one: until the new one is delivered, and after a delivery that failed, the code the
- * person already holds is the one accepted, with its own tries and expiry.
- */
 export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependencies): EmailCodes {
   const inTurn = <T>(email: string, steps: (queries: Queries) => Promise<T>) =>
     auth.inTurn(storedCodeOf(email), steps);
@@ -783,13 +779,9 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
 }
 
 /**
- * Where a browser goes on, once signed in, with the request to connect its sign-in page was
- * opened with: at the authorization server again, with what the application asked, which takes the
- * request now that there is a session. Better Auth's own way to go on, inside the sign-in, is not
- * taken: going on may read the application's document again, a wait for another server, which the
- * turn the code is tried in never makes. A request Better Auth did not sign, or signed more than 10
- * minutes ago, goes on nowhere: the consent page without a request says to start again from the
- * application.
+ * Better Auth's own way to go on, inside the sign-in, is not taken: going on may read the
+ * application's document again, a wait for another server, which the turn the code is tried in
+ * never makes.
  */
 async function continuing(auth: Auth, connectionRequest: string): Promise<string> {
   const { secret } = await auth.$context;
@@ -803,8 +795,9 @@ export function googleSignInOf(
   { log }: Pick<EmailCodeDependencies, 'log'>,
 ): GoogleSignIn {
   /**
-   * Better Auth sends the browser to one of these two, with the page to go to as `to`: never
-   * served, they tell how the sign-in ended by an address that no page to go to can be taken for.
+   * Better Auth answers with one of these two, and the page to go to as `to`, or with
+   * `consentPage` when it does not know the sign-in. Never served: they tell how it ended apart
+   * from any page asked for.
    */
   const signedInAddress = `${basePath}/signed-in`;
   const notSignedInAddress = `${basePath}/not-signed-in`;
@@ -843,7 +836,7 @@ export function googleSignInOf(
             signedInAddress,
             connectionRequest === undefined ? returnTo : await continuing(auth, connectionRequest),
           ),
-          errorCallbackURL: goingTo(notSignedInAddress, from),
+          errorCallbackURL: goingTo(notSignedInAddress, from.replace(/#.*$/s, '')),
         },
         returnHeaders: true,
       });

@@ -51,7 +51,7 @@ export class OrganizerNameField {
   readonly name = model.required<string>();
   /** The name was refused when the event was to be sent; typing clears it. */
   readonly refused = model(false);
-  /** The name of the account's last event, just filled in for the organizer. */
+  /** The name the API proposes, just filled in for the organizer. */
   readonly proposed = output<ProposedName>();
 
   protected readonly field = form(this.name);

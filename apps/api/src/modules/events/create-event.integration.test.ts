@@ -513,15 +513,9 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  describe('the name of the account’s last event (lastOrganizerName)', () => {
-    it('answers none for an account without events', async () => {
-      const ana = await storeAccount('Ana');
-
-      expect(await createNewEvents(db, () => morning).lastOrganizerName(ana)).toBeUndefined();
-    });
-
-    it('answers the organizer name of the account’s most recently created event, never another account’s', async () => {
-      const ana = await storeAccount();
+  describe('the name proposed for a new event (proposedOrganizerName)', () => {
+    it('is the organizer name of the account’s most recently created event, whatever its own, never another account’s', async () => {
+      const ana = await storeAccount('Anita');
       const bea = await storeAccount();
       const clock = movingClock(morning);
       const newEvents = createNewEvents(db, clock.now);
@@ -535,18 +529,6 @@ describe('POST /api/events against PostgreSQL', () => {
       await newEvents.create(ana, newCapabilityToken(), named('Ana G.', 'Segundo'));
       clock.advance(60_000);
       await newEvents.create(bea, newCapabilityToken(), named('Bea', 'Tercero'));
-
-      expect(await newEvents.lastOrganizerName(ana)).toBe('Ana G.');
-    });
-  });
-
-  describe('the name proposed for a new event (proposedOrganizerName)', () => {
-    it('is the last event’s, whatever the account’s own', async () => {
-      const ana = await storeAccount('Anita');
-      const newEvents = createNewEvents(db, () => morning);
-      const validation = validateNewEvent({ ...cena, organizerName: 'Ana G.' }, morning);
-      if (!validation.ok) throw new Error('The event of the test breaks a rule');
-      await newEvents.create(ana, newCapabilityToken(), validation.event);
 
       expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana G.');
     });

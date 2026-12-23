@@ -17,15 +17,6 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
  * which the counts of an assistant's events are taken on.
  */
 export function createNewEvents(db: Database, now: () => Date): NewEvents {
-  const lastOrganizerName = async (ownerId: string) => {
-    const [last] = await db
-      .select({ organizerName: events.organizerName })
-      .from(events)
-      .where(eq(events.ownerId, ownerId))
-      .orderBy(desc(events.createdAt))
-      .limit(1);
-    return last?.organizerName;
-  };
   return {
     create: (ownerId, managementToken, event) =>
       db.transaction(async (tx) => {
@@ -54,10 +45,14 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
         if (!links) throw new Error('A new management token is held already');
         return links;
       }),
-    lastOrganizerName,
     proposedOrganizerName: async (ownerId) => {
-      const last = await lastOrganizerName(ownerId);
-      if (last !== undefined) return last;
+      const [last] = await db
+        .select({ name: events.organizerName })
+        .from(events)
+        .where(eq(events.ownerId, ownerId))
+        .orderBy(desc(events.createdAt))
+        .limit(1);
+      if (last) return last.name;
       const [account] = await db
         .select({ name: users.name })
         .from(users)

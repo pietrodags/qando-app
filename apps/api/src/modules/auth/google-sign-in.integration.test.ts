@@ -385,13 +385,74 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const again = await comeBack(query, cookie);
     const nothing = await comeBack('', '');
     const madeUp = await comeBack('code=a&state=b', 'qando.state=c');
+    const unstorable = await comeBack('code=a&state=%00', '');
 
     expect(again.headers.location).toBe('/sign-in#google-sign-in-failed');
     expect(madeUp.headers.location).toBe('/sign-in#google-sign-in-failed');
+    expect(unstorable.headers.location).toBe('/sign-in#google-sign-in-failed');
     expect(nothing.headers.location).toBe('/sign-in#google-sign-in-failed');
-    // Anyone can send these: logged, a line would stop meaning that something is broken.
     expect(logged).toEqual([]);
   });
+
+  it('comes back with one fragment to a page that already had one', async () => {
+    const from = '/sign-in?a=1#google-sign-in-failed';
+
+    const back = await signIn({ ...ana, email_verified: false }, { from, returnTo: '/my-events' });
+
+    expect(back.headers.location).toBe('/sign-in?a=1#google-email-not-vouched');
+  });
+
+  it('leaves out whoever had the email before, once its new holder signs in', async () => {
+    const before = { ...ana, email: 'ana@empresa.example', hd: 'empresa.example' };
+    await signIn(before);
+    await signIn({ ...before, sub: '2002' });
+
+    const back = await signIn({ ...before, email: 'ana.antes@empresa.example' });
+
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana.antes@empresa.example' });
+    const holders = await db
+      .select({ email: users.email, google: accounts.accountId })
+      .from(accounts)
+      .innerJoin(users, eq(users.id, accounts.userId))
+      .orderBy(accounts.accountId);
+    expect(holders).toEqual([
+      { email: 'ana.antes@empresa.example', google: '1001' },
+      { email: 'ana@empresa.example', google: '2002' },
+    ]);
+  });
+
+  it.each([
+    ['of nobody', false],
+    ['of somebody else', true],
+  ])(
+    'opens no account by an email %s when the linked one is deleted meanwhile',
+    async (_, known) => {
+      await signIn(ana);
+      if (known) await signedInCookie(auth, 'luis@empresa.example');
+      const { address, cookie } = await start();
+      // The sign-in names the account linked, and this deletes it as that is stored.
+      await db.update(users).set({ name: '' }).where(eq(users.email, 'ana@gmail.com'));
+      await pool.query(`
+      create function delete_linked() returns trigger language plpgsql as $$
+        begin delete from users where email = 'ana@gmail.com'; return null; end $$;
+      create constraint trigger delete_linked after update on users deferrable initially deferred
+        for each row execute function delete_linked();
+    `);
+      try {
+        const back = await comeBack(
+          google.allow(address, { ...ana, email: 'luis@empresa.example' }),
+          cookie,
+        );
+
+        expect(back.headers.location).toBe('/new#google-sign-in-failed');
+        expect(await accountOf(back)).toBeNull();
+        expect(await db.$count(accounts)).toBe(0);
+        expect(await db.$count(users)).toBe(known ? 1 : 0);
+      } finally {
+        await pool.query('drop trigger delete_linked on users; drop function delete_linked()');
+      }
+    },
+  );
 
   it('goes on with the request to connect that opened the sign-in page', async () => {
     const claude = applications.publish('Claude');

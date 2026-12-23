@@ -38,7 +38,7 @@ const at = (name: string) => timestamp(name, { withTimezone: true });
 /** An organizer's account, created by its first sign-in. */
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
-  /** Empty until the account's first event, or a sign-in with Google, gives it one. */
+  /** Empty until a sign-in or the account's first event gives it one. */
   name: text('name').notNull(),
   /** Lowercase, as Better Auth stores it. */
   email: text('email').notNull().unique(),

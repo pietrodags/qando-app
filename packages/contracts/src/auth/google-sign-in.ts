@@ -20,7 +20,7 @@ export const googleEmailNotVouched = 'google-email-not-vouched';
 export const googleSignInBodySchema = z
   .strictObject({
     from: ownPathSchema.meta({
-      description: `The page the sign-in starts from, with its query. The browser comes back to it when the person gives up at Google, as it was; when Google does not answer for whose the email is, with the fragment \`#${googleEmailNotVouched}\`; and when the sign-in fails, with \`#${googleSignInFailed}\` (on the sign-in page when it can no longer be told which one it was).`,
+      description: `The page the sign-in starts from, with its query; a fragment is left out. The browser comes back to it when the person gives up at Google, as it was; when Google does not answer for whose the email is, with the fragment \`#${googleEmailNotVouched}\`; and when the sign-in fails, with \`#${googleSignInFailed}\` (on the sign-in page when it can no longer be told which one it was).`,
     }),
     returnTo: ownPathSchema.meta({ description: 'The page to go on at once signed in.' }),
     connectionRequest: z.string().min(1).optional().meta({

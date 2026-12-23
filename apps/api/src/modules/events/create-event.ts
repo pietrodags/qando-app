@@ -36,8 +36,7 @@ export interface NewEvents {
     event: NewEvent,
     rules: OnceRules,
   ): Promise<EventCreated | { readonly retryAt: Date }>;
-  lastOrganizerName(ownerId: string): Promise<string | undefined>;
-  /** `lastOrganizerName` or, before the first event, the account's own, if it has one. */
+  /** The one of the account's last event or, before the first, the account's own, if any. */
   proposedOrganizerName(ownerId: string): Promise<string | undefined>;
 }
 
@@ -85,8 +84,8 @@ export type OnceCreation =
   | { readonly status: 'limited'; readonly retryAfterSeconds: number };
 
 /**
- * A name left out, or only spaces, is the organizer name of the account's last event; an account
- * without one is answered that the name is missing.
+ * A name left out, or only spaces, is the one proposed to the account; with none to propose, the
+ * name is answered missing.
  */
 export async function createEventOnce(
   newEvents: NewEvents,
@@ -96,7 +95,7 @@ export async function createEventOnce(
 ): Promise<OnceCreation> {
   const organizerName = input.organizerName?.trim()
     ? input.organizerName
-    : ((await newEvents.lastOrganizerName(ownerId)) ?? '');
+    : ((await newEvents.proposedOrganizerName(ownerId)) ?? '');
   const validation = validateNewEvent({ ...input, organizerName }, now);
   if (!validation.ok) return { status: 'rejected', problems: validation.problems };
   const stored = await newEvents.createOnce(ownerId, validation.event, assistantRules);

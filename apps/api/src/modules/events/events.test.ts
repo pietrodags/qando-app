@@ -41,7 +41,6 @@ function recordingNewEvents(answer: EventCreated | 'taken' = links) {
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('The page always sends a token')),
-    lastOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
     proposedOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
   };
   return { created, newEvents };
@@ -281,7 +280,6 @@ describe('POST /api/events', () => {
     const failing: NewEvents = {
       create: () => Promise.reject(new Error('connection lost')),
       createOnce: () => Promise.reject(new Error('The page always sends a token')),
-      lastOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
       proposedOrganizerName: () => Promise.reject(new Error('No name is looked up by the route')),
     };
 
@@ -303,7 +301,6 @@ function namedNewEvents(names: Record<string, string>) {
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('No event is created by this route')),
     createOnce: () => Promise.reject(new Error('No event is created by this route')),
-    lastOrganizerName: () => Promise.reject(new Error('The route asks for the one to propose')),
     proposedOrganizerName: (ownerId) => {
       asked.push(ownerId);
       return Promise.resolve(names[ownerId]);

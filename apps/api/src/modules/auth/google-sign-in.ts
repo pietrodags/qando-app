@@ -27,8 +27,9 @@ export interface GoogleSignIn {
     asked: GoogleSignInBody,
   ): Promise<{ readonly continueTo: string; readonly cookies: readonly string[] }>;
   /**
-   * `query` is what Google sent the browser back with. Never rejects: whatever goes wrong is a
-   * page to go to, with a fragment that says what (`googleSignInFailed`).
+   * `query` is what Google sent the browser back with. Never rejects: a sign-in that fails is a
+   * page to go to, with a fragment that says why (`googleSignInFailed`, `googleEmailNotVouched`);
+   * one given up at Google, the page without it.
    */
   finish(query: string, headers: IncomingHttpHeaders): Promise<GoogleReturn>;
 }
