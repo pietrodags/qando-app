@@ -1,0 +1,301 @@
+import { closingInstant, type NewEvent } from '@qando/domain';
+import { eq } from 'drizzle-orm';
+import pg from 'pg';
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app.js';
+import { newCapabilityToken } from '../../capability-token.js';
+import { createDatabase, type Database } from '../../db/database.js';
+import { runMigrations } from '../../db/migrate.js';
+import {
+  accounts,
+  cancelledEvents,
+  events,
+  notifications,
+  users,
+  verifications,
+} from '../../db/schema.js';
+import {
+  connectedApplicationRows,
+  storeConnectedApplication,
+} from '../../test/connected-application.js';
+import { startFakeGoogle, type FakeGoogle, type GooglePerson } from '../../test/fake-google.js';
+import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { signedInCookie } from '../../test/signed-in-cookie.js';
+import { testDependencies } from '../../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
+import { createNewEvents } from '../events/new-events-repository.js';
+import { actingOrganizer } from '../management/managed-events.js';
+import { createManagedEvents } from '../management/managed-events-repository.js';
+import { createAuth, googleSignInOf, sessionsOf, type Auth, type AuthLogEntry } from './auth.js';
+
+const origin = 'http://localhost:4200';
+
+const before = 'ana.garcia@empresa.example';
+const today = 'ana.lopez@empresa.example';
+
+const ana: GooglePerson = {
+  sub: '1001',
+  email: before,
+  email_verified: true,
+  given_name: 'Ana',
+  hd: 'empresa.example',
+};
+const renamed: GooglePerson = { ...ana, email: 'Ana.Lopez@empresa.example' };
+
+describe('a Google account whose email has changed, against PostgreSQL and a server in Google’s place', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let db: Database;
+  let google: FakeGoogle;
+  let auth: Auth;
+  let app: ReturnType<typeof createApp>;
+  const logged: AuthLogEntry[] = [];
+
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    await runMigrations(pool);
+    db = createDatabase(pool);
+    google = await startFakeGoogle();
+    const log = (entry: AuthLogEntry) => logged.push(entry);
+    auth = createAuth({
+      db,
+      secret: 'test-secret-for-the-integration-tests-only-0123456789',
+      baseURL: origin,
+      log,
+      google: google.credentials,
+    });
+    app = createApp({
+      ...testDependencies(),
+      sessions: sessionsOf(auth),
+      googleSignIn: googleSignInOf(auth, { log }),
+      managedEvents: createManagedEvents(db),
+      now: () => new Date(),
+    });
+  });
+
+  beforeEach(async () => {
+    await signIn(ana);
+  });
+
+  afterEach(async () => {
+    await db.delete(events);
+    await db.delete(cancelledEvents);
+    await db.delete(users);
+    await db.delete(verifications);
+    logged.length = 0;
+  });
+
+  afterAll(async () => {
+    await google.close();
+    await pool.end();
+    await database.drop();
+  });
+
+  const signIn = async (person: GooglePerson) => {
+    const started = await request(app)
+      .post('/api/auth/google')
+      .set('Origin', origin)
+      .send({ from: '/sign-in', returnTo: '/my-events' });
+    const { continueTo } = started.body as { continueTo: string };
+    return request(app)
+      .get(`/api/auth/callback/google?${google.allow(continueTo, person)}`)
+      .set('Cookie', cookiesOf(started));
+  };
+
+  const accountIn = async (cookie: string) =>
+    (await request(app).get('/api/auth/session').set('Cookie', cookie)).body as unknown;
+
+  const titlesIn = async (cookie: string) =>
+    ((await request(app).get('/api/me/events').set('Cookie', cookie)).body as { title: string }[])
+      .map(({ title }) => title)
+      .toSorted();
+
+  const idOf = async (email: string) => {
+    const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    if (!user) throw new Error(`No account has ${email}`);
+    return user.id;
+  };
+
+  const organize = async (email: string, title: string) => {
+    const managementToken = newCapabilityToken();
+    const created = await createNewEvents(db, () => new Date()).create(
+      await idOf(email),
+      managementToken,
+      event(title),
+    );
+    if (created === 'taken') throw new Error('The event of the test was not created');
+    return { publicId: created.participationId, managementToken };
+  };
+
+  const recipients = async (title: string) =>
+    (
+      await db
+        .select({ type: notifications.type, to: notifications.recipient })
+        .from(notifications)
+        .innerJoin(events, eq(events.id, notifications.eventId))
+        .where(eq(events.title, title))
+        .orderBy(notifications.type)
+    ).map(({ type, to }) => `${type}: ${to}`);
+
+  it('takes the new email, and the emails of its events go to it', async () => {
+    await organize(before, 'Cine');
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: today });
+    expect(await db.$count(users)).toBe(1);
+    expect(await recipients('Cine')).toEqual([`summary: ${today}`, `voting_closed: ${today}`]);
+    const [kept] = await db.select({ email: events.organizerEmail }).from(events);
+    expect(kept?.email).toBe(today);
+  });
+
+  it('sends to the new email what is tried again, and leaves what was sent as it was', async () => {
+    await organize(before, 'Cine');
+    await db
+      .update(notifications)
+      .set({ status: 'sent', sentAt: new Date() })
+      .where(eq(notifications.type, 'summary'));
+    await db
+      .update(notifications)
+      .set({ status: 'failed' })
+      .where(eq(notifications.type, 'voting_closed'));
+
+    await signIn(renamed);
+
+    expect(await recipients('Cine')).toEqual([`summary: ${before}`, `voting_closed: ${today}`]);
+  });
+
+  it('leaves the events of others as they were', async () => {
+    await signedInCookie(auth, 'luis@example.com');
+    await organize('luis@example.com', 'Ruta');
+
+    await signIn(renamed);
+
+    expect(await recipients('Ruta')).toEqual([
+      'summary: luis@example.com',
+      'voting_closed: luis@example.com',
+    ]);
+    expect(await titlesIn(await signedInCookie(auth, 'luis@example.com'))).toEqual(['Ruta']);
+  });
+
+  it('keeps its email while Google does not answer for the new one', async () => {
+    const back = await signIn({ ...renamed, hd: undefined });
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: before });
+  });
+
+  it('joins the account the new email had, with all it organized, and ends its sessions and connections', async () => {
+    await organize(before, 'Cine');
+    const other = await signedInCookie(auth, today);
+    const otherId = await idOf(today);
+    await organize(today, 'Cena');
+    await cancel(await organize(today, 'Ruta'));
+    await storeConnectedApplication(db, otherId);
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: today });
+    expect(await titlesIn(cookiesOf(back))).toEqual(['Cena', 'Cine']);
+    expect(await recipients('Cena')).toEqual([`summary: ${today}`, `voting_closed: ${today}`]);
+    const [cancelled] = await db.select({ ownerId: cancelledEvents.ownerId }).from(cancelledEvents);
+    expect(cancelled?.ownerId).toBe(await idOf(today));
+    expect(await accountIn(other)).toBeNull();
+    expect(await connectedApplicationRows(db, otherId)).toEqual({ consents: 0, refreshTokens: 0 });
+    expect(await db.$count(users)).toBe(1);
+  });
+
+  it('leaves both accounts as they were when the other one has a Google account of its own', async () => {
+    await signIn({ ...renamed, sub: '2002', given_name: 'Luis' });
+    await organize(before, 'Cine');
+    await organize(today, 'Cena');
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: before });
+    expect(await titlesIn(cookiesOf(back))).toEqual(['Cine']);
+    expect(await recipients('Cine')).toEqual([`summary: ${before}`, `voting_closed: ${before}`]);
+    expect(await db.$count(accounts)).toBe(2);
+  });
+
+  it('joins them once when several sign-ins come at once', async () => {
+    await signedInCookie(auth, today);
+    await organize(today, 'Cena');
+
+    const backs = await Promise.all([signIn(renamed), signIn(renamed), signIn(renamed)]);
+
+    for (const back of backs) {
+      expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: today });
+      expect(await titlesIn(cookiesOf(back))).toEqual(['Cena']);
+    }
+    expect(await db.$count(users)).toBe(1);
+    expect(logged).toEqual([]);
+  });
+
+  it('joins an event the other account is creating meanwhile', async () => {
+    await signedInCookie(auth, today);
+    const id = await idOf(today);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [id]);
+      const joining = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      await holder.query(
+        `INSERT INTO events (owner_id, public_id, results_id, management_token_hash,
+           organizer_name, organizer_email, title, time_zone, deadline, closes_at, anonymous)
+         VALUES ($1, 'p', 'r', 'h', 'Ana', $2, 'Cena', 'Europe/Madrid', '2027-01-10', now(), false)`,
+        [id, today],
+      );
+      await holder.query('COMMIT');
+
+      expect(await titlesIn(cookiesOf(await joining))).toEqual(['Cena']);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  it('leaves the other account as it was when its own is deleted meanwhile', async () => {
+    const other = await signedInCookie(auth, today);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('DELETE FROM users WHERE email = $1', [before]);
+      const signingIn = signIn(renamed);
+      await waitingInTheDatabase(pool, 1);
+      await holder.query('COMMIT');
+
+      expect((await signingIn).headers.location).toBe('/sign-in#google-sign-in-failed');
+      expect(await accountIn(other)).toEqual({ name: '', email: today });
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+
+  const cancel = async (links: { publicId: string; managementToken: string }) => {
+    const managedEvents = createManagedEvents(db);
+    const access = await actingOrganizer(managedEvents, links.publicId, links);
+    if (access.status !== 'granted') throw new Error('The management link should manage it');
+    await managedEvents.cancel(access.organizer);
+  };
+});
+
+function event(title: string): NewEvent {
+  return {
+    organizerName: 'Ana',
+    title,
+    note: null,
+    timeZone: 'Europe/Madrid',
+    deadline: '2027-01-10',
+    closesAt: closingInstant('2027-01-10', 'Europe/Madrid'),
+    anonymous: false,
+    options: [{ dates: { kind: 'single', date: '2027-01-20' }, time: null }],
+  };
+}
+
+function cookiesOf(response: request.Response): string {
+  return (response.get('Set-Cookie') ?? []).map((cookie) => cookie.split(';')[0]).join('; ');
+}

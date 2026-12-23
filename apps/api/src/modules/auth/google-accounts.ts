@@ -5,6 +5,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import type { Database } from '../../db/database.js';
 import { accounts, users } from '../../db/schema.js';
+import { moveAccountTo } from './move-account.js';
 
 export interface GoogleCredentials {
   readonly clientId: string;
@@ -99,8 +100,9 @@ async function claimsFor(
 
 /**
  * Whether the person has an account to sign in to: the one their Google account is linked to,
- * whatever its email is now, or the one of the email, made if there is none and linked from then
- * on. None when it is not linked and Google does not answer for the email.
+ * which takes the email if it is another now and Google answers for it, or the one of the email,
+ * made if there is none and linked from then on. None when it is not linked and Google does not
+ * answer for the email.
  */
 async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<boolean> {
   const { email } = claims;
@@ -110,7 +112,11 @@ async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<bo
       .select({ id: accounts.userId })
       .from(accounts)
       .where(and(eq(accounts.providerId, googleProvider), eq(accounts.accountId, claims.sub)));
-    if ((await linked).length === 0) {
+    const [account] = await tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(inArray(users.id, linked));
+    if (!account) {
       if (!vouchesFor(claims)) return false;
       await tx
         .insert(users)
@@ -125,6 +131,8 @@ async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<bo
           userId: sql`(select ${users.id} from ${users} where ${users.email} = ${email})`,
         })
         .onConflictDoNothing({ target: [accounts.providerId, accounts.accountId] });
+    } else if (account.email !== email && vouchesFor(claims)) {
+      await moveAccountTo(tx, account.id, email);
     }
     await tx
       .update(users)

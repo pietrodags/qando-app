@@ -31,6 +31,7 @@ import {
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { testDependencies } from '../../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import {
   authorizationServerOf,
   connectionRequestsOf,
@@ -153,18 +154,6 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       error: 'invalid_grant',
     });
   }
-
-  const waitingInTheDatabase = (requests: number) =>
-    vi.waitFor(
-      async () => {
-        const { rows } = await pool.query(
-          `SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
-        expect(rows).toEqual([{ waiting: requests }]);
-      },
-      { timeout: 5000, interval: 20 },
-    );
 
   describe('the list', () => {
     it('answers the account’s applications with their name, host and when each was connected, the newest first', async () => {
@@ -296,13 +285,13 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       try {
         await holder.query('BEGIN; LOCK TABLE users IN SHARE MODE');
         const renewing = renewAccess(app, claude, access.refresh_token);
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const disconnecting = request(app)
           .delete(`/api/me/connected-apps/${encodeURIComponent(id)}`)
           .set('Cookie', cookie)
           .set('Origin', origin);
         const sent = disconnecting.then((response) => response);
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [renewed, disconnected] = await Promise.all([renewing, sent]);
 
@@ -332,9 +321,9 @@ describe('"Apps conectadas", against PostgreSQL', () => {
           .set('Cookie', cookie)
           .set('Origin', origin)
           .then((response) => response);
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const renewing = renewAccess(app, claude, access.refresh_token);
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [disconnected, renewed] = await Promise.all([disconnecting, renewing]);
 
@@ -360,13 +349,13 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       try {
         await holder.query('BEGIN; LOCK TABLE verifications IN SHARE MODE');
         const exchanging = exchangeCode(app, { application: claude, origin, code, verifier });
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const disconnecting = request(app)
           .delete(`/api/me/connected-apps/${encodeURIComponent(id)}`)
           .set('Cookie', cookie)
           .set('Origin', origin)
           .then((response) => response);
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [exchanged, disconnected] = await Promise.all([exchanging, disconnecting]);
 
@@ -426,9 +415,9 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       try {
         await holder.query('BEGIN; LOCK TABLE users IN SHARE MODE');
         const renewing = renewAccess(app, claude, access.refresh_token);
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const deleting = deleteAccount(db, id, 'no code');
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [renewed, events] = await Promise.all([renewing, deleting]);
 
@@ -463,7 +452,7 @@ describe('"Apps conectadas", against PostgreSQL', () => {
         await holder.query('BEGIN');
         await holder.query('SELECT id FROM oauth_consents WHERE user_id = $1 FOR KEY SHARE', [id]);
         const deleting = deleteAccount(db, id, 'no code');
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const free = await pool.query(
           'SELECT id FROM oauth_refresh_tokens WHERE user_id = $1 FOR UPDATE SKIP LOCKED',
           [id],
@@ -491,7 +480,7 @@ describe('"Apps conectadas", against PostgreSQL', () => {
         await holder.query('BEGIN');
         await holder.query('SELECT id FROM sessions WHERE user_id = $1 FOR KEY SHARE', [id]);
         const deleting = deleteAccount(db, id, 'no code');
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const free = await pool.query(
           'SELECT id FROM oauth_refresh_tokens WHERE user_id = $1 FOR UPDATE SKIP LOCKED',
           [id],
@@ -517,7 +506,7 @@ describe('"Apps conectadas", against PostgreSQL', () => {
         await holder.query('BEGIN');
         await holder.query('SELECT id FROM oauth_consents WHERE user_id = $1 FOR KEY SHARE', [id]);
         const disconnecting = disconnect(connection, 'tina@example.com');
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const free = await pool.query(
           'SELECT id FROM oauth_refresh_tokens WHERE user_id = $1 FOR UPDATE SKIP LOCKED',
           [id],
@@ -574,9 +563,9 @@ describe('"Apps conectadas", against PostgreSQL', () => {
       try {
         await holder.query('BEGIN; LOCK TABLE verifications IN SHARE MODE');
         const exchanging = exchangeCode(app, { application: claude, origin, code, verifier });
-        await waitingInTheDatabase(1);
+        await waitingInTheDatabase(pool, 1);
         const deleting = deleteAccount(db, id, 'no code');
-        await waitingInTheDatabase(2);
+        await waitingInTheDatabase(pool, 2);
         await holder.query('COMMIT');
         const [exchanged, events] = await Promise.all([exchanging, deleting]);
 

@@ -25,6 +25,7 @@ export default strykerConfig({
     '!src/retention/participant-deletion.ts',
     '!src/modules/auth/no-longer-kept.ts',
     '!src/modules/auth/delete-account.ts',
+    '!src/modules/auth/move-account.ts',
     '!src/email/event-emails.ts',
     '!src/seed/seed-event.ts',
     '!src/seed/index.ts',
