@@ -15,10 +15,7 @@ import { Letters } from './letters';
 
 const COPIED_MS = 1800;
 
-/**
- * Its section, `#ia`, is where the header leads. Claude's form opens filled in; no link fills in
- * ChatGPT's, so its button copies the connector's address and says what to do with it.
- */
+/** Its section, `#ia`, is where the header leads. */
 @Component({
   selector: 'app-connect-block',
   imports: [AssistantLogo, BrandText, Enters, Letters, NgOptimizedImage, RouterLink, TranslocoPipe],

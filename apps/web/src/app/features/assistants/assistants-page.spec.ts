@@ -32,7 +32,6 @@ describe('AssistantsPage', () => {
   const link = (name: string): HTMLAnchorElement =>
     [...element.querySelectorAll('a')].find((found) => text(found) === name)!;
 
-  /** What stands under a heading, up to the next one. */
   const under = (title: string): HTMLElement[] => {
     const pieces: HTMLElement[] = [];
     const heading = [...element.querySelectorAll('h2')].find((found) => text(found) === title);
@@ -90,7 +89,6 @@ describe('AssistantsPage', () => {
   it('copies the address and says so', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const show = vi.spyOn(TestBed.inject(Toaster), 'show');
 
     const copy = element.querySelector('button')!;
     expect(text(copy)).toBe('Copiar');
@@ -98,7 +96,7 @@ describe('AssistantsPage', () => {
     await fixture.whenStable();
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(ADDRESS);
-    expect(show).toHaveBeenCalledExactlyOnceWith('Enlace copiado');
+    expect(TestBed.inject(Toaster).message()).toBe('Enlace copiado');
   });
 
   it('says how to connect in three steps, each assistant with its own way in', () => {
@@ -141,7 +139,7 @@ describe('AssistantsPage', () => {
       'El asistente ha perdido el acceso a qando. Caduca si pasas 30 días sin usarlo. Conéctalo otra vez.',
       'No te llega el código. Revisa la carpeta de spam o pide otro.',
       '«Esta solicitud ha caducado». Vuelve a tu asistente y empieza la conexión otra vez.',
-      'No entiende una fecha. Dile el día y la hora completos, por ejemplo «el viernes 15 de enero a las 21:00».',
+      'No entiende una fecha. Dile el día y la hora completos, por ejemplo «el viernes de la semana que viene a las 21:00».',
       'No sabes si el evento se ha creado. Pregúntale «¿qué eventos tengo en qando?» antes de crearlo otra vez.',
     ]);
   });

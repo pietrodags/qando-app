@@ -73,6 +73,7 @@ h2 {
   // focus on it puts the help away.
   .covered {
     opacity: 0;
+    pointer-events: none;
   }
 }
 

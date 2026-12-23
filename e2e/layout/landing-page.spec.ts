@@ -890,13 +890,19 @@ test('The help for ChatGPT comes whole over what follows, and stays while its wo
   await expect(help(page)).toHaveCount(0);
 });
 
-test('With the help for ChatGPT open, nothing shows of the link it covers, until the keyboard reaches it', async ({
+test('With the help for ChatGPT open, the link it covers neither shows nor is pressed, until the keyboard reaches it', async ({
   page,
 }) => {
   await chatGpt(page).click();
   await expect(help(page)).toBeVisible();
-  // It would show past the help's round corners.
   await expect(more(page)).toHaveCSS('opacity', '0');
+  await more(page).scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await box(more(page));
+  const pressed = await page.evaluate(
+    ([across, down]) => document.elementFromPoint(across!, down!)?.closest('[id]')?.id,
+    [x + width / 2, y + height / 2],
+  );
+  expect(pressed).toBe('chatgpt-help');
 
   await help(page).getByRole('link', { name: 'Abrir ChatGPT' }).focus();
   await page.keyboard.press('Tab');

@@ -15,8 +15,8 @@ const ci = Boolean(process.env.CI);
 const testDir = defineBddConfig({
   // Scenarios not built yet carry @wip and run as expected to fail (`steps/pending.hooks.ts`); a
   // feature not listed is a story still to build.
-  // Against a deployed URL only the smoke feature runs: the others store their events in the
-  // database and move the API's clock, which only local and CI runs allow.
+  // Against a deployed URL only the smoke feature runs: most of the others store their events
+  // in the database and move the API's clock, which only local and CI runs allow.
   features: baseURL
     ? ['features/smoke.feature']
     : [
