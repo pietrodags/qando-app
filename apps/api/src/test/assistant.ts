@@ -1,5 +1,6 @@
 import type { Express } from 'express';
 import request from 'supertest';
+import { expect } from 'vitest';
 
 /** Every revision of the protocol the connector answers. */
 export const revisions = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'] as const;
@@ -61,4 +62,24 @@ export function resultOf(response: request.Response): unknown {
   return data === undefined
     ? undefined
     : (JSON.parse(data.slice('data: '.length)) as { result?: unknown }).result;
+}
+
+export interface Answer {
+  content: { type: string; text: string }[];
+  structuredContent?: unknown;
+  isError?: boolean;
+}
+
+/**
+ * What a tool answered, without what the current revision adds to every answer. The words that
+ * its data repeats are checked to be those of its text, and left out.
+ */
+export function answerOf(response: request.Response): Answer {
+  expect(response.status).toBe(200);
+  const { content, structuredContent, isError } = resultOf(response) as Answer;
+  const answer = { content, ...(isError !== undefined && { isError }) };
+  if (structuredContent === undefined) return answer;
+  const { words, ...data } = structuredContent as Record<string, unknown>;
+  expect(words).toBe(content.map(({ text }) => text).join('\n'));
+  return { ...answer, structuredContent: data };
 }

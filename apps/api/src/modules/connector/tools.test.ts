@@ -144,6 +144,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   options: { type: 'array' },
                   questions: { type: 'array' },
                   notices: { type: 'array' },
@@ -159,7 +160,14 @@ describe('the tools of the connector (/api/mcp)', () => {
                     },
                   },
                 },
-                required: ['options', 'questions', 'notices', 'timesLeftOut', 'questionsNotAsked'],
+                required: [
+                  'words',
+                  'options',
+                  'questions',
+                  'notices',
+                  'timesLeftOut',
+                  'questionsNotAsked',
+                ],
               },
             },
             {
@@ -212,11 +220,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   title: { type: 'string' },
                   votingLink: { type: 'string' },
                 },
-                required: ['id', 'title', 'votingLink'],
+                required: ['words', 'id', 'title', 'votingLink'],
               },
             },
             {
@@ -229,6 +238,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   events: {
                     type: 'array',
                     items: {
@@ -237,7 +247,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                     },
                   },
                 },
-                required: ['events'],
+                required: ['words', 'events'],
               },
             },
             {
@@ -261,6 +271,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   votingLink: { type: 'string' },
                   event: {
@@ -330,7 +341,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                     ],
                   },
                 },
-                required: ['id', 'votingLink', 'event', 'results'],
+                required: ['words', 'id', 'votingLink', 'event', 'results'],
               },
             },
             {
@@ -366,12 +377,13 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   option: { type: 'object', required: ['dates', 'time'] },
                   confirmed: { type: 'boolean' },
                   code: { type: ['string', 'null'] },
                 },
-                required: ['id', 'option', 'confirmed', 'code'],
+                required: ['words', 'id', 'option', 'confirmed', 'code'],
               },
             },
             {
@@ -400,11 +412,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   state: { type: 'string', enum: ['open', 'closed'] },
                   deadline: { type: 'string' },
                 },
-                required: ['id', 'state', 'deadline'],
+                required: ['words', 'id', 'state', 'deadline'],
               },
             },
             {
@@ -428,11 +441,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   state: { type: 'string', enum: ['open', 'closed'] },
                   deadline: { type: 'string' },
                 },
-                required: ['id', 'state', 'deadline'],
+                required: ['words', 'id', 'state', 'deadline'],
               },
             },
             {
@@ -461,11 +475,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               outputSchema: {
                 type: 'object',
                 properties: {
+                  words: { type: 'string' },
                   id: { type: 'string' },
                   cancelled: { type: 'boolean' },
                   code: { type: ['string', 'null'] },
                 },
-                required: ['id', 'cancelled', 'code'],
+                required: ['words', 'id', 'cancelled', 'code'],
               },
             },
           ],
@@ -547,6 +562,16 @@ describe('the tools of the connector (/api/mcp)', () => {
         expect(resultOf(response)).not.toHaveProperty('isError');
       },
     );
+
+    it('repeats its words in the data, for an application that hands its model the data alone', async () => {
+      expect(await listed(connector(), 'bea')).toMatchObject({
+        structuredContent: {
+          words:
+            'Tienes 1 evento:\n- «Partido»: Votación abierta hasta el 1 de julio de 2026. Nadie ha votado todavía. Identificador: Bp4Lk',
+          events: [{ id: 'Bp4Lk' }],
+        },
+      });
+    });
 
     it('says a single event in the singular', async () => {
       expect(await listed(connector(), 'bea')).toMatchObject({

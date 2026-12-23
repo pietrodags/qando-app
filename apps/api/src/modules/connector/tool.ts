@@ -1,5 +1,5 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { Quota } from '../../http/quota.js';
 import { icon } from './icon.js';
 import { texts } from './texts.js';
@@ -47,7 +47,7 @@ export interface Tool<
   readonly effect: Effect;
   /** Each part with the description the assistant reads; an empty object when it takes nothing. */
   readonly input: z.ZodType<Input>;
-  readonly data: z.ZodType<Data>;
+  readonly data: z.ZodType<Data> & { readonly shape: z.ZodRawShape };
   answer(caller: Caller, input: Input): Promise<Said<Data> | Refused>;
 }
 
@@ -89,13 +89,15 @@ export function serverFor(caller: Caller, { tools, calls, failed, website }: Ser
     { instructions: texts.server.instructions, capabilities: { tools: { listChanged: false } } },
   );
   for (const tool of tools) {
+    // Some applications (Claude Code) hand their model the data alone, so it holds the words too.
+    const outputSchema = z.object({ words: z.string(), ...tool.data.shape });
     server.registerTool(
       tool.name,
       {
         title: tool.title,
         description: tool.description,
         inputSchema: tool.input,
-        outputSchema: tool.data,
+        outputSchema,
         annotations: hints[tool.effect],
       },
       async (input) => {
@@ -106,7 +108,10 @@ export function serverFor(caller: Caller, { tools, calls, failed, website }: Ser
           const answer = await tool.answer(caller, input);
           if ('refused' in answer) return notDone(answer.refused);
           const { text, data } = answer;
-          return { content: [{ type: 'text', text }], structuredContent: tool.data.parse(data) };
+          return {
+            content: [{ type: 'text', text }],
+            structuredContent: outputSchema.parse({ words: text, ...data }),
+          };
         } catch (error) {
           // The protocol's library would answer the failure's own message, which may name what is
           // stored.

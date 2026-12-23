@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { revisions } from '../../test/assistant.js';
+import { revisions, type Answer } from '../../test/assistant.js';
 import {
   anas,
   calling,
@@ -9,7 +9,6 @@ import {
   july10,
   managementPageOf,
   notDone,
-  type Answer,
   type App,
 } from '../../test/connector-events.js';
 import { movingClock } from '../../test/moving-clock.js';

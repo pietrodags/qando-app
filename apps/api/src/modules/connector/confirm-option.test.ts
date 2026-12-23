@@ -3,7 +3,7 @@ import type { VoteState } from '@qando/domain';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { callTool, resultOf, revisions, type Revision } from '../../test/assistant.js';
+import { answerOf, callTool, revisions, type Answer, type Revision } from '../../test/assistant.js';
 import { movingClock, type MovingClock } from '../../test/moving-clock.js';
 import {
   testDependencies,
@@ -100,12 +100,6 @@ function connector({
 
 type App = ReturnType<typeof connector>;
 
-interface Answer {
-  content: { type: string; text: string }[];
-  structuredContent?: unknown;
-  isError?: boolean;
-}
-
 async function confirming(
   app: App,
   args: Record<string, unknown>,
@@ -115,14 +109,7 @@ async function confirming(
   }: { headers?: Record<string, string>; revision?: Revision } = {},
 ): Promise<Answer> {
   const response = await callTool(app, revision, 'confirm_option', headers, args);
-  expect(response.status).toBe(200);
-  // Without what the current revision adds to every answer.
-  const { content, structuredContent, isError } = resultOf(response) as Answer;
-  return {
-    content,
-    ...(structuredContent !== undefined && { structuredContent }),
-    ...(isError !== undefined && { isError }),
-  };
+  return answerOf(response);
 }
 
 const lines = ({ content }: Answer) =>

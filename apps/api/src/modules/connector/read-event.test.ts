@@ -2,7 +2,7 @@ import type { Option } from '@qando/contracts';
 import type { VoteState } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { callTool, resultOf, revisions, type Revision } from '../../test/assistant.js';
+import { answerOf, callTool, revisions, type Answer, type Revision } from '../../test/assistant.js';
 import { testDependencies, type TestManagedEvent } from '../../test/test-dependencies.js';
 import type { ManagedEvents } from '../management/managed-events.js';
 import type { EventResults, StoredOrganizerEvent } from '../results/read-results.js';
@@ -119,12 +119,6 @@ function connector({
   });
 }
 
-interface Answer {
-  content: { type: string; text: string }[];
-  structuredContent?: unknown;
-  isError?: boolean;
-}
-
 async function reading(
   accountId: string,
   args: Record<string, unknown>,
@@ -140,14 +134,7 @@ async function reading(
 ): Promise<Answer> {
   const app = connector({ accountId, events, ...(read && { reading: read }) });
   const response = await callTool(app, revision, 'read_event', {}, args);
-  expect(response.status).toBe(200);
-  // Without what the current revision adds to every answer.
-  const { content, structuredContent, isError } = resultOf(response) as Answer;
-  return {
-    content,
-    ...(structuredContent !== undefined && { structuredContent }),
-    ...(isError !== undefined && { isError }),
-  };
+  return answerOf(response);
 }
 
 async function words(accountId: string, id: string, events: Stored = stored): Promise<string> {
