@@ -110,7 +110,7 @@ const tooManyCalls = (wait: string) =>
 describe('the tools of the connector (/api/mcp)', () => {
   describe('what it offers', () => {
     it.each(revisions)(
-      'offers "Leer fechas de una frase", "Crear un evento", "Ver mis eventos", "Ver un evento", "Confirmar la fecha", "Cambiar el plazo", "Cerrar la votación" and "Cancelar un evento" to an assistant of the %s revision, with the approved titles and descriptions, each saying whether it only reads, adds what was not there or changes what was, and answering data beside their words',
+      'offers "Leer fechas de una frase", "Crear un evento", "Ver mis eventos", "Ver un evento", "Confirmar la fecha", "Cambiar el plazo", "Cerrar la votación" and "Cancelar un evento" to an assistant of the %s revision, with the approved titles and descriptions, each saying whether it only reads, adds what was not there or changes what was, and that it reaches nothing outside qando, and answering data beside their words',
       async (revision) => {
         const response = await ask(connector(), revision, 'tools/list', {}, as('ana'));
 
@@ -122,7 +122,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Leer fechas de una frase',
               description:
                 'Convierte una frase con fechas y horas ("el viernes o el sábado a las 9 de la noche"), en español, catalán o inglés, en opciones concretas para un evento. Devuelve las opciones, las preguntas pendientes (por ejemplo, si "a las 8" es de la mañana o de la tarde) y los avisos con lo que no se ha entendido. No crea nada.',
-              annotations: { title: 'Leer fechas de una frase', readOnlyHint: true },
+              annotations: {
+                title: 'Leer fechas de una frase',
+                readOnlyHint: true,
+                destructiveHint: false,
+                openWorldHint: false,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -179,6 +184,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                 title: 'Crear un evento',
                 readOnlyHint: false,
                 destructiveHint: false,
+                openWorldHint: false,
               },
               inputSchema: {
                 type: 'object',
@@ -237,7 +243,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Ver mis eventos',
               description:
                 'Lista los eventos del organizador, del más reciente al más antiguo: título, estado, plazo para votar, cuántas personas han votado e identificador. No incluye los resultados.',
-              annotations: { title: 'Ver mis eventos', readOnlyHint: true },
+              annotations: {
+                title: 'Ver mis eventos',
+                readOnlyHint: true,
+                destructiveHint: false,
+                openWorldHint: false,
+              },
               inputSchema: { type: 'object', properties: {} },
               outputSchema: {
                 type: 'object',
@@ -259,7 +270,12 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Ver un evento',
               description:
                 'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
-              annotations: { title: 'Ver un evento', readOnlyHint: true },
+              annotations: {
+                title: 'Ver un evento',
+                readOnlyHint: true,
+                destructiveHint: false,
+                openWorldHint: false,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -357,6 +373,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                 title: 'Confirmar la fecha',
                 readOnlyHint: false,
                 destructiveHint: true,
+                openWorldHint: false,
               },
               inputSchema: {
                 type: 'object',
@@ -403,6 +420,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                 title: 'Cambiar el plazo',
                 readOnlyHint: false,
                 destructiveHint: true,
+                openWorldHint: false,
               },
               inputSchema: {
                 type: 'object',
@@ -441,6 +459,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                 title: 'Cerrar la votación',
                 readOnlyHint: false,
                 destructiveHint: true,
+                openWorldHint: false,
               },
               inputSchema: {
                 type: 'object',
@@ -474,6 +493,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                 title: 'Cancelar un evento',
                 readOnlyHint: false,
                 destructiveHint: true,
+                openWorldHint: false,
               },
               inputSchema: {
                 type: 'object',
