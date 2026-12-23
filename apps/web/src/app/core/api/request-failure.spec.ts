@@ -1,12 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import {
-  ApplicationRef,
-  createEnvironmentInjector,
-  EnvironmentInjector,
-  Injector,
-  runInInjectionContext,
-  signal,
-} from '@angular/core';
+import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { requestFailure, waiting, type RequestFailure } from './request-failure';
 
@@ -123,7 +116,7 @@ describe('requestFailure', () => {
   });
 
   it('stops counting when its injection context is destroyed', () => {
-    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const injector = Injector.create({ providers: [], parent: TestBed.inject(Injector) });
     runInInjectionContext(injector, () => requestFailure(() => limited('30')));
     TestBed.inject(ApplicationRef).tick();
     expect(vi.getTimerCount()).toBe(1);
