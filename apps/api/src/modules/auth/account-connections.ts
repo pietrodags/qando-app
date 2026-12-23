@@ -89,11 +89,11 @@ export function consentsOf(account: string, application: string, given?: Date): 
  * a deletion that waits for it. The consent's share (`FOR KEY SHARE`) leaves it free to be
  * written over by another answer of the consent page, and the session's, the share that writing
  * a token naming it takes, leaves it free to be renewed. That is where a renewal, or the exchange
- * of a code, first reads what it takes, before it writes anything, and in the order a deletion
+ * of a code, first reads what it takes, before it writes any of it, and in the order a deletion
  * takes them: the account's deletion holds the account before its sessions and consents go, a
  * disconnection deletes the consent before any token, and a sign-out deletes the session before
  * the refresh tokens that name it are set to name none. None of them waits for a request that
- * waits for it, and the scheduled deletion waits for none (`deleteNoLongerKept`).
+ * waits for it, and the scheduled deletion gives its run up before it does (`deleteExpired`).
  */
 export function onlyWhileConnected<Adapter extends Calls>(
   queries: Queries,

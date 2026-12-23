@@ -44,7 +44,6 @@ export async function deleteNoLongerKept(
       queries.select({ owner: events.ownerId }).from(events).where(eq(events.ownerId, users.id)),
     ),
   );
-  // Not one another request holds, as in `free`.
   const held = await queries
     .select({ id: users.id })
     .from(users)
@@ -82,9 +81,9 @@ export async function deleteNoLongerKept(
  * Deletes what applications were given and Better Auth can no longer take, so that it answers
  * every request as it would with the rows still stored:
  * - the refresh tokens past their expiry, replaced or not, with the access tokens issued with
- *   them: Better Auth refuses an expired one before anything else it checks. Until then a
- *   replaced one stays, as presenting it again takes back every token the application holds for
- *   the account, and a deleted one would only be refused;
+ *   them: a renewal with one is refused either way. Until then a replaced one stays, as
+ *   presenting it again takes back every token the application holds for the account, and a
+ *   deleted one would only be refused;
  * - the access tokens stored past their expiry: none is since every request to connect or for
  *   tokens asks for the connector (`createAuth`), and one stored before goes once expired;
  * - the applications read from their document that no account allowed, that hold no token (once

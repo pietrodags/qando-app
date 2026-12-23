@@ -166,6 +166,18 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     expect(kept?.email).toBe(today);
   });
 
+  it('keeps the name its person gave it, and Google signs in to it once a code of the new email has', async () => {
+    await db.update(users).set({ name: 'Anita' });
+
+    const back = cookiesOf(await signIn(renamed));
+    const withCode = await signedInCookie(auth, today);
+
+    for (const cookie of [back, withCode, cookiesOf(await signIn(renamed))]) {
+      expect(await accountIn(cookie)).toEqual({ name: 'Anita', email: today });
+    }
+    expect(await db.$count(accounts)).toBe(1);
+  });
+
   it('sends to the new email what is tried again, and leaves what was sent as it was', async () => {
     await organize(before, 'Cine');
     await db
@@ -184,14 +196,16 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
 
   it('ends what the account was open in, which may be of whoever has the old email now', async () => {
     const byOldEmail = await signedInCookie(auth, before);
-    const id = await idOf(before);
-    await storeConnectedApplication(db, id);
+    await storeConnectedApplication(db, await idOf(before));
 
     const back = await signIn(renamed);
 
     expect(await accountIn(earlier)).toBeNull();
     expect(await accountIn(byOldEmail)).toBeNull();
-    expect(await connectedApplicationRows(db, id)).toEqual({ consents: 0, refreshTokens: 0 });
+    expect(await connectedApplicationRows(db, await idOf(today))).toEqual({
+      consents: 0,
+      refreshTokens: 0,
+    });
     expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Ana', email: today });
   });
 
@@ -223,10 +237,9 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
   it('joins the account the new email had, with all it organized, and ends its sessions and connections', async () => {
     await organize(before, 'Cine');
     const other = await signedInCookie(auth, today);
-    const otherId = await idOf(today);
     await organize(today, 'Cena');
     await cancel(await organize(today, 'Ruta'));
-    await storeConnectedApplication(db, otherId);
+    await storeConnectedApplication(db, await idOf(today));
 
     const back = await signIn(renamed);
 
@@ -236,8 +249,21 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     const [cancelled] = await db.select({ ownerId: cancelledEvents.ownerId }).from(cancelledEvents);
     expect(cancelled?.ownerId).toBe(await idOf(today));
     expect(await accountIn(other)).toBeNull();
-    expect(await connectedApplicationRows(db, otherId)).toEqual({ consents: 0, refreshTokens: 0 });
+    expect(await connectedApplicationRows(db, await idOf(today))).toEqual({
+      consents: 0,
+      refreshTokens: 0,
+    });
     expect(await db.$count(users)).toBe(1);
+  });
+
+  it('keeps the name of the account it joins when it has none', async () => {
+    await db.update(users).set({ name: '' });
+    await signedInCookie(auth, today);
+    await db.update(users).set({ name: 'Anita' }).where(eq(users.email, today));
+
+    const back = await signIn(renamed);
+
+    expect(await accountIn(cookiesOf(back))).toEqual({ name: 'Anita', email: today });
   });
 
   it('leaves both accounts as they were when the other one has a Google account of its own', async () => {

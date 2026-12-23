@@ -23,6 +23,11 @@ const sixMonthsBefore = (now: Date) =>
  */
 export function deleteExpired(db: Database, now: Date): Promise<DeletedCounts> {
   return db.transaction(async (tx) => {
+    // What a request holds is skipped, but what goes or changes with a row by its keys cannot be:
+    // the run is given up rather than wait for that, and the next one does it. In much less than
+    // the second PostgreSQL lets pass before it ends one of two transactions that wait for each
+    // other, which could be the request.
+    await tx.execute(sql`set local lock_timeout = '200ms'`);
     const lastDay = sql`coalesce(
       (select coalesce(${options.endDate}, ${options.startDate})
          from ${confirmations}

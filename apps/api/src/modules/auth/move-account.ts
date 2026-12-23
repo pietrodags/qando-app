@@ -8,7 +8,8 @@ import type { Queries } from './whole-requests.js';
 /**
  * Puts a new account in the place of this one, with `email`, which the caller knows to be the
  * person's today: its Google account, its events and their emails pass to it, and so do the events
- * of another account that has the email, whose place it takes too.
+ * of another account that has the email, whose place it takes too, and its name if this one has
+ * none.
  *
  * It is a new one because somebody else may have entered the account with the email it leaves:
  * every session and connection ends, and one a request under way is about to store is refused, as
@@ -37,8 +38,9 @@ export async function moveAccountTo(
     if ((await tx.$count(accounts, inArray(accounts.userId, replaced))) > 1) return;
 
     const id = randomUUID();
+    const { name } = [account, ...held].find((one) => one.name !== '') ?? account;
     // Its ID stands in for the email while the account that has it is there.
-    await tx.insert(users).values({ ...account, id, email: id, emailVerified: true });
+    await tx.insert(users).values({ ...account, name, id, email: id, emailVerified: true });
     await tx.update(accounts).set({ userId: id }).where(eq(accounts.userId, accountId));
     const moved = await tx
       .update(events)
