@@ -35,10 +35,10 @@ const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull(
 /** No default: the library sets the dates of the OAuth provider's tables. */
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-/** An organizer's account, created by its first sign-in code. */
+/** An organizer's account, created by its first sign-in. */
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
-  /** Empty until the account's first event, whose organizer's name it takes. */
+  /** Empty until the account's first event, or a sign-in with Google, gives it one. */
   name: text('name').notNull(),
   /** Lowercase, as Better Auth stores it. */
   email: text('email').notNull().unique(),
@@ -98,18 +98,17 @@ export const accounts = pgTable(
   },
   (table) => [
     index('accounts_user_id_idx').on(table.userId),
-    // Better Auth looks first and then writes, so two sign-ins at once would both write one; with
-    // two rows it refuses every sign-in of that person from then on.
+    // With two rows Better Auth refuses every sign-in with that Google account.
     uniqueIndex('accounts_provider_id_account_id_idx').on(table.providerId, table.accountId),
   ],
 );
 
 /**
  * What is pending until it expires: a sign-in code, for an email that may have no account yet
- * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), and a
- * code given to an application that connects (`value` a JSON object whose `type` is
- * `authorization_code`), and a sign-in with Google under way (`identifier` is
- * `auth-state:<state>`).
+ * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), a code
+ * given to an application that connects (`value` a JSON object whose `type` is
+ * `authorization_code`), a proof that an application holds its key, once used
+ * (`dpop-proof:<key>`), and a sign-in with Google under way (`auth-state:<state>`).
  */
 export const verifications = pgTable(
   'verifications',

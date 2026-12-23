@@ -5,7 +5,8 @@ import { internalErrorSchema } from '../error.js';
 export const signedInAccountSchema = z
   .object({
     name: z.string().meta({
-      description: 'Empty until the account creates its first event or names itself.',
+      description:
+        'Empty until the account creates its first event, signs in with Google or names itself.',
     }),
     email: z.string(),
   })

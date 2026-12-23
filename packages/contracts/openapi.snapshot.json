@@ -1856,7 +1856,7 @@
     },
     "/api/auth/google": {
       "post": {
-        "summary": "Starts a sign-in with Google: Google sends the browser back signed in as the account of its verified email, created if the email has none",
+        "summary": "Starts a sign-in with Google: Google sends the browser back signed in as the account of its email, created if the email has none",
         "tags": [
           "auth"
         ],
@@ -2814,7 +2814,7 @@
           "from": {
             "type": "string",
             "pattern": "^\\/(?![\\t\\n\\r]*[/\\\\])",
-            "description": "The page the sign-in starts from, with its query. The browser comes back to it when the person gives up at Google, as it was, and when the sign-in fails, with the fragment `#google-sign-in-failed`."
+            "description": "The page the sign-in starts from, with its query. The browser comes back to it when the person gives up at Google, as it was; when Google does not answer for whose the email is, with the fragment `#google-email-not-vouched`; and when the sign-in fails, with `#google-sign-in-failed` (on the sign-in page when it can no longer be told which one it was)."
           },
           "returnTo": {
             "type": "string",
@@ -4859,7 +4859,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Empty until the account creates its first event or names itself."
+            "description": "Empty until the account creates its first event, signs in with Google or names itself."
           },
           "email": {
             "type": "string"

@@ -27,7 +27,8 @@ import { resultsEndpoint } from './results/results.js';
 
 /**
  * The endpoints the OpenAPI document lists, each one served by the API. The authorization server,
- * the connector and the document's own pages serve routes of their own, left out of it.
+ * the return from Google, the connector and the document's own pages serve routes of their own,
+ * left out of it.
  */
 export const endpoints: readonly Endpoint[] = [
   healthEndpoint,

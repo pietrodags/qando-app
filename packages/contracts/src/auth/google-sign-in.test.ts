@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  googleEmailNotVouched,
   googleSignInBodySchema,
   googleSignInEndpoint,
   googleSignInFailed,
@@ -48,8 +49,9 @@ describe('sign-in with Google contract', () => {
     expect(googleSignInStartedSchema.safeParse({ continueTo: '/new' }).success).toBe(false);
   });
 
-  it('names the fragment a failed sign-in comes back with', () => {
+  it('names the fragments a sign-in that did not end well comes back with', () => {
     expect(googleSignInFailed).toBe('google-sign-in-failed');
+    expect(googleEmailNotVouched).toBe('google-email-not-vouched');
   });
 
   it('is served by POST /api/auth/google with 200, 400, 403, 429 and 500 answers', () => {

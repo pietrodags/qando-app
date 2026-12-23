@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { GoogleCredentials } from '../modules/auth/google-accounts.js';
 
-/** What Google says of a person in its `id_token`. */
 export interface GooglePerson {
   readonly sub: string;
   readonly email: string;
@@ -11,6 +10,8 @@ export interface GooglePerson {
   readonly given_name?: string | undefined;
   readonly name?: string;
   readonly picture?: string;
+  /** The organization's domain, only of an account of Google Workspace. */
+  readonly hd?: string;
 }
 
 export interface FakeGoogle {
@@ -19,6 +20,8 @@ export interface FakeGoogle {
    * The person allows qando at the address the browser was sent to: the query it comes back with.
    */
   allow(address: string, person: GooglePerson): string;
+  /** How the token address answers from now on, whatever the code; `undefined`, as Google does. */
+  answerWith(answer: 'silence' | { status: number; body: string } | undefined): void;
   close(): Promise<void>;
 }
 
@@ -31,10 +34,17 @@ const base64url = (value: string) => Buffer.from(value).toString('base64url');
 export async function startFakeGoogle(): Promise<FakeGoogle> {
   const codes = new Map<string, { person: GooglePerson; challenge: string; redirectUri: string }>();
   let given = 0;
+  let fixed: Parameters<FakeGoogle['answerWith']>[0];
   const server = createServer((request, response) => {
     const parts: Buffer[] = [];
     request.on('data', (part: Buffer) => parts.push(part));
     request.on('end', () => {
+      if (fixed === 'silence') return;
+      if (fixed) {
+        response.writeHead(fixed.status, { 'Content-Type': 'application/json' });
+        response.end(fixed.body);
+        return;
+      }
       const form = new URLSearchParams(Buffer.concat(parts).toString());
       const code = form.get('code') ?? '';
       const allowed = codes.get(code);
@@ -71,8 +81,8 @@ export async function startFakeGoogle(): Promise<FakeGoogle> {
     credentials: {
       clientId,
       clientSecret,
-      authorizationUrl: 'https://google.example/authorize',
       tokenUrl: `http://127.0.0.1:${String(port)}/token`,
+      patienceMs: 500,
     },
     allow: (address, person) => {
       const asked = new URL(address).searchParams;
@@ -84,8 +94,12 @@ export async function startFakeGoogle(): Promise<FakeGoogle> {
       });
       return new URLSearchParams({ code, state: asked.get('state') ?? '' }).toString();
     },
+    answerWith: (answer) => {
+      fixed = answer;
+    },
     close: () =>
       new Promise((resolve) => {
+        server.closeAllConnections();
         server.close(() => {
           resolve();
         });

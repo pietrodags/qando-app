@@ -1,97 +1,151 @@
+import { randomUUID } from 'node:crypto';
 import { organizerNameProblem } from '@qando/domain';
-import type { BetterAuthOptions } from 'better-auth';
 import { genericOAuth } from 'better-auth/plugins';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import * as z from 'zod';
+import type { Database } from '../../db/database.js';
+import { accounts, users } from '../../db/schema.js';
 
 export interface GoogleCredentials {
   readonly clientId: string;
   readonly clientSecret: string;
   /** Google's own unless given: the tests put a server in its place. */
-  readonly authorizationUrl?: string;
   readonly tokenUrl?: string;
+  /** How long to wait for that address, 10 seconds unless given. */
+  readonly patienceMs?: number;
 }
 
 export const googleProvider = 'google';
 
-/** What qando reads of the claims in Google's `id_token`. */
-interface GoogleClaims {
-  readonly sub: string;
-  readonly email: string;
-  readonly email_verified: boolean;
-  readonly given_name?: string;
+const googleClaims = z.object({
+  sub: z.string().min(1),
+  email: z.string().toLowerCase(),
+  email_verified: z.boolean(),
+  hd: z.string().optional(),
+  given_name: z.string().optional(),
+});
+
+type GoogleClaims = z.infer<typeof googleClaims>;
+
+/** `code` is Google's word for it, or the status of an answer without one. */
+class GoogleRefusal extends Error {
+  constructor(readonly code: string) {
+    super('Google gave nobody for the code', { cause: Object.assign(new Error(code), { code }) });
+  }
 }
 
 /**
  * Google as Better Auth's provider of accounts; without credentials there is none, and a sign-in
- * with Google cannot start. Not Better Auth's own provider for Google: its token address cannot be
- * changed for a test, and it creates an account for an email Google has not verified.
+ * with Google cannot start.
  *
- * `nameAccount` is told the name of a verified email before the person is signed in.
+ * Better Auth would find or make the account itself, and is always given one linked already
+ * (`linkGoogleAccount`): it takes any email Google calls verified, and of two first sign-ins at
+ * once it refuses one.
  */
-export function googleAccounts(
-  credentials: GoogleCredentials | undefined,
-  nameAccount: (email: string, name: string) => Promise<void>,
-) {
+export function googleAccounts(db: Database, credentials: GoogleCredentials | undefined) {
+  if (!credentials) return genericOAuth({ config: [] });
+  const { clientId, clientSecret } = credentials;
   return genericOAuth({
-    config: credentials
-      ? [
-          {
-            providerId: googleProvider,
-            clientId: credentials.clientId,
-            clientSecret: credentials.clientSecret,
-            authorizationUrl:
-              credentials.authorizationUrl ?? 'https://accounts.google.com/o/oauth2/v2/auth',
-            tokenUrl: credentials.tokenUrl ?? 'https://oauth2.googleapis.com/token',
-            scopes: ['openid', 'email', 'profile'],
-            // Otherwise Google signs in again, without asking, whoever has just signed out to
-            // change accounts.
-            prompt: 'select_account',
-            getUserInfo: async ({ idToken }) => {
-              const claims = claimsOf(idToken);
-              if (!claims.email_verified) return null;
-              const email = claims.email.toLowerCase();
-              const name = organizerNameIn(claims);
-              await nameAccount(email, name);
-              return { id: claims.sub, email, emailVerified: true, name };
-            },
-          },
-        ]
-      : [],
+    config: [
+      {
+        providerId: googleProvider,
+        clientId,
+        clientSecret,
+        authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+        scopes: ['openid', 'email', 'profile'],
+        // Otherwise Google signs in again, without asking, whoever has just signed out to change
+        // accounts.
+        prompt: 'select_account',
+        // Google's tokens open the person's data there: Better Auth stores the ones it is given,
+        // so it is given none.
+        getToken: async (exchange) => ({ raw: await claimsFor(credentials, exchange) }),
+        getUserInfo: async ({ raw }) => {
+          const claims = googleClaims.parse(raw);
+          return (await linkGoogleAccount(db, claims))
+            ? { id: claims.sub, email: claims.email, emailVerified: true }
+            : null;
+        },
+      },
+    ],
   });
 }
 
 /**
- * Not checked against Google's keys: it was not handed over by the browser but came from Google's
- * own address, in the answer to a request with qando's secret.
+ * The claims are not checked against Google's keys: the browser never had them, they come from
+ * Google's own address in the answer to a request with qando's secret.
  */
-function claimsOf(idToken: string | undefined): GoogleClaims {
-  const claims = (idToken ?? '').split('.')[1] ?? '';
-  return JSON.parse(Buffer.from(claims, 'base64url').toString()) as GoogleClaims;
+async function claimsFor(
+  { clientId, clientSecret, tokenUrl, patienceMs }: GoogleCredentials,
+  exchange: { code: string; redirectURI: string; codeVerifier?: string | undefined },
+): Promise<GoogleClaims> {
+  const answer = await fetch(tokenUrl ?? 'https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: exchange.code,
+      redirect_uri: exchange.redirectURI,
+      code_verifier: exchange.codeVerifier ?? '',
+      client_id: clientId,
+      client_secret: clientSecret,
+    }),
+    signal: AbortSignal.timeout(patienceMs ?? 10_000),
+  });
+  if (!answer.ok) {
+    const said = (await answer.json().catch(() => ({}))) as { error?: string };
+    throw new GoogleRefusal(said.error ?? `HTTP ${String(answer.status)}`);
+  }
+  const { id_token: idToken } = (await answer.json()) as { id_token: string };
+  const claims = Buffer.from(String(idToken.split('.')[1]), 'base64url').toString();
+  return googleClaims.parse(JSON.parse(claims));
 }
 
-/** Empty when it could not be an organizer's: the person is then asked for one. */
+/**
+ * Whether the person has an account to sign in to: the one their Google account is linked to,
+ * whatever its email is now, or the one of the email, made if there is none and linked from then
+ * on. None when it is not linked and Google does not answer for the email. An account without a
+ * name takes the one Google gives.
+ */
+async function linkGoogleAccount(db: Database, claims: GoogleClaims): Promise<boolean> {
+  const { email } = claims;
+  const name = organizerNameIn(claims);
+  return db.transaction(async (tx) => {
+    const linked = tx
+      .select({ id: accounts.userId })
+      .from(accounts)
+      .where(and(eq(accounts.providerId, googleProvider), eq(accounts.accountId, claims.sub)));
+    if ((await linked).length === 0) {
+      if (!vouchesFor(claims)) return false;
+      await tx
+        .insert(users)
+        .values({ id: randomUUID(), name, email, emailVerified: true })
+        .onConflictDoNothing({ target: users.email });
+      await tx
+        .insert(accounts)
+        .values({
+          id: randomUUID(),
+          providerId: googleProvider,
+          accountId: claims.sub,
+          userId: sql`(select ${users.id} from ${users} where ${users.email} = ${email})`,
+        })
+        .onConflictDoNothing({ target: [accounts.providerId, accounts.accountId] });
+    }
+    await tx
+      .update(users)
+      .set({ name })
+      .where(and(eq(users.name, ''), inArray(users.id, linked)));
+    return true;
+  });
+}
+
+/**
+ * Google calls verified any email it once checked, and a company's or another provider's may be
+ * somebody else's by now: whoever had it before would sign in to their account. It answers for
+ * today's owner only of its own addresses and of the companies it runs the email of (`hd`).
+ */
+function vouchesFor({ email, email_verified: verified, hd }: GoogleClaims): boolean {
+  return verified && (hd !== undefined || /@(gmail|googlemail)\.com$/.test(email));
+}
+
 function organizerNameIn({ given_name: given = '' }: GoogleClaims): string {
   return organizerNameProblem(given) ? '' : given.trim();
 }
-
-/** Google's tokens open the person's data there, which qando has no use for: none is stored. */
-export const accountsWithoutTokens = {
-  account: { updateAccountOnSignIn: false },
-  hooks: {
-    create: {
-      before: () =>
-        Promise.resolve({
-          data: {
-            accessToken: null,
-            refreshToken: null,
-            idToken: null,
-            accessTokenExpiresAt: null,
-            refreshTokenExpiresAt: null,
-            scope: null,
-          },
-        }),
-    },
-  },
-} satisfies {
-  account: BetterAuthOptions['account'];
-  hooks: NonNullable<BetterAuthOptions['databaseHooks']>['account'];
-};

@@ -9,15 +9,18 @@ import {
 import { ownPathSchema } from './own-path.js';
 
 /**
- * The fragment of the page's address when a sign-in with Google comes back failed. Never in the
- * query, where it would break the signature of a request to connect.
+ * The fragments of the page's address when a sign-in with Google comes back failed. Never in the
+ * query, where they would break the signature of a request to connect.
  */
 export const googleSignInFailed = 'google-sign-in-failed';
+
+/** Trying again fails too: only the code by email can tell whose the email is. */
+export const googleEmailNotVouched = 'google-email-not-vouched';
 
 export const googleSignInBodySchema = z
   .strictObject({
     from: ownPathSchema.meta({
-      description: `The page the sign-in starts from, with its query. The browser comes back to it when the person gives up at Google, as it was, and when the sign-in fails, with the fragment \`#${googleSignInFailed}\`.`,
+      description: `The page the sign-in starts from, with its query. The browser comes back to it when the person gives up at Google, as it was; when Google does not answer for whose the email is, with the fragment \`#${googleEmailNotVouched}\`; and when the sign-in fails, with \`#${googleSignInFailed}\` (on the sign-in page when it can no longer be told which one it was).`,
     }),
     returnTo: ownPathSchema.meta({ description: 'The page to go on at once signed in.' }),
     connectionRequest: z.string().min(1).optional().meta({
@@ -51,7 +54,7 @@ export const googleSignInEndpoint = defineEndpoint({
   method: 'post',
   path: '/api/auth/google',
   summary:
-    'Starts a sign-in with Google: Google sends the browser back signed in as the account of its verified email, created if the email has none',
+    'Starts a sign-in with Google: Google sends the browser back signed in as the account of its email, created if the email has none',
   tags: ['auth'],
   body: googleSignInBodySchema,
   responses: {

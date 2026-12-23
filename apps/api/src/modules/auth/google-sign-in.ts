@@ -27,8 +27,8 @@ export interface GoogleSignIn {
     asked: GoogleSignInBody,
   ): Promise<{ readonly continueTo: string; readonly cookies: readonly string[] }>;
   /**
-   * `query` is what Google sent the browser back with. Never rejects: whatever goes wrong sends
-   * the person to a page that says so.
+   * `query` is what Google sent the browser back with. Never rejects: whatever goes wrong is a
+   * page to go to, with a fragment that says what (`googleSignInFailed`).
    */
   finish(query: string, headers: IncomingHttpHeaders): Promise<GoogleReturn>;
 }
@@ -36,7 +36,7 @@ export interface GoogleSignIn {
 /** Registered at Google: an address it does not know is refused there. */
 export const googleReturnPath = '/api/auth/callback/google';
 
-/** From one address, an office sharing an address included: each stores a row for some minutes. */
+/** Room for an office that shares an address; each start stores a row. */
 const startsPerAddressPerHour = 60;
 const returnsPerAddressPerMinute = 60;
 

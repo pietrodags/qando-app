@@ -33,6 +33,7 @@ export {
   type Disconnected,
 } from './auth/connected-applications.js';
 export {
+  googleEmailNotVouched,
   googleSignInBodySchema,
   googleSignInEndpoint,
   googleSignInFailed,

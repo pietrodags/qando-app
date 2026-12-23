@@ -11,8 +11,7 @@ export interface NewEvents {
   /**
    * Stores the event owned by the account, managed with the token given, with its options in
    * their order, two new links and its emails queued to the account, in one transaction: all of
-   * it or nothing. An account without a name yet takes the event's organizer name, as accounts
-   * are named by their first event. Answers the links. When the token already holds an event of
+   * it or nothing. An account without a name yet takes the event's organizer name. Answers the links. When the token already holds an event of
    * the account (a repeated send, also one running at the same time), nothing is stored and that
    * event's links are answered; when it holds one of another account, `taken`.
    */
@@ -85,8 +84,7 @@ export type OnceCreation =
   | { readonly status: 'limited'; readonly retryAfterSeconds: number };
 
 /**
- * A name left out, or only spaces, is the organizer name of the account's last event, as the web
- * proposes it; an account without one is answered that the name is missing.
+ * A name left out, or only spaces, is the organizer name of the account's last event; an account without one is answered that the name is missing.
  */
 export async function createEventOnce(
   newEvents: NewEvents,

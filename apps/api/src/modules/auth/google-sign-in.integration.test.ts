@@ -6,20 +6,28 @@ import { createApp } from '../../app.js';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { accounts, sessions, users, verifications } from '../../db/schema.js';
+import { askToConnect, publishedApplications } from '../../test/published-application.js';
 import { startFakeGoogle, type FakeGoogle, type GooglePerson } from '../../test/fake-google.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { markSet } from '../../test/signed-in-mark.js';
 import { testDependencies } from '../../test/test-dependencies.js';
 import { createNewEvents } from '../events/new-events-repository.js';
-import { createAuth, googleSignInOf, sessionsOf, type Auth, type AuthLogEntry } from './auth.js';
+import {
+  authorizationServerOf,
+  createAuth,
+  googleSignInOf,
+  sessionsOf,
+  type Auth,
+  type AuthLogEntry,
+} from './auth.js';
 
 const origin = 'http://localhost:4200';
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 
 const ana: GooglePerson = {
   sub: '1001',
-  email: 'Ana@Example.com',
+  email: 'Ana@Gmail.com',
   email_verified: true,
   given_name: 'Ana',
   name: 'Ana García López',
@@ -36,6 +44,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
   const logged: AuthLogEntry[] = [];
+  const applications = publishedApplications();
 
   beforeAll(async () => {
     database = await createFreshDatabase();
@@ -49,9 +58,11 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
       baseURL: origin,
       log: (entry) => logged.push(entry),
       google: google.credentials,
+      fetchApplicationDocument: applications.fetch,
     });
     app = createApp({
       ...testDependencies(),
+      authorizationServer: authorizationServerOf(auth),
       sessions: sessionsOf(auth),
       googleSignIn: googleSignInOf(auth, { log: (entry) => logged.push(entry) }),
       newEvents: createNewEvents(db, () => new Date()),
@@ -59,6 +70,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   });
 
   afterEach(async () => {
+    google.answerWith(undefined);
     await db.delete(users);
     await db.delete(verifications);
     logged.length = 0;
@@ -95,7 +107,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const { address } = await start();
 
     const { origin: at, pathname, searchParams } = new URL(address);
-    expect(`${at}${pathname}`).toBe('https://google.example/authorize');
+    expect(`${at}${pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
     expect(Object.fromEntries(searchParams)).toEqual({
       response_type: 'code',
       client_id: google.credentials.clientId,
@@ -115,7 +127,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     expect(back.headers.location).toBe('/privacy');
     expect(back.headers['cache-control']).toBe('no-store');
     expect(back.get('Set-Cookie')).toContainEqual(markSet);
-    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@gmail.com' });
     expect(logged).toEqual([]);
   });
 
@@ -151,32 +163,33 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   });
 
   it('is the same account as the one its email made with a code, which keeps its name', async () => {
-    await signedInCookie(auth, 'ana@example.com');
+    await signedInCookie(auth, 'ana@gmail.com');
     await db.update(users).set({ name: 'Anita' });
 
     const back = await signIn(ana);
 
-    expect(await accountOf(back)).toEqual({ name: 'Anita', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: 'Anita', email: 'ana@gmail.com' });
     expect(await db.$count(users)).toBe(1);
   });
 
   it('names an account made with a code that has no name yet, and no other', async () => {
-    await signedInCookie(auth, 'ana@example.com');
+    await signedInCookie(auth, 'ana@gmail.com');
     await signedInCookie(auth, 'luis@example.com');
 
     const back = await signIn(ana);
 
-    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@gmail.com' });
     const [luis] = await db.select().from(users).where(eq(users.email, 'luis@example.com'));
     expect(luis?.name).toBe('');
   });
 
-  it('is the same account after the person changes their email at Google', async () => {
+  it('is the same account after the person changes their email at Google, whatever the new one', async () => {
     await signIn(ana);
+    await signedInCookie(auth, 'ana@empresa.example');
 
-    const back = await signIn({ ...ana, email: 'ana.nueva@example.com' });
+    const back = await signIn({ ...ana, email: 'ana@empresa.example' });
 
-    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@gmail.com' });
   });
 
   it.each([
@@ -186,7 +199,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   ])('leaves the account without a name when Google gives %s', async (_, given_name) => {
     const back = await signIn({ ...ana, given_name });
 
-    expect(await accountOf(back)).toEqual({ name: '', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: '', email: 'ana@gmail.com' });
   });
 
   it('proposes the name Google gave for the first event', async () => {
@@ -203,15 +216,45 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     ['without an account', false],
     ['with an account', true],
   ])('refuses an email Google has not verified, %s', async (_, known) => {
-    if (known) await signedInCookie(auth, 'ana@example.com');
+    if (known) await signedInCookie(auth, 'ana@gmail.com');
 
     const back = await signIn({ ...ana, email_verified: false });
 
-    expect(back.headers.location).toBe('/new#google-sign-in-failed');
+    expect(back.headers.location).toBe('/new#google-email-not-vouched');
     expect(back.get('Set-Cookie')).not.toContainEqual(markSet);
     expect(await accountOf(back)).toBeNull();
     expect(await db.$count(users)).toBe(known ? 1 : 0);
     expect(await db.$count(accounts)).toBe(0);
+  });
+
+  it.each([
+    ['of Gmail in another of its names', { email: 'ana@googlemail.com' }],
+    ['of a company that uses Google', { email: 'ana@empresa.example', hd: 'empresa.example' }],
+  ])('takes an email %s', async (_, said) => {
+    await signedInCookie(auth, said.email);
+
+    const back = await signIn({ ...ana, ...said });
+
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: said.email });
+    expect(await db.$count(users)).toBe(1);
+  });
+
+  it.each([
+    ['without an account', 'ana@empresa.example', false],
+    ['with an account', 'ana@empresa.example', true],
+    ['that only looks like one of Gmail', 'ana@notgmail.com', false],
+    ['with Gmail’s name before its own', 'ana@gmail.com.example', false],
+  ])('leaves to the code an email Google does not answer for, %s', async (_, email, known) => {
+    if (known) await signedInCookie(auth, email);
+
+    const back = await signIn({ ...ana, email });
+
+    expect(back.headers.location).toBe('/new#google-email-not-vouched');
+    expect(back.get('Set-Cookie')).not.toContainEqual(markSet);
+    expect(await accountOf(back)).toBeNull();
+    expect(await db.$count(users)).toBe(known ? 1 : 0);
+    expect(await db.$count(accounts)).toBe(0);
+    expect(logged).toEqual([]);
   });
 
   it('comes back as it was, query included, when the person gives up at Google', async () => {
@@ -226,11 +269,22 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     expect(back.get('Set-Cookie')).not.toContainEqual(markSet);
   });
 
-  it('goes on, signed in, at a page whose own query says error', async () => {
-    const back = await signIn(ana, { from: '/new', returnTo: '/new?error=x' });
+  it.each([
+    ['whose own query says error', '/new?error=x', '/new?error=x'],
+    ['that is the consent page with an error', '/connect?error=x', '/connect?error=x'],
+    [
+      'made to look like a sign-in given up',
+      '/api/auth/not-signed-in?from=https://other.example/&error=access_denied',
+      '/api/auth/not-signed-in?from=https://other.example/&error=access_denied',
+    ],
+    ['with a character no header can carry', '/new?x=€', '/new?x=%E2%82%AC'],
+    ['with a line break', '/new?x=a\nb', '/new?x=a%0Ab'],
+  ])('goes on, signed in, at a page %s', async (_, returnTo, location) => {
+    const back = await signIn(ana, { from: '/new', returnTo });
 
-    expect(back.headers.location).toBe('/new?error=x');
+    expect(back.headers.location).toBe(location);
     expect(back.get('Set-Cookie')).toContainEqual(markSet);
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@gmail.com' });
   });
 
   it('comes back failed, and logs it, when the database cannot be reached', async () => {
@@ -291,6 +345,27 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const back = await comeBack(`code=made-up&state=${state}`, cookie);
 
     expect(back.headers.location).toBe('/sign-in?a=1&b=2#google-sign-in-failed');
+    expect(logged).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the secret is no longer the one Google holds',
+      { status: 401, body: '{"error":"invalid_client"}' },
+      'invalid_client',
+    ],
+    ['Google fails', { status: 503, body: '<html>' }, 'HTTP 503'],
+    ['Google says nothing', 'silence', undefined],
+  ] as const)('comes back failed, and logs it once, when %s', async (_, answer, code) => {
+    const { address, cookie } = await start();
+    google.answerWith(answer);
+
+    const back = await comeBack(google.allow(address, ana), cookie);
+
+    expect(back.headers.location).toBe('/new#google-sign-in-failed');
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ level: 'error', message: 'Authentication problem' });
+    expect(logged[0]?.code).toBe(code);
   });
 
   it('signs in no other browser than the one that started', async () => {
@@ -309,9 +384,30 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
 
     const again = await comeBack(query, cookie);
     const nothing = await comeBack('', '');
+    const madeUp = await comeBack('code=a&state=b', 'qando.state=c');
 
     expect(again.headers.location).toBe('/sign-in#google-sign-in-failed');
+    expect(madeUp.headers.location).toBe('/sign-in#google-sign-in-failed');
     expect(nothing.headers.location).toBe('/sign-in#google-sign-in-failed');
+    // Anyone can send these: logged, a line would stop meaning that something is broken.
+    expect(logged).toEqual([]);
+  });
+
+  it('goes on with the request to connect that opened the sign-in page', async () => {
+    const claude = applications.publish('Claude');
+    const { answer } = await askToConnect(app, { application: claude, origin });
+    const from = String(answer.headers.location);
+
+    const back = await signIn(ana, {
+      from,
+      returnTo: '/my-events',
+      connectionRequest: from.slice(from.indexOf('?') + 1),
+    });
+
+    const goesOn = String(back.headers.location);
+    expect(goesOn).toMatch(/^\/api\/auth\/oauth2\/authorize\?/);
+    const asked = await request(app).get(goesOn).set('Cookie', cookiesOf(back));
+    expect(asked.headers.location).toMatch(/^\/connect\?/);
   });
 
   it('goes on with nothing of a request to connect the authorization server did not sign', async () => {
@@ -322,16 +418,20 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     });
 
     expect(back.headers.location).toBe('/connect');
-    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@example.com' });
+    expect(await accountOf(back)).toEqual({ name: 'Ana', email: 'ana@gmail.com' });
   });
 
-  it('makes one Google account of qando’s only once, even for two sign-ins at the same time', async () => {
-    await signedInCookie(auth, 'ana@example.com');
+  it.each([
+    ['of a new email', false],
+    ['of an email with an account', true],
+  ])('signs in every one of several first sign-ins at once, %s', async (_, known) => {
+    if (known) await signedInCookie(auth, 'ana@gmail.com');
 
-    await Promise.all([signIn(ana), signIn(ana), signIn(ana)]);
+    const backs = await Promise.all([signIn(ana), signIn(ana), signIn(ana)]);
 
+    expect(backs.map((back) => String(back.headers.location))).toEqual(['/new', '/new', '/new']);
     expect(await db.$count(accounts)).toBe(1);
-    expect((await signIn(ana)).headers.location).toBe('/new');
+    expect(await db.$count(users)).toBe(1);
   });
 });
 
