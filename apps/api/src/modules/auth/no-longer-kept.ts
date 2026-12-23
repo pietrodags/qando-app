@@ -79,7 +79,7 @@ export async function deleteNoLongerKept(
 
 /**
  * Deletes what applications were given and Better Auth can no longer take, so that it answers
- * every request as it would with the rows still stored:
+ * every request to connect or for tokens as it would with the rows still stored:
  * - the refresh tokens past their expiry, replaced or not, with the access tokens issued with
  *   them: a renewal with one is refused either way. Until then a replaced one stays, as
  *   presenting it again takes back every token the application holds for the account, and a

@@ -93,7 +93,7 @@ export function consentsOf(account: string, application: string, given?: Date): 
  * takes them: the account's deletion holds the account before its sessions and consents go, a
  * disconnection deletes the consent before any token, and a sign-out deletes the session before
  * the refresh tokens that name it are set to name none. None of them waits for a request that
- * waits for it, and the scheduled deletion gives its run up before it does (`deleteExpired`).
+ * waits for it, and the scheduled deletion gives its run up if it has to (`deleteExpired`).
  */
 export function onlyWhileConnected<Adapter extends Calls>(
   queries: Queries,
