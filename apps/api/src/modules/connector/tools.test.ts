@@ -122,7 +122,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Leer fechas de una frase',
               description:
                 'Convierte una frase con fechas y horas ("el viernes o el sábado a las 9 de la noche"), en español, catalán o inglés, en opciones concretas para un evento. Devuelve las opciones, las preguntas pendientes (por ejemplo, si "a las 8" es de la mañana o de la tarde) y los avisos con lo que no se ha entendido. No crea nada.',
-              annotations: { readOnlyHint: true },
+              annotations: { title: 'Leer fechas de una frase', readOnlyHint: true },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -175,7 +175,11 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Crear un evento',
               description:
                 'Crea un evento en la cuenta del organizador con las fechas y horas propuestas, para que los participantes voten. Devuelve el enlace para votar, que el organizador comparte con el grupo; el enlace para gestionar el evento llega solo por email, con el resumen.',
-              annotations: { readOnlyHint: false, destructiveHint: false },
+              annotations: {
+                title: 'Crear un evento',
+                readOnlyHint: false,
+                destructiveHint: false,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -233,7 +237,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Ver mis eventos',
               description:
                 'Lista los eventos del organizador, del más reciente al más antiguo: título, estado, plazo para votar, cuántas personas han votado e identificador. No incluye los resultados.',
-              annotations: { readOnlyHint: true },
+              annotations: { title: 'Ver mis eventos', readOnlyHint: true },
               inputSchema: { type: 'object', properties: {} },
               outputSchema: {
                 type: 'object',
@@ -255,7 +259,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Ver un evento',
               description:
                 'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
-              annotations: { readOnlyHint: true },
+              annotations: { title: 'Ver un evento', readOnlyHint: true },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -349,7 +353,11 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Confirmar la fecha',
               description:
                 'Confirma la fecha final de un evento, en dos llamadas. La primera, sin código, no cambia nada: devuelve lo que pasará al confirmar y un código de confirmación. La segunda, con ese código, confirma la fecha. La confirmación es definitiva.',
-              annotations: { readOnlyHint: false, destructiveHint: true },
+              annotations: {
+                title: 'Confirmar la fecha',
+                readOnlyHint: false,
+                destructiveHint: true,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -391,7 +399,11 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Cambiar el plazo',
               description:
                 'Cambia el último día para votar de un evento del organizador: se puede ampliar o acortar, y si la votación está cerrada se reabre hasta ese día. No se puede cambiar si la fecha ya está confirmada.',
-              annotations: { readOnlyHint: false, destructiveHint: true },
+              annotations: {
+                title: 'Cambiar el plazo',
+                readOnlyHint: false,
+                destructiveHint: true,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -425,7 +437,11 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Cerrar la votación',
               description:
                 'Cierra ya la votación de un evento del organizador: nadie más podrá votar ni cambiar su voto, y el organizador recibirá los resultados por email. Se puede reabrir con un plazo nuevo.',
-              annotations: { readOnlyHint: false, destructiveHint: true },
+              annotations: {
+                title: 'Cerrar la votación',
+                readOnlyHint: false,
+                destructiveHint: true,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -454,7 +470,11 @@ describe('the tools of the connector (/api/mcp)', () => {
               title: 'Cancelar un evento',
               description:
                 'Cancela un evento del organizador: borra sus fechas propuestas y sus votos, y quien abra sus enlaces verá que se ha cancelado. Se hace en dos llamadas. La primera, sin código, no cambia nada: devuelve lo que pasará al cancelar y un código de cancelación. La segunda, con ese código, cancela el evento. La cancelación es definitiva.',
-              annotations: { readOnlyHint: false, destructiveHint: true },
+              annotations: {
+                title: 'Cancelar un evento',
+                readOnlyHint: false,
+                destructiveHint: true,
+              },
               inputSchema: {
                 type: 'object',
                 properties: {

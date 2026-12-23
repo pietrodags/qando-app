@@ -125,7 +125,8 @@ export function serverFor(caller: Caller, { tools, calls, failed, website }: Ser
         description: tool.description,
         inputSchema: tool.input,
         outputSchema: announcedOpen(outputSchema),
-        annotations: hints[tool.effect],
+        // The title again: Claude's directory reads it only here.
+        annotations: { title: tool.title, ...hints[tool.effect] },
       },
       async (input) => {
         const turn = calls.take(caller.accountId);
