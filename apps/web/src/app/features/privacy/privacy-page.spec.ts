@@ -85,6 +85,7 @@ describe('PrivacyPage', () => {
       'Al cancelar un evento se borran al momento sus fechas y sus votos; su título, 6 meses después.',
       'Tu cuenta se borra cuando no tiene ningún evento y llevas 6 meses sin usarla.',
       'El código para entrar caduca a los 10 minutos, y la sesión, a los 90 días sin usarla.',
+      'Los emails que nos escribes se borran un año después del último mensaje.',
     ]);
   });
 
