@@ -545,6 +545,18 @@ describe('Session', () => {
       expect(session.account()).toEqual(ana);
     });
 
+    it('keeps its account until the answer, when another tab signs in', async () => {
+      const session = await sessionAnswered(ana);
+
+      otherTab.postMessage('signed-in');
+      const asked = await vi.waitFor(() => httpTesting.expectOne(sessionUrl));
+
+      expect(session.account()).toEqual(ana);
+      asked.flush(luis);
+      await settle();
+      expect(session.account()).toEqual(luis);
+    });
+
     it('leaves the session opened since, when it hears late that another tab signed out', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);

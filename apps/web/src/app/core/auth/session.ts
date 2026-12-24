@@ -29,13 +29,10 @@ export class Session {
   private readonly managementTokens = inject(ManagementTokens);
 
   private readonly known = signal<SignedInAccount | null | undefined>(undefined);
-  /** The account signed in: `undefined` until the API first answers, `null` without a session. */
+  /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
   private readonly hasAnswer = signal(false);
-  /**
-   * False until the API first answers and while the last `ask` got no answer (`account` is then
-   * `null` all the same); a sign-out is an answer too.
-   */
+  /** False while `account` is `undefined`, or `null` only because the API did not answer. */
   readonly answered = this.hasAnswer.asReadonly();
 
   /**
