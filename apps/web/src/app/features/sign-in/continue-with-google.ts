@@ -14,11 +14,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { googleEmailNotVouched, googleSignInEndpoint, googleSignInFailed } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
-import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 
-/** Past it the browser was kept from leaving, and the button can be pressed again. */
+/** For the API's answer, and then for the browser to leave: past it the button is on again. */
 const LEAVING_LIMIT_MS = 10_000;
 
 /**
@@ -41,7 +40,6 @@ export class ContinueWithGoogle {
   private readonly api = inject(ApiClient);
   private readonly browser = inject(WholeNavigation);
   private readonly location = inject(Location);
-  private readonly session = inject(Session);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
@@ -80,9 +78,9 @@ export class ContinueWithGoogle {
           returnTo: this.returnTo(),
           connectionRequest: this.connectionRequest(),
         },
+        within: LEAVING_LIMIT_MS,
       });
       if (this.destroyRef.destroyed) return;
-      this.session.signingInElsewhere();
       this.browser.open(continueTo);
       this.leavingLimit = setTimeout(() => {
         this.leaving.set(false);

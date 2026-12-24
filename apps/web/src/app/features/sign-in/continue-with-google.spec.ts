@@ -5,7 +5,6 @@ import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { literalValues } from '../../../styles/token-usage';
-import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { Motion } from '../../shared/ui/motion';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -76,8 +75,6 @@ describe('ContinueWithGoogle', () => {
 
   async function openAt(address: string, state: unknown = null): Promise<void> {
     TestBed.inject(Location).replaceState(address, '', state);
-    TestBed.inject(Session);
-    httpTesting.expectOne('/api/auth/session').flush(null);
     fixture = TestBed.createComponent(Page);
     await pass();
   }
@@ -152,23 +149,6 @@ describe('ContinueWithGoogle', () => {
     await pass();
   });
 
-  it("tells the browser's other tabs as it leaves", async () => {
-    const otherTab = new BroadcastChannel('qando.session');
-    const told: unknown[] = [];
-    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => told.push(data);
-    onTestFinished(() => {
-      otherTab.close();
-    });
-    await openAt('/sign-in');
-
-    await press();
-    httpTesting.expectOne(start).flush({ continueTo: atGoogle });
-
-    await vi.waitFor(() => {
-      expect(told).toEqual(['signing-in']);
-    });
-  });
-
   it('stays in qando when its page is left before the API answers', async () => {
     await openAt('/sign-in');
     await press();
@@ -227,6 +207,23 @@ describe('ContinueWithGoogle', () => {
 
       expect(reloaded).toBe(0);
       expect(button().getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('says that it failed after 10 seconds without an answer, and goes nowhere after', async () => {
+      await openAt('/sign-in');
+      await press();
+      const asked = httpTesting.expectOne(start);
+
+      await pass(9_999);
+      expect(alerts()).toEqual([]);
+      await pass(1);
+
+      expect(asked.cancelled).toBe(true);
+      expect(alerts()).toEqual([
+        'No hemos podido entrar con Google. Inténtalo de nuevo o usa tu email.',
+      ]);
+      expect(button().getAttribute('aria-disabled')).toBeNull();
+      expect(opened).toEqual([]);
     });
 
     it('can be pressed again after 10 seconds, when the browser did not leave after all', async () => {

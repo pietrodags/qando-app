@@ -9,13 +9,11 @@ import {
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
-import { removeSignedInMark } from './signed-in-mark';
+import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
-type SessionChange = 'signing-in' | 'signed-in' | 'signed-out';
+type SessionChange = 'signed-in' | 'signed-out';
 
 const CHANNEL = 'qando.session';
-
-const ELSEWHERE = 'qando.signingInElsewhere';
 
 /** Past it the deletion rejects, so the dialog that waits for it can be left again. */
 const DELETION_TIME_LIMIT_MS = 20_000;
@@ -46,27 +44,28 @@ export class Session {
   private readonly otherTabs = otherTabs();
 
   constructor() {
-    const tabs = this.otherTabs;
-    const back = backFromElsewhere();
-    if (!tabs) return;
-    if (back) tabs.postMessage('signed-in' satisfies SessionChange);
-    let signingInElsewhere = false;
-    tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (data === 'signed-out') this.forget();
-      if (data === 'signing-in') signingInElsewhere = true;
-      if (data === 'signed-in') {
-        signingInElsewhere = false;
-        this.asking = this.ask();
-      }
-    };
+    const destroyRef = inject(DestroyRef);
     const page = inject(DOCUMENT);
-    // The other site may lead on to a third one, an assistant's: no tab is told then.
-    const toTheFront = () => {
-      if (signingInElsewhere && !page.hidden) this.asking = this.ask();
+    const look = () => {
+      if (!page.hidden && markedSignedIn()) void this.learn();
     };
-    page.addEventListener('visibilitychange', toTheFront);
-    inject(DestroyRef).onDestroy(() => {
-      page.removeEventListener('visibilitychange', toTheFront);
+    page.addEventListener('visibilitychange', look);
+    window.addEventListener('focus', look);
+    destroyRef.onDestroy(() => {
+      page.removeEventListener('visibilitychange', look);
+      window.removeEventListener('focus', look);
+    });
+
+    const tabs = this.otherTabs;
+    if (!tabs) return;
+    tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data === 'signed-out') {
+        this.forget();
+        look();
+      }
+      if (data === 'signed-in') this.asking = this.ask();
+    };
+    destroyRef.onDestroy(() => {
       tabs.close();
     });
   }
@@ -81,19 +80,6 @@ export class Session {
     this.asking = this.ask();
     this.otherTabs?.postMessage('signed-in' satisfies SessionChange);
     return this.asking;
-  }
-
-  /**
-   * For a sign-in that ends at another site: the app that starts once the browser is back tells the
-   * other tabs, as `refresh` does.
-   */
-  signingInElsewhere(): void {
-    this.otherTabs?.postMessage('signing-in' satisfies SessionChange);
-    try {
-      sessionStorage.setItem(ELSEWHERE, 'yes');
-    } catch {
-      // The other tabs still ask as they come to the front.
-    }
   }
 
   async signOut(): Promise<void> {
@@ -164,6 +150,21 @@ export class Session {
     this.known.set(null);
   }
 
+  /**
+   * A sign-in with Google tells no tab: it leaves the app, and may end at an assistant's own page.
+   * Only an account found counts: without one, or without an answer, all stays as it was, for the
+   * page's next request to say, in its own words, that the session ended.
+   */
+  private async learn(): Promise<void> {
+    if (this.known() === undefined) return;
+    const turn = this.turn;
+    const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
+    if (!found || turn !== this.turn) return;
+    this.turn++;
+    this.hasAnswer.set(true);
+    if (found.email !== this.known()?.email) this.known.set(found);
+  }
+
   private async ask(): Promise<void> {
     const turn = ++this.turn;
     let account: SignedInAccount | null = null;
@@ -181,14 +182,4 @@ export class Session {
 
 function otherTabs(): BroadcastChannel | undefined {
   return typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(CHANNEL);
-}
-
-function backFromElsewhere(): boolean {
-  try {
-    const back = sessionStorage.getItem(ELSEWHERE) !== null;
-    sessionStorage.removeItem(ELSEWHERE);
-    return back;
-  } catch {
-    return false;
-  }
 }
