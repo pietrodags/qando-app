@@ -5,6 +5,7 @@ import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { literalValues } from '../../../styles/token-usage';
+import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { Motion } from '../../shared/ui/motion';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -75,6 +76,8 @@ describe('ContinueWithGoogle', () => {
 
   async function openAt(address: string, state: unknown = null): Promise<void> {
     TestBed.inject(Location).replaceState(address, '', state);
+    TestBed.inject(Session);
+    httpTesting.expectOne('/api/auth/session').flush(null);
     fixture = TestBed.createComponent(Page);
     await pass();
   }
@@ -147,6 +150,23 @@ describe('ContinueWithGoogle', () => {
     });
     asked.flush({ continueTo: atGoogle });
     await pass();
+  });
+
+  it("tells the browser's other tabs as it leaves", async () => {
+    const otherTab = new BroadcastChannel('qando.session');
+    const told: unknown[] = [];
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => told.push(data);
+    onTestFinished(() => {
+      otherTab.close();
+    });
+    await openAt('/sign-in');
+
+    await press();
+    httpTesting.expectOne(start).flush({ continueTo: atGoogle });
+
+    await vi.waitFor(() => {
+      expect(told).toEqual(['signing-in']);
+    });
   });
 
   it('stays in qando when its page is left before the API answers', async () => {

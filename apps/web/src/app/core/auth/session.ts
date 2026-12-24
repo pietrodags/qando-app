@@ -9,11 +9,13 @@ import {
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
-import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
+import { removeSignedInMark } from './signed-in-mark';
 
-type Told = 'signed-out' | { readonly signedInAs: string };
+type SessionChange = 'signing-in' | 'signed-in' | 'signed-out';
 
 const CHANNEL = 'qando.session';
+
+const ELSEWHERE = 'qando.signingInElsewhere';
 
 /** Past it the deletion rejects, so the dialog that waits for it can be left again. */
 const DELETION_TIME_LIMIT_MS = 20_000;
@@ -44,22 +46,28 @@ export class Session {
   private readonly otherTabs = otherTabs();
 
   constructor() {
+    const tabs = this.otherTabs;
+    const back = backFromElsewhere();
+    if (!tabs) return;
+    if (back) tabs.postMessage('signed-in' satisfies SessionChange);
+    let signingInElsewhere = false;
+    tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
+      if (data === 'signed-out') this.forget();
+      if (data === 'signing-in') signingInElsewhere = true;
+      if (data === 'signed-in') {
+        signingInElsewhere = false;
+        this.asking = this.ask();
+      }
+    };
     const page = inject(DOCUMENT);
-    // No tab learns of a sign-in with Google that leads straight to an assistant's own page.
+    // The other site may lead on to a third one, an assistant's: no tab is told then.
     const toTheFront = () => {
-      if (page.hidden || this.known() !== null || !markedSignedIn()) return;
-      this.asking = this.ask();
+      if (signingInElsewhere && !page.hidden) this.asking = this.ask();
     };
     page.addEventListener('visibilitychange', toTheFront);
-    if (this.otherTabs) {
-      this.otherTabs.onmessage = ({ data }: MessageEvent<Told>) => {
-        this.hear(data);
-      };
-    }
     inject(DestroyRef).onDestroy(() => {
-      this.turn++;
       page.removeEventListener('visibilitychange', toTheFront);
-      this.otherTabs?.close();
+      tabs.close();
     });
   }
 
@@ -70,7 +78,22 @@ export class Session {
   }
 
   refresh(): Promise<void> {
-    return (this.asking = this.ask());
+    this.asking = this.ask();
+    this.otherTabs?.postMessage('signed-in' satisfies SessionChange);
+    return this.asking;
+  }
+
+  /**
+   * For a sign-in that ends at another site: the app that starts once the browser is back tells the
+   * other tabs, as `refresh` does.
+   */
+  signingInElsewhere(): void {
+    this.otherTabs?.postMessage('signing-in' satisfies SessionChange);
+    try {
+      sessionStorage.setItem(ELSEWHERE, 'yes');
+    } catch {
+      // The other tabs still ask as they come to the front.
+    }
   }
 
   async signOut(): Promise<void> {
@@ -123,26 +146,21 @@ export class Session {
     }
   }
 
-  private hear(told: Told): void {
-    const account = this.known();
-    if (told === 'signed-out') {
-      // The mark is left: a tab that slept hears it late, perhaps with a new session open.
-      this.forget();
-    } else if (account !== undefined && account?.email !== told.signedInAs) {
-      this.asking = this.ask();
-    }
-  }
-
   private ended(): void {
     this.forget();
+    this.managementTokens.forgetAll();
     removeSignedInMark();
-    this.otherTabs?.postMessage('signed-out' satisfies Told);
+    this.otherTabs?.postMessage('signed-out' satisfies SessionChange);
   }
 
+  /**
+   * What this tab alone keeps. The tab that signed out has already taken away what they share, and
+   * one that slept hears it late: a new session may have been opened since.
+   */
   private forget(): void {
     this.turn++;
     this.hasAnswer.set(true);
-    this.managementTokens.forgetAll();
+    this.managementTokens.forgetUnstored();
     this.known.set(null);
   }
 
@@ -158,10 +176,19 @@ export class Session {
     if (turn !== this.turn) return;
     this.hasAnswer.set(answered);
     this.known.set(account);
-    if (account) this.otherTabs?.postMessage({ signedInAs: account.email } satisfies Told);
   }
 }
 
 function otherTabs(): BroadcastChannel | undefined {
   return typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(CHANNEL);
+}
+
+function backFromElsewhere(): boolean {
+  try {
+    const back = sessionStorage.getItem(ELSEWHERE) !== null;
+    sessionStorage.removeItem(ELSEWHERE);
+    return back;
+  } catch {
+    return false;
+  }
 }
