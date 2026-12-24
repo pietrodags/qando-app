@@ -51,7 +51,7 @@ export class Session {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const page = inject(DOCUMENT);
-    // A sign-in with Google tells no tab: it leaves the app, and may end at an assistant's own page.
+    // A sign-in with Google tells no tab: it leaves the app, and may end at an assistant's page.
     const look = () => {
       if (page.hidden || !markedSignedIn()) return;
       if (this.known()) void this.learn();
