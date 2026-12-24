@@ -17,7 +17,7 @@ import { requestFailure, waiting } from '../../core/api/request-failure';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 
-/** For the API's answer, and then for the browser to leave: past it the button is on again. */
+/** Also for the browser to leave: whoever stops it stays on the page. */
 const LEAVING_LIMIT_MS = 10_000;
 
 /**

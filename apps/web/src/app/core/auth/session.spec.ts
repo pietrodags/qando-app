@@ -626,6 +626,58 @@ describe('Session', () => {
       expect(session.answered()).toBe(true);
     });
 
+    it('asks again when a page needs to know, after no answer without an account', async () => {
+      const session = await sessionAnswered(null);
+      comesToTheFront();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+      await settle();
+
+      const signedIn = session.signedIn();
+      await settle();
+      httpTesting.expectOne(sessionUrl).flush(ana);
+
+      await expect(signedIn).resolves.toBe(true);
+    });
+
+    it('has a page that needs to know wait for the answer on its way, without an account', async () => {
+      const session = await sessionAnswered(null);
+      comesToTheFront();
+      const asked = httpTesting.expectOne(sessionUrl);
+
+      const signedIn = session.signedIn();
+      asked.flush(ana);
+
+      await expect(signedIn).resolves.toBe(true);
+    });
+
+    it('asks nothing over the question of a code that has just signed in', async () => {
+      const session = await sessionAnswered(null);
+      const refreshed = session.refresh();
+      const asked = httpTesting.expectOne(sessionUrl);
+
+      comesToTheFront();
+
+      httpTesting.expectNone(sessionUrl);
+      asked.flush(ana);
+      await refreshed;
+      expect(session.account()).toEqual(ana);
+    });
+
+    it('takes the answer to its last question, whichever comes first', async () => {
+      const session = await sessionAnswered(ana);
+      comesToTheFront();
+      const before = httpTesting.expectOne(sessionUrl);
+      comesToTheFront();
+      const last = httpTesting.expectOne((request) => request !== before.request);
+
+      before.flush(ana);
+      await settle();
+      last.flush(luis);
+      await settle();
+
+      expect(session.account()).toEqual(luis);
+    });
+
     it('takes a late answer without a session as about the one before', async () => {
       const session = await sessionAnswered(ana);
       const sent = session.sendDeletionCode();

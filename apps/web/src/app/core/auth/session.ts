@@ -21,7 +21,7 @@ const DELETION_TIME_LIMIT_MS = 20_000;
 /**
  * The account signed in is asked to the API when the app starts: the cookie that holds the session
  * cannot be read by the page. A question the API could not answer counts as no session, and is
- * asked again the next time a page needs to know (`signedIn`).
+ * asked again the next time a page needs to know (`signedIn`), save in `learn`.
  */
 @Service()
 export class Session {
@@ -33,21 +33,29 @@ export class Session {
   readonly account = this.known.asReadonly();
   private readonly hasAnswer = signal(false);
   /**
-   * False until the API first answers and while the last question got no answer (`account` is then
+   * False until the API first answers and while the last `ask` got no answer (`account` is then
    * `null` all the same).
    */
   readonly answered = this.hasAnswer.asReadonly();
 
-  /** Counts the questions and the sign-outs: only the answer to the last one is kept. */
+  /**
+   * Goes up with each `ask`, each sign-out and each account learned: what was asked before them,
+   * and arrives after, may be about a session already replaced.
+   */
   private turn = 0;
+  private looks = 0;
+  private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     const page = inject(DOCUMENT);
+    // A sign-in with Google tells no tab: it leaves the app, and may end at an assistant's own page.
     const look = () => {
-      if (!page.hidden && markedSignedIn()) void this.learn();
+      if (page.hidden || !markedSignedIn()) return;
+      if (this.known()) void this.learn();
+      else if (!this.onItsWay) this.asking = this.ask();
     };
     page.addEventListener('visibilitychange', look);
     window.addEventListener('focus', look);
@@ -117,8 +125,8 @@ export class Session {
 
   /**
    * Null when the server knew no session any more (`401`), which this browser then forgets as when
-   * signing out. A `401` that arrives once the session was asked again or forgotten meanwhile
-   * rejects instead: it may be about a session already replaced (another tab signed in).
+   * signing out. A `401` that arrives once the session was asked again, found again or forgotten
+   * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
    */
   private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
     const turn = this.turn;
@@ -145,28 +153,28 @@ export class Session {
    */
   private forget(): void {
     this.turn++;
+    this.onItsWay = false;
     this.hasAnswer.set(true);
     this.managementTokens.forgetUnstored();
     this.known.set(null);
   }
 
   /**
-   * A sign-in with Google tells no tab: it leaves the app, and may end at an assistant's own page.
-   * Only an account found counts: without one, or without an answer, all stays as it was, for the
-   * page's next request to say, in its own words, that the session ended.
+   * For a tab with an account: only an account found counts. Without one, or without an answer, all
+   * stays as it was, for the page's next request to say, in its own words, that the session ended.
    */
   private async learn(): Promise<void> {
-    if (this.known() === undefined) return;
     const turn = this.turn;
+    const look = ++this.looks;
     const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
-    if (!found || turn !== this.turn) return;
+    if (!found || look !== this.looks || turn !== this.turn) return;
     this.turn++;
-    this.hasAnswer.set(true);
     if (found.email !== this.known()?.email) this.known.set(found);
   }
 
   private async ask(): Promise<void> {
     const turn = ++this.turn;
+    this.onItsWay = true;
     let account: SignedInAccount | null = null;
     let answered = true;
     try {
@@ -175,6 +183,7 @@ export class Session {
       answered = false;
     }
     if (turn !== this.turn) return;
+    this.onItsWay = false;
     this.hasAnswer.set(answered);
     this.known.set(account);
   }
