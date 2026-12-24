@@ -1,5 +1,6 @@
 // The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { settled } from '../settled.js';
 
 // Transitions end at once, so the trash's look is read where it ends.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -239,3 +240,47 @@ test('opened before the voting page’s event arrives, it stays open, the cursor
   await expect(page.locator('#account-menu')).toBeVisible();
   await expect(toggle).toBeFocused();
 });
+
+for (const account of [null, ana]) {
+  test(`the page stays where it is once it is known who is signed in: ${account?.name ?? 'nobody'}`, async ({
+    page,
+  }) => {
+    await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
+    await page
+      .context()
+      .addCookies(
+        account
+          ? [{ name: 'qando.signed_in', value: '1', url: test.info().project.use.baseURL ?? '' }]
+          : [],
+      );
+    let answer = (): void => undefined;
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route('**/api/me/organizer-name', (route) =>
+      route.fulfill({ json: { organizerName: null } }),
+    );
+    await page.route('**/api/auth/session', async (route) => {
+      await asked;
+      await route.fulfill({ json: account });
+    });
+    await page.goto('/new');
+    const wizard = page.locator('app-create-page');
+    await wizard.getByLabel('¿Qué organizamos?').fill('Cena de verano');
+    await wizard.getByRole('button', { name: 'Siguiente', exact: true }).click();
+    await wizard.getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();
+    await wizard.getByRole('button', { name: 'Siguiente', exact: true }).click();
+    const create = page.locator('app-wizard-finish button[type="submit"]');
+    const top = () => create.evaluate((button) => button.getBoundingClientRect().top + scrollY);
+    await create.waitFor();
+    await settled(page);
+    const before = await top();
+
+    answer();
+    await page.locator('app-account-corner :is(.account, .sign-in)').waitFor();
+    if (account) await page.locator('app-wizard-finish .who .email', { hasText: '@' }).waitFor();
+    await settled(page);
+
+    expect(await top()).toBe(before);
+  });
+}

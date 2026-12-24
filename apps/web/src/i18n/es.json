@@ -377,6 +377,7 @@
       "anonymousHelp": "Si activas este switch, el voto será anónimo y no se pedirá el nombre a los participantes al voto.",
       "anonymousHelpMore": "Más facilidad para ellos; menos trazabilidad para ti.",
       "emailLabel": "Tu email, para recibir un resumen y los resultados.",
+      "orEmail": "o escríbelo aquí",
       "emailPlaceholder": "tu@email.com",
       "codeHint": "Te enviaremos un código para confirmar tu email.",
       "notYou": "¿No eres tú?",
@@ -556,6 +557,14 @@
       "invalid": "Revisa el email: no parece una dirección completa.",
       "notSent": "No hemos podido enviarte el código. Inténtalo de nuevo."
     },
+    "google": {
+      "lead": "Entra con tu cuenta de Google o con un código que te enviamos por email. Sin contraseñas.",
+      "continue": "Continuar con Google",
+      "or": "o",
+      "firstTime": "Si es la primera vez que entras, tu cuenta se crea sola.",
+      "failed": "No hemos podido entrar con Google. Inténtalo de nuevo o usa tu email.",
+      "notVouched": "Google no puede confirmar que este email sea tuyo. Escríbelo abajo y te enviamos un código."
+    },
     "tooManyCodes": "Has pedido demasiados códigos.",
     "tooManyCodesWait": "Podrás pedir otro en {unit, select, minutes {{minutes} min} other {{seconds} s}}.",
     "code": {
@@ -605,17 +614,18 @@
     }
   },
   "privacy": {
-    "updated": "Última actualización: 23 de diciembre de 2026",
+    "updated": "Última actualización: 24 de diciembre de 2026",
     "intro": "qando lo ofrece <strong>Pietro D’Agostino</strong>. Para cualquier pregunta sobre tus datos, escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>.",
     "privacy": "Privacidad",
     "kept": {
       "title": "Qué guarda qando",
       "organizer": "<strong>Si organizas un evento:</strong> tu email y tu nombre, y lo que escribes en el evento: el título, la nota, las fechas propuestas y el plazo para votar.",
+      "google": "<strong>Si entras con Google:</strong> además, el identificador de tu cuenta de Google, para reconocerte la próxima vez. Google nos dice tu email y tu nombre; también nos envía tu apellido y tu foto, que no guardamos. Nunca vemos tu contraseña ni nada más de tu cuenta de Google. Si allí cambias de email, el de qando cambia la próxima vez que entres con Google.",
       "voter": "<strong>Si votas:</strong> el nombre que escribes (ninguno si el evento es anónimo), tus respuestas y cuándo votaste. qando no te pide el email ni guarda tu dirección IP."
     },
     "purpose": {
       "title": "Para qué",
-      "text": "Solo para que qando funcione: para que entres con un código, el grupo vote y vea los resultados, y te lleguen los emails del evento. Son los datos que hacen falta para darte el servicio que pides. qando no tiene publicidad y no vende tus datos; aparte de los servicios de la lista de abajo, nadie más los recibe."
+      "text": "Solo para que qando funcione: para que entres en tu cuenta, el grupo vote y vea los resultados, y te lleguen los emails del evento. Son los datos que hacen falta para darte el servicio que pides. qando no tiene publicidad y no vende tus datos; aparte de los servicios de la lista de abajo, nadie más los recibe."
     },
     "periods": {
       "title": "Cuánto tiempo",
@@ -631,6 +641,7 @@
       "email": "<strong>Scaleway</strong> envía los emails de qando desde Francia.",
       "domain": "<strong>Cloudflare</strong> gestiona el dominio qando.app.",
       "mailbox": "<strong>OVHcloud</strong> guarda en Francia los emails que envías a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> y a <a href=\"mailto:soporte@qando.app\">soporte@qando.app</a>.",
+      "google": "<strong>Google</strong>, si entras con tu cuenta de Google, sabe que usas qando y cuándo entras. De tus eventos no recibe nada por ello. Puedes retirarle el permiso a qando en los ajustes de tu cuenta de Google.",
       "dates": "<strong>Google</strong>, con su IA Gemini, corrige la frase con la que describes las fechas al crear un evento, por ejemplo «los viernes de diciembre por la tarde», para que qando la entienda. Solo recibe esa frase. qando no la guarda; Google la conserva 55 días para detectar abusos y puede tratarla fuera de la Unión Europea.",
       "dictation": "Si dictas la frase, es tu navegador quien convierte la voz en texto, con su propio servicio (por ejemplo, Chrome con Google y Safari con Apple), no qando."
     },
@@ -643,7 +654,7 @@
     },
     "cookies": {
       "title": "Cookies",
-      "text": "qando usa dos cookies cuando entras con tu email: la de tu sesión, para no pedirte el código cada vez, y otra que solo dice que has entrado, para abrirte qando sin pasar por la página de presentación. Las dos se borran al cerrar sesión. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos."
+      "text": "qando usa dos cookies cuando entras en tu cuenta: la de tu sesión, para no pedirte que entres cada vez, y otra que solo dice que has entrado, para abrirte qando sin pasar por la página de presentación. Las dos se borran al cerrar sesión. Si entras con Google, hay una tercera mientras vas a Google y vuelves, de 5 minutos como mucho. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos."
     },
     "rights": {
       "title": "Ver o borrar tus datos",

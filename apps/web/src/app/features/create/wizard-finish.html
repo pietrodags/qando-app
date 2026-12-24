@@ -129,11 +129,22 @@
               </button>
             </p>
           </div>
+        } @else if (waitsForAccount()) {
+          <!-- As tall as the account to come, its email on one line: "Crear" stays where it is. -->
+          <div class="unseen" aria-hidden="true">
+            <p class="email">&nbsp;</p>
+            <p class="not-you">&nbsp;</p>
+          </div>
         } @else {
           <div appSwap>
             <label class="label" for="event-email">{{
               'create.finish.emailLabel' | transloco
             }}</label>
+            @if (withGoogle) {
+              <app-continue-with-google class="google" returnTo="/new">{{
+                'create.finish.orEmail' | transloco
+              }}</app-continue-with-google>
+            }
             <input
               #emailField
               id="event-email"

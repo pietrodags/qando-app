@@ -19,6 +19,7 @@
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@fontsource-variable/comfortaa": "5.3.0",
+    "@fontsource/google-sans": "5.3.5",
     "@jsverse/transloco": "^8.4.0",
     "@jsverse/transloco-messageformat": "^8.4.0",
     "@qando/contracts": "0.0.0",

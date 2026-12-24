@@ -58,14 +58,15 @@ A story is done when:
 
 ---
 
-## HU01 — Sign in with an email code · Must
+## HU01 — Sign in with an email code or with Google · Must
 
 **As an** organizer, **I want** my account to be created when I verify my email with a code, without a password, and to sign in and out from any device, **so that** I manage all my events in one place without a sign-up form.
 
 **Rules and permissions**
 - No passwords and no sign-up form: verifying the email *is* the registration. Participants never need an account.
 - The first time a browser creates an event, "Crear" sends a 6-digit code to the email given in the last step. Verifying it is two steps: the code signs in through the sign-in route (creating the account if new and opening the session), then the event is created with that session. If the second step fails, the organizer stays signed in and the wizard keeps the draft, so retrying needs no new code.
-- "Entrar" in the header: email → code → back to the page where it was pressed ("Mis eventos" from the home page or the wizard). It also creates the account if none exists.
+- "Entrar" in the header: Google, or email → code → back to the page where it was pressed ("Mis eventos" from the home page or the wizard). It also creates the account if none exists.
+- **"Continuar con Google"**, above the email on the sign-in page and on the wizard's last step, signs in without a code. The same email is the same account whichever way the organizer comes in. Only an email Google answers for is taken: Gmail's, or one of a company that uses Google Workspace; any other signs in with the code. When the email of an account changes at Google, the account takes the new one the next time it signs in with Google, joined with the account that email had, if any. The button is not offered in the browsers inside apps such as Instagram, which Google refuses. It never creates an event by itself: back on the last step, the organizer presses "Crear".
 - Session in an HttpOnly, Secure, SameSite cookie, validated by the API on every private request, with CSRF protection.
 - Codes are stored hashed, expire after about 10 minutes and allow 5 attempts. Sending is limited per email and per IP. A new code cancels the previous one.
 
@@ -76,6 +77,7 @@ A story is done when:
 4. Opening a private route ("Mis eventos", "Perfil") without a session asks to sign in, then continues to that route.
 5. "Cerrar sesión" deletes the session on the server, returns to the home page with "Has cerrado sesión" and removes from the browser every management link it stores (also those of other accounts' events opened there: on a shared computer nothing stays open; the links remain in their emails). The voters' edit tokens are kept.
 6. The organizer deletes their account from the header menu: a red trash beside their email (shown on hover, always on a phone) opens a dialog that sends a code to the email and deletes once the code is typed: the account, its sessions on every device, all its events with their votes and emails, and what is left of the events it cancelled. They land on the home page, signed out, with "Se han eliminado tu cuenta y tus eventos."; the events' links show "Página no encontrada". A wrong code deletes nothing.
+7. "Continuar con Google" on the last step comes back to it with everything as it was, the email set and an empty name filled in; "Crear" asks for no code. On the sign-in page it goes on to the page that asked to sign in, or with the assistant being connected.
 
 **Validations, errors and edge cases**
 - Wrong code: "Código incorrecto. Te quedan N intentos."; after 5 attempts the code is void: "Demasiados intentos" + "Enviar código nuevo".
@@ -88,10 +90,11 @@ A story is done when:
 - The code email is sent at once (not queued). If sending fails, the page says so and the code can be asked again at once.
 - An email that is not an address sends nothing: "Revisa el email: no parece una dirección completa."
 - A session that expires while the wizard is filled in: "Crear" sends a code to the account's email and says "Tu sesión ha caducado."; the right code creates the event.
+- A sign-in with Google that fails comes back to where it started and says "No hemos podido entrar con Google. Inténtalo de nuevo o usa tu email." under the button; one with an email Google does not answer for, "Google no puede confirmar que este email sea tuyo. Escríbelo abajo y te enviamos un código."; whoever gives up at Google comes back with nothing said.
 - The API rejects private requests with no session, an expired session, or on another owner's events (`401` / `403`).
 
 **Done when:** the shared definition of done is met, and the code paths are tested against a fake SMTP server.
-**Feature:** [`e2e/features/hu01-sign-in-with-code.feature`](../e2e/features/hu01-sign-in-with-code.feature)
+**Features:** [`e2e/features/hu01-sign-in-with-code.feature`](../e2e/features/hu01-sign-in-with-code.feature), [`e2e/features/hu01-sign-in-with-google.feature`](../e2e/features/hu01-sign-in-with-google.feature)
 
 ---
 
@@ -134,7 +137,7 @@ A story is done when:
 3. An overlapping range and single date are both kept as separate options.
 4. With times, the summary of the times step lists every option exactly as it will be voted on.
 5. The created event survives an API restart (PostgreSQL).
-6. Signed in, the name field of the last step starts with the organizer name of the account's last event, which the organizer can change; with no event yet it starts empty. A name already in the wizard is never replaced.
+6. Signed in, the name field of the last step starts with the organizer name of the account's last event, which the organizer can change; with no event yet, with the account's own name, if it has one. A name already in the wizard is never replaced.
 
 **Validations, errors and edge cases**
 - "Siguiente" stays disabled (dimmed) until the step is valid; no sentence is shown next to the control, and screen readers hear with "Siguiente" what is missing: no title, no dates. In the last step, "Crear" without a name, or with one shorter than required, or with an invalid email, puts the cursor in the field and says under it in red what it lacks ("Escribe tu nombre.").
@@ -380,7 +383,7 @@ Nothing else is kept; the title is already public through the participation link
 
 **Rules and permissions**
 - **The connector** is a remote MCP server at `/api/mcp` (Streamable HTTP): one more way into the same operations as the web. Its tools call the API's use cases directly, so every rule, limit and permission is the web's. Organizers only: participants keep voting through the voting link.
-- **Connecting** follows OAuth 2.1 (authorization code with PKCE; the connector publishes its protected-resource metadata and qando's authorization server its own). The assistant's platform opens qando: the sign-in by email code (HU01) when there is no session, then **one consent page** that names the application and asks once for everything the connector does (see, create and manage my events), with "Permitir" and "Cancelar". There is no view-only connection. An application is known by the metadata document it publishes at its own address; the consent page shows its name and that address's host, as what the application says about itself, and never a logo it gives itself; the assistants qando knows (Claude, Claude Code, ChatGPT), recognised by that host, have qando's drawing of their logo before their name in the consent page's headings, on its "Abrir" button and in "Apps conectadas". Applications cannot register themselves.
+- **Connecting** follows OAuth 2.1 (authorization code with PKCE; the connector publishes its protected-resource metadata and qando's authorization server its own). The assistant's platform opens qando: the sign-in (HU01) when there is no session, then **one consent page** that names the application and asks once for everything the connector does (see, create and manage my events), with "Permitir" and "Cancelar". There is no view-only connection. An application is known by the metadata document it publishes at its own address; the consent page shows its name and that address's host, as what the application says about itself, and never a logo it gives itself; the assistants qando knows (Claude, Claude Code, ChatGPT), recognised by that host, have qando's drawing of their logo before their name in the consent page's headings, on its "Abrir" button and in "Apps conectadas". Applications cannot register themselves.
 - **A connected assistant acts as that organizer**, on that account's events only. It never receives the management link nor the results link: the only link a tool answers is the voting link, which is meant to be shared; the management link stays in the summary email (HU09).
 - **Tools.** Each has a title; the ones that only read are marked read-only and the ones that change something as such.
   - *Read a dates phrase.* The assistant writes what the organizer said as one clear phrase (here the assistant is the text editor) and qando's rules reader answers the options, the open questions ("¿mañana o tarde?") and the notices with the words not understood, as data. qando's own editor is not called, so a phrase read through an assistant costs qando no AI, and the same phrase gives the same options as in the wizard (HU10).
@@ -397,7 +400,7 @@ Nothing else is kept; the title is already public through the participation link
 - **Limits** are counted per account, not per address (an assistant's platform calls from its own servers for all its users): 60 calls a minute, and 10 events created an hour.
 
 **Acceptance criteria**
-1. Adding the connector's address in an assistant opens qando: the sign-in by code, then the consent page. "Permitir" returns to the assistant, connected; "Cancelar" returns to it with nothing connected.
+1. Adding the connector's address in an assistant opens qando: the sign-in, then the consent page. "Permitir" returns to the assistant, connected; "Cancelar" returns to it with nothing connected.
 2. "Crea una cena con el grupo el viernes o el sábado a las 9 de la noche": the assistant reads the phrase, gets Friday and Saturday at 21:00 and creates the event in my account; it gives me the voting link, and the summary email arrives.
 3. "¿Cómo va la cena?": the assistant lists my events and reads the event's results, with no link pasted into the chat.
 4. "Confírmalo": the assistant first shows what confirming will do and asks me; after my yes the date is confirmed, and the management, results and participation pages show "Fecha confirmada".

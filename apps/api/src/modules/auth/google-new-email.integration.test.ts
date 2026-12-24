@@ -19,7 +19,12 @@ import {
   connectedApplicationRows,
   storeConnectedApplication,
 } from '../../test/connected-application.js';
-import { startFakeGoogle, type FakeGoogle, type GooglePerson } from '../../test/fake-google.js';
+import {
+  allowAtGoogle,
+  startFakeGoogle,
+  type FakeGoogle,
+  type GooglePerson,
+} from '../../test/fake-google.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { testDependencies } from '../../test/test-dependencies.js';
@@ -115,7 +120,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       .send({ from: '/sign-in', returnTo: '/my-events' });
     const { continueTo } = started.body as { continueTo: string };
     return request(app)
-      .get(`/api/auth/callback/google?${google.allow(continueTo, person)}`)
+      .get(`/api/auth/callback/google?${allowAtGoogle(continueTo, person)}`)
       .set('Cookie', cookiesOf(started));
   };
 

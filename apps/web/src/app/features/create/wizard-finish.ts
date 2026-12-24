@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   Component,
   type ElementRef,
@@ -36,8 +37,10 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
+import { googleOffered } from '../../core/auth/google-offered';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
+import { markedSignedIn } from '../../core/auth/signed-in-mark';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
@@ -46,6 +49,7 @@ import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
 import { Tooltip } from '../../shared/ui/tooltip';
+import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
@@ -92,6 +96,7 @@ export interface CreatedEvent {
   selector: 'app-wizard-finish',
   imports: [
     CharacterLimit,
+    ContinueWithGoogle,
     DeadlineField,
     FailureNotice,
     FormField,
@@ -132,8 +137,20 @@ export class WizardFinish {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
+  private readonly nobodySignedIn = computed<boolean>(
+    () => !this.account() && (this.session.answered() || !markedSignedIn()),
+  );
+  /**
+   * The page Google leads back to would offer to sign in once more. Not once the question got no
+   * answer: the email is then the way to go on.
+   */
+  protected readonly waitsForAccount = computed<boolean>(
+    () => this.account() === undefined && !this.nobodySignedIn(),
+  );
+  protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
   protected readonly nameRefused = signal(false);
@@ -142,10 +159,10 @@ export class WizardFinish {
   private readonly nameWrong = computed<boolean>(
     () => organizerNameProblem(this.details().organizerName) !== undefined,
   );
-  private readonly emailWrong = computed<boolean>(
-    () =>
-      !this.account() && !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
+  private readonly noAddress = computed<boolean>(
+    () => !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
   );
+  private readonly emailWrong = computed<boolean>(() => this.nobodySignedIn() && this.noAddress());
 
   protected readonly fields = form(
     this.ending,
@@ -222,6 +239,8 @@ export class WizardFinish {
       untracked(() => {
         if (this.code()) this.code.set(null);
         this.codeError.set(null);
+        // The button that would tell it is not there: it would, late, once signed out.
+        takeGoogleFailure(this.location);
       });
     });
   }
@@ -321,6 +340,7 @@ export class WizardFinish {
   }
 
   private async sendWhoever(): Promise<CreatedEvent | null> {
+    this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
     const account = (await this.session.signedIn()) ? this.account() : null;
@@ -335,6 +355,13 @@ export class WizardFinish {
       }
     }
     const expired = account ?? shown;
+    // Pressed before it was known who is signed in: the form did not check the email.
+    if (!expired && this.noAddress()) {
+      this.failed.set(!this.nobodySignedIn());
+      this.emailRefused.set(this.emailWrong());
+      if (this.emailWrong()) this.focusEmail();
+      return null;
+    }
     if (!expired) {
       await this.sendCode(this.ending().email, false);
       return null;
@@ -349,7 +376,6 @@ export class WizardFinish {
     if (waiting(this.codeFailure())) return;
     const { email } = signInCodeBodySchema.parse({ email: typed });
     this.codeError.set(null);
-    this.failed.set(false);
     try {
       const sent = await this.api.send(sendSignInCodeEndpoint, { params: {}, body: { email } });
       // Signed in another way while it was asked for: the event needs it no more.
@@ -384,7 +410,6 @@ export class WizardFinish {
     const deadline = this.deadline();
     const { organizerName, title } = this.details();
     const { note, anonymous } = this.ending();
-    this.failed.set(false);
     const event = {
       title,
       organizerName,

@@ -13,7 +13,17 @@
       } @else {
         <div class="step" appSwap="brief">
           <h1 class="title">{{ 'pages.signIn.title' | transloco }}</h1>
-          <p class="lead">{{ 'signIn.email.lead' | transloco }}</p>
+          <p class="lead">
+            {{ (withGoogle ? 'signIn.google.lead' : 'signIn.email.lead') | transloco }}
+          </p>
+          @if (withGoogle) {
+            <app-continue-with-google
+              class="google"
+              [returnTo]="goingTo()"
+              [connectionRequest]="connectionRequest"
+              >{{ 'signIn.google.or' | transloco }}</app-continue-with-google
+            >
+          }
 
           <form class="form" [formRoot]="fields">
             <label class="label" for="sign-in-email">{{ 'signIn.email.label' | transloco }}</label>
@@ -45,7 +55,9 @@
             limitedKey="signIn.tooManyCodes"
             waitKey="signIn.tooManyCodesWait"
           />
-          <p class="first-time">{{ 'signIn.email.firstTime' | transloco }}</p>
+          <p class="first-time">
+            {{ (withGoogle ? 'signIn.google.firstTime' : 'signIn.email.firstTime') | transloco }}
+          </p>
           <p class="privacy"><app-privacy-link /></p>
         </div>
       }

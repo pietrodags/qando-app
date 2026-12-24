@@ -2,6 +2,8 @@
 
 :host {
   display: inline-flex;
+  // Also while it is empty, or the page would move down as it fills.
+  min-height: var(--q-account-corner-size);
 }
 
 .sign-in {

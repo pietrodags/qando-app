@@ -1,4 +1,5 @@
 import { DefaultUrlSerializer, type Params } from '@angular/router';
+import { ownPathSchema } from '@qando/contracts';
 
 const DEFAULT_TARGET = '/my-events';
 
@@ -19,10 +20,10 @@ export function signInFrom(url: string): Params {
 
 /** `returnTo` comes from the sign-in page's address: one of another site is never followed. */
 export function returnTarget(returnTo: string | undefined): string {
-  // A path of this site: one slash, then anything but a second slash or a backslash.
-  if (returnTo === undefined || !/^\/(?![/\\])/.test(returnTo)) return DEFAULT_TARGET;
-  const { pathname } = new URL(returnTo, 'http://qando');
-  return isStart(pathname) || pathname === SIGN_IN_PATH ? DEFAULT_TARGET : returnTo;
+  const target = ownPathSchema.safeParse(returnTo);
+  if (!target.success) return DEFAULT_TARGET;
+  const { pathname } = new URL(target.data, 'http://qando');
+  return isStart(pathname) || pathname === SIGN_IN_PATH ? DEFAULT_TARGET : target.data;
 }
 
 function isStart(pathname: string): boolean {

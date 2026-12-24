@@ -58,6 +58,13 @@ Given(
   },
 );
 
+Given(
+  'I have reached the last step of the creation wizard without giving my name',
+  async ({ page, hasTouch, myEvent }) => {
+    await fillWizard({ page, hasTouch }, myEvent, '');
+  },
+);
+
 Then('I am asked for the code emailed to {string}', async ({ page, mailbox }, email: string) => {
   await expect(codeHeading(page)).toBeVisible();
   await expect(

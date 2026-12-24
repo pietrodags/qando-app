@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -5,7 +6,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { managementTokenSchema } from '@qando/contracts';
+import { provideRouter } from '@angular/router';
+import { googleSignInFailed, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -35,6 +37,7 @@ function settle(): Promise<void> {
 describe('WizardFinish', () => {
   let fixture: ComponentFixture<WizardFinish>;
   let httpTesting: HttpTestingController;
+  let sessionAsked: TestRequest;
   let events: string[];
   let createdEvents: CreatedEvent[];
 
@@ -43,7 +46,12 @@ describe('WizardFinish', () => {
     vi.setSystemTime(new Date(2026, 10, 20, 12));
     TestBed.configureTestingModule({
       imports: [WizardFinish],
-      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
   });
@@ -52,6 +60,7 @@ describe('WizardFinish', () => {
     httpTesting.verify();
     vi.useRealTimers();
     localStorage.clear();
+    document.cookie = `${signedInMark}=; path=/; max-age=0`;
   });
 
   async function render({
@@ -59,16 +68,18 @@ describe('WizardFinish', () => {
     ending = NO_ENDING,
     step = 3,
     account = ana,
+    answered = true,
   }: {
     selection?: DateSelection;
     ending?: EventEnding;
     step?: number;
     account?: typeof ana | null;
+    answered?: boolean;
   } = {}): Promise<void> {
     TestBed.inject(Session);
-    const asked = httpTesting.expectOne('/api/auth/session');
-    if (account) asked.flush(account);
-    else asked.flush(null, { status: 401, statusText: 'Unauthorized' });
+    sessionAsked = httpTesting.expectOne('/api/auth/session');
+    if (answered && account) sessionAsked.flush(account);
+    else if (answered) sessionAsked.flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
     fixture.componentRef.setInput('details', { organizerName: 'Ana', title: 'Cena de verano' });
@@ -552,6 +563,132 @@ describe('WizardFinish', () => {
       await render({ step: 4 });
 
       expect(button('Volver al paso 3')).toBeTruthy();
+    });
+  });
+
+  describe('until it is known who is signed in', () => {
+    const field = () => element().querySelector<HTMLInputElement>('#event-email');
+
+    async function answer(account: typeof ana | null): Promise<void> {
+      sessionAsked.flush(account);
+      await settle();
+      await fixture.whenStable();
+    }
+
+    it('asks for no email in a browser marked as signed in, and then shows its account', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      expect(field()).toBeNull();
+      expect(element().querySelector('app-continue-with-google')).toBeNull();
+      expect(text('.who')).toBe('');
+
+      await answer(ana);
+      expect(text('.who .email')).toBe(ana.email);
+    });
+
+    it('asks for the email once the browser turns out not to be signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await answer(null);
+
+      expect(field()).not.toBeNull();
+    });
+
+    it('asks for the email at once in a browser without the mark', async () => {
+      await render({ answered: false });
+
+      expect(field()).not.toBeNull();
+      await answer(null);
+    });
+
+    it('creates the event for the account found, when "Crear" is pressed before', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await create();
+      await answer(ana);
+
+      httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(createdEvents).toHaveLength(1);
+    });
+
+    it('asks for the email, sending nothing, when "Crear" is pressed before and nobody is signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await create();
+      await answer(null);
+
+      expect(text('#event-email-error')).toBe('Revisa el email: no parece una dirección completa.');
+      expect(document.activeElement).toBe(field());
+      expect(events).toEqual(['sending true', 'sending false']);
+    });
+
+    it('says that it could not create the event when the session cannot be asked, and "Reintentar" asks again', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+      await create();
+      sessionAsked.error(new ProgressEvent('error'));
+      await settle();
+      // The step asks again by itself, and so does "Crear".
+      for (const again of httpTesting.match('/api/auth/session'))
+        again.error(new ProgressEvent('error'));
+      await settle();
+      await fixture.whenStable();
+
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+      expect(element().querySelector('#event-email-error')).toBeNull();
+
+      // Gone meanwhile, or failing again would say nothing to who does not see the screen.
+      await click(button('Reintentar'));
+      expect(text('.failure')).toBe('none');
+      httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+      await settle();
+      await fixture.whenStable();
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+
+      await click(button('Reintentar'));
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      await settle();
+      httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(createdEvents).toHaveLength(1);
+    });
+
+    it('says so too when other tabs sign in again and again meanwhile', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+      const session = TestBed.inject(Session);
+      await create();
+      const earlier = session.refresh();
+      const asked = httpTesting.expectOne('/api/auth/session');
+      sessionAsked.flush(ana);
+      await settle();
+      const again = httpTesting.match('/api/auth/session');
+      const later = session.refresh();
+      const last = httpTesting.expectOne('/api/auth/session');
+      for (const late of again) late.flush(ana);
+      await settle();
+      await fixture.whenStable();
+
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+
+      asked.flush(ana);
+      last.flush(ana);
+      await Promise.all([earlier, later]);
+    });
+
+    it('takes away what came back from Google when somebody turns out to be signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      TestBed.inject(Location).replaceState(`/new#${googleSignInFailed}`);
+      await render({ answered: false });
+
+      await answer(ana);
+
+      expect(TestBed.inject(Location).path(true)).toBe('/new');
     });
   });
 

@@ -127,6 +127,7 @@ describe('FailureNotice', () => {
       expect(said(fixture)?.getAttribute('style') ?? '').toBe('');
 
       fixture.componentRef.setInput('failure', null);
+      fixture.componentRef.setInput('failedKey', 'signIn.google.failed');
       await fixture.whenStable();
       clock.advance(200);
       expect(alerted(fixture)).toEqual(['No se ha podido enviar tu voto. Inténtalo de nuevo.']);

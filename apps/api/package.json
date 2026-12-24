@@ -8,6 +8,9 @@
       "@qando/source": "./src/seed/index.ts",
       "types": "./dist/seed/index.d.ts",
       "default": "./dist/seed/index.js"
+    },
+    "./fake-google": {
+      "@qando/source": "./src/test/fake-google.ts"
     }
   },
   "scripts": {

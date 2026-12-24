@@ -19,13 +19,16 @@ import {
 } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
+import { googleOffered } from '../../core/auth/google-offered';
 import { returnTarget } from '../../core/auth/sign-in-return';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { Arrival } from '../../shared/ui/arrival';
 import { Swap, Unfold } from '../../shared/ui/motion';
 import { FailureNotice } from '../../shared/ui/failure-notice';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { connectionRequestOf } from '../../core/auth/connection-request';
+import { ContinueWithGoogle } from './continue-with-google';
 import { SignInCode } from './sign-in-code';
 
 interface SentCode {
@@ -37,6 +40,7 @@ interface SentCode {
   selector: 'app-sign-in-page',
   imports: [
     Arrival,
+    ContinueWithGoogle,
     FailureNotice,
     FormField,
     FormRoot,
@@ -56,10 +60,13 @@ export class SignInPage {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly browser = inject(WholeNavigation);
+  private readonly pageFocus = inject(PageFocus);
   private readonly injector = inject(Injector);
   protected readonly connectionRequest = connectionRequestOf(
     inject(ActivatedRoute).snapshot.queryParamMap,
   );
+  protected readonly withGoogle = googleOffered();
+  protected readonly goingTo = computed<string>(() => returnTarget(this.returnTo()));
   /** Only read while the email is asked: the field is then on the page. */
   private readonly emailField = viewChild.required<ElementRef<HTMLInputElement>>('emailField');
 
@@ -94,7 +101,10 @@ export class SignInPage {
   protected readonly canSend = computed<boolean>(() => !this.sending() && !waiting(this.failure()));
 
   constructor() {
-    this.focusEmail();
+    // Unless a sign-in with Google that failed has it (`ContinueWithGoogle`).
+    afterNextRender(() => {
+      this.pageFocus.moveTo(this.emailField().nativeElement);
+    });
   }
 
   /** The form sends only an email it found valid: `parse` does not throw. */
@@ -125,7 +135,7 @@ export class SignInPage {
       this.browser.replaceWith(continueTo);
       return;
     }
-    void this.router.navigateByUrl(returnTarget(this.returnTo()), { replaceUrl: true });
+    void this.router.navigateByUrl(this.goingTo(), { replaceUrl: true });
   }
 
   private focusEmail(): void {

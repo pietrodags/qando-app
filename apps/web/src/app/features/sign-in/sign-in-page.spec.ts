@@ -26,15 +26,22 @@ describe('SignInPage', () => {
   let fixture: ComponentFixture<unknown>;
   let httpTesting: HttpTestingController;
   let left: string[];
+  let opened: string[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     left = [];
+    opened = [];
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
-        // The browser's own navigation, which would unload the tests' page.
-        { provide: WholeNavigation, useValue: { replaceWith: (to: string) => left.push(to) } },
+        {
+          provide: WholeNavigation,
+          useValue: {
+            replaceWith: (to: string) => left.push(to),
+            open: (to: string) => opened.push(to),
+          },
+        },
         provideRouter(
           [
             { path: 'sign-in', component: SignInPage },
@@ -52,6 +59,8 @@ describe('SignInPage', () => {
   afterEach(() => {
     httpTesting.verify();
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    sessionStorage.clear();
   });
 
   async function pass(ms = 0): Promise<void> {
@@ -132,12 +141,80 @@ describe('SignInPage', () => {
 
     expect(element().querySelector('main h1')?.textContent.trim()).toBe('Entrar');
     expect(element().querySelector('.lead')?.textContent.trim()).toBe(
-      'Escribe tu email y te enviaremos un código para entrar. Sin contraseñas.',
+      'Entra con tu cuenta de Google o con un código que te enviamos por email. Sin contraseñas.',
     );
-    expect(element().textContent).toContain(
-      'Si es la primera vez que entras, tu cuenta se crea sola al escribir el código.',
+    expect(element().querySelector('.first-time')?.textContent.trim()).toBe(
+      'Si es la primera vez que entras, tu cuenta se crea sola.',
     );
     expect(codeField()).toBeNull();
+  });
+
+  describe('with Google', () => {
+    const startGoogle = { method: 'POST', url: '/api/auth/google' };
+
+    async function askedOfGoogle(): Promise<unknown> {
+      button('Continuar con Google')?.click();
+      await pass();
+      const asked = httpTesting.expectOne(startGoogle);
+      asked.flush({ continueTo: 'https://accounts.google.com/x' });
+      await pass();
+      return JSON.parse(JSON.stringify(asked.request.body));
+    }
+
+    it('is offered above the email, an "o" between them', async () => {
+      await render();
+
+      const offer = element().querySelector('.lead + app-continue-with-google');
+      expect(offer?.querySelector('.or')?.textContent.trim()).toBe('o');
+      expect(offer?.nextElementSibling?.contains(emailField())).toBe(true);
+    });
+
+    it('goes on at the page that asked to sign in', async () => {
+      await render('/vote/k3Jd9');
+
+      expect(await askedOfGoogle()).toEqual({
+        from: '/sign-in?returnTo=%2Fvote%2Fk3Jd9',
+        returnTo: '/vote/k3Jd9',
+      });
+      expect(opened).toEqual(['https://accounts.google.com/x']);
+    });
+
+    it('goes on at "Mis eventos" rather than at another site', async () => {
+      await render('//evil.example/x');
+
+      expect(await askedOfGoogle()).toMatchObject({ returnTo: '/my-events' });
+    });
+
+    it('goes on with the request to connect that opened the page', async () => {
+      await renderAt('client_id=c&sig=a%2Bb');
+
+      expect(await askedOfGoogle()).toMatchObject({ connectionRequest: 'client_id=c&sig=a%2Bb' });
+    });
+
+    it('has the focus on what it says, not on the email, once back from a sign-in that failed', async () => {
+      Element.prototype.scrollIntoView = () => undefined;
+      try {
+        await renderAt('returnTo=%2Fnew#google-sign-in-failed');
+      } finally {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+
+      expect(alerts()).toHaveLength(1);
+      expect(document.activeElement?.closest('app-continue-with-google')).not.toBeNull();
+    });
+
+    it('is not offered in a browser Google refuses, where the page speaks of the code alone', async () => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('x; wv) Safari/537.36');
+      await render();
+
+      expect(button('Continuar con Google')).toBeUndefined();
+      expect(element().querySelector('.lead')?.textContent.trim()).toBe(
+        'Escribe tu email y te enviaremos un código para entrar. Sin contraseñas.',
+      );
+      expect(element().querySelector('.first-time')?.textContent.trim()).toBe(
+        'Si es la primera vez que entras, tu cuenta se crea sola al escribir el código.',
+      );
+    });
   });
 
   it('offers "Privacidad y condiciones" under its last line, while the email is asked', async () => {

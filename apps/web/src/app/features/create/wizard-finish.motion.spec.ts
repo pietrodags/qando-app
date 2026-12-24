@@ -270,7 +270,7 @@ describe('The motion of the last step', () => {
         .flush(FAILED, { status: 500, statusText: 'Internal Server Error' });
       await pass();
 
-      expect(get('app-failure-notice').style.height).toBe('0px');
+      expect(get('app-failure-notice.failure').style.height).toBe('0px');
     });
   });
 });

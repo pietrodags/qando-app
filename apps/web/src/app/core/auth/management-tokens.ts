@@ -24,8 +24,12 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  forgetAll(): void {
+  forgetUnstored(): void {
     this.unstored.clear();
+  }
+
+  forgetAll(): void {
+    this.forgetUnstored();
     for (const key of storedKeys()) {
       try {
         localStorage.removeItem(key);

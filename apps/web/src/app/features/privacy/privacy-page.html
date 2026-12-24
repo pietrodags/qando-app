@@ -9,13 +9,14 @@
     <h2 class="part">{{ 'privacy.privacy' | transloco }}</h2>
 
     <h3 class="section">{{ 'privacy.kept.title' | transloco }}</h3>
-    <ul>
+    <ul class="kept">
       <li [innerHTML]="'privacy.kept.organizer' | transloco"></li>
+      <li [innerHTML]="'privacy.kept.google' | transloco"></li>
       <li [innerHTML]="'privacy.kept.voter' | transloco"></li>
     </ul>
 
     <h3 class="section">{{ 'privacy.purpose.title' | transloco }}</h3>
-    <p>{{ 'privacy.purpose.text' | transloco }}</p>
+    <p class="purpose">{{ 'privacy.purpose.text' | transloco }}</p>
 
     <h3 class="section">{{ 'privacy.periods.title' | transloco }}</h3>
     <ul class="periods">
@@ -32,6 +33,7 @@
       <li [innerHTML]="'privacy.others.email' | transloco"></li>
       <li [innerHTML]="'privacy.others.domain' | transloco"></li>
       <li [innerHTML]="'privacy.others.mailbox' | transloco"></li>
+      <li [innerHTML]="'privacy.others.google' | transloco"></li>
       <li [innerHTML]="'privacy.others.dates' | transloco"></li>
       <li>{{ 'privacy.others.dictation' | transloco }}</li>
     </ul>
@@ -45,7 +47,7 @@
     </ul>
 
     <h3 class="section">{{ 'privacy.cookies.title' | transloco }}</h3>
-    <p>{{ 'privacy.cookies.text' | transloco }}</p>
+    <p class="cookies">{{ 'privacy.cookies.text' | transloco }}</p>
 
     <h3 class="section">{{ 'privacy.rights.title' | transloco }}</h3>
     <ul class="rights">

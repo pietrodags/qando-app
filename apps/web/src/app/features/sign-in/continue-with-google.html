@@ -1,0 +1,22 @@
+<div>
+  <button
+    type="button"
+    class="button"
+    [attr.aria-disabled]="off() ? 'true' : null"
+    (click)="start()"
+  >
+    <!-- Google's own file, with the room its rules ask for around the G. -->
+    <img class="g" ngSrc="/google-g.png" width="46" height="46" loading="eager" alt="" />
+    <span class="words">{{ 'signIn.google.continue' | transloco }}</span>
+  </button>
+  <div #notice class="notice" tabindex="-1">
+    <app-failure-notice
+      [failure]="failure()"
+      [failedKey]="failedKey()"
+      waitKey="signIn.code.rateLimited"
+    />
+  </div>
+</div>
+<p class="or">
+  <span><ng-content /></span>
+</p>
