@@ -642,6 +642,14 @@ describe('WizardFinish', () => {
       expect(text('.failure')).toContain('No se ha podido crear el evento.');
       expect(element().querySelector('#event-email-error')).toBeNull();
 
+      // Gone meanwhile, or failing again would say nothing to who does not see the screen.
+      await click(button('Reintentar'));
+      expect(text('.failure')).toBe('none');
+      httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+      await settle();
+      await fixture.whenStable();
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+
       await click(button('Reintentar'));
       httpTesting.expectOne('/api/auth/session').flush(ana);
       await settle();

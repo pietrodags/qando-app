@@ -140,7 +140,6 @@ export class WizardFinish {
   private readonly location = inject(Location);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
-  /** False also while nobody can tell: the browser is marked as signed in and has no answer. */
   private readonly nobodySignedIn = computed<boolean>(
     () => !this.account() && (this.session.answered() || !markedSignedIn()),
   );
@@ -341,6 +340,7 @@ export class WizardFinish {
   }
 
   private async sendWhoever(): Promise<CreatedEvent | null> {
+    this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
     const account = (await this.session.signedIn()) ? this.account() : null;
@@ -376,7 +376,6 @@ export class WizardFinish {
     if (waiting(this.codeFailure())) return;
     const { email } = signInCodeBodySchema.parse({ email: typed });
     this.codeError.set(null);
-    this.failed.set(false);
     try {
       const sent = await this.api.send(sendSignInCodeEndpoint, { params: {}, body: { email } });
       // Signed in another way while it was asked for: the event needs it no more.
@@ -411,7 +410,6 @@ export class WizardFinish {
     const deadline = this.deadline();
     const { organizerName, title } = this.details();
     const { note, anonymous } = this.ending();
-    this.failed.set(false);
     const event = {
       title,
       organizerName,

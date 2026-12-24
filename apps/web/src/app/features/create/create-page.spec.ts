@@ -1238,19 +1238,27 @@ describe('CreatePage', () => {
       expect(openingDraft().proposedName).toBeNull();
     });
 
-    it('is forgotten too when "Crear" was pressed before the answer without a session', async () => {
-      document.cookie = `${signedInMark}=1; path=/`;
-      keptWithAnaProposed(3);
-      const fixture = await render();
+    it.each([
+      ['no email', ''],
+      ['half an email', 'ana@'],
+    ])(
+      'is forgotten too when "Crear" was pressed before the answer without a session: %s',
+      async (_, email) => {
+        document.cookie = `${signedInMark}=1; path=/`;
+        keptWithAnaProposed(3);
+        const draft = openingDraft();
+        keepDraft({ ...draft, ending: { ...draft.ending, email } });
+        const fixture = await render();
 
-      await press(fixture, /^Crear$/);
-      http().expectOne('/api/auth/session').flush(null);
-      await answered(fixture);
-      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+        await press(fixture, /^Crear$/);
+        http().expectOne('/api/auth/session').flush(null);
+        await answered(fixture);
+        document.cookie = `${signedInMark}=; path=/; max-age=0`;
 
-      expect(shown(fixture, 'organizer-name')).toBe('');
-      expect(openingDraft().proposedName).toBeNull();
-    });
+        expect(shown(fixture, 'organizer-name')).toBe('');
+        expect(openingDraft().proposedName).toBeNull();
+      },
+    );
 
     it('is forgotten by a draft opened again once the session has answered without one, which stays on its step', async () => {
       // Back from another page: the session was asked when the app started.
