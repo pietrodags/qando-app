@@ -39,6 +39,7 @@ import { type RequestFailure, requestFailure, told, waiting } from '../../core/a
 import { googleOffered } from '../../core/auth/google-offered';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
+import { markedSignedIn } from '../../core/auth/signed-in-mark';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
@@ -137,6 +138,14 @@ export class WizardFinish {
   private readonly injector = inject(Injector);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
+  /**
+   * Not while a browser marked as signed in waits for its account: the page Google leads back to
+   * would offer to sign in once more.
+   */
+  protected readonly asksForEmail = computed<boolean>(() => {
+    const account = this.account();
+    return account === null || (account === undefined && !markedSignedIn());
+  });
   protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
@@ -148,7 +157,8 @@ export class WizardFinish {
   );
   private readonly emailWrong = computed<boolean>(
     () =>
-      !this.account() && !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
+      this.asksForEmail() &&
+      !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
   );
 
   protected readonly fields = form(
@@ -339,6 +349,12 @@ export class WizardFinish {
       }
     }
     const expired = account ?? shown;
+    // Pressed before it was known that nobody is signed in: the form had no email to check.
+    if (!expired && this.emailWrong()) {
+      this.emailRefused.set(true);
+      this.focusEmail();
+      return null;
+    }
     if (!expired) {
       await this.sendCode(this.ending().email, false);
       return null;

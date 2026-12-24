@@ -10,7 +10,7 @@ flowchart TD
   home["/new — Crear evento<br/>(wizard: details → dates → times → summary → email)"]
   code["Código de verificación<br/>(state of /new, first event of a browser)"]
   done["¡Hecho!<br/>(state of /new: links and share buttons)"]
-  signin["/sign-in — Entrar<br/>(email → code)"]
+  signin["/sign-in — Entrar<br/>(Google, or email → code)"]
   mine["/my-events 🔒"]
   profile["/profile 🔒"]
   manage["/manage/:eventId — Gestionar<br/>(management link or owner session)"]
@@ -50,7 +50,7 @@ flowchart TD
 |---|---|---|---|
 | `/` | The landing: what qando is, how it works and how to connect an AI assistant | Public; a signed-in browser goes on to `/new`, without it showing | — |
 | `/new` | Create an event (wizard), code screen, "¡Hecho!" | Public; creating needs a verified email (code or session) | Wizard steps, code sent, wrong/expired code, done |
-| `/sign-in` | Sign in: email, then code | Public | Code sent, wrong/expired code; returns to the page that asked for it; opened by an application's request to connect, goes on with that request once signed in |
+| `/sign-in` | Sign in: with Google, or email, then code | Public | Code sent, wrong/expired code; returns to the page that asked for it; opened by an application's request to connect, goes on with that request once signed in |
 | `/my-events` | List of my events (title, state, deadline) | **Private** | Loading, empty ("Aún no has creado ningún evento"), error, list |
 | `/profile` | Profile: name (editable), email (read-only) | **Private** | Loading, error, saved |
 | `/vote/:eventId` | Voting page | Participation link | Open (vote or edit own vote), closed, confirmed, cancelled, not found, could not load |

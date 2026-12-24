@@ -5,7 +5,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { managementTokenSchema } from '@qando/contracts';
+import { provideRouter } from '@angular/router';
+import { managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -35,6 +36,7 @@ function settle(): Promise<void> {
 describe('WizardFinish', () => {
   let fixture: ComponentFixture<WizardFinish>;
   let httpTesting: HttpTestingController;
+  let sessionAsked: TestRequest;
   let events: string[];
   let createdEvents: CreatedEvent[];
 
@@ -43,7 +45,12 @@ describe('WizardFinish', () => {
     vi.setSystemTime(new Date(2026, 10, 20, 12));
     TestBed.configureTestingModule({
       imports: [WizardFinish],
-      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
   });
@@ -52,6 +59,7 @@ describe('WizardFinish', () => {
     httpTesting.verify();
     vi.useRealTimers();
     localStorage.clear();
+    document.cookie = `${signedInMark}=; path=/; max-age=0`;
   });
 
   async function render({
@@ -59,16 +67,18 @@ describe('WizardFinish', () => {
     ending = NO_ENDING,
     step = 3,
     account = ana,
+    answered = true,
   }: {
     selection?: DateSelection;
     ending?: EventEnding;
     step?: number;
     account?: typeof ana | null;
+    answered?: boolean;
   } = {}): Promise<void> {
     TestBed.inject(Session);
-    const asked = httpTesting.expectOne('/api/auth/session');
-    if (account) asked.flush(account);
-    else asked.flush(null, { status: 401, statusText: 'Unauthorized' });
+    sessionAsked = httpTesting.expectOne('/api/auth/session');
+    if (answered && account) sessionAsked.flush(account);
+    else if (answered) sessionAsked.flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
     fixture.componentRef.setInput('details', { organizerName: 'Ana', title: 'Cena de verano' });
@@ -552,6 +562,68 @@ describe('WizardFinish', () => {
       await render({ step: 4 });
 
       expect(button('Volver al paso 3')).toBeTruthy();
+    });
+  });
+
+  describe('until it is known who is signed in', () => {
+    const field = () => element().querySelector<HTMLInputElement>('#event-email');
+
+    async function answer(account: typeof ana | null): Promise<void> {
+      sessionAsked.flush(account);
+      await settle();
+      await fixture.whenStable();
+    }
+
+    it('asks for no email in a browser marked as signed in, and then shows its account', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      expect(field()).toBeNull();
+      expect(element().querySelector('app-continue-with-google')).toBeNull();
+      expect(text('.who')).toBe('');
+
+      await answer(ana);
+      expect(text('.who .email')).toBe(ana.email);
+    });
+
+    it('asks for the email once the browser turns out not to be signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await answer(null);
+
+      expect(field()).not.toBeNull();
+    });
+
+    it('asks for the email at once in a browser without the mark', async () => {
+      await render({ answered: false });
+
+      expect(field()).not.toBeNull();
+      await answer(null);
+    });
+
+    it('creates the event for the account found, when "Crear" is pressed before', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await create();
+      await answer(ana);
+
+      httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(createdEvents).toHaveLength(1);
+    });
+
+    it('asks for the email, sending nothing, when "Crear" is pressed before and nobody is signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      await create();
+      await answer(null);
+
+      expect(text('#event-email-error')).toBe('Revisa el email: no parece una dirección completa.');
+      expect(document.activeElement).toBe(field());
+      expect(events).toEqual(['sending true', 'sending false']);
     });
   });
 
