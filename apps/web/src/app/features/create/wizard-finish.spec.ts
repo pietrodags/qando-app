@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -6,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { googleSignInFailed, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -624,6 +625,62 @@ describe('WizardFinish', () => {
       expect(text('#event-email-error')).toBe('Revisa el email: no parece una dirección completa.');
       expect(document.activeElement).toBe(field());
       expect(events).toEqual(['sending true', 'sending false']);
+    });
+
+    it('says that it could not create the event when the session cannot be asked, and "Reintentar" asks again', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+      await create();
+      sessionAsked.error(new ProgressEvent('error'));
+      await settle();
+      // The step asks again by itself, and so does "Crear".
+      for (const again of httpTesting.match('/api/auth/session'))
+        again.error(new ProgressEvent('error'));
+      await settle();
+      await fixture.whenStable();
+
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+      expect(element().querySelector('#event-email-error')).toBeNull();
+
+      await click(button('Reintentar'));
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      await settle();
+      httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+      expect(createdEvents).toHaveLength(1);
+    });
+
+    it('says so too when other tabs sign in again and again meanwhile', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+      const session = TestBed.inject(Session);
+      await create();
+      const earlier = session.refresh();
+      const asked = httpTesting.expectOne('/api/auth/session');
+      sessionAsked.flush(ana);
+      await settle();
+      const again = httpTesting.match('/api/auth/session');
+      const later = session.refresh();
+      const last = httpTesting.expectOne('/api/auth/session');
+      for (const late of again) late.flush(ana);
+      await settle();
+      await fixture.whenStable();
+
+      expect(text('.failure')).toContain('No se ha podido crear el evento.');
+
+      asked.flush(ana);
+      last.flush(ana);
+      await Promise.all([earlier, later]);
+    });
+
+    it('takes away what came back from Google when somebody turns out to be signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      TestBed.inject(Location).replaceState(`/new#${googleSignInFailed}`);
+      await render({ answered: false });
+
+      await answer(ana);
+
+      expect(TestBed.inject(Location).path(true)).toBe('/new');
     });
   });
 

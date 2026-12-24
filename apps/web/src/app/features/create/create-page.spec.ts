@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { managementTokenSchema } from '@qando/contracts';
+import { managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -1235,6 +1235,20 @@ describe('CreatePage', () => {
       expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
       expect(shown(fixture, 'organizer-name')).toBe('');
       expect(openingDraft().details.title).toBe('Cena de verano');
+      expect(openingDraft().proposedName).toBeNull();
+    });
+
+    it('is forgotten too when "Crear" was pressed before the answer without a session', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      keptWithAnaProposed(3);
+      const fixture = await render();
+
+      await press(fixture, /^Crear$/);
+      http().expectOne('/api/auth/session').flush(null);
+      await answered(fixture);
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+
+      expect(shown(fixture, 'organizer-name')).toBe('');
       expect(openingDraft().proposedName).toBeNull();
     });
 

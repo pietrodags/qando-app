@@ -126,7 +126,8 @@ export class CreatePage {
   /**
    * Whoever the wizard went on with while something was on its way or a code was waited for takes
    * the name proposed over when that ends (`unlocked`): an account that signed in, or else the
-   * email a code was sent to (or failed to be). Otherwise another account or email forgets it.
+   * email a code was sent to (or failed to be). Otherwise another account or email, or none,
+   * forgets it.
    */
   private settleProposedName(
     proposed: ProposedName,
@@ -136,7 +137,7 @@ export class CreatePage {
   ): void {
     const email = account ? account.email : this.ending().email;
     if (email === proposed.email || locked) return;
-    if (unlocked) this.proposedName.set({ ...proposed, email });
+    if (unlocked && email) this.proposedName.set({ ...proposed, email });
     else this.forgetProposedName(proposed.name);
   }
 

@@ -17,6 +17,17 @@ import { requestFailure, waiting } from '../../core/api/request-failure';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 
+/**
+ * What went wrong at Google, from the address it leads back to: `googleSignInFailed`,
+ * `googleEmailNotVouched` or null. Taken off the address, so that it is told once.
+ */
+export function takeGoogleFailure(location: Location): string | null {
+  const fragment = location.path(true).split('#')[1];
+  if (fragment !== googleSignInFailed && fragment !== googleEmailNotVouched) return null;
+  location.replaceState(location.path(), '', location.getState());
+  return fragment;
+}
+
 /** Also for the browser to leave: whoever stops it stays on the page. */
 const LEAVING_LIMIT_MS = 10_000;
 
@@ -44,7 +55,7 @@ export class ContinueWithGoogle {
 
   private readonly notice = viewChild.required<ElementRef<HTMLElement>>('notice');
 
-  private readonly error = signal<unknown>(this.cameBackWith());
+  private readonly error = signal<unknown>(takeGoogleFailure(this.location));
   protected readonly failure = requestFailure(this.error);
   protected readonly failedKey = computed<string>(() =>
     this.error() === googleEmailNotVouched ? 'signIn.google.notVouched' : 'signIn.google.failed',
@@ -97,13 +108,5 @@ export class ContinueWithGoogle {
    */
   protected shownAgain({ persisted }: PageTransitionEvent): void {
     if (persisted) this.browser.reload();
-  }
-
-  /** Taken off the address, so that loading the page again does not say it again. */
-  private cameBackWith(): string | null {
-    const fragment = this.location.path(true).split('#')[1];
-    if (fragment !== googleSignInFailed && fragment !== googleEmailNotVouched) return null;
-    this.location.replaceState(this.location.path(), '', this.location.getState());
-    return fragment;
   }
 }

@@ -129,8 +129,8 @@
               </button>
             </p>
           </div>
-        } @else if (!asksForEmail()) {
-          <!-- As tall as the account to come, so that "Crear" stays where it is. -->
+        } @else if (waitsForAccount()) {
+          <!-- As tall as the account to come, its email on one line: "Crear" stays where it is. -->
           <div class="unseen" aria-hidden="true">
             <p class="email">&nbsp;</p>
             <p class="not-you">&nbsp;</p>

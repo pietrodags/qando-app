@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   Component,
   type ElementRef,
@@ -48,7 +49,7 @@ import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
 import { Tooltip } from '../../shared/ui/tooltip';
-import { ContinueWithGoogle } from '../sign-in/continue-with-google';
+import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
@@ -136,16 +137,20 @@ export class WizardFinish {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
+  /** False also while nobody can tell: the browser is marked as signed in and has no answer. */
+  private readonly nobodySignedIn = computed<boolean>(
+    () => !this.account() && (this.session.answered() || !markedSignedIn()),
+  );
   /**
-   * Not while a browser marked as signed in waits for its account: the page Google leads back to
-   * would offer to sign in once more.
+   * The page Google leads back to would offer to sign in once more. Not once the question got no
+   * answer: the email is then the way to go on.
    */
-  protected readonly asksForEmail = computed<boolean>(() => {
-    const account = this.account();
-    return account === null || (account === undefined && !markedSignedIn());
-  });
+  protected readonly waitsForAccount = computed<boolean>(
+    () => this.account() === undefined && !this.nobodySignedIn(),
+  );
   protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
@@ -155,11 +160,10 @@ export class WizardFinish {
   private readonly nameWrong = computed<boolean>(
     () => organizerNameProblem(this.details().organizerName) !== undefined,
   );
-  private readonly emailWrong = computed<boolean>(
-    () =>
-      this.asksForEmail() &&
-      !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
+  private readonly noAddress = computed<boolean>(
+    () => !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
   );
+  private readonly emailWrong = computed<boolean>(() => this.nobodySignedIn() && this.noAddress());
 
   protected readonly fields = form(
     this.ending,
@@ -236,6 +240,8 @@ export class WizardFinish {
       untracked(() => {
         if (this.code()) this.code.set(null);
         this.codeError.set(null);
+        // The button that would tell it is not there: it would, late, once signed out.
+        takeGoogleFailure(this.location);
       });
     });
   }
@@ -349,10 +355,11 @@ export class WizardFinish {
       }
     }
     const expired = account ?? shown;
-    // Pressed before it was known that nobody is signed in: the form had no email to check.
-    if (!expired && this.emailWrong()) {
-      this.emailRefused.set(true);
-      this.focusEmail();
+    // Pressed before it was known who is signed in: the form did not check the email.
+    if (!expired && this.noAddress()) {
+      this.failed.set(!this.nobodySignedIn());
+      this.emailRefused.set(this.emailWrong());
+      if (this.emailWrong()) this.focusEmail();
       return null;
     }
     if (!expired) {

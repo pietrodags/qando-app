@@ -126,6 +126,28 @@ describe('Session', () => {
   });
 
   describe('signedIn', () => {
+    it('takes ten seconds without an answer as none, and asks again', async () => {
+      vi.useFakeTimers();
+      try {
+        const session = TestBed.inject(Session);
+        const hanging = httpTesting.expectOne(sessionUrl);
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(session.account()).toBeUndefined();
+
+        await vi.advanceTimersByTimeAsync(1);
+        expect(hanging.cancelled).toBe(true);
+        expect(session.account()).toBeNull();
+        expect(session.answered()).toBe(false);
+
+        const signedIn = session.signedIn();
+        await vi.advanceTimersByTimeAsync(0);
+        httpTesting.expectOne(sessionUrl).flush(ana);
+        await expect(signedIn).resolves.toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('waits for the API’s answer', async () => {
       const session = TestBed.inject(Session);
       let answered: boolean | undefined;

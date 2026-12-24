@@ -15,6 +15,9 @@ type SessionChange = 'signed-in' | 'signed-out';
 
 const CHANNEL = 'qando.session';
 
+/** Past it the question counts as not answered: what waits for it is left to go on. */
+const QUESTION_LIMIT_MS = 10_000;
+
 /** Past it the deletion rejects, so the dialog that waits for it can be left again. */
 const DELETION_TIME_LIMIT_MS = 20_000;
 
@@ -176,7 +179,7 @@ export class Session {
     let account: SignedInAccount | null = null;
     let answered = true;
     try {
-      account = await this.api.send(sessionEndpoint, { params: {} });
+      account = await this.api.send(sessionEndpoint, { params: {}, within: QUESTION_LIMIT_MS });
     } catch {
       answered = false;
     }
