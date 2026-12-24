@@ -24,7 +24,6 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /** Only the ones this page alone keeps, in a browser that refuses its storage. */
   forgetUnstored(): void {
     this.unstored.clear();
   }
