@@ -34,7 +34,7 @@ export class Session {
   private readonly hasAnswer = signal(false);
   /**
    * False until the API first answers and while the last `ask` got no answer (`account` is then
-   * `null` all the same).
+   * `null` all the same); a sign-out is an answer too.
    */
   readonly answered = this.hasAnswer.asReadonly();
 
@@ -169,6 +169,7 @@ export class Session {
     const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
     if (!found || look !== this.looks || turn !== this.turn) return;
     this.turn++;
+    this.hasAnswer.set(true);
     if (found.email !== this.known()?.email) this.known.set(found);
   }
 

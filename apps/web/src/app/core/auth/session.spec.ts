@@ -678,6 +678,23 @@ describe('Session', () => {
       expect(session.account()).toEqual(luis);
     });
 
+    it('has an answer once it finds an account, though another question failed meanwhile', async () => {
+      const session = await sessionAnswered(ana);
+      void session.refresh();
+      const failing = httpTesting.expectOne(sessionUrl);
+      comesToTheFront();
+      const found = httpTesting.expectOne((request) => request !== failing.request);
+
+      failing.error(new ProgressEvent('error'));
+      await settle();
+      expect(session.answered()).toBe(false);
+      found.flush(luis);
+      await settle();
+
+      expect(session.account()).toEqual(luis);
+      expect(session.answered()).toBe(true);
+    });
+
     it('takes a late answer without a session as about the one before', async () => {
       const session = await sessionAnswered(ana);
       const sent = session.sendDeletionCode();
