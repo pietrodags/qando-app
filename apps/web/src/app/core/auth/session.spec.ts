@@ -447,7 +447,7 @@ describe('Session', () => {
     it('gives the account the name, and takes the account as the API answers it', async () => {
       const session = await sessionAnswered(ana);
 
-      const changed = session.changeName('Ana María');
+      const changed = session.changeName('  Ana María ');
       const request = httpTesting.expectOne({ method: 'PATCH', url: nameUrl });
       expect(request.request.body).toEqual({ name: 'Ana María' });
       expect(session.account()).toEqual(ana);
@@ -661,20 +661,22 @@ describe('Session', () => {
         await settle();
       }
 
-      it('counts that name, found later, as none', async () => {
+      it('shows that name, found later, and does not count it as settled', async () => {
         await find(an);
-        expect(session.account()).toEqual(nameless);
+        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('');
 
         const refreshed = session.refresh();
         httpTesting.expectOne(sessionUrl).flush(an);
         await refreshed;
-        expect(session.account()).toEqual(nameless);
+        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('');
       });
 
       it('takes any other name found', async () => {
         await find(ana);
 
-        expect(session.account()).toEqual(ana);
+        expect(session.settledName()).toBe('Ana');
       });
 
       it('takes the same name in another account', async () => {
@@ -682,7 +684,7 @@ describe('Session', () => {
         httpTesting.expectOne(sessionUrl).flush({ email: 'bea@example.com', name: 'An' });
         await refreshed;
 
-        expect(session.account()?.name).toBe('An');
+        expect(session.settledName()).toBe('An');
       });
 
       it('takes it once sent again and found saved', async () => {
@@ -694,7 +696,7 @@ describe('Session', () => {
         httpTesting.expectOne(sessionUrl).flush(an);
 
         await expect(again).resolves.toBe(true);
-        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('An');
       });
 
       it('takes it, given elsewhere, once another was saved', async () => {
@@ -704,7 +706,7 @@ describe('Session', () => {
 
         await find(an);
 
-        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('An');
       });
 
       it('takes it, given elsewhere, once another was found saved', async () => {
@@ -716,10 +718,10 @@ describe('Session', () => {
 
         await find(an);
 
-        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('An');
       });
 
-      it('counts as none too the one the account menu could not give', async () => {
+      it('does not count as settled either one the account menu could not give', async () => {
         const changed = session.changeName('Anna');
         httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
         await settle();
@@ -728,7 +730,7 @@ describe('Session', () => {
 
         await find({ ...ana, name: 'Anna' });
 
-        expect(session.account()).toEqual(nameless);
+        expect(session.settledName()).toBe('');
       });
 
       it('goes on with the name found while it was being sent', async () => {
@@ -744,7 +746,7 @@ describe('Session', () => {
 
         await find(an);
 
-        expect(session.account()).toEqual(an);
+        expect(session.settledName()).toBe('An');
       });
     });
 

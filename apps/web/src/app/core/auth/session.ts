@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DOCUMENT, DestroyRef, Service, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import {
   changeNameEndpoint,
   deleteAccountEndpoint,
@@ -35,6 +35,19 @@ export class Session {
   private readonly known = signal<SignedInAccount | null | undefined>(undefined);
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
+  /** Names sent for an account without one, each with its email, and not seen saved. */
+  private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
+  /**
+   * The account's name, for a page that asks for it when there is none: empty also while the name
+   * it has is one this tab sent and did not see saved, as the person may have corrected it since.
+   */
+  readonly settledName = computed<string>(() => {
+    const account = this.known();
+    const inDoubt = this.unconfirmed().some(
+      ({ email, name }) => email === account?.email && name === account.name,
+    );
+    return account && !inDoubt ? account.name : '';
+  });
   private readonly hasAnswer = signal(false);
   /** False while `account` is `undefined`, or `null` only because the API did not answer. */
   readonly answered = this.hasAnswer.asReadonly();
@@ -46,11 +59,6 @@ export class Session {
   private turn = 0;
   private looks = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
-  /**
-   * Names sent for an account without one and not seen saved. Found later on that account, such a
-   * name counts as none (`heard`): the person may have corrected it since.
-   */
-  private notGiven: readonly SignedInAccount[] = [];
   private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
@@ -105,12 +113,13 @@ export class Session {
   }
 
   /**
-   * For a name without spaces around it. False when the server knew no session any more, which
-   * this browser then forgets (`unlessEnded`). Rejects when the name was refused, or when neither
-   * the answer, within `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
+   * False when the server knew no session any more, which this browser then forgets
+   * (`unlessEnded`). Rejects when the name was refused, or when neither the answer, within
+   * `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
    */
-  async changeName(name: string): Promise<boolean> {
-    this.notGiven = this.notGiven.filter((account) => account.name !== name);
+  async changeName(typed: string): Promise<boolean> {
+    const name = typed.trim();
+    this.unconfirmed.update((names) => names.filter((sent) => sent.name !== name));
     const turn = this.turn;
     let account: SignedInAccount | null;
     try {
@@ -122,18 +131,19 @@ export class Session {
         }),
       );
     } catch (error) {
-      // Its answer may have been lost, the name saved.
       const found = await this.learn();
       if (found?.name !== name) {
         const known = this.known();
-        if (known?.name === '') this.notGiven = [...this.notGiven, { ...known, name }];
+        if (known && !this.settledName()) {
+          this.unconfirmed.update((names) => [...names, { ...known, name }]);
+        }
         throw error;
       }
-      this.notGiven = [];
+      this.unconfirmed.set([]);
       return true;
     }
     if (account === null) return false;
-    this.notGiven = [];
+    this.unconfirmed.set([]);
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
@@ -149,7 +159,7 @@ export class Session {
    */
   async giveName(name: string): Promise<boolean> {
     await this.learn();
-    return this.known()?.name ? true : this.changeName(name);
+    return this.settledName() ? true : this.changeName(name);
   }
 
   /**
@@ -238,8 +248,7 @@ export class Session {
     this.turn++;
     this.hasAnswer.set(true);
     const known = this.known();
-    const heard = this.heard(found);
-    if (heard.email !== known?.email || heard.name !== known.name) this.known.set(heard);
+    if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
     return found;
   }
 
@@ -256,14 +265,7 @@ export class Session {
     if (turn !== this.turn) return;
     this.onItsWay = false;
     this.hasAnswer.set(answered);
-    this.known.set(account && this.heard(account));
-  }
-
-  private heard(account: SignedInAccount): SignedInAccount {
-    const notGiven = this.notGiven.some(
-      ({ email, name }) => email === account.email && name === account.name,
-    );
-    return notGiven ? { ...account, name: '' } : account;
+    this.known.set(account);
   }
 }
 

@@ -148,7 +148,7 @@ export class WizardFinish {
   protected readonly waitsForAccount = computed<boolean>(
     () => this.account() === undefined && !this.nobodySignedIn(),
   );
-  private readonly accountName = computed<string>(() => this.account()?.name.trim() ?? '');
+  private readonly accountName = computed<string>(() => this.session.settledName().trim());
   private readonly asksName = computed<boolean>(
     () => this.accountName() === '' && !this.waitsForAccount(),
   );
@@ -352,6 +352,7 @@ export class WizardFinish {
     this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
+    let name = this.accountName();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
       // Pressed before it was known who is signed in: the form did not check the name.
@@ -359,6 +360,7 @@ export class WizardFinish {
         this.refuse();
         return null;
       }
+      name = this.accountName();
       const sent = await this.sendEvent();
       if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
       await this.session.refresh();
@@ -381,7 +383,7 @@ export class WizardFinish {
     }
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
     // The code names the account with it should the account be made anew.
-    if (expired.name) this.setName(expired.name);
+    if (name) this.setName(name);
     await this.sendCode(expired.email, true);
     return null;
   }
@@ -451,7 +453,7 @@ export class WizardFinish {
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(this.details().organizerName.trim());
+        const named = await this.session.giveName(this.details().organizerName);
         if (!named) return 'signed-out';
       }
       const answer = await this.api.send(createEventEndpoint, {

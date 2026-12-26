@@ -149,17 +149,16 @@ describe('AccountNameField', () => {
     expect(TestBed.inject(Session).account()?.name).toBe('Ana María');
   });
 
-  it.each(['Ana', ' Ana '])(
-    'closes sending nothing when the name is the same (%j)',
-    async (name) => {
-      await render();
+  it('sends the name shown as any other: the account may have another by then', async () => {
+    await render();
 
-      await type(name);
-      await press();
+    const request = await saveUnanswered('Ana');
 
-      expect(closed).toBe(1);
-    },
-  );
+    expect(request.request.body).toEqual({ name: 'Ana' });
+    request.flush(ana);
+    await answered();
+    expect(closed).toBe(1);
+  });
 
   it.each([
     ['', 'Escribe tu nombre.'],
@@ -223,18 +222,6 @@ describe('AccountNameField', () => {
     fixture.detectChanges();
     expect(said()).toBeUndefined();
     sent().flush({ ...ana, name: 'Ana María' });
-    await answered();
-    expect(closed).toBe(1);
-  });
-
-  it('sends the name shown too after one not saved: that one may have been saved', async () => {
-    await render();
-    await notSaved(await saveUnanswered('Ana María'));
-
-    const request = await saveUnanswered('Ana');
-
-    expect(request.request.body).toEqual({ name: 'Ana' });
-    request.flush(ana);
     await answered();
     expect(closed).toBe(1);
   });
