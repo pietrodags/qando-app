@@ -898,6 +898,57 @@ describe('WizardFinish', () => {
         expect(createdEvents).toHaveLength(1);
       });
 
+      describe('once the answer to the name sent was lost', () => {
+        beforeEach(async () => {
+          await render({ account: nameless });
+          await typeName('An');
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush(nameless);
+          await settle();
+          httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+          await settle();
+          httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+          await answered();
+          await typeName('Ana');
+        });
+
+        it('keeps the name corrected in its field when the one sent turns out saved', async () => {
+          document.cookie = `${signedInMark}=1; path=/`;
+          window.dispatchEvent(new Event('online'));
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+          expect(TestBed.inject(Session).account()?.name).toBe('An');
+
+          expect(nameField().value).toBe('Ana');
+          expect(element().querySelector('.who-name')).toBeNull();
+        });
+
+        it('keeps it too when it cannot be saved either', async () => {
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await settle();
+          httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+          await settle();
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+
+          httpTesting.expectNone(createRequest);
+          expect(nameField().value).toBe('Ana');
+        });
+
+        it('reads the name of another account that signs in', async () => {
+          const signedIn = TestBed.inject(Session).refresh();
+          httpTesting
+            .expectOne('/api/auth/session')
+            .flush({ email: 'bea@example.com', name: 'Bea' });
+          await signedIn;
+          await answered();
+
+          expect(hasNameField()).toBe(false);
+          expect(text('.who-name')).toBe('Bea');
+        });
+      });
+
       it('leaves the name the account was given elsewhere meanwhile, and creates the event in it', async () => {
         await render({ account: nameless });
         await typeName('Ana');

@@ -46,7 +46,7 @@ export class Session {
   private turn = 0;
   private looks = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
-  /** Names this tab sent and does not know to be saved: found later, nobody gave them elsewhere. */
+  /** Names whose sending failed: one of them found on the account is taken for this tab's own. */
   private readonly unconfirmed = new Set<string>();
   private onItsWay = false;
   private asking = this.ask();
