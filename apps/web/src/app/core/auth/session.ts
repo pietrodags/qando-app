@@ -47,8 +47,8 @@ export class Session {
   private looks = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
   /**
-   * What `giveName` sent and could not see saved. Found later on its account, such a name counts as
-   * none (`heard`): the person was told it was not saved, and may have corrected it since.
+   * Names sent for an account without one and not seen saved. Found later on that account, such a
+   * name counts as none (`heard`): the person may have corrected it since.
    */
   private notGiven: readonly SignedInAccount[] = [];
   private onItsWay = false;
@@ -124,7 +124,11 @@ export class Session {
     } catch (error) {
       // Its answer may have been lost, the name saved.
       const found = await this.learn();
-      if (found?.name !== name) throw error;
+      if (found?.name !== name) {
+        const known = this.known();
+        if (known?.name === '') this.notGiven = [...this.notGiven, { ...known, name }];
+        throw error;
+      }
       this.notGiven = [];
       return true;
     }
@@ -145,14 +149,7 @@ export class Session {
    */
   async giveName(name: string): Promise<boolean> {
     await this.learn();
-    const account = this.known();
-    if (account?.name) return true;
-    try {
-      return await this.changeName(name);
-    } catch (error) {
-      if (account) this.notGiven = [...this.notGiven, { ...account, name }];
-      throw error;
-    }
+    return this.known()?.name ? true : this.changeName(name);
   }
 
   /**

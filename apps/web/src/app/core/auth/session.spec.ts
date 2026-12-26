@@ -706,6 +706,46 @@ describe('Session', () => {
 
         expect(session.account()).toEqual(an);
       });
+
+      it('takes it, given elsewhere, once another was found saved', async () => {
+        const changed = session.changeName('Ana');
+        httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(sessionUrl).flush(ana);
+        await changed;
+
+        await find(an);
+
+        expect(session.account()).toEqual(an);
+      });
+
+      it('counts as none too the one the account menu could not give', async () => {
+        const changed = session.changeName('Anna');
+        httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        await expect(changed).rejects.toMatchObject({ status: 0 });
+
+        await find({ ...ana, name: 'Anna' });
+
+        expect(session.account()).toEqual(nameless);
+      });
+
+      it('goes on with the name found while it was being sent', async () => {
+        const again = session.giveName('An');
+        httpTesting.expectOne(sessionUrl).flush(nameless);
+        await settle();
+        const request = httpTesting.expectOne(nameUrl);
+        await find(an);
+        request.error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        await expect(again).rejects.toMatchObject({ status: 0 });
+
+        await find(an);
+
+        expect(session.account()).toEqual(an);
+      });
     });
 
     it('leaves the name the account was given elsewhere meanwhile', async () => {
