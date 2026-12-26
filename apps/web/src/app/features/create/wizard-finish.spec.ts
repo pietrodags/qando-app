@@ -804,8 +804,6 @@ describe('WizardFinish', () => {
         await render({ account: nameless });
         await typeName(' Ana María ');
         await create();
-        httpTesting.expectOne('/api/auth/session').flush(nameless);
-        await settle();
       }
 
       async function answered(): Promise<void> {
@@ -817,7 +815,7 @@ describe('WizardFinish', () => {
         await createNamed();
 
         const naming = httpTesting.expectOne(changeName);
-        expect(naming.request.body).toEqual({ name: 'Ana María' });
+        expect(naming.request.body).toEqual({ name: 'Ana María', ifStill: nameless });
         httpTesting.expectNone(createRequest);
         naming.flush(anaMaria);
         await answered();
@@ -856,8 +854,6 @@ describe('WizardFinish', () => {
         await render({ account: nameless });
         await typeName('An');
         await create();
-        httpTesting.expectOne('/api/auth/session').flush(nameless);
-        await settle();
         httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
         await settle();
         httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
@@ -865,10 +861,10 @@ describe('WizardFinish', () => {
         await typeName('Ana');
         await create();
 
-        httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+        httpTesting.expectOne(changeName).flush({ ...ana, name: 'An' });
         await settle();
         const naming = httpTesting.expectOne(changeName);
-        expect(naming.request.body).toEqual({ name: 'Ana' });
+        expect(naming.request.body).toEqual({ name: 'Ana', ifStill: { ...ana, name: 'An' } });
         naming.flush(ana);
         await answered();
         httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
@@ -882,8 +878,6 @@ describe('WizardFinish', () => {
           await render({ account: nameless });
           await typeName('An');
           await create();
-          httpTesting.expectOne('/api/auth/session').flush(nameless);
-          await settle();
           httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
           await settle();
           httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
@@ -903,8 +897,6 @@ describe('WizardFinish', () => {
 
         it('keeps it too when it cannot be saved either', async () => {
           await create();
-          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
-          await settle();
           httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
           await settle();
           httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
@@ -920,8 +912,6 @@ describe('WizardFinish', () => {
           httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
           await answered();
           await create();
-          httpTesting.expectOne('/api/auth/session').flush(null);
-          await settle();
           httpTesting
             .expectOne(changeName)
             .flush(
@@ -967,7 +957,7 @@ describe('WizardFinish', () => {
         await typeName('Ana');
         await create();
 
-        httpTesting.expectOne('/api/auth/session').flush(anaMaria);
+        httpTesting.expectOne(changeName).flush(anaMaria);
         await answered();
 
         httpTesting.expectNone(changeName);
