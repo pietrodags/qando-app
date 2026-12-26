@@ -8,6 +8,7 @@ import {
 import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
 import type { Mailbox } from '../mailbox/mailbox.js';
+import { openAccountMenu } from './account-name.steps.js';
 import {
   scenarioHeaders,
   sessionCookie,
@@ -438,12 +439,7 @@ Given(
 );
 
 When('I choose {string} in the header menu', async ({ page }, name: string) => {
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: /^Cuenta de / })
-    .click();
-  const menu = page.locator('#account-menu');
-  await expect(menu).toBeVisible();
+  const menu = await openAccountMenu(page);
   // The open menu is a state this step leaves, so it is checked here.
   await expectAccessible(page);
   await menu

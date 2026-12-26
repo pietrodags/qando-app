@@ -4,7 +4,8 @@ Feature: The account's name
   so that my events show the name I choose.
 
   Background:
-    Given I am signed in as "ana@example.com" with the name "Ana"
+    Given today is "2026-06-15" in "Europe/Madrid"
+    And I am signed in as "ana@example.com" with the name "Ana"
 
   Scenario: The account menu shows my name and email
     When I open the account menu
@@ -25,3 +26,17 @@ Feature: The account's name
       | name |
       |      |
       | A    |
+
+  Scenario: An account without a name takes one in the menu
+    Given I am signed in as "bea@example.com"
+    When I open the account menu
+    Then I see the name "Sin nombre" over the email "bea@example.com"
+    When I change my name to "Bea" in the account menu
+    Then the account menu shows "Bea", also after a reload
+
+  Scenario: A name changed in another tab is learned when this one comes back to the front
+    Given I have opened the creation wizard
+    And the header shows that I am signed in as "Ana"
+    When I change my name to "Ana María" in another tab
+    Then the header shows that I am signed in as "Ana María"
+    And the account menu shows "Ana María"

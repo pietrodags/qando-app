@@ -28,7 +28,7 @@ async function fillWizard(
   rows: readonly OptionRow[],
   name?: string,
 ): Promise<void> {
-  await reachLastStep(wizard, title, rows, name);
+  myEvent.name = await reachLastStep(wizard, title, rows, name);
   myEvent.title = title;
   myEvent.dates = [...new Set(rows.map((row) => row.dates))];
 }
@@ -410,6 +410,19 @@ When('I press "Reintentar"', async ({ page }) => {
   await currentStep(page).getByRole('button', { name: 'Reintentar', exact: true }).click();
 });
 
+Then(
+  'the participation link says {string}',
+  async ({ page, otherBrowsers, baseURL, address, clock }, text: string) => {
+    const headers = pageHeaders(baseURL, address, clock);
+    const participant = await openAsParticipant(await createdId(page), otherBrowsers, headers);
+    await expect(participant.page.locator('main')).toContainText(text);
+  },
+);
+
+Then('I own no event', async ({ seeder, mailbox, mySession }) => {
+  expect(await seeder.eventsOwnedBy(mailbox.addressOf(mySession.email))).toBe(0);
+});
+
 Then('I own exactly one event', async ({ seeder, mailbox, mySession }) => {
   expect(await seeder.eventsOwnedBy(mailbox.addressOf(mySession.email))).toBe(1);
 });
@@ -428,7 +441,9 @@ Then('the wizard still holds everything I entered', async ({ page, myEvent }) =>
   await expect(deadlineField(page).getByRole('combobox', { name: 'Día' })).toBeEnabled();
   if (myEvent.note) await expect(noteField(page)).toHaveValue(myEvent.note);
   else await expect(noteToggle(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect(currentStep(page).getByLabel('Tu nombre')).toHaveValue('Ana');
+  if (myEvent.name) {
+    await expect(currentStep(page).getByLabel('Tu nombre')).toHaveValue(myEvent.name);
+  }
   const back = (step: number): Locator =>
     currentStep(page).getByRole('button', { name: `Volver al paso ${String(step)}`, exact: true });
   await back(2).click();

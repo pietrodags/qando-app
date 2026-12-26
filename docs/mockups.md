@@ -49,4 +49,4 @@ Built with the same card, tokens and components as the screens above:
 - **Sign in with a code** (HU01): email → 6-digit code, with resend countdown and errors.
 - **Management page** (HU04, HU08, HU09): links, share block, confirm a date, deadline controls, edit options, cancel, email states.
 - **Mis eventos** (HU04): list of the account's events with title, state and deadline.
-- **Perfil** (HU02): name and email of the account.
+- **The account menu** (HU02): the account's name over its email, changed there, in its own row.

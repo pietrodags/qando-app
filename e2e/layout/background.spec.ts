@@ -39,19 +39,15 @@ for (const screen of textScreens) {
   test.describe(`at ${screen.width}×${screen.height}`, () => {
     test.use({ viewport: screen });
 
-    test(`At ${screen.width}×${screen.height}, the words of a page being built read at 4.5:1 on every colour behind them`, async ({
+    test(`At ${screen.width}×${screen.height}, the account’s initial reads at 4.5:1 on every colour behind it`, async ({
       page,
     }) => {
       await page.route('**/api/auth/session', (route) =>
         route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
       );
-      await page.goto('/profile');
+      await page.goto('/new');
       await drawn(page);
-      await expectReadableOnTheDrawing(page, [
-        page.getByRole('heading', { name: 'Perfil' }),
-        page.getByText('Esta página está en construcción.'),
-        page.locator('app-account-menu .account'),
-      ]);
+      await expectReadableOnTheDrawing(page, [page.locator('app-account-menu .account')]);
     });
 
     test(`At ${screen.width}×${screen.height}, on the drawing, "Entrar" reads at 4.5:1 and the waves' button, where shown, at 3:1`, async ({

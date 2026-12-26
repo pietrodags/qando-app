@@ -12,7 +12,7 @@ Feature: Sign in with Google
     And I have reached the last step of the creation wizard without giving my name
     When I press "Continuar con Google"
     Then the last step shows my email "ana@gmail.com" as text, not as a field
-    And the name field holds "Ana"
+    And the last step shows the name "Ana" over the email "ana@gmail.com", and asks for no name
     When I press "Crear"
     Then I see the "¡Hecho!" step without being asked for a code
     And the event is owned by the account "ana@gmail.com"

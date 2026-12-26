@@ -191,7 +191,7 @@ async function toLastStep(page: Page): Promise<void> {
   await currentStep(page).getByRole('button', { name: 'sábado, 20 de junio', exact: true }).click();
   await currentStep(page).getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(currentStep(page)).toHaveAccessibleName('último paso');
-  await currentStep(page).locator('#organizer-name').fill('Ana');
+  await expect(currentStep(page).getByText('ana@example.com', { exact: true })).toBeVisible();
   await stepsSettled(page);
 }
 
@@ -360,7 +360,7 @@ test.describe('as one card, from the top of the page', () => {
   test('the wizard and "¡Hecho!", either way', async ({ page }) => {
     await toLastStep(page);
 
-    await expectOneCard(page, { going: stepCard, coming: done, held: '#organizer-name' }, () =>
+    await expectOneCard(page, { going: stepCard, coming: done, held: '.who-name' }, () =>
       currentStep(page).getByRole('button', { name: 'Crear', exact: true }).click(),
     );
     await expect(page.locator(steps)).toHaveCount(0);

@@ -7,7 +7,6 @@ import { sidewaysOverflow } from './page-overflow.js';
 const longEmail =
   'antiguos.alumnos.del.instituto.de.la.promocion.de.1998@correo-del-instituto.example.com';
 
-/** Opens the sign-in page; a code asked is "sent", and only 482915 signs in. */
 async function open(page: Page, query = ''): Promise<void> {
   await page.route('**/api/auth/sign-in-code', (route) =>
     route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
@@ -27,8 +26,8 @@ async function open(page: Page, query = ''): Promise<void> {
           json: { error: { code: 'WRONG_CODE', message: 'x', details: [], attemptsLeft: 4 } },
         });
   });
-  // "Mis eventos", where signing in leads: an account with no events yet.
   await page.route('**/api/me/events', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/me/connected-apps', (route) => route.fulfill({ json: [] }));
   await page.goto(`/sign-in${query}`);
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
 }
@@ -73,7 +72,7 @@ test('signing in needs the keyboard alone, and opens "Mis eventos"', async ({ pa
 });
 
 test('a pasted code with spaces signs in, back on the page that asked for it', async ({ page }) => {
-  await open(page, '?returnTo=%2Fprofile');
+  await open(page, '?returnTo=%2Fconnected-apps');
   await page.getByLabel('Tu email').fill('ana@example.com');
   await page.getByRole('button', { name: 'Enviar código' }).click();
 
@@ -88,7 +87,7 @@ test('a pasted code with spaces signs in, back on the page that asked for it', a
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
   });
 
-  await expect(page.getByRole('heading', { name: 'Perfil' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Apps conectadas' })).toBeVisible();
   // In place of the sign-in page: going back does not return to the code.
   await page.goBack();
   expect(new URL(page.url()).pathname).not.toBe('/sign-in');
