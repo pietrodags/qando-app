@@ -35,7 +35,7 @@ export class Session {
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
   /**
-   * Names whose sending failed, which may be saved all the same, each with the email of its
+   * Names whose sending rejected, which may be saved all the same, each with the email of its
    * account, without a settled name then. Only a later sending clears them: one found by any other
    * question stays in doubt.
    */
@@ -58,7 +58,6 @@ export class Session {
    */
   private turn = 0;
   private looks = 0;
-  private sendings = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
   private onItsWay = false;
   private asking = this.ask();
@@ -115,8 +114,9 @@ export class Session {
 
   /**
    * False when the server knew no session any more, which this browser then forgets
-   * (`unlessEnded`). Rejects when the name was refused, or when neither the answer, within
-   * `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
+   * (`unlessEnded`). Rejects when the name was refused, or when it could not be seen saved: no
+   * answer within `CHANGE_TIME_LIMIT_MS`, or one that came once something else had been learned,
+   * and the account asked for then does not say it.
    */
   async changeName(typed: string): Promise<boolean> {
     return (await this.sendName(typed.trim())) !== null;
@@ -169,8 +169,10 @@ export class Session {
   private async sendName(name: string, ifStill?: SignedInAccount): Promise<SignedInAccount | null> {
     const sentTo = ifStill ?? this.known();
     const settled = this.settledName() !== '';
+    const doubt = () => {
+      if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
+    };
     const turn = this.turn;
-    const sending = ++this.sendings;
     let account: SignedInAccount | null;
     try {
       account = await this.unlessEnded(
@@ -182,7 +184,7 @@ export class Session {
       );
     } catch (error) {
       const found = await this.learn();
-      if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
+      doubt();
       if (found?.name !== name) throw error;
       this.confirm(found);
       return found;
@@ -191,11 +193,10 @@ export class Session {
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
-    } else if (!(await this.learn())) {
-      // What was learned or sent since may be newer than this answer.
-      const newer = sending !== this.sendings || !sentTo || !same(this.known(), sentTo);
-      if (newer || account.email !== sentTo.email) return account;
-      this.known.set(account);
+    } else if (!(await this.learn()) && this.known()?.email === account.email) {
+      // What was learned since the sending may be newer than its answer, and nothing says.
+      doubt();
+      throw new Error('The name of the account could not be checked');
     }
     if (account.name === name) this.confirm(account);
     return account;
