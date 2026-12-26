@@ -19,7 +19,7 @@ const CHANNEL = 'qando.session';
 /** Past it the question counts as not answered: what waits for it is left to go on. */
 const QUESTION_LIMIT_MS = 10_000;
 
-/** Past it a change of the account rejects, so what waits for it can be left again. */
+/** Past it the request that changes the account is given up: what waits for it cannot be left. */
 const CHANGE_TIME_LIMIT_MS = 20_000;
 
 /**
