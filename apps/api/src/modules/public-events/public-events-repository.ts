@@ -11,7 +11,6 @@ export function createPublicEvents(db: Database): PublicEvents {
         where: eq(events.publicId, publicId),
         columns: {
           title: true,
-          organizerName: true,
           note: true,
           deadline: true,
           timeZone: true,
@@ -20,16 +19,18 @@ export function createPublicEvents(db: Database): PublicEvents {
           closesAt: true,
         },
         with: {
+          owner: { columns: { name: true } },
           options: { orderBy: asc(options.position) },
           confirmation: { columns: {}, with: { option: true } },
         },
       });
       if (event) {
-        const { options: offered, confirmation, ...shown } = event;
+        const { owner, options: offered, confirmation, ...shown } = event;
         return {
           status: 'found',
           event: {
             ...shown,
+            organizerName: owner.name,
             options: offered.map(optionFromRow),
             confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,
           },

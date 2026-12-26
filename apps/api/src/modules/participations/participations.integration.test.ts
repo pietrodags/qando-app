@@ -59,7 +59,6 @@ describe('participations against PostgreSQL', () => {
         publicId: token(),
         resultsId: token(),
         managementTokenHash: token(),
-        organizerName: 'Ana',
         organizerEmail: 'ana@example.com',
         title: 'Cena de verano',
         timeZone: 'Europe/Madrid',

@@ -114,7 +114,7 @@ Approved on 2026-11-02 and created as issues #1–#90 in `qando-app` (issue numb
 | 78 | Feature HU04 green | HU04 | Must | tests | `hu04-manage-event.feature` passes locally and in CI (on the public URL: the smoke feature and #34) |
 | 79 | Scheduled "voting closed" email at the deadline (not sent if confirmed or cancelled) | HU09 | Must | backend, integration | Tests: sent once after the deadline; rescheduled on extend; skipped on confirm or cancel |
 | 80 | Feature HU09 complete and one controlled real send in the deployed environment | HU09 | Must | tests | Every scenario of `hu09-emails.feature` passes; real send recorded |
-| 81 | API and page: profile (see the account, edit the name) | HU02 | Should | backend, frontend | Validation (empty, > 30 characters); new name prefilled in the next event |
+| 81 | Account menu: the account's name, and changing it there for every event | HU02 | Should | backend, frontend | Validation (empty, > 30 characters) |
 | 82 | Feature HU02 green | HU02 | Should | tests | `hu02-profile.feature` passes |
 | 83 | Transitions and micro-interactions with reduced motion | Cross-cutting | Should | frontend, a11y | Step transitions and feedback use motion tokens; none with reduced motion |
 | 84 | Final accessibility review (WCAG 2.2 AA) of every view | Cross-cutting | Must | a11y | Checklist per view recorded; no open blocking issue |

@@ -98,7 +98,7 @@ describe('the migration that gives every event an owner', () => {
     expect(ownerOf.get(first)).toEqual({
       event: first,
       email: 'ana@example.com',
-      name: 'Ana',
+      name: 'Ana G.',
       email_verified: true,
     });
     expect(ownerOf.get(second)?.email).toBe('ana@example.com');
@@ -166,6 +166,53 @@ describe('the migration that queues "voting closed" for the events still open', 
         status: 'pending',
         attempts: 0,
       },
+    ]);
+  });
+});
+
+describe('the migration that leaves the organizer name to the account', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let earlier: string;
+
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    earlier = await migrationsBefore('0012_organizer_name_of_the_account');
+    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES
+         ('ana', 'Anita', 'ana@example.com', true), ('bea', 'Bea', 'bea@example.com', true),
+         ('carla', '', 'carla@example.com', true)`,
+    );
+  });
+
+  afterAll(async () => {
+    await pool.end();
+    await database.drop();
+    await rm(earlier, { recursive: true, force: true });
+  });
+
+  const eventNamed = (ownerId: string, organizerName: string, createdAt: string) =>
+    pool.query(
+      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,
+         organizer_email, title, time_zone, deadline, closes_at, anonymous, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'ana@example.com', 'Cena', 'Europe/Madrid', '2026-12-01',
+         '2026-12-01T22:59:59.999Z', false, $6)`,
+      [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
+    );
+
+  it('names each account after its most recently created event, and keeps the name of one without events', async () => {
+    await eventNamed('ana', 'Ana María', '2026-06-02T10:00:00Z');
+    await eventNamed('ana', 'Ana', '2026-06-01T10:00:00Z');
+
+    await runMigrations(pool);
+
+    const named = await pool.query('SELECT id, name FROM users ORDER BY id');
+    expect(named.rows).toEqual([
+      { id: 'ana', name: 'Ana María' },
+      { id: 'bea', name: 'Bea' },
+      { id: 'carla', name: '' },
     ]);
   });
 });

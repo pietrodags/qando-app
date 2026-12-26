@@ -504,6 +504,30 @@ When(
   },
 );
 
+When(
+  'the assistant creates the event {string} in the name of {string}',
+  async ({ assistants, seeder }, title: string, organizerName: string) => {
+    await create({ assistants, seeder }, { ...validEvent(title), organizerName });
+  },
+);
+
+Then(
+  'the voting page of the event created says {string}',
+  async ({ page, assistants }, text: string) => {
+    await page.goto(created(lastCreation(assistants).answer).votingLink);
+    await expect(page.locator('main')).toContainText(text);
+  },
+);
+
+Then(
+  'the answer says that the event goes in the name of the account, {string}, and not {string}',
+  ({ assistants }, name: string, sent: string) => {
+    expect(answered(lastCreation(assistants).answer).text).toContain(
+      `Los participantes verán el nombre de tu cuenta, «${name}», y no «${sent}»`,
+    );
+  },
+);
+
 const dayAfter = (date: string, days: number): string =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 

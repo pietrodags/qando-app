@@ -5,6 +5,7 @@ import { capabilityRateLimit } from './http/rate-limit.js';
 import { routePath } from './http/route-path.js';
 import { sessionReader, type Sessions } from './http/session.js';
 import { trustedProxies } from './http/trusted-proxies.js';
+import { accountNameRouter, type AccountNames } from './modules/auth/account-name.js';
 import { accountDeletionRouter, type AccountDeletion } from './modules/auth/account-deletion.js';
 import {
   connectedApplicationsRouter,
@@ -47,6 +48,7 @@ export interface AppDependencies {
   sessions: Sessions;
   signInCodes: SignInCodes;
   googleSignIn: GoogleSignIn;
+  accountNames: AccountNames;
   accountDeletion: AccountDeletion;
   authorizationServer: RequestHandler;
   connectionRequests: ConnectionRequests;
@@ -70,6 +72,7 @@ export function createApp({
   sessions,
   signInCodes,
   googleSignIn,
+  accountNames,
   accountDeletion,
   authorizationServer,
   connectionRequests,
@@ -92,6 +95,7 @@ export function createApp({
   app.use(googleSignInRouter(googleSignIn, sessions));
   app.use(signOutRouter(sessions));
   app.use(sessionRouter(sessions));
+  app.use(accountNameRouter(accountNames, sessions));
   app.use(accountDeletionRouter(accountDeletion, sessions, now));
   app.use(connectingApplicationRouter(connectionRequests, sessions));
   app.use(connectedApplicationsRouter(connectedApplications, sessions));

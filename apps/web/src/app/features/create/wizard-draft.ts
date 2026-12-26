@@ -1,4 +1,4 @@
-import { type EventDetails, latestOptionDate, titleProblem } from '@qando/domain';
+import { latestOptionDate, titleProblem } from '@qando/domain';
 import {
   type DateSelection,
   NO_DATES,
@@ -10,6 +10,11 @@ import { monthOf, monthWithin } from './month-grid';
 import { today } from './today';
 import type { ProposedName } from './organizer-name-field';
 import { type CodeWait, type EventEnding, NO_ENDING, type SentEvent } from './wizard-finish';
+
+export interface EventDetails {
+  readonly organizerName: string;
+  readonly title: string;
+}
 
 export interface WizardDraft {
   readonly step: number;

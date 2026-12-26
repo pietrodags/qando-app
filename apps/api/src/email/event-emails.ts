@@ -1,7 +1,7 @@
 import type { VoteState } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import { optionFromRow } from '../db/option-row.js';
-import { events, options, votes } from '../db/schema.js';
+import { events, options, users, votes } from '../db/schema.js';
 import type { ComposeEmail } from './outbox.js';
 import { summaryEmail } from './summary-email.js';
 import { votingClosedEmail } from './voting-closed-email.js';
@@ -10,7 +10,7 @@ export function composeEventEmail(siteUrl: string): ComposeEmail {
   return async ({ eventId, type }, tx) => {
     const [event] = await tx
       .select({
-        organizerName: events.organizerName,
+        organizerName: users.name,
         title: events.title,
         note: events.note,
         timeZone: events.timeZone,
@@ -19,6 +19,7 @@ export function composeEventEmail(siteUrl: string): ComposeEmail {
         resultsId: events.resultsId,
       })
       .from(events)
+      .innerJoin(users, eq(users.id, events.ownerId))
       .where(eq(events.id, eventId));
     if (!event) throw new Error('The event of the email is no longer stored');
     const offered = (

@@ -27,8 +27,8 @@ export function createEventRouter(
     noStore,
     ...signedInOnly(sessions),
     async (request, response: Response<OrganizerName>) => {
-      const name = await newEvents.proposedOrganizerName(signedInAccountId(request));
-      response.status(200).json({ organizerName: name ?? null });
+      const name = await newEvents.accountName(signedInAccountId(request));
+      response.status(200).json({ organizerName: name || null });
     },
   );
   router.post(

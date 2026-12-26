@@ -21,7 +21,6 @@ const siteUrl = 'https://qando.app';
 const morning = new Date('2026-06-15T08:00:00Z');
 
 const cena: NewEvent = {
-  organizerName: 'Ana',
   title: 'Cena de verano',
   note: 'Trae postre.',
   timeZone: 'Europe/Madrid',
@@ -73,6 +72,7 @@ describe('event emails against PostgreSQL', () => {
       owner,
       newCapabilityToken(),
       cena,
+      'Ana',
     );
     if (links === 'taken') throw new Error('A new token was taken');
     const [stored] = await db

@@ -24,7 +24,6 @@ import {
   signInCodeBodySchema,
 } from '@qando/contracts';
 import {
-  type EventDetails,
   NOTE_MAX_LENGTH,
   type ProposedOption,
   closesAfterFirstOption,
@@ -55,6 +54,7 @@ import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField, type ProposedName } from './organizer-name-field';
 import { today } from './today';
+import type { EventDetails } from './wizard-draft';
 
 export interface EventEnding {
   /** The deadline the organizer chose, `YYYY-MM-DD`; `null` while it is the suggested one. */

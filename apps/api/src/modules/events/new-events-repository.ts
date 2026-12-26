@@ -12,20 +12,22 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
  * The account is locked first, so two events it creates at once wait for each other: the first
- * names it once, and a repeat of the same token, or of the same event from an assistant, finds
+ * may name it, and a repeat of the same token, or of the same event from an assistant, finds
  * the event the first stored. Each event is stamped with the clock's time (`now`), read once,
  * which the counts of an assistant's events are taken on.
  */
 export function createNewEvents(db: Database, now: () => Date): NewEvents {
   return {
-    create: (ownerId, managementToken, event) =>
+    create: (ownerId, managementToken, event, name) =>
       db.transaction(async (tx) => {
-        const account = await lockedAccount(tx, ownerId);
+        const { email } = await lockedAccount(tx, ownerId);
         const tokenHash = hashCapabilityToken(managementToken);
-        const links = await store(tx, { ownerId, account, tokenHash, event, at: now() });
-        return links ?? eventHolding(tx, tokenHash, ownerId);
+        const links = await store(tx, { ownerId, email, tokenHash, event, at: now() });
+        if (!links) return eventHolding(tx, tokenHash, ownerId);
+        await nameAccount(tx, ownerId, name);
+        return links;
       }),
-    createOnce: (ownerId, event, { sameWithinMs, atMost }) =>
+    createOnce: (ownerId, event, name, { sameWithinMs, atMost }) =>
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
         const at = now();
@@ -39,32 +41,29 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
         const freeing = recent.at(-atMost.count);
         if (freeing) return { retryAt: new Date(freeing.createdAt.getTime() + atMost.withinMs) };
         const tokenHash = hashCapabilityToken(newCapabilityToken());
-        const links = await store(tx, { ownerId, account, tokenHash, event, at });
+        const links = await store(tx, { ownerId, email: account.email, tokenHash, event, at });
         // Stryker disable next-line all: a new token of 128 random bits is never held already;
         // the check is for the compiler.
         if (!links) throw new Error('A new management token is held already');
+        if (account.name === '') await nameAccount(tx, ownerId, name);
         return links;
       }),
-    proposedOrganizerName: async (ownerId) => {
-      const [last] = await db
-        .select({ name: events.organizerName })
-        .from(events)
-        .where(eq(events.ownerId, ownerId))
-        .orderBy(desc(events.createdAt))
-        .limit(1);
-      if (last) return last.name;
+    accountName: async (ownerId) => {
       const [account] = await db
         .select({ name: users.name })
         .from(users)
         .where(eq(users.id, ownerId));
-      return account?.name === '' ? undefined : account?.name;
+      return account?.name ?? '';
     },
   };
 }
 
 const since = (at: Date, ms: number) => new Date(at.getTime() - ms);
 
-async function lockedAccount(tx: Transaction, ownerId: string): Promise<Account> {
+async function lockedAccount(
+  tx: Transaction,
+  ownerId: string,
+): Promise<{ readonly name: string; readonly email: string }> {
   const [account] = await tx
     .select({ name: users.name, email: users.email })
     .from(users)
@@ -74,20 +73,19 @@ async function lockedAccount(tx: Transaction, ownerId: string): Promise<Account>
   return account;
 }
 
-interface Account {
-  readonly name: string;
-  readonly email: string;
+async function nameAccount(tx: Transaction, ownerId: string, name: string): Promise<void> {
+  await tx.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, ownerId));
 }
 
 async function store(
   tx: Transaction,
   {
     ownerId,
-    account,
+    email,
     tokenHash,
     event,
     at,
-  }: { ownerId: string; account: Account; tokenHash: string; event: NewEvent; at: Date },
+  }: { ownerId: string; email: string; tokenHash: string; event: NewEvent; at: Date },
 ): Promise<EventCreated | undefined> {
   const links = { participationId: newCapabilityToken(), resultsId: newCapabilityToken() };
   const [stored] = await tx
@@ -97,8 +95,7 @@ async function store(
       publicId: links.participationId,
       resultsId: links.resultsId,
       managementTokenHash: tokenHash,
-      organizerName: event.organizerName,
-      organizerEmail: account.email,
+      organizerEmail: email,
       title: event.title,
       note: event.note,
       timeZone: event.timeZone,
@@ -112,19 +109,12 @@ async function store(
     .onConflictDoNothing({ target: events.managementTokenHash })
     .returning({ id: events.id });
   if (!stored) return undefined;
-  await scheduleEmail(tx, { eventId: stored.id, type: 'summary', recipient: account.email, at });
+  await scheduleEmail(tx, { eventId: stored.id, type: 'summary', recipient: email, at });
   await scheduleVotingClosed(tx, {
     eventId: stored.id,
-    recipient: account.email,
+    recipient: email,
     closesAt: event.closesAt,
   });
-
-  if (account.name === '') {
-    await tx
-      .update(users)
-      .set({ name: event.organizerName, updatedAt: new Date() })
-      .where(eq(users.id, ownerId));
-  }
   await tx.insert(options).values(
     event.options.map((option, position) => ({
       eventId: stored.id,
@@ -152,7 +142,6 @@ async function sameEvent(
         eq(events.deadline, event.deadline),
         eq(events.timeZone, event.timeZone),
         eq(events.anonymous, event.anonymous),
-        eq(events.organizerName, event.organizerName),
         // Two events without a note hold the same note.
         sql`${events.note} is not distinct from ${event.note}`,
         gt(events.createdAt, after),

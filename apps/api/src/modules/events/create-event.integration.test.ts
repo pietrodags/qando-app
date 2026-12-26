@@ -135,7 +135,6 @@ describe('POST /api/events against PostgreSQL', () => {
       publicId: links.participationId,
       resultsId: links.resultsId,
       managementTokenHash: hashCapabilityToken(token),
-      organizerName: 'Ana',
       organizerEmail: `${ana}@example.com`,
       title: 'Cena de verano',
       note: 'Trae postre.',
@@ -222,7 +221,7 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  it('names an account without a name after the organizer, and keeps the name of one that has it', async () => {
+  it('gives the account the name the event is sent with, whether it had one or not', async () => {
     const unnamed = await storeAccount();
     const named = await storeAccount('Ana María');
 
@@ -230,7 +229,7 @@ describe('POST /api/events against PostgreSQL', () => {
     await createAs(named, cena);
 
     expect(await nameOf(unnamed)).toBe('Ana');
-    expect(await nameOf(named)).toBe('Ana María');
+    expect(await nameOf(named)).toBe('Ana');
   });
 
   it('gives every event links of its own', async () => {
@@ -354,7 +353,7 @@ describe('POST /api/events against PostgreSQL', () => {
       const { clock, newEvents } = onAClock();
       clock.advance(minute);
 
-      const links = await newEvents.createOnce(ana, checked(), rules);
+      const links = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
       const [stored] = await eventsOf(ana);
       expect(links).toEqual({ participationId: stored?.publicId, resultsId: stored?.resultsId });
@@ -372,7 +371,7 @@ describe('POST /api/events against PostgreSQL', () => {
       const { clock, newEvents } = onAClock();
       clock.advance(minute);
 
-      await newEvents.create(ana, newCapabilityToken(), checked());
+      await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
 
       expect((await eventsOf(ana)).map(({ createdAt }) => createdAt)).toEqual([clock.now()]);
     });
@@ -380,10 +379,10 @@ describe('POST /api/events against PostgreSQL', () => {
     it('answers the same event again within 10 minutes with the first one, storing and queuing nothing more', async () => {
       const ana = await storeAccount('Ana');
       const { clock, newEvents } = onAClock();
-      const first = await newEvents.createOnce(ana, checked(), rules);
+      const first = await newEvents.createOnce(ana, checked(), 'Ana', rules);
       clock.advance(10 * minute - 1);
 
-      const again = await newEvents.createOnce(ana, checked(), rules);
+      const again = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
       expect(again).toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(1);
@@ -393,19 +392,19 @@ describe('POST /api/events against PostgreSQL', () => {
     it('answers the same event without a note again with the first one', async () => {
       const ana = await storeAccount('Ana');
       const { newEvents } = onAClock();
-      const first = await newEvents.createOnce(ana, checked({ note: '' }), rules);
+      const first = await newEvents.createOnce(ana, checked({ note: '' }), 'Ana', rules);
 
-      expect(await newEvents.createOnce(ana, checked({ note: '' }), rules)).toEqual(first);
+      expect(await newEvents.createOnce(ana, checked({ note: '' }), 'Ana', rules)).toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(1);
     });
 
     it('stores the same event again from 10 minutes on', async () => {
       const ana = await storeAccount('Ana');
       const { clock, newEvents } = onAClock();
-      const first = await newEvents.createOnce(ana, checked(), rules);
+      const first = await newEvents.createOnce(ana, checked(), 'Ana', rules);
       clock.advance(10 * minute);
 
-      const again = await newEvents.createOnce(ana, checked(), rules);
+      const again = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
       expect(again).not.toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(2);
@@ -423,13 +422,12 @@ describe('POST /api/events against PostgreSQL', () => {
       ['voting without names', { anonymous: true }],
       ['another note', { note: 'Otra nota.' }],
       ['no note', { note: '' }],
-      ['another organizer name', { organizerName: 'Ana G.' }],
     ])('stores an event with %s as a new one', async (_case, changes) => {
       const ana = await storeAccount('Ana');
       const { newEvents } = onAClock();
-      const first = await newEvents.createOnce(ana, checked(), rules);
+      const first = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
-      const other = await newEvents.createOnce(ana, checked(changes), rules);
+      const other = await newEvents.createOnce(ana, checked(changes), 'Ana', rules);
 
       expect(other).not.toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(2);
@@ -438,9 +436,9 @@ describe('POST /api/events against PostgreSQL', () => {
     it('answers the same event created in the web with its links', async () => {
       const ana = await storeAccount('Ana');
       const { newEvents } = onAClock();
-      const fromTheWeb = await newEvents.create(ana, newCapabilityToken(), checked());
+      const fromTheWeb = await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
 
-      expect(await newEvents.createOnce(ana, checked(), rules)).toEqual(fromTheWeb);
+      expect(await newEvents.createOnce(ana, checked(), 'Ana', rules)).toEqual(fromTheWeb);
       expect(await eventsOf(ana)).toHaveLength(1);
     });
 
@@ -448,9 +446,9 @@ describe('POST /api/events against PostgreSQL', () => {
       const ana = await storeAccount('Ana');
       const bea = await storeAccount('Bea');
       const { newEvents } = onAClock();
-      const anas = await newEvents.createOnce(ana, checked(), rules);
+      const anas = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
-      expect(await newEvents.createOnce(bea, checked(), rules)).not.toEqual(anas);
+      expect(await newEvents.createOnce(bea, checked(), 'Ana', rules)).not.toEqual(anas);
       expect(await eventsOf(bea)).toHaveLength(1);
     });
 
@@ -459,8 +457,8 @@ describe('POST /api/events against PostgreSQL', () => {
       const { newEvents } = onAClock();
 
       const [one, other] = await Promise.all([
-        newEvents.createOnce(ana, checked(), rules),
-        newEvents.createOnce(ana, checked(), rules),
+        newEvents.createOnce(ana, checked(), 'Ana', rules),
+        newEvents.createOnce(ana, checked(), 'Ana', rules),
       ]);
 
       expect(other).toEqual(one);
@@ -472,14 +470,24 @@ describe('POST /api/events against PostgreSQL', () => {
       const ana = await storeAccount('Ana');
       const { clock, newEvents } = onAClock();
       const firstAt = clock.now();
-      await newEvents.create(ana, newCapabilityToken(), checked({ title: 'Evento 1' }));
+      await newEvents.create(ana, newCapabilityToken(), checked({ title: 'Evento 1' }), 'Ana');
       for (let number = 2; number <= 10; number += 1) {
         clock.advance(minute);
-        await newEvents.createOnce(ana, checked({ title: `Evento ${String(number)}` }), rules);
+        await newEvents.createOnce(
+          ana,
+          checked({ title: `Evento ${String(number)}` }),
+          'Ana',
+          rules,
+        );
       }
       clock.advance(minute);
 
-      const refused = await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), rules);
+      const refused = await newEvents.createOnce(
+        ana,
+        checked({ title: 'Evento 11' }),
+        'Ana',
+        rules,
+      );
 
       expect(refused).toEqual({ retryAt: new Date(firstAt.getTime() + 60 * minute) });
       expect(await eventsOf(ana)).toHaveLength(10);
@@ -491,61 +499,52 @@ describe('POST /api/events against PostgreSQL', () => {
       const { clock, newEvents } = onAClock();
       const tenth = { title: 'Evento 10' };
       for (let number = 1; number <= 10; number += 1) {
-        await newEvents.createOnce(ana, checked({ title: `Evento ${String(number)}` }), rules);
+        await newEvents.createOnce(
+          ana,
+          checked({ title: `Evento ${String(number)}` }),
+          'Ana',
+          rules,
+        );
         if (number < 10) clock.advance(5 * minute);
       }
       const lastLinks = (await eventsOf(ana)).find(({ title }) => title === tenth.title);
       clock.advance(minute);
 
-      expect(await newEvents.createOnce(ana, checked(tenth), rules)).toEqual({
+      expect(await newEvents.createOnce(ana, checked(tenth), 'Ana', rules)).toEqual({
         participationId: lastLinks?.publicId,
         resultsId: lastLinks?.resultsId,
       });
       clock.advance(60 * minute - 46 * minute - 1);
       expect(
-        await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), rules),
+        await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), 'Ana', rules),
       ).toHaveProperty('retryAt');
       clock.advance(1);
       expect(
-        await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), rules),
+        await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), 'Ana', rules),
       ).toHaveProperty('participationId');
       expect(await eventsOf(ana)).toHaveLength(11);
     });
   });
 
-  describe('the name proposed for a new event (proposedOrganizerName)', () => {
-    it('is the organizer name of the account’s most recently created event, whatever its own, never another account’s', async () => {
-      const ana = await storeAccount('Anita');
-      const bea = await storeAccount();
-      const clock = movingClock(morning);
-      const newEvents = createNewEvents(db, clock.now);
-      const named = (organizerName: string, title: string) => {
-        const validation = validateNewEvent({ ...cena, organizerName, title }, morning);
-        if (!validation.ok) throw new Error('The event of the test breaks a rule');
-        return validation.event;
-      };
-      await newEvents.create(ana, newCapabilityToken(), named('Ana', 'Primero'));
-      clock.advance(60_000);
-      await newEvents.create(ana, newCapabilityToken(), named('Ana G.', 'Segundo'));
-      clock.advance(60_000);
-      await newEvents.create(bea, newCapabilityToken(), named('Bea', 'Tercero'));
-
-      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana G.');
-    });
-
-    it('is the account’s own before its first event, and none when it has no name', async () => {
-      const ana = await storeAccount('Ana');
-      const nameless = await storeAccount('');
+  describe('the name of the account (accountName)', () => {
+    it('is empty until an assistant gives it one, which no other call then changes', async () => {
+      const ana = await storeAccount();
       const newEvents = createNewEvents(db, () => morning);
+      const rules = { sameWithinMs: 0, atMost: { count: 10, withinMs: 60_000 } };
+      const validation = validateNewEvent(cena, morning);
+      if (!validation.ok) throw new Error('The event of the test breaks a rule');
 
-      expect(await newEvents.proposedOrganizerName(ana)).toBe('Ana');
-      expect(await newEvents.proposedOrganizerName(nameless)).toBeUndefined();
+      const before = await newEvents.accountName(ana);
+      await newEvents.createOnce(ana, validation.event, 'Ana', rules);
+      const given = await newEvents.accountName(ana);
+      await newEvents.createOnce(ana, validation.event, 'Bea', rules);
+
+      expect([before, given, await newEvents.accountName(ana)]).toEqual(['', 'Ana', 'Ana']);
     });
   });
 
   describe('when a step of the transaction fails', () => {
     const valid: NewEvent = {
-      organizerName: 'Ana',
       title: 'Cena de verano',
       note: null,
       timeZone: 'Europe/Madrid',
@@ -570,7 +569,7 @@ describe('POST /api/events against PostgreSQL', () => {
       };
 
       await expect(
-        createNewEvents(db, () => morning).create(ana, newCapabilityToken(), broken),
+        createNewEvents(db, () => morning).create(ana, newCapabilityToken(), broken, 'Ana'),
       ).rejects.toThrow();
 
       expect(await eventsOf(ana)).toEqual([]);
@@ -589,9 +588,11 @@ describe('POST /api/events against PostgreSQL', () => {
       const newEvents = createNewEvents(db, () => morning);
       const noAccount = 'The account of the session no longer exists';
 
-      await expect(newEvents.create(gone, newCapabilityToken(), valid)).rejects.toThrow(noAccount);
+      await expect(newEvents.create(gone, newCapabilityToken(), valid, 'Ana')).rejects.toThrow(
+        noAccount,
+      );
       await expect(
-        newEvents.createOnce(gone, valid, {
+        newEvents.createOnce(gone, valid, 'Ana', {
           sameWithinMs: 600_000,
           atMost: { count: 10, withinMs: 3_600_000 },
         }),

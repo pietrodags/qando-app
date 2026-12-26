@@ -41,19 +41,19 @@ const cena = {
 
 function store({
   answer = links,
-  names = { ana: 'Ana G.' },
+  accountName = 'Ana',
 }: {
   answer?: EventCreated | { retryAt: Date };
-  names?: Record<string, string>;
+  accountName?: string;
 } = {}) {
-  const stored: { ownerId: string; event: NewEvent; rules: OnceRules }[] = [];
+  const stored: { ownerId: string; event: NewEvent; name: string; rules: OnceRules }[] = [];
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('An assistant sends no token')),
-    createOnce: (ownerId, event, rules) => {
-      stored.push({ ownerId, event, rules });
+    createOnce: (ownerId, event, name, rules) => {
+      stored.push({ ownerId, event, name, rules });
       return Promise.resolve(answer);
     },
-    proposedOrganizerName: (ownerId) => Promise.resolve(names[ownerId]),
+    accountName: (ownerId) => Promise.resolve(ownerId === 'ana' ? accountName : ''),
   };
   return { stored, newEvents };
 }
@@ -87,7 +87,7 @@ const notCreated = (...problems: string[]) => ({
 });
 
 async function refused(args: Record<string, unknown>): Promise<Answer> {
-  const { stored, newEvents } = store();
+  const { stored, newEvents } = store({ accountName: '' });
   const answer = await creating(newEvents, args);
   expect(stored).toEqual([]);
   return answer;
@@ -122,8 +122,8 @@ describe('"Crear un evento" (create_event)', () => {
         expect(stored).toEqual([
           {
             ownerId: 'ana',
+            name: 'Ana',
             event: {
-              organizerName: 'Ana',
               title: 'Cena con el grupo',
               note: 'Traed postre',
               timeZone: 'Europe/Madrid',
@@ -145,15 +145,40 @@ describe('"Crear un evento" (create_event)', () => {
       expect(JSON.stringify(answer)).not.toMatch(/manage|results/);
     });
 
-    it('takes the name proposed to the account when the call gives none, and voting with names when it does not say', async () => {
+    it('goes in the name of the account when the call gives none, and votes with names when it does not say', async () => {
       const { stored, newEvents } = store();
-      const unnamed = { ...cena, organizerName: undefined };
 
-      const answer = await creating(newEvents, unnamed);
+      const answer = await creating(newEvents, { ...cena, organizerName: undefined });
 
-      expect(answer.isError).toBeUndefined();
+      expect(answer.content[0]?.text).toMatch(/ para gestionarlo\.$/);
       expect(stored).toHaveLength(1);
-      expect(stored[0]?.event).toMatchObject({ organizerName: 'Ana G.', anonymous: false });
+      expect(stored[0]).toMatchObject({ name: 'Ana', event: { anonymous: false } });
+    });
+
+    it('gives its name to an account without one', async () => {
+      const { stored, newEvents } = store({ accountName: '' });
+
+      const answer = await creating(newEvents, { ...cena, organizerName: ' Bea ' });
+
+      expect(answer.content[0]?.text).toMatch(/ para gestionarlo\.$/);
+      expect(stored.map(({ name }) => name)).toEqual(['Bea']);
+    });
+
+    it('says the event goes in the name of the account when the call gives another', async () => {
+      const { stored, newEvents } = store();
+
+      const answer = await creating(newEvents, { ...cena, organizerName: 'Bea' });
+
+      expect(answer.content[0]?.text).toMatch(
+        / para gestionarlo\. Los participantes verán el nombre de tu cuenta, «Ana», y no «Bea»: es el mismo en todos tus eventos y se cambia en la web de qando\.$/,
+      );
+      expect(stored.map(({ name }) => name)).toEqual(['Ana']);
+    });
+
+    it.each([' Ana ', '  '])('says nothing of the name when the call gives "%s"', async (name) => {
+      const answer = await creating(store().newEvents, { ...cena, organizerName: name });
+
+      expect(answer.content[0]?.text).toMatch(/ para gestionarlo\.$/);
     });
 
     it('answers the same words for the same event sent again within 10 minutes, whose links the store answers', async () => {
@@ -242,8 +267,8 @@ describe('"Crear un evento" (create_event)', () => {
       );
     });
 
-    it('says a name is missing when the call gives none and there is none to propose to the account', async () => {
-      const { stored, newEvents } = store({ names: {} });
+    it('says a name is missing when neither the call nor the account has one', async () => {
+      const { stored, newEvents } = store({ accountName: '' });
 
       const answer = await creating(newEvents, { ...cena, organizerName: '  ' });
 

@@ -182,7 +182,7 @@ describe('seedEvent against PostgreSQL', () => {
     });
   });
 
-  it('gives every event the verified account of its organizer email, one account per email', async () => {
+  it('gives every event the verified account of its organizer email, one account per email, with the last name given', async () => {
     const organizer = { name: 'Gema', email: ' Gema.Owner@Example.com ' };
     const first = await seedEvent(db, { ...cena, organizer });
     const second = await seedEvent(db, {
@@ -204,7 +204,11 @@ describe('seedEvent against PostgreSQL', () => {
       return row;
     };
     const owner = await ownerOf(first.publicId);
-    expect(owner).toMatchObject({ email: 'gema.owner@example.com', name: 'Gema', verified: true });
+    expect(owner).toMatchObject({
+      email: 'gema.owner@example.com',
+      name: 'Gema R.',
+      verified: true,
+    });
     expect((await ownerOf(second.publicId))?.id).toBe(owner?.id);
   });
 

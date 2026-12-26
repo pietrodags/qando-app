@@ -143,7 +143,7 @@ export const texts = {
       input: {
         title: 'El título del evento, de hasta 50 letras (por ejemplo, "Cena con el grupo").',
         organizerName:
-          'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Si no lo das, se usa el del último evento que creó o, si no hay ninguno, el de su cuenta.',
+          'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Solo cuenta si su cuenta aún no tiene nombre, y pasa a ser el de la cuenta; si ya lo tiene, el evento va con ese.',
         note: 'Una nota opcional para los participantes, de hasta 150 letras.',
         options: 'Las fechas que se proponen, de 1 a 60, dentro de los próximos 12 meses.',
         deadline:
@@ -215,6 +215,9 @@ export const texts = {
     cancelled: (title: string) => `El evento ${written(title)} ha sido cancelado.`,
     created: (title: string, votingLink: string) =>
       `Evento creado: ${written(title)}. Enlace para votar: ${votingLink} Compártelo con los participantes. Te hemos enviado un email con el resumen y el enlace para gestionarlo.`,
+    /** After `created`, for an event sent with a name that is not the account's. */
+    accountName: (name: string, sent: string) =>
+      `Los participantes verán el nombre de tu cuenta, ${written(name)}, y no ${written(sent)}: es el mismo en todos tus eventos y se cambia en la web de qando.`,
     notCreated: (problems: readonly string[]) =>
       ['No se ha creado el evento:', ...problems.map((problem) => `- ${problem}`)].join('\n'),
     failed: 'No se ha podido completar la petición. Inténtalo de nuevo.',

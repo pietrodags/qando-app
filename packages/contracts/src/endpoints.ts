@@ -1,3 +1,4 @@
+import { changeNameEndpoint } from './auth/account-name.js';
 import { deleteAccountEndpoint, sendDeletionCodeEndpoint } from './auth/account-deletion.js';
 import {
   connectedApplicationsEndpoint,
@@ -52,6 +53,7 @@ export const endpoints: readonly Endpoint[] = [
   googleSignInEndpoint,
   signOutEndpoint,
   sessionEndpoint,
+  changeNameEndpoint,
   sendDeletionCodeEndpoint,
   deleteAccountEndpoint,
   connectingApplicationEndpoint,

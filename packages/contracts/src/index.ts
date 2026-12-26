@@ -11,6 +11,13 @@ export {
   type DeletionCodeSent,
 } from './auth/account-deletion.js';
 export {
+  changeNameBodySchema,
+  changeNameEndpoint,
+  nameRejectedSchema,
+  type ChangeNameBody,
+  type NameRejectedBody,
+} from './auth/account-name.js';
+export {
   connectingApplicationBodySchema,
   connectingApplicationEndpoint,
   connectingApplicationSchema,

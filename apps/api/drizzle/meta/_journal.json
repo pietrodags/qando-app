@@ -85,6 +85,13 @@
       "when": 1798056186639,
       "tag": "0011_google_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798295609883,
+      "tag": "0012_organizer_name_of_the_account",
+      "breakpoints": true
     }
   ]
 }

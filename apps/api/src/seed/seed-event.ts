@@ -111,7 +111,6 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           resultsId: links.resultsId,
           ownerId,
           managementTokenHash: hashCapabilityToken(links.managementToken),
-          organizerName: organizer.name,
           organizerEmail: organizer.email,
           title: seed.title,
           note: seed.note ?? null,
@@ -194,7 +193,7 @@ async function ownerOf(
     await tx
       .insert(users)
       .values({ id: randomUUID(), name: organizer.name, email, emailVerified: true })
-      .onConflictDoUpdate({ target: users.email, set: { email } })
+      .onConflictDoUpdate({ target: users.email, set: { name: organizer.name } })
       .returning({ id: users.id }),
   );
   return id;
