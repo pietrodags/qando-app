@@ -88,15 +88,19 @@ describe('create event contract', () => {
     );
   });
 
-  it('says of an event stored by an earlier send its deadline and whether the token opens it', () => {
+  it('says of an event stored by an earlier send its deadline, whether its voting is open and whether the token opens it', () => {
     const links = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
       resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
     };
-    const repeated = { ...links, earlier: { deadline: '2026-07-01', opensWithToken: false } };
-    expect(eventCreatedSchema.parse(repeated)).toEqual(repeated);
-    for (const earlier of [{ deadline: '2026-07-01' }, { deadline: 'x', opensWithToken: true }]) {
-      expect(eventCreatedSchema.safeParse({ ...links, earlier }).success).toBe(false);
+    const earlier = { deadline: '2026-07-01', votingOpen: true, opensWithToken: false };
+    expect(eventCreatedSchema.parse({ ...links, earlier })).toEqual({ ...links, earlier });
+    for (const wrong of [
+      { ...earlier, deadline: 'x' },
+      { ...earlier, votingOpen: undefined },
+      { ...earlier, opensWithToken: undefined },
+    ]) {
+      expect(eventCreatedSchema.safeParse({ ...links, earlier: wrong }).success).toBe(false);
     }
   });
 

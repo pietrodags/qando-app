@@ -317,7 +317,7 @@ describe('POST /api/events against PostgreSQL', () => {
       expect(again.status).toBe(201);
       expect(again.body).toEqual({
         ...(first.body as EventCreated),
-        earlier: { deadline, opensWithToken: false },
+        earlier: { deadline, votingOpen: true, opensWithToken: false },
       });
       expect(await eventsOf(ana)).toHaveLength(1);
       expect(await optionsOf(ana)).toHaveLength(3);
@@ -340,7 +340,7 @@ describe('POST /api/events against PostgreSQL', () => {
       expect(first.body).not.toHaveProperty('earlier');
       expect(again.body).toEqual({
         ...(first.body as EventCreated),
-        earlier: { deadline, opensWithToken: true },
+        earlier: { deadline, votingOpen: true, opensWithToken: true },
       });
       expect(await eventsOf(ana)).toHaveLength(1);
     });
@@ -381,6 +381,23 @@ describe('POST /api/events against PostgreSQL', () => {
       expect(again.body).toMatchObject({ participationId, earlier: { deadline } });
       expect(never.status).toBe(400);
       expect(await eventsOf(ana)).toHaveLength(1);
+    });
+
+    it('says that voting is over once the event is closed, or its time to vote is', async () => {
+      const ana = await storeAccount();
+      const [closed, late] = [newCapabilityToken(), newCapabilityToken()];
+      const earlierOf = async (key: string) =>
+        ((await createWith(key, ana, cena)).body as EventCreated).earlier;
+      const { participationId } = (await createWith(closed, ana, cena)).body as EventCreated;
+      const second = (await createWith(late, ana, cena)).body as EventCreated;
+      await db.update(events).set({ state: 'closed' }).where(eq(events.publicId, participationId));
+      await db
+        .update(events)
+        .set({ closesAt: morning })
+        .where(eq(events.publicId, second.participationId));
+
+      expect(await earlierOf(closed)).toMatchObject({ votingOpen: false });
+      expect(await earlierOf(late)).toMatchObject({ votingOpen: false });
     });
 
     it('is an event of its own for another account', async () => {

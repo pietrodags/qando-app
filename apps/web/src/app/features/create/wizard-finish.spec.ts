@@ -1058,24 +1058,25 @@ describe('WizardFinish', () => {
           participationId: created.participationId,
           deadline: '2026-11-27',
           title: 'Cena de verano',
+          votingOpen: true,
         },
       ]);
       expect(events).toEqual(['sending true', 'sending false']);
     });
 
     it.each([
-      { opensWithToken: true, kept: 'keeps the token it sent' },
-      { opensWithToken: false, kept: 'keeps no token' },
+      { opensWithToken: true, votingOpen: true, kept: 'keeps the token it sent' },
+      { opensWithToken: false, votingOpen: false, kept: 'keeps no token' },
     ])(
-      'tells the deadline of the event an earlier send stored, and $kept when it opens it: $opensWithToken',
-      async ({ opensWithToken }) => {
+      'tells the deadline of the event an earlier send stored and whether it can be voted ($votingOpen), and $kept when it opens it: $opensWithToken',
+      async ({ opensWithToken, votingOpen }) => {
         document.cookie = `${signedInMark}=1; path=/`;
         await render();
         await create();
 
         const request = httpTesting.expectOne(createRequest);
         request.flush(
-          { ...created, earlier: { deadline: '2026-11-25', opensWithToken } },
+          { ...created, earlier: { deadline: '2026-11-25', votingOpen, opensWithToken } },
           { status: 201, statusText: 'Created' },
         );
         await settle();
@@ -1084,7 +1085,14 @@ describe('WizardFinish', () => {
         expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBe(
           opensWithToken ? tokenOf(request) : null,
         );
-        expect(createdEvents.map((event) => event.deadline)).toEqual(['2026-11-25']);
+        expect(createdEvents).toEqual([
+          {
+            participationId: created.participationId,
+            deadline: '2026-11-25',
+            title: 'Cena de verano',
+            votingOpen,
+          },
+        ]);
       },
     );
 

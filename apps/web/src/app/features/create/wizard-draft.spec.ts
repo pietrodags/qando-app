@@ -2,15 +2,7 @@ import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NO_DATES } from './date-selection';
 import type { DayTimes } from './day-times';
-import {
-  NO_ENDING,
-  type WizardDraft,
-  WizardDrafts,
-  idempotencyKeyOf,
-  newDraft,
-} from './wizard-draft';
-
-const KEY_OF_LEFT = 'dR4fT0fC3n4D3v3r4n0_-1-24o6t8sxybf';
+import { NO_ENDING, type WizardDraft, WizardDrafts, newDraft } from './wizard-draft';
 
 describe('the wizard draft', () => {
   const left: WizardDraft = {
@@ -68,6 +60,21 @@ describe('the wizard draft', () => {
   function onJune(day: number): void {
     vi.setSystemTime(new Date(2026, 5, day, 12));
   }
+
+  /** Kept and sent, as the wizard does with "Crear"; answers its idempotency key. */
+  function send(draft: WizardDraft): string {
+    drafts().keep(draft);
+    return drafts().toSend(draft).idempotencyKey;
+  }
+
+  /** Opened, as after a reload, and sent. */
+  function sendAgain(changes: (draft: WizardDraft) => WizardDraft = (draft) => draft): string {
+    return send(changes(drafts().opening()));
+  }
+
+  const withDeadline =
+    (deadline: string | null) =>
+    (draft: WizardDraft): WizardDraft => ({ ...draft, ending: { ...draft.ending, deadline } });
 
   beforeEach(() => {
     // A tab without a draft, whatever the tests run before left (mutation runs share the storage).
@@ -350,14 +357,31 @@ describe('the wizard draft', () => {
     expect(newDraft().id).not.toBe(next);
   });
 
-  describe('the idempotency key of its event', () => {
-    it('is as the API asks for it, the same for the same draft', () => {
-      expect(idempotencyKeyOf(left)).toBe(KEY_OF_LEFT);
-      expect(idempotencyKeyOf(structuredClone(left))).toBe(KEY_OF_LEFT);
+  describe('sent', () => {
+    it('says its event, with the deadline suggested that day while none is chosen', () => {
+      expect(drafts().toSend(left).event).toEqual({
+        title: 'Cena de verano',
+        note: 'Cenamos en casa de Marta.',
+        anonymous: true,
+        options: [
+          { dates: { kind: 'single', date: '2026-06-20' }, time: null },
+          { dates: { kind: 'range', start: '2026-06-26', end: '2026-06-28' }, time: null },
+          { dates: { kind: 'range', start: '2026-07-03', end: '2026-07-05' }, time: null },
+        ],
+        deadline: '2026-06-18',
+      });
+      const suggested = withDeadline(null)(left);
+      expect(drafts().toSend(suggested).event.deadline).toBe('2026-06-19');
     });
 
-    it('is the same whatever the step, the month, the code, the phrase and who sends it', () => {
-      const elsewhere: WizardDraft = {
+    it('has an idempotency key as the API asks for it', () => {
+      expect(send(left)).toMatch(/^dR4fT0fC3n4D3v3r4n0_-1-[\w-]{1,11}$/);
+    });
+
+    it('has the same key again whatever the step, the month, the code, the phrase and who sends it', () => {
+      const first = send(left);
+
+      const again = send({
         ...left,
         step: 1,
         month: '2026-08',
@@ -365,28 +389,108 @@ describe('the wizard draft', () => {
         phrase: '',
         details: { ...left.details, organizerName: 'Bea', nameFor: 'bea@example.com' },
         ending: { ...left.ending, email: 'bea@example.com' },
-      };
-      expect(idempotencyKeyOf(elsewhere)).toBe(KEY_OF_LEFT);
+      });
+
+      expect(again).toBe(first);
     });
 
     it.each([
       ['draft', { ...left, id: 'An0th3rDr4ft0fC3n4_-22' }],
       ['title', { ...left, details: { ...left.details, title: 'Cena de verana' } }],
       ['date', { ...left, dates: { ...left.dates, singles: ['2026-06-21'] } }],
-      ['deadline', { ...left, ending: { ...left.ending, deadline: '2026-06-17' } }],
+      ['deadline', withDeadline('2026-06-17')(left)],
       ['note', { ...left, ending: { ...left.ending, note: 'Cenamos en casa de Marto.' } }],
       ['voting', { ...left, ending: { ...left.ending, anonymous: false } }],
-    ])('is another one with another %s', (_what, changed) => {
-      expect(idempotencyKeyOf(changed)).not.toBe(KEY_OF_LEFT);
-      expect(idempotencyKeyOf(changed)).toMatch(/^[\w-]{24,34}$/);
+    ])('has another key with another %s, and its own again once put back', (_what, changed) => {
+      const first = send(left);
+
+      expect(send(changed)).not.toBe(first);
+
+      expect(send(left)).toBe(first);
+    });
+
+    it('has the same key another day, without the dates and the deadline gone past meanwhile', () => {
+      const first = send(withDeadline('2026-06-15')(left));
+      onJune(16);
+      expect(sendAgain()).toBe(first);
+
+      onJune(21);
+
+      expect(drafts().opening().dates.singles).toEqual([]);
+      expect(sendAgain()).toBe(first);
+    });
+
+    it('has the same key another day in a page left open, which still holds what has gone past', () => {
+      const first = send(withDeadline('2026-06-15')(left));
+
+      onJune(21);
+
+      expect(send(withDeadline('2026-06-15')(left))).toBe(first);
+    });
+
+    it('has another key another day once something else changes too', () => {
+      const first = send(left);
+      onJune(21);
+
+      const again = sendAgain((draft) => ({
+        ...draft,
+        details: { ...draft.details, title: 'Cena de otoño' },
+      }));
+
+      expect(again).not.toBe(first);
+    });
+
+    describe('with the deadline suggested', () => {
+      const suggested: WizardDraft = {
+        ...withDeadline(null)(left),
+        dates: { ...left.dates, singles: ['2026-06-30'], ranges: [], saved: [] },
+      };
+
+      it('has the same key another day, another one suggested', () => {
+        const first = send(suggested);
+        onJune(16);
+
+        expect(sendAgain()).toBe(first);
+        expect(drafts().toSend(suggested).event.deadline).toBe('2026-06-23');
+      });
+
+      it.each([15, 16])('has the same key on 15 June once that day is chosen on the %i', (day) => {
+        const first = send(suggested);
+        onJune(day);
+
+        expect(sendAgain(withDeadline('2026-06-22'))).toBe(first);
+      });
+
+      it('has another key once another day is chosen, also the one suggested later', () => {
+        const first = send(suggested);
+        onJune(16);
+
+        expect(sendAgain(withDeadline('2026-06-23'))).not.toBe(first);
+      });
+
+      it('has the key of the last send for a day chosen, the one of two suggested', () => {
+        const first = send(suggested);
+        onJune(16);
+        sendAgain();
+
+        expect(sendAgain(withDeadline('2026-06-23'))).toBe(first);
+      });
+    });
+
+    it('does not bring back a draft forgotten or replaced meanwhile', () => {
+      drafts().toSend(left);
+      expect(drafts().opening()).toEqual(empty());
+
+      const other = { ...left, id: 'An0th3rDr4ft0fC3n4_-22' };
+      drafts().keep(other);
+      drafts().toSend(left);
+      expect(drafts().opening()).toEqual(other);
     });
   });
 
   describe('once its event is created', () => {
     it('is half made no more, and the wizard opens new', () => {
-      drafts().keep(left);
-
-      drafts().created(left);
+      drafts().created(send(left));
 
       expect(drafts().halfMade()).toBeNull();
       expect(drafts().opening()).toEqual(empty());
@@ -407,8 +511,7 @@ describe('the wizard draft', () => {
         },
       ],
     ])('stays so when it is kept again, the wizard open with %s', (_what, open) => {
-      drafts().keep(left);
-      drafts().created(left);
+      drafts().created(send(left));
 
       drafts().keep(open);
 
@@ -425,8 +528,7 @@ describe('the wizard draft', () => {
       // With times to ask there is another step before the last, which holds the code.
       ['"Horario"', { ...left, dates: { ...left.dates, timed: true }, code: null }],
     ])('is half made again with another %s', (_what, changed) => {
-      drafts().keep(left);
-      drafts().created(left);
+      drafts().created(send(left));
 
       drafts().keep(changed);
 
@@ -435,41 +537,51 @@ describe('the wizard draft', () => {
     });
 
     it('is half made no more either when it was changed meanwhile and that event was created first', () => {
-      const changed = { ...left, details: { ...left.details, title: 'Cena de otoño' } };
-      drafts().keep(changed);
-      drafts().created(changed);
+      const first = send(left);
+      drafts().created(send({ ...left, details: { ...left.details, title: 'Cena de otoño' } }));
 
-      drafts().created(left);
+      drafts().created(first);
 
       expect(drafts().halfMade()).toBeNull();
     });
 
     it('is half made still when something was written in it before the answer', () => {
+      const sent = send(left);
       drafts().keep({ ...left, phrase: 'el jueves 16' });
 
-      drafts().created(left);
+      drafts().created(sent);
 
       expect(drafts().halfMade()).not.toBeNull();
     });
 
+    it('is half made no more either when its wizard was opened again another day', () => {
+      const sent = send(withDeadline('2026-06-15')(left));
+      onJune(21);
+      drafts().keep(drafts().opening());
+
+      drafts().created(sent);
+
+      expect(drafts().halfMade()).toBeNull();
+    });
+
     it('leaves alone the draft of another event, the same in all it holds', () => {
       const other = { ...left, id: 'An0th3rDr4ft0fC3n4_-22' };
-      drafts().keep(left);
-      drafts().created(left);
+      const sent = send(left);
+      drafts().created(sent);
       drafts().keep(other);
       expect(drafts().opening()).toEqual(other);
 
-      drafts().created(left);
+      drafts().created(sent);
 
       expect(drafts().halfMade()).not.toBeNull();
     });
 
     it('tells whoever looks at the event half made', () => {
-      drafts().keep(left);
+      const sent = send(left);
       const halfMade = computed(() => drafts().halfMade());
       expect(halfMade()).toEqual({ title: 'Cena de verano' });
 
-      drafts().created(left);
+      drafts().created(sent);
 
       expect(halfMade()).toBeNull();
       expect(drafts().creations()).toBe(1);
@@ -509,8 +621,7 @@ describe('the wizard draft', () => {
     });
 
     expect(() => {
-      drafts().keep(left);
-      drafts().created(left);
+      drafts().created(send(left));
     }).not.toThrow();
     expect(drafts().opening()).toEqual(empty());
     expect(drafts().halfMade()).toBeNull();

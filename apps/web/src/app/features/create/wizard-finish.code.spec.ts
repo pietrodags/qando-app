@@ -462,6 +462,7 @@ describe('WizardFinish, "Crear" with a code', () => {
           participationId: created.participationId,
           deadline: '2026-11-27',
           title: 'Cena de verano',
+          votingOpen: true,
         },
       ]);
     });

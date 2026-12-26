@@ -6,8 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { Router, provideRouter } from '@angular/router';
+import { type EventCreated, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -19,7 +19,7 @@ import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
-import { WizardDrafts, idempotencyKeyOf } from './wizard-draft';
+import { WizardDrafts } from './wizard-draft';
 
 @Component({ template: '' })
 class Blank {}
@@ -725,7 +725,10 @@ describe('CreatePage', () => {
       return { token: headers.get('X-Management-Token'), key: headers.get('Idempotency-Key') };
     }
 
-    async function createEvent(fixture: ComponentFixture<CreatePage>): Promise<Sent> {
+    async function createEvent(
+      fixture: ComponentFixture<CreatePage>,
+      answer: EventCreated = created,
+    ): Promise<Sent> {
       for (const asked of TestBed.inject(HttpTestingController).match('/api/auth/session')) {
         asked.flush(ana);
       }
@@ -736,7 +739,7 @@ describe('CreatePage', () => {
         method: 'POST',
         url: '/api/events',
       });
-      sent.flush(created, { status: 201, statusText: 'Created' });
+      sent.flush(answer, { status: 201, statusText: 'Created' });
       await settle();
       await fixture.whenStable();
       return sentWith(sent.request);
@@ -1018,6 +1021,33 @@ describe('CreatePage', () => {
       expect(again).toEqual(first);
     });
 
+    it('sends the event again with the same key another day, a date and the deadline gone past', async () => {
+      const fixture = await toLastStep();
+      await press(fixture, /^\s*paso 2\s*$/);
+      await press(fixture, /^martes, 16 de junio$/);
+      await press(fixture, /^Siguiente$/);
+      const first = await failToCreate(fixture);
+      expect(deadline(fixture)).toBe('15 junio 2026');
+
+      vi.setSystemTime(new Date(2026, 5, 17, 9));
+      const again = await createEvent(await reload(fixture));
+
+      expect(again).toEqual(first);
+    });
+
+    it('goes to the management page of an event stored by an earlier send whose voting is over', async () => {
+      const fixture = await toLastStep();
+
+      await createEvent(fixture, {
+        ...created,
+        earlier: { deadline: '2026-06-14', votingOpen: false, opensWithToken: true },
+      });
+
+      expect(TestBed.inject(Router).url).toBe(`/manage/${created.participationId}`);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-create-done')).toBeNull();
+      expect(TestBed.inject(WizardDrafts).halfMade()).toBeNull();
+    });
+
     it('sends the event again with the same key after a reload while the code of an expired session is waited for', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
@@ -1040,7 +1070,8 @@ describe('CreatePage', () => {
       const fixture = await reload(left);
       expect(tabsOff(fixture)).toEqual([true, true]);
 
-      expect(idempotencyKeyOf(TestBed.inject(WizardDrafts).opening())).toBe(first.key);
+      const drafts = TestBed.inject(WizardDrafts);
+      expect(drafts.toSend(drafts.opening()).idempotencyKey).toBe(first.key);
     });
 
     it('opens empty again after a reload once the event is created', async () => {

@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
@@ -50,6 +51,7 @@ const TIMES_STEP = 3;
 })
 export class CreatePage {
   private readonly drafts = inject(WizardDrafts);
+  private readonly router = inject(Router);
   private readonly opening = this.drafts.opening();
   private readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
@@ -108,6 +110,12 @@ export class CreatePage {
   protected showSummary(shown: boolean): void {
     this.summary.set(shown);
     this.stack()?.focusCard();
+  }
+
+  protected finish(event: CreatedEvent): void {
+    if (event.votingOpen) this.created.set(event);
+    // "¡Hecho!" would ask to share a link nobody can vote with any more.
+    else void this.router.navigate(['/manage', event.participationId]);
   }
 
   protected startAgain(): void {

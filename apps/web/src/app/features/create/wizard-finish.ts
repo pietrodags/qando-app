@@ -61,7 +61,6 @@ import {
   type EventEnding,
   type WizardDraft,
   WizardDrafts,
-  idempotencyKeyOf,
 } from './wizard-draft';
 
 export interface CreatedEvent {
@@ -70,6 +69,8 @@ export interface CreatedEvent {
   readonly deadline: string;
   /** Trimmed, as the event keeps it. */
   readonly title: string;
+  /** Not when an earlier send stored it and its voting has ended since. */
+  readonly votingOpen: boolean;
 }
 
 @Component({
@@ -457,42 +458,32 @@ export class WizardFinish {
   ): Promise<CreatedEvent | 'failed' | 'signed-out'> {
     // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
-    const deadline = this.deadline();
-    const drafted = {
+    const details = this.details();
+    const { idempotencyKey, event } = this.drafts.toSend({
       ...this.draft(),
-      details: this.details(),
+      details,
       dates: this.selection(),
       ending: this.ending(),
-    };
-    const { title, organizerName } = drafted.details;
-    const { note, anonymous } = drafted.ending;
-    const event = {
-      title,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      deadline,
-      note,
-      anonymous,
-      options: this.options(),
-    };
-    const idempotencyKey = idempotencyKeyOf(drafted);
+    });
     const token = this.tokens.toSend(idempotencyKey, account.email);
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(organizerName, account);
+        const named = await this.session.giveName(details.organizerName, account);
         if (!named) return 'signed-out';
       }
       const { participationId, earlier } = await this.api.send(createEventEndpoint, {
         params: {},
         headers: { 'x-management-token': token, 'idempotency-key': idempotencyKey },
-        body: event,
+        body: { ...event, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       });
       if (earlier?.opensWithToken ?? true) this.tokens.keepSent(participationId, token);
-      this.drafts.created(drafted);
+      this.drafts.created(idempotencyKey);
       return {
         participationId,
-        deadline: earlier?.deadline ?? deadline,
-        title: title.trim(),
+        deadline: earlier?.deadline ?? event.deadline,
+        title: event.title,
+        votingOpen: earlier?.votingOpen ?? true,
       };
     } catch (error) {
       if (apiError(createEventEndpoint, error)?.status === 401) return 'signed-out';

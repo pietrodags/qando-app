@@ -80,6 +80,9 @@ export const eventCreatedSchema = z
         deadline: calendarDate.meta({
           description: 'The event’s deadline as it is now, which may not be the one just sent.',
         }),
+        votingOpen: z.boolean().meta({
+          description: 'Whether it can still be voted: its deadline may have gone past since.',
+        }),
         opensWithToken: z.boolean().meta({
           description: 'Whether the management token just sent opens the event.',
         }),

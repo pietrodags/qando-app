@@ -241,7 +241,7 @@ describe('NewEventButton', () => {
 
     it('opens the wizard empty, with no question, once the event is created while its page is open', async () => {
       await render();
-      drafts().created(halfMade());
+      drafts().created(drafts().toSend(halfMade()).idempotencyKey);
       await fixture.whenStable();
 
       expect(plus().hasAttribute('aria-haspopup')).toBe(false);
@@ -255,7 +255,7 @@ describe('NewEventButton', () => {
       await render();
       await press(plus());
 
-      drafts().created(halfMade());
+      drafts().created(drafts().toSend(halfMade()).idempotencyKey);
       await fixture.whenStable();
 
       expect(dialog()).toBeNull();

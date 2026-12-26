@@ -92,7 +92,7 @@ describe('POST /api/events', () => {
   it('stores the event with its idempotency key, and tells what an earlier send stored', async () => {
     const answered: EventCreated = {
       ...links,
-      earlier: { deadline: '2026-07-01', opensWithToken: false },
+      earlier: { deadline: '2026-07-01', votingOpen: true, opensWithToken: false },
     };
     const { created, newEvents } = recordingNewEvents(answered);
 

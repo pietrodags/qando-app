@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { EventCreated } from '@qando/contracts';
-import type { NewEvent } from '@qando/domain';
+import { type NewEvent, currentState } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../../capability-token.js';
 import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
@@ -21,12 +21,12 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
     create: (ownerId, sending, event, name) =>
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
-        const before = await sentBefore(tx, ownerId, sending);
+        const before = await sentBefore(tx, { ownerId, sending, at: now() });
         if (before) return before;
         const links = await store(tx, { account, name, sending, event, at: now() });
         return links ?? eventHolding(tx, sending.managementToken, ownerId);
       }),
-    sentBefore: (ownerId, sending) => sentBefore(db, ownerId, sending),
+    sentBefore: (ownerId, sending) => sentBefore(db, { ownerId, sending, at: now() }),
     createOnce: (ownerId, event, name, { sameWithinMs, atMost }) =>
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
@@ -136,9 +136,9 @@ async function store(
 
 async function sentBefore(
   db: Database | Transaction,
-  ownerId: string,
-  { managementToken, idempotencyKey }: EventSending,
+  { ownerId, sending, at }: { ownerId: string; sending: EventSending; at: Date },
 ): Promise<EventCreated | undefined> {
+  const { managementToken, idempotencyKey } = sending;
   if (idempotencyKey === undefined) return undefined;
   const [sent] = await db
     .select({
@@ -146,13 +146,16 @@ async function sentBefore(
       participationId: events.publicId,
       resultsId: events.resultsId,
       deadline: events.deadline,
+      state: events.state,
+      closesAt: events.closesAt,
     })
     .from(events)
     .where(and(eq(events.ownerId, ownerId), eq(events.idempotencyKey, idempotencyKey)));
   if (!sent) return undefined;
   const { tokenHash, participationId, resultsId, deadline } = sent;
+  const votingOpen = currentState(sent, at) === 'open';
   const opensWithToken = tokenHash === hashCapabilityToken(managementToken);
-  return { participationId, resultsId, earlier: { deadline, opensWithToken } };
+  return { participationId, resultsId, earlier: { deadline, votingOpen, opensWithToken } };
 }
 
 /** The options are compared in their order, which the domain makes chronological. */

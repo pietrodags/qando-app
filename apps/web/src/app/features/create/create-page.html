@@ -45,7 +45,7 @@
           [(code)]="code"
           (back)="step.set(lastStep() - 1)"
           (sending)="sending.set($event)"
-          (created)="created.set($event)"
+          (created)="finish($event)"
         />
       </ng-template>
     </app-step-stack>

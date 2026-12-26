@@ -3994,6 +3994,10 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                 "description": "The event’s deadline as it is now, which may not be the one just sent."
               },
+              "votingOpen": {
+                "type": "boolean",
+                "description": "Whether it can still be voted: its deadline may have gone past since."
+              },
               "opensWithToken": {
                 "type": "boolean",
                 "description": "Whether the management token just sent opens the event."
@@ -4001,6 +4005,7 @@
             },
             "required": [
               "deadline",
+              "votingOpen",
               "opensWithToken"
             ],
             "additionalProperties": false

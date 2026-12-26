@@ -149,7 +149,10 @@ describe('createEvent', () => {
   });
 
   it('answers the event an earlier send stored once its deadline has gone past', async () => {
-    const before = { ...links, earlier: { deadline: '2026-06-14', opensWithToken: true } };
+    const before = {
+      ...links,
+      earlier: { deadline: '2026-06-14', votingOpen: true, opensWithToken: true },
+    };
     const { stored, newEvents } = storedEvents(links, 'Ana', before);
 
     const creation = await createEvent(

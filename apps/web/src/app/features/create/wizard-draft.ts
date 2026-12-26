@@ -1,5 +1,10 @@
 import { Service, signal } from '@angular/core';
-import { latestOptionDate, titleProblem } from '@qando/domain';
+import {
+  type ProposedOption,
+  latestOptionDate,
+  suggestedDeadline,
+  titleProblem,
+} from '@qando/domain';
 import { newCapabilityToken } from '../../core/api/capability-token';
 import {
   type DateSelection,
@@ -79,17 +84,35 @@ export interface HalfMadeEvent {
   readonly title: string | null;
 }
 
+/** What a draft says of its event, as it is sent. */
+export interface DraftedEvent {
+  readonly title: string;
+  readonly note: string;
+  readonly anonymous: boolean;
+  readonly options: ProposedOption[];
+  readonly deadline: string;
+}
+
+interface Sent {
+  readonly idempotencyKey: string;
+  readonly draft: WizardDraft;
+  /** The deadline suggested is another one each day. */
+  readonly day: string;
+}
+
 interface Kept {
   readonly version: number;
   readonly draft: WizardDraft;
-  /** What the draft held as each event was created from it, as `madeOf` writes it. */
+  /** The last one first. */
+  readonly sent: readonly Sent[];
+  /** The idempotency keys of the events created from the draft. */
   readonly created: readonly string[];
 }
 
 /**
  * The draft of the wizard, one per tab. A page that leaves the wizard before its event is answered
  * keeps it, and so may another one that opened it meanwhile: once `created` is told, it is a draft
- * no more, wherever it is kept from, until something is written or chosen in it.
+ * no more, wherever it is kept from, until its event, its phrase or `timed` changes.
  */
 @Service()
 export class WizardDrafts {
@@ -104,8 +127,8 @@ export class WizardDrafts {
   }
 
   keep(draft: WizardDraft): void {
-    const before = kept();
-    store({ draft, created: before?.draft.id === draft.id ? before.created : [] });
+    const { sent, created } = keptOf(draft) ?? { sent: [], created: [] };
+    store({ draft, sent, created });
   }
 
   forget(): void {
@@ -116,12 +139,26 @@ export class WizardDrafts {
     }
   }
 
-  /** `draft` is as it was sent: the one kept may have changed since. */
-  created(draft: WizardDraft): void {
+  /**
+   * To be asked before each send, today's. The API knows by the key an event sent again: the same
+   * one until the organizer changes the event, also when what changed is only what a new day takes
+   * away or suggests. It opens nothing, so it may stay in the browser after a sign-out.
+   */
+  toSend(draft: WizardDraft): { readonly idempotencyKey: string; readonly event: DraftedEvent } {
+    const day = today();
+    const event = eventOf(draft, day);
+    const before = keptOf(draft);
+    const idempotencyKey =
+      before?.sent.find((sent) => sameEvent(sent, draft, day))?.idempotencyKey ??
+      `${draft.id}-${fingerprint(JSON.stringify(event))}`;
+    if (before) store({ ...before, sent: [{ idempotencyKey, draft, day }, ...before.sent] });
+    return { idempotencyKey, event };
+  }
+
+  /** Told also once the wizard was left. */
+  created(idempotencyKey: string): void {
     const before = kept();
-    if (before?.draft.id === draft.id) {
-      store({ draft: before.draft, created: [...before.created, madeOf(draft)] });
-    }
+    if (before) store({ ...before, created: [...before.created, idempotencyKey] });
     this.creationCount.update((count) => count + 1);
   }
 
@@ -143,17 +180,56 @@ export class WizardDrafts {
 }
 
 function keptDraft(): WizardDraft | null {
-  const { draft, created } = kept() ?? {};
-  return draft && !created?.includes(madeOf(draft)) ? draft : null;
+  const entry = kept();
+  if (entry === null) return null;
+  const { draft, sent, created } = entry;
+  const day = today();
+  const isCreated = sent.some(
+    (send) =>
+      created.includes(send.idempotencyKey) &&
+      sameEvent(send, draft, day) &&
+      alike(besideTheEvent(send.draft), besideTheEvent(draft)),
+  );
+  return isCreated ? null : draft;
 }
 
-function madeOf(draft: WizardDraft): string {
-  return JSON.stringify([eventOf(draft), draft.phrase.trim(), draft.dates.timed]);
+function besideTheEvent({ phrase, dates }: WizardDraft): unknown {
+  return [phrase.trim(), dates.timed];
 }
 
-function eventOf({ details, dates, ending }: WizardDraft): unknown[] {
-  const { deadline, note, anonymous } = ending;
-  return [details.title.trim(), proposedOptions(dates), deadline, note.trim(), anonymous];
+/** Whether `draft`, on `day`, still says the event sent, in what was chosen or in what is sent. */
+function sameEvent(sent: Sent, draft: WizardDraft, day: string): boolean {
+  return (
+    alike(chosenIn(asOf(sent.draft, day)), chosenIn(asOf(draft, day))) ||
+    alike(eventOf(sent.draft, sent.day), eventOf(draft, day))
+  );
+}
+
+function chosenIn({ details, dates, ending }: WizardDraft): Omit<DraftedEvent, 'deadline'> & {
+  readonly deadline: string | null;
+} {
+  return {
+    title: details.title.trim(),
+    note: ending.note.trim(),
+    anonymous: ending.anonymous,
+    options: proposedOptions(dates),
+    deadline: ending.deadline,
+  };
+}
+
+function eventOf(draft: WizardDraft, day: string): DraftedEvent {
+  const chosen = chosenIn(draft);
+  return { ...chosen, deadline: chosen.deadline ?? suggestedDeadline(chosen.options, day) };
+}
+
+function alike(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** What is kept of that very draft, not of another one. */
+function keptOf({ id }: WizardDraft): Kept | null {
+  const entry = kept();
+  return entry?.draft.id === id ? entry : null;
 }
 
 function kept(): Kept | null {
@@ -185,15 +261,6 @@ function asOf(draft: WizardDraft, first: string): WizardDraft {
     month: monthWithin(draft.month, { first, last: latestOptionDate(first) }),
     ending: { ...draft.ending, deadline: deadline !== null && deadline < first ? null : deadline },
   };
-}
-
-/**
- * What the API knows the event of a draft by when it is sent again: another one once the organizer
- * changes the event, the same whatever day it is sent, though the deadline suggested is another. It
- * opens nothing, so the draft may stay in the browser after a sign-out.
- */
-export function idempotencyKeyOf(draft: WizardDraft): string {
-  return `${draft.id}-${fingerprint(JSON.stringify(eventOf(draft)))}`;
 }
 
 /** 53 bits (cyrb53): only the events of one draft are told apart by it. */
