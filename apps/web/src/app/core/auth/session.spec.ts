@@ -491,6 +491,17 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
+    it('rejects for the name last known too when nothing answers that it is the one saved', async () => {
+      const session = await sessionAnswered(ana);
+
+      const changed = session.changeName(ana.name);
+      httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+      await settle();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+
+      await expect(changed).rejects.toMatchObject({ status: 0 });
+    });
+
     it('waits for the last question about the account when its own is replaced', async () => {
       vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
       const session = await sessionAnswered(ana);
@@ -598,6 +609,29 @@ describe('Session', () => {
       request.flush(ana);
 
       await expect(given).resolves.toBe(true);
+      expect(session.account()).toEqual(ana);
+    });
+
+    it('gives the name corrected when the one found is one it sent, its answer lost', async () => {
+      const session = await sessionAnswered(nameless);
+      for (const lost of ['An', 'Anna']) {
+        const given = session.giveName(lost);
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        await expect(given).rejects.toMatchObject({ status: 0 });
+      }
+
+      const corrected = session.giveName('Ana');
+      httpTesting.expectOne(sessionUrl).flush({ ...ana, name: 'An' });
+      await settle();
+      const request = httpTesting.expectOne(nameUrl);
+      expect(request.request.body).toEqual({ name: 'Ana' });
+      request.flush(ana);
+
+      await expect(corrected).resolves.toBe(true);
       expect(session.account()).toEqual(ana);
     });
 

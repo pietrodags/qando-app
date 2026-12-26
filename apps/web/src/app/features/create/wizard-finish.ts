@@ -380,8 +380,7 @@ export class WizardFinish {
       return null;
     }
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
-    // For the code to name the account should it be made anew, and for the step to ask should the
-    // code not be sent.
+    // The code names the account with it should the account be made anew.
     if (expired.name) this.setName(expired.name);
     await this.sendCode(expired.email, true);
     return null;

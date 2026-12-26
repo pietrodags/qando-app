@@ -45,7 +45,9 @@ export class Session {
    */
   private turn = 0;
   private looks = 0;
-  private learning = Promise.resolve();
+  private learning = Promise.resolve<SignedInAccount | null>(null);
+  /** Names this tab sent and does not know to be saved: found later, nobody gave them elsewhere. */
+  private readonly unconfirmed = new Set<string>();
   private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
@@ -117,8 +119,11 @@ export class Session {
       );
     } catch (error) {
       // Its answer may have been lost, the name saved.
-      await this.learn();
-      if (this.known()?.name !== name) throw error;
+      const found = await this.learn();
+      if (found?.name !== name) {
+        this.unconfirmed.add(name);
+        throw error;
+      }
       return true;
     }
     if (account === null) return false;
@@ -137,7 +142,8 @@ export class Session {
    */
   async giveName(name: string): Promise<boolean> {
     await this.learn();
-    return this.known()?.name ? true : this.changeName(name);
+    const given = this.known()?.name;
+    return given && !this.unconfirmed.has(given) ? true : this.changeName(name);
   }
 
   /**
@@ -207,25 +213,27 @@ export class Session {
   /**
    * Takes the account as the server has it now. Only an account found counts: without one, or
    * without an answer, all stays as it was, for the page's next request to say, in its own words,
-   * that the session ended. Resolves once the last question asked meanwhile is answered.
+   * that the session ended. Answers the account taken, by this question or by the last `learn`
+   * called meanwhile, or null.
    */
-  private learn(): Promise<void> {
+  private learn(): Promise<SignedInAccount | null> {
     this.learning = this.look();
     return this.learning;
   }
 
-  private async look(): Promise<void> {
+  private async look(): Promise<SignedInAccount | null> {
     const turn = this.turn;
     const look = ++this.looks;
     const found = await this.api
       .send(sessionEndpoint, { params: {}, within: QUESTION_LIMIT_MS })
       .catch(() => null);
     if (look !== this.looks) return this.learning;
-    if (!found || turn !== this.turn) return;
+    if (!found || turn !== this.turn) return null;
     this.turn++;
     this.hasAnswer.set(true);
     const known = this.known();
     if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
+    return found;
   }
 
   private async ask(): Promise<void> {

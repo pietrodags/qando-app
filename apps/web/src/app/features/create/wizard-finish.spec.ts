@@ -873,6 +873,31 @@ describe('WizardFinish', () => {
         expect(createdEvents).toHaveLength(1);
       });
 
+      it('gives it the name corrected after one whose answer was lost, then creates the event', async () => {
+        await render({ account: nameless });
+        await typeName('An');
+        await create();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await settle();
+        httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+        await answered();
+        await typeName('Ana');
+        await create();
+
+        httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+        await settle();
+        const naming = httpTesting.expectOne(changeName);
+        expect(naming.request.body).toEqual({ name: 'Ana' });
+        naming.flush(ana);
+        await answered();
+        httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+
+        expect(createdEvents).toHaveLength(1);
+      });
+
       it('leaves the name the account was given elsewhere meanwhile, and creates the event in it', async () => {
         await render({ account: nameless });
         await typeName('Ana');
