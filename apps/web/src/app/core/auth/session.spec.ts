@@ -562,6 +562,22 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
+    it('asks nothing more when its answer says what was learned meanwhile', async () => {
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
+      const session = await sessionAnswered(ana);
+      const changed = session.changeName('Ana María');
+      const request = httpTesting.expectOne(nameUrl);
+      window.dispatchEvent(new Event('online'));
+      vi.restoreAllMocks();
+      httpTesting.expectOne(sessionUrl).flush(anaMaria);
+      await settle();
+      request.flush(anaMaria);
+
+      await expect(changed).resolves.toBe(true);
+      httpTesting.expectNone(sessionUrl);
+      expect(session.settledName()).toBe('Ana María');
+    });
+
     it('rejects, the name as it was, when its answer comes after another one and nothing says which holds', async () => {
       vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
       const session = await sessionAnswered(ana);

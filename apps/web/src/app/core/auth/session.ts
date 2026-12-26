@@ -36,8 +36,8 @@ export class Session {
   readonly account = this.known.asReadonly();
   /**
    * Names that could not be seen saved, and may be, each with the email of the account it was sent
-   * for, which had no settled name then. Only a later sending clears them: one found by any other
-   * question stays in doubt.
+   * for, which had no settled name then. Only a sending seen saved clears them: one found by any
+   * other question stays in doubt.
    */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
@@ -114,10 +114,8 @@ export class Session {
 
   /**
    * False when the server knew no session any more, which this browser then forgets
-   * (`unlessEnded`). Rejects when the name was refused, or could not be seen saved: its answer was
-   * lost, or took over `CHANGE_TIME_LIMIT_MS`, and the account asked for then does not have it; or
-   * it came once something else had been learned, and asking again for the account, still the one
-   * signed in here, got no answer.
+   * (`unlessEnded`). Rejects when the name was refused, or could not be seen saved, which it may be
+   * all the same.
    */
   async changeName(typed: string): Promise<boolean> {
     return (await this.sendName(typed.trim())) !== null;
@@ -194,7 +192,11 @@ export class Session {
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
-    } else if (!(await this.learn()) && this.known()?.email === account.email) {
+    } else if (
+      !same(this.known(), account) &&
+      !(await this.learn()) &&
+      this.known()?.email === account.email
+    ) {
       // What was learned since the sending may be newer than its answer, and nothing says.
       doubt();
       throw new Error('The name of the account could not be checked');
