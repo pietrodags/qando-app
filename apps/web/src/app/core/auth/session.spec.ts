@@ -562,7 +562,7 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
-    it('asks nothing more when its answer says what was learned meanwhile', async () => {
+    it('takes a late answer that says what was learned meanwhile, asked again without one', async () => {
       vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
       const session = await sessionAnswered(ana);
       const changed = session.changeName('Ana María');
@@ -572,9 +572,10 @@ describe('Session', () => {
       httpTesting.expectOne(sessionUrl).flush(anaMaria);
       await settle();
       request.flush(anaMaria);
+      await settle();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
 
       await expect(changed).resolves.toBe(true);
-      httpTesting.expectNone(sessionUrl);
       expect(session.settledName()).toBe('Ana María');
     });
 
@@ -1138,6 +1139,38 @@ describe('Session', () => {
       });
       await expect(session.signedIn()).resolves.toBe(true);
       expect(session.account()).toEqual(ana);
+    });
+
+    describe('when another tab signs in as a name is given', () => {
+      async function answeredBeforeTheAccount() {
+        const session = await sessionAnswered(ana);
+        const given = session.giveName('Ana', ana);
+        const request = httpTesting.expectOne(nameUrl);
+        otherTab.postMessage('signed-in');
+        const asked = await vi.waitFor(() => httpTesting.expectOne(sessionUrl));
+        request.flush(ana);
+        await settle();
+        return { session, given, asked, again: httpTesting.expectOne(sessionUrl) };
+      }
+
+      it('answers false when the account is another one by then', async () => {
+        const { session, given, asked, again } = await answeredBeforeTheAccount();
+
+        again.flush(luis);
+        asked.flush(luis);
+
+        await expect(given).resolves.toBe(false);
+        expect(session.account()).toEqual(luis);
+      });
+
+      it('rejects when nothing says which account it is', async () => {
+        const { given, asked, again } = await answeredBeforeTheAccount();
+
+        again.error(new ProgressEvent('error'));
+
+        await expect(given).rejects.toBeInstanceOf(Error);
+        asked.flush(luis);
+      });
     });
 
     it('keeps its account until the answer, when another tab signs in', async () => {

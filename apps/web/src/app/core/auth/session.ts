@@ -129,7 +129,7 @@ export class Session {
   async giveName(typed: string, shown: SignedInAccount): Promise<boolean> {
     const account = await this.sendName(typed.trim(), shown);
     if (account?.email !== shown.email || this.known()?.email !== shown.email) return false;
-    // Its name is one this tab sent, saved with its answer lost: the person has typed another.
+    // Its name is one this tab sent and could not see saved: the person has typed another.
     return this.inDoubt(account) ? this.giveName(typed, account) : true;
   }
 
@@ -166,7 +166,8 @@ export class Session {
    * may hold another by then. Null, and rejects, when `changeName` answers false and rejects.
    */
   private async sendName(name: string, ifStill?: SignedInAccount): Promise<SignedInAccount | null> {
-    const sentTo = ifStill ?? this.known();
+    const before = this.known();
+    const sentTo = ifStill ?? before;
     const settled = this.settledName() !== '';
     const doubt = () => {
       if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
@@ -192,14 +193,14 @@ export class Session {
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
-    } else if (
-      !same(this.known(), account) &&
-      !(await this.learn()) &&
-      this.known()?.email === account.email
-    ) {
-      // What was learned since the sending may be newer than its answer, and nothing says.
-      doubt();
-      throw new Error('The name of the account could not be checked');
+    } else if (!(await this.learn())) {
+      const known = this.known();
+      // As it was before the sending, it says nothing: a question may still be on its way.
+      const saved = known !== before && same(known, account);
+      if (known?.email === account.email && !saved) {
+        doubt();
+        throw new Error('The name of the account could not be checked');
+      }
     }
     if (account.name === name) this.confirm(account);
     return account;
