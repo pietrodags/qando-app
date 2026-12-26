@@ -9,9 +9,16 @@ import {
 import { signedInAccountSchema } from './session.js';
 import { crossSiteSessionSchema } from './sign-out.js';
 
+const accountShownSchema = z.strictObject(signedInAccountSchema.shape).meta({
+  id: 'AccountShown',
+  description:
+    'The account as the page shows it, for the name to change only while the session’s account has this email and this name.',
+});
+
 export const changeNameBodySchema = z
   .strictObject({
     name: z.string().meta({ description: '2–30 characters as people see them, once trimmed.' }),
+    ifStill: accountShownSchema.optional(),
   })
   .meta({ id: 'ChangeName', description: 'The name the account takes.' });
 
@@ -41,7 +48,11 @@ export const changeNameEndpoint = defineEndpoint({
   tags: ['auth'],
   body: changeNameBodySchema,
   responses: {
-    200: { description: 'The account, with its new name', schema: signedInAccountSchema },
+    200: {
+      description:
+        'The account as it is now: with its new name, or unchanged when it is not the one of `ifStill`',
+      schema: signedInAccountSchema,
+    },
     400: { description: 'The name was not changed', schema: nameRejectedSchema },
     401: { description: 'The request carries no session', schema: unauthenticatedSchema },
     403: {

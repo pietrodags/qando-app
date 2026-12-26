@@ -7,10 +7,21 @@ describe('account name contract', () => {
     expect(changeNameBodySchema.parse({ name: ' Ana ' })).toEqual({ name: ' Ana ' });
   });
 
+  it('takes the account the name is meant for, one without a name too', () => {
+    const body = { name: 'Ana', ifStill: { name: '', email: 'ana@example.com' } };
+    expect(changeNameBodySchema.parse(body)).toEqual(body);
+  });
+
   it.each([
     ['no name at all', {}],
     ['a name that is not text', { name: 7 }],
     ['a field that is not part of the contract', { name: 'Ana', email: 'ana@example.com' }],
+    [
+      'an account with a field that is not part of the contract',
+      { name: 'Ana', ifStill: { name: '', email: 'ana@example.com', id: 'ana' } },
+    ],
+    ['an account without its email', { name: 'Ana', ifStill: { name: '' } }],
+    ['an account without its name', { name: 'Ana', ifStill: { email: 'ana@example.com' } }],
   ])('rejects %s', (_name, body) => {
     expect(changeNameBodySchema.safeParse(body).success).toBe(false);
   });

@@ -10,10 +10,11 @@ import {
 import type { AccountNames } from './account-name.js';
 
 function storedNames() {
-  const changed: { accountId: string; name: string }[] = [];
+  const changed: Parameters<AccountNames['change']>[] = [];
   const accountNames: AccountNames = {
-    change: (accountId, name) => {
-      changed.push({ accountId, name });
+    change: (...change) => {
+      changed.push(change);
+      const [accountId, name] = change;
       return Promise.resolve({ name, email: `${accountId}@example.com` });
     },
   };
@@ -41,7 +42,17 @@ describe('PATCH /api/me', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({ name: 'Ana María', email: 'ana@example.com' });
-    expect(changed).toEqual([{ accountId: 'ana', name: 'Ana María' }]);
+    expect(changed).toEqual([['ana', 'Ana María', undefined]]);
+  });
+
+  it('gives it only to the account the page says, as it was there', async () => {
+    const { changed, accountNames } = storedNames();
+    const ifStill = { name: '', email: 'ana@example.com' };
+
+    const response = await change(accountNames, { name: ' Ana ', ifStill });
+
+    expect(response.status).toBe(200);
+    expect(changed).toEqual([['ana', 'Ana', ifStill]]);
   });
 
   it.each([
@@ -75,14 +86,20 @@ describe('PATCH /api/me', () => {
     expect(changed).toEqual([]);
   });
 
-  it('reads no body larger than a name needs', async () => {
+  it('reads no body larger than two names and an email need', async () => {
     const { changed, accountNames } = storedNames();
+    const longestName = '👩🏽‍❤️‍💋‍👩🏽'.repeat(30);
+    const longestEmail = `${'e'.repeat(242)}@example.com`;
 
-    const longest = await change(accountNames, { name: '👨‍👩‍👧‍👦'.repeat(30) });
-    const tooLarge = await change(accountNames, { name: 'n'.repeat(4096) });
+    const longest = await change(accountNames, {
+      name: longestName,
+      ifStill: { name: longestName, email: longestEmail },
+    });
+    const tooLarge = await change(accountNames, { name: 'n'.repeat(8192) });
 
     expect(longest.status).toBe(200);
     expect(tooLarge.status).toBe(400);
+    expect(tooLarge.body).toMatchObject({ error: { message: 'The request is malformed' } });
     expect(changed).toHaveLength(1);
   });
 

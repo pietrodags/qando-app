@@ -255,15 +255,39 @@ describe('the migration that lets an event be stored without the organizer name'
   ])('keeps the name of an account %s', async (_case, id, name) => {
     expect(await accountOf(id)).toMatchObject({ name });
   });
+});
 
-  it('takes an event without it, and one with it from the version of the API before', async () => {
-    await eventNamed(pool, 'carla', null, '2026-12-30T10:00:00Z');
-    await eventNamed(pool, 'carla', 'Carla', '2026-12-31T10:00:00Z');
+describe('the migration that takes the organizer name out of the events', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let earlier: string;
 
-    const stored = await pool.query(
-      `SELECT organizer_name FROM events WHERE owner_id = 'carla' ORDER BY created_at`,
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    earlier = await migrationsBefore('0014_organizer_name_dropped');
+    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
-    expect(stored.rows).toEqual([{ organizer_name: null }, { organizer_name: 'Carla' }]);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+    await database.drop();
+    await rm(earlier, { recursive: true, force: true });
+  });
+
+  it('keeps the events and the name of their account', async () => {
+    await eventNamed(pool, 'ana', 'Anita', '2026-06-01T10:00:00Z');
+
+    await runMigrations(pool);
+
+    const stored = await pool.query<Record<string, unknown>>(
+      'SELECT e.*, u.name FROM events e JOIN users u ON u.id = e.owner_id',
+    );
+    expect(stored.rows).toEqual([expect.objectContaining({ title: 'Cena', name: 'Ana' })]);
+    expect(stored.rows[0]).not.toHaveProperty('organizer_name');
   });
 });
 
@@ -401,12 +425,7 @@ describe('the migration that keeps one consent per account and application', () 
   });
 });
 
-const eventNamed = (
-  pool: pg.Pool,
-  ownerId: string,
-  organizerName: string | null,
-  createdAt: string,
-) =>
+const eventNamed = (pool: pg.Pool, ownerId: string, organizerName: string, createdAt: string) =>
   pool.query(
     `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,
        organizer_email, title, time_zone, deadline, closes_at, anonymous, created_at)

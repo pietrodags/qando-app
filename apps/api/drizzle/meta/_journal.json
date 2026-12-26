@@ -99,6 +99,13 @@
       "when": 1798298433141,
       "tag": "0013_organizer_name_not_required",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798314007673,
+      "tag": "0014_organizer_name_dropped",
+      "breakpoints": true
     }
   ]
 }

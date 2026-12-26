@@ -1991,7 +1991,7 @@
         },
         "responses": {
           "200": {
-            "description": "The account, with its new name",
+            "description": "The account as it is now: with its new name, or unchanged when it is not the one of `ifStill`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2869,6 +2869,9 @@
           "name": {
             "type": "string",
             "description": "2–30 characters as people see them, once trimmed."
+          },
+          "ifStill": {
+            "$ref": "#/components/schemas/AccountShown"
           }
         },
         "required": [
@@ -2876,6 +2879,24 @@
         ],
         "additionalProperties": false,
         "description": "The name the account takes."
+      },
+      "AccountShown": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Empty until a sign-in or the account's first event gives it one."
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "The account as the page shows it, for the name to change only while the session’s account has this email and this name."
       },
       "AccountDeletionRequest": {
         "type": "object",
