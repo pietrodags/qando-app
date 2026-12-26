@@ -579,14 +579,17 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
-    it('keeps the name sent last when the answer to the one before comes after its own', async () => {
+    it.each([
+      ['another one', 'Anita'],
+      ['the one it had', 'Ana'],
+    ])('keeps the name sent last, %s, when the answer before comes after', async (_, last) => {
       const session = await sessionAnswered(ana);
       const first = session.changeName('Ana María');
       const late = httpTesting.expectOne(nameUrl);
-      const second = session.changeName('Anita');
+      const second = session.changeName(last);
       httpTesting
-        .expectOne(({ body }) => (body as { name?: string } | null)?.name === 'Anita')
-        .flush({ ...ana, name: 'Anita' });
+        .expectOne(({ body }) => (body as { name?: string } | null)?.name === last)
+        .flush({ ...ana, name: last });
       await second;
 
       late.flush(anaMaria);
@@ -594,7 +597,7 @@ describe('Session', () => {
       httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
 
       await expect(first).resolves.toBe(true);
-      expect(session.account()?.name).toBe('Anita');
+      expect(session.account()?.name).toBe(last);
     });
 
     it('does not doubt the name of an account that had one, whoever is signed in once its answer is lost', async () => {

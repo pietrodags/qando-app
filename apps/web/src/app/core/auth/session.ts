@@ -58,6 +58,7 @@ export class Session {
    */
   private turn = 0;
   private looks = 0;
+  private sendings = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
   private onItsWay = false;
   private asking = this.ask();
@@ -124,7 +125,7 @@ export class Session {
   /**
    * As `changeName`, for the account the page shows, whose name is not settled, and for no other:
    * true also when the server answers that it was given another name elsewhere, which stays; false
-   * also when another account is signed in by the time of the answer.
+   * also when that account is no longer the one signed in by the time of the answer.
    */
   async giveName(typed: string, shown: SignedInAccount): Promise<boolean> {
     const account = await this.sendName(typed.trim(), shown);
@@ -169,6 +170,7 @@ export class Session {
     const sentTo = ifStill ?? this.known();
     const settled = this.settledName() !== '';
     const turn = this.turn;
+    const sending = ++this.sendings;
     let account: SignedInAccount | null;
     try {
       account = await this.unlessEnded(
@@ -190,8 +192,9 @@ export class Session {
       this.turn++;
       this.known.set(account);
     } else if (!(await this.learn())) {
-      // What was learned since the sending may be newer than its answer.
-      if (account.email !== sentTo?.email || !same(this.known(), sentTo)) return account;
+      // What was learned or sent since may be newer than this answer.
+      const newer = sending !== this.sendings || !sentTo || !same(this.known(), sentTo);
+      if (newer || account.email !== sentTo.email) return account;
       this.known.set(account);
     }
     if (account.name === name) this.confirm(account);
