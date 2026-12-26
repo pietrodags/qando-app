@@ -276,33 +276,23 @@ Feature: Create an event with date and time options
     Then I am on the last step
     And the name field holds "Anita"
 
-  Scenario: Signing out of an account with a name, the last step asks for one
-    Given the screen measures 1280 by 800
-    And I am signed in as "ana@example.com" with the name "Ana"
-    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
-    When I press "Cerrar sesión" under my email
-    Then I am on the last step
-    And the name field holds ""
-    And the cursor is in the name field
-
-  Scenario: Signing out keeps a name I typed, and the cursor waits in the email field
+  Scenario: Signed out, the last step asks for no name, and the cursor waits in the email field
     Given the screen measures 1280 by 800
     And I am signed in as "ana@example.com"
     And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     And I have typed my name "Anita"
     When I press "Cerrar sesión" under my email
-    Then the name field holds "Anita"
+    Then I am on the last step
+    And the last step asks for no name
     And the cursor is in the email field
 
-  Scenario: A name typed is forgotten once an account with a name is signed in
+  Scenario: A name typed gives way to the one of an account that has it, signed in meanwhile
     Given I am signed in as "ana@example.com"
     And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     And I have typed my name "Anita"
     And I am signed in as "bea@example.com" with the name "Bea"
     When I open the creation wizard
     Then the last step shows the name "Bea" over the email "bea@example.com", and asks for no name
-    When I press "Cerrar sesión" under my email
-    Then the name field holds ""
 
   Scenario: A reload while qando cannot say who is signed in still reads my account's name
     Given I am signed in as "ana@example.com" with the name "Ana"
@@ -321,17 +311,29 @@ Feature: Create an event with date and time options
     When I go on to the last step with the title "Paseo" and the date "2026-07-06"
     Then the last step shows the name "Ana" over the email "ana@example.com", and asks for no name
 
-  Scenario: "Crear" without a name puts the cursor in the name field and says what is missing
-    Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
-    And I have typed the email "ana@example.com"
-    When I press "Crear"
+  Scenario: "Crear evento", under the right code, puts the cursor in the name field and says what is missing
+    Given I have filled the creation wizard with the email "ana@example.com"
+    And I have pressed "Crear"
+    When I type the code emailed to "ana@example.com"
+    Then I am told that the code is right and only my name is missing
+    When I press "Crear evento"
     Then the name field says "Escribe tu nombre."
     And the cursor is in the name field
-    And no sign-in code was sent
     When I type my name "A"
     Then the name field says nothing
-    When I press "Crear"
+    When I press "Crear evento"
     Then the name field says "Tu nombre necesita al menos 2 letras."
+
+  Scenario: A reload after the right code, before the name is given, finds the last step asking for it
+    Given I have filled the creation wizard with the email "ana@example.com"
+    And I have pressed "Crear"
+    When I type the code emailed to "ana@example.com"
+    Then I am told that the code is right and only my name is missing
+    When I reload the page
+    Then I am on the last step
+    And the last step shows my email "ana@example.com" as text, not as a field
+    And the name field holds ""
+    And the wizard still holds everything I entered
 
   Scenario: An account without a name creates no event until it gives one
     Given I am signed in as "ana@example.com"
@@ -356,9 +358,9 @@ Feature: Create an event with date and time options
     And the header shows that I am signed in as "Ana"
     And I own exactly one event
 
-  Scenario: An event never changes the name of an account that has one
+  Scenario: The right code of an account that has a name creates the event in it, asking for none
     Given the account "ana@example.com" has the name "Ana"
-    And I have filled the creation wizard as "Anita" with the email "ana@example.com"
+    And I have filled the creation wizard with the email "ana@example.com"
     When I press "Crear"
     And I type the code emailed to "ana@example.com"
     Then I see the "¡Hecho!" step with the participation link

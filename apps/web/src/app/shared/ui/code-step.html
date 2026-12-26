@@ -21,7 +21,7 @@
     autocomplete="one-time-code"
     [placeholder]="'signIn.code.placeholder' | transloco"
     [formField]="fields"
-    [attr.aria-describedby]="showsHint() ? 'sign-in-code-hint' : null"
+    [attr.aria-describedby]="showsHint() && hintKey() ? 'sign-in-code-hint' : null"
     (input)="typed()"
   />
 </form>
@@ -42,7 +42,11 @@
   }}
 </button>
 <div class="line">
-  @if (checking()) {
+  @if (followUp(); as followUp) {
+    <div appSwap="cut">
+      <p class="right" role="status">{{ followUp.saidKey | transloco }}</p>
+    </div>
+  } @else if (checking()) {
     <div appSwap="cut">
       <p class="checking" role="status">
         <span class="spinner" aria-hidden="true"></span>
@@ -67,7 +71,11 @@
     </div>
   } @else if (showsHint()) {
     <div appSwap="cut">
-      <p id="sign-in-code-hint" class="hint">{{ hintKey() | transloco }}</p>
+      @if (hintKey(); as hintKey) {
+        <p id="sign-in-code-hint" class="hint">{{ hintKey | transloco }}</p>
+      } @else {
+        <p class="hint" aria-hidden="true">&nbsp;</p>
+      }
     </div>
   } @else {
     <div appSwap="cut">
@@ -86,26 +94,32 @@
 
 <app-failure-notice
   class="error"
-  [failure]="sendFailure()"
+  [failure]="followUp() ? null : sendFailure()"
   failedKey="signIn.code.notSent"
   limitedKey="signIn.tooManyCodes"
   waitKey="signIn.tooManyCodesWait"
 />
 
-<div class="more">
-  <button
-    class="link resend"
-    type="button"
-    *appUnfold="!isVoid()"
-    [disabled]="!canSend()"
-    (click)="sendCode()"
-  >
-    {{
-      resendWait() > 0
-        ? ('signIn.code.resendIn' | transloco: { seconds: resendWait() })
-        : ('signIn.code.resend' | transloco)
-    }}
-  </button>
-  <p>{{ 'signIn.code.spam' | transloco }}</p>
-  <ng-content />
+<div class="under">
+  @if (followUp(); as followUp) {
+    <ng-container [ngTemplateOutlet]="followUp.asked" />
+  } @else {
+    <div class="more" appSwap="brief">
+      <button
+        class="link resend"
+        type="button"
+        *appUnfold="!isVoid()"
+        [disabled]="!canSend()"
+        (click)="sendCode()"
+      >
+        {{
+          resendWait() > 0
+            ? ('signIn.code.resendIn' | transloco: { seconds: resendWait() })
+            : ('signIn.code.resend' | transloco)
+        }}
+      </button>
+      <p>{{ 'signIn.code.spam' | transloco }}</p>
+      <ng-content />
+    </div>
+  }
 </div>

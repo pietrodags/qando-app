@@ -660,7 +660,7 @@ describe('CreatePage', () => {
       }
       await settle();
       await fixture.whenStable();
-      if (!account?.name) await type(fixture, 'organizer-name', 'Ana');
+      if (account?.name === '') await type(fixture, 'organizer-name', 'Ana');
       return fixture;
     }
 

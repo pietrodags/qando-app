@@ -9,10 +9,14 @@ Feature: Sign in with an email code
     And emails are delivered to a test mailbox
 
   Scenario: The first event of a browser creates the account
-    Given I have filled the creation wizard as "Ana" with the email "ana@example.com"
+    Given I have filled the creation wizard with the email "ana@example.com"
     When I press "Crear"
     Then I am asked for the code emailed to "ana@example.com"
     When I type the code emailed to "ana@example.com"
+    Then I am told that the code is right and only my name is missing
+    And the cursor is in the name field
+    When I type my name "Ana"
+    And I press "Crear evento"
     Then I see the "¡Hecho!" step with the participation link
     And the header shows that I am signed in as "Ana"
     And the event is owned by the account "ana@example.com"
@@ -100,7 +104,7 @@ Feature: Sign in with an email code
     And only 5 codes have been emailed to "ana@example.com"
 
   Scenario: A mistyped email can be changed without losing the wizard
-    Given I have filled the creation wizard as "Ana" with the email "ana@exmaple.com"
+    Given I have filled the creation wizard with the email "ana@exmaple.com"
     And I have pressed "Crear"
     When I press "Cambiar email"
     Then the email field still holds "ana@exmaple.com"
@@ -108,7 +112,7 @@ Feature: Sign in with an email code
     And no account or event exists for "ana@exmaple.com"
 
   Scenario: The wizard survives a reload while waiting for the code
-    Given I have filled the creation wizard as "Ana" with the email "ana@example.com"
+    Given I have filled the creation wizard with the email "ana@example.com"
     And I have pressed "Crear"
     When I reload the page
     Then I am asked for the code emailed to "ana@example.com"

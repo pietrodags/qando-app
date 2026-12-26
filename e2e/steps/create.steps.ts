@@ -111,7 +111,8 @@ const titleField = (page: Page): Locator => currentStep(page).getByLabel('¿Qué
 /** Whether the last step asks for a name, once it is known who is signed in. */
 async function asksName(page: Page): Promise<boolean> {
   const signedIn = currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true });
-  await expect(nameField(page).or(signedIn).first()).toBeVisible();
+  const signedOut = currentStep(page).getByRole('textbox', { name: /^Tu email/ });
+  await expect(signedIn.or(signedOut)).toBeVisible();
   return (await nameField(page).count()) > 0;
 }
 
@@ -165,6 +166,10 @@ Then(
     await expect(nameField(page)).toHaveCount(0);
   },
 );
+
+Then('the last step asks for no name', async ({ page }) => {
+  expect(await asksName(page)).toBe(false);
+});
 
 When('I reload the page while qando cannot say who is signed in', async ({ page }) => {
   // Only the page's first question about the session fails, as during a moment without the API.
@@ -1486,7 +1491,7 @@ export async function reachLastStep(
   { page, hasTouch }: { page: Page; hasTouch: boolean },
   title: string,
   rows: readonly OptionRow[],
-  name?: string,
+  name = 'Ana',
 ): Promise<string> {
   await page.goto('/new');
   await titleField(page).fill(title);
@@ -1515,10 +1520,9 @@ export async function reachLastStep(
   }
   await next(page).click();
   await onLastStep(page);
-  if (name === undefined && !(await asksName(page))) return '';
-  const typed = name ?? 'Ana';
-  await nameField(page).fill(typed);
-  return typed;
+  if (!(await asksName(page))) return '';
+  await nameField(page).fill(name);
+  return name;
 }
 
 const allSummaryColumns = (page: Page): Locator => currentStep(page).getByRole('list');

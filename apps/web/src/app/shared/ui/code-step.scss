@@ -37,12 +37,16 @@
   }
 }
 
+.checking,
+.right {
+  margin: var(--q-space-7) 0 0;
+  font-size: var(--q-fs-sm-plus);
+}
+
 .checking {
   display: flex;
   align-items: center;
   gap: var(--q-space-5);
-  margin: var(--q-space-7) 0 0;
-  font-size: var(--q-fs-sm-plus);
 }
 
 .spinner {
@@ -67,6 +71,14 @@
 
 .send-new {
   @extend .action;
+}
+
+// The lines about another code and what the page asks in their place (`Swap`), laid out without
+// collapsing their margins through it.
+.under {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
 }
 
 // Margins, not a gap: "Reenviar código" unfolds and folds the room under it with it.

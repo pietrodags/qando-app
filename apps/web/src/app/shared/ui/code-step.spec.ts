@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { type CodeActions, CodeStep } from './code-step';
+import { Swap } from './motion';
 import stepStyles from './code-step.scss' with { loader: 'text' };
 
 interface Pending<T> {
@@ -62,6 +63,25 @@ const actions: CodeActions = {
 })
 class PageWithStep {
   protected readonly actions = actions;
+}
+
+@Component({
+  imports: [CodeStep, Swap],
+  template: `
+    <app-code-step
+      email="ana@example.com"
+      hintKey="signIn.code.hint"
+      checkingKey="signIn.code.checking"
+      [resendAfterSeconds]="0"
+      [actions]="actions"
+      [followUp]="asking() ? { saidKey: 'signIn.code.nameMissing', asked } : null"
+    />
+    <ng-template #asked><p class="asked" appSwap>Lo que pide la página</p></ng-template>
+  `,
+})
+class PageThatAsksMore {
+  protected readonly actions = actions;
+  readonly asking = signal(false);
 }
 
 describe('CodeStep', () => {
@@ -240,11 +260,21 @@ describe('CodeStep', () => {
 
   describe('the lines it shows', () => {
     it('tells under the field what its last digit does, as its page says', async () => {
-      await render({ hintKey: 'signIn.code.createHint' });
+      await render({ hintKey: 'signIn.code.spam' });
 
       expect(element().querySelector('.hint')?.textContent.trim()).toBe(
-        'Crearemos el evento al escribir la última cifra.',
+        '¿No te llega? Revisa la carpeta de spam.',
       );
+      expect(field().getAttribute('aria-describedby')).toBe(element().querySelector('.hint')?.id);
+    });
+
+    it('keeps the room of that line, empty and unheard, for a page that says nothing in it', async () => {
+      await render({ hintKey: undefined });
+
+      const hint = element().querySelector('.line .hint');
+      expect(hint?.textContent).toBe('\u00a0');
+      expect(hint?.getAttribute('aria-hidden')).toBe('true');
+      expect(field().hasAttribute('aria-describedby')).toBe(false);
     });
 
     it('says what the check does, as its page says', async () => {
@@ -289,6 +319,57 @@ describe('CodeStep', () => {
       await render({ look: 'dialog' });
 
       expect(element().classList.contains('dialog')).toBe(true);
+    });
+  });
+
+  describe('what its page asks once the code was right', () => {
+    async function rightCode(): Promise<ComponentFixture<PageThatAsksMore>> {
+      const page = TestBed.createComponent(PageThatAsksMore);
+      fixture = page as unknown as ComponentFixture<CodeStep>;
+      await pass();
+      await type('482915');
+      uses[0]?.answer.resolve(undefined);
+      await pass();
+      return page;
+    }
+
+    it('takes the place of the lines about another code, its sentence that of the check', async () => {
+      const page = await rightCode();
+      expect(status()).toBe('Comprobando…');
+      expect(element().querySelector('.asked')).toBeNull();
+
+      page.componentInstance.asking.set(true);
+      await pass();
+
+      expect(status()).toBe('Código correcto. Solo falta tu nombre.');
+      expect(element().querySelector('.checking')).toBeNull();
+      expect(element().querySelector('.asked')?.textContent).toBe('Lo que pide la página');
+      expect(element().querySelector('.more')).toBeNull();
+      expect(button(/código/)).toBeUndefined();
+    });
+
+    it('leaves the code in its field, which takes no other', async () => {
+      const page = await rightCode();
+      page.componentInstance.asking.set(true);
+      await pass();
+
+      expect(field().value).toBe('482915');
+      expect(field().readOnly).toBe(true);
+    });
+
+    it('says no more of a new code that could not be sent before', async () => {
+      const page = TestBed.createComponent(PageThatAsksMore);
+      fixture = page as unknown as ComponentFixture<CodeStep>;
+      await pass();
+      button(/Reenviar código/)?.click();
+      sends[0]?.reject(new Error('lost'));
+      await pass();
+      expect(alerts()).toHaveLength(1);
+
+      page.componentInstance.asking.set(true);
+      await pass();
+
+      expect(alerts()).toEqual([]);
     });
   });
 

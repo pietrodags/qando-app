@@ -3,7 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { sendSignInCodeEndpoint, signInEndpoint } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { Session } from '../../core/auth/session';
-import { type CodeActions, CodeStep } from '../../shared/ui/code-step';
+import { type CodeActions, type CodeFollowUp, CodeStep } from '../../shared/ui/code-step';
 
 @Component({
   selector: 'app-sign-in-code',
@@ -15,12 +15,12 @@ export class SignInCode {
   readonly email = input.required<string>();
   readonly resendAfterSeconds = input.required<number>();
   /**
-   * `create` in the creation wizard, where the step's heading is one of the wizard's and its hint
-   * says the last digit creates the event: the page does so on `signedIn`.
+   * `create` in the creation wizard, where the step's heading is one of the wizard's and nothing is
+   * said of what the last digit does: it creates the event only for an account that has a name.
    */
   readonly purpose = input<'sign-in' | 'create'>('sign-in');
-  /** The name the account takes if this code creates it. */
-  readonly name = input<string>();
+  /** What the page asks once `signedIn`, if it stays on this step. */
+  readonly followUp = input<CodeFollowUp | null>(null);
   readonly connectionRequest = input<string>();
   /**
    * With a request to connect, carries the address the API says the browser opens next, with a
@@ -41,7 +41,6 @@ export class SignInCode {
         body: {
           email: this.email(),
           code,
-          name: this.name(),
           connectionRequest: this.connectionRequest(),
         },
       });

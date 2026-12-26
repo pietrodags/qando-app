@@ -20,6 +20,7 @@ import {
 } from './wizard-finish';
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
+const nameless = { ...ana, name: '' };
 const session = { method: 'GET', url: '/api/auth/session' };
 const sendCode = { method: 'POST', url: '/api/auth/sign-in-code' };
 const signIn = { method: 'POST', url: '/api/auth/sign-in' };
@@ -81,10 +82,12 @@ describe('WizardFinish, "Crear" with a code', () => {
     account = null,
     ending = NO_ENDING,
     code = null,
+    name = '',
   }: {
     account?: typeof ana | null | 'unanswered';
     ending?: EventEnding;
     code?: CodeWait | null;
+    name?: string;
   } = {}): Promise<void> {
     TestBed.inject(Session);
     const asked = httpTesting.expectOne(session);
@@ -92,7 +95,7 @@ describe('WizardFinish, "Crear" with a code', () => {
     else asked.flush(account);
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
-    fixture.componentRef.setInput('details', { organizerName: 'Ana', title: 'Cena de verano' });
+    fixture.componentRef.setInput('details', { organizerName: name, title: 'Cena de verano' });
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', ending);
@@ -116,7 +119,8 @@ describe('WizardFinish, "Crear" with a code', () => {
   function buttonNamed(name: string): HTMLButtonElement | undefined {
     return Array.from(element().querySelectorAll('button')).find(
       (candidate) =>
-        (candidate.getAttribute('aria-label') ?? candidate.textContent.trim()) === name,
+        (candidate.getAttribute('aria-label') ??
+          (candidate.querySelector('span:not(.unseen)') ?? candidate).textContent.trim()) === name,
     );
   }
 
@@ -172,6 +176,26 @@ describe('WizardFinish, "Crear" with a code', () => {
 
   function ending(): EventEnding {
     return fixture.componentInstance.ending();
+  }
+
+  function nameField(): HTMLInputElement | null {
+    return element().querySelector<HTMLInputElement>('#organizer-name');
+  }
+
+  async function typeName(value: string): Promise<void> {
+    const field = nameField();
+    if (!field) throw new Error('No name field');
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await pass();
+  }
+
+  async function rightCodeOf(account: typeof ana): Promise<void> {
+    await typeCode('482915');
+    httpTesting.expectOne(signIn).flush({ signedIn: true });
+    await pass();
+    httpTesting.expectOne(session).flush(account);
+    await pass();
   }
 
   async function codeSentTo(email: string): Promise<void> {
@@ -251,22 +275,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       });
     });
 
-    it('sends no code without a name: the cursor goes to the name, the email refused said too', async () => {
-      await render();
-      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
-      await typeEmail('ana');
-
-      await click(button('Crear'));
-
-      httpTesting.expectNone(sendCode);
-      expect(sending).toEqual([]);
-      expect(alerts()).toEqual([
-        'Escribe tu nombre.',
-        'Revisa el email: no parece una dirección completa.',
-      ]);
-      expect(document.activeElement).toBe(element().querySelector('#organizer-name'));
-    });
-
     it('keeps the email as it is typed, with what else the step asks', async () => {
       await render();
 
@@ -327,7 +335,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       });
       expect(text('h2')).toBe('Escribe el código');
       expect(text('.lead strong')).toBe('ana@example.com');
-      expect(text('.hint')).toBe('Crearemos el evento al escribir la última cifra.');
+      expect(text('.hint')).toBe('');
       expect(element().querySelector('.expired')).toBeNull();
       expect(buttonNamed('Crear')).toBeUndefined();
       expect(element().querySelector('.nav')).toBeNull();
@@ -423,13 +431,13 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(code()?.email).toBe('ana@example.com');
     });
 
-    it('signs in with the right code, naming a new account as step 1, then creates the event', async () => {
+    it('signs in with the right code, then creates the event of an account that has a name', async () => {
       await render();
       await codeSentTo('ana@example.com');
 
       await typeCode('482915');
       const check = httpTesting.expectOne(signIn);
-      expect(check.request.body).toEqual({ email: 'ana@example.com', code: '482915', name: 'Ana' });
+      expect(check.request.body).toEqual({ email: 'ana@example.com', code: '482915' });
       check.flush({ signedIn: true });
       await pass();
       httpTesting.expectOne(session).flush(ana);
@@ -454,39 +462,140 @@ describe('WizardFinish, "Crear" with a code', () => {
       ]);
     });
 
-    it('leaves the name of an account that has one, whatever was typed before the code', async () => {
-      await render();
-      await codeSentTo('ana@example.com');
-      await typeCode('482915');
-      httpTesting.expectOne(signIn).flush({ signedIn: true });
-      await pass();
-      httpTesting.expectOne(session).flush({ ...ana, name: 'Anita' });
-      await pass();
+    describe('the right code of an account without a name', () => {
+      const failed = 'No se ha podido crear el evento. Inténtalo de nuevo.';
 
-      const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).not.toHaveProperty('organizerName');
-      request.flush(created);
-      await pass();
-    });
+      async function askedName(): Promise<void> {
+        await render();
+        await codeSentTo('ana@example.com');
+        await rightCodeOf(nameless);
+      }
 
-    it('gives the name typed before the code to an account without one', async () => {
-      await render();
-      await codeSentTo('ana@example.com');
-      await typeCode('482915');
-      httpTesting.expectOne(signIn).flush({ signedIn: true });
-      await pass();
-      httpTesting.expectOne(session).flush({ ...ana, name: '' });
-      await pass();
+      /** Once "Crear evento" is pressed: the session is asked again before the name is given. */
+      async function giveName(name: string): Promise<TestRequest> {
+        await typeName(name);
+        await click(button('Crear evento'));
+        httpTesting.expectOne(session).flush(nameless);
+        await pass();
+        return httpTesting.expectOne(changeName);
+      }
 
-      httpTesting.expectOne(session).flush({ ...ana, name: '' });
-      await pass();
-      const naming = httpTesting.expectOne(changeName);
-      expect(naming.request.body).toEqual({ name: 'Ana' });
-      naming.flush(ana);
-      await pass();
-      httpTesting.expectOne(createRequest).flush(created);
-      await pass();
-      expect(createdEvents).toHaveLength(1);
+      it('asks for it under the code, the cursor in it, in place of the lines about another code', async () => {
+        await askedName();
+
+        expect(text('h2')).toBe('Escribe el código');
+        expect(text('[role="status"]')).toBe('Código correcto. Solo falta tu nombre.');
+        expect(nameField()?.value).toBe('');
+        expect(document.activeElement).toBe(nameField());
+        expect(alerts()).toEqual([]);
+        expect(buttonNamed('Cambiar email')).toBeUndefined();
+        expect(button('Crear evento').form).toBe(nameField()?.form);
+        httpTesting.expectNone(createRequest);
+      });
+
+      it('is waited for no more: the page kept over a reload is the last step’s', async () => {
+        await askedName();
+
+        expect(code()).toBeNull();
+        expect(sending).toEqual([true, false]);
+      });
+
+      it('gives it the name, then creates the event, the step still until it is created', async () => {
+        await askedName();
+
+        const naming = await giveName(' Ana ');
+        expect(naming.request.body).toEqual({ name: 'Ana' });
+        expect(sending).toEqual([true, false, true]);
+        expect(nameField()?.matches(':disabled')).toBe(true);
+        expect(button('Creando…').getAttribute('aria-disabled')).toBe('true');
+        expect(document.activeElement).toBe(button('Creando…'));
+        naming.flush(ana);
+        await pass();
+        expect(text('h2')).toBe('Escribe el código');
+        httpTesting.expectOne(createRequest).flush(created);
+        await pass();
+
+        expect(createdEvents).toHaveLength(1);
+        expect(text('h2')).toBe('Escribe el código');
+      });
+
+      it('stops "Crear evento" without the name, saying so under it, the cursor in it', async () => {
+        await askedName();
+        button('Crear evento').focus();
+
+        await click(button('Crear evento'));
+
+        expect(alerts()).toEqual(['Escribe tu nombre.']);
+        expect(document.activeElement).toBe(nameField());
+        expect(sending).toEqual([true, false]);
+      });
+
+      it('stays, saying so, when the name could not be saved, and "Crear evento" tries again', async () => {
+        await askedName();
+        const naming = await giveName('Ana');
+        naming.error(new ProgressEvent('error'));
+        await pass();
+        httpTesting.expectOne(session).flush(nameless);
+        await pass();
+
+        expect(alerts()).toEqual([failed]);
+        expect(text('h2')).toBe('Escribe el código');
+        expect(nameField()?.value).toBe('Ana');
+        expect(buttonNamed('Reintentar')).toBeUndefined();
+
+        const again = await giveName('Ana');
+        expect(alerts()).toEqual([]);
+        again.flush(ana);
+        await pass();
+        httpTesting.expectOne(createRequest).flush(created);
+        await pass();
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      it('leaves the step to the fields once it is named but its event failed, the focus on "Crear"', async () => {
+        await askedName();
+        const naming = await giveName('Ana');
+        naming.flush(ana);
+        await pass();
+        httpTesting.expectOne(createRequest).error(new ProgressEvent('error'));
+        await pass();
+
+        expect(element().querySelector('h2')).toBeNull();
+        expect(text('.who-name')).toBe('Ana');
+        expect(alerts()).toEqual([failed]);
+        expect(buttonNamed('Reintentar')).toBeDefined();
+        expect(document.activeElement).toBe(button('Crear'));
+      });
+
+      it('leaves the step to the fields once it is named in the account menu', async () => {
+        await askedName();
+
+        void TestBed.inject(Session).changeName('Ana');
+        httpTesting.expectOne(changeName).flush(ana);
+        await pass();
+
+        expect(element().querySelector('h2')).toBeNull();
+        expect(text('.who-name')).toBe('Ana');
+        httpTesting.expectNone(createRequest);
+      });
+
+      it('leaves the step to the fields, for good, once it is signed out', async () => {
+        await askedName();
+        await click(button('Crear evento'));
+
+        void TestBed.inject(Session).signOut();
+        httpTesting.expectOne(signOut).flush({ signedOut: true });
+        await pass();
+        expect(element().querySelector('h2')).toBeNull();
+        expect(emailField()?.value).toBe('ana@example.com');
+
+        void TestBed.inject(Session).refresh();
+        httpTesting.expectOne(session).flush(nameless);
+        await pass();
+        expect(element().querySelector('h2')).toBeNull();
+        expect(nameField()?.value).toBe('');
+        expect(alerts()).toEqual([]);
+      });
     });
 
     it('creates the event once the session is read again, when reading it after the code failed', async () => {
@@ -670,9 +779,10 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(emailField()).toBeNull();
     });
 
-    it('signs out with it, keeps the step and the name typed, and asks for the email, the focus in it', async () => {
+    it('signs out with it, keeps the step but the name typed, and asks for the email, the focus in it', async () => {
       await render({
-        account: { ...ana, name: '' },
+        account: nameless,
+        name: 'Bea',
         ending: { ...NO_ENDING, note: 'Cenamos en casa de Marta.' },
       });
       fixture.componentInstance.sent.set({ token: 'tK3nAbCdEfGhIjKlMnOpQr', body: '{}' });
@@ -683,22 +793,11 @@ describe('WizardFinish, "Crear" with a code', () => {
 
       expect(emailField()?.value).toBe('');
       expect(document.activeElement).toBe(emailField());
-      expect(fixture.componentInstance.details().organizerName).toBe('Ana');
+      expect(fixture.componentInstance.details().organizerName).toBe('');
       expect(ending()).toEqual({ ...NO_ENDING, note: 'Cenamos en casa de Marta.' });
       // The event sent before was the other account's: another one is sent next.
       expect(fixture.componentInstance.sent()).toBeNull();
       expect(TestBed.inject(Toaster).message()).toBe('Has cerrado sesión.');
-    });
-
-    it('puts the cursor in the name once an account that had one is signed out, asked then', async () => {
-      await render({ account: ana });
-
-      await click(button('Cerrar sesión'));
-      httpTesting.expectOne(signOut).flush({ signedOut: true });
-      await pass();
-
-      expect(element().querySelector<HTMLInputElement>('#organizer-name')?.value).toBe('');
-      expect(document.activeElement).toBe(element().querySelector('#organizer-name'));
     });
 
     it('sends a code to its email, saying so, when the session is found ended as "Crear" is pressed', async () => {
@@ -771,49 +870,58 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(sending).toEqual([true, false]);
     });
 
-    it.each([
-      ['with a name', ana, createRequest, 'Ana'],
-      ['without one, the one typed', { ...ana, name: '' }, changeName, 'Bea'],
-    ])(
-      'signs in again an account %s, naming it should it be made anew',
-      async (_, account, sent, name) => {
-        await render({ account });
-        fixture.componentRef.setInput('details', { organizerName: 'Bea', title: 'Cena de verano' });
+    describe('that has no name, once it expired', () => {
+      async function expired(): Promise<void> {
+        await render({ account: nameless, name: 'Bea' });
         await click(button('Crear'));
-        if (sent === changeName) {
-          httpTesting.expectOne(session).flush(account);
-          await pass();
-        }
-        signedOutAnswer(httpTesting.expectOne(sent));
+        httpTesting.expectOne(session).flush(nameless);
+        await pass();
+        signedOutAnswer(httpTesting.expectOne(changeName));
         await pass();
         httpTesting.expectOne(session).flush(null);
         await pass();
         httpTesting.expectOne(sendCode).flush({ sent: true, resendAfterSeconds: 30 });
         await pass();
+      }
+
+      it('gives it the name typed before, asking nothing more, and creates the event', async () => {
+        await expired();
         expect(code()?.sessionExpired).toBe(true);
 
-        await typeCode('482915');
+        await rightCodeOf(nameless);
 
-        const check = httpTesting.expectOne(signIn);
-        expect(check.request.body).toEqual({ email: 'ana@example.com', code: '482915', name });
-        check.error(new ProgressEvent('error'));
+        httpTesting.expectOne(session).flush(nameless);
         await pass();
-      },
-    );
+        const naming = httpTesting.expectOne(changeName);
+        expect(naming.request.body).toEqual({ name: 'Bea' });
+        naming.flush({ ...ana, name: 'Bea' });
+        await pass();
+        httpTesting.expectOne(createRequest).flush(created);
+        await pass();
+        expect(createdEvents).toHaveLength(1);
+      });
 
-    it('shows the name of the account whose session expired when the code could not be sent', async () => {
-      await render({ account: ana });
-      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
-      await click(button('Crear'));
-      signedOutAnswer(httpTesting.expectOne(createRequest));
-      await pass();
-      httpTesting.expectOne(session).flush(null);
-      await pass();
-      httpTesting.expectOne(sendCode).error(new ProgressEvent('error'));
-      await pass();
+      it('asks for the name when another email is signed in instead, the one typed in its field', async () => {
+        await expired();
+        await click(button('Cambiar email'));
+        await codeSentTo('bea@example.com');
 
-      expect(element().querySelector<HTMLInputElement>('#organizer-name')?.value).toBe('Ana');
-      expect(emailField()?.value).toBe('ana@example.com');
+        await rightCodeOf({ ...nameless, email: 'bea@example.com' });
+
+        expect(text('[role="status"]')).toBe('Código correcto. Solo falta tu nombre.');
+        expect(nameField()?.value).toBe('Bea');
+      });
+    });
+
+    it('asks for the name of an account made anew once its session expired', async () => {
+      await render({
+        code: { email: 'ana@example.com', resendAt: now, sessionExpired: true },
+      });
+
+      await rightCodeOf(nameless);
+
+      expect(text('[role="status"]')).toBe('Código correcto. Solo falta tu nombre.');
+      expect(alerts()).toEqual([]);
     });
 
     it('sends a code to its email when the session expired, and asks for it, saying so', async () => {

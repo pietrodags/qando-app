@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   type ElementRef,
   Injector,
   type Signal,
+  type TemplateRef,
   type WritableSignal,
   afterNextRender,
   computed,
@@ -34,6 +36,17 @@ export interface CodeActions {
   send(): Promise<number>;
 }
 
+/** What a page asks in the code step itself once the code was right. */
+export interface CodeFollowUp {
+  /** Translation key of what the line under the field then says. */
+  readonly saidKey: string;
+  /**
+   * Takes the place of the lines about another code: one element, with `appSwap`, or the two show
+   * at once.
+   */
+  readonly asked: TemplateRef<unknown>;
+}
+
 type Refusal =
   | { readonly kind: 'wrong'; readonly attemptsLeft: number; readonly code: string }
   | { readonly kind: 'expired' }
@@ -45,7 +58,7 @@ const CODE_LENGTH = 6;
 
 @Component({
   selector: 'app-code-step',
-  imports: [FailureNotice, FormField, FormRoot, Swap, TranslocoPipe, Unfold],
+  imports: [FailureNotice, FormField, FormRoot, NgTemplateOutlet, Swap, TranslocoPipe, Unfold],
   styleUrl: './code-step.scss',
   host: { '[class.dialog]': "look() === 'dialog'" },
   templateUrl: './code-step.html',
@@ -57,9 +70,13 @@ export class CodeStep {
   readonly resendAfterSeconds = input.required<number>();
   readonly actions = input.required<CodeActions>();
   readonly headingLevel = input<1 | 2>(2);
-  /** Translation key of the line under the field until a check: what its last digit does. */
-  readonly hintKey = input.required<string>();
+  /**
+   * Translation key of the line under the field until a check: what its last digit does. Without
+   * one its room is kept, empty.
+   */
+  readonly hintKey = input<string>();
   readonly checkingKey = input.required<string>();
+  readonly followUp = input<CodeFollowUp | null>(null);
   readonly look = input<'page' | 'dialog'>('page');
 
   private readonly injector = inject(Injector);

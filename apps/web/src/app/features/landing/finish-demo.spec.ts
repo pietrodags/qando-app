@@ -115,7 +115,6 @@ describe('FinishDemo', () => {
     expect(chosen()).toEqual(['4', 'enero', '2027']);
     expect(find('.note-toggle')?.getAttribute('aria-expanded')).toBe('false');
     expect(find('[data-field="note"]')).toBeNull();
-    expect(text('[data-field="name"]')).toBe('');
     expect(text('[data-field="email"]')).toBe('tu@email.com');
     expect(find('.spinner')).toBeNull();
     expect(find('.blinking')).toBeNull();
@@ -133,7 +132,6 @@ describe('FinishDemo', () => {
 
   it.each([
     ['note', '¡Puntuales, por favor!'],
-    ['name', 'Marta'],
     ['email', 'marta@example.com'],
   ])(
     'lights the field of the %s, with a caret in it alone, as it is written',
@@ -167,7 +165,6 @@ describe('FinishDemo', () => {
     await play(() => find('.spinner') !== null);
 
     expect(text('[data-field="note"]')).toBe('¡Puntuales, por favor!');
-    expect(text('[data-field="name"]')).toBe('Marta');
     expect(text('[data-field="email"]')).toBe('marta@example.com');
     expect(find('.finish')?.classList).toContain('busy');
     expect((find('.fields') as HTMLFieldSetElement).disabled).toBe(true);
@@ -216,11 +213,10 @@ describe('FinishDemo', () => {
     expect(says()).toBe('Añade un comentario');
 
     await play(() => says() !== 'Añade un comentario');
-    expect(says()).toBe('Pon tu nombre y tu email');
+    expect(says()).toBe('Pon tu email');
     expect(text('[data-field="note"]')).toBe('¡Puntuales, por favor!');
-    expect(text('[data-field="name"]')).toBe('');
 
-    await play(() => says() !== 'Pon tu nombre y tu email');
+    await play(() => says() !== 'Pon tu email');
     fixture.detectChanges();
     expect(says()).toBe('Comparte el enlace');
     expect(text('.title')).toBe('¡Hecho!');
@@ -235,13 +231,12 @@ describe('FinishDemo', () => {
     expect(find('.toast')).toBeNull();
     expect(find('.face')?.classList).not.toContain('bare');
     expect(find('[data-field="note"]')).toBeNull();
-    expect(text('[data-field="name"]')).toBe('');
     expect(find('.busy')).toBeNull();
     expect(find('app-finish-form')?.classList).toContain('after-done');
   });
 
   it('is the empty form again at rest', async () => {
-    await play(() => text('[data-field="name"]') === 'Marta');
+    await play(() => text('[data-field="email"]') === 'marta@example.com');
     const unfolded = find('.finish');
 
     fixture.componentInstance.turn.set('rest');
@@ -252,7 +247,6 @@ describe('FinishDemo', () => {
     // Another, or its note would fold before the visitor.
     expect(find('.finish')).not.toBe(unfolded);
     expect(find('[data-field="note"]')).toBeNull();
-    expect(text('[data-field="name"]')).toBe('');
     expect(text('[data-field="email"]')).toBe('tu@email.com');
     expect(find('.blinking')).toBeNull();
   });
@@ -268,24 +262,17 @@ describe('FinishDemo', () => {
       passed.push([
         says(),
         text('[data-field="note"]'),
-        text('[data-field="name"]'),
         text('[data-field="email"]'),
         text('.title'),
       ]);
       await vi.advanceTimersByTimeAsync(1500);
     }
 
-    const note = ['Añade un comentario', '¡Puntuales, por favor!', '', 'tu@email.com', undefined];
+    const note = ['Añade un comentario', '¡Puntuales, por favor!', 'tu@email.com', undefined];
     expect(passed).toEqual([
       note,
-      [
-        'Pon tu nombre y tu email',
-        '¡Puntuales, por favor!',
-        'Marta',
-        'marta@example.com',
-        undefined,
-      ],
-      ['Comparte el enlace', undefined, undefined, undefined, '¡Hecho!'],
+      ['Pon tu email', '¡Puntuales, por favor!', 'marta@example.com', undefined],
+      ['Comparte el enlace', undefined, undefined, '¡Hecho!'],
       note,
     ]);
     expect(find('.busy')).toBeNull();

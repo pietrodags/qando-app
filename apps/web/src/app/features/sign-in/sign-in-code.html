@@ -5,7 +5,8 @@
   [resendAfterSeconds]="resendAfterSeconds()"
   [actions]="actions"
   [headingLevel]="purpose() === 'create' ? 2 : 1"
-  [hintKey]="purpose() === 'create' ? 'signIn.code.createHint' : 'signIn.code.hint'"
+  [hintKey]="purpose() === 'create' ? undefined : 'signIn.code.hint'"
+  [followUp]="followUp()"
 >
   <p>
     {{ 'signIn.code.wrongEmail' | transloco }}

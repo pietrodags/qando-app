@@ -15,6 +15,7 @@ import {
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const ANA = { name: 'Ana', email: 'ana@example.com' };
+const NAMELESS = { ...ANA, name: '' };
 
 /**
  * Through the wizard to its last step, for an event on Saturday 20 June, with `account` signed in
@@ -109,7 +110,6 @@ test('the email refused is said at once in the room its hint keeps, the card as 
 }) => {
   await toLastStep(page);
   const step = currentStep(page);
-  await step.getByLabel(/^Tu nombre/).fill('Ana');
   const email = step.getByRole('textbox', { name: /^Tu email/ });
   await email.fill('ana@');
   const hint = step.getByText('Te enviaremos un código para confirmar tu email.', { exact: true });
@@ -138,9 +138,8 @@ test('the email refused is said at once in the room its hint keeps, the card as 
 test('the name refused is said at once in the room kept under it, the card as tall as before', async ({
   page,
 }) => {
-  await toLastStep(page);
+  await toLastStep(page, NAMELESS);
   const step = currentStep(page);
-  await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
   const said = step.locator('#organizer-name-error');
 
   const came = await framesWhile(page, '.nav', async () => {
@@ -163,11 +162,10 @@ test('the step glides from its fields to the code and back, each fading into the
 }) => {
   await toLastStep(page);
   const step = currentStep(page);
-  await step.getByLabel(/^Tu nombre/).fill('Ana');
   await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
   // Out of the accessibility tree as it goes: no role finds it then.
   const code = step.locator('app-sign-in-code');
-  const fields = step.getByLabel(/^Tu nombre/);
+  const fields = step.locator('#event-email');
 
   const toCode = await framesWhile(page, 'app-wizard-finish', async () => {
     await create(page);
@@ -201,7 +199,6 @@ test('the lines under the code follow its line as a check that failed takes its 
     await route.fulfill({ status: 500, json: {} });
   });
   const step = currentStep(page);
-  await step.getByLabel(/^Tu nombre/).fill('Ana');
   await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
   await create(page);
   await step.getByLabel('Código', { exact: true }).fill('482915');
@@ -219,6 +216,64 @@ test('the lines under the code follow its line as a check that failed takes its 
   );
 
   expectGlides(tops);
+});
+
+/** To the code step, its code right but its account, without a name, not told yet. */
+async function toRightCode(page: Page): Promise<{ tellAccount: () => void }> {
+  await toLastStep(page);
+  const step = currentStep(page);
+  await step.getByRole('textbox', { name: /^Tu email/ }).fill(ANA.email);
+  await create(page);
+  let tellAccount = (): void => undefined;
+  const told = new Promise<void>((resolve) => {
+    tellAccount = resolve;
+  });
+  await page.route('**/api/auth/sign-in', (route) => route.fulfill({ json: { signedIn: true } }));
+  await page.route('**/api/auth/session', async (route) => {
+    await told;
+    await route.fulfill({ json: NAMELESS });
+  });
+  await step.getByLabel('Código', { exact: true }).fill('482915');
+  await expect(step.locator('.checking')).toBeVisible();
+  await still(page);
+  return { tellAccount };
+}
+
+test('the name takes the place of the lines about another code in one glide, the line under the code by cut', async ({
+  page,
+}) => {
+  const { tellAccount } = await toRightCode(page);
+  const step = currentStep(page);
+  const line = step.locator('.line');
+  const top = (await line.boundingBox())?.height;
+
+  const frames = await framesWhile(page, 'app-code-step > .line', async () => {
+    tellAccount();
+    await expect(step.getByLabel(/^Tu nombre/)).toBeFocused();
+    // While the clock is held: nothing of the line fades.
+    await expect(step.locator('.checking')).toHaveCount(0);
+    await expect(step.getByText('Código correcto. Solo falta tu nombre.')).toBeVisible();
+  });
+  expectSmooth(cards(frames), 30);
+  await still(page);
+  expect((await line.boundingBox())?.height).toBeCloseTo(top ?? NaN, 0);
+  await expect(step.getByRole('button', { name: /Reenviar código/ })).toHaveCount(0);
+});
+
+test('"Crear evento" keeps its width while the event is on its way', async ({ page }) => {
+  const { tellAccount } = await toRightCode(page);
+  tellAccount();
+  const step = currentStep(page);
+  await step.getByLabel(/^Tu nombre/).fill('Ana');
+  await still(page);
+  const button = step.locator('.create');
+  const before = await button.boundingBox();
+  await page.route('**/api/me', () => undefined);
+
+  await button.click();
+
+  await expect(button).toHaveText('Creando…');
+  expect((await button.boundingBox())?.width).toBeCloseTo(before?.width ?? NaN, 0);
 });
 
 test('a failed create unfolds its notice under the arrows, a shadow’s room below them', async ({

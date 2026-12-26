@@ -557,13 +557,13 @@ describe('WizardFinish', () => {
       );
     });
 
-    it('is asked without a session', async () => {
+    it('is not asked without a session', async () => {
       await render({ account: null });
       httpTesting.expectOne('/api/auth/session').flush(null);
       await settle();
       await fixture.whenStable();
 
-      expect(hasNameField()).toBe(true);
+      expect(hasNameField()).toBe(false);
     });
 
     it('is not asked while an account is waited for: room is kept to read it over the email', async () => {
@@ -594,24 +594,8 @@ describe('WizardFinish', () => {
       httpTesting.expectNone('/api/events');
     });
 
-    it('is asked, and no code sent, once "Crear" was pressed before it was known that nobody is signed in', async () => {
-      document.cookie = `${signedInMark}=1; path=/`;
-      await render({ answered: false, ending: { ...NO_ENDING, email: 'ana@example.com' } });
-      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
-      await create();
-
-      sessionAsked.flush(null);
-      await settle();
-      await fixture.whenStable();
-
-      expect(nameSaid()).toBe('Escribe tu nombre.');
-      expect(document.activeElement).toBe(nameField());
-      httpTesting.expectNone('/api/auth/sign-in-code');
-    });
-
-    it('typed before an account with one signed in another way is forgotten', async () => {
-      await render({ account: null });
-      httpTesting.expectOne('/api/auth/session').flush(null);
+    it('typed for an account without one is forgotten once one that has it is signed in', async () => {
+      await render({ account: { ...nameless, email: 'bea@example.com' } });
       await typeName('Bea');
 
       const signingIn = TestBed.inject(Session).refresh();
@@ -627,9 +611,8 @@ describe('WizardFinish', () => {
       });
     });
 
-    it('typed before an account without one signed in another way stays', async () => {
-      await render({ account: null });
-      httpTesting.expectOne('/api/auth/session').flush(null);
+    it('typed for an account without one stays once another without one is signed in', async () => {
+      await render({ account: { ...nameless, email: 'bea@example.com' } });
       await typeName('Bea');
 
       const signingIn = TestBed.inject(Session).refresh();
@@ -935,7 +918,7 @@ describe('WizardFinish', () => {
           expect(nameField().value).toBe('Ana');
         });
 
-        it('sends the name corrected with the code when the session had ended', async () => {
+        it('keeps the name corrected when the session had ended', async () => {
           document.cookie = `${signedInMark}=1; path=/`;
           window.dispatchEvent(new Event('online'));
           httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });

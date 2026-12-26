@@ -22,8 +22,8 @@ async function toLastStep(page: Page): Promise<void> {
 }
 
 interface Frame {
-  /** The name's top under the note's question's row: a scroll of the page changes nothing. */
-  readonly name: number;
+  /** The email's top under the note's question's row: a scroll of the page changes nothing. */
+  readonly email: number;
   /** How tall the note's box is; 0 while it is not on the page. */
   readonly note: number;
 }
@@ -31,11 +31,11 @@ interface Frame {
 async function framesWhilePressed(page: Page): Promise<Frame[]> {
   const sample = await currentStep(page).evaluateHandle((card) => (): Frame => {
     const row = card.querySelector('.row');
-    const name = card.querySelector('app-organizer-name-field');
-    if (!row || !name) throw new Error('Not drawn');
+    const email = card.querySelector('.who');
+    if (!row || !email) throw new Error('Not drawn');
     const note = card.querySelector('.grow')?.parentElement;
     return {
-      name: name.getBoundingClientRect().top - row.getBoundingClientRect().top,
+      email: email.getBoundingClientRect().top - row.getBoundingClientRect().top,
       note: note?.getBoundingClientRect().height ?? 0,
     };
   });
@@ -50,14 +50,14 @@ async function framesWhilePressed(page: Page): Promise<Frame[]> {
 }
 
 /**
- * From one frame to the next the name moves by what the note's box grows or shrinks, and by the
+ * From one frame to the next the email moves by what the note's box grows or shrinks, and by the
  * little room above the box that grows with it: never by a jump of its own.
  */
 function expectNoJump(frames: readonly Frame[]): void {
   for (const [place, frame] of frames.entries()) {
     const before = frames[place - 1];
     if (!before) continue;
-    const jump = frame.name - before.name - (frame.note - before.note);
+    const jump = frame.email - before.email - (frame.note - before.note);
     expect(
       Math.abs(jump),
       `frame ${String(place)}: ${JSON.stringify([before, frame])}`,
@@ -84,9 +84,9 @@ test('what is under the comment follows its box as it unfolds and folds, without
   expectNoJump(unfolding);
   expectMoving(folding);
   expectNoJump(folding);
-  // Folded again, the name is back where it was before the comment unfolded.
+  // Folded again, the email is back where it was before the comment unfolded.
   const [first] = unfolding;
   const last = folding.at(-1);
   expect(last?.note).toBe(0);
-  expect(Math.abs((last?.name ?? NaN) - (first?.name ?? NaN))).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((last?.email ?? NaN) - (first?.email ?? NaN))).toBeLessThanOrEqual(0.5);
 });

@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
+import { expectAccessible } from '../accessibility.js';
 import { writeNote } from './create-finish.steps.js';
 import { reachLastStep } from './create.steps.js';
 import { type MyEvent, test } from './fixtures.js';
@@ -18,7 +19,6 @@ const codeHeading = (page: Page): Locator =>
 async function fillWizard(
   wizard: { page: Page; hasTouch: boolean },
   myEvent: MyEvent,
-  name: string,
 ): Promise<void> {
   const title = 'Cena de verano';
   // One month, so the calendar shows both when the wizard is checked.
@@ -27,7 +27,6 @@ async function fillWizard(
     wizard,
     title,
     dates.map((date) => ({ dates: date })),
-    name,
   );
   const note = 'Cenamos en casa de Marta.';
   await writeNote(wizard.page, note);
@@ -37,9 +36,9 @@ async function fillWizard(
 }
 
 Given(
-  'I have filled the creation wizard as {string} with the email {string}',
-  async ({ page, hasTouch, myEvent, mailbox, mySignIn }, name: string, email: string) => {
-    await fillWizard({ page, hasTouch }, myEvent, name);
+  'I have filled the creation wizard with the email {string}',
+  async ({ page, hasTouch, myEvent, mailbox, mySignIn }, email: string) => {
+    await fillWizard({ page, hasTouch }, myEvent);
     await emailField(page).fill(mailbox.addressOf(email));
     mySignIn.email = email;
   },
@@ -54,14 +53,7 @@ Given('I have pressed "Crear"', async ({ page, mailbox, mySignIn }) => {
 Given(
   /^I (?:reach|have reached) the last step of the creation wizard$/,
   async ({ page, hasTouch, myEvent }) => {
-    await fillWizard({ page, hasTouch }, myEvent, 'Ana');
-  },
-);
-
-Given(
-  'I have reached the last step of the creation wizard without giving my name',
-  async ({ page, hasTouch, myEvent }) => {
-    await fillWizard({ page, hasTouch }, myEvent, '');
+    await fillWizard({ page, hasTouch }, myEvent);
   },
 );
 
@@ -82,6 +74,20 @@ When('I type the code emailed to {string}', async ({ page, mailbox }, email: str
     .or(page.getByRole('dialog'))
     .getByLabel('Código', { exact: true })
     .fill(code);
+});
+
+Then('I am told that the code is right and only my name is missing', async ({ page }) => {
+  await expect(currentStep(page).getByRole('status')).toHaveText(
+    'Código correcto. Solo falta tu nombre.',
+  );
+  await expect(codeHeading(page)).toBeVisible();
+  await expect(currentStep(page).getByRole('button')).toHaveText(['Crear evento']);
+  // The next step may leave this state, so it is checked here.
+  await expectAccessible(page);
+});
+
+When('I press "Crear evento"', async ({ page }) => {
+  await currentStep(page).getByRole('button', { name: 'Crear evento', exact: true }).click();
 });
 
 Then('the header shows that I am signed in as {string}', async ({ page }, name: string) => {
@@ -109,18 +115,8 @@ Then('I see the "¡Hecho!" step without being asked for a code', async ({ page }
   await expect(codeHeading(page)).toHaveCount(0);
 });
 
-Given('I have typed the email {string}', async ({ page, mailbox, mySignIn }, email: string) => {
-  await emailField(page).fill(mailbox.addressOf(email));
-  mySignIn.email = email;
-});
-
 Then('the cursor is in the email field', async ({ page }) => {
   await expect(emailField(page)).toBeFocused();
-});
-
-Then('no sign-in code was sent', async ({ page, mailbox, mySignIn }) => {
-  await expect(codeHeading(page)).toHaveCount(0);
-  expect(await mailbox.codesSentTo(mySignIn.email)).toHaveLength(0);
 });
 
 When('I press "Cerrar sesión" under my email', async ({ page }) => {

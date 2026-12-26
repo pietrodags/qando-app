@@ -160,7 +160,7 @@ describe('The motion of the last step', () => {
 
   describe('what is said of the name refused', () => {
     it('comes at once as "Crear" stops, and goes at once as the name is typed again', async () => {
-      await render({ account: null, organizerName: '' });
+      await render({ account: { ...ana, name: '' }, organizerName: '' });
 
       await click(button('Crear'));
 

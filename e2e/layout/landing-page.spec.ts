@@ -543,7 +543,7 @@ test.describe('with motion', () => {
           'Propón los días',
         ],
       ],
-      [3, ['Añade un comentario', 'Pon tu nombre y tu email', 'Comparte el enlace']],
+      [3, ['Añade un comentario', 'Pon tu email', 'Comparte el enlace']],
     ] as const;
     for (const [step, phrases] of steps) {
       await toStep(page, step);

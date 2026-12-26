@@ -9,7 +9,7 @@ Feature: Sign in with Google
 
   Scenario: Continuing with Google on the last step keeps the wizard and needs no code
     Given my Google account is "ana@gmail.com", with the name "Ana"
-    And I have reached the last step of the creation wizard without giving my name
+    And I have reached the last step of the creation wizard
     When I press "Continuar con Google"
     Then the last step shows my email "ana@gmail.com" as text, not as a field
     And the last step shows the name "Ana" over the email "ana@gmail.com", and asks for no name
