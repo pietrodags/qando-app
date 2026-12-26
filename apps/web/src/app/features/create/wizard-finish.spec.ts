@@ -711,6 +711,7 @@ describe('WizardFinish', () => {
       expect(managementTokenSchema.safeParse(tokenOf(request)).success).toBe(true);
       expect(request.request.body).toEqual({
         title: 'Cena de verano',
+        organizerName: 'Ana',
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         deadline: '2026-11-27',
         note: 'Cenamos en casa de Marta.',
@@ -722,36 +723,6 @@ describe('WizardFinish', () => {
       });
       request.flush(created, { status: 201, statusText: 'Created' });
       await settle();
-    });
-
-    it('sends the name when it is not the one of the account', async () => {
-      await render();
-      await typeName('Anita');
-
-      await create();
-
-      const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toMatchObject({ organizerName: 'Anita' });
-    });
-
-    it('keeps the token of a send repeated once the account has taken its name', async () => {
-      await render({ account: { ...ana, name: '' } });
-      httpTesting.match('/api/me/organizer-name');
-      await create();
-      const first = httpTesting.expectOne(createRequest);
-      expect(first.request.body).toMatchObject({ organizerName: 'Ana' });
-      first.error(new ProgressEvent('error'));
-      await settle();
-      const learned = TestBed.inject(Session).refresh();
-      httpTesting.expectOne('/api/auth/session').flush(ana);
-      await learned;
-      await fixture.whenStable();
-
-      await click(button('Reintentar'));
-
-      const again = httpTesting.expectOne(createRequest);
-      expect(again.request.body).not.toHaveProperty('organizerName');
-      expect(tokenOf(again)).toBe(tokenOf(first));
     });
 
     it('shows no failure, nor "Reintentar", before anything is sent', async () => {

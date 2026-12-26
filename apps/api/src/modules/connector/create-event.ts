@@ -17,7 +17,7 @@ const body = createEventBodySchema.shape;
 
 const askedSchema = z.object({
   title: body.title.meta({ description: described.title }),
-  organizerName: body.organizerName.optional().meta({ description: described.organizerName }),
+  organizerName: body.organizerName.meta({ description: described.organizerName }),
   note: body.note.meta({ description: described.note }),
   options: z.array(z.object(proposedOptionSchema.shape)).meta({ description: described.options }),
   deadline: body.deadline.meta({ description: described.deadline }),

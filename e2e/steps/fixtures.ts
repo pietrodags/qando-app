@@ -49,8 +49,8 @@ export class StoredEvents {
     this.#stored += 1;
     if (!now) return this.#seeder.seed(seed);
     // An event its organizer had before the scenario's time, each a minute after the one stored
-    // before it: the events an account created "in the last hour" or "last" are only those the
-    // scenario creates through the API.
+    // before it: the events an account created "in the last hour" are only those the scenario
+    // creates through the API.
     const createdAt = new Date(now.getTime() - DAY_MS + this.#stored * MINUTE_MS);
     return this.#seeder.seed({ ...seed, createdAt });
   }
