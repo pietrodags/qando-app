@@ -11,17 +11,16 @@ const errorOf = (response: request.Response) =>
 
 function fakeCodes(delivery: CodeDelivery = 'sent', outcome?: SignInOutcome) {
   const sent: string[] = [];
-  const tried: { email: string; code: string; name?: string; connectionRequest?: string }[] = [];
+  const tried: { email: string; code: string; connectionRequest?: string }[] = [];
   const codes: SignInCodes = {
     send: (email) => {
       sent.push(email);
       return Promise.resolve(delivery);
     },
-    signIn: (email, code, name, connectionRequest) => {
+    signIn: (email, code, connectionRequest) => {
       tried.push({
         email,
         code,
-        ...(name !== undefined && { name }),
         ...(connectionRequest !== undefined && { connectionRequest }),
       });
       return Promise.resolve(
@@ -328,34 +327,6 @@ describe('POST /api/auth/sign-in', () => {
     expect(tried).toEqual([]);
   });
 
-  it('hands over the name of a new account, trimmed', async () => {
-    const { codes, tried } = fakeCodes();
-
-    const response = await signIn(appWith(codes), {
-      email: 'ana@example.com',
-      code: '482915',
-      name: ' Ana ',
-    });
-
-    expect(response.status).toBe(200);
-    expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', name: 'Ana' }]);
-  });
-
-  it('takes the longest name its rule allows, whatever its bytes', async () => {
-    const { codes, tried } = fakeCodes();
-    // 30 characters as people see them, each a family of four with skin tones: 1,283 bytes sent.
-    const name = '👩🏽‍👩🏽‍👧🏽‍👦🏽'.repeat(30);
-
-    const response = await signIn(appWith(codes), {
-      email: 'ana@example.com',
-      code: '482915',
-      name,
-    });
-
-    expect(response.status).toBe(200);
-    expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', name }]);
-  });
-
   it('hands over the request to connect its page was opened with, and answers where the browser goes on', async () => {
     const continueTo = '/api/auth/oauth2/authorize?response_type=code&client_id=c';
     const { codes, tried } = fakeCodes('sent', {
@@ -380,21 +351,19 @@ describe('POST /api/auth/sign-in', () => {
     expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', connectionRequest }]);
   });
 
-  it('takes a request to connect as long as an address can carry, with the longest name', async () => {
+  it('takes a request to connect as long as an address can carry', async () => {
     const { codes, tried } = fakeCodes();
-    const name = '👩🏽‍👩🏽‍👧🏽‍👦🏽'.repeat(30);
     // An address is at most 16 KB, and signing a request adds some hundreds of bytes to it.
     const connectionRequest = `state=${'s'.repeat(17_000)}&sig=s`;
 
     const response = await signIn(appWith(codes), {
       email: 'ana@example.com',
       code: '482915',
-      name,
       connectionRequest,
     });
 
     expect(response.status).toBe(200);
-    expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', name, connectionRequest }]);
+    expect(tried).toEqual([{ email: 'ana@example.com', code: '482915', connectionRequest }]);
   });
 
   it('reads no body larger than any sign-in, trying nothing', async () => {
@@ -425,23 +394,17 @@ describe('POST /api/auth/sign-in', () => {
     expect(tried).toEqual([]);
   });
 
-  it.each([
-    ['too short', ' A '],
-    ['too long', 'a'.repeat(31)],
-  ])('refuses a name %s with 400, trying nothing', async (_, name) => {
+  it('refuses a name with 400, trying nothing: the account gives it later', async () => {
     const { codes, tried } = fakeCodes();
 
     const response = await signIn(appWith(codes), {
       email: 'ana@example.com',
       code: '482915',
-      name,
+      name: 'Ana',
     });
 
     expect(response.status).toBe(400);
     expect(errorOf(response).code).toBe('VALIDATION_FAILED');
-    expect(errorOf(response).details).toEqual([
-      { code: 'INVALID_FIELD', in: 'body', path: ['name'] },
-    ]);
     expect(tried).toEqual([]);
   });
 

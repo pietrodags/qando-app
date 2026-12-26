@@ -77,10 +77,6 @@ export const signInBodySchema = z
       .string()
       .regex(/^\d{6}$/)
       .meta({ description: 'The 6 digits of the last code sent to the email.' }),
-    name: z.string().trim().optional().meta({
-      description:
-        'The name an account created by this sign-in takes, 2–30 characters as people see them, once trimmed; an email that has an account keeps its name.',
-    }),
     connectionRequest: z.string().min(1).optional().meta({
       description:
         'The query of the sign-in page’s address, whole and as it is, when an application’s request to connect opened the page: the request as the authorization server signed it, valid for 10 minutes.',
@@ -89,7 +85,7 @@ export const signInBodySchema = z
   .meta({
     id: 'SignInRequest',
     description:
-      'The email, the code sent to it and, optionally, the name of a new account and the request to connect an application that opened the sign-in page.',
+      'The email, the code sent to it and, optionally, the request to connect an application that opened the sign-in page.',
   });
 
 export type SignInBody = z.input<typeof signInBodySchema>;
@@ -147,7 +143,7 @@ export const signInEndpoint = defineEndpoint({
     },
     400: {
       description:
-        'Not signed in: the request breaks the contract (a name out of its rules too, before the code is tried), or the code is wrong, expired or void',
+        'Not signed in: the request breaks the contract, or the code is wrong, expired or void',
       schema: signInRefusedSchema,
     },
     403: foreignPageResponse,

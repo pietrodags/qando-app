@@ -8,7 +8,6 @@ import {
   type SignInRefusedBody,
   type ValidationFailedBody,
 } from '@qando/contracts';
-import { organizerNameProblem } from '@qando/domain';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { answerRateLimited, requestLimit } from '../../http/rate-limit.js';
@@ -45,8 +44,8 @@ export interface SignInCodes {
    */
   send(email: string): Promise<CodeDelivery>;
   /**
-   * Checks the code; the right one opens a session, creating the account if there is none, with
-   * the name given (trimmed and checked), if any; an account that exists keeps its name.
+   * Checks the code; the right one opens a session, creating the account, without a name, if there
+   * is none.
    *
    * `connectionRequest` is the request to connect an application that opened the sign-in page,
    * as the authorization server signed it (the query of the page's address). Signed in with
@@ -56,12 +55,7 @@ export interface SignInCodes {
    * the application, when the request is older than 10 minutes or was not signed by the
    * authorization server.
    */
-  signIn(
-    email: string,
-    code: string,
-    name?: string,
-    connectionRequest?: string,
-  ): Promise<SignInOutcome>;
+  signIn(email: string, code: string, connectionRequest?: string): Promise<SignInOutcome>;
 }
 
 const resendAfterSeconds = 30;
@@ -75,10 +69,8 @@ const hourMs = 60 * 60_000;
 
 const bodyLimit = '1kb';
 /**
- * An email, a code, a new account's name and a request to connect. Of a name, 30 characters as
- * people see them can take many bytes each (a family emoji with skin tones is 41), so the
- * name's rule decides, not the size. A request to connect came in an address, 16 KB at most,
- * and signing it added some hundreds of bytes: every one that reached its sign-in page fits.
+ * A request to connect came in an address, 16 KB at most, and signing it added some hundreds of
+ * bytes: every one that reached its sign-in page fits.
  */
 const signInBodyLimit = '32kb';
 
@@ -144,14 +136,8 @@ export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => 
         response.status(400).json(contractBroken(read.problems));
         return;
       }
-      const { email, code, name, connectionRequest } = read.body;
-      if (name !== undefined && organizerNameProblem(name)) {
-        response
-          .status(400)
-          .json(contractBroken([{ code: 'INVALID_FIELD', in: 'body', path: ['name'] }]));
-        return;
-      }
-      const outcome = await codes.signIn(email, code, name, connectionRequest);
+      const { email, code, connectionRequest } = read.body;
+      const outcome = await codes.signIn(email, code, connectionRequest);
       if (outcome.status === 'signed-in') {
         const { cookies, continueTo } = outcome;
         response.append('Set-Cookie', [...cookies]);
