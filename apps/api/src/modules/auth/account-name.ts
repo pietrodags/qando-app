@@ -15,7 +15,7 @@ export interface AccountNames {
 }
 
 /** Two names and an email: one character as people see it can take dozens of bytes. */
-const bodyLimit = '8kb';
+const bodyLimit = '4kb';
 
 export function accountNameRouter(accountNames: AccountNames, sessions: Sessions): Router {
   const router = Router();

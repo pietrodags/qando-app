@@ -105,7 +105,7 @@ A story is done when:
 **Rules and permissions**
 - An account has one name, the organizer's in all its events. There is no page for it: the account menu is where it is read and changed.
 - Only the account menu changes the name of an account that has one. An event, created in the web or by an assistant, gives a name only to an account without one.
-- Only the signed-in user's own name; the request names no account.
+- Only the signed-in user's own name. The request may say which account the page shows, with its name, and then changes no other, nor one whose name has changed since.
 - The email is shown read-only (it is the identity).
 
 **Acceptance criteria**

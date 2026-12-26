@@ -95,7 +95,7 @@ describe('PATCH /api/me', () => {
       name: longestName,
       ifStill: { name: longestName, email: longestEmail },
     });
-    const tooLarge = await change(accountNames, { name: 'n'.repeat(8192) });
+    const tooLarge = await change(accountNames, { name: 'n'.repeat(4096) });
 
     expect(longest.status).toBe(200);
     expect(tooLarge.status).toBe(400);
