@@ -1,16 +1,30 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  type WritableSignal,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { SignedInAccount } from '@qando/contracts';
 import { Toaster } from '../../shared/ui/toast';
 import { HoverTip } from '../../shared/ui/hover-tip';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Session } from '../auth/session';
 import { AccountDeletion } from './account-deletion';
+import { AccountNameField } from './account-name-field';
 
 @Component({
   selector: 'app-account-menu',
-  imports: [AccountDeletion, HoverTip, RouterLink, Tooltip, TranslocoPipe],
+  imports: [AccountDeletion, AccountNameField, HoverTip, RouterLink, Tooltip, TranslocoPipe],
   styleUrl: './account-menu.scss',
   templateUrl: './account-menu.html',
   host: {
@@ -25,15 +39,26 @@ export class AccountMenu {
   private readonly router = inject(Router);
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
+  private readonly pageFocus = inject(PageFocus);
+  private readonly injector = inject(Injector);
 
   readonly account = input.required<SignedInAccount>();
 
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
+  private readonly pencil = viewChild<ElementRef<HTMLButtonElement>>('pencil');
+  /** By its reference: asked for by its class, the build would no longer load it apart. */
+  protected readonly nameField = viewChild<unknown>('nameField');
   protected readonly open = signal(false);
+  protected readonly editing: WritableSignal<boolean> = linkedSignal<boolean, boolean>({
+    source: this.open,
+    computation: () => false,
+  });
   protected readonly deleting = signal(false);
-  protected readonly who = computed<string>(
-    () => this.account().name.trim() || this.account().email,
+  protected readonly name = computed<string>(() => this.account().name.trim());
+  protected readonly pencilKey = computed<string>(() =>
+    this.name() ? 'shell.changeName' : 'shell.addName',
   );
+  protected readonly who = computed<string>(() => this.name() || this.account().email);
   /** By code point: `who()[0]` would cut an emoji in half. */
   protected readonly initial = computed<string>(() =>
     (Array.from(this.who())[0] ?? '').toLocaleUpperCase(),
@@ -53,6 +78,16 @@ export class AccountMenu {
     if (!this.open()) return;
     this.toggle().nativeElement.focus();
     this.open.set(false);
+  }
+
+  protected showName(): void {
+    this.editing.set(false);
+    afterNextRender(
+      () => {
+        this.pageFocus.moveTo(this.pencil()?.nativeElement);
+      },
+      { injector: this.injector },
+    );
   }
 
   protected closeFromOutside({ target }: Event): void {

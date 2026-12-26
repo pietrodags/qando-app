@@ -36,7 +36,6 @@ describe('the wizard draft', () => {
       resendAt: new Date(2026, 5, 15, 12, 0, 30).getTime(),
       sessionExpired: false,
     },
-    proposedName: { name: 'Ana', email: 'ana@example.com' },
   };
 
   const timed: WizardDraft = {
@@ -85,7 +84,6 @@ describe('the wizard draft', () => {
       ending: { deadline: null, note: '', anonymous: false, email: '' },
       sent: null,
       code: null,
-      proposedName: null,
     });
     expect(newDraft()).toEqual(openingDraft());
   });
@@ -259,7 +257,6 @@ describe('the wizard draft', () => {
     const opened: WizardDraft = {
       ...newDraft(),
       details: { organizerName: 'Ana', title: '' },
-      proposedName: { name: 'Ana', email: 'ana@example.com' },
     };
 
     it('is none while this tab has kept no draft', () => {

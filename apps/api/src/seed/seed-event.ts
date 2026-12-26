@@ -108,7 +108,6 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           resultsId: links.resultsId,
           ownerId,
           managementTokenHash: hashCapabilityToken(links.managementToken),
-          organizerName: organizer.name,
           organizerEmail: organizer.email,
           title: seed.title,
           note: seed.note ?? null,

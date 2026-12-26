@@ -186,6 +186,21 @@
   overflow-wrap: anywhere;
 }
 
+.who-name {
+  margin: 0;
+  padding-bottom: var(--q-space-2);
+  text-align: center;
+  color: var(--q-text);
+  font-family: var(--q-font-brand);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-bold);
+  overflow-wrap: anywhere;
+
+  ~ .email {
+    font-weight: var(--q-fw-regular);
+  }
+}
+
 .not-you {
   margin: var(--q-space-4) 0 0;
   text-align: center;

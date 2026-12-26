@@ -92,6 +92,13 @@
       "when": 1798296327104,
       "tag": "0012_organizer_name_of_the_account",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798298433141,
+      "tag": "0013_organizer_name_not_required",
+      "breakpoints": true
     }
   ]
 }

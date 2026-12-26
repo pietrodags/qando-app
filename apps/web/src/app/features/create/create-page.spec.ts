@@ -3,9 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { managementTokenSchema } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
-import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
@@ -15,7 +14,7 @@ import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
-import { keepDraft, newDraft, openingDraft } from './wizard-draft';
+import { openingDraft } from './wizard-draft';
 
 @Component({ template: '' })
 class Blank {}
@@ -638,6 +637,7 @@ describe('CreatePage', () => {
 
   describe('the last step', () => {
     const ana = { name: 'Ana', email: 'ana@example.com' };
+    const nameless = { ...ana, name: '' };
     const created = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
       resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
@@ -647,7 +647,6 @@ describe('CreatePage', () => {
       return new Promise((resolve) => setTimeout(resolve));
     }
 
-    /** The name of Ana's account, asked for when she is signed in, is left unanswered. */
     async function toLastStep(
       account: typeof ana | null = ana,
     ): Promise<ComponentFixture<CreatePage>> {
@@ -661,7 +660,7 @@ describe('CreatePage', () => {
       }
       await settle();
       await fixture.whenStable();
-      await type(fixture, 'organizer-name', 'Ana');
+      if (!account?.name) await type(fixture, 'organizer-name', 'Ana');
       return fixture;
     }
 
@@ -752,7 +751,7 @@ describe('CreatePage', () => {
     });
 
     it('keeps the name, the note and anonymous voting while the organizer visits step 1', async () => {
-      const fixture = await toLastStep();
+      const fixture = await toLastStep(nameless);
       await writeNote(fixture, 'Cenamos en casa de Marta.');
       anonymous(fixture).click();
       await fixture.whenStable();
@@ -862,7 +861,6 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       await press(fixture, /^sábado, 20 de junio$/);
       await press(fixture, /^Siguiente$/);
-      await type(fixture, 'organizer-name', 'Ana');
       const next = await createEvent(fixture);
 
       expect(managementTokenSchema.safeParse(next).success).toBe(true);
@@ -871,11 +869,12 @@ describe('CreatePage', () => {
 
     async function reload(
       fixture: ComponentFixture<CreatePage>,
+      account = ana,
     ): Promise<ComponentFixture<CreatePage>> {
       fixture.destroy();
       const again = await render();
       for (const asked of TestBed.inject(HttpTestingController).match('/api/auth/session')) {
-        asked.flush(ana);
+        asked.flush(account);
       }
       await settle();
       await again.whenStable();
@@ -883,12 +882,12 @@ describe('CreatePage', () => {
     }
 
     it('opens again on the step it was left, with everything entered, after a reload', async () => {
-      const left = await toLastStep();
+      const left = await toLastStep(nameless);
       await writeNote(left, 'Cenamos en casa de Marta.');
       anonymous(left).click();
       await left.whenStable();
 
-      const fixture = await reload(left);
+      const fixture = await reload(left, nameless);
 
       expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
       expect(shown(fixture, 'organizer-name')).toBe('Ana');
@@ -1040,7 +1039,6 @@ describe('CreatePage', () => {
       await press(fixture, /^sábado, 27 de junio$/);
       await press(fixture, /^Siguiente$/);
 
-      expect(shown(fixture, 'organizer-name')).toBe('');
       await press(fixture, /Añade un comentario, si quieres\./);
       expect(note(fixture).value).toBe('');
       expect(anonymous(fixture).checked).toBe(false);
@@ -1061,7 +1059,6 @@ describe('CreatePage', () => {
       await press(fixture, /^Mes siguiente$/);
       await press(fixture, /^lunes, 6 de julio$/);
       await press(fixture, /^Siguiente$/);
-      await type(fixture, 'organizer-name', 'Ana');
       await createEvent(fixture);
 
       await press(fixture, /^\s*Crear otro evento\s*$/);
@@ -1087,397 +1084,6 @@ describe('CreatePage', () => {
       expect(tabs.map((tab) => tab.disabled)).toEqual([false]);
       await press(fixture, /^\s*paso 1\s*$/);
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
-    });
-  });
-
-  describe('a name proposed from the account signed in', () => {
-    const ana = { name: 'Ana', email: 'ana@example.com' };
-    const bea = { name: 'Bea', email: 'bea@example.com' };
-    const http = () => TestBed.inject(HttpTestingController);
-
-    function settle(): Promise<void> {
-      return new Promise((resolve) => setTimeout(resolve));
-    }
-
-    async function answered(fixture: ComponentFixture<CreatePage>): Promise<void> {
-      await settle();
-      await fixture.whenStable();
-    }
-
-    async function walkToLastStep(fixture: ComponentFixture<CreatePage>): Promise<void> {
-      await fillDetails(fixture);
-      await press(fixture, /^Siguiente$/);
-      await press(fixture, /^sábado, 20 de junio$/);
-      await press(fixture, /^Siguiente$/);
-    }
-
-    async function proposed(): Promise<ComponentFixture<CreatePage>> {
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(ana);
-      await answered(fixture);
-      await walkToLastStep(fixture);
-      http().expectOne('/api/me/organizer-name').flush({ organizerName: 'Ana G.' });
-      await answered(fixture);
-      return fixture;
-    }
-
-    function keptWithAnaProposed(step: number): void {
-      keepDraft({
-        ...newDraft(),
-        step,
-        details: { organizerName: 'Ana G.', title: 'Cena de verano' },
-        dates: { ...newDraft().dates, singles: ['2026-06-20'] },
-        proposedName: { name: 'Ana G.', email: ana.email },
-      });
-    }
-
-    async function signOut(fixture: ComponentFixture<CreatePage>): Promise<void> {
-      const signingOut = TestBed.inject(Session).signOut();
-      http().expectOne('/api/auth/sign-out').flush({ signedOut: true });
-      await signingOut;
-      await answered(fixture);
-    }
-
-    async function sessionEndsAtCreate(fixture: ComponentFixture<CreatePage>): Promise<void> {
-      await press(fixture, /^Crear$/);
-      http()
-        .expectOne({ method: 'POST', url: '/api/events' })
-        .flush(
-          { error: { code: 'UNAUTHENTICATED', message: 'No session', details: [] } },
-          { status: 401, statusText: 'Unauthorized' },
-        );
-      await answered(fixture);
-      http().expectOne('/api/auth/session').flush(null);
-      await answered(fixture);
-    }
-
-    async function codeToAnotherEmail(fixture: ComponentFixture<CreatePage>): Promise<void> {
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-      await press(fixture, /Cambiar email/);
-      await type(fixture, 'event-email', 'ana.trabajo@example.com');
-      await press(fixture, /^Crear$/);
-    }
-
-    it('is asked once the last step opens, not on the steps before, and shown in the name field', async () => {
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(ana);
-      await answered(fixture);
-
-      http().expectNone('/api/me/organizer-name');
-      await fillDetails(fixture);
-      await press(fixture, /^Siguiente$/);
-      await press(fixture, /^sábado, 20 de junio$/);
-      http().expectNone('/api/me/organizer-name');
-
-      await press(fixture, /^Siguiente$/);
-      http().expectOne('/api/me/organizer-name').flush({ organizerName: 'Ana G.' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('Ana G.');
-    });
-
-    it('is forgotten when the browser signs out on the last step, left as it was: the wizard stays on its step, the rest kept', async () => {
-      const fixture = await proposed();
-
-      await signOut(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('');
-      expect(openingDraft().details.title).toBe('Cena de verano');
-      expect(openingDraft().proposedName).toBeNull();
-      await press(fixture, /^Volver al paso 2$/);
-      expect(markedDays(fixture)).toEqual(['sábado, 20 de junio']);
-    });
-
-    it('is forgotten when the browser signs out on an earlier step, left as it was: the wizard stays on its step, and the last step shows the name empty, asking nothing', async () => {
-      const fixture = await proposed();
-      await press(fixture, /^Volver al paso 2$/);
-
-      await signOut(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
-      expect(markedDays(fixture)).toEqual(['sábado, 20 de junio']);
-      expect(openingDraft().details.organizerName).toBe('');
-      await press(fixture, /^Siguiente$/);
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('');
-      http().expectNone('/api/me/organizer-name');
-    });
-
-    it('stays when changed by hand, and so does the step, when the browser signs out', async () => {
-      const fixture = await proposed();
-      await type(fixture, 'organizer-name', 'Ana');
-
-      await signOut(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('Ana');
-      expect(openingDraft().details.organizerName).toBe('Ana');
-    });
-
-    it('is kept by the draft with the account it was proposed for', async () => {
-      await proposed();
-
-      expect(openingDraft().proposedName).toEqual({ name: 'Ana G.', email: ana.email });
-    });
-
-    it('is forgotten by a draft opened again without a session, which stays on its step', async () => {
-      keptWithAnaProposed(3);
-
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(null);
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('');
-      expect(openingDraft().details.title).toBe('Cena de verano');
-      expect(openingDraft().proposedName).toBeNull();
-    });
-
-    it.each([
-      ['no email', ''],
-      ['half an email', 'ana@'],
-    ])(
-      'is forgotten too when "Crear" was pressed before the answer without a session: %s',
-      async (_, email) => {
-        document.cookie = `${signedInMark}=1; path=/`;
-        keptWithAnaProposed(3);
-        const draft = openingDraft();
-        keepDraft({ ...draft, ending: { ...draft.ending, email } });
-        const fixture = await render();
-
-        await press(fixture, /^Crear$/);
-        http().expectOne('/api/auth/session').flush(null);
-        await answered(fixture);
-        document.cookie = `${signedInMark}=; path=/; max-age=0`;
-
-        expect(shown(fixture, 'organizer-name')).toBe('');
-        expect(openingDraft().proposedName).toBeNull();
-      },
-    );
-
-    it('is forgotten by a draft opened again once the session has answered without one, which stays on its step', async () => {
-      // Back from another page: the session was asked when the app started.
-      TestBed.inject(Session);
-      http().expectOne('/api/auth/session').flush(null);
-      await settle();
-      keptWithAnaProposed(2);
-
-      const fixture = await render();
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
-      expect(openingDraft().details).toEqual({ organizerName: '', title: 'Cena de verano' });
-      expect(openingDraft().proposedName).toBeNull();
-    });
-
-    it('stays in a draft opened again by the account it was proposed for', async () => {
-      keptWithAnaProposed(3);
-
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(ana);
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('Ana G.');
-      http().expectNone('/api/me/organizer-name');
-      expect(openingDraft().proposedName).toEqual({ name: 'Ana G.', email: ana.email });
-    });
-
-    it('stays when the question about the session gets no answer', async () => {
-      keptWithAnaProposed(2);
-
-      const fixture = await render();
-      http()
-        .expectOne('/api/auth/session')
-        .flush('down', { status: 503, statusText: 'Service Unavailable' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-      expect(openingDraft().proposedName).toEqual({ name: 'Ana G.', email: ana.email });
-    });
-
-    it('is forgotten by a draft opened again by another account, whose own name is proposed', async () => {
-      keptWithAnaProposed(3);
-
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(bea);
-      await answered(fixture);
-      http().expectOne('/api/me/organizer-name').flush({ organizerName: 'Bea R.' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('Bea R.');
-      expect(openingDraft().proposedName).toEqual({ name: 'Bea R.', email: bea.email });
-    });
-
-    it('is forgotten on step 1 too when another account opens it, whose own name the last step then proposes', async () => {
-      keptWithAnaProposed(1);
-
-      const fixture = await render();
-      http().expectOne('/api/auth/session').flush(bea);
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
-      http().expectNone('/api/me/organizer-name');
-      expect(openingDraft().details).toEqual({ organizerName: '', title: 'Cena de verano' });
-
-      await press(fixture, /^Siguiente$/);
-      await press(fixture, /^Siguiente$/);
-      http().expectOne('/api/me/organizer-name').flush({ organizerName: 'Bea R.' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('Bea R.');
-    });
-
-    it('stays while the code sent to the email of a session that ended is waited for', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(card(fixture)?.querySelector('h2')?.textContent.trim()).toBe('Escribe el código');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-    });
-
-    it('stays when the code to the email of a session that ended was not sent, which the last step says', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush('down', { status: 503, statusText: 'Service Unavailable' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(card(fixture)?.textContent).toContain('No hemos podido enviarte el código.');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-    });
-
-    it('stays while another email is typed after the session ended', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-      await press(fixture, /Cambiar email/);
-
-      await type(fixture, 'event-email', 'ana.trabajo@example.com');
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-    });
-
-    it('stays after "Cambiar email" again, once the code went to another email', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      await codeToAnotherEmail(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-
-      await press(fixture, /Cambiar email/);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-    });
-
-    it('stays when the code to another email was not sent, which the last step says', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      await codeToAnotherEmail(fixture);
-
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush('down', { status: 503, statusText: 'Service Unavailable' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(card(fixture)?.textContent).toContain('No hemos podido enviarte el código.');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-    });
-
-    it('is not kept by "Crear otro evento" when the name cannot be asked again', async () => {
-      const fixture = await proposed();
-      await press(fixture, /^Crear$/);
-      http()
-        .expectOne({ method: 'POST', url: '/api/events' })
-        .flush(
-          { participationId: 'uHuaiU4BzZfa7oUR2OC3QQ', resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ' },
-          { status: 201, statusText: 'Created' },
-        );
-      await answered(fixture);
-
-      await press(fixture, /^\s*Crear otro evento\s*$/);
-      http().expectNone('/api/me/organizer-name');
-      await walkToLastStep(fixture);
-      http()
-        .expectOne('/api/me/organizer-name')
-        .flush('down', { status: 503, statusText: 'Service Unavailable' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(shown(fixture, 'organizer-name')).toBe('');
-      expect(openingDraft().proposedName).toBeNull();
-    });
-
-    it('is the account’s that the code to another email signs in: the event is sent with it, and a failure keeps it', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      await codeToAnotherEmail(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-
-      await type(fixture, 'sign-in-code', '482915');
-      http().expectOne({ method: 'POST', url: '/api/auth/sign-in' }).flush({ signedIn: true });
-      await answered(fixture);
-      http()
-        .expectOne('/api/auth/session')
-        .flush({ name: 'Ana', email: 'ana.trabajo@example.com' });
-      await answered(fixture);
-      const sending = http().expectOne({ method: 'POST', url: '/api/events' });
-      expect(sending.request.body).toMatchObject({ organizerName: 'Ana G.' });
-      sending.flush('down', { status: 503, statusText: 'Service Unavailable' });
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-      expect(openingDraft().proposedName).toEqual({
-        name: 'Ana G.',
-        email: 'ana.trabajo@example.com',
-      });
-    });
-
-    it('is the account’s that signs in while its code is waited for: it stays, on the last step', async () => {
-      const fixture = await proposed();
-      await sessionEndsAtCreate(fixture);
-      http()
-        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
-        .flush({ sent: true, resendAfterSeconds: 30 });
-      await answered(fixture);
-
-      // Signed in another way (another tab) while the code was waited for.
-      const signingIn = TestBed.inject(Session).refresh();
-      http().expectOne('/api/auth/session').flush(bea);
-      await signingIn;
-      await answered(fixture);
-
-      expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
-      expect(card(fixture)?.querySelector('h2')?.textContent.trim()).not.toBe('Escribe el código');
-      expect(openingDraft().details.organizerName).toBe('Ana G.');
-      expect(openingDraft().proposedName).toEqual({ name: 'Ana G.', email: bea.email });
     });
   });
 });

@@ -14,8 +14,7 @@ const screens = [
 const ci = Boolean(process.env.CI);
 
 const testDir = defineBddConfig({
-  // Scenarios not built yet carry @wip and run as expected to fail (`steps/pending.hooks.ts`); a
-  // feature not listed is a story still to build.
+  // Scenarios not built yet carry @wip and run as expected to fail (`steps/pending.hooks.ts`).
   // Against a deployed URL only the smoke feature runs: most of the others store their events
   // in the database and move the API's clock, which only local and CI runs allow.
   features: baseURL
@@ -24,6 +23,7 @@ const testDir = defineBddConfig({
         'features/smoke.feature',
         'features/hu01-sign-in-with-code.feature',
         'features/hu01-sign-in-with-google.feature',
+        'features/hu02-profile.feature',
         'features/hu03-create-event.feature',
         'features/hu04-manage-event.feature',
         'features/hu05-share-link.feature',

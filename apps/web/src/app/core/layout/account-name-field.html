@@ -1,0 +1,34 @@
+<form class="row" [formRoot]="field">
+  <input
+    #input
+    class="field"
+    type="text"
+    autocomplete="name"
+    [formField]="field"
+    [appCharacterLimit]="limit"
+    [attr.aria-label]="'accountName.label' | transloco"
+    [attr.aria-invalid]="refused() ? 'true' : null"
+    [attr.aria-describedby]="said() ? 'account-name-said' : null"
+    (input)="edited()"
+  />
+  <!-- Never off: a press while it saves sends nothing more, and it keeps its focus. -->
+  <button class="save" type="submit" [attr.aria-label]="'accountName.save' | transloco">
+    @if (saving()) {
+      <span class="spinner" aria-hidden="true"></span>
+    } @else {
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <!-- Heroicons outline: check -->
+        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+      </svg>
+    }
+  </button>
+</form>
+<div class="said" *appUnfold="said() as said">
+  <p id="account-name-said" role="alert">{{ said | transloco }}</p>
+</div>

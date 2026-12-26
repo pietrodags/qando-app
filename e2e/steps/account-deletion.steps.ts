@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
+import { openAccountMenu } from './account-name.steps.js';
 import { test } from './fixtures.js';
 
 const { When, Then } = createBdd(test);
@@ -12,13 +13,7 @@ When(
   'I choose "Eliminar mi cuenta" beside my email in the header menu',
   async ({ page, mailbox, mySession }) => {
     if (!mySession.email) throw new Error('The scenario has not signed in');
-    // Signed in through the API: the browser opens qando's home page when it shows none yet.
-    if (page.url() === 'about:blank') await page.goto('/');
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /^Cuenta de / })
-      .click();
-    const menu = page.locator('#account-menu');
+    const menu = await openAccountMenu(page);
     // The trash shows itself once the mouse is over the email's row.
     await menu.getByText(mailbox.addressOf(mySession.email), { exact: true }).hover();
     const trash = menu.getByRole('button', { name: 'Eliminar mi cuenta', exact: true });

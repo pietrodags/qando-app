@@ -23,7 +23,7 @@ async function fillWizard(
   const title = 'Cena de verano';
   // One month, so the calendar shows both when the wizard is checked.
   const dates = ['2026-06-19', '2026-06-26'];
-  await reachLastStep(
+  myEvent.name = await reachLastStep(
     wizard,
     title,
     dates.map((date) => ({ dates: date })),

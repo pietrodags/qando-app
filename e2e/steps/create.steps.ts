@@ -1,6 +1,7 @@
 import { type APIResponse, type Locator, type Page, expect } from '@playwright/test';
 import { type DataTable, createBdd } from 'playwright-bdd';
-import { sessionCookie, test } from './fixtures.js';
+import { expectNameOverEmail } from './account-name.steps.js';
+import { test } from './fixtures.js';
 import {
   calendar,
   datesOnScreen,
@@ -107,33 +108,11 @@ const nameField = (page: Page): Locator => currentStep(page).getByLabel('Tu nomb
 
 const titleField = (page: Page): Locator => currentStep(page).getByLabel('¿Qué organizamos?');
 
-/**
- * The name to propose has been asked and its answer drawn: the page's own record shows the
- * question answered (a wait for the network to fall quiet returns at once in this page, which it
- * did when it loaded), and two frames later the field holds whatever it brought. The scenario's
- * clock stands in for `performance`, whose list of requests is then empty; an observer still reads
- * the page's record, the requests made before it included.
- */
-async function nameQuestionAnswered(page: Page): Promise<void> {
-  await page.evaluate(
-    (path) =>
-      new Promise<void>((drawn) => {
-        const observer = new PerformanceObserver((list) => {
-          const answered = (list.getEntries() as PerformanceResourceTiming[]).some(
-            ({ name, responseEnd }) => name.includes(path) && responseEnd > 0,
-          );
-          if (!answered) return;
-          observer.disconnect();
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              drawn();
-            });
-          });
-        });
-        observer.observe({ type: 'resource', buffered: true });
-      }),
-    '/api/me/organizer-name',
-  );
+/** Whether the last step asks for a name, once it is known who is signed in. */
+async function asksName(page: Page): Promise<boolean> {
+  const signedIn = currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true });
+  await expect(nameField(page).or(signedIn).first()).toBeVisible();
+  return (await nameField(page).count()) > 0;
 }
 
 Then('step 1 has one field, {string}', async ({ page }, label: string) => {
@@ -150,8 +129,6 @@ Then('no field is marked as valid', async ({ page }) => {
 });
 
 Then('the name field holds {string}', async ({ page }, name: string) => {
-  // An empty field would pass at once, before a proposed name arrives.
-  if (name === '') await nameQuestionAnswered(page);
   await expect(nameField(page)).toHaveValue(name);
 });
 
@@ -181,13 +158,11 @@ When(
   async ({ page }, title: string, date: string) => goOnToLastStep(page, title, date),
 );
 
-Given(
-  'I have gone on to the last step with the name {string} proposed',
-  async ({ page }, name: string) => {
-    await page.goto('/new');
-    await goOnToLastStep(page, 'Cena de verano', '2026-07-06');
-    // Typed only once the name proposed has arrived: it is never typed over.
-    await expect(nameField(page)).toHaveValue(name);
+Then(
+  'the last step shows the name {string} over the email {string}, and asks for no name',
+  async ({ page, mailbox }, name: string, email: string) => {
+    await expectNameOverEmail(currentStep(page), name, mailbox.addressOf(email));
+    await expect(nameField(page)).toHaveCount(0);
   },
 );
 
@@ -1503,13 +1478,16 @@ export interface OptionRow {
  * The months are reached forwards only and the ranges are marked before the dates: the rows of
  * each kind are written in the order of the calendar, and a date in a month before a range's is
  * never reached.
+ *
+ * Answers the name typed: `name`, or without one "Ana", empty when the step asks for none (the
+ * account signed in has one).
  */
 export async function reachLastStep(
   { page, hasTouch }: { page: Page; hasTouch: boolean },
   title: string,
   rows: readonly OptionRow[],
-  name = 'Ana',
-): Promise<void> {
+  name?: string,
+): Promise<string> {
   await page.goto('/new');
   await titleField(page).fill(title);
   await next(page).click();
@@ -1537,10 +1515,10 @@ export async function reachLastStep(
   }
   await next(page).click();
   await onLastStep(page);
-  // With a session the page asks for a name to propose and may write it into the field on its own:
-  // between `fill`'s focus and its typing, it would end up before the name.
-  if (await sessionCookie(page.context(), page.url())) await nameQuestionAnswered(page);
-  await nameField(page).fill(name);
+  if (name === undefined && !(await asksName(page))) return '';
+  const typed = name ?? 'Ana';
+  await nameField(page).fill(typed);
+  return typed;
 }
 
 const allSummaryColumns = (page: Page): Locator => currentStep(page).getByRole('list');

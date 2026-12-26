@@ -2,7 +2,7 @@ import type { DataTable } from 'playwright-bdd';
 import { createBdd } from 'playwright-bdd';
 import type { EventSeed, OptionSeed, SeededEvent, VoteSeed } from '@qando/api/seed';
 import type { Mailbox } from '../mailbox/mailbox.js';
-import { type MySession, type StoredEvents, test } from './fixtures.js';
+import { type StoredEvents, test } from './fixtures.js';
 
 const { Given } = createBdd(test);
 
@@ -274,23 +274,12 @@ Given(
   },
 );
 
-function storeMine(
-  { events, mailbox, mySession }: { events: StoredEvents; mailbox: Mailbox; mySession: MySession },
-  title: string,
-  name: string,
-): Promise<SeededEvent> {
+Given('I own the event {string}', async ({ events, mailbox, mySession }, title: string) => {
   if (!mySession.email) throw new Error('The scenario has not signed in');
-  return events.store({
+  await events.store({
     title,
     options: ['2026-07-06', '2026-07-10'],
     deadline: '2026-07-01',
-    organizer: { name, email: mailbox.addressOf(mySession.email) },
+    organizer: { name: 'Ana', email: mailbox.addressOf(mySession.email) },
   });
-}
-
-Given(
-  'I created the event {string} as {string}',
-  async ({ events, mailbox, mySession }, title: string, name: string) => {
-    await storeMine({ events, mailbox, mySession }, title, name);
-  },
-);
+});

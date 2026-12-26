@@ -286,6 +286,8 @@ export class ApiSessions {
 
 export class MyEvent {
   title = '';
+  /** The name typed in the wizard; empty when it asked for none. */
+  name = '';
   /** The dates the wizard was given, each as its step wrote it: a date or a range of days. */
   dates: string[] = [];
   note = '';

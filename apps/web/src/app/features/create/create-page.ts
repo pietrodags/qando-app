@@ -3,21 +3,16 @@ import {
   type WritableSignal,
   computed,
   effect,
-  inject,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type SignedInAccount, signInCodeBodySchema } from '@qando/contracts';
-import { Session } from '../../core/auth/session';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
 import { type DateSelection, asksForTimes } from './date-selection';
 import { WizardDates } from './wizard-dates';
-import type { ProposedName } from './organizer-name-field';
 import { WizardDetails } from './wizard-details';
 import {
   type EventDetails,
@@ -58,7 +53,6 @@ const TIMES_STEP = 3;
   templateUrl: './create-page.html',
 })
 export class CreatePage {
-  private readonly session = inject(Session);
   private readonly opening = openingDraft();
   protected readonly step = signal<number>(this.opening.step);
   /**
@@ -88,7 +82,6 @@ export class CreatePage {
   protected readonly ending = signal<EventEnding>(this.opening.ending);
   protected readonly sent = signal<SentEvent | null>(this.opening.sent);
   protected readonly code = signal<CodeWait | null>(this.opening.code);
-  protected readonly proposedName = signal<ProposedName | null>(this.opening.proposedName);
   protected readonly sending = signal(false);
   protected readonly locked = computed<boolean>(() => this.sending() || this.code() !== null);
   protected readonly created = signal<CreatedEvent | null>(null);
@@ -111,47 +104,8 @@ export class CreatePage {
         ending: this.ending(),
         sent: this.sent(),
         code: this.code(),
-        proposedName: this.proposedName(),
       });
     });
-    let lockedBefore = false;
-    effect(() => {
-      const proposed = this.proposedName();
-      const account = this.session.account();
-      const answered = this.session.answered();
-      const locked = this.locked();
-      const unlocked = lockedBefore && !locked;
-      lockedBefore = locked;
-      if (proposed === null || !answered) return;
-      untracked(() => {
-        this.settleProposedName(proposed, account ?? null, locked, unlocked);
-      });
-    });
-  }
-
-  /**
-   * Whoever the wizard went on with while something was on its way or a code was waited for takes
-   * the name proposed over when that ends (`unlocked`): an account that signed in, or else the
-   * email a code was sent to (or failed to be). Otherwise another account or email, or none,
-   * forgets it.
-   */
-  private settleProposedName(
-    proposed: ProposedName,
-    account: SignedInAccount | null,
-    locked: boolean,
-    unlocked: boolean,
-  ): void {
-    const email = account ? account.email : this.ending().email;
-    if (email === proposed.email || locked) return;
-    const goesOn = unlocked && signInCodeBodySchema.safeParse({ email }).success;
-    if (goesOn) this.proposedName.set({ ...proposed, email });
-    else this.forgetProposedName(proposed.name);
-  }
-
-  private forgetProposedName(proposed: string): void {
-    this.proposedName.set(null);
-    if (this.details().organizerName !== proposed) return;
-    this.details.update((details) => ({ ...details, organizerName: '' }));
   }
 
   protected showSummary(shown: boolean): void {
@@ -169,7 +123,6 @@ export class CreatePage {
     this.ending.set(draft.ending);
     this.sent.set(draft.sent);
     this.code.set(draft.code);
-    this.proposedName.set(draft.proposedName);
     this.sending.set(false);
     this.created.set(null);
   }

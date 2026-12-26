@@ -38,6 +38,10 @@
     "signOut": "Cerrar sesión",
     "signedOut": "Has cerrado sesión.",
     "signOutFailed": "No se ha podido cerrar sesión. Inténtalo de nuevo.",
+    "changeName": "Cambiar mi nombre",
+    "addName": "Añadir mi nombre",
+    "noName": "Sin nombre",
+    "notLoaded": "No se ha podido cargar. Recarga la página e inténtalo de nuevo.",
     "deleteAccount": "Eliminar mi cuenta",
     "background": {
       "play": "Animar el fondo",
@@ -45,7 +49,6 @@
     }
   },
   "pages": {
-    "placeholder": "Esta página está en construcción.",
     "signIn": {
       "title": "Entrar"
     },
@@ -57,9 +60,6 @@
     },
     "connectedApps": {
       "title": "Apps conectadas"
-    },
-    "profile": {
-      "title": "Perfil"
     },
     "vote": {
       "title": "Votar"
@@ -254,10 +254,7 @@
       }
     },
     "name": {
-      "label": "Tu nombre, para comunicárselo a los demás.",
-      "missing": "Escribe tu nombre.",
-      "tooShort": "Tu nombre necesita al menos 2 letras.",
-      "tooLong": "Tu nombre puede tener como mucho 30 letras."
+      "label": "Tu nombre, para comunicárselo a los demás."
     },
     "dates": {
       "question": "¿Cuándo?",
@@ -534,6 +531,17 @@
     "empty": "No tienes ninguna aplicación conectada.",
     "howTo": "Para conectar un asistente, añade qando en sus ajustes de conectores con esta dirección:",
     "copy": "Copiar"
+  },
+  "accountName": {
+    "label": "Tu nombre",
+    "save": "Guardar",
+    "notSaved": "No se ha podido guardar tu nombre. Inténtalo de nuevo.",
+    "sessionExpired": "Tu sesión ha caducado. Entra de nuevo para cambiar tu nombre."
+  },
+  "organizerName": {
+    "missing": "Escribe tu nombre.",
+    "tooShort": "Tu nombre necesita al menos 2 letras.",
+    "tooLong": "Tu nombre puede tener como mucho 30 letras."
   },
   "deleteAccount": {
     "title": "¿Eliminar tu cuenta?",

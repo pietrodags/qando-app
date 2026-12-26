@@ -8,7 +8,6 @@ import { openMyVoteLink } from './features/vote/my-vote-link';
 // Built when called, not when the module loads, the page loaders too: a value built at load time is
 // a static mutant, which mutation testing can only check by running every test of the web.
 export function appRoutes(): Routes {
-  const placeholder = () => import('./shared/ui/placeholder-page').then((m) => m.PlaceholderPage);
   return [
     {
       path: '',
@@ -45,12 +44,6 @@ export function appRoutes(): Routes {
       canActivate: [signedInOnly],
       loadComponent: () =>
         import('./features/connected-apps/connected-apps-page').then((m) => m.ConnectedAppsPage),
-    },
-    {
-      path: 'profile',
-      title: 'pages.profile.title',
-      canActivate: [signedInOnly],
-      loadComponent: placeholder,
     },
     {
       path: 'vote/:eventId',

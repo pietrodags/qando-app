@@ -12,7 +12,7 @@ flowchart TD
   done["¡Hecho!<br/>(state of /new: links and share buttons)"]
   signin["/sign-in — Entrar<br/>(Google, or email → code)"]
   mine["/my-events 🔒"]
-  profile["/profile 🔒"]
+  connected["/connected-apps 🔒"]
   manage["/manage/:eventId — Gestionar<br/>(management link or owner session)"]
   editopts["/manage/:eventId/options — Editar opciones<br/>(only while open and nobody has voted)"]
   results["/results/:resultsId — Resultados"]
@@ -33,7 +33,7 @@ flowchart TD
   home --> signin
   signin --> mine
   mine --> manage
-  mine --> profile
+  mine -->|account menu| connected
   manage --> editopts
   manage -->|no link, no session| signin
   manage --> results
@@ -52,7 +52,7 @@ flowchart TD
 | `/new` | Create an event (wizard), code screen, "¡Hecho!" | Public; creating needs a verified email (code or session) | Wizard steps, code sent, wrong/expired code, done |
 | `/sign-in` | Sign in: with Google, or email, then code | Public | Code sent, wrong/expired code; returns to the page that asked for it; opened by an application's request to connect, goes on with that request once signed in |
 | `/my-events` | List of my events (title, state, deadline) | **Private** | Loading, empty ("Aún no has creado ningún evento"), error, list |
-| `/profile` | Profile: name (editable), email (read-only) | **Private** | Loading, error, saved |
+| `/connected-apps` | Apps conectadas: the assistants the account connected, each with "Desconectar" | **Private**; reached from the account menu | Loading, none connected (how to connect one), error, list |
 | `/vote/:eventId` | Voting page | Participation link | Open (vote or edit own vote), closed, confirmed, cancelled, not found, could not load |
 | `/vote/:eventId/my-vote` | Edit my vote from another browser | Participation link + vote-edit token | As above, opened on the voter's answers |
 | `/results/:resultsId` | Results | Results link (the management page shows it) | No votes, provisional, final, confirmed, cancelled, not found |
@@ -62,7 +62,7 @@ flowchart TD
 | `/assistants` | qando en tu IA: how to connect Claude and ChatGPT, what to ask for, what an assistant can do and cannot, what to do when something fails, and the support contact | Public, signed in or not; reached from the landing, and the documentation address in the assistants' lists | — |
 | `*` | Page not found | Public | — |
 
-Confirming a date, cancelling and closing voting are dialogs on the management page, not separate routes.
+Confirming a date, cancelling and closing voting are dialogs on the management page, not separate routes. The account's name has no page: the header's account menu shows it over the email and changes it there.
 
 ## How the links carry their tokens
 
@@ -77,6 +77,6 @@ The event ID alone in `/manage/:eventId` grants nothing: without a stored manage
 
 ## Guards
 
-- **Private routes** (`/my-events`, `/profile`): without a session they redirect to `/sign-in` and continue to the requested page after sign-in.
+- **Private routes** (`/my-events`, `/connected-apps`): without a session they redirect to `/sign-in` and continue to the requested page after sign-in.
 - **Management routes:** the page loads only if the API accepts the stored management token or the session; without either it asks to sign in and comes back, with one that does not manage the event it shows the access-refused state, and on a cancelled event any of them shows the cancelled card. The API repeats the check on every request.
 - **Edit options:** if the event has votes, is closed or is confirmed, the route returns to the management page with the explanation.

@@ -1,6 +1,7 @@
 // The API is answered here, so this runs against any URL.
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { settled } from '../settled.js';
+import { sidewaysOverflow } from './page-overflow.js';
 
 // Transitions end at once, so the trash's look is read where it ends.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -241,6 +242,102 @@ test('opened before the voting page’s event arrives, it stays open, the cursor
   await expect(toggle).toBeFocused();
 });
 
+async function openMenu(page: Page, name: string): Promise<Locator> {
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { name, email: ana.email } }),
+  );
+  await page.goto('/new');
+  await page.locator('app-account-menu button.account').click();
+  const menu = page.locator('#account-menu');
+  await expect(menu).toBeVisible();
+  await settled(page);
+  return menu;
+}
+
+async function edges(target: Locator): Promise<{ left: number; right: number; width: number }> {
+  return target.evaluate((element) => {
+    const { left, right, width } = element.getBoundingClientRect();
+    return { left, right, width };
+  });
+}
+
+test('the pencil turns the name into a field in its place: its text starts where the name stood, and nothing else moves', async ({
+  page,
+}) => {
+  const menu = await openMenu(page, 'Ana');
+  const tops = (): Promise<number[]> =>
+    menu
+      .locator('.email-row, .item')
+      .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().top));
+  const before = await tops();
+  expect(before).toHaveLength(5);
+  const wide = (await edges(menu)).width;
+  const nameStart = await menu.locator('.name').evaluate((name) => {
+    const text = document.createRange();
+    text.selectNodeContents(name);
+    return text.getBoundingClientRect().left;
+  });
+
+  await menu.getByRole('button', { name: 'Cambiar mi nombre' }).click();
+  const field = menu.getByLabel('Tu nombre');
+  await expect(field).toBeFocused();
+  await settled(page);
+
+  expect(await tops()).toEqual(before);
+  const { textStart, font } = await field.evaluate((input) => {
+    const style = getComputedStyle(input);
+    const inset = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    return {
+      textStart: input.getBoundingClientRect().left + inset,
+      font: parseFloat(style.fontSize),
+    };
+  });
+  expect(Math.abs(textStart - nameStart)).toBeLessThanOrEqual(1);
+  // Under it, an iPhone zooms the page in as the field takes the cursor.
+  expect(font).toBeGreaterThanOrEqual(16);
+  expect((await edges(menu)).width).toBe(wide);
+
+  await field.fill('');
+  await menu.getByRole('button', { name: 'Guardar' }).click();
+  await expect(menu.getByRole('alert')).toHaveText('Escribe tu nombre.');
+  await settled(page);
+  expect((await edges(menu)).width).toBe(wide);
+});
+
+for (const narrow of [false, true]) {
+  test(`a name of 30 wide letters stays on one line, clear of its button, in a menu no wider than its most${narrow ? ', on a 320 px phone' : ''}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(narrow && testInfo.project.name !== 'layout phone', 'once, as a phone');
+    if (narrow) await page.setViewportSize({ width: 320, height: 640 });
+    const menu = await openMenu(page, 'W'.repeat(30));
+    const expectWithin = async (): Promise<void> => {
+      const { left, width } = await edges(menu);
+      const most = await menu.evaluate((element) => parseFloat(getComputedStyle(element).maxWidth));
+      expect(width).toBeLessThanOrEqual(most);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(await sidewaysOverflow(page)).toBe(0);
+    };
+
+    const name = menu.locator('.name');
+    const { height, line } = await name.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      line: parseFloat(getComputedStyle(element).lineHeight),
+    }));
+    expect(height).toBeLessThan(line * 1.5);
+    const pencil = menu.getByRole('button', { name: 'Cambiar mi nombre' });
+    expect((await edges(name)).right).toBeLessThanOrEqual((await edges(pencil)).left);
+    await expectWithin();
+
+    await pencil.click();
+    const field = menu.getByLabel('Tu nombre');
+    await expect(field).toBeFocused();
+    const save = menu.getByRole('button', { name: 'Guardar' });
+    expect((await edges(field)).right).toBeLessThanOrEqual((await edges(save)).left);
+    await expectWithin();
+  });
+}
+
 for (const account of [null, ana]) {
   test(`the page stays where it is once it is known who is signed in: ${account?.name ?? 'nobody'}`, async ({
     page,
@@ -257,9 +354,6 @@ for (const account of [null, ana]) {
     const asked = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await page.route('**/api/me/organizer-name', (route) =>
-      route.fulfill({ json: { organizerName: null } }),
-    );
     await page.route('**/api/auth/session', async (route) => {
       await asked;
       await route.fulfill({ json: account });

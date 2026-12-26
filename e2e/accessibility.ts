@@ -5,6 +5,8 @@ import { settled } from './settled.js';
 /** axe's tags do not add up: each names only the rules its version and level brought. */
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
+type Violations = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'];
+
 const lastChecked = new WeakMap<Page, string>();
 
 const ROUNDS = 3;
@@ -17,14 +19,14 @@ const ROUNDS = 3;
 export async function expectAccessible(page: Page): Promise<void> {
   if (page.isClosed() || page.url() === 'about:blank') return;
   let markup = '';
-  let violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations'] = [];
+  let violations: Violations = [];
   for (let round = 0; round < ROUNDS; round++) {
     await settled(page);
     markup = await page.content();
     if (lastChecked.get(page) === markup) return;
     await showPaper(page);
     await restOnToast(page, 'pointerenter');
-    ({ violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze());
+    violations = await readByAxe(page);
     await restOnToast(page, 'pointerleave');
     await hidePaper(page);
     if ((await page.content()) === markup) break;
@@ -36,6 +38,19 @@ export async function expectAccessible(page: Page): Promise<void> {
       `${id} (${impact ?? 'unknown'}): ${help} — ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
   );
   expect(found, `accessibility violations on ${page.url()}`).toEqual([]);
+}
+
+/**
+ * axe leaves out of a target's size what other targets cover. What those of the open account menu
+ * cover is whole again once it closes: with it open, only its own targets are measured.
+ */
+async function readByAxe(page: Page): Promise<Violations> {
+  const axe = new AxeBuilder({ page }).withTags(WCAG_22_AA);
+  const menu = '#account-menu';
+  if (!(await page.locator(menu).isVisible())) return (await axe.analyze()).violations;
+  const rest = await axe.disableRules('target-size').analyze();
+  const targets = await new AxeBuilder({ page }).include(menu).withRules('target-size').analyze();
+  return [...rest.violations, ...targets.violations];
 }
 
 /**

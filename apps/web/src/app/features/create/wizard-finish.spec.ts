@@ -16,11 +16,11 @@ import { installTestScreen } from '../../../test/media-queries';
 import { installMotionClock } from '../../../test/motion-clock';
 import { Motion } from '../../shared/ui/motion';
 import { type DateSelection, NO_DATES } from './date-selection';
-import type { ProposedName } from './organizer-name-field';
 import { type CreatedEvent, type EventEnding, NO_ENDING, WizardFinish } from './wizard-finish';
 import finishStyles from './wizard-finish.scss' with { loader: 'text' };
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
+const nameless = { ...ana, name: '' };
 const createRequest = { method: 'POST', url: '/api/events' };
 const created = {
   participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
@@ -140,6 +140,10 @@ describe('WizardFinish', () => {
     return found;
   }
 
+  function hasNameField(): boolean {
+    return element().querySelector('app-organizer-name-field') !== null;
+  }
+
   async function typeName(value: string): Promise<void> {
     nameField().focus();
     nameField().value = value;
@@ -193,8 +197,8 @@ describe('WizardFinish', () => {
   });
 
   describe('its fields', () => {
-    it('ask for the deadline, a folded note beside anonymous voting, the name, then show the email, in this order', async () => {
-      await render();
+    it('ask for the deadline, a folded note beside anonymous voting, the name of an account without one, then show the email, in this order', async () => {
+      await render({ account: nameless });
 
       const shown = Array.from(
         element().querySelectorAll(
@@ -475,7 +479,7 @@ describe('WizardFinish', () => {
     });
 
     it('closes its tip on Escape and on a press anywhere else', async () => {
-      await render();
+      await render({ account: nameless });
       const info = button('¿Qué es el voto anónimo?');
 
       await click(info);
@@ -491,7 +495,7 @@ describe('WizardFinish', () => {
 
   describe('the organizer’s name', () => {
     it('shows the name the page holds, and gives the page the name typed', async () => {
-      await render();
+      await render({ account: nameless });
       expect(nameField().value).toBe('Ana');
 
       await typeName('Anita');
@@ -503,7 +507,7 @@ describe('WizardFinish', () => {
     });
 
     it('stops "Crear" without a name: says so under it, the cursor in it, nothing sent', async () => {
-      await render();
+      await render({ account: nameless });
       await typeName('');
 
       await create();
@@ -515,7 +519,7 @@ describe('WizardFinish', () => {
     });
 
     it('stops "Crear" with a name of one letter, saying it is too short', async () => {
-      await render();
+      await render({ account: nameless });
       await typeName('A');
 
       await create();
@@ -525,7 +529,7 @@ describe('WizardFinish', () => {
     });
 
     it('says nothing more under it once the organizer types', async () => {
-      await render();
+      await render({ account: nameless });
       await typeName('');
       await create();
 
@@ -534,19 +538,107 @@ describe('WizardFinish', () => {
       expect(nameSaid()).toBeNull();
     });
 
-    it('tells the page the name it proposed for the account signed in', async () => {
+    it('is read over the email of an account that has one, with nothing to type', async () => {
       await render();
-      const proposed: ProposedName[] = [];
-      fixture.componentInstance.proposed.subscribe((name) => proposed.push(name));
-      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
-      await fixture.whenStable();
 
-      httpTesting.expectOne('/api/me/organizer-name').flush({ organizerName: 'Ana G.' });
+      expect(hasNameField()).toBe(false);
+      expect(
+        Array.from(element().querySelectorAll('.who p'), (line) =>
+          line.textContent.trim().replace(/\s+/g, ' '),
+        ),
+      ).toEqual(['Ana', 'ana@example.com', '¿No eres tú? Cerrar sesión']);
+    });
+
+    it('takes no room over the email of an account without one', async () => {
+      await render({ account: nameless });
+
+      expect(element().querySelector('.who')?.firstElementChild?.querySelector('p')).toBe(
+        element().querySelector('.email'),
+      );
+    });
+
+    it('is asked without a session', async () => {
+      await render({ account: null });
+      httpTesting.expectOne('/api/auth/session').flush(null);
       await settle();
       await fixture.whenStable();
 
-      expect(proposed).toEqual([{ name: 'Ana G.', email: ana.email }]);
-      expect(fixture.componentInstance.details().organizerName).toBe('Ana G.');
+      expect(hasNameField()).toBe(true);
+    });
+
+    it('is not asked while an account is waited for: room is kept to read it over the email', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+
+      expect(hasNameField()).toBe(false);
+      expect(element().querySelectorAll('.who .unseen p')).toHaveLength(3);
+
+      sessionAsked.flush(ana);
+      await settle();
+      await fixture.whenStable();
+      expect(hasNameField()).toBe(false);
+    });
+
+    it('is asked, once "Crear" was pressed before it was known that the account has none', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false });
+      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
+      await create();
+
+      sessionAsked.flush(nameless);
+      await settle();
+      await fixture.whenStable();
+
+      expect(nameSaid()).toBe('Escribe tu nombre.');
+      expect(document.activeElement).toBe(nameField());
+      httpTesting.expectNone('/api/events');
+    });
+
+    it('is asked, and no code sent, once "Crear" was pressed before it was known that nobody is signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render({ answered: false, ending: { ...NO_ENDING, email: 'ana@example.com' } });
+      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
+      await create();
+
+      sessionAsked.flush(null);
+      await settle();
+      await fixture.whenStable();
+
+      expect(nameSaid()).toBe('Escribe tu nombre.');
+      expect(document.activeElement).toBe(nameField());
+      httpTesting.expectNone('/api/auth/sign-in-code');
+    });
+
+    it('typed before an account with one signed in another way is forgotten', async () => {
+      await render({ account: null });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await typeName('Bea');
+
+      const signingIn = TestBed.inject(Session).refresh();
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      await signingIn;
+      await settle();
+      await fixture.whenStable();
+
+      expect(hasNameField()).toBe(false);
+      expect(fixture.componentInstance.details()).toEqual({
+        organizerName: '',
+        title: 'Cena de verano',
+      });
+    });
+
+    it('typed before an account without one signed in another way stays', async () => {
+      await render({ account: null });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await typeName('Bea');
+
+      const signingIn = TestBed.inject(Session).refresh();
+      httpTesting.expectOne('/api/auth/session').flush(nameless);
+      await signingIn;
+      await settle();
+      await fixture.whenStable();
+
+      expect(nameField().value).toBe('Bea');
     });
   });
 
@@ -711,7 +803,6 @@ describe('WizardFinish', () => {
       expect(managementTokenSchema.safeParse(tokenOf(request)).success).toBe(true);
       expect(request.request.body).toEqual({
         title: 'Cena de verano',
-        organizerName: 'Ana',
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         deadline: '2026-11-27',
         note: 'Cenamos en casa de Marta.',
@@ -723,6 +814,202 @@ describe('WizardFinish', () => {
       });
       request.flush(created, { status: 201, statusText: 'Created' });
       await settle();
+    });
+
+    describe('for an account without a name', () => {
+      const changeName = { method: 'PATCH', url: '/api/me' };
+      const anaMaria = { ...ana, name: 'Ana María' };
+
+      async function createNamed(): Promise<void> {
+        await render({ account: nameless });
+        await typeName(' Ana María ');
+        await create();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await settle();
+      }
+
+      async function answered(): Promise<void> {
+        await settle();
+        await fixture.whenStable();
+      }
+
+      it('gives it the name typed, then sends the event, the step still until it is created', async () => {
+        await createNamed();
+
+        const naming = httpTesting.expectOne(changeName);
+        expect(naming.request.body).toEqual({ name: 'Ana María' });
+        httpTesting.expectNone(createRequest);
+        naming.flush(anaMaria);
+        await answered();
+
+        expect(TestBed.inject(Session).account()).toEqual(anaMaria);
+        expect(nameField().value).toBe(' Ana María ');
+        expect(text('.who-name')).toBe('none');
+        const request = httpTesting.expectOne(createRequest);
+        expect(request.request.body).not.toHaveProperty('organizerName');
+        request.flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+        expect(nameField().value).toBe(' Ana María ');
+      });
+
+      it('reads the name over the email once the event failed, and sends the same event again', async () => {
+        await createNamed();
+        httpTesting.expectOne(changeName).flush(anaMaria);
+        await answered();
+        const first = httpTesting.expectOne(createRequest);
+        first.error(new ProgressEvent('error'));
+        await answered();
+
+        expect(hasNameField()).toBe(false);
+        expect(text('.who-name')).toBe('Ana María');
+        expect(fixture.componentInstance.details().organizerName).toBe('');
+        await create();
+
+        const again = httpTesting.expectOne(createRequest);
+        expect(tokenOf(again)).toBe(tokenOf(first));
+        again.flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      it('gives it the name corrected after one whose answer was lost, then creates the event', async () => {
+        await render({ account: nameless });
+        await typeName('An');
+        await create();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await settle();
+        httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+        await answered();
+        await typeName('Ana');
+        await create();
+
+        httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+        await settle();
+        const naming = httpTesting.expectOne(changeName);
+        expect(naming.request.body).toEqual({ name: 'Ana' });
+        naming.flush(ana);
+        await answered();
+        httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      describe('once the answer to the name sent was lost', () => {
+        beforeEach(async () => {
+          await render({ account: nameless });
+          await typeName('An');
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush(nameless);
+          await settle();
+          httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+          await settle();
+          httpTesting.expectOne('/api/auth/session').error(new ProgressEvent('error'));
+          await answered();
+          await typeName('Ana');
+        });
+
+        it('keeps the name corrected in its field when the one sent turns out saved', async () => {
+          document.cookie = `${signedInMark}=1; path=/`;
+          window.dispatchEvent(new Event('online'));
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+
+          expect(nameField().value).toBe('Ana');
+          expect(element().querySelector('.who-name')).toBeNull();
+        });
+
+        it('keeps it too when it cannot be saved either', async () => {
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await settle();
+          httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+          await settle();
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+
+          httpTesting.expectNone(createRequest);
+          expect(nameField().value).toBe('Ana');
+        });
+
+        it('sends the name corrected with the code when the session had ended', async () => {
+          document.cookie = `${signedInMark}=1; path=/`;
+          window.dispatchEvent(new Event('online'));
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush(null);
+          await settle();
+          httpTesting
+            .expectOne(changeName)
+            .flush(
+              { error: { code: 'UNAUTHENTICATED', message: 'x', details: [] } },
+              { status: 401, statusText: 'Unauthorized' },
+            );
+          await settle();
+          httpTesting.expectOne('/api/auth/session').flush(null);
+          await answered();
+          httpTesting
+            .expectOne('/api/auth/sign-in-code')
+            .flush({ sent: true, resendAfterSeconds: 30 });
+          await answered();
+
+          expect(fixture.componentInstance.details().organizerName).toBe('Ana');
+        });
+
+        it('reads the name given in the account menu since', async () => {
+          const changed = TestBed.inject(Session).changeName('Ana García');
+          httpTesting.expectOne(changeName).flush({ ...ana, name: 'Ana García' });
+          await changed;
+          await answered();
+
+          expect(hasNameField()).toBe(false);
+          expect(text('.who-name')).toBe('Ana García');
+        });
+
+        it('reads the name of another account that signs in', async () => {
+          const signedIn = TestBed.inject(Session).refresh();
+          httpTesting
+            .expectOne('/api/auth/session')
+            .flush({ email: 'bea@example.com', name: 'Bea' });
+          await signedIn;
+          await answered();
+
+          expect(hasNameField()).toBe(false);
+          expect(text('.who-name')).toBe('Bea');
+        });
+      });
+
+      it('leaves the name the account was given elsewhere meanwhile, and creates the event in it', async () => {
+        await render({ account: nameless });
+        await typeName('Ana');
+        await create();
+
+        httpTesting.expectOne('/api/auth/session').flush(anaMaria);
+        await answered();
+
+        httpTesting.expectNone(changeName);
+        httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      it('sends no event and says so when the name could not be saved, the field as it was', async () => {
+        await createNamed();
+        httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await answered();
+
+        httpTesting.expectNone(createRequest);
+        expect(element().querySelector('.failure [role="alert"]')?.textContent.trim()).toBe(
+          'No se ha podido crear el evento. Inténtalo de nuevo.',
+        );
+        expect(nameField().value).toBe(' Ana María ');
+      });
     });
 
     it('shows no failure, nor "Reintentar", before anything is sent', async () => {

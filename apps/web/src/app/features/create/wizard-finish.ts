@@ -52,7 +52,7 @@ import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
-import { OrganizerNameField, type ProposedName } from './organizer-name-field';
+import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
 import type { EventDetails } from './wizard-draft';
 
@@ -80,7 +80,6 @@ export interface CodeWait {
  */
 export interface SentEvent {
   readonly token: string;
-  /** The event sent, as JSON text. */
   readonly body: string;
 }
 
@@ -129,7 +128,6 @@ export class WizardFinish {
   /** `true` when a send starts, the event's or a sign-in code's; `false` when it ends. */
   readonly sending = output<boolean>();
   readonly created = output<CreatedEvent>();
-  readonly proposed = output<ProposedName>();
 
   private readonly api = inject(ApiClient);
   private readonly tokens = inject(ManagementTokens);
@@ -150,6 +148,17 @@ export class WizardFinish {
   protected readonly waitsForAccount = computed<boolean>(
     () => this.account() === undefined && !this.nobodySignedIn(),
   );
+  private readonly accountName = computed<string>(() => this.session.settledName().trim());
+  private readonly asksName = computed<boolean>(
+    () => this.accountName() === '' && !this.waitsForAccount(),
+  );
+  /**
+   * The name typed is being given to the account: the step stays as it is until the event is
+   * created, or has failed.
+   */
+  private readonly naming = signal(false);
+  protected readonly nameFieldShown = computed<boolean>(() => this.asksName() || this.naming());
+  protected readonly nameRead = computed<string>(() => (this.naming() ? '' : this.accountName()));
   protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
@@ -157,7 +166,7 @@ export class WizardFinish {
   protected readonly emailRefused = signal(false);
 
   private readonly nameWrong = computed<boolean>(
-    () => organizerNameProblem(this.details().organizerName) !== undefined,
+    () => this.asksName() && organizerNameProblem(this.details().organizerName) !== undefined,
   );
   private readonly noAddress = computed<boolean>(
     () => !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
@@ -174,10 +183,7 @@ export class WizardFinish {
       submission: {
         action: () => this.send(),
         onInvalid: () => {
-          this.nameRefused.set(this.nameWrong());
-          this.emailRefused.set(this.emailWrong());
-          if (this.nameWrong()) this.focusName();
-          else this.focusEmail();
+          this.refuse();
         },
       },
     },
@@ -230,15 +236,18 @@ export class WizardFinish {
   });
 
   constructor() {
-    // The step asks for the name and the email of whoever is signed in: a session whose question
-    // went unanswered when the app started is asked again now, not only once "Crear" is pressed.
+    // What the step asks depends on who is signed in: a session whose question went unanswered
+    // when the app started is asked again now, not only once "Crear" is pressed.
     void this.session.signedIn();
     // Signed in another way: the event needs no code, neither one waited for nor one not sent.
     effect(() => {
       if (!this.account()) return;
+      const read = this.nameRead() !== '';
       untracked(() => {
         if (this.code()) this.code.set(null);
         this.codeError.set(null);
+        // The field is gone: what was typed in it would come back once signed out.
+        if (read) this.setName('');
         // The button that would tell it is not there: it would, late, once signed out.
         takeGoogleFailure(this.location);
       });
@@ -319,7 +328,6 @@ export class WizardFinish {
     this.failed.set(false);
     this.codeError.set(null);
     this.toaster.show(this.transloco.translate('shell.signedOut'));
-    // The page empties a name proposed for the account signed out: then the name is asked first.
     afterNextRender(
       () => {
         if (this.details().organizerName === '') this.nameField()?.focus();
@@ -336,6 +344,7 @@ export class WizardFinish {
     });
     // Last: the page then gives this step's place to "¡Hecho!".
     if (created) this.created.emit(created);
+    else this.naming.set(false);
     return undefined;
   }
 
@@ -343,8 +352,15 @@ export class WizardFinish {
     this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
+    let name = this.accountName();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
+      // Pressed before it was known who is signed in: the form did not check the name.
+      if (this.nameWrong()) {
+        this.refuse();
+        return null;
+      }
+      name = this.accountName();
       const sent = await this.sendEvent();
       if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
       await this.session.refresh();
@@ -355,11 +371,10 @@ export class WizardFinish {
       }
     }
     const expired = account ?? shown;
-    // Pressed before it was known who is signed in: the form did not check the email.
-    if (!expired && this.noAddress()) {
-      this.failed.set(!this.nobodySignedIn());
-      this.emailRefused.set(this.emailWrong());
-      if (this.emailWrong()) this.focusEmail();
+    // Pressed before it was known who is signed in: the form did not check all that is asked.
+    if (!expired && (this.nameWrong() || this.noAddress())) {
+      if (this.nobodySignedIn()) this.refuse();
+      else this.failed.set(true);
       return null;
     }
     if (!expired) {
@@ -367,8 +382,17 @@ export class WizardFinish {
       return null;
     }
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
+    // The code names the account with it should the account be made anew.
+    if (name) this.setName(name);
     await this.sendCode(expired.email, true);
     return null;
+  }
+
+  private refuse(): void {
+    this.nameRefused.set(this.nameWrong());
+    this.emailRefused.set(this.emailWrong());
+    if (this.nameWrong()) this.focusName();
+    else this.focusEmail();
   }
 
   /** `typed` is already an address: the schema's `parse` throws otherwise. */
@@ -380,7 +404,11 @@ export class WizardFinish {
       const sent = await this.api.send(sendSignInCodeEndpoint, { params: {}, body: { email } });
       // Signed in another way while it was asked for: the event needs it no more.
       if (this.account()) return;
-      this.code.set({ email, resendAt: inSeconds(sent.resendAfterSeconds), sessionExpired });
+      this.code.set({
+        email,
+        resendAt: inSeconds(sent.resendAfterSeconds),
+        sessionExpired,
+      });
     } catch (error: unknown) {
       if (!this.account()) this.codeError.set(error);
     }
@@ -408,11 +436,10 @@ export class WizardFinish {
     // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
     const deadline = this.deadline();
-    const { organizerName, title } = this.details();
+    const { title } = this.details();
     const { note, anonymous } = this.ending();
     const event = {
       title,
-      organizerName,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       deadline,
       note,
@@ -424,6 +451,11 @@ export class WizardFinish {
     const token = last?.body === body ? last.token : newCapabilityToken();
     this.sent.set({ token, body });
     try {
+      if (this.asksName()) {
+        this.naming.set(true);
+        const named = await this.session.giveName(this.details().organizerName);
+        if (!named) return 'signed-out';
+      }
       const answer = await this.api.send(createEventEndpoint, {
         params: {},
         headers: { 'x-management-token': token },

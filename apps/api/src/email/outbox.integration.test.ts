@@ -96,7 +96,6 @@ describe('email outbox against PostgreSQL', () => {
         publicId: `${ownerId}-p`,
         resultsId: `${ownerId}-r`,
         managementTokenHash: `${ownerId}-m`,
-        organizerName: 'Ana',
         organizerEmail: 'ana@example.com',
         title,
         timeZone: 'Europe/Madrid',

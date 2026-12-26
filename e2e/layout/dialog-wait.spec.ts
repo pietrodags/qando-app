@@ -27,11 +27,10 @@ async function halfMade(page: Page, count: number): Promise<void> {
       ending: { deadline: null, note: '', anonymous: false, email: '' },
       sent: null,
       code: null,
-      proposedName: null,
     };
     // Put once: the page's own changes to it stand.
     if (sessionStorage.getItem('qando.wizardDraft') === null) {
-      sessionStorage.setItem('qando.wizardDraft', JSON.stringify({ version: 4, draft }));
+      sessionStorage.setItem('qando.wizardDraft', JSON.stringify({ version: 5, draft }));
     }
   });
   await page.route('**/api/auth/session', (route) =>

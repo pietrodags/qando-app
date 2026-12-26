@@ -193,7 +193,7 @@ describe('The motion of the last step', () => {
   describe('signing out', () => {
     it('fades the email field in over the account, the focus in it, the box of both gliding from the account’s height, not the step', async () => {
       installHeights();
-      await render();
+      await render({ account: { ...ana, name: '' } });
       const account = get('.email').parentElement;
       account?.setAttribute('data-height', '60');
       resizes.draw();

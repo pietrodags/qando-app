@@ -446,8 +446,8 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       await waitingInTheDatabase(pool, 1);
       await holder.query(
         `INSERT INTO events (owner_id, public_id, results_id, management_token_hash,
-           organizer_name, organizer_email, title, time_zone, deadline, closes_at, anonymous)
-         VALUES ($1, 'p', 'r', 'h', 'Ana', $2, 'Cena', 'Europe/Madrid', '2027-01-10', now(), false)`,
+           organizer_email, title, time_zone, deadline, closes_at, anonymous)
+         VALUES ($1, 'p', 'r', 'h', $2, 'Cena', 'Europe/Madrid', '2027-01-10', now(), false)`,
         [id, today],
       );
       await holder.query('COMMIT');

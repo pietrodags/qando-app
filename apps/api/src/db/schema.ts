@@ -333,11 +333,6 @@ export const events = pgTable(
     publicId: text('public_id').notNull().unique(),
     resultsId: text('results_id').notNull().unique(),
     managementTokenHash: text('management_token_hash').notNull().unique(),
-    /**
-     * The owner's name as the event was created, which nothing here reads: it is written for the
-     * version of the API that still serves while this one starts, and for going back to it.
-     */
-    organizerName: text('organizer_name').notNull(),
     organizerEmail: text('organizer_email').notNull(),
     title: text('title').notNull(),
     note: text('note'),

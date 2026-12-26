@@ -258,29 +258,28 @@ Feature: Create an event with date and time options
     When I open the creation wizard
     Then the cursor is in the title field
 
-  Scenario: The name field of the last step starts with my account's name
+  Scenario: The last step reads my account's name and asks for none
     Given I am signed in as "ana@example.com" with the name "Ana"
     When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
-    Then the name field holds "Ana"
+    Then the last step shows the name "Ana" over the email "ana@example.com", and asks for no name
 
   Scenario: Without a name in my account, the name field of the last step starts empty
     Given I am signed in as "ana@example.com"
     When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
     Then the name field holds ""
 
-  Scenario: A name typed in the wizard is kept over the name of my account
+  Scenario: A name typed in the wizard is kept over a reload
     Given I am signed in as "ana@example.com"
-    And I created the event "Cena" as "Ana G."
-    And I have gone on to the last step with the name "Ana G." proposed
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     When I type my name "Anita"
     And I reload the page
-    Then the name field holds "Anita"
+    Then I am on the last step
+    And the name field holds "Anita"
 
-  Scenario: Signing out forgets the name of my account left as it was, and the last step asks it again
+  Scenario: Signing out of an account with a name, the last step asks for one
     Given the screen measures 1280 by 800
-    And I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana G."
-    And I have gone on to the last step with the name "Ana G." proposed
+    And I am signed in as "ana@example.com" with the name "Ana"
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     When I press "Cerrar sesión" under my email
     Then I am on the last step
     And the name field holds ""
@@ -289,40 +288,38 @@ Feature: Create an event with date and time options
   Scenario: Signing out keeps a name I typed, and the cursor waits in the email field
     Given the screen measures 1280 by 800
     And I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana G."
-    And I have gone on to the last step with the name "Ana G." proposed
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     And I have typed my name "Anita"
     When I press "Cerrar sesión" under my email
     Then the name field holds "Anita"
     And the cursor is in the email field
 
-  Scenario: Another account signed in where my name was proposed gets the name of its own
+  Scenario: A name typed is forgotten once an account with a name is signed in
     Given I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana G."
-    And I have gone on to the last step with the name "Ana G." proposed
-    And I am signed in as "bea@example.com"
-    And I created the event "Paseo" as "Bea R."
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    And I have typed my name "Anita"
+    And I am signed in as "bea@example.com" with the name "Bea"
     When I open the creation wizard
-    Then I am on the last step
-    And the name field holds "Bea R."
+    Then the last step shows the name "Bea" over the email "bea@example.com", and asks for no name
+    When I press "Cerrar sesión" under my email
+    Then the name field holds ""
 
-  Scenario: A reload while qando cannot say who is signed in keeps the name of my account
-    Given I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana G."
-    And I have gone on to the last step with the name "Ana G." proposed
+  Scenario: A reload while qando cannot say who is signed in still reads my account's name
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
     When I reload the page while qando cannot say who is signed in
     Then I am on the last step
-    And the name field holds "Ana G."
+    And the last step shows the name "Ana" over the email "ana@example.com", and asks for no name
 
-  Scenario: "Crear otro evento" proposes the name just given
+  Scenario: The name given with an event is the account's, which the next event reads
     Given I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana G."
     And I have created the event "Cena de verano" in the wizard as "Ana"
+    Then the header shows that I am signed in as "Ana"
     When I press "Crear otro evento"
     Then I am on step 1
     And the title field holds ""
     When I go on to the last step with the title "Paseo" and the date "2026-07-06"
-    Then the name field holds "Ana"
+    Then the last step shows the name "Ana" over the email "ana@example.com", and asks for no name
 
   Scenario: "Crear" without a name puts the cursor in the name field and says what is missing
     Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
@@ -335,6 +332,38 @@ Feature: Create an event with date and time options
     Then the name field says nothing
     When I press "Crear"
     Then the name field says "Tu nombre necesita al menos 2 letras."
+
+  Scenario: An account without a name creates no event until it gives one
+    Given I am signed in as "ana@example.com"
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    When I press "Crear"
+    Then the name field says "Escribe tu nombre."
+    And the cursor is in the name field
+    When I type my name "Ana"
+    And I press "Crear"
+    Then I see the "¡Hecho!" step with the participation link
+    And I own exactly one event
+
+  Scenario: An account whose name cannot be saved creates no event until it is
+    Given I am signed in as "ana@example.com"
+    And I have chosen the date "2026-07-06"
+    And my name will not be saved at the first try
+    When I press "Crear"
+    Then I see an error with "Reintentar"
+    And I own no event
+    When I press "Reintentar"
+    Then I see the "¡Hecho!" step with the participation link
+    And the header shows that I am signed in as "Ana"
+    And I own exactly one event
+
+  Scenario: An event never changes the name of an account that has one
+    Given the account "ana@example.com" has the name "Ana"
+    And I have filled the creation wizard as "Anita" with the email "ana@example.com"
+    When I press "Crear"
+    And I type the code emailed to "ana@example.com"
+    Then I see the "¡Hecho!" step with the participation link
+    And the header shows that I am signed in as "Ana"
+    And the participation link says "Ana ha propuesto unas fechas."
 
   Scenario: The comment is folded until it is asked for, and unfolds with its three rows
     Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
@@ -1284,7 +1313,7 @@ Feature: Create an event with date and time options
     Then I see the "¡Hecho!" step with the participation link
     And I own exactly one event
 
-  Scenario: Once the event is created, a reload opens a new wizard, which proposes my name
+  Scenario: Once the event is created, a reload opens a new wizard, which reads my name
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have chosen the date "2026-07-06"
     When I press "Crear"
@@ -1293,4 +1322,4 @@ Feature: Create an event with date and time options
     Then I am on step 1
     And the title field holds ""
     When I go on to the last step with the title "Paseo" and the date "2026-07-06"
-    Then the name field holds "Ana"
+    Then the last step shows the name "Ana" over the email "ana@example.com", and asks for no name

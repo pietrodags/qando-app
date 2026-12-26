@@ -77,7 +77,6 @@ describe('database schema', () => {
         publicId: token(),
         resultsId: token(),
         managementTokenHash: token(),
-        organizerName: 'Ana',
         organizerEmail: 'ana@example.com',
         title: 'Cena de equipo',
         timeZone: 'Europe/Madrid',

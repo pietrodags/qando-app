@@ -225,9 +225,6 @@ test('a failed create unfolds its notice under the arrows, a shadow’s room bel
   page,
 }) => {
   await toLastStep(page, ANA);
-  await currentStep(page)
-    .getByLabel(/^Tu nombre/)
-    .fill('Ana');
   const failure = currentStep(page).locator('.failure');
 
   const came = await framesWhile(page, '.nav', async () => {

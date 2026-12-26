@@ -1,10 +1,8 @@
 import {
   createEventEndpoint,
-  organizerNameEndpoint,
   type EventCreated,
   type EventProblem,
   type EventRejectedBody,
-  type OrganizerName,
 } from '@qando/contracts';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
@@ -22,15 +20,6 @@ export function createEventRouter(
   now: () => Date,
 ): Router {
   const router = Router();
-  router.get(
-    routePath(organizerNameEndpoint),
-    noStore,
-    ...signedInOnly(sessions),
-    async (request, response: Response<OrganizerName>) => {
-      const name = await newEvents.accountName(signedInAccountId(request));
-      response.status(200).json({ organizerName: name || null });
-    },
-  );
   router.post(
     routePath(createEventEndpoint),
     noStore,

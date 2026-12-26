@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DOCUMENT, DestroyRef, Service, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import {
+  changeNameEndpoint,
   deleteAccountEndpoint,
   sendDeletionCodeEndpoint,
   sessionEndpoint,
@@ -18,8 +19,7 @@ const CHANNEL = 'qando.session';
 /** Past it the question counts as not answered: what waits for it is left to go on. */
 const QUESTION_LIMIT_MS = 10_000;
 
-/** Past it the deletion rejects, so the dialog that waits for it can be left again. */
-const DELETION_TIME_LIMIT_MS = 20_000;
+const CHANGE_TIME_LIMIT_MS = 20_000;
 
 /**
  * The account signed in is asked to the API when the app starts: the cookie that holds the session
@@ -34,16 +34,30 @@ export class Session {
   private readonly known = signal<SignedInAccount | null | undefined>(undefined);
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
+  /** Names sent for an account without a settled one, each with its email, and not seen saved. */
+  private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
+  /**
+   * The account's name, for a page that asks for it when there is none: empty also while the name
+   * it has is one this tab sent and did not see saved, as the person may have corrected it since.
+   */
+  readonly settledName = computed<string>(() => {
+    const account = this.known();
+    const inDoubt = this.unconfirmed().some(
+      ({ email, name }) => email === account?.email && name === account.name,
+    );
+    return account && !inDoubt ? account.name : '';
+  });
   private readonly hasAnswer = signal(false);
   /** False while `account` is `undefined`, or `null` only because the API did not answer. */
   readonly answered = this.hasAnswer.asReadonly();
 
   /**
-   * Goes up with each `ask`, each sign-out and each account learned: what was asked before them,
-   * and arrives after, may be about a session already replaced.
+   * Goes up with each `ask`, each sign-out, each account learned and each name changed: what was
+   * asked before them, and arrives after, may be about a session or a name already replaced.
    */
   private turn = 0;
   private looks = 0;
+  private learning = Promise.resolve<SignedInAccount | null>(null);
   private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
@@ -59,9 +73,11 @@ export class Session {
     };
     page.addEventListener('visibilitychange', look);
     window.addEventListener('focus', look);
+    window.addEventListener('online', look);
     destroyRef.onDestroy(() => {
       page.removeEventListener('visibilitychange', look);
       window.removeEventListener('focus', look);
+      window.removeEventListener('online', look);
     });
 
     const tabs = this.otherTabs;
@@ -96,6 +112,56 @@ export class Session {
   }
 
   /**
+   * False when the server knew no session any more, which this browser then forgets
+   * (`unlessEnded`). Rejects when the name was refused, or when neither the answer, within
+   * `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
+   */
+  async changeName(typed: string): Promise<boolean> {
+    const name = typed.trim();
+    this.unconfirmed.update((names) => names.filter((sent) => sent.name !== name));
+    const turn = this.turn;
+    let account: SignedInAccount | null;
+    try {
+      account = await this.unlessEnded(
+        this.api.send(changeNameEndpoint, {
+          params: {},
+          body: { name },
+          within: CHANGE_TIME_LIMIT_MS,
+        }),
+      );
+    } catch (error) {
+      const found = await this.learn();
+      if (found?.name !== name) {
+        const known = this.known();
+        if (known && !this.settledName()) {
+          this.unconfirmed.update((names) => [...names, { ...known, name }]);
+        }
+        throw error;
+      }
+      this.unconfirmed.set([]);
+      return true;
+    }
+    if (account === null) return false;
+    this.unconfirmed.set([]);
+    if (turn === this.turn) {
+      this.turn++;
+      this.known.set(account);
+    } else {
+      await this.learn();
+    }
+    return true;
+  }
+
+  /**
+   * As `changeName`, for an account without a name: true also when it was given one elsewhere since
+   * this tab last asked, which stays.
+   */
+  async giveName(name: string): Promise<boolean> {
+    await this.learn();
+    return this.settledName() ? true : this.changeName(name);
+  }
+
+  /**
    * The seconds until another code may be asked; null when the server knew no session any more,
    * which this browser then forgets (`unlessEnded`).
    */
@@ -108,14 +174,14 @@ export class Session {
    * Answers how many events went with the account, or null when the server knew no session any more
    * (it ended elsewhere, or an earlier try deleted the account and its answer was lost), forgotten
    * all the same. Rejects, with nothing forgotten, when it was not deleted, its answer was lost or
-   * it took over `DELETION_TIME_LIMIT_MS`.
+   * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
     const deleted = await this.unlessEnded(
       this.api.send(deleteAccountEndpoint, {
         params: {},
         body: { code },
-        within: DELETION_TIME_LIMIT_MS,
+        within: CHANGE_TIME_LIMIT_MS,
       }),
     );
     if (deleted === null) return null;
@@ -160,17 +226,29 @@ export class Session {
   }
 
   /**
-   * For a tab with an account: only an account found counts. Without one, or without an answer, all
-   * stays as it was, for the page's next request to say, in its own words, that the session ended.
+   * Takes the account as the server has it now. Only an account found counts: without one, or
+   * without an answer, all stays as it was, for the page's next request to say, in its own words,
+   * that the session ended. Answers the account taken, by this question or by the last `learn`
+   * called meanwhile, or null.
    */
-  private async learn(): Promise<void> {
+  private learn(): Promise<SignedInAccount | null> {
+    this.learning = this.look();
+    return this.learning;
+  }
+
+  private async look(): Promise<SignedInAccount | null> {
     const turn = this.turn;
     const look = ++this.looks;
-    const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
-    if (!found || look !== this.looks || turn !== this.turn) return;
+    const found = await this.api
+      .send(sessionEndpoint, { params: {}, within: QUESTION_LIMIT_MS })
+      .catch(() => null);
+    if (look !== this.looks) return this.learning;
+    if (!found || turn !== this.turn) return null;
     this.turn++;
     this.hasAnswer.set(true);
-    if (found.email !== this.known()?.email) this.known.set(found);
+    const known = this.known();
+    if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
+    return found;
   }
 
   private async ask(): Promise<void> {
