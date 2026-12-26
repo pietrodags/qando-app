@@ -38,14 +38,12 @@ export class Session {
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
    * The account's name, for a page that asks for it when there is none: empty also while the name
-   * it has is one this tab sent and did not see saved, as the person may have corrected it since.
+   * it has is one this tab sent for it, with none settled then, and did not see saved, as the
+   * person may have corrected it since.
    */
   readonly settledName = computed<string>(() => {
     const account = this.known();
-    const inDoubt = this.unconfirmed().some(
-      ({ email, name }) => email === account?.email && name === account.name,
-    );
-    return account && !inDoubt ? account.name : '';
+    return account && !this.inDoubt(account) ? account.name : '';
   });
   private readonly hasAnswer = signal(false);
   /** False while `account` is `undefined`, or `null` only because the API did not answer. */
@@ -116,53 +114,21 @@ export class Session {
    * (`unlessEnded`). Rejects when the name was refused, or when neither the answer, within
    * `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
    */
-  async changeName(typed: string): Promise<boolean> {
-    const name = typed.trim();
-    this.unconfirmed.update((names) => names.filter((sent) => sent.name !== name));
-    const turn = this.turn;
-    let account: SignedInAccount | null;
-    try {
-      account = await this.unlessEnded(
-        this.api.send(changeNameEndpoint, {
-          params: {},
-          body: { name },
-          within: CHANGE_TIME_LIMIT_MS,
-        }),
-      );
-    } catch (error) {
-      const found = await this.learn();
-      if (found?.name !== name) {
-        const known = this.known();
-        if (known && !this.settledName()) {
-          this.unconfirmed.update((names) => [...names, { ...known, name }]);
-        }
-        throw error;
-      }
-      this.unconfirmed.set([]);
-      return true;
-    }
-    if (account === null) return false;
-    this.unconfirmed.set([]);
-    if (turn === this.turn) {
-      this.turn++;
-      this.known.set(account);
-    } else {
-      await this.learn();
-    }
-    return true;
+  changeName(typed: string): Promise<boolean> {
+    return this.sendName(typed.trim());
   }
 
   /**
-   * As `changeName`, for the account of `email`, without a name, once it has asked who is signed
-   * in: true also for a name found given elsewhere, which stays; false also for another account
-   * found, given nothing. With no answer to that, the name is sent all the same, to whatever
-   * account is signed in.
+   * As `changeName`, for the account the page shows, whose name is not settled, and for no other:
+   * true also when the server answers that it was given another name elsewhere, which stays; false
+   * also when another account is signed in by the time of the answer.
    */
-  async giveName(name: string, email: string): Promise<boolean> {
-    await this.learn();
-    const known = this.known();
-    if (known && known.email !== email) return false;
-    return this.settledName() ? true : this.changeName(name);
+  async giveName(typed: string, shown: SignedInAccount): Promise<boolean> {
+    await this.sendName(typed.trim(), shown);
+    const account = this.known();
+    if (account?.email !== shown.email) return false;
+    // Its name is one this tab sent, saved with its answer lost: the person has typed another.
+    return this.inDoubt(account) ? this.giveName(typed, account) : true;
   }
 
   /**
@@ -191,6 +157,50 @@ export class Session {
     if (deleted === null) return null;
     this.ended();
     return deleted.events;
+  }
+
+  private async sendName(name: string, ifStill?: SignedInAccount): Promise<boolean> {
+    const sentTo = ifStill ?? this.known();
+    this.unconfirmed.update((names) =>
+      names.filter((sent) => sent.email !== sentTo?.email || sent.name !== name),
+    );
+    const turn = this.turn;
+    let account: SignedInAccount | null;
+    try {
+      account = await this.unlessEnded(
+        this.api.send(changeNameEndpoint, {
+          params: {},
+          body: { name, ifStill },
+          within: CHANGE_TIME_LIMIT_MS,
+        }),
+      );
+    } catch (error) {
+      const found = await this.learn();
+      const settled = this.known()?.email === sentTo?.email && this.settledName() !== '';
+      if (sentTo && !settled) {
+        this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
+      }
+      if (found?.name !== name) throw error;
+      this.confirm(found);
+      return true;
+    }
+    if (account === null) return false;
+    if (account.name === name) this.confirm(account);
+    if (turn === this.turn) {
+      this.turn++;
+      this.known.set(account);
+    } else {
+      await this.learn();
+    }
+    return true;
+  }
+
+  private confirm({ email }: SignedInAccount): void {
+    this.unconfirmed.update((names) => names.filter((sent) => sent.email !== email));
+  }
+
+  private inDoubt({ email, name }: SignedInAccount): boolean {
+    return this.unconfirmed().some((sent) => sent.email === email && sent.name === name);
   }
 
   /**
