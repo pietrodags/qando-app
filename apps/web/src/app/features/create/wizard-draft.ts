@@ -94,11 +94,13 @@ export interface DraftedEvent {
 
 interface Said {
   readonly event: DraftedEvent;
-  /** `null` when the one of `event` is the suggested one. */
   readonly chosenDeadline: string | null;
 }
 
-/** Without who sent it: a sign-out takes the name and the email away from the draft alone. */
+/**
+ * Without the name and the email of who sent it: the last step's "Cerrar sesión" takes them away
+ * from the draft alone.
+ */
 interface Sent extends Said {
   readonly idempotencyKey: string;
   readonly phrase: string;
