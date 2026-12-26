@@ -14,8 +14,8 @@ import { FormField, form } from '@angular/forms/signals';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { organizerNameEndpoint } from '@qando/contracts';
 import {
-  type DetailsProblem,
   ORGANIZER_NAME_MAX_LENGTH,
+  type OrganizerNameProblem,
   organizerNameProblem,
 } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
@@ -27,7 +27,7 @@ export interface ProposedName {
   readonly email: string;
 }
 
-const SENTENCES: Record<Extract<DetailsProblem['code'], `NAME_${string}`>, string> = {
+const SENTENCES: Record<OrganizerNameProblem['code'], string> = {
   NAME_MISSING: 'create.name.missing',
   NAME_TOO_SHORT: 'create.name.tooShort',
   NAME_TOO_LONG: 'create.name.tooLong',

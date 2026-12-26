@@ -1,36 +1,27 @@
 @HU02
-Feature: Profile
-  As a signed-in organizer, I want to see my profile and edit my name,
+Feature: The account's name
+  As a signed-in organizer, I want to see my name and email and change my name,
   so that my events show the name I choose.
 
   Background:
     Given I am signed in as "ana@example.com" with the name "Ana"
 
-  Scenario: The profile shows my name and email
-    When I choose "Perfil" in the header menu
-    Then I see the name "Ana"
-    And I see the email "ana@example.com", which cannot be edited
+  Scenario: The account menu shows my name and email
+    When I open the account menu
+    Then I see the name "Ana" over the email "ana@example.com"
 
-  Scenario: A new name is saved and used in the next event
-    Given I own the event "Cena de verano" created as "Ana"
-    When I change my name to "Ana María" in the profile and save
-    Then I see "Guardado"
-    And after a reload the profile shows "Ana María"
-    And the creation wizard prefills the name "Ana María"
-    And the voting page of "Cena de verano" still says "Ana ha propuesto unas fechas."
+  Scenario: A new name reaches every event, those already created too
+    Given I own the event "Cena de verano"
+    When I change my name to "Ana María" in the account menu
+    Then the account menu shows "Ana María", also after a reload
+    And the voting page of "Cena de verano" says "Ana María ha propuesto unas fechas."
 
   Scenario Outline: An invalid name is not saved
-    When I change my name to "<name>" in the profile
-    Then I see a message next to the name field
-    And the save button is disabled
+    When I change my name to "<name>" in the account menu
+    Then the account menu says what the name lacks
+    And after a reload the account menu shows "Ana"
 
     Examples:
-      | name                                |
-      |                                     |
-      | A                                   |
-      | Un nombre de más de treinta letras  |
-
-  Scenario: The profile needs a session
-    Given I have signed out
-    When I open the profile page
-    Then I am asked to sign in
+      | name |
+      |      |
+      | A    |

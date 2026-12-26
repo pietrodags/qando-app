@@ -144,6 +144,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       await idOf(email),
       managementToken,
       event(title),
+      'Ana',
     );
     if (created === 'taken') throw new Error('The event of the test was not created');
     return { publicId: created.participationId, managementToken };
@@ -519,7 +520,6 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
 
 function event(title: string): NewEvent {
   return {
-    organizerName: 'Ana',
     title,
     note: null,
     timeZone: 'Europe/Madrid',

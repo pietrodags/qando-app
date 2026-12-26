@@ -1629,13 +1629,13 @@
     },
     "/api/me/organizer-name": {
       "get": {
-        "summary": "Answers the organizer name a new event of the signed-in account proposes: its most recently created event’s or, before the first, the account’s own",
+        "summary": "Answers the organizer name a new event of the signed-in account starts with: its own",
         "tags": [
           "management"
         ],
         "responses": {
           "200": {
-            "description": "The name, or `null` when there is none to propose",
+            "description": "The name, or `null` when the account has none",
             "content": {
               "application/json": {
                 "schema": {
@@ -2002,6 +2002,76 @@
           },
           "500": {
             "description": "The session could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "patch": {
+        "summary": "Changes the name of the signed-in account, which is the organizer’s in all its events, those already created too",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account, with its new name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedInAccount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The name was not changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameRejected"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session was sent from a page of another site, or without `Origin`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossSiteSession"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
             "content": {
               "application/json": {
                 "schema": {
@@ -2548,8 +2618,8 @@
             "description": "1–50 characters as people see them, once trimmed."
           },
           "organizerName": {
-            "type": "string",
-            "description": "2–30 characters as people see them, once trimmed."
+            "description": "2–30 characters as people see them, once trimmed. It becomes the name of the account, in all its events; left out, the account keeps the one it has, and without one the event is refused (`NAME_MISSING`).",
+            "type": "string"
           },
           "timeZone": {
             "type": "string",
@@ -2579,7 +2649,6 @@
         },
         "required": [
           "title",
-          "organizerName",
           "timeZone",
           "deadline",
           "anonymous",
@@ -2833,6 +2902,20 @@
         ],
         "additionalProperties": false,
         "description": "Where a sign-in with Google comes back to."
+      },
+      "ChangeName": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "2–30 characters as people see them, once trimmed."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "The name the account takes."
       },
       "AccountDeletionRequest": {
         "type": "object",
@@ -4605,7 +4688,7 @@
         "type": "object",
         "properties": {
           "organizerName": {
-            "description": "The organizer name of the account’s most recently created event or, before its first, the name the account has, if any; otherwise `null`.",
+            "description": "The name of the account, or `null` until it has one.",
             "type": [
               "string",
               "null"
@@ -4616,7 +4699,7 @@
           "organizerName"
         ],
         "additionalProperties": false,
-        "description": "The name a new event of the signed-in account starts with, which it can change."
+        "description": "The organizer name of the signed-in account’s events."
       },
       "SignInCodeSent": {
         "type": "object",
@@ -4871,6 +4954,64 @@
         ],
         "additionalProperties": false,
         "description": "The account the browser is signed in as."
+      },
+      "NameRejected": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VALIDATION_FAILED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NameProblem"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The name was not changed: it breaks its rule, or the request the contract."
+      },
+      "NameProblem": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FieldProblem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "NAME_MISSING",
+                  "NAME_TOO_SHORT",
+                  "NAME_TOO_LONG"
+                ]
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "DeletionCodeSent": {
         "type": "object",

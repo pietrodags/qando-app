@@ -72,6 +72,14 @@ Feature: Use qando from an AI assistant
     When the assistant reads the phrase "el sábado a las 8"
     Then it gets the question whether "a las 8" of "2026-06-20" is "8:00" or "20:00"
 
+  Scenario: An assistant names an account without a name, and never changes the name of one
+    Given "Claude" is connected to the account of "ana@example.com", who has no events
+    When the assistant creates the event "Cena con el grupo" in the name of "Ana"
+    Then the voting page of the event created says "Ana ha propuesto unas fechas y horarios."
+    When the assistant creates the event "Viaje" in the name of "Anita"
+    Then the answer says that the event goes in the name of the account, "Ana", and not "Anita"
+    And the voting page of the event created says "Ana ha propuesto unas fechas y horarios."
+
   Scenario: A time range within a single hour is refused and explained
     Given "Claude" is connected to the account of "ana@example.com"
     When the assistant creates the event "Café" with the date "2026-06-26" from "20:00" to "20:30"

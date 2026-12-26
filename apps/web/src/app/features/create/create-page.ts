@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type SignedInAccount, signInCodeBodySchema } from '@qando/contracts';
-import type { EventDetails } from '@qando/domain';
 import { Session } from '../../core/auth/session';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
@@ -20,7 +19,14 @@ import { type DateSelection, asksForTimes } from './date-selection';
 import { WizardDates } from './wizard-dates';
 import type { ProposedName } from './organizer-name-field';
 import { WizardDetails } from './wizard-details';
-import { forgetDraft, keepDraft, lastStepOf, newDraft, openingDraft } from './wizard-draft';
+import {
+  type EventDetails,
+  forgetDraft,
+  keepDraft,
+  lastStepOf,
+  newDraft,
+  openingDraft,
+} from './wizard-draft';
 import {
   type CodeWait,
   type CreatedEvent,

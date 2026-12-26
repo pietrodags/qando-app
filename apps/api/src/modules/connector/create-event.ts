@@ -1,16 +1,23 @@
 import { createEventBodySchema, proposedOptionSchema } from '@qando/contracts';
-import { onQuarter, type NewEventProblem, type ProposedOption } from '@qando/domain';
+import {
+  onQuarter,
+  type NewEventProblem,
+  type OrganizerNameProblem,
+  type ProposedOption,
+} from '@qando/domain';
 import { z } from 'zod';
 import { createEventOnce, type NewEvents } from '../events/create-event.js';
 import { texts } from './texts.js';
 import { votingLinkOf, type Tool } from './tool.js';
+
+type Problem = OrganizerNameProblem | NewEventProblem;
 
 const described = texts.tools.createEvent.input;
 const body = createEventBodySchema.shape;
 
 const askedSchema = z.object({
   title: body.title.meta({ description: described.title }),
-  organizerName: body.organizerName.optional().meta({ description: described.organizerName }),
+  organizerName: body.organizerName.meta({ description: described.organizerName }),
   note: body.note.meta({ description: described.note }),
   options: z.array(z.object(proposedOptionSchema.shape)).meta({ description: described.options }),
   deadline: body.deadline.meta({ description: described.deadline }),
@@ -36,10 +43,16 @@ export function createEventTool(
       const creation = await createEventOnce(newEvents, accountId, { ...event, anonymous }, now());
       switch (creation.status) {
         case 'created': {
-          const { title, links } = creation;
+          const { title, organizerName, links } = creation;
+          const sent = event.organizerName?.trim();
           const votingLink = votingLinkOf(website, links.participationId);
           return {
-            text: texts.answers.created(title, votingLink),
+            text: [
+              texts.answers.created(title, votingLink),
+              ...(sent && sent !== organizerName
+                ? [texts.answers.accountName(organizerName, sent)]
+                : []),
+            ].join(' '),
             data: { id: links.participationId, title, votingLink },
           };
         }
@@ -61,10 +74,7 @@ export function createEventTool(
  * as its way to the next hour, from that start ("20:10–21:00"), would be off them too; once the
  * start is on a quarter, the next call says it.
  */
-function toSay(
-  problems: readonly NewEventProblem[],
-  options: readonly ProposedOption[],
-): NewEventProblem[] {
+function toSay(problems: readonly Problem[], options: readonly ProposedOption[]): Problem[] {
   return problems.filter(
     (problem) =>
       problem.code !== 'TIME_RANGE_WITHIN_ONE_HOUR' ||
@@ -72,7 +82,7 @@ function toSay(
   );
 }
 
-function problemSaid(problem: NewEventProblem, options: readonly ProposedOption[]): string {
+function problemSaid(problem: Problem, options: readonly ProposedOption[]): string {
   const say = texts.problems;
   switch (problem.code) {
     case 'NAME_MISSING':

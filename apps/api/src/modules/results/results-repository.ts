@@ -31,7 +31,6 @@ async function storedEvent(db: Database, where: SQL): Promise<StoredOrganizerEve
     where,
     columns: {
       title: true,
-      organizerName: true,
       note: true,
       deadline: true,
       timeZone: true,
@@ -40,6 +39,7 @@ async function storedEvent(db: Database, where: SQL): Promise<StoredOrganizerEve
       closesAt: true,
     },
     with: {
+      owner: { columns: { name: true } },
       options: { orderBy: asc(options.position) },
       confirmation: { columns: {}, with: { option: true } },
       participations: {
@@ -51,9 +51,10 @@ async function storedEvent(db: Database, where: SQL): Promise<StoredOrganizerEve
     },
   });
   if (!event) return undefined;
-  const { options: offered, confirmation, participations: cast, ...shown } = event;
+  const { owner, options: offered, confirmation, participations: cast, ...shown } = event;
   return {
     ...shown,
+    organizerName: owner.name,
     options: offered.map(optionFromRow),
     confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,
     votes: cast.map(({ name, votes }) => ({

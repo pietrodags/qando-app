@@ -16,7 +16,6 @@ const wholeDay = (date: string): ProposedOption => ({
 });
 
 const cena: NewEventInput = {
-  organizerName: 'Ana',
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
@@ -33,7 +32,6 @@ describe('validateNewEvent', () => {
   it('answers the event as it is stored: trimmed, its options in order, its closing instant', () => {
     const validation = validateNewEvent(
       {
-        organizerName: '  Ana ',
         title: ' Cena de verano  ',
         note: '  Trae postre. ',
         timeZone: 'Europe/Madrid',
@@ -47,7 +45,6 @@ describe('validateNewEvent', () => {
     expect(validation).toEqual({
       ok: true,
       event: {
-        organizerName: 'Ana',
         title: 'Cena de verano',
         note: 'Trae postre.',
         timeZone: 'Europe/Madrid',
@@ -132,10 +129,9 @@ describe('validateNewEvent', () => {
     });
   });
 
-  it('lists every problem at once, the name’s and the title’s first, the note’s last', () => {
+  it('lists every problem at once, the title’s first, the note’s last', () => {
     const validation = validateNewEvent(
       {
-        organizerName: 'A',
         title: '',
         note: 'a'.repeat(NOTE_MAX_LENGTH + 1),
         timeZone: 'Europe/Madrid',
@@ -149,7 +145,6 @@ describe('validateNewEvent', () => {
     expect(validation).toEqual({
       ok: false,
       problems: [
-        { code: 'NAME_TOO_SHORT' },
         { code: 'TITLE_MISSING' },
         { code: 'DUPLICATE', index: 1 },
         { code: 'DEADLINE_PAST' },

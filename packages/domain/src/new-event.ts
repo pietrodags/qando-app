@@ -1,5 +1,5 @@
 import { countCharacters } from './characters.js';
-import { detailsProblems, type DetailsProblem } from './event-details.js';
+import { titleProblem, type TitleProblem } from './event-details.js';
 import { deadlineProblem, type DeadlineProblem } from './deadline.js';
 import { closingInstant } from './event-state.js';
 import { localDate } from './local-date.js';
@@ -9,7 +9,6 @@ import { validateOptions, type OptionProblem, type ProposedOption } from './opti
 export const NOTE_MAX_LENGTH = 150;
 
 export interface NewEventInput {
-  readonly organizerName: string;
   readonly title: string;
   /** Left out, empty or only spaces is no note. */
   readonly note?: string | undefined;
@@ -22,8 +21,7 @@ export interface NewEventInput {
 }
 
 export interface NewEvent {
-  /** Trimmed, like the title and the note. */
-  readonly organizerName: string;
+  /** Trimmed, like the note. */
   readonly title: string;
   readonly note: string | null;
   readonly timeZone: string;
@@ -35,7 +33,7 @@ export interface NewEvent {
 }
 
 export type NewEventProblem =
-  DetailsProblem | OptionProblem | DeadlineProblem | { readonly code: 'NOTE_TOO_LONG' };
+  TitleProblem | OptionProblem | DeadlineProblem | { readonly code: 'NOTE_TOO_LONG' };
 
 export type NewEventValidation =
   | { readonly ok: true; readonly event: NewEvent }
@@ -43,13 +41,15 @@ export type NewEventValidation =
 
 /**
  * Checks a new event sent at `now` and lists every problem at once, always in this order: the
- * name's and the title's, the options', the deadline's, the note's.
+ * title's, the options', the deadline's, the note's.
  */
 export function validateNewEvent(input: NewEventInput, now: Date): NewEventValidation {
   const today = localDate(now, input.timeZone);
   const options = validateOptions(input.options, today);
   const note = input.note?.trim() ?? '';
-  const problems: NewEventProblem[] = [...detailsProblems(input)];
+  const problems: NewEventProblem[] = [];
+  const title = titleProblem(input.title);
+  if (title) problems.push(title);
   if (!options.ok) problems.push(...options.problems);
   const deadline = deadlineProblem(input.deadline, today);
   if (deadline) problems.push(deadline);
@@ -59,7 +59,6 @@ export function validateNewEvent(input: NewEventInput, now: Date): NewEventValid
   return {
     ok: true,
     event: {
-      organizerName: input.organizerName.trim(),
       title: input.title.trim(),
       note: note === '' ? null : note,
       timeZone: input.timeZone,

@@ -185,7 +185,7 @@ describe('OrganizerNameField', () => {
     expect(document.activeElement).toBe(input(fixture));
   });
 
-  describe('the name of the account’s last event', () => {
+  describe('the name of the account', () => {
     async function answer(
       fixture: ComponentFixture<OrganizerNameField>,
       organizerName: string | null,

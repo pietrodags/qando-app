@@ -10,9 +10,10 @@ import {
 } from '@angular/core';
 import { FormField, FormRoot, form, validate } from '@angular/forms/signals';
 import { TranslocoPipe, translateSignal } from '@jsverse/transloco';
-import { EVENT_TITLE_MAX_LENGTH, type EventDetails, titleProblem } from '@qando/domain';
+import { EVENT_TITLE_MAX_LENGTH, titleProblem } from '@qando/domain';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { PageFocus } from '../../shared/ui/page-focus';
+import type { EventDetails } from './wizard-draft';
 
 /** From this width the keyboard no longer covers the page, so the title field takes the cursor. */
 const AUTOFOCUS_QUERY = '(min-width: 650px)';

@@ -197,7 +197,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                   organizerName: {
                     type: 'string',
                     description:
-                      'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Si no lo das, se usa el del último evento que creó o, si no hay ninguno, el de su cuenta.',
+                      'El nombre del organizador, que verán los participantes (de 2 a 30 letras). Solo cuenta si su cuenta aún no tiene nombre, y pasa a ser el de la cuenta; si ya lo tiene, el evento va con ese.',
                   },
                   note: {
                     type: 'string',

@@ -106,6 +106,9 @@ export function testDependencies({
       start: () => Promise.reject(new Error('Nobody signs in with Google in this test')),
       finish: () => Promise.reject(new Error('Nobody signs in with Google in this test')),
     },
+    accountNames: {
+      change: () => Promise.reject(new Error('No account changes its name in this test')),
+    },
     accountDeletion: {
       sendCode: () => Promise.reject(new Error('No deletion code is sent in this test')),
       delete: () => Promise.reject(new Error('No account is deleted in this test')),
@@ -126,7 +129,7 @@ export function testDependencies({
     newEvents: {
       create: () => Promise.reject(new Error('No event is created in this test')),
       createOnce: () => Promise.reject(new Error('No event is created in this test')),
-      proposedOrganizerName: () => Promise.reject(new Error('No event is created in this test')),
+      accountName: () => Promise.reject(new Error('No event is created in this test')),
     },
     editPhrase: (phrase) => Promise.resolve(phrase),
     now: () => now,

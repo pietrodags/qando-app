@@ -19,6 +19,7 @@ import {
   sessionsOf,
   type AuthLogEntry,
 } from './modules/auth/auth.js';
+import { createAccountNames } from './modules/auth/account-names-repository.js';
 import { connectedApplicationsOf } from './modules/auth/account-connections.js';
 import { exampleApplications } from './modules/auth/example-applications.js';
 import { createNewEvents } from './modules/events/new-events-repository.js';
@@ -125,6 +126,7 @@ const app = createApp({
   sessions: sessionsOf(auth),
   signInCodes: codes.signInCodes,
   googleSignIn: googleSignInOf(auth, { log }),
+  accountNames: createAccountNames(db),
   accountDeletion: codes.accountDeletion,
   authorizationServer: authorizationServerOf(auth),
   connectionRequests: connectionRequestsOf(auth, db),

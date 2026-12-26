@@ -52,10 +52,7 @@ export interface EventSeed {
    * event's "voting closed" is queued for its closing, as creating it does.
    */
   readonly emails?: { readonly summary?: 'sent' | 'failed' };
-  /**
-   * The database's time when left out, and the summary is then queued at the API's. The counts of
-   * an assistant's events and "the last event" are taken on it.
-   */
+  /** The database's time when left out, and the summary is then queued at the API's. */
   readonly createdAt?: Date;
 }
 
@@ -194,7 +191,7 @@ async function ownerOf(
     await tx
       .insert(users)
       .values({ id: randomUUID(), name: organizer.name, email, emailVerified: true })
-      .onConflictDoUpdate({ target: users.email, set: { email } })
+      .onConflictDoUpdate({ target: users.email, set: { name: organizer.name } })
       .returning({ id: users.id }),
   );
   return id;

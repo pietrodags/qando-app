@@ -1,11 +1,12 @@
 import type { EventCreated } from '@qando/contracts';
-import { closingInstant, type NewEvent, type NewEventInput } from '@qando/domain';
+import { closingInstant, type NewEvent } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
 import {
   createEvent,
   createEventOnce,
-  type AssistantEventInput,
+  type EventInput,
   type NewEvents,
+  type OnceStored,
 } from './create-event.js';
 
 // 10:00 in Madrid on 15 June 2026.
@@ -20,7 +21,7 @@ const token = 'Zx81aB2cD4eF6gH8iJ0kLm';
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
 
-const cena: NewEventInput = {
+const cena: EventInput = {
   title: ' Cena de verano ',
   organizerName: 'Ana',
   timeZone: 'Europe/Madrid',
@@ -29,32 +30,45 @@ const cena: NewEventInput = {
   options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
 };
 
-function storedEvents(answer: EventCreated | 'taken' = links) {
-  const stored: { ownerId: string; managementToken: string; event: NewEvent }[] = [];
+const unnamed: EventInput = { ...cena, organizerName: undefined };
+
+function storedEvents(answer: EventCreated | 'taken' = links, accountName = 'Ana') {
+  const stored: {
+    ownerId: string;
+    managementToken: string;
+    event: NewEvent;
+    name: string | undefined;
+  }[] = [];
   const newEvents: NewEvents = {
-    create: (ownerId, managementToken, event) => {
-      stored.push({ ownerId, managementToken, event });
+    create: (ownerId, managementToken, event, name) => {
+      stored.push({ ownerId, managementToken, event, name });
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('Not created once in this test')),
-    proposedOrganizerName: () => Promise.reject(new Error('No name is looked up in this test')),
+    accountName: () => Promise.resolve(accountName),
   };
   return { stored, newEvents };
 }
 
 describe('createEvent', () => {
-  it('stores the event as the domain checked it, owned by the account with its token, and answers its links', async () => {
+  it('stores the event as the domain checked it, owned by the account with its token, and the name for the account, and answers its links', async () => {
     const { stored, newEvents } = storedEvents();
 
-    const creation = await createEvent(newEvents, 'ana', token, cena, morning);
+    const creation = await createEvent(
+      newEvents,
+      'ana',
+      token,
+      { ...cena, organizerName: ' Ana ' },
+      morning,
+    );
 
     expect(creation).toEqual({ status: 'created', links });
     expect(stored).toEqual([
       {
         ownerId: 'ana',
         managementToken: token,
+        name: 'Ana',
         event: {
-          organizerName: 'Ana',
           title: 'Cena de verano',
           note: null,
           timeZone: 'Europe/Madrid',
@@ -93,6 +107,38 @@ describe('createEvent', () => {
     expect(stored).toEqual([]);
   });
 
+  it('gives the account no name when none is sent, as the event goes in the one it has', async () => {
+    const { stored, newEvents } = storedEvents();
+
+    const creation = await createEvent(newEvents, 'ana', token, unnamed, morning);
+
+    expect(creation.status).toBe('created');
+    expect(stored.map(({ name }) => name)).toEqual([undefined]);
+  });
+
+  it('refuses an event without a name from an account that has none', async () => {
+    const { stored, newEvents } = storedEvents(links, '');
+
+    const creation = await createEvent(newEvents, 'ana', token, unnamed, morning);
+
+    expect(creation).toEqual({ status: 'rejected', problems: [{ code: 'NAME_MISSING' }] });
+    expect(stored).toEqual([]);
+  });
+
+  it('refuses a name of spaces, whatever the account’s', async () => {
+    const { newEvents } = storedEvents();
+
+    const creation = await createEvent(
+      newEvents,
+      'ana',
+      token,
+      { ...cena, organizerName: '  ' },
+      morning,
+    );
+
+    expect(creation).toEqual({ status: 'rejected', problems: [{ code: 'NAME_MISSING' }] });
+  });
+
   it('refuses a token that holds an event of another account', async () => {
     const { newEvents } = storedEvents('taken');
 
@@ -124,40 +170,44 @@ describe('createEvent', () => {
   });
 });
 
-function storedOnce(
-  answer: EventCreated | { retryAt: Date } = links,
-  proposed: string | null = 'Ana G.',
-) {
-  const stored: { ownerId: string; event: NewEvent; rules: unknown }[] = [];
+function storedOnce({
+  answer = { links, organizerName: 'Ana G.' },
+  accountName = 'Ana G.',
+}: { answer?: OnceStored | { retryAt: Date }; accountName?: string } = {}) {
+  const stored: { ownerId: string; event: NewEvent; name: string; rules: unknown }[] = [];
   const asked: string[] = [];
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('No token is sent by an assistant')),
-    createOnce: (ownerId, event, rules) => {
-      stored.push({ ownerId, event, rules });
+    createOnce: (ownerId, event, name, rules) => {
+      stored.push({ ownerId, event, name, rules });
       return Promise.resolve(answer);
     },
-    proposedOrganizerName: (ownerId) => {
+    accountName: (ownerId) => {
       asked.push(ownerId);
-      return Promise.resolve(proposed ?? undefined);
+      return Promise.resolve(accountName);
     },
   };
   return { stored, asked, newEvents };
 }
 
-const unnamed: AssistantEventInput = { ...cena, organizerName: undefined };
-
 describe('createEventOnce', () => {
-  it('stores the event as the domain checked it, once within 10 minutes and at most 10 an hour, and answers its title and links', async () => {
-    const { stored, newEvents } = storedOnce();
+  it('stores the event as the domain checked it, once within 10 minutes and at most 10 an hour, and answers its title, its organizer and its links', async () => {
+    const { stored, asked, newEvents } = storedOnce();
 
-    const creation = await createEventOnce(newEvents, 'ana', cena, morning);
+    const creation = await createEventOnce(newEvents, 'ana', unnamed, morning);
 
-    expect(creation).toEqual({ status: 'created', title: 'Cena de verano', links });
+    expect(creation).toEqual({
+      status: 'created',
+      title: 'Cena de verano',
+      organizerName: 'Ana G.',
+      links,
+    });
+    expect(asked).toEqual(['ana']);
     expect(stored).toEqual([
       {
         ownerId: 'ana',
+        name: 'Ana G.',
         event: {
-          organizerName: 'Ana',
           title: 'Cena de verano',
           note: null,
           timeZone: 'Europe/Madrid',
@@ -171,34 +221,69 @@ describe('createEventOnce', () => {
     ]);
   });
 
+  it.each(['Bea', 'A', '  '])(
+    'keeps the name of an account that has one, whatever name is sent ("%s")',
+    async (organizerName) => {
+      const { stored, newEvents } = storedOnce();
+
+      const creation = await createEventOnce(newEvents, 'ana', { ...cena, organizerName }, morning);
+
+      expect(creation).toMatchObject({ status: 'created', organizerName: 'Ana G.' });
+      expect(stored.map(({ name }) => name)).toEqual(['Ana G.']);
+    },
+  );
+
+  it('gives the name sent, trimmed, to an account without one', async () => {
+    const { stored, newEvents } = storedOnce({
+      answer: { links, organizerName: 'Ana' },
+      accountName: '',
+    });
+
+    const creation = await createEventOnce(
+      newEvents,
+      'ana',
+      { ...cena, organizerName: ' Ana ' },
+      morning,
+    );
+
+    expect(creation).toMatchObject({ status: 'created', organizerName: 'Ana' });
+    expect(stored.map(({ name }) => name)).toEqual(['Ana']);
+  });
+
+  it('answers the name the store kept, given to the account while this call was on its way', async () => {
+    const { newEvents } = storedOnce({
+      answer: { links, organizerName: 'Bea' },
+      accountName: '',
+    });
+
+    const creation = await createEventOnce(newEvents, 'ana', cena, morning);
+
+    expect(creation).toMatchObject({ organizerName: 'Bea' });
+  });
+
   it.each([
-    ['no name', unnamed],
-    ['a name of spaces', { ...cena, organizerName: '  ' }],
-  ])('takes the name proposed to the account for %s', async (_case, input) => {
-    const { stored, asked, newEvents } = storedOnce();
+    ['no name', undefined, 'NAME_MISSING'],
+    ['a name of spaces', '  ', 'NAME_MISSING'],
+    ['a name too short', 'A', 'NAME_TOO_SHORT'],
+  ])(
+    'stores nothing for an account without a name and %s, and says it before the rest',
+    async (_case, organizerName, code) => {
+      const { stored, newEvents } = storedOnce({ accountName: '' });
 
-    await createEventOnce(newEvents, 'ana', input, morning);
+      const creation = await createEventOnce(
+        newEvents,
+        'ana',
+        { ...cena, organizerName, title: ' ' },
+        morning,
+      );
 
-    expect(asked).toEqual(['ana']);
-    expect(stored.map(({ event }) => event.organizerName)).toEqual(['Ana G.']);
-  });
-
-  it('keeps the name sent, even when the one proposed is another', async () => {
-    const { stored, newEvents } = storedOnce();
-
-    await createEventOnce(newEvents, 'ana', { ...cena, organizerName: ' Ana ' }, morning);
-
-    expect(stored.map(({ event }) => event.organizerName)).toEqual(['Ana']);
-  });
-
-  it('stores nothing and answers the name missing when none is sent and there is none to propose', async () => {
-    const { stored, newEvents } = storedOnce(links, null);
-
-    const creation = await createEventOnce(newEvents, 'ana', unnamed, morning);
-
-    expect(creation).toEqual({ status: 'rejected', problems: [{ code: 'NAME_MISSING' }] });
-    expect(stored).toEqual([]);
-  });
+      expect(creation).toEqual({
+        status: 'rejected',
+        problems: [{ code }, { code: 'TITLE_MISSING' }],
+      });
+      expect(stored).toEqual([]);
+    },
+  );
 
   it('stores nothing and answers every problem of an event that breaks the rules', async () => {
     const { stored, newEvents } = storedOnce();
@@ -224,7 +309,7 @@ describe('createEventOnce', () => {
   ])(
     'answers how long to wait when the account created its 10 events of the hour, %s',
     async (_case, retryAt, seconds) => {
-      const { newEvents } = storedOnce({ retryAt });
+      const { newEvents } = storedOnce({ answer: { retryAt } });
 
       const creation = await createEventOnce(newEvents, 'ana', cena, morning);
 

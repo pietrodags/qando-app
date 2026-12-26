@@ -22,9 +22,10 @@ export const proposedOptionSchema = z
 export const createEventBodySchema = z
   .strictObject({
     title: z.string().meta({ description: '1–50 characters as people see them, once trimmed.' }),
-    organizerName: z
-      .string()
-      .meta({ description: '2–30 characters as people see them, once trimmed.' }),
+    organizerName: z.string().optional().meta({
+      description:
+        '2–30 characters as people see them, once trimmed. It becomes the name of the account, in all its events; left out, the account keeps the one it has, and without one the event is refused (`NAME_MISSING`).',
+    }),
     timeZone: timeZoneName.meta({
       description:
         'IANA name of the organizer’s time zone, e.g. `Europe/Madrid`: today, the options and the deadline are read in it.',
