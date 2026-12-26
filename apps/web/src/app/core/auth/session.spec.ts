@@ -562,6 +562,21 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
+    it('does not doubt the name of an account that had one, whoever is signed in once its answer is lost', async () => {
+      const session = await sessionAnswered(ana);
+      const changed = session.changeName('Ana María');
+      httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+      await settle();
+      httpTesting.expectOne(sessionUrl).flush(luis);
+      await expect(changed).rejects.toMatchObject({ status: 0 });
+
+      const refreshed = session.refresh();
+      httpTesting.expectOne(sessionUrl).flush(anaMaria);
+      await refreshed;
+
+      expect(session.settledName()).toBe('Ana María');
+    });
+
     it('asks who is signed in now when that changed while it was sent', async () => {
       const session = await sessionAnswered(ana);
 
@@ -856,6 +871,37 @@ describe('Session', () => {
         expect(await settledNameOf(ana)).toBe('');
       },
     );
+
+    describe('when the account is asked for as it is sent, and again without an answer', () => {
+      async function answered(account: typeof ana) {
+        document.cookie = `${signedInMark}=1; path=/`;
+        const session = await sessionAnswered(nameless);
+        const given = session.giveName('Ana', nameless);
+        const request = httpTesting.expectOne(nameUrl);
+        window.dispatchEvent(new Event('online'));
+        document.cookie = `${signedInMark}=; path=/; max-age=0`;
+        httpTesting.expectOne(sessionUrl).flush(nameless);
+        await settle();
+        request.flush(account);
+        await settle();
+        httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+        return { session, given: await given };
+      }
+
+      it('takes the name the server answered', async () => {
+        const { session, given } = await answered(ana);
+
+        expect(given).toBe(true);
+        expect(session.account()).toEqual(ana);
+      });
+
+      it('answers false for another account, whichever is known', async () => {
+        const { session, given } = await answered(luis);
+
+        expect(given).toBe(false);
+        expect(session.account()).toEqual(nameless);
+      });
+    });
 
     it('answers false when another account signed in while it was sent', async () => {
       const session = await sessionAnswered(nameless);

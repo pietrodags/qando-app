@@ -34,12 +34,14 @@ export class Session {
   private readonly known = signal<SignedInAccount | null | undefined>(undefined);
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
-  /** Names sent for an account without a settled one, each with its email, and not seen saved. */
+  /**
+   * Names sent for an account without a settled one, each with its email, until one sent for it is
+   * seen saved.
+   */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
-   * The account's name, for a page that asks for it when there is none: empty also while the name
-   * it has is one this tab sent for it, with none settled then, and did not see saved, as the
-   * person may have corrected it since.
+   * The account's name, for a page that asks for it when there is none: empty also while it is one
+   * of `unconfirmed`, as the person may have corrected it since.
    */
   readonly settledName = computed<string>(() => {
     const account = this.known();
@@ -114,8 +116,8 @@ export class Session {
    * (`unlessEnded`). Rejects when the name was refused, or when neither the answer, within
    * `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
    */
-  changeName(typed: string): Promise<boolean> {
-    return this.sendName(typed.trim());
+  async changeName(typed: string): Promise<boolean> {
+    return (await this.sendName(typed.trim())) !== null;
   }
 
   /**
@@ -124,9 +126,9 @@ export class Session {
    * also when another account is signed in by the time of the answer.
    */
   async giveName(typed: string, shown: SignedInAccount): Promise<boolean> {
-    await this.sendName(typed.trim(), shown);
+    const answered = await this.sendName(typed.trim(), shown);
     const account = this.known();
-    if (account?.email !== shown.email) return false;
+    if (answered?.email !== shown.email || account?.email !== shown.email) return false;
     // Its name is one this tab sent, saved with its answer lost: the person has typed another.
     return this.inDoubt(account) ? this.giveName(typed, account) : true;
   }
@@ -159,8 +161,14 @@ export class Session {
     return deleted.events;
   }
 
-  private async sendName(name: string, ifStill?: SignedInAccount): Promise<boolean> {
+  /**
+   * The account as the server answered it, or as it was found once that answer was lost: `account`
+   * may hold another by then. Null, and rejects, when `changeName` answers false and rejects.
+   */
+  private async sendName(name: string, ifStill?: SignedInAccount): Promise<SignedInAccount | null> {
     const sentTo = ifStill ?? this.known();
+    const settled = () => this.known()?.email === sentTo?.email && this.settledName() !== '';
+    const wasSettled = settled();
     this.unconfirmed.update((names) =>
       names.filter((sent) => sent.email !== sentTo?.email || sent.name !== name),
     );
@@ -176,23 +184,22 @@ export class Session {
       );
     } catch (error) {
       const found = await this.learn();
-      const settled = this.known()?.email === sentTo?.email && this.settledName() !== '';
-      if (sentTo && !settled) {
+      if (sentTo && !wasSettled && !settled()) {
         this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
       }
       if (found?.name !== name) throw error;
       this.confirm(found);
-      return true;
+      return found;
     }
-    if (account === null) return false;
+    if (account === null) return null;
     if (account.name === name) this.confirm(account);
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
-    } else {
-      await this.learn();
+    } else if (!(await this.learn()) && this.known()?.email === account.email) {
+      this.known.set(account);
     }
-    return true;
+    return account;
   }
 
   private confirm({ email }: SignedInAccount): void {
