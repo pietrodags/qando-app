@@ -294,6 +294,15 @@ Feature: Create an event with date and time options
     When I open the creation wizard
     Then the last step shows the name "Bea" over the email "bea@example.com", and asks for no name
 
+  Scenario: A name typed is not there for another account without one
+    Given I am signed in as "ana@example.com"
+    And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    And I have typed my name "Anita"
+    And I am signed in as "bea@example.com"
+    When I open the creation wizard
+    Then I am on the last step
+    And the name field holds ""
+
   Scenario: A reload while qando cannot say who is signed in still reads my account's name
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"

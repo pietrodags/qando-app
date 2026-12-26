@@ -16,10 +16,9 @@ export class SignInCode {
   readonly resendAfterSeconds = input.required<number>();
   /**
    * `create` in the creation wizard, where the step's heading is one of the wizard's and nothing is
-   * said of what the last digit does: it creates the event only for an account that has a name.
+   * said of what the last digit does: an account without a name may be asked for it first.
    */
   readonly purpose = input<'sign-in' | 'create'>('sign-in');
-  /** What the page asks once `signedIn`, if it stays on this step. */
   readonly followUp = input<CodeFollowUp | null>(null);
   readonly connectionRequest = input<string>();
   /**

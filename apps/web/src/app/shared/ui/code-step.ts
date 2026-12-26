@@ -41,8 +41,8 @@ export interface CodeFollowUp {
   /** Translation key of what the line under the field then says. */
   readonly saidKey: string;
   /**
-   * Takes the place of the lines about another code: one element, with `appSwap`, or the two show
-   * at once.
+   * Takes the place of the lines about another code: one element, with `appSwap`, or it comes with
+   * no motion.
    */
   readonly asked: TemplateRef<unknown>;
 }
@@ -66,7 +66,7 @@ const CODE_LENGTH = 6;
 export class CodeStep {
   /** The email the code was sent to, as the API took it. */
   readonly email = input.required<string>();
-  /** The seconds to wait before a new code can be asked, as answered with the code just sent. */
+  /** The seconds to wait, from now, before a new code can be asked. */
   readonly resendAfterSeconds = input.required<number>();
   readonly actions = input.required<CodeActions>();
   readonly headingLevel = input<1 | 2>(2);
@@ -84,7 +84,7 @@ export class CodeStep {
 
   protected readonly code = signal('');
   private readonly checks = signal(false);
-  /** The code is being checked, or was right and the page is leaving. */
+  /** The code is being checked, or was right. */
   readonly checking: Signal<boolean> = this.checks.asReadonly();
   private readonly outcome = signal<Outcome | null>(null);
 

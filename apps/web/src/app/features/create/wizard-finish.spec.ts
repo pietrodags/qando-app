@@ -82,7 +82,11 @@ describe('WizardFinish', () => {
     else if (answered) sessionAsked.flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
-    fixture.componentRef.setInput('details', { organizerName: 'Ana', title: 'Cena de verano' });
+    fixture.componentRef.setInput('details', {
+      organizerName: 'Ana',
+      nameFor: ana.email,
+      title: 'Cena de verano',
+    });
     fixture.componentRef.setInput('selection', selection);
     fixture.componentRef.setInput('step', step);
     fixture.componentRef.setInput('ending', ending);
@@ -502,6 +506,7 @@ describe('WizardFinish', () => {
 
       expect(fixture.componentInstance.details()).toEqual({
         organizerName: 'Anita',
+        nameFor: ana.email,
         title: 'Cena de verano',
       });
     });
@@ -582,7 +587,11 @@ describe('WizardFinish', () => {
     it('is asked, once "Crear" was pressed before it was known that the account has none', async () => {
       document.cookie = `${signedInMark}=1; path=/`;
       await render({ answered: false });
-      fixture.componentRef.setInput('details', { organizerName: '', title: 'Cena de verano' });
+      fixture.componentRef.setInput('details', {
+        organizerName: '',
+        nameFor: '',
+        title: 'Cena de verano',
+      });
       await create();
 
       sessionAsked.flush(nameless);
@@ -594,33 +603,21 @@ describe('WizardFinish', () => {
       httpTesting.expectNone('/api/events');
     });
 
-    it('typed for an account without one is forgotten once one that has it is signed in', async () => {
-      await render({ account: { ...nameless, email: 'bea@example.com' } });
+    it('typed is found again by the account it was typed for alone', async () => {
+      const signIn = async (account: typeof ana): Promise<void> => {
+        const signingIn = TestBed.inject(Session).refresh();
+        httpTesting.expectOne('/api/auth/session').flush(account);
+        await signingIn;
+        await settle();
+        await fixture.whenStable();
+      };
+      await render({ account: nameless });
       await typeName('Bea');
 
-      const signingIn = TestBed.inject(Session).refresh();
-      httpTesting.expectOne('/api/auth/session').flush(ana);
-      await signingIn;
-      await settle();
-      await fixture.whenStable();
+      await signIn({ ...nameless, email: 'eva@example.com' });
+      expect(nameField().value).toBe('');
 
-      expect(hasNameField()).toBe(false);
-      expect(fixture.componentInstance.details()).toEqual({
-        organizerName: '',
-        title: 'Cena de verano',
-      });
-    });
-
-    it('typed for an account without one stays once another without one is signed in', async () => {
-      await render({ account: { ...nameless, email: 'bea@example.com' } });
-      await typeName('Bea');
-
-      const signingIn = TestBed.inject(Session).refresh();
-      httpTesting.expectOne('/api/auth/session').flush(nameless);
-      await signingIn;
-      await settle();
-      await fixture.whenStable();
-
+      await signIn(nameless);
       expect(nameField().value).toBe('Bea');
     });
   });
@@ -846,7 +843,6 @@ describe('WizardFinish', () => {
 
         expect(hasNameField()).toBe(false);
         expect(text('.who-name')).toBe('Ana María');
-        expect(fixture.componentInstance.details().organizerName).toBe('');
         await create();
 
         const again = httpTesting.expectOne(createRequest);
@@ -1073,7 +1069,11 @@ describe('WizardFinish', () => {
 
     it('tells the page the title as the event keeps it, without spaces at its edges', async () => {
       await render();
-      fixture.componentRef.setInput('details', { organizerName: 'Ana', title: ' Cena de verano ' });
+      fixture.componentRef.setInput('details', {
+        organizerName: 'Ana',
+        nameFor: ana.email,
+        title: ' Cena de verano ',
+      });
       await fixture.whenStable();
       await create();
 

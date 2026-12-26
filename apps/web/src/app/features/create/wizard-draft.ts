@@ -12,6 +12,8 @@ import { type CodeWait, type EventEnding, NO_ENDING, type SentEvent } from './wi
 
 export interface EventDetails {
   readonly organizerName: string;
+  /** The email of the account that name was typed for: no other finds it in its field. */
+  readonly nameFor: string;
   readonly title: string;
 }
 
@@ -35,13 +37,13 @@ const KEY = 'qando.wizardDraft';
  * Raise it whenever `WizardDraft` changes, so that a tab still holding a draft of the shape before
  * it opens a new wizard instead.
  */
-const VERSION = 5;
+const VERSION = 6;
 
 export function newDraft(): WizardDraft {
   return {
     step: 1,
     summary: false,
-    details: { organizerName: '', title: '' },
+    details: { organizerName: '', nameFor: '', title: '' },
     dates: NO_DATES,
     phrase: '',
     month: monthOf(today()),

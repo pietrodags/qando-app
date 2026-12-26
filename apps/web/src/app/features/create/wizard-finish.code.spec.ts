@@ -83,11 +83,13 @@ describe('WizardFinish, "Crear" with a code', () => {
     ending = NO_ENDING,
     code = null,
     name = '',
+    nameFor = 'ana@example.com',
   }: {
     account?: typeof ana | null | 'unanswered';
     ending?: EventEnding;
     code?: CodeWait | null;
     name?: string;
+    nameFor?: string;
   } = {}): Promise<void> {
     TestBed.inject(Session);
     const asked = httpTesting.expectOne(session);
@@ -95,7 +97,11 @@ describe('WizardFinish, "Crear" with a code', () => {
     else asked.flush(account);
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
-    fixture.componentRef.setInput('details', { organizerName: name, title: 'Cena de verano' });
+    fixture.componentRef.setInput('details', {
+      organizerName: name,
+      nameFor,
+      title: 'Cena de verano',
+    });
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', ending);
@@ -471,7 +477,6 @@ describe('WizardFinish, "Crear" with a code', () => {
         await rightCodeOf(nameless);
       }
 
-      /** Once "Crear evento" is pressed: the session is asked again before the name is given. */
       async function giveName(name: string): Promise<TestRequest> {
         await typeName(name);
         await click(button('Crear evento'));
@@ -779,6 +784,15 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(emailField()).toBeNull();
     });
 
+    it('asks for the name of an account without one, not that typed before for another', async () => {
+      await render({ name: 'Bea', nameFor: 'bea@example.com' });
+      await codeSentTo('ana@example.com');
+
+      await rightCodeOf(nameless);
+
+      expect(nameField()?.value).toBe('');
+    });
+
     it('signs out with it, keeps the step but the name typed, and asks for the email, the focus in it', async () => {
       await render({
         account: nameless,
@@ -901,7 +915,7 @@ describe('WizardFinish, "Crear" with a code', () => {
         expect(createdEvents).toHaveLength(1);
       });
 
-      it('asks for the name when another email is signed in instead, the one typed in its field', async () => {
+      it('asks for the name when another email is signed in instead, not the one typed before', async () => {
         await expired();
         await click(button('Cambiar email'));
         await codeSentTo('bea@example.com');
@@ -909,7 +923,7 @@ describe('WizardFinish, "Crear" with a code', () => {
         await rightCodeOf({ ...nameless, email: 'bea@example.com' });
 
         expect(text('[role="status"]')).toBe('Código correcto. Solo falta tu nombre.');
-        expect(nameField()?.value).toBe('Bea');
+        expect(nameField()?.value).toBe('');
       });
     });
 

@@ -164,14 +164,22 @@ export class WizardFinish {
   protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
 
-  protected readonly nameRefused = linkedSignal({
-    source: this.nameFieldShown,
+  /** The account whose name is asked: another one starts anew. */
+  private readonly asked = computed<string | null>(() =>
+    this.nameFieldShown() ? (this.account()?.email ?? null) : null,
+  );
+  protected readonly nameTyped = computed<string>(() => {
+    const { organizerName, nameFor } = this.details();
+    return nameFor === this.account()?.email ? organizerName : '';
+  });
+  protected readonly nameRefused: WritableSignal<boolean> = linkedSignal<string | null, boolean>({
+    source: this.asked,
     computation: () => false,
   });
   protected readonly emailRefused = signal(false);
 
   private readonly nameWrong = computed<boolean>(
-    () => this.asksName() && organizerNameProblem(this.details().organizerName) !== undefined,
+    () => this.asksName() && organizerNameProblem(this.nameTyped()) !== undefined,
   );
   private readonly noAddress = computed<boolean>(
     () => !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
@@ -198,20 +206,20 @@ export class WizardFinish {
   protected readonly failed = signal(false);
   private readonly codeError = signal<unknown>(null);
   private readonly codeFailure = requestFailure(this.codeError);
-  /** Null when nothing is told of it, for its box to fold. */
   /**
    * The wait of the code that has just signed in an account without a name: its step stays to ask
    * for it, for as long as it is asked. Not in `code`, which the page keeps over a reload.
    */
   protected readonly codeRight: WritableSignal<CodeWait | null> = linkedSignal<
-    boolean,
+    string | null,
     CodeWait | null
-  >({ source: this.nameFieldShown, computation: () => null });
+  >({ source: this.asked, computation: () => null });
   protected readonly codeShown = computed<CodeWait | null>(() => this.code() ?? this.codeRight());
+  /** Null when nothing is told of it, for its box to fold. */
   protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
     told(this.codeFailure()),
   );
-  /** As of when `code` last changed: not a countdown. */
+  /** As of when `codeShown` last changed: not a countdown. */
   protected readonly secondsToResend = computed<number>(() => {
     const wait = this.codeShown();
     return wait ? Math.max(0, Math.ceil((wait.resendAt - Date.now()) / 1000)) : 0;
@@ -257,12 +265,9 @@ export class WizardFinish {
     // Signed in another way: the event needs no code, neither one waited for nor one not sent.
     effect(() => {
       if (!this.account()) return;
-      const read = this.nameRead() !== '';
       untracked(() => {
         if (this.code()) this.code.set(null);
         this.codeError.set(null);
-        // The field is gone: the next account without a name would find what was typed in it.
-        if (read) this.setName('');
         // The button that would tell it is not there: it would, late, once signed out.
         takeGoogleFailure(this.location);
       });
@@ -274,7 +279,8 @@ export class WizardFinish {
   }
 
   protected setName(organizerName: string): void {
-    this.details.update((details) => ({ ...details, organizerName }));
+    const nameFor = this.account()?.email ?? '';
+    this.details.update((details) => ({ ...details, organizerName, nameFor }));
   }
 
   protected toggleNote(): void {
@@ -361,7 +367,7 @@ export class WizardFinish {
     if (created) this.created.emit(created);
     else {
       this.naming.set(false);
-      // Named, but its event not created: the fields take the code step's place.
+      // Where the fields have taken the code step's place, its button went off with the focus.
       if (inCodeStep) this.focusCreate();
     }
     return undefined;
@@ -477,7 +483,7 @@ export class WizardFinish {
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(this.details().organizerName);
+        const named = await this.session.giveName(this.nameTyped());
         if (!named) return 'signed-out';
       }
       const answer = await this.api.send(createEventEndpoint, {

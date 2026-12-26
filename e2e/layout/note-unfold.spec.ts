@@ -84,7 +84,6 @@ test('what is under the comment follows its box as it unfolds and folds, without
   expectNoJump(unfolding);
   expectMoving(folding);
   expectNoJump(folding);
-  // Folded again, the email is back where it was before the comment unfolded.
   const [first] = unfolding;
   const last = folding.at(-1);
   expect(last?.note).toBe(0);

@@ -14,7 +14,7 @@ describe('the wizard draft', () => {
   const left: WizardDraft = {
     step: 3,
     summary: false,
-    details: { organizerName: 'Ana', title: 'Cena de verano' },
+    details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: 'Cena de verano' },
     dates: {
       singles: ['2026-06-20'],
       ranges: [{ start: '2026-06-26', end: '2026-06-28' }],
@@ -77,7 +77,7 @@ describe('the wizard draft', () => {
     expect(openingDraft()).toEqual({
       step: 1,
       summary: false,
-      details: { organizerName: '', title: '' },
+      details: { organizerName: '', nameFor: '', title: '' },
       dates: { singles: [], ranges: [], saved: [], times: {}, timed: false },
       phrase: '',
       month: '2026-06',
@@ -256,7 +256,7 @@ describe('the wizard draft', () => {
   describe('the event half made', () => {
     const opened: WizardDraft = {
       ...newDraft(),
-      details: { organizerName: 'Ana', title: '' },
+      details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: '' },
     };
 
     it('is none while this tab has kept no draft', () => {
@@ -277,7 +277,7 @@ describe('the wizard draft', () => {
     });
 
     it('is the draft of a title alone, on step 1', () => {
-      keepDraft({ ...opened, details: { organizerName: '', title: 'Café' } });
+      keepDraft({ ...opened, details: { organizerName: '', nameFor: '', title: 'Café' } });
       expect(halfMadeEvent()).toEqual({ title: 'Café' });
     });
 
@@ -307,7 +307,7 @@ describe('the wizard draft', () => {
     it('is none with nothing but spaces written', () => {
       keepDraft({
         ...opened,
-        details: { organizerName: 'Ana', title: ' \n ' },
+        details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: ' \n ' },
         phrase: '  ',
         ending: { ...NO_ENDING, note: ' \n', email: ' ' },
       });

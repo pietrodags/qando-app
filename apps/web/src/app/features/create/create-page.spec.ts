@@ -111,7 +111,7 @@ describe('CreatePage', () => {
     const fixture = await render();
 
     expect(shown(fixture, 'event-title')).toBe('');
-    expect(openingDraft().details).toEqual({ organizerName: '', title: '' });
+    expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
   });
 
   it('stays on step 1 until the title is valid', async () => {
@@ -928,7 +928,7 @@ describe('CreatePage', () => {
 
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
       expect(shown(fixture, 'event-title')).toBe('');
-      expect(openingDraft().details).toEqual({ organizerName: '', title: '' });
+      expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
     });
 
     it('keeps what is entered after "Crear otro evento" for a reload too', async () => {
@@ -940,7 +940,11 @@ describe('CreatePage', () => {
       const fixture = await reload(left);
 
       expect(shown(fixture, 'event-title')).toBe('Cena de otoño');
-      expect(openingDraft().details).toEqual({ organizerName: '', title: 'Cena de otoño' });
+      expect(openingDraft().details).toEqual({
+        organizerName: '',
+        nameFor: '',
+        title: 'Cena de otoño',
+      });
     });
 
     it('leaves only "¡Hecho!" once the event is created, without the steps', async () => {
@@ -1027,7 +1031,7 @@ describe('CreatePage', () => {
       expect(element(fixture).querySelector('app-create-done')).toBeNull();
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
       expect(shown(fixture, 'event-title')).toBe('');
-      expect(openingDraft().details).toEqual({ organizerName: '', title: '' });
+      expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
 
       await fillDetails(fixture);
       await press(fixture, /^Siguiente$/);

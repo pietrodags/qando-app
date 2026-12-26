@@ -66,7 +66,11 @@ describe('The motion of the last step', () => {
     httpTesting.expectOne('/api/auth/session').flush(account);
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
-    fixture.componentRef.setInput('details', { organizerName, title: 'Cena de verano' });
+    fixture.componentRef.setInput('details', {
+      organizerName,
+      nameFor: ana.email,
+      title: 'Cena de verano',
+    });
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', NO_ENDING);

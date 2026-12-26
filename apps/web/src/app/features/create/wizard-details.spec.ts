@@ -17,7 +17,12 @@ describe('WizardDetails', () => {
     values: { organizerName?: string; title?: string } = {},
   ): Promise<ComponentFixture<WizardDetails>> {
     const fixture = TestBed.createComponent(WizardDetails);
-    fixture.componentRef.setInput('details', { organizerName: '', title: '', ...values });
+    fixture.componentRef.setInput('details', {
+      organizerName: '',
+      nameFor: '',
+      title: '',
+      ...values,
+    });
     await fixture.whenStable();
     return fixture;
   }
@@ -103,6 +108,7 @@ describe('WizardDetails', () => {
 
     expect(fixture.componentInstance.details()).toEqual({
       organizerName: 'Ana',
+      nameFor: '',
       title: ' Cena de verano ',
     });
   });
@@ -242,7 +248,7 @@ describe('WizardDetails', () => {
       card.focus();
 
       try {
-        fixture.componentRef.setInput('details', { organizerName: '', title: '' });
+        fixture.componentRef.setInput('details', { organizerName: '', nameFor: '', title: '' });
         await fixture.whenStable();
 
         expect(document.activeElement).toBe(titleField(fixture));

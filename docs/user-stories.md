@@ -147,7 +147,7 @@ A story is done when:
 - From 50 options on a counter shows how many of the 60 are taken, times included, and at 60 no more are marked; the API rejects more than 60, dates before today or beyond 12 months, exact duplicates, degenerate ranges, minutes outside the quarters, a time on a range of dates and the whole day of a date that also has times, even if the browser is bypassed.
 - A deadline after the first proposed date shows a warning, not a block.
 - If the server fails on "Crear", the wizard is kept and an error with "Reintentar" is shown. The name of an account without one is saved before its event is created: if it could not be saved, no event is created.
-- A name typed is kept over a reload, and forgotten on signing out or once an account that has one is signed in. Signing out leaves the wizard on its step with everything else kept, the cursor in the email field.
+- A name typed is kept over a reload, for the account it was typed for alone: whoever signs in next never finds it. Signing out in the step forgets it. Signing out leaves the wizard on its step with everything else kept, the cursor in the email field.
 
 **Done when:** the shared definition of done is met, and option validation has unit tests in the shared domain package.
 **Feature:** [`e2e/features/hu03-create-event.feature`](../e2e/features/hu03-create-event.feature)

@@ -1484,8 +1484,7 @@ export interface OptionRow {
  * each kind are written in the order of the calendar, and a date in a month before a range's is
  * never reached.
  *
- * Answers the name typed: `name`, or without one "Ana", empty when the step asks for none (the
- * account signed in has one).
+ * Answers the name typed: `name`, or without one "Ana", empty when the step asks for none.
  */
 export async function reachLastStep(
   { page, hasTouch }: { page: Page; hasTouch: boolean },

@@ -81,7 +81,7 @@ Then('I am told that the code is right and only my name is missing', async ({ pa
     'Código correcto. Solo falta tu nombre.',
   );
   await expect(codeHeading(page)).toBeVisible();
-  await expect(currentStep(page).getByRole('button')).toHaveCount(1);
+  await expect(currentStep(page).getByRole('button')).toHaveAccessibleName('Crear evento');
   // The next step may leave this state, so it is checked here.
   await expectAccessible(page);
 });
