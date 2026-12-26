@@ -261,7 +261,7 @@ export class WizardFinish {
       untracked(() => {
         if (this.code()) this.code.set(null);
         this.codeError.set(null);
-        // The field is gone: what was typed in it would be proposed to the next account without one.
+        // The field is gone: the next account without a name would find what was typed in it.
         if (read) this.setName('');
         // The button that would tell it is not there: it would, late, once signed out.
         takeGoogleFailure(this.location);

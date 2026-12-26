@@ -85,7 +85,7 @@ class PageThatAsksMore {
 }
 
 describe('CodeStep', () => {
-  let fixture: ComponentFixture<CodeStep>;
+  let fixture: ComponentFixture<unknown>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -116,6 +116,10 @@ describe('CodeStep', () => {
     };
     for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
     await pass();
+  }
+
+  function step(): CodeStep {
+    return fixture.debugElement.injector.get(CodeStep);
   }
 
   function element(): HTMLElement {
@@ -171,16 +175,16 @@ describe('CodeStep', () => {
 
     it('is being checked until its use ends, and still once it was right: the page may be leaving', async () => {
       await render();
-      expect(fixture.componentInstance.checking()).toBe(false);
+      expect(step().checking()).toBe(false);
 
       await type('482915');
-      expect(fixture.componentInstance.checking()).toBe(true);
+      expect(step().checking()).toBe(true);
       expect(status()).toBe('Comprobando…');
 
       uses[0]?.answer.resolve(undefined);
       await pass();
 
-      expect(fixture.componentInstance.checking()).toBe(true);
+      expect(step().checking()).toBe(true);
       expect(status()).toBe('Comprobando…');
       expect(field().readOnly).toBe(true);
       expect(alerts()).toEqual([]);
@@ -191,7 +195,7 @@ describe('CodeStep', () => {
 
       await refuse(apiAnswer(400, 'WRONG_CODE', { attemptsLeft: 4 }));
 
-      expect(fixture.componentInstance.checking()).toBe(false);
+      expect(step().checking()).toBe(false);
       expect(status()).toBeUndefined();
     });
   });
@@ -325,7 +329,7 @@ describe('CodeStep', () => {
   describe('what its page asks once the code was right', () => {
     async function rightCode(): Promise<ComponentFixture<PageThatAsksMore>> {
       const page = TestBed.createComponent(PageThatAsksMore);
-      fixture = page as unknown as ComponentFixture<CodeStep>;
+      fixture = page;
       await pass();
       await type('482915');
       uses[0]?.answer.resolve(undefined);
@@ -359,7 +363,7 @@ describe('CodeStep', () => {
 
     it('says no more of a new code that could not be sent before', async () => {
       const page = TestBed.createComponent(PageThatAsksMore);
-      fixture = page as unknown as ComponentFixture<CodeStep>;
+      fixture = page;
       await pass();
       button(/Reenviar código/)?.click();
       sends[0]?.reject(new Error('lost'));

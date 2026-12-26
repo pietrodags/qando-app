@@ -16,6 +16,7 @@
       <form class="name-asked" appSwap="brief" [formRoot]="fields">
         <fieldset class="fields" [disabled]="busy()">
           <app-organizer-name-field
+            look="code"
             [name]="details().organizerName"
             (nameChange)="setName($event)"
             [(refused)]="nameRefused"
