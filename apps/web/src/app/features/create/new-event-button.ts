@@ -1,9 +1,8 @@
 import { Component, type WritableSignal, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Dialog } from '../../shared/ui/dialog';
-import { forgetDraft, halfMadeEvent } from './wizard-draft';
+import { type HalfMadeEvent, WizardDrafts } from './wizard-draft';
 
 type Question = object;
 
@@ -16,9 +15,8 @@ type Question = object;
 })
 export class NewEventButton {
   private readonly router = inject(Router);
-  private readonly tokens = inject(ManagementTokens);
-  /** The event half made, as the page opens: nothing changes it while it is open. */
-  protected readonly halfMade = halfMadeEvent();
+  private readonly drafts = inject(WizardDrafts);
+  protected readonly halfMade = computed<HalfMadeEvent | null>(() => this.drafts.halfMade());
 
   private readonly asking: WritableSignal<Question | null> = signal<Question | null>(null);
   /** One dialog per question, so a late `close` of the one just closed leaves a new one alone. */
@@ -30,7 +28,7 @@ export class NewEventButton {
   protected press(): void {
     // A draft with nothing half made may still hold the step or the month it was left on: the
     // wizard opens empty.
-    if (this.halfMade === null) this.startAnother();
+    if (this.halfMade() === null) this.startAnother();
     else this.asking.set({});
   }
 
@@ -43,7 +41,7 @@ export class NewEventButton {
   }
 
   protected startAnother(): void {
-    forgetDraft(this.tokens);
+    this.drafts.forget();
     this.goOn();
   }
 }

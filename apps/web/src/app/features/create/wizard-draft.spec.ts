@@ -1,19 +1,12 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ManagementTokens } from '../../core/auth/management-tokens';
 import { NO_DATES } from './date-selection';
 import type { DayTimes } from './day-times';
-import { NO_ENDING } from './wizard-finish';
-import {
-  type WizardDraft,
-  forgetDraft,
-  halfMadeEvent,
-  keepDraft,
-  newDraft,
-  openingDraft,
-} from './wizard-draft';
+import { NO_ENDING, type WizardDraft, WizardDrafts, newDraft } from './wizard-draft';
 
 describe('the wizard draft', () => {
   const left: WizardDraft = {
+    id: 'dR4fT0fC3n4D3v3r4n0_-1',
     step: 3,
     summary: false,
     details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: 'Cena de verano' },
@@ -56,6 +49,14 @@ describe('the wizard draft', () => {
     },
   };
 
+  function drafts(): WizardDrafts {
+    return TestBed.inject(WizardDrafts);
+  }
+
+  function empty(): WizardDraft {
+    return { ...newDraft(), id: expect.stringMatching(/^[\w-]{22}$/) as string };
+  }
+
   function onJune(day: number): void {
     vi.setSystemTime(new Date(2026, 5, day, 12));
   }
@@ -75,7 +76,8 @@ describe('the wizard draft', () => {
   });
 
   it('opens a new wizard while this tab has kept none: step 1, nothing asked, on the month of today', () => {
-    expect(openingDraft()).toEqual({
+    expect(drafts().opening()).toEqual({
+      id: expect.stringMatching(/^[\w-]{22}$/) as string,
       step: 1,
       summary: false,
       details: { organizerName: '', nameFor: '', title: '' },
@@ -85,7 +87,7 @@ describe('the wizard draft', () => {
       ending: { deadline: null, note: '', anonymous: false, email: '' },
       code: null,
     });
-    expect(newDraft()).toEqual(openingDraft());
+    expect(drafts().opening()).toEqual(empty());
   });
 
   it('opens a new wizard on the month of the day it is opened', () => {
@@ -95,44 +97,44 @@ describe('the wizard draft', () => {
   });
 
   it('opens the draft kept, as it was left', () => {
-    keepDraft(left);
+    drafts().keep(left);
 
-    expect(openingDraft()).toEqual(left);
+    expect(drafts().opening()).toEqual(left);
   });
 
   it('opens the draft kept with its times', () => {
-    keepDraft(timed);
+    drafts().keep(timed);
 
-    expect(openingDraft()).toEqual(timed);
+    expect(drafts().opening()).toEqual(timed);
   });
 
   it('keeps only the last draft', () => {
-    keepDraft(timed);
-    keepDraft(left);
+    drafts().keep(timed);
+    drafts().keep(left);
 
-    expect(openingDraft()).toEqual(left);
+    expect(drafts().opening()).toEqual(left);
   });
 
   it('keeps the draft for this tab alone, gone when it closes', () => {
-    keepDraft(left);
+    drafts().keep(left);
 
     expect(sessionStorage).toHaveLength(1);
     expect(localStorage).toHaveLength(0);
   });
 
   it('opens a new wizard once the draft is forgotten', () => {
-    keepDraft(left);
+    drafts().keep(left);
 
-    forgetDraft(TestBed.inject(ManagementTokens));
+    drafts().forget();
 
-    expect(openingDraft()).toEqual(newDraft());
+    expect(drafts().opening()).toEqual(empty());
     expect(sessionStorage).toHaveLength(0);
   });
 
   describe('opened on a later day', () => {
     it('drops the dates before today: the days of their own, and the ranges that began before it whole', () => {
       onJune(12);
-      keepDraft({
+      drafts().keep({
         ...left,
         dates: {
           singles: ['2026-06-12', '2026-06-15', '2026-06-20'],
@@ -150,7 +152,7 @@ describe('the wizard draft', () => {
       });
       onJune(15);
 
-      expect(openingDraft().dates).toEqual({
+      expect(drafts().opening().dates).toEqual({
         singles: ['2026-06-15', '2026-06-20'],
         ranges: [{ start: '2026-06-26', end: '2026-06-28' }],
         saved: [{ start: '2026-06-15', end: '2026-06-17' }],
@@ -162,7 +164,7 @@ describe('the wizard draft', () => {
     it('drops the times of a date dropped and keeps the others', () => {
       onJune(12);
       const times: DayTimes = { marked: [{ kind: 'single', at: '18:15' }], saved: [] };
-      keepDraft({
+      drafts().keep({
         ...timed,
         dates: {
           ...timed.dates,
@@ -172,85 +174,85 @@ describe('the wizard draft', () => {
       });
       onJune(15);
 
-      expect(openingDraft().dates.times).toEqual({ '2026-06-20': times });
+      expect(drafts().opening().dates.times).toEqual({ '2026-06-20': times });
     });
 
     it('opens the calendar on the month of today when the month left is past', () => {
       vi.setSystemTime(new Date(2026, 4, 30, 12));
-      keepDraft({ ...left, month: '2026-05' });
+      drafts().keep({ ...left, month: '2026-05' });
       onJune(1);
 
-      expect(openingDraft().month).toBe('2026-06');
+      expect(drafts().opening().month).toBe('2026-06');
     });
 
     it('goes back to the suggested deadline when the one chosen is past, and keeps one of today', () => {
       onJune(14);
-      keepDraft({ ...left, ending: { ...left.ending, deadline: '2026-06-14' } });
+      drafts().keep({ ...left, ending: { ...left.ending, deadline: '2026-06-14' } });
       onJune(15);
-      expect(openingDraft().ending).toEqual({ ...left.ending, deadline: null });
+      expect(drafts().opening().ending).toEqual({ ...left.ending, deadline: null });
 
-      keepDraft({ ...left, ending: { ...left.ending, deadline: '2026-06-15' } });
-      expect(openingDraft().ending.deadline).toBe('2026-06-15');
+      drafts().keep({ ...left, ending: { ...left.ending, deadline: '2026-06-15' } });
+      expect(drafts().opening().ending.deadline).toBe('2026-06-15');
     });
 
     it('opens the dates when no date is left, what was written in the smart calendar kept', () => {
       onJune(12);
-      keepDraft({
+      drafts().keep({
         ...left,
         dates: { ...left.dates, singles: ['2026-06-13'], ranges: [], saved: [] },
       });
       onJune(15);
 
-      expect(openingDraft()).toMatchObject({ step: 2, phrase: left.phrase });
+      expect(drafts().opening()).toMatchObject({ step: 2, phrase: left.phrase });
     });
 
     it('forgets the code waited for when the step left is no longer the last, keeping the email', () => {
       onJune(12);
-      keepDraft({
+      drafts().keep({
         ...left,
         dates: { ...left.dates, singles: ['2026-06-13'], ranges: [], saved: [] },
       });
       onJune(15);
 
-      expect(openingDraft().code).toBeNull();
-      expect(openingDraft().ending.email).toBe('ana@example.com');
+      expect(drafts().opening().code).toBeNull();
+      expect(drafts().opening().ending.email).toBe('ana@example.com');
     });
 
     it('keeps the code waited for while the last step is still the step left', () => {
       onJune(12);
-      keepDraft({ ...left, dates: { ...left.dates, singles: ['2026-06-13'] } });
+      drafts().keep({ ...left, dates: { ...left.dates, singles: ['2026-06-13'] } });
       onJune(15);
 
-      expect(openingDraft()).toMatchObject({ step: 3, code: left.code });
+      expect(drafts().opening()).toMatchObject({ step: 3, code: left.code });
     });
 
     it('opens the last step when no date of its own is left to have times', () => {
       onJune(12);
-      keepDraft({ ...timed, step: 4, dates: { ...timed.dates, singles: ['2026-06-13'] } });
+      drafts().keep({ ...timed, step: 4, dates: { ...timed.dates, singles: ['2026-06-13'] } });
       onJune(15);
 
-      expect(openingDraft().step).toBe(3);
+      expect(drafts().opening().step).toBe(3);
     });
 
     it('keeps the summary of the times while a date of its own can have times', () => {
-      keepDraft(timed);
+      drafts().keep(timed);
       onJune(19);
 
-      expect(openingDraft()).toMatchObject({ step: 3, summary: true });
+      expect(drafts().opening()).toMatchObject({ step: 3, summary: true });
     });
   });
 
   it('opens step 1 when the title left is not valid', () => {
-    keepDraft({ ...left, details: { ...left.details, title: '  ' } });
-    expect(openingDraft().step).toBe(1);
+    drafts().keep({ ...left, details: { ...left.details, title: '  ' } });
+    expect(drafts().opening().step).toBe(1);
   });
 
   it('opens the step left whatever the name, which the last step asks', () => {
-    keepDraft({ ...left, details: { ...left.details, organizerName: '' } });
-    expect(openingDraft().step).toBe(left.step);
+    drafts().keep({ ...left, details: { ...left.details, organizerName: '' } });
+    expect(drafts().opening().step).toBe(left.step);
 
-    keepDraft({ ...left, details: { ...left.details, organizerName: 'A' } });
-    expect(openingDraft().step).toBe(left.step);
+    drafts().keep({ ...left, details: { ...left.details, organizerName: 'A' } });
+    expect(drafts().opening().step).toBe(left.step);
   });
 
   describe('the event half made', () => {
@@ -260,25 +262,25 @@ describe('the wizard draft', () => {
     };
 
     it('is none while this tab has kept no draft', () => {
-      expect(halfMadeEvent()).toBeNull();
+      expect(drafts().halfMade()).toBeNull();
     });
 
     it("is none while nothing is written or chosen in any step: the name is the account's, the step and the month only where the organizer looked", () => {
-      keepDraft(opened);
-      expect(halfMadeEvent()).toBeNull();
+      drafts().keep(opened);
+      expect(drafts().halfMade()).toBeNull();
 
-      keepDraft({ ...opened, step: 2, month: '2026-09' });
-      expect(halfMadeEvent()).toBeNull();
+      drafts().keep({ ...opened, step: 2, month: '2026-09' });
+      expect(drafts().halfMade()).toBeNull();
     });
 
     it('is named by the title kept, without the spaces around it', () => {
-      keepDraft({ ...left, details: { ...left.details, title: '  Cena de verano ' } });
-      expect(halfMadeEvent()).toEqual({ title: 'Cena de verano' });
+      drafts().keep({ ...left, details: { ...left.details, title: '  Cena de verano ' } });
+      expect(drafts().halfMade()).toEqual({ title: 'Cena de verano' });
     });
 
     it('is the draft of a title alone, on step 1', () => {
-      keepDraft({ ...opened, details: { organizerName: '', nameFor: '', title: 'Café' } });
-      expect(halfMadeEvent()).toEqual({ title: 'Café' });
+      drafts().keep({ ...opened, details: { organizerName: '', nameFor: '', title: 'Café' } });
+      expect(drafts().halfMade()).toEqual({ title: 'Café' });
     });
 
     it.each<[string, Partial<WizardDraft>]>([
@@ -295,38 +297,131 @@ describe('the wizard draft', () => {
       ['voting without names', { ending: { ...NO_ENDING, anonymous: true } }],
       ['an email', { ending: { ...NO_ENDING, email: 'ana@example.com' } }],
     ])('is one without a title with %s alone', (_what, chosen) => {
-      keepDraft({ ...opened, ...chosen });
-      expect(halfMadeEvent()).toEqual({ title: null });
+      drafts().keep({ ...opened, ...chosen });
+      expect(drafts().halfMade()).toEqual({ title: null });
     });
 
     it('is one without a title with all else and a title erased to spaces', () => {
-      keepDraft({ ...left, details: { ...left.details, title: ' \n ' } });
-      expect(halfMadeEvent()).toEqual({ title: null });
+      drafts().keep({ ...left, details: { ...left.details, title: ' \n ' } });
+      expect(drafts().halfMade()).toEqual({ title: null });
     });
 
     it('is none with nothing but spaces written', () => {
-      keepDraft({
+      drafts().keep({
         ...opened,
         details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: ' \n ' },
         phrase: '  ',
         ending: { ...NO_ENDING, note: ' \n', email: ' ' },
       });
-      expect(halfMadeEvent()).toBeNull();
+      expect(drafts().halfMade()).toBeNull();
     });
 
     it('is none with nothing but a date and a deadline gone before today, as the wizard opens without them', () => {
-      keepDraft({
+      drafts().keep({
         ...opened,
         dates: { ...NO_DATES, singles: ['2026-06-13'] },
         ending: { ...NO_ENDING, deadline: '2026-06-14' },
       });
-      expect(halfMadeEvent()).toBeNull();
+      expect(drafts().halfMade()).toBeNull();
     });
 
     it('is none once the draft is forgotten', () => {
-      keepDraft(left);
-      forgetDraft(TestBed.inject(ManagementTokens));
-      expect(halfMadeEvent()).toBeNull();
+      drafts().keep(left);
+      drafts().forget();
+      expect(drafts().halfMade()).toBeNull();
+    });
+  });
+
+  it('has an ID of its own, kept with it', () => {
+    drafts().keep(left);
+    expect(drafts().opening().id).toBe(left.id);
+
+    drafts().forget();
+    const next = drafts().opening().id;
+    expect(next).not.toBe(left.id);
+    expect(newDraft().id).not.toBe(next);
+  });
+
+  describe('once its event is created', () => {
+    it('is half made no more, and the wizard opens new', () => {
+      drafts().keep(left);
+
+      drafts().created(left);
+
+      expect(drafts().halfMade()).toBeNull();
+      expect(drafts().opening()).toEqual(empty());
+      expect(drafts().opening().id).not.toBe(left.id);
+    });
+
+    it.each([
+      ['another step', { ...left, step: 1, month: '2026-08' }],
+      ['no code waited for', { ...left, code: null }],
+      ['another email', { ...left, ending: { ...left.ending, email: 'bea@example.com' } }],
+      ['another name', { ...left, details: { ...left.details, organizerName: 'Bea' } }],
+      [
+        'spaces around what is written',
+        {
+          ...left,
+          details: { ...left.details, title: ' Cena de verano ' },
+          ending: { ...left.ending, note: `${left.ending.note}\n` },
+        },
+      ],
+    ])('stays so when it is kept again, the wizard open with %s', (_what, open) => {
+      drafts().keep(left);
+      drafts().created(left);
+
+      drafts().keep(open);
+
+      expect(drafts().halfMade()).toBeNull();
+    });
+
+    it.each([
+      ['title', { ...left, details: { ...left.details, title: 'Cena de otoño' } }],
+      ['dates', { ...left, dates: { ...left.dates, singles: ['2026-06-21'] } }],
+      ['deadline', { ...left, ending: { ...left.ending, deadline: null } }],
+      ['note', { ...left, ending: { ...left.ending, note: '' } }],
+      ['voting', { ...left, ending: { ...left.ending, anonymous: false } }],
+    ])('is half made again with another %s: it is another event', (_what, changed) => {
+      drafts().keep(left);
+      drafts().created(left);
+
+      drafts().keep(changed);
+
+      expect(drafts().halfMade()).not.toBeNull();
+      expect(drafts().opening()).toEqual(changed);
+    });
+
+    it('is half made no more either when it was changed meanwhile and that event was created first', () => {
+      const changed = { ...left, details: { ...left.details, title: 'Cena de otoño' } };
+      drafts().keep(changed);
+      drafts().created(changed);
+
+      drafts().created(left);
+
+      expect(drafts().halfMade()).toBeNull();
+    });
+
+    it('leaves alone the draft of another event, the same in all it holds', () => {
+      const other = { ...left, id: 'An0th3rDr4ft0fC3n4_-22' };
+      drafts().keep(left);
+      drafts().created(left);
+      drafts().keep(other);
+      expect(drafts().opening()).toEqual(other);
+
+      drafts().created(left);
+
+      expect(drafts().halfMade()).not.toBeNull();
+    });
+
+    it('tells whoever looks at the event half made', () => {
+      drafts().keep(left);
+      const halfMade = computed(() => drafts().halfMade());
+      expect(halfMade()).toEqual({ title: 'Cena de verano' });
+
+      drafts().created(left);
+
+      expect(halfMade()).toBeNull();
+      expect(drafts().creations()).toBe(1);
     });
   });
 
@@ -342,13 +437,13 @@ describe('the wizard draft', () => {
       },
     ],
   ])('opens a new wizard when this tab holds %s', (_what, written) => {
-    keepDraft(left);
+    drafts().keep(left);
     const key = sessionStorage.key(0) ?? '';
 
     sessionStorage.setItem(key, written(sessionStorage.getItem(key) ?? ''));
 
-    expect(openingDraft()).toEqual(newDraft());
-    expect(halfMadeEvent()).toBeNull();
+    expect(drafts().opening()).toEqual(empty());
+    expect(drafts().halfMade()).toBeNull();
   });
 
   it('goes on without a draft in a tab whose storage is refused', () => {
@@ -363,12 +458,13 @@ describe('the wizard draft', () => {
     });
 
     expect(() => {
-      keepDraft(left);
+      drafts().keep(left);
+      drafts().created(left);
     }).not.toThrow();
-    expect(openingDraft()).toEqual(newDraft());
-    expect(halfMadeEvent()).toBeNull();
+    expect(drafts().opening()).toEqual(empty());
+    expect(drafts().halfMade()).toBeNull();
     expect(() => {
-      forgetDraft(TestBed.inject(ManagementTokens));
+      drafts().forget();
     }).not.toThrow();
   });
 });

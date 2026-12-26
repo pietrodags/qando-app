@@ -16,7 +16,8 @@ import { installTestScreen } from '../../../test/media-queries';
 import { installMotionClock } from '../../../test/motion-clock';
 import { Motion } from '../../shared/ui/motion';
 import { type DateSelection, NO_DATES } from './date-selection';
-import { type CreatedEvent, type EventEnding, NO_ENDING, WizardFinish } from './wizard-finish';
+import { type EventEnding, NO_ENDING } from './wizard-draft';
+import { type CreatedEvent, WizardFinish } from './wizard-finish';
 import finishStyles from './wizard-finish.scss' with { loader: 'text' };
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
@@ -28,6 +29,7 @@ const created = {
 };
 const tokenOf = (request: TestRequest): string | null =>
   request.request.headers.get('X-Management-Token');
+const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 
 function settle(): Promise<void> {
@@ -88,6 +90,7 @@ describe('WizardFinish', () => {
       nameFor: ana.email,
       title: 'Cena de verano',
     });
+    fixture.componentRef.setInput('draftId', draftId);
     fixture.componentRef.setInput('selection', selection);
     fixture.componentRef.setInput('step', step);
     fixture.componentRef.setInput('ending', ending);
@@ -1058,6 +1061,21 @@ describe('WizardFinish', () => {
       expect(events).toEqual(['sending true', 'sending false']);
     });
 
+    it('keeps no management link of an event that an earlier send stored with another token', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      await render();
+      await create();
+
+      httpTesting
+        .expectOne(createRequest)
+        .flush({ ...created, opensWithAnotherToken: true }, { status: 201, statusText: 'Created' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBeNull();
+      expect(createdEvents).toHaveLength(1);
+    });
+
     it('tells the page the title as the event keeps it, without spaces at its edges', async () => {
       await render();
       fixture.componentRef.setInput('details', {
@@ -1114,6 +1132,7 @@ describe('WizardFinish', () => {
       const again = httpTesting.expectOne(createRequest);
       // The same token: if the first send did store the event, this one answers it again.
       expect(tokenOf(again)).toBe(tokenOf(first));
+      expect(again.request.headers.get('X-Draft-Id')).toBe(draftId);
       again.flush(created, { status: 201, statusText: 'Created' });
       await settle();
       expect(createdEvents).toHaveLength(1);

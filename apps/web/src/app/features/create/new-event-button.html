@@ -1,7 +1,7 @@
 <button
   type="button"
   class="plus"
-  [attr.aria-haspopup]="halfMade === null ? null : 'dialog'"
+  [attr.aria-haspopup]="halfMade() === null ? null : 'dialog'"
   [attr.aria-label]="'myEvents.create' | transloco"
   (click)="press()"
 >
@@ -11,7 +11,7 @@
   </svg>
 </button>
 
-@if (halfMade; as event) {
+@if (halfMade(); as event) {
   @for (question of questions(); track question) {
     @let heading = 'myEvents.halfMade.title' | transloco;
     <app-dialog [label]="heading" [ownAnswers]="true" (closed)="dismiss(question)">

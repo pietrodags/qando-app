@@ -1,11 +1,10 @@
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { NewEventButton } from './new-event-button';
-import { type WizardDraft, halfMadeEvent, keepDraft, newDraft, openingDraft } from './wizard-draft';
+import { type WizardDraft, WizardDrafts, newDraft } from './wizard-draft';
 import buttonStyles from './new-event-button.scss' with { loader: 'text' };
 
 @Component({ template: '' })
@@ -13,6 +12,14 @@ class Elsewhere {}
 
 @Component({ imports: [NewEventButton], template: '<app-new-event-button />' })
 class Host {}
+
+function drafts(): WizardDrafts {
+  return TestBed.inject(WizardDrafts);
+}
+
+function empty(): WizardDraft {
+  return { ...newDraft(), id: expect.any(String) as string };
+}
 
 function opened(): WizardDraft {
   return {
@@ -25,6 +32,7 @@ function opened(): WizardDraft {
 function halfMade(title = 'Cena de verano'): WizardDraft {
   return {
     ...newDraft(),
+    id: 'dR4fT0fC3n4D3v3r4n0_-1',
     step: 2,
     details: { organizerName: '', nameFor: '', title },
     dates: { singles: ['2099-07-06'], ranges: [], saved: [], times: {}, timed: false },
@@ -124,29 +132,29 @@ describe('NewEventButton', () => {
       await press(plus());
       expect(dialog()).toBeNull();
       expect(url()).toBe('/new');
-      expect(openingDraft()).toEqual(newDraft());
+      expect(drafts().opening()).toEqual(empty());
     });
 
     it("opens it empty, with no question, while nothing is written or chosen in the wizard, whatever its step, its month or the account's name", async () => {
-      keepDraft(opened());
+      drafts().keep(opened());
       await render();
       expect(plus().hasAttribute('aria-haspopup')).toBe(false);
       await press(plus());
       expect(dialog()).toBeNull();
       expect(url()).toBe('/new');
-      expect(openingDraft()).toEqual(newDraft());
+      expect(drafts().opening()).toEqual(empty());
     });
 
     it('leaves the draft as it is until it is pressed', async () => {
-      keepDraft(opened());
+      drafts().keep(opened());
       await render();
-      expect(openingDraft().details.organizerName).toBe('Ana');
+      expect(drafts().opening().details.organizerName).toBe('Ana');
     });
   });
 
   describe('with an event half made', () => {
     beforeEach(() => {
-      keepDraft(halfMade());
+      drafts().keep(halfMade());
     });
 
     it('is a button that asks, the same icon alone named for screen readers', async () => {
@@ -180,7 +188,7 @@ describe('NewEventButton', () => {
     });
 
     it('names the event by its title as written, never as markup', async () => {
-      keepDraft(halfMade('<b>Cena</b> & copas'));
+      drafts().keep(halfMade('<b>Cena</b> & copas'));
       await render();
       await press(plus());
       const line = dialog()?.querySelector('p');
@@ -191,7 +199,7 @@ describe('NewEventButton', () => {
     });
 
     it('asks the same without a title, naming it "Tu evento"', async () => {
-      keepDraft(halfMade('   '));
+      drafts().keep(halfMade('   '));
       await render();
       expect(plus().getAttribute('aria-haspopup')).toBe('dialog');
       await press(plus());
@@ -201,7 +209,7 @@ describe('NewEventButton', () => {
       );
       await press(answer('Empezar otro'));
       expect(url()).toBe('/new');
-      expect(openingDraft()).toEqual(newDraft());
+      expect(drafts().opening()).toEqual(empty());
     });
 
     it('"Acabarlo" opens the wizard where it was left', async () => {
@@ -210,7 +218,7 @@ describe('NewEventButton', () => {
       await press(answer('Acabarlo'));
 
       expect(url()).toBe('/new');
-      expect(openingDraft()).toEqual(halfMade());
+      expect(drafts().opening()).toEqual(halfMade());
     });
 
     it('"Empezar otro" deletes it and opens the wizard empty', async () => {
@@ -219,19 +227,39 @@ describe('NewEventButton', () => {
       await press(answer('Empezar otro'));
 
       expect(url()).toBe('/new');
-      expect(halfMadeEvent()).toBeNull();
-      expect(openingDraft()).toEqual(newDraft());
+      expect(drafts().halfMade()).toBeNull();
+      expect(drafts().opening()).toEqual(empty());
     });
 
-    it('"Empezar otro" has the same event made again take a management token of its own', async () => {
-      const tokens = TestBed.inject(ManagementTokens);
-      const event = '{"title":"Cena de verano"}';
-      const first = tokens.toSend(event, 'ana@example.com');
+    it('"Empezar otro" opens another draft: the same event made again is another one', async () => {
       await render();
       await press(plus());
       await press(answer('Empezar otro'));
 
-      expect(tokens.toSend(event, 'ana@example.com')).not.toBe(first);
+      expect(drafts().opening().id).not.toBe(halfMade().id);
+    });
+
+    it('opens the wizard empty, with no question, once the event is created while its page is open', async () => {
+      await render();
+      drafts().created(halfMade());
+      await fixture.whenStable();
+
+      expect(plus().hasAttribute('aria-haspopup')).toBe(false);
+      await press(plus());
+      expect(dialog()).toBeNull();
+      expect(url()).toBe('/new');
+      expect(drafts().opening()).toEqual(empty());
+    });
+
+    it('takes its question away once the event it names is created', async () => {
+      await render();
+      await press(plus());
+
+      drafts().created(halfMade());
+      await fixture.whenStable();
+
+      expect(dialog()).toBeNull();
+      expect(url()).toBe('/my-events');
     });
 
     it('closed without an answer, stays on its page with the event kept, and asks again', async () => {
@@ -243,7 +271,7 @@ describe('NewEventButton', () => {
 
       expect(dialog()).toBeNull();
       expect(url()).toBe('/my-events');
-      expect(openingDraft()).toEqual(halfMade());
+      expect(drafts().opening()).toEqual(halfMade());
 
       await press(plus());
       expect(dialog()?.hasAttribute('open')).toBe(true);

@@ -5,6 +5,7 @@ import {
   createEvent,
   createEventOnce,
   type EventInput,
+  type EventSending,
   type NewEvents,
   type OnceStored,
 } from './create-event.js';
@@ -17,7 +18,10 @@ const links: EventCreated = {
   resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
 };
 
-const token = 'Zx81aB2cD4eF6gH8iJ0kLm';
+const sending: EventSending = {
+  managementToken: 'Zx81aB2cD4eF6gH8iJ0kLm',
+  draftId: 'dR4fT0fC3n4D3v3r4n0_-1',
+};
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
 
@@ -33,10 +37,10 @@ const cena: EventInput = {
 const unnamed: EventInput = { ...cena, organizerName: undefined };
 
 function storedEvents(answer: EventCreated | 'taken' = links, accountName = 'Ana') {
-  const stored: { ownerId: string; managementToken: string; event: NewEvent; name: string }[] = [];
+  const stored: { ownerId: string; sending: EventSending; event: NewEvent; name: string }[] = [];
   const newEvents: NewEvents = {
-    create: (ownerId, managementToken, event, name) => {
-      stored.push({ ownerId, managementToken, event, name });
+    create: (ownerId, sent, event, name) => {
+      stored.push({ ownerId, sending: sent, event, name });
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('Not created once in this test')),
@@ -46,13 +50,13 @@ function storedEvents(answer: EventCreated | 'taken' = links, accountName = 'Ana
 }
 
 describe('createEvent', () => {
-  it('stores the event as the domain checked it, owned by the account with its token, and the name for an account without one, and answers its links', async () => {
+  it('stores the event as the domain checked it, owned by the account, as it was sent, and the name for an account without one, and answers its links', async () => {
     const { stored, newEvents } = storedEvents(links, '');
 
     const creation = await createEvent(
       newEvents,
       'ana',
-      token,
+      sending,
       { ...cena, organizerName: ' Ana ' },
       morning,
     );
@@ -61,7 +65,7 @@ describe('createEvent', () => {
     expect(stored).toEqual([
       {
         ownerId: 'ana',
-        managementToken: token,
+        sending,
         name: 'Ana',
         event: {
           title: 'Cena de verano',
@@ -86,7 +90,7 @@ describe('createEvent', () => {
     const creation = await createEvent(
       newEvents,
       'ana',
-      token,
+      sending,
       { ...cena, organizerName: 'A', options: [wholeDay('2026-06-14'), coffee] },
       morning,
     );
@@ -110,7 +114,7 @@ describe('createEvent', () => {
       const creation = await createEvent(
         newEvents,
         'ana',
-        token,
+        sending,
         { ...cena, organizerName },
         morning,
       );
@@ -129,7 +133,7 @@ describe('createEvent', () => {
     const creation = await createEvent(
       newEvents,
       'ana',
-      token,
+      sending,
       { ...cena, organizerName },
       morning,
     );
@@ -141,7 +145,7 @@ describe('createEvent', () => {
   it('refuses a token that holds an event of another account', async () => {
     const { newEvents } = storedEvents('taken');
 
-    const creation = await createEvent(newEvents, 'ana', token, cena, morning);
+    const creation = await createEvent(newEvents, 'ana', sending, cena, morning);
 
     expect(creation).toEqual({
       status: 'rejected',
@@ -153,12 +157,12 @@ describe('createEvent', () => {
     const { stored, newEvents } = storedEvents();
     const options = [wholeDay('2026-06-14')];
 
-    const madrid = await createEvent(newEvents, 'ana', token, { ...cena, options }, morning);
+    const madrid = await createEvent(newEvents, 'ana', sending, { ...cena, options }, morning);
     // 10:00 in Madrid is 21:00 of the 14th in Pago Pago (UTC−11).
     const pacific = await createEvent(
       newEvents,
       'ana',
-      token,
+      sending,
       { ...cena, timeZone: 'Pacific/Pago_Pago', deadline: '2026-06-14', options },
       morning,
     );

@@ -572,6 +572,15 @@ Then('I do not see {string}', async ({ page }, text: string) => {
 const createButton = (page: Page): Locator =>
   page.getByRole('main').getByRole('button', { name: 'Crear un evento', exact: true });
 
+Then('the round "+" under my events will ask about an event half made', async ({ page }) => {
+  await expect(createButton(page)).toHaveAttribute('aria-haspopup', 'dialog');
+});
+
+Then('the round "+" under my events will ask nothing', async ({ page }) => {
+  await expect(createButton(page)).toBeVisible();
+  await expect(createButton(page)).not.toHaveAttribute('aria-haspopup');
+});
+
 When('I press the round "+" under my events', async ({ page }) => {
   await expect(createButton(page)).toHaveText('');
   await createButton(page).click();

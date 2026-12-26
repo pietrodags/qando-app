@@ -1324,6 +1324,34 @@ Feature: Create an event with date and time options
     Then I see the "¡Hecho!" step with the participation link
     And I own exactly one event
 
+  Scenario: An event whose answer was lost is created once after signing out and in again
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I have chosen the date "2026-07-06"
+    And the answer to the next "Crear" will be lost once the event is stored
+    When I press "Crear"
+    Then I see an error with "Reintentar"
+    When I press "Cerrar sesión" under my email
+    And I type the email "ana@example.com" in the last step
+    And 30 seconds have passed
+    And I press "Crear"
+    And I type the code emailed to "ana@example.com"
+    Then I see the "¡Hecho!" step with the participation link
+    And I own exactly one event
+    And "ana@example.com" receives one summary email for "Cena de verano"
+
+  Scenario: An event created once its wizard was left is half made no more
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I have chosen the date "2026-07-06"
+    When I press "Crear", and the event is stored but its answer held back
+    And I choose "Mis eventos" in the header menu
+    Then the round "+" under my events will ask about an event half made
+    When the answer held back arrives
+    Then the round "+" under my events will ask nothing
+    When I press the round "+" under my events
+    Then I am on step 1
+    And the title field holds ""
+    And I own exactly one event
+
   Scenario: Once the event is created, a reload opens a new wizard, which reads my name
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have chosen the date "2026-07-06"

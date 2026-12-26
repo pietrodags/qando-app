@@ -9,7 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
-import { ManagementTokens, type SessionEnd } from './management-tokens';
+import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
 /**
@@ -17,6 +17,8 @@ import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
  * yet. `expired`: a request found that the session had already ended.
  */
 type SessionChange = 'signed-in' | 'signing-out' | SessionEnd;
+
+type SessionEnd = 'signed-out' | 'expired';
 
 const CHANNEL = 'qando.session';
 
@@ -270,7 +272,7 @@ export class Session {
     this.turn++;
     this.onItsWay = false;
     this.hasAnswer.set(true);
-    this.managementTokens.forgetInThisTab(how);
+    this.managementTokens.forgetInThisTab();
     this.known.set(null);
   }
 

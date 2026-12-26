@@ -68,6 +68,16 @@ describe('create event contract', () => {
     }
   });
 
+  it('takes beside it the ID of the draft the event is sent from, which may be missing', () => {
+    const headers = { 'x-management-token': 'A0_-'.repeat(6), 'x-draft-id': 'b1_-'.repeat(6) };
+    expect(createEventHeadersSchema.parse(headers)).toEqual(headers);
+    for (const id of ['', 'b'.repeat(21), 'b'.repeat(65), `${'b'.repeat(22)}!`]) {
+      expect(createEventHeadersSchema.safeParse({ ...headers, 'x-draft-id': id }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it('answers the new event’s participation and results IDs, never its management token', () => {
     const created = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
@@ -75,6 +85,18 @@ describe('create event contract', () => {
     };
     expect(eventCreatedSchema.parse({ ...created, managementToken: 'a'.repeat(22) })).toEqual(
       created,
+    );
+  });
+
+  it('says only of an event that another management token opens that it is so', () => {
+    const links = {
+      participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
+      resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
+    };
+    const repeated = { ...links, opensWithAnotherToken: true };
+    expect(eventCreatedSchema.parse(repeated)).toEqual(repeated);
+    expect(eventCreatedSchema.safeParse({ ...links, opensWithAnotherToken: false }).success).toBe(
+      false,
     );
   });
 

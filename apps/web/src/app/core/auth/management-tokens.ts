@@ -4,16 +4,6 @@ import { markedSignedIn } from './signed-in-mark';
 
 const KEY_PREFIX = 'qando.managementToken.';
 
-const SENT_KEY = 'qando.sentEvent';
-
-interface SentEvent {
-  readonly token: string;
-  readonly event: string;
-  readonly account: string;
-}
-
-export type SessionEnd = 'signed-out' | 'expired';
-
 /**
  * One token per event created in this browser or opened from a management link that carries one. A
  * browser that refuses its storage (blocked site data) keeps them for the page alone. Signing out
@@ -22,13 +12,8 @@ export type SessionEnd = 'signed-out' | 'expired';
 @Service()
 export class ManagementTokens {
   private readonly unstored = new Map<string, string>();
-  private sent = storedSent();
+  private sent: { readonly token: string; readonly event: string } | null = null;
   private readonly awaited = new Set<string>();
-
-  constructor() {
-    // Another tab may have signed out while this one was not there to hear it.
-    if (!markedSignedIn()) this.forgetSent();
-  }
 
   keep(eventId: string, token: string): void {
     try {
@@ -40,20 +25,14 @@ export class ManagementTokens {
   }
 
   /**
-   * The token to create `event` with, for the account of that email: the same one while the same
-   * event is sent again, as an answer lost on the way may be of an event created.
+   * The token to create an event with: the same one while the same `event` is sent again, as an
+   * answer lost on the way may be of an event created. On this page alone until `keepSent`: a
+   * reload or the end of the session loses it.
    */
-  toSend(event: string, account: string): string {
-    if (this.sent?.event !== event || this.sent.account !== account) {
-      this.sent = { token: newCapabilityToken(), event, account };
-    }
+  toSend(event: string): string {
+    if (this.sent?.event !== event) this.sent = { token: newCapabilityToken(), event };
     const { token } = this.sent;
     this.awaited.add(token);
-    try {
-      sessionStorage.setItem(SENT_KEY, JSON.stringify(this.sent));
-    } catch {
-      // Sent again after a reload, it is another event.
-    }
     return token;
   }
 
@@ -66,25 +45,17 @@ export class ManagementTokens {
   /** The next event sent takes a token of its own, even the same event. */
   forgetSent(): void {
     this.sent = null;
-    try {
-      sessionStorage.removeItem(SENT_KEY);
-    } catch {
-      // A storage that refuses to be used kept nothing.
-    }
   }
 
   of(eventId: string): string | null {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /**
-   * What this tab alone holds; `keepSent` then keeps nothing of what is still to be answered. The
-   * event last sent may be sent again after a session that expired, with its token.
-   */
-  forgetInThisTab(end: SessionEnd): void {
+  /** What this tab alone holds; `keepSent` then keeps nothing of what is still to be answered. */
+  forgetInThisTab(): void {
     this.unstored.clear();
     this.awaited.clear();
-    if (end === 'signed-out') this.forgetSent();
+    this.forgetSent();
   }
 
   forgetStored(): void {
@@ -95,14 +66,6 @@ export class ManagementTokens {
         // The others are still removed.
       }
     }
-  }
-}
-
-function storedSent(): SentEvent | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(SENT_KEY) ?? 'null') as SentEvent | null;
-  } catch {
-    return null;
   }
 }
 

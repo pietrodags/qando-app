@@ -70,7 +70,7 @@ describe('event emails against PostgreSQL', () => {
     const owner = await storeUser(db);
     const links = await createNewEvents(db, () => morning).create(
       owner,
-      newCapabilityToken(),
+      { managementToken: newCapabilityToken() },
       cena,
       'Ana',
     );

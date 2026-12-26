@@ -10,9 +10,11 @@ import { type MotionClock, installMotionClock } from '../../../test/motion-clock
 import { type TestResizeObserver, installResizeObserver } from '../../../test/resize-observer';
 import { Motion } from '../../shared/ui/motion';
 import { type DateSelection, NO_DATES } from './date-selection';
-import { NO_ENDING, WizardFinish } from './wizard-finish';
+import { NO_ENDING } from './wizard-draft';
+import { WizardFinish } from './wizard-finish';
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
+const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 const FAILED = { error: { code: 'INTERNAL', message: 'x', details: [] } };
 
@@ -71,6 +73,7 @@ describe('The motion of the last step', () => {
       nameFor: ana.email,
       title: 'Cena de verano',
     });
+    fixture.componentRef.setInput('draftId', draftId);
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', NO_ENDING);

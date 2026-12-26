@@ -13,13 +13,8 @@ import { WholeNavigation } from '../../core/auth/whole-navigation';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { type DateSelection, NO_DATES } from './date-selection';
-import {
-  type CodeWait,
-  type CreatedEvent,
-  type EventEnding,
-  NO_ENDING,
-  WizardFinish,
-} from './wizard-finish';
+import { type CodeWait, type EventEnding, NO_ENDING } from './wizard-draft';
+import { type CreatedEvent, WizardFinish } from './wizard-finish';
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
 const nameless = { ...ana, name: '' };
@@ -33,6 +28,7 @@ const created = {
   participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
   resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
 };
+const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 const now = new Date(2026, 10, 20, 12).getTime();
 
@@ -104,6 +100,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       nameFor,
       title: 'Cena de verano',
     });
+    fixture.componentRef.setInput('draftId', draftId);
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', ending);
@@ -1026,7 +1023,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(alerts()).toEqual(['No hemos podido enviarte el código. Inténtalo de nuevo.']);
     });
 
-    it('sends the same event with another management token once signed out and in again', async () => {
+    it('sends the same event from the same draft, with another management token, once signed out and in again', async () => {
       await render({ account: ana });
       await click(button('Crear'));
       const first = httpTesting.expectOne(createRequest);
@@ -1043,6 +1040,8 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(again.request.headers.get('X-Management-Token')).not.toBe(
         first.request.headers.get('X-Management-Token'),
       );
+      expect(first.request.headers.get('X-Draft-Id')).toBe(draftId);
+      expect(again.request.headers.get('X-Draft-Id')).toBe(draftId);
       again.flush(created);
       await pass();
     });

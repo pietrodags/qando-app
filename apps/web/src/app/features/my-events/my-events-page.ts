@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   type ElementRef,
   inject,
   signal,
@@ -17,6 +18,7 @@ import { ErrorState } from '../../shared/ui/error-state';
 import { backTrail } from '../../shared/ui/back-link';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { NewEventButton } from '../create/new-event-button';
+import { WizardDrafts } from '../create/wizard-draft';
 import { longDate } from '../vote/display';
 
 interface Row {
@@ -52,6 +54,16 @@ export class MyEventsPage {
 
   constructor() {
     signInAgainOnceEnded(this.sessionEnded, '/my-events');
+    // An event sent as the wizard was left may be stored after the list was read.
+    const { creations } = inject(WizardDrafts);
+    let listed = creations();
+    effect(() => {
+      const created = creations();
+      // A reading on its way may be of before too: a resource is not read again until it ends.
+      if (created === listed || this.events.isLoading()) return;
+      listed = created;
+      this.events.reload();
+    });
     afterRenderEffect(() => {
       this.measure();
     });

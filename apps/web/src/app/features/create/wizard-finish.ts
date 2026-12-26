@@ -55,25 +55,7 @@ import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
-import type { EventDetails } from './wizard-draft';
-
-export interface EventEnding {
-  /** The deadline the organizer chose, `YYYY-MM-DD`; `null` while it is the suggested one. */
-  readonly deadline: string | null;
-  readonly note: string;
-  readonly anonymous: boolean;
-  /** Asked without a session only: the sign-in code goes to it. */
-  readonly email: string;
-}
-
-export const NO_ENDING: EventEnding = { deadline: null, note: '', anonymous: false, email: '' };
-
-export interface CodeWait {
-  readonly email: string;
-  /** When another code may be asked, in milliseconds since the epoch. */
-  readonly resendAt: number;
-  readonly sessionExpired: boolean;
-}
+import { type CodeWait, type EventDetails, type EventEnding, WizardDrafts } from './wizard-draft';
 
 export interface CreatedEvent {
   readonly participationId: string;
@@ -110,6 +92,7 @@ export interface CreatedEvent {
   },
 })
 export class WizardFinish {
+  readonly draftId = input.required<string>();
   readonly details = model.required<EventDetails>();
   readonly selection = input.required<DateSelection>();
   readonly step = input.required<number>();
@@ -122,6 +105,7 @@ export class WizardFinish {
 
   private readonly api = inject(ApiClient);
   private readonly tokens = inject(ManagementTokens);
+  private readonly drafts = inject(WizardDrafts);
   private readonly session = inject(Session);
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
@@ -467,8 +451,14 @@ export class WizardFinish {
     // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
     const deadline = this.deadline();
-    const { title, organizerName } = this.details();
-    const { note, anonymous } = this.ending();
+    const drafted = {
+      id: this.draftId(),
+      details: this.details(),
+      dates: this.selection(),
+      ending: this.ending(),
+    };
+    const { title, organizerName } = drafted.details;
+    const { note, anonymous } = drafted.ending;
     const event = {
       title,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -477,7 +467,7 @@ export class WizardFinish {
       anonymous,
       options: this.options(),
     };
-    const token = this.tokens.toSend(JSON.stringify(event), account.email);
+    const token = this.tokens.toSend(JSON.stringify([drafted.id, account.email, event]));
     try {
       if (this.asksName()) {
         this.naming.set(true);
@@ -486,10 +476,11 @@ export class WizardFinish {
       }
       const answer = await this.api.send(createEventEndpoint, {
         params: {},
-        headers: { 'x-management-token': token },
+        headers: { 'x-management-token': token, 'x-draft-id': drafted.id },
         body: event,
       });
-      this.tokens.keepSent(answer.participationId, token);
+      if (!answer.opensWithAnotherToken) this.tokens.keepSent(answer.participationId, token);
+      this.drafts.created(drafted);
       return { participationId: answer.participationId, deadline, title: title.trim() };
     } catch (error) {
       if (apiError(createEventEndpoint, error)?.status === 401) return 'signed-out';

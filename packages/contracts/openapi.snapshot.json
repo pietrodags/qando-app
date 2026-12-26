@@ -629,6 +629,16 @@
             },
             "required": true,
             "description": "The token of the new event’s management link; only its hash is stored. Sending it again stores no second event and gets the same answer."
+          },
+          {
+            "in": "header",
+            "name": "x-draft-id",
+            "schema": {
+              "description": "The ID of the draft the event is sent from, at random. The same event sent again from it by the same account is the one stored, whatever the token; without it, only the same token says so.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            },
+            "description": "The ID of the draft the event is sent from, at random. The same event sent again from it by the same account is the one stored, whatever the token; without it, only the same token says so."
           }
         ],
         "requestBody": {
@@ -643,7 +653,7 @@
         },
         "responses": {
           "201": {
-            "description": "The event is created (or was, by a send of the account with this token)",
+            "description": "The event is created (or was, by a send of the account with this token or from this draft)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3973,6 +3983,11 @@
           "resultsId": {
             "type": "string",
             "description": "The ID of the results link."
+          },
+          "opensWithAnotherToken": {
+            "description": "Only for a send that repeats an earlier one, made with another management token: that one opens the event, and the one just sent does not.",
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -3980,7 +3995,7 @@
           "resultsId"
         ],
         "additionalProperties": false,
-        "description": "The new event’s links, with the management token the page sent; the same answer for a repeated send."
+        "description": "The new event’s links, with the management token the page sent; the same links for a repeated send."
       },
       "EventRejected": {
         "type": "object",

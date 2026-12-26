@@ -10,7 +10,7 @@ import {
   testSessionCookie,
   testTrustedOrigin,
 } from '../../test/test-dependencies.js';
-import type { NewEvents } from './create-event.js';
+import type { EventSending, NewEvents } from './create-event.js';
 
 // 10:00 in Madrid on 15 June 2026.
 const morning = new Date('2026-06-15T08:00:00Z');
@@ -21,6 +21,7 @@ const links: EventCreated = {
 };
 
 const token = 'Zx81aB2cD4eF6gH8iJ0kLm';
+const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
 
@@ -34,10 +35,10 @@ const cena = {
 };
 
 function recordingNewEvents(answer: EventCreated | 'taken' = links) {
-  const created: { ownerId: string; managementToken: string; event: NewEvent; name: string }[] = [];
+  const created: { ownerId: string; sending: EventSending; event: NewEvent; name: string }[] = [];
   const newEvents: NewEvents = {
-    create: (ownerId, managementToken, event, name) => {
-      created.push({ ownerId, managementToken, event, name });
+    create: (ownerId, sending, event, name) => {
+      created.push({ ownerId, sending, event, name });
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('The page always sends a token')),
@@ -72,7 +73,7 @@ describe('POST /api/events', () => {
     expect(created).toEqual([
       {
         ownerId: 'ana',
-        managementToken: token,
+        sending: { managementToken: token, draftId: undefined },
         name: 'Ana',
         event: {
           title: 'Cena de verano',
@@ -85,6 +86,29 @@ describe('POST /api/events', () => {
         },
       },
     ]);
+  });
+
+  it('stores the event with the draft it is sent from, and tells when another token opens it', async () => {
+    const answered: EventCreated = { ...links, opensWithAnotherToken: true };
+    const { created, newEvents } = recordingNewEvents(answered);
+
+    const response = await create(newEvents, cena).set('X-Draft-Id', draftId);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual(answered);
+    expect(created.map(({ sending }) => sending)).toEqual([{ managementToken: token, draftId }]);
+  });
+
+  it('refuses the ID of a draft of another shape, naming the header', async () => {
+    const { created, newEvents } = recordingNewEvents();
+
+    const response = await create(newEvents, cena).set('X-Draft-Id', 'short');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      error: { details: [{ code: 'INVALID_FIELD', in: 'header', path: ['x-draft-id'] }] },
+    });
+    expect(created).toEqual([]);
   });
 
   it('refuses a request without a session, or with one that ended, before reading its body', async () => {
