@@ -72,10 +72,18 @@ describe('POST /api/events against PostgreSQL', () => {
     await database.drop();
   });
 
+  const lastUpdate = new Date('2026-06-01T08:00:00Z');
+
   /** As a sign-in without a name leaves it: verified, named `''` until its first event. */
   async function storeAccount(name = ''): Promise<string> {
     const id = randomUUID();
-    await db.insert(users).values({ id, name, email: `${id}@example.com`, emailVerified: true });
+    await db.insert(users).values({
+      id,
+      name,
+      email: `${id}@example.com`,
+      emailVerified: true,
+      updatedAt: lastUpdate,
+    });
     return id;
   }
 
@@ -111,8 +119,15 @@ describe('POST /api/events against PostgreSQL', () => {
       .innerJoin(events, eq(events.id, notifications.eventId))
       .where(eq(events.ownerId, accountId));
 
-  const nameOf = async (accountId: string) =>
-    (await db.select({ name: users.name }).from(users).where(eq(users.id, accountId)))[0]?.name;
+  const accountOf = async (accountId: string) =>
+    (
+      await db
+        .select({ name: users.name, updatedAt: users.updatedAt })
+        .from(users)
+        .where(eq(users.id, accountId))
+    )[0];
+
+  const nameOf = async (accountId: string) => (await accountOf(accountId))?.name;
 
   const optionsOf = async (accountId: string) =>
     await db
@@ -221,25 +236,33 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  it('gives the account the name the event is sent with, whether it had one or not', async () => {
-    const unnamed = await storeAccount();
-    const named = await storeAccount('Ana María');
+  it('gives the name it is sent with to an account without one, stamped as changed', async () => {
+    const ana = await storeAccount();
 
-    await createAs(unnamed, { ...cena, organizerName: '  Ana ' });
-    await createAs(named, cena);
+    await createAs(ana, { ...cena, organizerName: '  Ana ' });
 
-    expect(await nameOf(unnamed)).toBe('Ana');
-    expect(await nameOf(named)).toBe('Ana');
+    const account = await accountOf(ana);
+    expect(account?.name).toBe('Ana');
+    expect(account?.updatedAt.getTime()).toBeGreaterThan(lastUpdate.getTime());
   });
 
-  it('keeps the name of the account for an event sent without one', async () => {
-    const ana = await storeAccount('Ana María');
+  it.each([
+    ['another, from a page opened before it changed', 'Ana'],
+    ['none', undefined],
+  ])(
+    'goes in the name of an account that has one, left as it was, when sent with %s',
+    async (_case, organizerName) => {
+      const ana = await storeAccount('Ana María');
 
-    const response = await createAs(ana, { ...cena, organizerName: undefined });
+      const response = await createAs(ana, { ...cena, organizerName });
 
-    expect(response.status).toBe(201);
-    expect(await nameOf(ana)).toBe('Ana María');
-  });
+      expect(response.status).toBe(201);
+      expect(await accountOf(ana)).toEqual({ name: 'Ana María', updatedAt: lastUpdate });
+      const { participationId } = response.body as EventCreated;
+      const voting = await request(app()).get(`/api/public/events/${participationId}`);
+      expect(voting.body).toMatchObject({ organizerName: 'Ana María' });
+    },
+  );
 
   it('gives every event links of its own', async () => {
     const ana = await storeAccount();
@@ -541,24 +564,39 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  describe('the name of an account without one', () => {
+  describe('the name of the account', () => {
+    const rules = { sameWithinMs: 0, atMost: { count: 10, withinMs: 60_000 } };
+
+    const checked = () => {
+      const validation = validateNewEvent(cena, morning);
+      if (!validation.ok) throw new Error('The event of the test breaks a rule');
+      return validation.event;
+    };
+
     it('is the first an assistant gives, of two calls at once too, and each answers the one kept', async () => {
       const ana = await storeAccount();
       const newEvents = createNewEvents(db, () => morning);
-      const rules = { sameWithinMs: 0, atMost: { count: 10, withinMs: 60_000 } };
-      const validation = validateNewEvent(cena, morning);
-      if (!validation.ok) throw new Error('The event of the test breaks a rule');
-      const { event } = validation;
 
       const before = await newEvents.accountName(ana);
       const stored = await Promise.all(
-        ['Ana', 'Bea'].map((name) => newEvents.createOnce(ana, event, name, rules)),
+        ['Ana', 'Bea'].map((name) => newEvents.createOnce(ana, checked(), name, rules)),
       );
 
       const kept = await newEvents.accountName(ana);
       expect(before).toBe('');
       expect(['Ana', 'Bea']).toContain(kept);
       expect(stored).toMatchObject([{ organizerName: kept }, { organizerName: kept }]);
+    });
+
+    it('is not changed by an event checked while the account had none, from the web or an assistant', async () => {
+      const ana = await storeAccount('Ana María');
+      const newEvents = createNewEvents(db, () => morning);
+
+      await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
+      const once = await newEvents.createOnce(ana, checked(), 'Ana', rules);
+
+      expect(once).toMatchObject({ organizerName: 'Ana María' });
+      expect(await accountOf(ana)).toEqual({ name: 'Ana María', updatedAt: lastUpdate });
     });
   });
 

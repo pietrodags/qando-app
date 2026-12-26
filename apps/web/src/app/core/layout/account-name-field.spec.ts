@@ -100,6 +100,13 @@ describe('AccountNameField', () => {
     return sent();
   }
 
+  async function notSaved(request: TestRequest): Promise<void> {
+    request.error(new ProgressEvent('error'));
+    await settle();
+    httpTesting.expectOne('/api/auth/session').flush(ana);
+    await settle();
+  }
+
   async function answered(): Promise<void> {
     await settle();
     await fixture.whenStable();
@@ -202,7 +209,7 @@ describe('AccountNameField', () => {
   it('says a name not saved, keeping what was typed, and saves it when pressed again', async () => {
     await render();
 
-    (await saveUnanswered('Ana María')).error(new ProgressEvent('error'));
+    await notSaved(await saveUnanswered('Ana María'));
     await answered();
 
     expect(said()).toBe('No se ha podido guardar tu nombre. Inténtalo de nuevo.');
@@ -222,7 +229,7 @@ describe('AccountNameField', () => {
 
   it('says nothing more of a name not saved once another is typed', async () => {
     await render();
-    (await saveUnanswered('Ana María')).error(new ProgressEvent('error'));
+    await notSaved(await saveUnanswered('Ana María'));
     await answered();
 
     await type('Ana M.');
@@ -242,7 +249,6 @@ describe('AccountNameField', () => {
     expect(element().querySelector('.spinner')).not.toBeNull();
     save().click();
     await settle();
-    // `verify` would find a second request.
     httpTesting.expectNone('/api/me');
     request.flush({ ...ana, name: 'Ana María' });
     await answered();
@@ -281,37 +287,32 @@ describe('AccountNameField', () => {
     await answered();
   });
 
-  it('says it on the page when the name was not saved once the menu is closed, and nothing when it was', async () => {
+  it('says it on the page when the name was not saved once the menu is closed', async () => {
     await render();
-    const toast = vi.spyOn(TestBed.inject(Toaster), 'show');
     const request = await saveUnanswered('Ana María');
     fixture.destroy();
-    request.flush({ ...ana, name: 'Ana María' });
-    await settle();
-    expect(toast).not.toHaveBeenCalled();
-    expect(closed).toBe(0);
-    TestBed.resetTestingModule();
 
-    TestBed.configureTestingModule({
-      imports: [AccountNameField],
-      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting()],
-    });
-    httpTesting = TestBed.inject(HttpTestingController);
-    await render();
-    const later = vi.spyOn(TestBed.inject(Toaster), 'show');
-    const lost = await saveUnanswered('Ana María');
-    fixture.destroy();
-    lost.error(new ProgressEvent('error'));
-    await settle();
+    await notSaved(request);
 
-    expect(later).toHaveBeenCalledExactlyOnceWith(
+    expect(TestBed.inject(Toaster).message()).toBe(
       'No se ha podido guardar tu nombre. Inténtalo de nuevo.',
     );
   });
 
+  it('says nothing when the name was saved once the menu is closed', async () => {
+    await render();
+    const request = await saveUnanswered('Ana María');
+    fixture.destroy();
+
+    request.flush({ ...ana, name: 'Ana María' });
+    await settle();
+
+    expect(TestBed.inject(Toaster).message()).toBeNull();
+    expect(closed).toBe(0);
+  });
+
   it('says that the session had ended, when the server knew none any more', async () => {
     await render();
-    const toast = vi.spyOn(TestBed.inject(Toaster), 'show');
 
     (await saveUnanswered('Ana María')).flush(
       { error: { code: 'UNAUTHENTICATED', message: 'No session', details: [] } },
@@ -319,7 +320,7 @@ describe('AccountNameField', () => {
     );
     await answered();
 
-    expect(toast).toHaveBeenCalledExactlyOnceWith(
+    expect(TestBed.inject(Toaster).message()).toBe(
       'Tu sesión ha caducado. Entra de nuevo para cambiar tu nombre.',
     );
     expect(TestBed.inject(Session).account()).toBeNull();

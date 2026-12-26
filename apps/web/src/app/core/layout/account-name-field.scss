@@ -12,7 +12,7 @@
 .field {
   box-sizing: border-box;
   flex: 1;
-  // The menu is as wide as its widest text: neither the field nor what it says widens it.
+  // The menu is as wide as its widest text: the field does not widen it.
   width: 0;
   min-width: 0;
   height: var(--q-account-menu-button-size);
@@ -40,15 +40,7 @@
 }
 
 .said p {
-  box-sizing: border-box;
-  width: 0;
-  min-width: 100%;
-  margin: 0;
-  padding: var(--q-space-2) var(--q-space-7) var(--q-space-3);
-  color: var(--q-on-notice-error);
-  font-size: var(--q-fs-sm);
-  font-weight: var(--q-fw-bold);
-  line-height: var(--q-lh-normal);
+  @include account-row.failure;
 }
 
 @keyframes spin {

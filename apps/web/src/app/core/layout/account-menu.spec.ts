@@ -1,7 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { literalValues } from '../../../styles/token-usage';
 import { Toaster } from '../../shared/ui/toast';
@@ -27,8 +32,9 @@ describe('AccountMenu', () => {
   let httpTesting: HttpTestingController;
   let outside: HTMLButtonElement;
 
-  beforeEach(() => {
+  function configure(deferBlockBehavior: DeferBlockBehavior): void {
     TestBed.configureTestingModule({
+      deferBlockBehavior,
       imports: [AccountMenu],
       providers: [
         provideI18n(),
@@ -38,6 +44,10 @@ describe('AccountMenu', () => {
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
+  }
+
+  beforeEach(() => {
+    configure(DeferBlockBehavior.Playthrough);
     outside = document.createElement('button');
     document.body.append(outside);
   });
@@ -346,6 +356,23 @@ describe('AccountMenu', () => {
 
       expect(field()).toBeNull();
       expect(document.activeElement).toBe(item('Mis eventos'));
+    });
+
+    it('says so once the pencil is pressed when the field’s code could not be loaded, the name in its place', async () => {
+      TestBed.resetTestingModule();
+      configure(DeferBlockBehavior.Manual);
+      await render();
+      await open();
+      const [block] = await fixture!.getDeferBlocks();
+      await block!.render(DeferBlockState.Error);
+      expect(menu()!.querySelector('[role="alert"]')).toBeNull();
+
+      await edit();
+
+      expect(name()?.textContent.trim()).toBe('Ana');
+      expect(menu()!.querySelector('[role="alert"]')?.textContent.trim()).toBe(
+        'No se ha podido cargar. Recarga la página e inténtalo de nuevo.',
+      );
     });
 
     it('is left as it was with Escape, the menu still open; another one closes it', async () => {

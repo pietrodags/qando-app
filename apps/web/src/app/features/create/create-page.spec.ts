@@ -636,8 +636,8 @@ describe('CreatePage', () => {
   });
 
   describe('the last step', () => {
-    /** Without a name, so that the step asks for it. */
-    const ana = { name: '', email: 'ana@example.com' };
+    const ana = { name: 'Ana', email: 'ana@example.com' };
+    const nameless = { ...ana, name: '' };
     const created = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
       resultsId: 'r3sUlTs4BzZfa7oUR2OC3QQ',
@@ -660,7 +660,7 @@ describe('CreatePage', () => {
       }
       await settle();
       await fixture.whenStable();
-      await type(fixture, 'organizer-name', 'Ana');
+      if (!account?.name) await type(fixture, 'organizer-name', 'Ana');
       return fixture;
     }
 
@@ -751,7 +751,7 @@ describe('CreatePage', () => {
     });
 
     it('keeps the name, the note and anonymous voting while the organizer visits step 1', async () => {
-      const fixture = await toLastStep();
+      const fixture = await toLastStep(nameless);
       await writeNote(fixture, 'Cenamos en casa de Marta.');
       anonymous(fixture).click();
       await fixture.whenStable();
@@ -861,7 +861,6 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       await press(fixture, /^sábado, 20 de junio$/);
       await press(fixture, /^Siguiente$/);
-      await type(fixture, 'organizer-name', 'Ana');
       const next = await createEvent(fixture);
 
       expect(managementTokenSchema.safeParse(next).success).toBe(true);
@@ -870,11 +869,12 @@ describe('CreatePage', () => {
 
     async function reload(
       fixture: ComponentFixture<CreatePage>,
+      account = ana,
     ): Promise<ComponentFixture<CreatePage>> {
       fixture.destroy();
       const again = await render();
       for (const asked of TestBed.inject(HttpTestingController).match('/api/auth/session')) {
-        asked.flush(ana);
+        asked.flush(account);
       }
       await settle();
       await again.whenStable();
@@ -882,12 +882,12 @@ describe('CreatePage', () => {
     }
 
     it('opens again on the step it was left, with everything entered, after a reload', async () => {
-      const left = await toLastStep();
+      const left = await toLastStep(nameless);
       await writeNote(left, 'Cenamos en casa de Marta.');
       anonymous(left).click();
       await left.whenStable();
 
-      const fixture = await reload(left);
+      const fixture = await reload(left, nameless);
 
       expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
       expect(shown(fixture, 'organizer-name')).toBe('Ana');
@@ -1039,7 +1039,6 @@ describe('CreatePage', () => {
       await press(fixture, /^sábado, 27 de junio$/);
       await press(fixture, /^Siguiente$/);
 
-      expect(shown(fixture, 'organizer-name')).toBe('');
       await press(fixture, /Añade un comentario, si quieres\./);
       expect(note(fixture).value).toBe('');
       expect(anonymous(fixture).checked).toBe(false);
@@ -1060,7 +1059,6 @@ describe('CreatePage', () => {
       await press(fixture, /^Mes siguiente$/);
       await press(fixture, /^lunes, 6 de julio$/);
       await press(fixture, /^Siguiente$/);
-      await type(fixture, 'organizer-name', 'Ana');
       await createEvent(fixture);
 
       await press(fixture, /^\s*Crear otro evento\s*$/);

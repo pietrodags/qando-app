@@ -447,9 +447,9 @@ describe('Session', () => {
     it('gives the account the name, and takes the account as the API answers it', async () => {
       const session = await sessionAnswered(ana);
 
-      const changed = session.changeName('  Ana María ');
+      const changed = session.changeName('Ana María');
       const request = httpTesting.expectOne({ method: 'PATCH', url: nameUrl });
-      expect(request.request.body).toEqual({ name: '  Ana María ' });
+      expect(request.request.body).toEqual({ name: 'Ana María' });
       expect(session.account()).toEqual(ana);
       request.flush(anaMaria);
 
@@ -472,12 +472,26 @@ describe('Session', () => {
 
       const changed = session.changeName('Ana María');
       httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+      await settle();
+      httpTesting.expectOne(sessionUrl).flush(ana);
 
       await expect(changed).rejects.toMatchObject({ status: 0 });
       expect(session.account()).toEqual(ana);
     });
 
-    it('gives up after twenty seconds without an answer', async () => {
+    it('answers true when its answer was lost but the account has the name by then', async () => {
+      const session = await sessionAnswered(ana);
+
+      const changed = session.changeName('Ana María');
+      httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+      await settle();
+      httpTesting.expectOne(sessionUrl).flush(anaMaria);
+
+      await expect(changed).resolves.toBe(true);
+      expect(session.account()).toEqual(anaMaria);
+    });
+
+    it('gives up after twenty seconds without an answer, and ten more asking for the account', async () => {
       vi.useFakeTimers();
       try {
         const session = TestBed.inject(Session);
@@ -489,17 +503,24 @@ describe('Session', () => {
         await vi.advanceTimersByTimeAsync(19_999);
         expect(request.cancelled).toBe(false);
         await vi.advanceTimersByTimeAsync(1);
-
-        await refused;
         expect(request.cancelled).toBe(true);
+
+        const asked = httpTesting.expectOne(sessionUrl);
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(asked.cancelled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(asked.cancelled).toBe(true);
+        await refused;
       } finally {
         vi.useRealTimers();
       }
     });
 
     it('is not undone by an answer about the session asked before it', async () => {
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
       const session = await sessionAnswered(ana);
-      void session.learn();
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.restoreAllMocks();
       const before = httpTesting.expectOne(sessionUrl);
 
       const changed = session.changeName('Ana María');
@@ -541,18 +562,6 @@ describe('Session', () => {
 
       await expect(changed).resolves.toBe(true);
       expect(session.account()).toBeNull();
-    });
-  });
-
-  describe('learn', () => {
-    it('takes the name the account has by now', async () => {
-      const session = await sessionAnswered({ ...ana, name: '' });
-
-      const learnt = session.learn();
-      httpTesting.expectOne(sessionUrl).flush(ana);
-      await learnt;
-
-      expect(session.account()).toEqual(ana);
     });
   });
 

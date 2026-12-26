@@ -22,16 +22,8 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
         const tokenHash = hashCapabilityToken(managementToken);
-        const links = await store(tx, {
-          ownerId,
-          email: account.email,
-          tokenHash,
-          event,
-          at: now(),
-        });
-        if (!links) return eventHolding(tx, tokenHash, ownerId);
-        await nameAccount(tx, ownerId, name ?? account.name);
-        return links;
+        const links = await store(tx, { account, name, tokenHash, event, at: now() });
+        return links ?? eventHolding(tx, tokenHash, ownerId);
       }),
     createOnce: (ownerId, event, name, { sameWithinMs, atMost }) =>
       db.transaction(async (tx) => {
@@ -48,11 +40,10 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
         const freeing = recent.at(-atMost.count);
         if (freeing) return { retryAt: new Date(freeing.createdAt.getTime() + atMost.withinMs) };
         const tokenHash = hashCapabilityToken(newCapabilityToken());
-        const links = await store(tx, { ownerId, email: account.email, tokenHash, event, at });
+        const links = await store(tx, { account, name, tokenHash, event, at });
         // Stryker disable next-line all: a new token of 128 random bits is never held already;
         // the check is for the compiler.
         if (!links) throw new Error('A new management token is held already');
-        await nameAccount(tx, ownerId, organizerName);
         return { links, organizerName };
       }),
     accountName: async (ownerId) => {
@@ -67,12 +58,15 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
 
 const since = (at: Date, ms: number) => new Date(at.getTime() - ms);
 
-async function lockedAccount(
-  tx: Transaction,
-  ownerId: string,
-): Promise<{ readonly name: string; readonly email: string }> {
+interface Account {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+}
+
+async function lockedAccount(tx: Transaction, ownerId: string): Promise<Account> {
   const [account] = await tx
-    .select({ name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
     .where(eq(users.id, ownerId))
     .for('update');
@@ -80,29 +74,25 @@ async function lockedAccount(
   return account;
 }
 
-async function nameAccount(tx: Transaction, ownerId: string, name: string): Promise<void> {
-  await tx.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, ownerId));
-}
-
 async function store(
   tx: Transaction,
   {
-    ownerId,
-    email,
+    account,
+    name,
     tokenHash,
     event,
     at,
-  }: { ownerId: string; email: string; tokenHash: string; event: NewEvent; at: Date },
+  }: { account: Account; name: string; tokenHash: string; event: NewEvent; at: Date },
 ): Promise<EventCreated | undefined> {
   const links = { participationId: newCapabilityToken(), resultsId: newCapabilityToken() };
   const [stored] = await tx
     .insert(events)
     .values({
-      ownerId,
+      ownerId: account.id,
       publicId: links.participationId,
       resultsId: links.resultsId,
       managementTokenHash: tokenHash,
-      organizerEmail: email,
+      organizerEmail: account.email,
       title: event.title,
       note: event.note,
       timeZone: event.timeZone,
@@ -116,10 +106,13 @@ async function store(
     .onConflictDoNothing({ target: events.managementTokenHash })
     .returning({ id: events.id });
   if (!stored) return undefined;
-  await scheduleEmail(tx, { eventId: stored.id, type: 'summary', recipient: email, at });
+  if (!account.name) {
+    await tx.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, account.id));
+  }
+  await scheduleEmail(tx, { eventId: stored.id, type: 'summary', recipient: account.email, at });
   await scheduleVotingClosed(tx, {
     eventId: stored.id,
-    recipient: email,
+    recipient: account.email,
     closesAt: event.closesAt,
   });
   await tx.insert(options).values(

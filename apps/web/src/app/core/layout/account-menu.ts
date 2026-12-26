@@ -56,13 +56,11 @@ export class AccountMenu {
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
   private readonly pencil = viewChild<ElementRef<HTMLButtonElement>>('pencil');
   protected readonly open = signal(false);
-  /** The name is being typed: not once the menu has closed. */
   protected readonly editing: WritableSignal<boolean> = linkedSignal<boolean, boolean>({
     source: this.open,
     computation: () => false,
   });
   protected readonly deleting = signal(false);
-  /** Empty while the account has none. */
   protected readonly name = computed<string>(() => this.account().name.trim());
   protected readonly pencilKey = computed<string>(() =>
     this.name() ? 'shell.changeName' : 'shell.addName',

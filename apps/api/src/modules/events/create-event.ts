@@ -8,29 +8,32 @@ import {
   type OrganizerNameProblem,
 } from '@qando/domain';
 
+/**
+ * Storing an event gives its account the name sent only if the account has none: a page left open
+ * would otherwise write an old name over the one changed since.
+ */
 export interface NewEvents {
   /**
    * Stores the event owned by the account, managed with the token given, with its options in
    * their order, two new links and its emails queued to the account, in one transaction: all of
-   * it or nothing. The account takes the name, when one is given. Answers the links. When the
-   * token already holds an event of the account (a repeated send, also one running at the same
-   * time), nothing is stored and that event's links are answered; when it holds one of another
-   * account, `taken`.
+   * it or nothing. Answers the links. When the token already holds an event of the account (a
+   * repeated send, also one running at the same time), nothing is stored and that event's links
+   * are answered; when it holds one of another account, `taken`.
    */
   create(
     ownerId: string,
     managementToken: string,
     event: NewEvent,
-    name: string | undefined,
+    name: string,
   ): Promise<EventCreated | 'taken'>;
   /**
    * Stores the event as `create` does, for a client that sends no token of its own (an
-   * assistant): the management token is made here and answered to no one. The account takes the
-   * name only if it has none. An event of the account the same in everything it holds (title,
-   * deadline, time zone, voting with or without names, note and options), created less than
-   * `sameWithinMs` ago, is the same event, so nothing is stored and its links are answered; an
-   * account with `atMost.count` events created less than `atMost.withinMs` ago, whatever created
-   * them, stores nothing either, and is answered when the next one can be (`retryAt`).
+   * assistant): the management token is made here and answered to no one. An event of the account
+   * the same in everything it holds (title, deadline, time zone, voting with or without names,
+   * note and options), created less than `sameWithinMs` ago, is the same event, so nothing is
+   * stored and its links are answered; an account with `atMost.count` events created less than
+   * `atMost.withinMs` ago, whatever created them, stores nothing either, and is answered when the
+   * next one can be (`retryAt`).
    */
   createOnce(
     ownerId: string,
@@ -70,31 +73,33 @@ export async function createEvent(
   newEvents: NewEvents,
   ownerId: string,
   managementToken: string,
-  { organizerName, ...input }: EventInput,
+  input: EventInput,
   now: Date,
 ): Promise<EventCreation> {
-  const checked = check(organizerName ?? (await newEvents.accountName(ownerId)), input, now);
+  const checked = await check(newEvents, ownerId, input, now);
   if (!checked.ok) return { status: 'rejected', problems: checked.problems };
-  // Not the account's name just read: written back, it would undo a change made meanwhile.
-  const name = organizerName?.trim();
-  const stored = await newEvents.create(ownerId, managementToken, checked.event, name);
+  const { name, event } = checked;
+  const stored = await newEvents.create(ownerId, managementToken, event, name);
   if (stored === 'taken') {
     return { status: 'rejected', problems: [{ code: 'MANAGEMENT_TOKEN_TAKEN' }] };
   }
   return { status: 'created', links: stored };
 }
 
-function check(
-  organizerName: string,
-  input: NewEventInput,
+async function check(
+  newEvents: NewEvents,
+  ownerId: string,
+  { organizerName = '', ...input }: EventInput,
   now: Date,
-):
+): Promise<
   | { readonly ok: true; readonly name: string; readonly event: NewEvent }
-  | { readonly ok: false; readonly problems: readonly EventInputProblem[] } {
-  const nameProblem = organizerNameProblem(organizerName);
+  | { readonly ok: false; readonly problems: readonly EventInputProblem[] }
+> {
+  const name = (await newEvents.accountName(ownerId)) || organizerName;
+  const nameProblem = organizerNameProblem(name);
   const validation = validateNewEvent(input, now);
   if (!nameProblem && validation.ok) {
-    return { ok: true, name: organizerName.trim(), event: validation.event };
+    return { ok: true, name: name.trim(), event: validation.event };
   }
   return {
     ok: false,
@@ -116,14 +121,13 @@ export type OnceCreation =
   | { readonly status: 'rejected'; readonly problems: readonly EventInputProblem[] }
   | { readonly status: 'limited'; readonly retryAfterSeconds: number };
 
-/** The name sent counts only for an account without one: an assistant never changes a name. */
 export async function createEventOnce(
   newEvents: NewEvents,
   ownerId: string,
-  { organizerName = '', ...input }: EventInput,
+  input: EventInput,
   now: Date,
 ): Promise<OnceCreation> {
-  const checked = check((await newEvents.accountName(ownerId)) || organizerName, input, now);
+  const checked = await check(newEvents, ownerId, input, now);
   if (!checked.ok) return { status: 'rejected', problems: checked.problems };
   const { name, event } = checked;
   const stored = await newEvents.createOnce(ownerId, event, name, assistantRules);

@@ -34,19 +34,14 @@ const cena = {
 };
 
 function recordingNewEvents(answer: EventCreated | 'taken' = links) {
-  const created: {
-    ownerId: string;
-    managementToken: string;
-    event: NewEvent;
-    name: string | undefined;
-  }[] = [];
+  const created: { ownerId: string; managementToken: string; event: NewEvent; name: string }[] = [];
   const newEvents: NewEvents = {
     create: (ownerId, managementToken, event, name) => {
       created.push({ ownerId, managementToken, event, name });
       return Promise.resolve(answer);
     },
     createOnce: () => Promise.reject(new Error('The page always sends a token')),
-    accountName: () => Promise.reject(new Error('No name is looked up by the route')),
+    accountName: () => Promise.resolve(''),
   };
   return { created, newEvents };
 }
@@ -285,7 +280,7 @@ describe('POST /api/events', () => {
     const failing: NewEvents = {
       create: () => Promise.reject(new Error('connection lost')),
       createOnce: () => Promise.reject(new Error('The page always sends a token')),
-      accountName: () => Promise.reject(new Error('No name is looked up by the route')),
+      accountName: () => Promise.resolve(''),
     };
 
     const response = await request(appWith(failing, (entry) => logged.push(entry)))

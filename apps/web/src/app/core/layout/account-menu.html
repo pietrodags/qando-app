@@ -30,6 +30,9 @@
       <ng-container [ngTemplateOutlet]="nameRow" />
     } @error {
       <ng-container [ngTemplateOutlet]="nameRow" />
+      @if (editing()) {
+        <p class="not-loaded" role="alert">{{ 'shell.notLoaded' | transloco }}</p>
+      }
     }
     <div class="email-row">
       <p class="email">{{ account().email }}</p>

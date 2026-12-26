@@ -40,8 +40,8 @@ export class Session {
   readonly answered = this.hasAnswer.asReadonly();
 
   /**
-   * Goes up with each `ask`, each sign-out and each account learned: what was asked before them,
-   * and arrives after, may be about a session already replaced.
+   * Goes up with each `ask`, each sign-out, each account learned and each name changed: what was
+   * asked before them, and arrives after, may be about a session or a name already replaced.
    */
   private turn = 0;
   private looks = 0;
@@ -97,25 +97,32 @@ export class Session {
   }
 
   /**
-   * False when the server knew no session any more, which this browser then forgets
-   * (`unlessEnded`). Rejects when the name was refused, its answer was lost or it took over
-   * `CHANGE_TIME_LIMIT_MS`: it may then have changed all the same.
+   * For a name without spaces around it. False when the server knew no session any more, which
+   * this browser then forgets (`unlessEnded`). Rejects when the name was refused or could not be
+   * saved, also when it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async changeName(name: string): Promise<boolean> {
     const turn = this.turn;
-    const account = await this.unlessEnded(
-      this.api.send(changeNameEndpoint, {
-        params: {},
-        body: { name },
-        within: CHANGE_TIME_LIMIT_MS,
-      }),
-    );
+    let account: SignedInAccount | null;
+    try {
+      account = await this.unlessEnded(
+        this.api.send(changeNameEndpoint, {
+          params: {},
+          body: { name },
+          within: CHANGE_TIME_LIMIT_MS,
+        }),
+      );
+    } catch (error) {
+      // Its answer may have been lost, the name saved.
+      await this.learn();
+      if (this.known()?.name !== name) throw error;
+      return true;
+    }
     if (account === null) return false;
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
     } else {
-      // Another account may be signed in by now.
       await this.learn();
     }
     return true;
@@ -190,10 +197,12 @@ export class Session {
    * without an answer, all stays as it was, for the page's next request to say, in its own words,
    * that the session ended.
    */
-  async learn(): Promise<void> {
+  private async learn(): Promise<void> {
     const turn = this.turn;
     const look = ++this.looks;
-    const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
+    const found = await this.api
+      .send(sessionEndpoint, { params: {}, within: QUESTION_LIMIT_MS })
+      .catch(() => null);
     if (!found || look !== this.looks || turn !== this.turn) return;
     this.turn++;
     this.hasAnswer.set(true);

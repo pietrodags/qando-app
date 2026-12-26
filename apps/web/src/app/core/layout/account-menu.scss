@@ -88,6 +88,10 @@
   }
 }
 
+.not-loaded {
+  @include account-row.failure;
+}
+
 .email-row {
   @include account-row.row;
 

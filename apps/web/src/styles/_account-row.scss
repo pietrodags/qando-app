@@ -26,3 +26,16 @@
     height: var(--q-icon-size-sm);
   }
 }
+
+// Under the name: on as many lines as it takes, never widening the menu.
+@mixin failure {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--q-space-2) var(--q-space-7) var(--q-space-3);
+  color: var(--q-on-notice-error);
+  font-size: var(--q-fs-sm);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-normal);
+}

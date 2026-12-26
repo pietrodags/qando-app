@@ -220,10 +220,16 @@ describe('the migration that lets an event be stored without the organizer name'
     await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified, updated_at) VALUES
-         ('ana', 'Ana', 'ana@example.com', true, '2026-06-01T10:00:00Z'),
-         ('bea', 'Beatriz', 'bea@example.com', true, '2026-06-05T10:00:00Z'),
-         ('carla', 'Carla', 'carla@example.com', true, '2026-06-01T10:00:00Z')`,
+         ('ana', 'Ana', 'ana@example.com', true, '2026-12-27T10:00:00Z'),
+         ('bea', 'Beatriz', 'bea@example.com', true, '2026-12-30T10:00:00Z'),
+         ('carla', 'Carla', 'carla@example.com', true, '2026-06-01T10:00:00Z'),
+         ('dora', 'Dora', 'dora@example.com', true, '2026-06-01T10:00:00Z')`,
     );
+    await eventNamed(pool, 'ana', 'Ana María', '2026-12-29T10:00:00Z');
+    await eventNamed(pool, 'ana', 'Anita', '2026-12-28T10:00:00Z');
+    await eventNamed(pool, 'bea', 'Bea', '2026-12-29T10:00:00Z');
+    await eventNamed(pool, 'dora', 'Dorita', '2026-12-26T15:25:59Z');
+    await runMigrations(pool);
   });
 
   afterAll(async () => {
@@ -232,26 +238,27 @@ describe('the migration that lets an event be stored without the organizer name'
     await rm(earlier, { recursive: true, force: true });
   });
 
-  it('names an account after its last event only when that event is newer than its last update', async () => {
-    await eventNamed(pool, 'ana', 'Ana María', '2026-06-03T10:00:00Z');
-    await eventNamed(pool, 'ana', 'Anita', '2026-06-02T10:00:00Z');
-    await eventNamed(pool, 'bea', 'Bea', '2026-06-04T10:00:00Z');
+  const accountOf = async (id: string): Promise<unknown> =>
+    (await pool.query('SELECT name, updated_at FROM users WHERE id = $1', [id])).rows[0];
 
-    await runMigrations(pool);
+  it('names an account after its last event, when that is newer than its last update', async () => {
+    expect(await accountOf('ana')).toEqual({
+      name: 'Ana María',
+      updated_at: new Date('2026-12-27T10:00:00Z'),
+    });
+  });
 
-    const accounts = await pool.query('SELECT id, name, updated_at FROM users ORDER BY id');
-    expect(accounts.rows).toEqual([
-      { id: 'ana', name: 'Ana María', updated_at: new Date('2026-06-01T10:00:00Z') },
-      { id: 'bea', name: 'Beatriz', updated_at: new Date('2026-06-05T10:00:00Z') },
-      { id: 'carla', name: 'Carla', updated_at: new Date('2026-06-01T10:00:00Z') },
-    ]);
+  it.each([
+    ['updated since its last event', 'bea', 'Beatriz'],
+    ['without events', 'carla', 'Carla'],
+    ['whose last event left was already read by the migration before', 'dora', 'Dora'],
+  ])('keeps the name of an account %s', async (_case, id, name) => {
+    expect(await accountOf(id)).toMatchObject({ name });
   });
 
   it('takes an event without it, and one with it from the version of the API before', async () => {
-    await runMigrations(pool);
-
-    await eventNamed(pool, 'carla', null, '2026-06-06T10:00:00Z');
-    await eventNamed(pool, 'carla', 'Carla', '2026-06-07T10:00:00Z');
+    await eventNamed(pool, 'carla', null, '2026-12-30T10:00:00Z');
+    await eventNamed(pool, 'carla', 'Carla', '2026-12-31T10:00:00Z');
 
     const stored = await pool.query(
       `SELECT organizer_name FROM events WHERE owner_id = 'carla' ORDER BY created_at`,

@@ -41,6 +41,7 @@
     "changeName": "Cambiar mi nombre",
     "addName": "Añadir mi nombre",
     "noName": "Sin nombre",
+    "notLoaded": "No se ha podido cargar. Recarga la página e inténtalo de nuevo.",
     "deleteAccount": "Eliminar mi cuenta",
     "background": {
       "play": "Animar el fondo",

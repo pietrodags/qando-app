@@ -816,41 +816,74 @@ describe('WizardFinish', () => {
       await settle();
     });
 
-    it('sends the name typed for an account without one, then learns the account it named', async () => {
-      await render({ account: nameless });
-      await typeName(' Ana María ');
+    describe('for an account without a name', () => {
+      const changeName = { method: 'PATCH', url: '/api/me' };
+      const anaMaria = { ...ana, name: 'Ana María' };
 
-      await create();
-      const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toMatchObject({ organizerName: ' Ana María ' });
-      httpTesting.expectNone('/api/auth/session');
-      request.flush(created, { status: 201, statusText: 'Created' });
-      await settle();
+      async function createNamed(): Promise<void> {
+        await render({ account: nameless });
+        await typeName(' Ana María ');
+        await create();
+      }
 
-      httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'Ana María' });
-      await settle();
-      expect(TestBed.inject(Session).account()?.name).toBe('Ana María');
-      expect(createdEvents).toHaveLength(1);
-    });
+      async function answered(): Promise<void> {
+        await settle();
+        await fixture.whenStable();
+      }
 
-    it('learns the account too when the answer was lost, and sends the same event again without a name', async () => {
-      await render({ account: nameless });
-      await create();
-      const first = httpTesting.expectOne(createRequest);
-      first.error(new ProgressEvent('error'));
-      await settle();
-      httpTesting.expectOne('/api/auth/session').flush(ana);
-      await settle();
-      await fixture.whenStable();
-      expect(hasNameField()).toBe(false);
+      it('gives it the name typed, then sends the event, the step still until it is created', async () => {
+        await createNamed();
 
-      await create();
+        const naming = httpTesting.expectOne(changeName);
+        expect(naming.request.body).toEqual({ name: 'Ana María' });
+        httpTesting.expectNone(createRequest);
+        naming.flush(anaMaria);
+        await answered();
 
-      const again = httpTesting.expectOne(createRequest);
-      expect(tokenOf(again)).toBe(tokenOf(first));
-      expect(again.request.body).toHaveProperty('organizerName', undefined);
-      again.flush(created, { status: 201, statusText: 'Created' });
-      await settle();
+        expect(TestBed.inject(Session).account()).toEqual(anaMaria);
+        expect(nameField().value).toBe(' Ana María ');
+        expect(text('.who-name')).toBe('none');
+        const request = httpTesting.expectOne(createRequest);
+        expect(request.request.body).not.toHaveProperty('organizerName');
+        request.flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+        expect(nameField().value).toBe(' Ana María ');
+      });
+
+      it('reads the name over the email once the event failed, and sends the same event again', async () => {
+        await createNamed();
+        httpTesting.expectOne(changeName).flush(anaMaria);
+        await answered();
+        const first = httpTesting.expectOne(createRequest);
+        first.error(new ProgressEvent('error'));
+        await answered();
+
+        expect(hasNameField()).toBe(false);
+        expect(text('.who-name')).toBe('Ana María');
+        expect(fixture.componentInstance.details().organizerName).toBe('');
+        await create();
+
+        const again = httpTesting.expectOne(createRequest);
+        expect(tokenOf(again)).toBe(tokenOf(first));
+        again.flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      it('sends no event and says so when the name could not be saved, the field as it was', async () => {
+        await createNamed();
+        httpTesting.expectOne(changeName).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await answered();
+
+        httpTesting.expectNone(createRequest);
+        expect(element().querySelector('.failure [role="alert"]')?.textContent.trim()).toBe(
+          'No se ha podido crear el evento. Inténtalo de nuevo.',
+        );
+        expect(nameField().value).toBe(' Ana María ');
+      });
     });
 
     it('shows no failure, nor "Reintentar", before anything is sent', async () => {

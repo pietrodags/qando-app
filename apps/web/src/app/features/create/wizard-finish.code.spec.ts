@@ -24,6 +24,7 @@ const session = { method: 'GET', url: '/api/auth/session' };
 const sendCode = { method: 'POST', url: '/api/auth/sign-in-code' };
 const signIn = { method: 'POST', url: '/api/auth/sign-in' };
 const signOut = { method: 'POST', url: '/api/auth/sign-out' };
+const changeName = { method: 'PATCH', url: '/api/me' };
 const createRequest = { method: 'POST', url: '/api/events' };
 const created = {
   participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
@@ -322,7 +323,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(code()).toEqual({
         email: 'ana@example.com',
         resendAt: now + 30_000,
-        name: 'Ana',
         sessionExpired: false,
       });
       expect(text('h2')).toBe('Escribe el código');
@@ -440,9 +440,8 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(document.activeElement).toBe(button('Crear'));
       expect(element().querySelector('.spinner')).not.toBeNull();
       const request = httpTesting.expectOne(createRequest);
-      // The sign-in gave the new account its name already.
       expect(request.request.body).toMatchObject({ title: 'Cena de verano' });
-      expect(request.request.body).toHaveProperty('organizerName', undefined);
+      expect(request.request.body).not.toHaveProperty('organizerName');
       request.flush(created);
       await pass();
 
@@ -455,7 +454,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       ]);
     });
 
-    it('gives the name typed before the code to an account that had another', async () => {
+    it('leaves the name of an account that has one, whatever was typed before the code', async () => {
       await render();
       await codeSentTo('ana@example.com');
       await typeCode('482915');
@@ -465,35 +464,27 @@ describe('WizardFinish, "Crear" with a code', () => {
       await pass();
 
       const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toMatchObject({ organizerName: 'Ana' });
+      expect(request.request.body).not.toHaveProperty('organizerName');
       request.flush(created);
       await pass();
-      httpTesting.expectOne(session).flush(ana);
-      await pass();
-
-      expect(TestBed.inject(Session).account()?.name).toBe('Ana');
     });
 
-    it('sends no name again after a failure, once the account’s own is read on the step', async () => {
+    it('gives the name typed before the code to an account without one', async () => {
       await render();
       await codeSentTo('ana@example.com');
       await typeCode('482915');
       httpTesting.expectOne(signIn).flush({ signedIn: true });
       await pass();
-      httpTesting.expectOne(session).flush({ ...ana, name: 'Anita' });
+      httpTesting.expectOne(session).flush({ ...ana, name: '' });
       await pass();
-      httpTesting.expectOne(createRequest).error(new ProgressEvent('error'));
-      await pass();
-      httpTesting.expectOne(session).flush({ ...ana, name: 'Anita' });
-      await pass();
-      expect(text('.who-name')).toBe('Anita');
 
-      await click(button('Crear'));
-
-      const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toHaveProperty('organizerName', undefined);
-      request.flush(created);
+      const naming = httpTesting.expectOne(changeName);
+      expect(naming.request.body).toEqual({ name: 'Ana' });
+      naming.flush(ana);
       await pass();
+      httpTesting.expectOne(createRequest).flush(created);
+      await pass();
+      expect(createdEvents).toHaveLength(1);
     });
 
     it('creates the event once the session is read again, when reading it after the code failed', async () => {
@@ -779,26 +770,30 @@ describe('WizardFinish, "Crear" with a code', () => {
     });
 
     it.each([
-      ['sent to an account with a name', ana, undefined],
-      ['sent to an account without one, with the one typed', { ...ana, name: '' }, 'Ana'],
-    ])('signs in again with the code %s', async (_, account, name) => {
-      await render({ account });
-      await click(button('Crear'));
-      signedOutAnswer(httpTesting.expectOne(createRequest));
-      await pass();
-      // Nobody is asked twice: for the name given with the event, and for the session.
-      for (const asked of httpTesting.match(session)) if (!asked.cancelled) asked.flush(null);
-      await pass();
-      httpTesting.expectOne(sendCode).flush({ sent: true, resendAfterSeconds: 30 });
-      await pass();
+      ['with a name', ana, createRequest, 'Ana'],
+      ['without one, the one typed', { ...ana, name: '' }, changeName, 'Bea'],
+    ])(
+      'signs in again an account %s, naming it should it be made anew',
+      async (_, account, sent, name) => {
+        await render({ account });
+        fixture.componentRef.setInput('details', { organizerName: 'Bea', title: 'Cena de verano' });
+        await click(button('Crear'));
+        signedOutAnswer(httpTesting.expectOne(sent));
+        await pass();
+        httpTesting.expectOne(session).flush(null);
+        await pass();
+        httpTesting.expectOne(sendCode).flush({ sent: true, resendAfterSeconds: 30 });
+        await pass();
+        expect(code()?.sessionExpired).toBe(true);
 
-      await typeCode('482915');
+        await typeCode('482915');
 
-      const check = httpTesting.expectOne(signIn);
-      expect(check.request.body).toEqual({ email: 'ana@example.com', code: '482915', name });
-      check.error(new ProgressEvent('error'));
-      await pass();
-    });
+        const check = httpTesting.expectOne(signIn);
+        expect(check.request.body).toEqual({ email: 'ana@example.com', code: '482915', name });
+        check.error(new ProgressEvent('error'));
+        await pass();
+      },
+    );
 
     it('shows the name of the account whose session expired when the code could not be sent', async () => {
       await render({ account: ana });
