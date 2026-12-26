@@ -16,27 +16,13 @@ function events(count: number) {
 }
 
 async function halfMade(page: Page, count: number): Promise<void> {
-  await page.addInitScript(() => {
-    const draft = {
-      step: 1,
-      summary: false,
-      details: { organizerName: '', title: 'Cena de verano' },
-      dates: { singles: [], ranges: [], saved: [], times: {}, timed: false },
-      phrase: '',
-      month: '2099-07',
-      ending: { deadline: null, note: '', anonymous: false, email: '' },
-      sent: null,
-      code: null,
-    };
-    // Put once: the page's own changes to it stand.
-    if (sessionStorage.getItem('qando.wizardDraft') === null) {
-      sessionStorage.setItem('qando.wizardDraft', JSON.stringify({ version: 5, draft }));
-    }
-  });
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({ json: { name: 'Ana', email: 'ana@example.com' } }),
   );
   await page.route('**/api/me/events', (route) => route.fulfill({ json: events(count) }));
+  await page.goto('/new');
+  await currentStep(page).getByLabel('¿Qué organizamos?').fill('Cena de verano');
+  await expect.poll(() => kept(page)).toContain('Cena de verano');
   await page.goto('/my-events');
 }
 
