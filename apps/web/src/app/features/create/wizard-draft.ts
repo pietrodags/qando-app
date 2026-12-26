@@ -84,7 +84,6 @@ export interface HalfMadeEvent {
   readonly title: string | null;
 }
 
-/** What a draft says of its event, as it is sent. */
 export interface DraftedEvent {
   readonly title: string;
   readonly note: string;
@@ -93,19 +92,23 @@ export interface DraftedEvent {
   readonly deadline: string;
 }
 
-interface Sent {
+interface Said {
+  readonly event: DraftedEvent;
+  /** `null` when the one of `event` is the suggested one. */
+  readonly chosenDeadline: string | null;
+}
+
+/** Without who sent it: a sign-out takes the name and the email away from the draft alone. */
+interface Sent extends Said {
   readonly idempotencyKey: string;
-  readonly draft: WizardDraft;
-  /** The deadline suggested is another one each day. */
-  readonly day: string;
+  readonly phrase: string;
+  readonly timed: boolean;
 }
 
 interface Kept {
   readonly version: number;
   readonly draft: WizardDraft;
-  /** The last one first. */
   readonly sent: readonly Sent[];
-  /** The idempotency keys of the events created from the draft. */
   readonly created: readonly string[];
 }
 
@@ -127,7 +130,7 @@ export class WizardDrafts {
   }
 
   keep(draft: WizardDraft): void {
-    const { sent, created } = keptOf(draft) ?? { sent: [], created: [] };
+    const { sent, created } = keptOf(draft.id) ?? { sent: [], created: [] };
     store({ draft, sent, created });
   }
 
@@ -144,18 +147,24 @@ export class WizardDrafts {
    * one until the organizer changes the event, also when what changed is only what a new day takes
    * away or suggests. It opens nothing, so it may stay in the browser after a sign-out.
    */
-  toSend(draft: WizardDraft): { readonly idempotencyKey: string; readonly event: DraftedEvent } {
+  toSend(draft: Pick<WizardDraft, 'id' | 'details' | 'dates' | 'ending'>): {
+    readonly idempotencyKey: string;
+    readonly event: DraftedEvent;
+  } {
     const day = today();
-    const event = eventOf(draft, day);
-    const before = keptOf(draft);
+    const said = saidBy(draft, day);
+    const before = keptOf(draft.id);
     const idempotencyKey =
-      before?.sent.find((sent) => sameEvent(sent, draft, day))?.idempotencyKey ??
-      `${draft.id}-${fingerprint(JSON.stringify(event))}`;
-    if (before) store({ ...before, sent: [{ idempotencyKey, draft, day }, ...before.sent] });
-    return { idempotencyKey, event };
+      before?.sent.find((sent) => sameEvent(sent, said, day))?.idempotencyKey ??
+      `${draft.id}-${fingerprint(textOf(said.event))}`;
+    if (before) {
+      const sent = { ...said, idempotencyKey, ...besideTheEvent(before.draft) };
+      // The last one first, to be found first: a new day may leave two events sent the same.
+      store({ ...before, sent: [sent, ...before.sent] });
+    }
+    return { idempotencyKey, event: said.event };
   }
 
-  /** Told also once the wizard was left. */
   created(idempotencyKey: string): void {
     const before = kept();
     if (before) store({ ...before, created: [...before.created, idempotencyKey] });
@@ -184,50 +193,75 @@ function keptDraft(): WizardDraft | null {
   if (entry === null) return null;
   const { draft, sent, created } = entry;
   const day = today();
+  const said = saidBy(draft, day);
+  const { phrase, timed } = besideTheEvent(draft);
   const isCreated = sent.some(
     (send) =>
       created.includes(send.idempotencyKey) &&
-      sameEvent(send, draft, day) &&
-      alike(besideTheEvent(send.draft), besideTheEvent(draft)),
+      send.phrase === phrase &&
+      send.timed === timed &&
+      sameEvent(send, said, day),
   );
   return isCreated ? null : draft;
 }
 
-function besideTheEvent({ phrase, dates }: WizardDraft): unknown {
-  return [phrase.trim(), dates.timed];
+function besideTheEvent({ phrase, dates }: WizardDraft): Pick<Sent, 'phrase' | 'timed'> {
+  return { phrase: phrase.trim(), timed: dates.timed };
 }
 
-/** Whether `draft`, on `day`, still says the event sent, in what was chosen or in what is sent. */
-function sameEvent(sent: Sent, draft: WizardDraft, day: string): boolean {
+/**
+ * The second comparison is for a new day, which takes away what has gone past and suggests another
+ * deadline; the first, for the suggested deadline chosen by hand.
+ */
+function sameEvent(sent: Said, said: Said, day: string): boolean {
   return (
-    alike(chosenIn(asOf(sent.draft, day)), chosenIn(asOf(draft, day))) ||
-    alike(eventOf(sent.draft, sent.day), eventOf(draft, day))
+    textOf(sent.event) === textOf(said.event) ||
+    textOf(leftOn(day, sent)) === textOf(leftOn(day, said))
   );
 }
 
-function chosenIn({ details, dates, ending }: WizardDraft): Omit<DraftedEvent, 'deadline'> & {
-  readonly deadline: string | null;
-} {
+type Comparable = Omit<DraftedEvent, 'deadline'> & { readonly deadline: string | null };
+
+function leftOn(day: string, { event, chosenDeadline }: Said): Comparable {
+  const stillAhead = ({ dates }: ProposedOption): boolean =>
+    (dates.kind === 'single' ? dates.date : dates.start) >= day;
   return {
-    title: details.title.trim(),
-    note: ending.note.trim(),
-    anonymous: ending.anonymous,
-    options: proposedOptions(dates),
-    deadline: ending.deadline,
+    ...event,
+    options: event.options.filter(stillAhead),
+    deadline: chosenDeadline !== null && chosenDeadline >= day ? chosenDeadline : null,
   };
 }
 
-function eventOf(draft: WizardDraft, day: string): DraftedEvent {
-  const chosen = chosenIn(draft);
-  return { ...chosen, deadline: chosen.deadline ?? suggestedDeadline(chosen.options, day) };
+/** The same whatever the order of the options, which changes as a range marked is saved. */
+function textOf(event: Comparable): string {
+  const options = event.options.map((option) => JSON.stringify(option)).sort();
+  return JSON.stringify({ ...event, options });
 }
 
-function alike(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+function saidBy(
+  { details, dates, ending }: Pick<WizardDraft, 'details' | 'dates' | 'ending'>,
+  day: string,
+): Said {
+  const options = proposedOptions(dates);
+  const event = {
+    title: details.title.trim(),
+    note: ending.note.trim(),
+    anonymous: ending.anonymous,
+    options,
+    deadline: deadlineOf(ending, options, day),
+  };
+  return { event, chosenDeadline: ending.deadline };
 }
 
-/** What is kept of that very draft, not of another one. */
-function keptOf({ id }: WizardDraft): Kept | null {
+export function deadlineOf(
+  ending: EventEnding,
+  options: readonly ProposedOption[],
+  day: string,
+): string {
+  return ending.deadline ?? suggestedDeadline(options, day);
+}
+
+function keptOf(id: string): Kept | null {
   const entry = kept();
   return entry?.draft.id === id ? entry : null;
 }

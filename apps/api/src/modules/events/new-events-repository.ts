@@ -14,7 +14,7 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
  * The account is locked first, so two events it creates at once wait for each other: the first
  * may name it, and a repeat of the same token, of the same idempotency key, or of the same event
  * from an assistant, finds the event the first stored. Each event is stamped with the clock's time
- * (`now`), read once, which the counts of an assistant's events are taken on.
+ * (`now`), which the counts of an assistant's events are taken on.
  */
 export function createNewEvents(db: Database, now: () => Date): NewEvents {
   return {

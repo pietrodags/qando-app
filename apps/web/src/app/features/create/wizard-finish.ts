@@ -32,7 +32,6 @@ import {
   countCharacters,
   firstOptionDay,
   organizerNameProblem,
-  suggestedDeadline,
 } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
@@ -59,8 +58,8 @@ import {
   type CodeWait,
   type EventDetails,
   type EventEnding,
-  type WizardDraft,
   WizardDrafts,
+  deadlineOf,
 } from './wizard-draft';
 
 export interface CreatedEvent {
@@ -100,7 +99,7 @@ export interface CreatedEvent {
   },
 })
 export class WizardFinish {
-  readonly draft = input.required<WizardDraft>();
+  readonly draftId = input.required<string>();
   readonly details = model.required<EventDetails>();
   readonly selection = input.required<DateSelection>();
   readonly step = input.required<number>();
@@ -212,8 +211,8 @@ export class WizardFinish {
 
   private readonly firstDay = signal<string>(today());
   private readonly options = computed<ProposedOption[]>(() => proposedOptions(this.selection()));
-  protected readonly deadline = computed<string>(
-    () => this.ending().deadline ?? suggestedDeadline(this.options(), this.firstDay()),
+  protected readonly deadline = computed<string>(() =>
+    deadlineOf(this.ending(), this.options(), this.firstDay()),
   );
   protected readonly afterFirst = computed<{ weekday: string; day: string } | null>(() => {
     const first = firstOptionDay(this.options());
@@ -456,11 +455,11 @@ export class WizardFinish {
   private async sendEvent(
     account: SignedInAccount,
   ): Promise<CreatedEvent | 'failed' | 'signed-out'> {
-    // The deadline suggested is the one for today as the event is sent, not as the step opened.
+    // The step may have opened another day: it shows the deadline that is sent.
     this.firstDay.set(today());
     const details = this.details();
     const { idempotencyKey, event } = this.drafts.toSend({
-      ...this.draft(),
+      id: this.draftId(),
       details,
       dates: this.selection(),
       ending: this.ending(),

@@ -438,7 +438,10 @@ When('the answer held back arrives', async ({ page, myEvent }) => {
   if (!myEvent.heldBack) throw new Error('No answer is held back');
   const arrived = page.waitForResponse('**/api/events');
   await myEvent.heldBack.answer();
-  await (await arrived).finished();
+  const response = await arrived;
+  // Now and then Chromium never says that an answer given here has finished, though the page has
+  // read it within milliseconds.
+  await Promise.race([response.finished(), page.waitForTimeout(1_000)]);
 });
 
 Then('this browser keeps no way into the event', async ({ page, myEvent }) => {

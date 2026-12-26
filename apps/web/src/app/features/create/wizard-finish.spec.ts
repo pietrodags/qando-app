@@ -16,7 +16,7 @@ import { installTestScreen } from '../../../test/media-queries';
 import { installMotionClock } from '../../../test/motion-clock';
 import { Motion } from '../../shared/ui/motion';
 import { type DateSelection, NO_DATES } from './date-selection';
-import { type EventEnding, NO_ENDING, newDraft } from './wizard-draft';
+import { type EventEnding, NO_ENDING } from './wizard-draft';
 import { type CreatedEvent, WizardFinish } from './wizard-finish';
 import finishStyles from './wizard-finish.scss' with { loader: 'text' };
 
@@ -31,7 +31,7 @@ const keyOf = (request: TestRequest): string | null =>
   request.request.headers.get('Idempotency-Key');
 const tokenOf = (request: TestRequest): string | null =>
   request.request.headers.get('X-Management-Token');
-const draft = { ...newDraft(), id: 'dR4fT0fC3n4D3v3r4n0_-1' };
+const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
 const twoSaturdays: DateSelection = { ...NO_DATES, singles: ['2026-11-28', '2026-12-05'] };
 
 function settle(): Promise<void> {
@@ -92,7 +92,7 @@ describe('WizardFinish', () => {
       nameFor: ana.email,
       title: 'Cena de verano',
     });
-    fixture.componentRef.setInput('draft', draft);
+    fixture.componentRef.setInput('draftId', draftId);
     fixture.componentRef.setInput('selection', selection);
     fixture.componentRef.setInput('step', step);
     fixture.componentRef.setInput('ending', ending);

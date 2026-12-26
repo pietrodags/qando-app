@@ -61,13 +61,11 @@ describe('the wizard draft', () => {
     vi.setSystemTime(new Date(2026, 5, day, 12));
   }
 
-  /** Kept and sent, as the wizard does with "Crear"; answers its idempotency key. */
   function send(draft: WizardDraft): string {
     drafts().keep(draft);
     return drafts().toSend(draft).idempotencyKey;
   }
 
-  /** Opened, as after a reload, and sent. */
   function sendAgain(changes: (draft: WizardDraft) => WizardDraft = (draft) => draft): string {
     return send(changes(drafts().opening()));
   }
@@ -468,6 +466,14 @@ describe('the wizard draft', () => {
         expect(sendAgain(withDeadline('2026-06-23'))).not.toBe(first);
       });
 
+      it('has the key of the last of two events that a new day leaves the same', () => {
+        send(suggested);
+        const last = send(withDeadline('2026-06-15')(suggested));
+        onJune(16);
+
+        expect(sendAgain()).toBe(last);
+      });
+
       it('has the key of the last send for a day chosen, the one of two suggested', () => {
         const first = send(suggested);
         onJune(16);
@@ -475,6 +481,31 @@ describe('the wizard draft', () => {
 
         expect(sendAgain(withDeadline('2026-06-23'))).toBe(first);
       });
+    });
+
+    it('has the same key once a range marked in the calendar is saved, or a saved one marked', () => {
+      const first = send(left);
+      const { ranges, saved } = left.dates;
+
+      const allSaved = [...ranges, ...saved];
+      expect(send({ ...left, dates: { ...left.dates, ranges: [], saved: allSaved } })).toBe(first);
+      expect(send({ ...left, dates: { ...left.dates, ranges: saved, saved: ranges } })).toBe(first);
+    });
+
+    it('leaves in the tab no email or name of who sent it once they are taken away', () => {
+      send(left);
+
+      drafts().keep({
+        ...left,
+        details: { ...left.details, organizerName: '', nameFor: '' },
+        ending: { ...left.ending, email: '' },
+        code: null,
+      });
+
+      const kept = Object.values(sessionStorage).join();
+      expect(kept).toContain('Cena de verano');
+      expect(kept).not.toContain('Ana');
+      expect(kept).not.toContain('ana@example.com');
     });
 
     it('does not bring back a draft forgotten or replaced meanwhile', () => {
