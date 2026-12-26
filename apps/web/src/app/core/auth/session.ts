@@ -153,11 +153,14 @@ export class Session {
   }
 
   /**
-   * As `changeName`, for an account without a name: true also when it was given one elsewhere since
-   * this tab last asked, which stays.
+   * As `changeName`, for the account of `email`, without a name: true also when it was given one
+   * elsewhere since this tab last asked, which stays; false also when another account is signed in
+   * by then, which is given nothing.
    */
-  async giveName(name: string): Promise<boolean> {
+  async giveName(name: string, email: string): Promise<boolean> {
     await this.learn();
+    const known = this.known();
+    if (known && known.email !== email) return false;
     return this.settledName() ? true : this.changeName(name);
   }
 

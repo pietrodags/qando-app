@@ -572,6 +572,46 @@ describe('WizardFinish, "Crear" with a code', () => {
         expect(document.activeElement).toBe(button('Crear'));
       });
 
+      describe('when another account without a name is signed in meanwhile', () => {
+        const bea = { ...nameless, email: 'bea@example.com' };
+
+        function expectAskedOfBea(): void {
+          expect(element().querySelector('h2')).toBeNull();
+          expect(element().textContent).toContain('bea@example.com');
+          expect(nameField()?.value).toBe('');
+          expect(document.activeElement).toBe(nameField());
+          expect(alerts()).toEqual(['Escribe tu nombre.']);
+          httpTesting.expectNone(changeName);
+          httpTesting.expectNone(createRequest);
+        }
+
+        it('asks it for its own, found as the name typed was to be given', async () => {
+          await askedName();
+          await typeName('Ana');
+          await click(button('Crear evento'));
+
+          httpTesting.expectOne(session).flush(bea);
+          await pass();
+          httpTesting.expectOne(session).flush(bea);
+          await pass();
+
+          expectAskedOfBea();
+          expect(sending).toEqual([true, false, true, false]);
+        });
+
+        it('asks it for its own, found by a question already on its way', async () => {
+          await askedName();
+          await typeName('Ana');
+          void TestBed.inject(Session).refresh();
+          await click(button('Crear evento'));
+
+          httpTesting.expectOne(session).flush(bea);
+          await pass();
+
+          expectAskedOfBea();
+        });
+      });
+
       it('leaves the step to the fields once it is named in the account menu', async () => {
         await askedName();
 

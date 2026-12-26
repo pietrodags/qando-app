@@ -368,7 +368,7 @@ export class WizardFinish {
     else {
       this.naming.set(false);
       // Where the fields have taken the code step's place, its button went off with the focus.
-      if (inCodeStep) this.focusCreate();
+      if (inCodeStep && !this.nameRefused()) this.focusCreate();
     }
     return undefined;
   }
@@ -388,8 +388,10 @@ export class WizardFinish {
       if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
       await this.session.refresh();
       if (this.account()) {
-        // Still signed in: the refusal was not the session's.
-        this.failed.set(true);
+        // Still signed in: the refusal was not the session's, or another account is by now, which
+        // may have no name either.
+        if (this.nameWrong()) this.refuse();
+        else this.failed.set(true);
         return null;
       }
     }
@@ -466,7 +468,7 @@ export class WizardFinish {
     // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
     const deadline = this.deadline();
-    const { title } = this.details();
+    const { title, organizerName, nameFor } = this.details();
     const { note, anonymous } = this.ending();
     const event = {
       title,
@@ -483,7 +485,7 @@ export class WizardFinish {
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(this.nameTyped());
+        const named = await this.session.giveName(organizerName, nameFor);
         if (!named) return 'signed-out';
       }
       const answer = await this.api.send(createEventEndpoint, {

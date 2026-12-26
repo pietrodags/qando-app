@@ -601,7 +601,7 @@ describe('Session', () => {
     it('names an account that still has none', async () => {
       const session = await sessionAnswered(nameless);
 
-      const given = session.giveName('Ana');
+      const given = session.giveName('Ana', ana.email);
       httpTesting.expectOne(sessionUrl).flush(nameless);
       await settle();
       const request = httpTesting.expectOne({ method: 'PATCH', url: nameUrl });
@@ -615,7 +615,7 @@ describe('Session', () => {
     it('gives the name corrected when the one found is one it sent, its answer lost', async () => {
       const session = await sessionAnswered(nameless);
       for (const lost of ['An', 'Anna']) {
-        const given = session.giveName(lost);
+        const given = session.giveName(lost, ana.email);
         httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
         await settle();
         httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
@@ -624,7 +624,7 @@ describe('Session', () => {
         await expect(given).rejects.toMatchObject({ status: 0 });
       }
 
-      const corrected = session.giveName('Ana');
+      const corrected = session.giveName('Ana', ana.email);
       httpTesting.expectOne(sessionUrl).flush({ ...ana, name: 'An' });
       await settle();
       const request = httpTesting.expectOne(nameUrl);
@@ -642,7 +642,7 @@ describe('Session', () => {
       beforeEach(async () => {
         document.cookie = `${signedInMark}=1; path=/`;
         session = await sessionAnswered(nameless);
-        const given = session.giveName('An');
+        const given = session.giveName('An', ana.email);
         httpTesting.expectOne(sessionUrl).flush(nameless);
         await settle();
         httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
@@ -688,7 +688,7 @@ describe('Session', () => {
       });
 
       it('takes it once sent again and found saved', async () => {
-        const again = session.giveName('An');
+        const again = session.giveName('An', ana.email);
         httpTesting.expectOne(sessionUrl).flush(an);
         await settle();
         httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
@@ -734,7 +734,7 @@ describe('Session', () => {
       });
 
       it('does not count as settled either one sent while the first was in doubt', async () => {
-        const corrected = session.giveName('Ana');
+        const corrected = session.giveName('Ana', ana.email);
         httpTesting.expectOne(sessionUrl).flush(an);
         await settle();
         httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
@@ -748,7 +748,7 @@ describe('Session', () => {
       });
 
       it('goes on with the name found while it was being sent', async () => {
-        const again = session.giveName('An');
+        const again = session.giveName('An', ana.email);
         httpTesting.expectOne(sessionUrl).flush(nameless);
         await settle();
         const request = httpTesting.expectOne(nameUrl);
@@ -767,7 +767,7 @@ describe('Session', () => {
     it('leaves the name the account was given elsewhere meanwhile', async () => {
       const session = await sessionAnswered(nameless);
 
-      const given = session.giveName('Ana');
+      const given = session.giveName('Ana', ana.email);
       httpTesting.expectOne(sessionUrl).flush({ ...ana, name: 'Ana María' });
 
       await expect(given).resolves.toBe(true);
@@ -775,10 +775,25 @@ describe('Session', () => {
       expect(session.account()?.name).toBe('Ana María');
     });
 
+    it.each([
+      ['without a name', ''],
+      ['with one', 'Bea'],
+    ])('gives it to no other account signed in meanwhile, %s', async (_, name) => {
+      const session = await sessionAnswered(nameless);
+      const bea = { email: 'bea@example.com', name };
+
+      const given = session.giveName('Ana', ana.email);
+      httpTesting.expectOne(sessionUrl).flush(bea);
+
+      await expect(given).resolves.toBe(false);
+      httpTesting.expectNone(nameUrl);
+      expect(session.account()).toEqual(bea);
+    });
+
     it('answers false when the server knew no session any more', async () => {
       const session = await sessionAnswered(nameless);
 
-      const given = session.giveName('Ana');
+      const given = session.giveName('Ana', ana.email);
       httpTesting.expectOne(sessionUrl).flush(null);
       await settle();
       signedOut(httpTesting.expectOne(nameUrl));
