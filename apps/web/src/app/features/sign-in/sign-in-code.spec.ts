@@ -158,29 +158,13 @@ describe('SignInCode', () => {
   });
 
   describe('inside the creation wizard', () => {
-    it('is headed at the level of the wizard, and tells that the last digit creates the event', async () => {
+    it('is headed at the level of the wizard, and promises nothing of the last digit', async () => {
       await render(30, { purpose: 'create' });
 
       expect(element().querySelector('h1')).toBeNull();
       expect(element().querySelector('h2')?.textContent.trim()).toBe('Escribe el código');
-      const hint = element().querySelector('.hint');
-      expect(hint?.textContent.trim()).toBe('Crearemos el evento al escribir la última cifra.');
-      expect(field().getAttribute('aria-describedby')).toBe(hint?.id);
-    });
-
-    it('sends the name a new account takes with the code', async () => {
-      await render(30, { purpose: 'create', name: 'Ana' });
-
-      await type('482915');
-
-      const request = httpTesting.expectOne(signIn);
-      expect(request.request.body).toEqual({
-        email: 'ana@example.com',
-        code: '482915',
-        name: 'Ana',
-      });
-      request.flush({ signedIn: true });
-      await sessionReadAgain();
+      expect(element().querySelector('.hint')?.textContent.trim()).toBe('');
+      expect(field().hasAttribute('aria-describedby')).toBe(false);
     });
   });
 

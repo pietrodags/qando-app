@@ -71,13 +71,13 @@ A story is done when:
 - Codes are stored hashed, expire after about 10 minutes and allow 5 attempts. Sending is limited per email and per IP. A new code cancels the previous one.
 
 **Acceptance criteria**
-1. Creating the first event in a browser asks for the email on the last step and shows, in the same card, "Te hemos enviado un código de 6 cifras a ana@…" with a 6-digit field. With the right code the event is created and the "¡Hecho!" card appears with the user's initial in the header.
+1. Creating the first event in a browser asks for the email on the last step and shows, in the same card, "Te hemos enviado un código de 6 cifras a ana@…" with a 6-digit field. With the right code of an account that has a name the event is created and the "¡Hecho!" card appears with the user's initial in the header. An account without one, as a new one is, is asked for it first, under the code: "Código correcto. Solo falta tu nombre.", the field and "Crear evento", in place of the lines about sending the code again. The step never says beforehand whether the email has an account.
 2. While signed in, creating an event asks for no code; the last step reads the account's name and email (it asks for a name only while the account has none), with "¿No eres tú? Cerrar sesión" below them, which signs out and keeps the wizard, asking for the email.
 3. "Entrar" with email and code, on a device that never created an event, shows "Mis eventos" with all the account's events.
 4. Opening a private route ("Mis eventos", "Apps conectadas") without a session asks to sign in, then continues to that route.
 5. "Cerrar sesión" deletes the session on the server, returns to the home page with "Has cerrado sesión" and removes from the browser every management link it stores (also those of other accounts' events opened there: on a shared computer nothing stays open; the links remain in their emails). The voters' edit tokens are kept.
 6. The organizer deletes their account from the header menu: a red trash beside their email (shown on hover, always on a phone) opens a dialog that sends a code to the email and deletes once the code is typed: the account, its sessions on every device, all its events with their votes and emails, and what is left of the events it cancelled. They land on the home page, signed out, with "Se han eliminado tu cuenta y tus eventos."; the events' links show "Página no encontrada". A wrong code deletes nothing.
-7. "Continuar con Google" on the last step comes back to it with everything as it was, the email set and an empty name filled in; "Crear" asks for no code. On the sign-in page it goes on to the page that asked to sign in, or with the assistant being connected.
+7. "Continuar con Google" on the last step comes back to it with everything as it was, and the account's name and email read there; "Crear" asks for no code. On the sign-in page it goes on to the page that asked to sign in, or with the assistant being connected.
 
 **Validations, errors and edge cases**
 - Wrong code: "Código incorrecto. Te quedan N intentos."; after 5 attempts the code is void: "Demasiados intentos" + "Enviar código nuevo".
@@ -127,27 +127,27 @@ A story is done when:
 **As an** organizer, **I want** to create an event with date and time options, without filling a sign-up form, **so that** my group can tell me when they can meet.
 
 **Rules and permissions**
-- The wizard steps: the title → dates (calendar, ranges, or plain language, HU10) → optional times on single dates, then the summary of the options in the same step and card, on the same columns (only with times) → deadline, optional note (folded until opened), anonymous voting (off by default), the organizer's name and email (read, not asked for, once the account has them) → "Crear".
+- The wizard steps: the title → dates (calendar, ranges, or plain language, HU10) → optional times on single dates, then the summary of the options in the same step and card, on the same columns (only with times) → deadline, optional note (folded until opened), anonymous voting (off by default), the organizer's email, or the account's name and email once signed in → "Crear". The name is asked only of an account that has none.
 - Requires a verified email: the code of HU01 or an open session.
 - Every date, range or time created is exactly one option (see *Options*). At most 60 options; dates at most 12 months ahead; a date range spans at least 2 days; a time range ends after it starts; minutes in quarters.
 - The event stores the organizer's IANA time zone. The deadline is a date: voting closes at 23:59 of that day in that zone.
 - On creation the API generates the participation, management and results links **in one transaction**; the summary email (HU09) is queued in that same transaction.
 
 **Acceptance criteria**
-1. With title, name, at least one date and a valid email, "Crear" (after the code if needed) leaves only the "¡Hecho!" card, with the participation link and the share buttons.
+1. With title, at least one date and a valid email, "Crear" (after the code, and the name of an account without one, if needed) leaves only the "¡Hecho!" card, with the participation link and the share buttons.
 2. Two single dates, one with two times, produce three options for the participants: one per time, plus the date without times as a whole day.
 3. An overlapping range and single date are both kept as separate options.
 4. With times, the summary of the times step lists every option exactly as it will be voted on.
 5. The created event survives an API restart (PostgreSQL).
-6. Signed in to an account with a name, the last step shows it over the email and asks for none: it is changed in the account menu (HU02). Without a name in the account, or with nobody signed in, the step asks for one, which becomes the account's, in all its events. An account that turns out to have a name, once its code is typed, keeps it: the event goes in the account's name and the one typed is ignored.
+6. Signed in to an account with a name, the last step shows it over the email and asks for none: it is changed in the account menu (HU02). With nobody signed in it asks for no name. An account without a name is asked for one, which becomes the account's, in all its events: in the last step when it is signed in, or under the code that has just signed it in. A reload between the right code and the name finds the last step, with its name field and everything else kept.
 
 **Validations, errors and edge cases**
-- "Siguiente" stays disabled (dimmed) until the step is valid; no sentence is shown next to the control, and screen readers hear with "Siguiente" what is missing: no title, no dates. In the last step, "Crear" without a name, or with one shorter than required, or with an invalid email, puts the cursor in the field and says under it in red what it lacks ("Escribe tu nombre.").
+- "Siguiente" stays disabled (dimmed) until the step is valid; no sentence is shown next to the control, and screen readers hear with "Siguiente" what is missing: no title, no dates. In the last step, "Crear" ("Crear evento" under the code) without the name asked for, or with one shorter than required, or with an invalid email, puts the cursor in the field and says under it in red what it lacks ("Escribe tu nombre.").
 - The "Horario" switch is on screen only while a single date is selected, so it needs no hint; the event can still be created without times. Turning it off forgets the times marked.
 - From 50 options on a counter shows how many of the 60 are taken, times included, and at 60 no more are marked; the API rejects more than 60, dates before today or beyond 12 months, exact duplicates, degenerate ranges, minutes outside the quarters, a time on a range of dates and the whole day of a date that also has times, even if the browser is bypassed.
 - A deadline after the first proposed date shows a warning, not a block.
 - If the server fails on "Crear", the wizard is kept and an error with "Reintentar" is shown. The name of an account without one is saved before its event is created: if it could not be saved, no event is created.
-- A name typed is forgotten once an account that has one is signed in; for an account without one it stays, also after signing out. Signing out of an account with a name leaves the wizard on its step with everything else kept, the name field empty with the cursor in it.
+- A name typed is kept over a reload, for the account it was typed for alone: whoever signs in next never finds it. Signing out in the step forgets it. Signing out leaves the wizard on its step with everything else kept, the cursor in the email field.
 
 **Done when:** the shared definition of done is met, and option validation has unit tests in the shared domain package.
 **Feature:** [`e2e/features/hu03-create-event.feature`](../e2e/features/hu03-create-event.feature)

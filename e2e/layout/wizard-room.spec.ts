@@ -87,7 +87,6 @@ test("the last step's labels are bold in the brand's typeface, at the least size
     page.getByText('¿Hasta cuándo quieres que voten los participantes?', { exact: true }),
     page.getByRole('button', { name: 'Añade un comentario, si quieres.' }),
     page.getByText('Voto anónimo', { exact: true }),
-    page.getByText('Tu nombre, para comunicárselo a los demás.', { exact: true }),
     page.getByText('Tu email, para recibir un resumen y los resultados.', { exact: true }),
   ];
 
@@ -123,12 +122,12 @@ async function openAnonymousTip(page: Page): Promise<{ tip: Box; fields: Box; ca
   return tipAndFields(page);
 }
 
-/** The fields' box is the name's field's, which spans them. */
+/** The fields' box is the email's field's, which spans them. */
 async function tipAndFields(page: Page): Promise<{ tip: Box; fields: Box; card: Box }> {
   const tip = page.locator('app-tooltip.help');
   return {
     tip: await box(tip),
-    fields: await box(page.getByLabel('Tu nombre, para comunicárselo a los demás.')),
+    fields: await box(page.getByLabel('Tu email, para recibir un resumen y los resultados.')),
     card: await box(page.locator('.step.card', { has: tip })),
   };
 }
@@ -318,7 +317,7 @@ test('"Voto anónimo" reads its ⓘ, its name and its switch, the switch at the 
   const name = await box(page.getByText('Voto anónimo', { exact: true }));
   const info = await box(page.getByRole('button', { name: '¿Qué es el voto anónimo?' }));
   const toggle = await box(page.getByRole('switch', { name: 'Voto anónimo' }));
-  const field = await box(page.getByLabel('Tu nombre, para comunicárselo a los demás.'));
+  const field = await box(page.getByLabel('Tu email, para recibir un resumen y los resultados.'));
 
   expect(name.x).toBeGreaterThanOrEqual(info.x + info.width);
   expect(toggle.x).toBeGreaterThanOrEqual(name.x + name.width);
@@ -332,11 +331,12 @@ test('"Voto anónimo" reads its ⓘ, its name and its switch, the switch at the 
 test('while "Crear" waits, the name field and the note\'s question are dimmed as the deadline is', async ({
   page,
 }) => {
+  // An account without a name: only it is asked for one.
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { name: '', email: 'ana@example.com' } }),
+  );
   await toLastStep(page);
   await page.getByLabel('Tu nombre, para comunicárselo a los demás.').fill('Ana');
-  await page
-    .getByLabel('Tu email, para recibir un resumen y los resultados.')
-    .fill('ana@example.com');
   // Whatever "Crear" asks for gets no answer: the step waits.
   await page.route('**/api/**', () => undefined);
 

@@ -1,17 +1,44 @@
-@if (code(); as wait) {
+@if (codeShown(); as wait) {
   <div class="code-step" appSwap="brief">
-    @if (wait.sessionExpired) {
-      <p class="expired" role="alert">{{ 'create.finish.sessionExpired' | transloco }}</p>
-    }
+    <p class="expired" role="alert" *appUnfold="wait.sessionExpired && !codeRight()">
+      {{ 'create.finish.sessionExpired' | transloco }}
+    </p>
     <app-sign-in-code
       purpose="create"
       [email]="wait.email"
       [resendAfterSeconds]="secondsToResend()"
-      [name]="details().organizerName"
+      [followUp]="codeRight() ? { saidKey: 'signIn.code.nameMissing', asked: nameAsked } : null"
       (signedIn)="signedIn()"
       (changeEmail)="changeEmail()"
       (codeSent)="codeSent($event)"
     />
+    <ng-template #nameAsked>
+      <form class="name-asked" appSwap="brief" [formRoot]="fields">
+        <fieldset class="fields" [disabled]="busy()">
+          <app-organizer-name-field
+            look="code"
+            [name]="nameTyped()"
+            (nameChange)="setName($event)"
+            [(refused)]="nameRefused"
+          />
+        </fieldset>
+        <!-- Never disabled: a press while it waits sends nothing more, and it keeps its focus. -->
+        <button
+          #createNamed
+          type="submit"
+          class="create"
+          appSwapFoot
+          [attr.aria-disabled]="busy() ? 'true' : null"
+        >
+          <!-- Both as wide as the longest: the button keeps its size. -->
+          <span [class.unseen]="busy()">{{ 'create.finish.createNamed' | transloco }}</span>
+          <span [class.unseen]="!busy()">{{ 'create.finish.creating' | transloco }}</span>
+        </button>
+        <p class="failure" role="alert" *appUnfold="failed()">
+          {{ 'create.finish.failed' | transloco }}
+        </p>
+      </form>
+    </ng-template>
   </div>
 } @else {
   <form class="finish" appSwap="brief" [class.busy]="busy()" [formRoot]="fields">
@@ -113,7 +140,7 @@
       <app-organizer-name-field
         class="name"
         *appUnfold="nameFieldShown()"
-        [name]="details().organizerName"
+        [name]="nameTyped()"
         (nameChange)="setName($event)"
         [(refused)]="nameRefused"
       />

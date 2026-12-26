@@ -138,6 +138,16 @@ describe('OrganizerNameField', () => {
     });
   });
 
+  it('has the look of the last step’s fields, or of the code’s when told so', async () => {
+    const fixture = await render();
+    expect(element(fixture).classList.contains('code')).toBe(false);
+
+    fixture.componentRef.setInput('look', 'code');
+    await fixture.whenStable();
+
+    expect(element(fixture).classList.contains('code')).toBe(true);
+  });
+
   it('takes the cursor when asked to', async () => {
     const fixture = await render();
 

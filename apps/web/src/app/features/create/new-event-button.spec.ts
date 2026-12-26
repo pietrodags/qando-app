@@ -14,14 +14,18 @@ class Elsewhere {}
 class Host {}
 
 function opened(): WizardDraft {
-  return { ...newDraft(), details: { organizerName: 'Ana', title: '  ' }, month: '2099-08' };
+  return {
+    ...newDraft(),
+    details: { organizerName: 'Ana', nameFor: 'ana@example.com', title: '  ' },
+    month: '2099-08',
+  };
 }
 
 function halfMade(title = 'Cena de verano'): WizardDraft {
   return {
     ...newDraft(),
     step: 2,
-    details: { organizerName: '', title },
+    details: { organizerName: '', nameFor: '', title },
     dates: { singles: ['2099-07-06'], ranges: [], saved: [], times: {}, timed: false },
   };
 }

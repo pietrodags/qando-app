@@ -55,6 +55,7 @@ class ShownCopier implements Pick<LinkCopier, 'copy'> {
         [filledIn]="filledIn()"
         [deadline]="event.deadline"
       />
+      <app-create-done class="card-to-come" [event]="event" />
     }
   `,
   providers: [
@@ -95,7 +96,6 @@ export class FinishDemo extends Demo {
     await actor.wait(100);
     await this.write(actor, 'note', 55);
     await actor.say('who');
-    await this.write(actor, 'name', 75);
     await this.write(actor, 'email', 45);
 
     await actor.click(this.part('.nav-button'), ON_BUTTON);
@@ -123,7 +123,7 @@ export class FinishDemo extends Demo {
     await actor.wait(200);
   }
 
-  private slidesOf({ note, name, email }: Readonly<Record<Field, string>>): readonly Slide[] {
+  private slidesOf({ note, email }: Readonly<Record<Field, string>>): readonly Slide[] {
     const form = (phrase: string, filledIn: FilledIn): Slide => ({
       phrase,
       show: () => {
@@ -134,7 +134,7 @@ export class FinishDemo extends Demo {
     const noted = { ...BLANK, noteOpen: true, note };
     return [
       form('note', noted),
-      form('who', { ...noted, name, email }),
+      form('who', { ...noted, email }),
       {
         phrase: 'asks',
         show: () => {

@@ -280,6 +280,32 @@
   line-height: var(--q-lh-normal);
 }
 
+.name-asked {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--q-space-8);
+
+  .fields {
+    align-self: stretch;
+  }
+
+  .create {
+    @include controls.action-button;
+    display: grid;
+    align-self: center;
+    margin-top: var(--q-space-6);
+
+    > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  .failure {
+    justify-content: center;
+    margin-bottom: 0;
+  }
+}
+
 .busy {
   .grow,
   .count,

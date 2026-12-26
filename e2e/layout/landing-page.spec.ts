@@ -176,9 +176,9 @@ test('With less motion what a slide shows is all there as it fades in', async ({
   await toStep(page, 3);
   const late = () =>
     card(page, 3)
-      .locator('app-create-done *, app-finish-form')
+      .locator('app-create-done:not(.card-to-come) *, app-finish-form')
       .evaluateAll((parts) => parts.filter((part) => part.getAnimations().length > 0).length);
-  const link = card(page, 3).locator('app-create-done .link');
+  const link = card(page, 3).locator('app-create-done:not(.card-to-come) .link');
   await expect(link).toHaveText(/\/vote\//, { timeout: 10_000 });
   expect(await late()).toBe(0);
   await expect(card(page, 3).locator('.note-toggle')).toBeVisible();
@@ -543,7 +543,7 @@ test.describe('with motion', () => {
           'Propón los días',
         ],
       ],
-      [3, ['Añade un comentario', 'Pon tu nombre y tu email', 'Comparte el enlace']],
+      [3, ['Añade un comentario', 'Pon tu email', 'Comparte el enlace']],
     ] as const;
     for (const [step, phrases] of steps) {
       await toStep(page, step);
@@ -663,7 +663,7 @@ test.describe('with motion', () => {
     await last
       .locator('.toast')
       .evaluate((notice) => Promise.all(notice.getAnimations().map(({ finished }) => finished)));
-    const whole = await box(last.locator('app-create-done'));
+    const whole = await box(last.locator('app-create-done:not(.card-to-come)'));
     const toast = await box(copied);
     expect(toast.y + toast.height).toBeGreaterThan(whole.y + whole.height);
     expect(toast.y + toast.height).toBeLessThan(page.viewportSize()!.height);
@@ -684,7 +684,7 @@ test.describe('with motion', () => {
     const seen = await last.evaluate(async (playing) => {
       const tile = playing.closest('app-card-lens')!;
       const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
-      const copied = () => tile.querySelector('.before app-create-done .link');
+      const copied = () => tile.querySelector('.before app-create-done:not(.card-to-come) .link');
       window.scrollTo(0, 0);
       while (copied() === null) await frame();
       const all: { x: number; y: number; opacity: string }[] = [];
@@ -762,8 +762,8 @@ test.describe('with motion', () => {
       const drawn: { bare: boolean; blank: boolean; mixed: number }[] = [];
       const until = async (there: boolean) => {
         for (let after = 0; after < 60; after += form() === there ? 1 : 0) {
-          const done = playing.querySelector('app-create-done');
-          const words = [seen('.note-toggle'), seen('app-create-done .title')];
+          const done = playing.querySelector('app-create-done:not(.card-to-come)');
+          const words = [seen('.note-toggle'), seen('app-create-done:not(.card-to-come) .title')];
           drawn.push({
             bare: done !== null && getComputedStyle(done).opacity !== '1',
             blank: Math.max(...words) < 0.05,

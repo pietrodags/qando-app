@@ -58,11 +58,6 @@
       </div>
     }
 
-    <p class="label">{{ 'create.name.label' | transloco }}</p>
-    <div class="email-field" data-field="name" [class.writing]="filledIn().writing === 'name'">
-      <app-typed-text [text]="filledIn().name" [writing]="filledIn().writing === 'name'" />
-    </div>
-
     <p class="label">{{ 'create.finish.emailLabel' | transloco }}</p>
     <div class="email-field" data-field="email" [class.writing]="filledIn().writing === 'email'">
       <app-typed-text [text]="filledIn().email" [writing]="filledIn().writing === 'email'" />

@@ -54,3 +54,19 @@
   font-size: var(--q-fs-sm-plus);
   font-weight: var(--q-fw-bold);
 }
+
+:host(.code) {
+  text-align: center;
+
+  .label {
+    color: inherit;
+    font-size: var(--q-fs-sm-plus);
+    font-weight: var(--q-fw-regular);
+  }
+
+  .field {
+    max-width: var(--q-sign-in-field-max);
+    background: var(--q-surface);
+    text-align: center;
+  }
+}

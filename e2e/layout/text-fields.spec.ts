@@ -93,6 +93,10 @@ test("the wizard's last step, the organizer's name: typed text and the keyboard-
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
+  // An account without a name: only it is asked for one.
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { name: '', email: 'ana@example.com' } }),
+  );
   await page.goto('/new');
   await page.getByLabel('¿Qué organizamos?').fill('Cena de verano');
   // The step's own "Siguiente": the step before keeps its own on screen while it folds away.

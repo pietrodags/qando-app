@@ -66,7 +66,11 @@ describe('The motion of the last step', () => {
     httpTesting.expectOne('/api/auth/session').flush(account);
     await settle();
     fixture = TestBed.createComponent(WizardFinish);
-    fixture.componentRef.setInput('details', { organizerName, title: 'Cena de verano' });
+    fixture.componentRef.setInput('details', {
+      organizerName,
+      nameFor: ana.email,
+      title: 'Cena de verano',
+    });
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', NO_ENDING);
@@ -160,7 +164,7 @@ describe('The motion of the last step', () => {
 
   describe('what is said of the name refused', () => {
     it('comes at once as "Crear" stops, and goes at once as the name is typed again', async () => {
-      await render({ account: null, organizerName: '' });
+      await render({ account: { ...ana, name: '' }, organizerName: '' });
 
       await click(button('Crear'));
 

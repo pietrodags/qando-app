@@ -1,4 +1,11 @@
+@use 'landing';
+
 .finish-demo {
+  .card-to-come {
+    @include landing.to-come;
+    inset-inline: 0;
+  }
+
   // On the card's lower edge: a short screen has no room for it under the card.
   app-toast .toast {
     position: absolute;

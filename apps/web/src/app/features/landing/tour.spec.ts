@@ -295,7 +295,7 @@ describe('Tour', () => {
     size = { ...SCREEN, cardHeights: [300, 301, 302, 500] };
     leave();
 
-    expect(one('app-create-done')).not.toBeNull();
+    expect(one('app-create-done:not(.card-to-come)')).not.toBeNull();
     expect(parseFloat(aside()) - atNothing).toBeCloseTo(300);
   });
 
@@ -341,7 +341,7 @@ describe('Tour', () => {
     await vi.advanceTimersByTimeAsync(4500);
     fixture.detectChanges();
     clock.advance(700);
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu email']);
   });
 
   it('says on the pill what the slide of the step shows, with less motion', async () => {
@@ -353,7 +353,7 @@ describe('Tour', () => {
 
     await vi.advanceTimersByTimeAsync(3000);
     fixture.detectChanges();
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu nombre y tu email']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu email']);
   });
 
   describe('its pause', () => {

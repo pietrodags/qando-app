@@ -7,7 +7,7 @@ import { Switch } from '../../shared/ui/switch';
 import { DeadlineField } from '../create/deadline-field';
 import { TypedText } from './typed-text';
 
-export type Field = 'note' | 'name' | 'email';
+export type Field = 'note' | 'email';
 
 export interface FilledIn extends Readonly<Record<Field, string>> {
   readonly noteOpen: boolean;
@@ -17,7 +17,6 @@ export interface FilledIn extends Readonly<Record<Field, string>> {
 
 export const BLANK: FilledIn = {
   note: '',
-  name: '',
   email: '',
   noteOpen: false,
   writing: null,
