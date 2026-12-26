@@ -87,18 +87,6 @@ describe('AccountMenu', () => {
     await stable();
   }
 
-  function tooltip(): HTMLElement | null {
-    return element().querySelector<HTMLElement>('app-tooltip');
-  }
-
-  function pointerOn(
-    target: HTMLElement,
-    type: 'pointerenter' | 'pointerout',
-    pointerType: string,
-  ): void {
-    target.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointerout', pointerType }));
-  }
-
   it('styles itself only with design tokens', () => {
     expect(literalValues(menuStyles)).toEqual([]);
   });
@@ -305,21 +293,6 @@ describe('AccountMenu', () => {
       expect(pencil()?.getAttribute('aria-label')).toBe('Añadir mi nombre');
     });
 
-    it.each([
-      ['Ana', 'Cambiar mi nombre'],
-      ['', 'Añadir mi nombre'],
-    ])('says what the pencil does while the mouse is over it (%j)', async (had, tip) => {
-      await render({ ...ana, name: had });
-      await open();
-
-      pointerOn(pencil()!, 'pointerenter', 'mouse');
-      await stable();
-
-      expect(tooltip()?.textContent.trim()).toBe(tip);
-      expect(tooltip()?.classList).toContain('start');
-      expect(tooltip()?.closest('.name-row')).not.toBeNull();
-    });
-
     it('is typed in its place once the pencil is pressed, the email still under it', async () => {
       await render();
       await open();
@@ -432,8 +405,16 @@ describe('AccountMenu', () => {
       return element().querySelector('dialog');
     }
 
+    function tooltip(): HTMLElement | null {
+      return element().querySelector<HTMLElement>('app-tooltip');
+    }
+
     function pointer(type: 'pointerenter' | 'pointerout', pointerType: string): void {
-      pointerOn(trash(), type, pointerType);
+      const event = new PointerEvent(type, {
+        bubbles: type === 'pointerout',
+        pointerType,
+      });
+      trash().dispatchEvent(event);
     }
 
     it('is a button named "Eliminar mi cuenta" at the end of the email’s row', async () => {

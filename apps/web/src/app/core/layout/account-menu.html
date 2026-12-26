@@ -97,8 +97,6 @@
     </p>
     <button
       #pencil
-      appHoverTip
-      #tip="appHoverTip"
       class="pencil"
       type="button"
       [attr.aria-label]="pencilKey() | transloco"
@@ -120,11 +118,6 @@
         />
       </svg>
     </button>
-    @if (tip.shown()) {
-      <app-tooltip [anchor]="pencil" placement="start" aria-hidden="true">{{
-        pencilKey() | transloco
-      }}</app-tooltip>
-    }
   </div>
 </ng-template>
 <!-- Loaded apart, to keep the app's first code under the build's size limit (`angular.json`). -->

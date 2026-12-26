@@ -12,6 +12,8 @@
 .field {
   box-sizing: border-box;
   flex: 1;
+  // The menu is as wide as its widest text: neither the field nor what it says widens it.
+  width: 0;
   min-width: 0;
   height: var(--q-account-menu-button-size);
   margin-inline-start: calc(var(--q-space-4) * -1);
@@ -38,6 +40,9 @@
 }
 
 .said p {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
   margin: 0;
   padding: var(--q-space-2) var(--q-space-7) var(--q-space-3);
   color: var(--q-on-notice-error);
