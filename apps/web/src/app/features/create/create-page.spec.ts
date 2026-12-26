@@ -647,7 +647,7 @@ describe('CreatePage', () => {
       return new Promise((resolve) => setTimeout(resolve));
     }
 
-    /** The name of Ana's last event, asked for when she is signed in, is left unanswered. */
+    /** The name of Ana's account, asked for when she is signed in, is left unanswered. */
     async function toLastStep(
       account: typeof ana | null = ana,
     ): Promise<ComponentFixture<CreatePage>> {

@@ -40,10 +40,10 @@ const cena = {
 };
 
 function store({
-  answer = links,
+  answer,
   accountName = 'Ana',
 }: {
-  answer?: EventCreated | { retryAt: Date };
+  answer?: { retryAt: Date };
   accountName?: string;
 } = {}) {
   const stored: { ownerId: string; event: NewEvent; name: string; rules: OnceRules }[] = [];
@@ -51,7 +51,7 @@ function store({
     create: () => Promise.reject(new Error('An assistant sends no token')),
     createOnce: (ownerId, event, name, rules) => {
       stored.push({ ownerId, event, name, rules });
-      return Promise.resolve(answer);
+      return Promise.resolve(answer ?? { links, organizerName: accountName || name });
     },
     accountName: (ownerId) => Promise.resolve(ownerId === 'ana' ? accountName : ''),
   };

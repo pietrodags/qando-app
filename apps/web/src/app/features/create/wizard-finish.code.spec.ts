@@ -428,7 +428,7 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(document.activeElement).toBe(button('Crear'));
       expect(element().querySelector('.spinner')).not.toBeNull();
       const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toMatchObject({ title: 'Cena de verano', organizerName: 'Ana' });
+      expect(request.request.body).toMatchObject({ title: 'Cena de verano' });
       request.flush(created);
       await pass();
 

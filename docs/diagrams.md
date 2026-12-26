@@ -86,6 +86,7 @@ erDiagram
     text results_id UK "results link"
     text management_token_hash UK
     text owner_id FK
+    text organizer_name "the owner's as it was created, not read"
     text organizer_email
     text title "1..50 chars"
     text note "nullable, ≤ 150"

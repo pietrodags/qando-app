@@ -215,7 +215,6 @@ export const texts = {
     cancelled: (title: string) => `El evento ${written(title)} ha sido cancelado.`,
     created: (title: string, votingLink: string) =>
       `Evento creado: ${written(title)}. Enlace para votar: ${votingLink} Compártelo con los participantes. Te hemos enviado un email con el resumen y el enlace para gestionarlo.`,
-    /** After `created`, for an event sent with a name that is not the account's. */
     accountName: (name: string, sent: string) =>
       `Los participantes verán el nombre de tu cuenta, ${written(name)}, y no ${written(sent)}: es el mismo en todos tus eventos y se cambia en la web de qando.`,
     notCreated: (problems: readonly string[]) =>

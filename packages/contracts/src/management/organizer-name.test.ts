@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { organizerNameEndpoint, organizerNameSchema } from './organizer-name.js';
 
 describe('organizer name contract', () => {
-  it('accepts the name of the account’s last event', () => {
+  it('accepts the name of the account', () => {
     expect(organizerNameSchema.parse({ organizerName: 'Ana G.' })).toEqual({
       organizerName: 'Ana G.',
     });
   });
 
-  it('accepts none, for an account without an event', () => {
+  it('accepts none, for an account without a name', () => {
     expect(organizerNameSchema.parse({ organizerName: null })).toEqual({ organizerName: null });
   });
 

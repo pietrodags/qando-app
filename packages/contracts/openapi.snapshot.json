@@ -2618,8 +2618,8 @@
             "description": "1–50 characters as people see them, once trimmed."
           },
           "organizerName": {
-            "type": "string",
-            "description": "2–30 characters as people see them, once trimmed. It becomes the name of the account, in all its events."
+            "description": "2–30 characters as people see them, once trimmed. It becomes the name of the account, in all its events; left out, the account keeps the one it has, and without one the event is refused (`NAME_MISSING`).",
+            "type": "string"
           },
           "timeZone": {
             "type": "string",
@@ -2649,7 +2649,6 @@
         },
         "required": [
           "title",
-          "organizerName",
           "timeZone",
           "deadline",
           "anonymous",

@@ -40,7 +40,6 @@ describe('PATCH /api/me against PostgreSQL', () => {
       ...testDependencies(),
       accountNames: createAccountNames(db),
       publicEvents: createPublicEvents(db),
-      results: createEventResults(db),
     });
 
   const accountOf = async (email: string) => {
@@ -64,7 +63,7 @@ describe('PATCH /api/me against PostgreSQL', () => {
       options: ['2026-07-06'],
     });
 
-  it('reaches the events of the account already created, in their pages and in the emails sent from then on, and those of no other', async () => {
+  it('reaches the events of the account already created, on the voting page, for their organizer and in the emails sent from then on, and those of no other', async () => {
     const cena = await seeded('Ana', 'Cena de verano');
     const viaje = await seeded('Ana', 'Viaje');
     const other = await seeded('Bea', 'Comida');
@@ -78,6 +77,8 @@ describe('PATCH /api/me against PostgreSQL', () => {
     expect(await organizerAt(`/api/public/events/${cena.publicId}`)).toBe('Ana María');
     expect(await organizerAt(`/api/public/events/${viaje.publicId}`)).toBe('Ana María');
     expect(await organizerAt(`/api/public/events/${other.publicId}`)).toBe('Bea');
+    const results = await createEventResults(db).ofOrganizer({ eventId: cena.eventId } as never);
+    expect(results?.organizerName).toBe('Ana María');
     if (cena.eventId === null) throw new Error('The event of the test was seeded cancelled');
     const email = await composeEventEmail('https://qando.test')(
       { eventId: cena.eventId, type: 'summary' },

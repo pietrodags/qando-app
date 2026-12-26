@@ -34,7 +34,12 @@ const cena = {
 };
 
 function recordingNewEvents(answer: EventCreated | 'taken' = links) {
-  const created: { ownerId: string; managementToken: string; event: NewEvent; name: string }[] = [];
+  const created: {
+    ownerId: string;
+    managementToken: string;
+    event: NewEvent;
+    name: string | undefined;
+  }[] = [];
   const newEvents: NewEvents = {
     create: (ownerId, managementToken, event, name) => {
       created.push({ ownerId, managementToken, event, name });

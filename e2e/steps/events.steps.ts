@@ -294,18 +294,3 @@ Given(
     await storeMine({ events, mailbox, mySession }, title, name);
   },
 );
-
-Given(
-  'I created the event {string} as {string} and then the event {string} as {string}',
-  async (
-    { events, mailbox, mySession },
-    first: string,
-    firstName: string,
-    second: string,
-    secondName: string,
-  ) => {
-    // Stored in this order, the second is created a minute after the first.
-    await storeMine({ events, mailbox, mySession }, first, firstName);
-    await storeMine({ events, mailbox, mySession }, second, secondName);
-  },
-);

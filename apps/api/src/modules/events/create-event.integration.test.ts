@@ -232,6 +232,26 @@ describe('POST /api/events against PostgreSQL', () => {
     expect(await nameOf(named)).toBe('Ana');
   });
 
+  it('keeps the name of the account for an event sent without one', async () => {
+    const ana = await storeAccount('Ana María');
+
+    const response = await createAs(ana, { ...cena, organizerName: undefined });
+
+    expect(response.status).toBe(201);
+    expect(await nameOf(ana)).toBe('Ana María');
+  });
+
+  it('writes the name in the event too, which the API of the version before reads', async () => {
+    const ana = await storeAccount('Ana María');
+    const bea = await storeAccount();
+
+    await createAs(ana, { ...cena, organizerName: undefined });
+    await createAs(bea, { ...cena, organizerName: 'Bea' });
+
+    expect((await eventsOf(ana)).map((event) => event.organizerName)).toEqual(['Ana María']);
+    expect((await eventsOf(bea)).map((event) => event.organizerName)).toEqual(['Bea']);
+  });
+
   it('gives every event links of its own', async () => {
     const ana = await storeAccount();
 
@@ -353,10 +373,13 @@ describe('POST /api/events against PostgreSQL', () => {
       const { clock, newEvents } = onAClock();
       clock.advance(minute);
 
-      const links = await newEvents.createOnce(ana, checked(), 'Ana', rules);
+      const answer = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
       const [stored] = await eventsOf(ana);
-      expect(links).toEqual({ participationId: stored?.publicId, resultsId: stored?.resultsId });
+      expect(answer).toEqual({
+        links: { participationId: stored?.publicId, resultsId: stored?.resultsId },
+        organizerName: 'Ana',
+      });
       expect(stored?.createdAt).toEqual(clock.now());
       expect(stored?.managementTokenHash).toMatch(/^.{20,}$/);
       expect((await emailsOf(ana)).map(({ type }) => type).sort()).toEqual([
@@ -438,7 +461,10 @@ describe('POST /api/events against PostgreSQL', () => {
       const { newEvents } = onAClock();
       const fromTheWeb = await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
 
-      expect(await newEvents.createOnce(ana, checked(), 'Ana', rules)).toEqual(fromTheWeb);
+      expect(await newEvents.createOnce(ana, checked(), 'Ana', rules)).toEqual({
+        links: fromTheWeb,
+        organizerName: 'Ana',
+      });
       expect(await eventsOf(ana)).toHaveLength(1);
     });
 
@@ -511,8 +537,8 @@ describe('POST /api/events against PostgreSQL', () => {
       clock.advance(minute);
 
       expect(await newEvents.createOnce(ana, checked(tenth), 'Ana', rules)).toEqual({
-        participationId: lastLinks?.publicId,
-        resultsId: lastLinks?.resultsId,
+        links: { participationId: lastLinks?.publicId, resultsId: lastLinks?.resultsId },
+        organizerName: 'Ana',
       });
       clock.advance(60 * minute - 46 * minute - 1);
       expect(
@@ -526,20 +552,25 @@ describe('POST /api/events against PostgreSQL', () => {
     });
   });
 
-  describe('the name of the account (accountName)', () => {
-    it('is empty until an assistant gives it one, which no other call then changes', async () => {
+  describe('the name of an account without one', () => {
+    it('is the first an assistant gives, of two calls at once too, and each answers the one kept', async () => {
       const ana = await storeAccount();
       const newEvents = createNewEvents(db, () => morning);
       const rules = { sameWithinMs: 0, atMost: { count: 10, withinMs: 60_000 } };
       const validation = validateNewEvent(cena, morning);
       if (!validation.ok) throw new Error('The event of the test breaks a rule');
+      const { event } = validation;
 
       const before = await newEvents.accountName(ana);
-      await newEvents.createOnce(ana, validation.event, 'Ana', rules);
-      const given = await newEvents.accountName(ana);
-      await newEvents.createOnce(ana, validation.event, 'Bea', rules);
+      const stored = await Promise.all(
+        ['Ana', 'Bea'].map((name) => newEvents.createOnce(ana, event, name, rules)),
+      );
 
-      expect([before, given, await newEvents.accountName(ana)]).toEqual(['', 'Ana', 'Ana']);
+      const kept = await newEvents.accountName(ana);
+      expect(before).toBe('');
+      expect(['Ana', 'Bea']).toContain(kept);
+      expect(stored).toMatchObject([{ organizerName: kept }, { organizerName: kept }]);
+      expect((await eventsOf(ana)).map((stored) => stored.organizerName)).toEqual([kept, kept]);
     });
   });
 

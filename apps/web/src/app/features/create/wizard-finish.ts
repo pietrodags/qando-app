@@ -410,15 +410,16 @@ export class WizardFinish {
     const deadline = this.deadline();
     const { organizerName, title } = this.details();
     const { note, anonymous } = this.ending();
-    const event = {
+    const unnamed = {
       title,
-      organizerName,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       deadline,
       note,
       anonymous,
       options: this.options(),
     };
+    const event = { ...unnamed, organizerName };
+    // With the name, sent or not: a repeated send keeps its token once the account has the name.
     const body = JSON.stringify(event);
     const last = this.sent();
     const token = last?.body === body ? last.token : newCapabilityToken();
@@ -427,7 +428,8 @@ export class WizardFinish {
       const answer = await this.api.send(createEventEndpoint, {
         params: {},
         headers: { 'x-management-token': token },
-        body: event,
+        // The account's own name is not sent: it may have changed since this page learned it.
+        body: organizerName === this.account()?.name ? unnamed : event,
       });
       this.tokens.keep(answer.participationId, token);
       return { participationId: answer.participationId, deadline, title: title.trim() };

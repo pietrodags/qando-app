@@ -4,5 +4,4 @@ FROM (
   FROM "events"
   ORDER BY "owner_id", "created_at" DESC
 ) AS "last"
-WHERE "last"."owner_id" = "users"."id";--> statement-breakpoint
-ALTER TABLE "events" ALTER COLUMN "organizer_name" DROP NOT NULL;
+WHERE "last"."owner_id" = "users"."id";

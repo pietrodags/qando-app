@@ -113,7 +113,7 @@ A story is done when:
 3. The new name reaches every event of the account, those already created too: the voting page, the results, the management page and the emails sent from then on. Emails already sent keep the old one.
 
 **Validations, errors and edge cases**
-- A name missing, of one character or longer than 30 (measured without the spaces around it): the menu says so and nothing is saved.
+- A name missing or of one character (measured without the spaces around it): the menu says so and nothing is saved. The field stops at 30 characters; the API refuses a longer one.
 
 **Done when:** the shared definition of done is met.
 **Feature:** [`e2e/features/hu02-profile.feature`](../e2e/features/hu02-profile.feature)
@@ -137,7 +137,7 @@ A story is done when:
 3. An overlapping range and single date are both kept as separate options.
 4. With times, the summary of the times step lists every option exactly as it will be voted on.
 5. The created event survives an API restart (PostgreSQL).
-6. Signed in, the name field of the last step starts with the organizer name of the account's last event, which the organizer can change; with no event yet, with the account's own name, if it has one. A name already in the wizard is never replaced.
+6. Signed in, the name field of the last step starts with the account's name, if it has one, which the organizer can change. A name already in the wizard is never replaced. The name the event is sent with becomes the account's, in all its events (HU02).
 
 **Validations, errors and edge cases**
 - "Siguiente" stays disabled (dimmed) until the step is valid; no sentence is shown next to the control, and screen readers hear with "Siguiente" what is missing: no title, no dates. In the last step, "Crear" without a name, or with one shorter than required, or with an invalid email, puts the cursor in the field and says under it in red what it lacks ("Escribe tu nombre.").
@@ -145,7 +145,7 @@ A story is done when:
 - From 50 options on a counter shows how many of the 60 are taken, times included, and at 60 no more are marked; the API rejects more than 60, dates before today or beyond 12 months, exact duplicates, degenerate ranges, minutes outside the quarters, a time on a range of dates and the whole day of a date that also has times, even if the browser is bypassed.
 - A deadline after the first proposed date shows a warning, not a block.
 - If the server fails on "Crear", the wizard is kept and an error with "Reintentar" is shown.
-- A name field the organizer has gone into is not filled with the name of the last event. On signing out, a name proposed and left as it was is forgotten and its field emptied, the wizard staying on its step with everything else kept; a name typed or changed stays.
+- A name field the organizer has gone into is not filled with the account's name. On signing out, a name proposed and left as it was is forgotten and its field emptied, the wizard staying on its step with everything else kept; a name typed or changed stays.
 
 **Done when:** the shared definition of done is met, and option validation has unit tests in the shared domain package.
 **Feature:** [`e2e/features/hu03-create-event.feature`](../e2e/features/hu03-create-event.feature)

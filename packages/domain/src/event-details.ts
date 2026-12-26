@@ -12,7 +12,6 @@ export interface TitleProblem {
   readonly code: 'TITLE_MISSING' | 'TITLE_TOO_LONG';
 }
 
-/** Measured once trimmed, in characters as people see them, as the title is. */
 export function organizerNameProblem(organizerName: string): OrganizerNameProblem | undefined {
   const name = countCharacters(organizerName.trim());
   if (name === 0) return { code: 'NAME_MISSING' };

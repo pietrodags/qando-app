@@ -53,8 +53,8 @@ export interface EventSeed {
    */
   readonly emails?: { readonly summary?: 'sent' | 'failed' };
   /**
-   * The database's time when left out, and the summary is then queued at the API's. The counts of
-   * an assistant's events and "the last event" are taken on it.
+   * The database's time when left out, and the summary is then queued at the API's. The count of
+   * an assistant's events is taken on it.
    */
   readonly createdAt?: Date;
 }
@@ -111,6 +111,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           resultsId: links.resultsId,
           ownerId,
           managementTokenHash: hashCapabilityToken(links.managementToken),
+          organizerName: organizer.name,
           organizerEmail: organizer.email,
           title: seed.title,
           note: seed.note ?? null,

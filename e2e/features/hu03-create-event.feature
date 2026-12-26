@@ -258,24 +258,17 @@ Feature: Create an event with date and time options
     When I open the creation wizard
     Then the cursor is in the title field
 
-  Scenario: The name field of the last step starts with the organizer name of my last event
-    Given I am signed in as "ana@example.com"
-    And I created the event "Comida" as "Ana" and then the event "Cena" as "Ana G."
-    When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
-    Then the name field holds "Ana G."
-    And no field is marked as valid
-
-  Scenario: Without an event of mine, the name field of the last step starts with my account's name
+  Scenario: The name field of the last step starts with my account's name
     Given I am signed in as "ana@example.com" with the name "Ana"
     When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
     Then the name field holds "Ana"
 
-  Scenario: Without an event of mine nor a name in my account, the name field of the last step starts empty
+  Scenario: Without a name in my account, the name field of the last step starts empty
     Given I am signed in as "ana@example.com"
     When I go on to the last step with the title "Cena de verano" and the date "2026-07-06"
     Then the name field holds ""
 
-  Scenario: A name typed in the wizard is kept over the name of my last event
+  Scenario: A name typed in the wizard is kept over the name of my account
     Given I am signed in as "ana@example.com"
     And I created the event "Cena" as "Ana G."
     And I have gone on to the last step with the name "Ana G." proposed
@@ -283,7 +276,7 @@ Feature: Create an event with date and time options
     And I reload the page
     Then the name field holds "Anita"
 
-  Scenario: Signing out forgets the name of my last event left as it was, and the last step asks it again
+  Scenario: Signing out forgets the name of my account left as it was, and the last step asks it again
     Given the screen measures 1280 by 800
     And I am signed in as "ana@example.com"
     And I created the event "Comida" as "Ana G."
@@ -303,7 +296,7 @@ Feature: Create an event with date and time options
     Then the name field holds "Anita"
     And the cursor is in the email field
 
-  Scenario: Another account signed in where my name was proposed gets the name of its own last event
+  Scenario: Another account signed in where my name was proposed gets the name of its own
     Given I am signed in as "ana@example.com"
     And I created the event "Comida" as "Ana G."
     And I have gone on to the last step with the name "Ana G." proposed
@@ -313,7 +306,7 @@ Feature: Create an event with date and time options
     Then I am on the last step
     And the name field holds "Bea R."
 
-  Scenario: A reload while qando cannot say who is signed in keeps the name of my last event
+  Scenario: A reload while qando cannot say who is signed in keeps the name of my account
     Given I am signed in as "ana@example.com"
     And I created the event "Comida" as "Ana G."
     And I have gone on to the last step with the name "Ana G." proposed
@@ -321,7 +314,7 @@ Feature: Create an event with date and time options
     Then I am on the last step
     And the name field holds "Ana G."
 
-  Scenario: "Crear otro evento" proposes the name of the event just created
+  Scenario: "Crear otro evento" proposes the name just given
     Given I am signed in as "ana@example.com"
     And I created the event "Comida" as "Ana G."
     And I have created the event "Cena de verano" in the wizard as "Ana"
@@ -1291,7 +1284,7 @@ Feature: Create an event with date and time options
     Then I see the "¡Hecho!" step with the participation link
     And I own exactly one event
 
-  Scenario: Once the event is created, a reload opens a new wizard, which proposes the name of that event
+  Scenario: Once the event is created, a reload opens a new wizard, which proposes my name
     Given I am signed in as "ana@example.com" with the name "Ana"
     And I have chosen the date "2026-07-06"
     When I press "Crear"

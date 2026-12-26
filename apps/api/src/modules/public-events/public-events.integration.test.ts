@@ -48,6 +48,7 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
         publicId: token(),
         resultsId: token(),
         managementTokenHash: token(),
+        organizerName: 'Ana',
         organizerEmail: 'ana@example.com',
         title: 'Cena de verano',
         note: 'En el sitio de siempre',

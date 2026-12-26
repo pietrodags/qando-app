@@ -27,8 +27,10 @@ const cena = {
 };
 
 describe('create event contract', () => {
-  it('takes the event as the wizard sends it, with or without a note', () => {
-    expect(createEventBodySchema.parse(cena)).toEqual(cena);
+  it('takes the event as the wizard sends it, with or without a note and a name', () => {
+    const { organizerName, ...unnamed } = cena;
+    expect(createEventBodySchema.parse(unnamed)).toEqual(unnamed);
+    expect(createEventBodySchema.parse({ ...unnamed, organizerName })).toEqual(cena);
     expect(createEventBodySchema.parse({ ...cena, note: 'Trae postre.' })).toEqual({
       ...cena,
       note: 'Trae postre.',
@@ -37,7 +39,7 @@ describe('create event contract', () => {
 
   it.each([
     ['no title', { ...cena, title: undefined }],
-    ['no organizer name', { ...cena, organizerName: undefined }],
+    ['an organizer name that is no text', { ...cena, organizerName: 5 }],
     ['a time zone the runtime does not know', { ...cena, timeZone: 'Europe/Atlantis' }],
     ['a time zone written as an offset', { ...cena, timeZone: '-02:00' }],
     ['a deadline that is no calendar date', { ...cena, deadline: '1 July' }],

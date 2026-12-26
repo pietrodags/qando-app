@@ -6,9 +6,7 @@ import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
 import { signedInAccountId, signedInOnly, type Sessions } from '../../http/session.js';
 
-/** Port to the names of the accounts. */
 export interface AccountNames {
-  /** Answers the account as it is left. */
   change(accountId: string, name: string): Promise<SignedInAccount>;
 }
 
