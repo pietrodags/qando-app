@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
@@ -1055,6 +1056,7 @@ describe('WizardFinish, "Crear" with a code', () => {
 
       afterEach(() => {
         otherTab.close();
+        document.cookie = `${signedInMark}=; path=/; max-age=0`;
       });
 
       async function signOutInTheMenu(): Promise<void> {
@@ -1087,12 +1089,19 @@ describe('WizardFinish, "Crear" with a code', () => {
         expect(createdEvents).toEqual([]);
       }
 
+      async function anotherSignsInElsewhere(): Promise<void> {
+        await hearFromAnotherTab('signed-out');
+        httpTesting.expectOne(session).flush({ name: 'Bea', email: 'bea@example.com' });
+        await pass();
+      }
+
       it.each([
         { where: 'the account menu', end: signOutInTheMenu },
-        { where: 'another tab', end: () => hearFromAnotherTab('signed-out') },
+        { where: 'another tab, where another account signs in', end: anotherSignsInElsewhere },
       ])(
         'tells the page of the event created, its management link not kept, once signed out in $where',
         async ({ end }) => {
+          document.cookie = `${signedInMark}=1; path=/`;
           await render({ account: ana });
           await click(button('Crear'));
           const request = httpTesting.expectOne(createRequest);
@@ -1134,6 +1143,38 @@ describe('WizardFinish, "Crear" with a code', () => {
         httpTesting.expectOne(signOut).flush({ signedOut: true });
         await signedOut;
         await pass();
+
+        expectTheEmailAskedAnew();
+      });
+
+      it('sends no code when the sign-out was asked just before "Crear"', async () => {
+        await render({ account: ana });
+        await click(button('Cerrar sesión'));
+        const asked = httpTesting.expectOne(signOut);
+        await click(button('Crear'));
+
+        signedOutAnswer(httpTesting.expectOne(createRequest));
+        await pass();
+        const again = httpTesting.expectOne(session);
+        asked.flush({ signedOut: true });
+        await pass();
+        again.flush(null);
+        await pass();
+
+        expectTheEmailAskedAnew();
+      });
+
+      it('sends no code while the sign-out asked in another tab is not answered', async () => {
+        await render({ account: ana });
+        await click(button('Crear'));
+        const request = httpTesting.expectOne(createRequest);
+
+        otherTab.postMessage('signing-out');
+        await vi.waitFor(() => {
+          expect(TestBed.inject(Session).signOuts()).toBe(1);
+        });
+        signedOutAnswer(request);
+        await nobodySignedInAnyMore();
 
         expectTheEmailAskedAnew();
       });

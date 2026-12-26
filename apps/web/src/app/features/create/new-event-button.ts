@@ -1,6 +1,7 @@
 import { Component, type WritableSignal, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Dialog } from '../../shared/ui/dialog';
 import { forgetDraft, halfMadeEvent } from './wizard-draft';
 
@@ -15,6 +16,7 @@ type Question = object;
 })
 export class NewEventButton {
   private readonly router = inject(Router);
+  private readonly tokens = inject(ManagementTokens);
   /** The event half made, as the page opens: nothing changes it while it is open. */
   protected readonly halfMade = halfMadeEvent();
 
@@ -41,7 +43,7 @@ export class NewEventButton {
   }
 
   protected startAnother(): void {
-    forgetDraft();
+    forgetDraft(this.tokens);
     this.goOn();
   }
 }

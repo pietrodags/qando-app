@@ -1,5 +1,6 @@
 import { Service } from '@angular/core';
 import { newCapabilityToken } from '../api/capability-token';
+import { markedSignedIn } from './signed-in-mark';
 
 const KEY_PREFIX = 'qando.managementToken.';
 
@@ -8,6 +9,8 @@ const SENT_KEY = 'qando.sentEvent';
 interface SentEvent {
   readonly token: string;
   readonly event: string;
+  /** The email of the account it was sent for. */
+  readonly account: string;
 }
 
 /**
@@ -18,10 +21,13 @@ interface SentEvent {
 @Service()
 export class ManagementTokens {
   private readonly unstored = new Map<string, string>();
-  /** The event last sent to be created, kept over a reload of this tab. */
   private sent = storedSent();
-  /** The tokens events were sent with from this tab, each with its event's ID once answered. */
-  private readonly own = new Map<string, string | null>();
+  private readonly awaited = new Set<string>();
+
+  constructor() {
+    // Signed out in another tab while this one was not there to hear it.
+    if (!markedSignedIn()) this.forgetSent();
+  }
 
   keep(eventId: string, token: string): void {
     try {
@@ -33,13 +39,15 @@ export class ManagementTokens {
   }
 
   /**
-   * The token to create `event` with: the same one while the same event is sent again, as an answer
-   * lost on the way may be of an event created.
+   * The token to create `event` with, for the account of that email: the same one while the same
+   * event is sent again, as an answer lost on the way may be of an event created.
    */
-  toSend(event: string): string {
-    if (this.sent?.event !== event) this.sent = { token: newCapabilityToken(), event };
+  toSend(event: string, account: string): string {
+    if (this.sent?.event !== event || this.sent.account !== account) {
+      this.sent = { token: newCapabilityToken(), event, account };
+    }
     const { token } = this.sent;
-    this.own.set(token, this.own.get(token) ?? null);
+    this.awaited.add(token);
     try {
       sessionStorage.setItem(SENT_KEY, JSON.stringify(this.sent));
     } catch {
@@ -48,11 +56,10 @@ export class ManagementTokens {
     return token;
   }
 
-  /** For the answer to an event sent: keeps nothing when its token was forgotten meanwhile. */
+  /** For the answer to an event sent: keeps nothing when the session it was sent in has ended. */
   keepSent(eventId: string, token: string): void {
-    if (!this.own.has(token)) return;
-    this.own.set(token, eventId);
-    this.keep(eventId, token);
+    // The mark goes before this tab hears that another one has signed out.
+    if (this.awaited.has(token) && markedSignedIn()) this.keep(eventId, token);
   }
 
   /** The next event sent takes a token of its own, even the same event. */
@@ -69,30 +76,22 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /**
-   * Forgets what other tabs cannot: the tokens the page keeps alone, and those of the events sent
-   * from this tab, whose answer may have come once another tab had forgotten every token.
-   */
-  forgetOwn(): void {
+  /** Also of the events whose answer is still to come. */
+  forgetUnstored(): void {
     this.unstored.clear();
-    this.forgetSent();
-    for (const eventId of this.own.values()) {
-      if (eventId !== null) removeStored(KEY_PREFIX + eventId);
-    }
-    this.own.clear();
+    this.awaited.clear();
   }
 
+  /** Save the one of the event last sent, which a session that expired sends again. */
   forgetAll(): void {
-    storedKeys().forEach(removeStored);
-    this.forgetOwn();
-  }
-}
-
-function removeStored(key: string): void {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // The others are still removed.
+    this.forgetUnstored();
+    for (const key of storedKeys()) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // The others are still removed.
+      }
+    }
   }
 }
 

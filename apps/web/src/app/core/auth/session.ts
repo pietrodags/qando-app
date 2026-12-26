@@ -12,8 +12,13 @@ import { ApiClient } from '../api/api-client';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
-/** `expired`: the server knew no session any more, which nobody had asked to end. */
-type SessionChange = 'signed-in' | 'signed-out' | 'expired';
+/**
+ * `signing-out`: the person has asked to sign out or to delete the account, and it is not answered
+ * yet. `expired`: the server knew no session any more, as it answered another request.
+ */
+type SessionChange = 'signed-in' | 'signing-out' | SessionEnd;
+
+type SessionEnd = 'signed-out' | 'expired';
 
 const CHANNEL = 'qando.session';
 
@@ -54,8 +59,8 @@ export class Session {
   readonly answered = this.hasAnswer.asReadonly();
   private readonly signOutCount = signal(0);
   /**
-   * How many times the person has asked to end the session, signing out or deleting the account,
-   * here or in another tab: when it grows, a session found ended did not expire.
+   * Grows as the person asks to end the session, signing out or deleting the account, here or in
+   * another tab, and again once it has ended: a session found ended meanwhile did not expire.
    */
   readonly signOuts = this.signOutCount.asReadonly();
 
@@ -91,9 +96,9 @@ export class Session {
     const tabs = this.otherTabs;
     if (!tabs) return;
     tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (data === 'signed-out') this.countSignOut();
+      if (data === 'signing-out') this.countSignOut();
       if (data === 'signed-out' || data === 'expired') {
-        this.forget();
+        this.forget(data);
         look();
       }
       if (data === 'signed-in') this.asking = this.ask();
@@ -116,7 +121,7 @@ export class Session {
   }
 
   async signOut(): Promise<void> {
-    this.countSignOut();
+    this.signingOut();
     await this.api.send(signOutEndpoint, { params: {} });
     this.ended('signed-out');
   }
@@ -158,7 +163,7 @@ export class Session {
    * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
-    this.countSignOut();
+    this.signingOut();
     const deleted = await this.unlessEnded(
       this.api.send(deleteAccountEndpoint, {
         params: {},
@@ -241,27 +246,36 @@ export class Session {
     }
   }
 
-  /** Counted as it is asked: what the server refuses for it may be answered before it is. */
+  /** What the server refuses because of it may be answered before it is. */
+  private signingOut(): void {
+    this.countSignOut();
+    this.otherTabs?.postMessage('signing-out' satisfies SessionChange);
+  }
+
   private countSignOut(): void {
     this.signOutCount.update((count) => count + 1);
   }
 
-  private ended(how: Exclude<SessionChange, 'signed-in'>): void {
-    this.forget();
+  private ended(how: SessionEnd): void {
+    this.forget(how);
     this.managementTokens.forgetAll();
     removeSignedInMark();
-    this.otherTabs?.postMessage(how);
+    this.otherTabs?.postMessage(how satisfies SessionChange);
   }
 
   /**
    * What this tab alone keeps. The tab that signed out has already taken away what they share, and
    * one that slept hears it late: a new session may have been opened since.
    */
-  private forget(): void {
+  private forget(how: SessionEnd): void {
+    if (how === 'signed-out') {
+      this.countSignOut();
+      this.managementTokens.forgetSent();
+    }
     this.turn++;
     this.onItsWay = false;
     this.hasAnswer.set(true);
-    this.managementTokens.forgetOwn();
+    this.managementTokens.forgetUnstored();
     this.known.set(null);
   }
 

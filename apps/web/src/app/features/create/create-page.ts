@@ -52,8 +52,7 @@ export class CreatePage {
   private readonly opening = openingDraft();
   protected readonly step = signal<number>(this.opening.step);
   /**
-   * Step 3 shows the summary of its times, not the times. Kept on the other steps, so that step 3
-   * keeps what it shows while it folds or fades away.
+   * Kept on the other steps, so that step 3 keeps what it shows while it folds or fades away.
    */
   protected readonly summary: WritableSignal<boolean> = linkedSignal<number, boolean>({
     source: this.step,
@@ -87,8 +86,7 @@ export class CreatePage {
     const tokens = inject(ManagementTokens);
     effect(() => {
       if (this.created()) {
-        forgetDraft();
-        tokens.forgetSent();
+        forgetDraft(tokens);
         return;
       }
       keepDraft({

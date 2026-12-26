@@ -257,7 +257,7 @@ describe('Session', () => {
     it('keeps no management link of an event answered afterwards', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('{"title":"Cena de verano"}');
+      const token = tokens.toSend('{"title":"Cena de verano"}', ana.email);
 
       const signedOut = session.signOut();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
@@ -265,6 +265,7 @@ describe('Session', () => {
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
+      expect(tokens.toSend('{"title":"Cena de verano"}', ana.email)).not.toBe(token);
     });
 
     it('fails, keeping the account and the links, when the server could not end the session', async () => {
@@ -301,25 +302,40 @@ describe('Session', () => {
   });
 
   describe('signOuts', () => {
-    it('goes up as soon as the person asks to sign out or to delete the account, not when the session expires', async () => {
+    it('goes up as the person asks to sign out, and once signed out', async () => {
       const session = await sessionAnswered(ana);
       expect(session.signOuts()).toBe(0);
 
-      const signedOutNow = session.signOut();
+      const signedOut = session.signOut();
       expect(session.signOuts()).toBe(1);
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
-      await signedOutNow;
-      expect(session.signOuts()).toBe(1);
+      await signedOut;
+
+      expect(session.signOuts()).toBe(2);
+    });
+
+    it('goes up as the person asks to delete the account, and once deleted', async () => {
+      const session = await sessionAnswered(ana);
 
       const deleted = session.deleteAccount('482913');
-      expect(session.signOuts()).toBe(2);
+      expect(session.signOuts()).toBe(1);
       httpTesting.expectOne(deletionUrl).flush({ deleted: true, events: 1 });
       await deleted;
+
+      expect(session.signOuts()).toBe(2);
+    });
+
+    it('stays as it is when the session expired, whose event is sent again with its token', async () => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      const token = tokens.toSend('{"title":"Cena de verano"}', ana.email);
 
       const sent = session.sendDeletionCode();
       signedOut(httpTesting.expectOne(deletionCodeUrl));
       await sent;
-      expect(session.signOuts()).toBe(2);
+
+      expect(session.signOuts()).toBe(0);
+      expect(tokens.toSend('{"title":"Cena de verano"}', ana.email)).toBe(token);
     });
   });
 
@@ -1064,7 +1080,7 @@ describe('Session', () => {
       otherTab.close();
     });
 
-    it('tells them once it has signed out, and nothing when the server could not', async () => {
+    it('tells them as it is asked to sign out, and once it has, not when the server could not', async () => {
       const session = await sessionAnswered(ana);
 
       const failed = session.signOut();
@@ -1075,11 +1091,11 @@ describe('Session', () => {
       await signedOut;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual(['signing-out', 'signing-out', 'signed-out']);
       });
     });
 
-    it('tells them once its account is deleted, and nothing when it was not', async () => {
+    it('tells them as it is asked to delete its account, and once it is deleted, not when it was not', async () => {
       const session = await sessionAnswered(ana);
 
       const refused = session.deleteAccount('482914');
@@ -1095,7 +1111,7 @@ describe('Session', () => {
       await deleted;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual(['signing-out', 'signing-out', 'signed-out']);
       });
     });
 
@@ -1112,23 +1128,41 @@ describe('Session', () => {
     });
 
     it.each([
-      { heard: 'signed-out', signOuts: 1 },
-      { heard: 'expired', signOuts: 0 },
-    ])('forgets the account once $heard is heard, $signOuts sign-outs', async (told) => {
+      { heard: 'signed-out', signOuts: 1, sentAgain: false },
+      { heard: 'expired', signOuts: 0, sentAgain: true },
+    ])(
+      'forgets the account once $heard is heard, $signOuts sign-outs, the event sent again with its token: $sentAgain',
+      async ({ heard, signOuts, sentAgain }) => {
+        const session = await sessionAnswered(ana);
+        const tokens = TestBed.inject(ManagementTokens);
+        const token = tokens.toSend('{"title":"Cena de verano"}', ana.email);
+
+        otherTab.postMessage(heard);
+
+        await vi.waitFor(() => {
+          expect(session.account()).toBeNull();
+        });
+        expect(session.signOuts()).toBe(signOuts);
+        const again = tokens.toSend('{"title":"Cena de verano"}', ana.email);
+        expect(again === token).toBe(sentAgain);
+      },
+    );
+
+    it('counts a sign-out asked in another tab before it is answered, its account kept', async () => {
       const session = await sessionAnswered(ana);
 
-      otherTab.postMessage(told.heard);
+      otherTab.postMessage('signing-out');
 
       await vi.waitFor(() => {
-        expect(session.account()).toBeNull();
+        expect(session.signOuts()).toBe(1);
       });
-      expect(session.signOuts()).toBe(told.signOuts);
+      expect(session.account()).toEqual(ana);
     });
 
     it('keeps no management link of an event answered once another tab signed out', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('{"title":"Cena de verano"}');
+      const token = tokens.toSend('{"title":"Cena de verano"}', ana.email);
 
       otherTab.postMessage('signed-out');
       await vi.waitFor(() => {

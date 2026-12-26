@@ -1038,6 +1038,7 @@ describe('WizardFinish', () => {
     });
 
     it('keeps the event’s management link in this browser and tells the page it is created', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
       await render();
       await create();
 
@@ -1119,6 +1120,7 @@ describe('WizardFinish', () => {
     });
 
     it('sends an event changed since its last send with a new management token: it is another event', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
       await render();
       await create();
       const first = httpTesting.expectOne(createRequest);
