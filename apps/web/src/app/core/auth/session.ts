@@ -35,8 +35,8 @@ export class Session {
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
   /**
-   * Names whose sending rejected, which may be saved all the same, each with the email of its
-   * account, without a settled name then. Only a later sending clears them: one found by any other
+   * Names that could not be seen saved, and may be, each with the email of the account it was sent
+   * for, which had no settled name then. Only a later sending clears them: one found by any other
    * question stays in doubt.
    */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
@@ -114,9 +114,10 @@ export class Session {
 
   /**
    * False when the server knew no session any more, which this browser then forgets
-   * (`unlessEnded`). Rejects when the name was refused, or when it could not be seen saved: no
-   * answer within `CHANGE_TIME_LIMIT_MS`, or one that came once something else had been learned,
-   * and the account asked for then does not say it.
+   * (`unlessEnded`). Rejects when the name was refused, or could not be seen saved: its answer was
+   * lost, or took over `CHANGE_TIME_LIMIT_MS`, and the account asked for then does not have it; or
+   * it came once something else had been learned, and asking again for the account, still the one
+   * signed in here, got no answer.
    */
   async changeName(typed: string): Promise<boolean> {
     return (await this.sendName(typed.trim())) !== null;

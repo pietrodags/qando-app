@@ -916,8 +916,6 @@ describe('Session', () => {
         document.cookie = `${signedInMark}=1; path=/`;
         const session = await sessionAnswered(nameless);
         given = session.giveName('Ana', nameless);
-        // Heard here: it rejects before the test asks for it.
-        given.catch(() => undefined);
         const request = httpTesting.expectOne(nameUrl);
         window.dispatchEvent(new Event('online'));
         document.cookie = `${signedInMark}=; path=/; max-age=0`;
