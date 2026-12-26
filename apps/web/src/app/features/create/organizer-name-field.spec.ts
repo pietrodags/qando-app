@@ -1,60 +1,21 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { SignedInAccount } from '@qando/contracts';
-import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
-import { OrganizerNameField, type ProposedName } from './organizer-name-field';
+import { OrganizerNameField } from './organizer-name-field';
 import fieldStyles from './organizer-name-field.scss' with { loader: 'text' };
 
-const ana: SignedInAccount = { name: 'Ana', email: 'ana@example.com' };
-const bea: SignedInAccount = { name: 'Bea', email: 'bea@example.com' };
-
-const NAME_ASKED = '/api/me/organizer-name';
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve));
-}
-
 describe('OrganizerNameField', () => {
-  let errors: unknown[];
-  let httpTesting: HttpTestingController;
-
   beforeEach(() => {
-    errors = [];
     TestBed.configureTestingModule({
       imports: [OrganizerNameField],
-      providers: [
-        provideI18n(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        {
-          provide: ErrorHandler,
-          useValue: { handleError: (error: unknown) => errors.push(error) },
-        },
-      ],
+      providers: [provideI18n()],
     });
-    httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    httpTesting.verify();
-    expect(errors).toEqual([]);
-  });
-
-  async function render(
-    name = '',
-    account: SignedInAccount | null = null,
-  ): Promise<ComponentFixture<OrganizerNameField>> {
-    TestBed.inject(Session);
-    httpTesting.expectOne('/api/auth/session').flush(account);
-    await settle();
+  async function render(name = ''): Promise<ComponentFixture<OrganizerNameField>> {
     const fixture = TestBed.createComponent(OrganizerNameField);
     fixture.componentRef.setInput('name', name);
     await fixture.whenStable();
-    await settle();
     return fixture;
   }
 
@@ -183,163 +144,5 @@ describe('OrganizerNameField', () => {
     fixture.componentInstance.focus();
 
     expect(document.activeElement).toBe(input(fixture));
-  });
-
-  describe('the name of the account', () => {
-    async function answer(
-      fixture: ComponentFixture<OrganizerNameField>,
-      organizerName: string | null,
-    ): Promise<void> {
-      httpTesting.expectOne(NAME_ASKED).flush({ organizerName });
-      await settle();
-      await fixture.whenStable();
-    }
-
-    function proposedNames(fixture: ComponentFixture<OrganizerNameField>): ProposedName[] {
-      const names: ProposedName[] = [];
-      fixture.componentInstance.proposed.subscribe((name) => names.push(name));
-      return names;
-    }
-
-    async function signInAs(account: SignedInAccount | null): Promise<void> {
-      const asking = TestBed.inject(Session).refresh();
-      httpTesting.expectOne('/api/auth/session').flush(account);
-      await asking;
-      await settle();
-    }
-
-    it('fills the empty field with it and tells the holder, leaving the cursor where it was', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-
-      await answer(fixture, 'Ana G.');
-
-      expect(input(fixture).value).toBe('Ana G.');
-      expect(fixture.componentInstance.name()).toBe('Ana G.');
-      expect(proposed).toEqual([{ name: 'Ana G.', email: ana.email }]);
-      expect(document.activeElement).not.toBe(input(fixture));
-    });
-
-    it('leaves the field empty for an account without events', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-
-      await answer(fixture, null);
-
-      expect(input(fixture).value).toBe('');
-      expect(proposed).toEqual([]);
-    });
-
-    it('is not asked without a session', async () => {
-      await render('', null);
-
-      httpTesting.expectNone(NAME_ASKED);
-    });
-
-    it('is not asked when the field holds a name, the one typed before', async () => {
-      const fixture = await render('Anita', ana);
-
-      httpTesting.expectNone(NAME_ASKED);
-      expect(input(fixture).value).toBe('Anita');
-    });
-
-    it('never replaces a name typed while it was asked', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-      await type(fixture, 'Anita');
-
-      await answer(fixture, 'Ana G.');
-
-      expect(input(fixture).value).toBe('Anita');
-      expect(proposed).toEqual([]);
-    });
-
-    it('leaves the field empty for the organizer who went into it to type', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-      input(fixture).focus();
-
-      await answer(fixture, 'Ana G.');
-
-      expect(input(fixture).value).toBe('');
-      expect(proposed).toEqual([]);
-      expect(document.activeElement).toBe(input(fixture));
-    });
-
-    it('leaves the field empty, saying nothing, when the question gets no answer', async () => {
-      const fixture = await render('', ana);
-
-      httpTesting.expectOne(NAME_ASKED).flush(null, { status: 503, statusText: 'Unavailable' });
-      await settle();
-      await fixture.whenStable();
-
-      expect(input(fixture).value).toBe('');
-      expect(said(fixture)).toBeNull();
-    });
-
-    it('is asked once for an account: a name proposed and erased stays erased', async () => {
-      const fixture = await render('', ana);
-      await answer(fixture, 'Ana G.');
-
-      await type(fixture, '');
-      input(fixture).blur();
-      await settle();
-      await fixture.whenStable();
-
-      httpTesting.expectNone(NAME_ASKED);
-      expect(input(fixture).value).toBe('');
-    });
-
-    it('fills nothing once the browser has signed out meanwhile', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-      await signInAs(null);
-
-      await answer(fixture, 'Ana G.');
-
-      expect(input(fixture).value).toBe('');
-      expect(proposed).toEqual([]);
-    });
-
-    it('fills the name of the account signed in meanwhile, never the one before’s', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-      await signInAs(bea);
-      const [forAna, forBea] = httpTesting.match(NAME_ASKED);
-
-      forAna?.flush({ organizerName: 'Ana G.' });
-      await settle();
-      await fixture.whenStable();
-      expect(input(fixture).value).toBe('');
-
-      forBea?.flush({ organizerName: 'Bea R.' });
-      await settle();
-      await fixture.whenStable();
-      expect(input(fixture).value).toBe('Bea R.');
-      expect(proposed).toEqual([{ name: 'Bea R.', email: bea.email }]);
-    });
-
-    it('is asked for the account signed in once the name another’s proposed is taken away', async () => {
-      const fixture = await render('Ana G.', bea);
-      httpTesting.expectNone(NAME_ASKED);
-
-      fixture.componentRef.setInput('name', '');
-      await fixture.whenStable();
-      await answer(fixture, 'Bea R.');
-
-      expect(input(fixture).value).toBe('Bea R.');
-    });
-
-    it('changes nothing once the field has gone', async () => {
-      const fixture = await render('', ana);
-      const proposed = proposedNames(fixture);
-      fixture.destroy();
-
-      httpTesting.expectOne(NAME_ASKED).flush({ organizerName: 'Ana G.' });
-      await settle();
-
-      expect(fixture.componentInstance.name()).toBe('');
-      expect(proposed).toEqual([]);
-    });
   });
 });

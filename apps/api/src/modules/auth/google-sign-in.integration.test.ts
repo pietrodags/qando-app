@@ -17,7 +17,6 @@ import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-databa
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { markSet } from '../../test/signed-in-mark.js';
 import { testDependencies } from '../../test/test-dependencies.js';
-import { createNewEvents } from '../events/new-events-repository.js';
 import {
   authorizationServerOf,
   createAuth,
@@ -70,7 +69,6 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
       authorizationServer: authorizationServerOf(auth),
       sessions: sessionsOf(auth),
       googleSignIn: googleSignInOf(auth, { log: (entry) => logged.push(entry) }),
-      newEvents: createNewEvents(db, () => new Date()),
     });
   });
 
@@ -205,16 +203,6 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     const back = await signIn({ ...ana, given_name });
 
     expect(await accountOf(back)).toEqual({ name: '', email: 'ana@gmail.com' });
-  });
-
-  it('proposes the name Google gave for the first event', async () => {
-    const back = await signIn(ana);
-
-    const proposed = await request(app)
-      .get('/api/me/organizer-name')
-      .set('Cookie', cookiesOf(back));
-
-    expect(proposed.body).toEqual({ organizerName: 'Ana' });
   });
 
   it.each([

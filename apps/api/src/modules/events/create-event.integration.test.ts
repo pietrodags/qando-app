@@ -241,17 +241,6 @@ describe('POST /api/events against PostgreSQL', () => {
     expect(await nameOf(ana)).toBe('Ana María');
   });
 
-  it('writes the name in the event too, which the API of the version before reads', async () => {
-    const ana = await storeAccount('Ana María');
-    const bea = await storeAccount();
-
-    await createAs(ana, { ...cena, organizerName: undefined });
-    await createAs(bea, { ...cena, organizerName: 'Bea' });
-
-    expect((await eventsOf(ana)).map((event) => event.organizerName)).toEqual(['Ana María']);
-    expect((await eventsOf(bea)).map((event) => event.organizerName)).toEqual(['Bea']);
-  });
-
   it('gives every event links of its own', async () => {
     const ana = await storeAccount();
 
@@ -570,7 +559,6 @@ describe('POST /api/events against PostgreSQL', () => {
       expect(before).toBe('');
       expect(['Ana', 'Bea']).toContain(kept);
       expect(stored).toMatchObject([{ organizerName: kept }, { organizerName: kept }]);
-      expect((await eventsOf(ana)).map((stored) => stored.organizerName)).toEqual([kept, kept]);
     });
   });
 

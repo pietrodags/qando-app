@@ -193,18 +193,9 @@ describe('the migration that leaves the organizer name to the account', () => {
     await rm(earlier, { recursive: true, force: true });
   });
 
-  const eventNamed = (ownerId: string, organizerName: string, createdAt: string) =>
-    pool.query(
-      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,
-         organizer_email, title, time_zone, deadline, closes_at, anonymous, created_at)
-       VALUES ($1, $2, $3, $4, $5, 'ana@example.com', 'Cena', 'Europe/Madrid', '2026-12-01',
-         '2026-12-01T22:59:59.999Z', false, $6)`,
-      [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
-    );
-
   it('names each account after its most recently created event, and keeps the name of one without events', async () => {
-    await eventNamed('ana', 'Ana María', '2026-06-02T10:00:00Z');
-    await eventNamed('ana', 'Ana', '2026-06-01T10:00:00Z');
+    await eventNamed(pool, 'ana', 'Ana María', '2026-06-02T10:00:00Z');
+    await eventNamed(pool, 'ana', 'Ana', '2026-06-01T10:00:00Z');
 
     await runMigrations(pool);
 
@@ -214,6 +205,58 @@ describe('the migration that leaves the organizer name to the account', () => {
       { id: 'bea', name: 'Bea' },
       { id: 'carla', name: '' },
     ]);
+  });
+});
+
+describe('the migration that lets an event be stored without the organizer name', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let earlier: string;
+
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    earlier = await migrationsBefore('0013_organizer_name_not_required');
+    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified, updated_at) VALUES
+         ('ana', 'Ana', 'ana@example.com', true, '2026-06-01T10:00:00Z'),
+         ('bea', 'Beatriz', 'bea@example.com', true, '2026-06-05T10:00:00Z'),
+         ('carla', 'Carla', 'carla@example.com', true, '2026-06-01T10:00:00Z')`,
+    );
+  });
+
+  afterAll(async () => {
+    await pool.end();
+    await database.drop();
+    await rm(earlier, { recursive: true, force: true });
+  });
+
+  it('names an account after its last event only when that event is newer than its last update', async () => {
+    await eventNamed(pool, 'ana', 'Ana María', '2026-06-03T10:00:00Z');
+    await eventNamed(pool, 'ana', 'Anita', '2026-06-02T10:00:00Z');
+    await eventNamed(pool, 'bea', 'Bea', '2026-06-04T10:00:00Z');
+
+    await runMigrations(pool);
+
+    const accounts = await pool.query('SELECT id, name, updated_at FROM users ORDER BY id');
+    expect(accounts.rows).toEqual([
+      { id: 'ana', name: 'Ana María', updated_at: new Date('2026-06-01T10:00:00Z') },
+      { id: 'bea', name: 'Beatriz', updated_at: new Date('2026-06-05T10:00:00Z') },
+      { id: 'carla', name: 'Carla', updated_at: new Date('2026-06-01T10:00:00Z') },
+    ]);
+  });
+
+  it('takes an event without it, and one with it from the version of the API before', async () => {
+    await runMigrations(pool);
+
+    await eventNamed(pool, 'carla', null, '2026-06-06T10:00:00Z');
+    await eventNamed(pool, 'carla', 'Carla', '2026-06-07T10:00:00Z');
+
+    const stored = await pool.query(
+      `SELECT organizer_name FROM events WHERE owner_id = 'carla' ORDER BY created_at`,
+    );
+    expect(stored.rows).toEqual([{ organizer_name: null }, { organizer_name: 'Carla' }]);
   });
 });
 
@@ -350,6 +393,20 @@ describe('the migration that keeps one consent per account and application', () 
     ).rejects.toMatchObject({ code: '23505' });
   });
 });
+
+const eventNamed = (
+  pool: pg.Pool,
+  ownerId: string,
+  organizerName: string | null,
+  createdAt: string,
+) =>
+  pool.query(
+    `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,
+       organizer_email, title, time_zone, deadline, closes_at, anonymous, created_at)
+     VALUES ($1, $2, $3, $4, $5, 'ana@example.com', 'Cena', 'Europe/Madrid', '2026-12-01',
+       '2026-12-01T22:59:59.999Z', false, $6)`,
+    [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
+  );
 
 async function migrationsBefore(tag: string): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), 'qando-migrations-'));

@@ -8,7 +8,6 @@ import {
 } from './date-selection';
 import { monthOf, monthWithin } from './month-grid';
 import { today } from './today';
-import type { ProposedName } from './organizer-name-field';
 import { type CodeWait, type EventEnding, NO_ENDING, type SentEvent } from './wizard-finish';
 
 export interface EventDetails {
@@ -28,7 +27,6 @@ export interface WizardDraft {
   readonly ending: EventEnding;
   readonly sent: SentEvent | null;
   readonly code: CodeWait | null;
-  readonly proposedName: ProposedName | null;
 }
 
 const KEY = 'qando.wizardDraft';
@@ -37,7 +35,7 @@ const KEY = 'qando.wizardDraft';
  * Raise it whenever `WizardDraft` changes, so that a tab still holding a draft of the shape before
  * it opens a new wizard instead.
  */
-const VERSION = 4;
+const VERSION = 5;
 
 export function newDraft(): WizardDraft {
   return {
@@ -50,7 +48,6 @@ export function newDraft(): WizardDraft {
     ending: NO_ENDING,
     sent: null,
     code: null,
-    proposedName: null,
   };
 }
 
@@ -76,7 +73,7 @@ export function halfMadeEvent(): HalfMadeEvent | null {
   const kept = keptDraft();
   if (kept === null) return null;
   const { details, dates, phrase, ending } = asOf(kept, today());
-  // Not the organizer's name, which the last step may fill in from the account.
+  // Not the organizer's name: with nothing else, there is no event to lose.
   const written = [details.title, phrase, ending.note, ending.email].some(
     (text) => text.trim() !== '',
   );

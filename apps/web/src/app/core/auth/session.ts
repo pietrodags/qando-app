@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, DestroyRef, Service, inject, signal } from '@angular/core';
 import {
+  changeNameEndpoint,
   deleteAccountEndpoint,
   sendDeletionCodeEndpoint,
   sessionEndpoint,
@@ -18,8 +19,8 @@ const CHANNEL = 'qando.session';
 /** Past it the question counts as not answered: what waits for it is left to go on. */
 const QUESTION_LIMIT_MS = 10_000;
 
-/** Past it the deletion rejects, so the dialog that waits for it can be left again. */
-const DELETION_TIME_LIMIT_MS = 20_000;
+/** Past it a change of the account rejects, so what waits for it can be left again. */
+const CHANGE_TIME_LIMIT_MS = 20_000;
 
 /**
  * The account signed in is asked to the API when the app starts: the cookie that holds the session
@@ -96,6 +97,31 @@ export class Session {
   }
 
   /**
+   * False when the server knew no session any more, which this browser then forgets
+   * (`unlessEnded`). Rejects when the name was refused, its answer was lost or it took over
+   * `CHANGE_TIME_LIMIT_MS`: it may then have changed all the same.
+   */
+  async changeName(name: string): Promise<boolean> {
+    const turn = this.turn;
+    const account = await this.unlessEnded(
+      this.api.send(changeNameEndpoint, {
+        params: {},
+        body: { name },
+        within: CHANGE_TIME_LIMIT_MS,
+      }),
+    );
+    if (account === null) return false;
+    if (turn === this.turn) {
+      this.turn++;
+      this.known.set(account);
+    } else {
+      // Another account may be signed in by now.
+      await this.learn();
+    }
+    return true;
+  }
+
+  /**
    * The seconds until another code may be asked; null when the server knew no session any more,
    * which this browser then forgets (`unlessEnded`).
    */
@@ -108,14 +134,14 @@ export class Session {
    * Answers how many events went with the account, or null when the server knew no session any more
    * (it ended elsewhere, or an earlier try deleted the account and its answer was lost), forgotten
    * all the same. Rejects, with nothing forgotten, when it was not deleted, its answer was lost or
-   * it took over `DELETION_TIME_LIMIT_MS`.
+   * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
     const deleted = await this.unlessEnded(
       this.api.send(deleteAccountEndpoint, {
         params: {},
         body: { code },
-        within: DELETION_TIME_LIMIT_MS,
+        within: CHANGE_TIME_LIMIT_MS,
       }),
     );
     if (deleted === null) return null;
@@ -160,17 +186,19 @@ export class Session {
   }
 
   /**
-   * For a tab with an account: only an account found counts. Without one, or without an answer, all
-   * stays as it was, for the page's next request to say, in its own words, that the session ended.
+   * Takes the account as the server has it now. Only an account found counts: without one, or
+   * without an answer, all stays as it was, for the page's next request to say, in its own words,
+   * that the session ended.
    */
-  private async learn(): Promise<void> {
+  async learn(): Promise<void> {
     const turn = this.turn;
     const look = ++this.looks;
     const found = await this.api.send(sessionEndpoint, { params: {} }).catch(() => null);
     if (!found || look !== this.looks || turn !== this.turn) return;
     this.turn++;
     this.hasAnswer.set(true);
-    if (found.email !== this.known()?.email) this.known.set(found);
+    const known = this.known();
+    if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
   }
 
   private async ask(): Promise<void> {

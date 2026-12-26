@@ -1,3 +1,4 @@
+@use 'account-row';
 @use 'controls';
 
 :host {
@@ -58,12 +59,39 @@
   animation: menu-in var(--q-duration-fast) var(--q-ease);
 }
 
+.name-row {
+  @include account-row.row;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: var(--q-fw-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.none {
+    color: var(--q-text-muted);
+    font-weight: var(--q-fw-regular);
+  }
+}
+
+.pencil {
+  @include account-row.button;
+
+  // It fills its box, which the trash does not: smaller, it looks the same size.
+  svg {
+    width: var(--q-icon-size-xs);
+    height: var(--q-icon-size-xs);
+  }
+}
+
 .email-row {
-  display: flex;
-  align-items: center;
-  gap: var(--q-space-4);
+  @include account-row.row;
+
   margin: 0 0 var(--q-space-3);
-  padding: var(--q-space-1) var(--q-space-4) var(--q-space-1) var(--q-space-7);
   border-bottom: var(--q-border-menu-divider);
 }
 
@@ -84,8 +112,8 @@
   flex-shrink: 0;
   display: inline-grid;
   place-items: center;
-  width: var(--q-account-menu-trash-size);
-  height: var(--q-account-menu-trash-size);
+  width: var(--q-account-menu-button-size);
+  height: var(--q-account-menu-button-size);
 
   @media (hover: hover) {
     // Not `display`: it holds its place, so the email never moves.
@@ -98,7 +126,8 @@
   }
 }
 
-app-tooltip {
+// The trash's.
+.email-row app-tooltip {
   color: var(--q-text-danger);
 }
 

@@ -87,6 +87,18 @@ describe('AccountMenu', () => {
     await stable();
   }
 
+  function tooltip(): HTMLElement | null {
+    return element().querySelector<HTMLElement>('app-tooltip');
+  }
+
+  function pointerOn(
+    target: HTMLElement,
+    type: 'pointerenter' | 'pointerout',
+    pointerType: string,
+  ): void {
+    target.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointerout', pointerType }));
+  }
+
   it('styles itself only with design tokens', () => {
     expect(literalValues(menuStyles)).toEqual([]);
   });
@@ -134,6 +146,7 @@ describe('AccountMenu', () => {
         (each) => each.getAttribute('aria-label') ?? each.textContent.trim(),
       ),
     ).toEqual([
+      'Cambiar mi nombre',
       'Eliminar mi cuenta',
       'Mis eventos',
       'Apps conectadas',
@@ -242,6 +255,157 @@ describe('AccountMenu', () => {
     },
   );
 
+  describe('the name over the email', () => {
+    function name(): HTMLElement | null {
+      return menu()!.querySelector<HTMLElement>('.name');
+    }
+
+    function pencil(): HTMLButtonElement | null {
+      return menu()!.querySelector<HTMLButtonElement>('.pencil');
+    }
+
+    function field(): HTMLInputElement | null {
+      return menu()!.querySelector<HTMLInputElement>('app-account-name-field input');
+    }
+
+    async function edit(): Promise<void> {
+      pencil()!.click();
+      await stable();
+    }
+
+    async function save(typed: string): Promise<void> {
+      field()!.value = typed;
+      field()!.dispatchEvent(new Event('input', { bubbles: true }));
+      menu()!.querySelector<HTMLButtonElement>('app-account-name-field button')!.click();
+      await settle();
+      fixture!.detectChanges();
+    }
+
+    it('is the account’s, first in the menu, with a pencil that says what it does', async () => {
+      await render();
+      await open();
+
+      const row = menu()!.firstElementChild!;
+      expect(row.nextElementSibling?.className).toBe('email-row');
+      expect(row.firstElementChild).toBe(name());
+      expect(name()?.textContent.trim()).toBe('Ana');
+      expect(name()?.classList).not.toContain('none');
+      expect(pencil()?.getAttribute('type')).toBe('button');
+      expect(pencil()?.getAttribute('aria-label')).toBe('Cambiar mi nombre');
+      expect(menu()!.querySelector(`#${pencil()!.getAttribute('aria-describedby')!}`)).toBe(name());
+      expect(field()).toBeNull();
+    });
+
+    it.each(['', '  '])('says "Sin nombre" for an account without one (%j)', async (none) => {
+      await render({ ...ana, name: none });
+      await open();
+
+      expect(name()?.textContent.trim()).toBe('Sin nombre');
+      expect(name()?.classList).toContain('none');
+      expect(pencil()?.getAttribute('aria-label')).toBe('Añadir mi nombre');
+    });
+
+    it.each([
+      ['Ana', 'Cambiar mi nombre'],
+      ['', 'Añadir mi nombre'],
+    ])('says what the pencil does while the mouse is over it (%j)', async (had, tip) => {
+      await render({ ...ana, name: had });
+      await open();
+
+      pointerOn(pencil()!, 'pointerenter', 'mouse');
+      await stable();
+
+      expect(tooltip()?.textContent.trim()).toBe(tip);
+      expect(tooltip()?.classList).toContain('start');
+      expect(tooltip()?.closest('.name-row')).not.toBeNull();
+    });
+
+    it('is typed in its place once the pencil is pressed, the email still under it', async () => {
+      await render();
+      await open();
+
+      await edit();
+
+      expect(field()?.value).toBe('Ana');
+      expect(document.activeElement).toBe(field());
+      expect(name()).toBeNull();
+      expect(pencil()).toBeNull();
+      expect(menu()!.querySelector('.email')?.textContent.trim()).toBe('ana@example.com');
+    });
+
+    it('starts empty for an account without one, with nothing of "Sin nombre"', async () => {
+      await render({ ...ana, name: ' ' });
+      await open();
+
+      await edit();
+
+      expect(field()?.value).toBe('');
+    });
+
+    it('is the new one once it is saved, the focus on the pencil', async () => {
+      await render();
+      await open();
+      await edit();
+
+      await save('Bea');
+      httpTesting.expectOne({ method: 'PATCH', url: '/api/me' }).flush({ ...ana, name: 'Bea' });
+      await settle();
+      const changed = TestBed.inject(Session).account();
+      fixture!.componentRef.setInput('account', changed);
+      await stable();
+
+      expect(field()).toBeNull();
+      expect(name()?.textContent.trim()).toBe('Bea');
+      expect(document.activeElement).toBe(pencil());
+      expect(toggle().textContent.trim()).toBe('B');
+    });
+
+    it('leaves the focus where the person took it while the name was being saved', async () => {
+      await render();
+      await open();
+      await edit();
+      await save('Bea');
+
+      item('Mis eventos').focus();
+      httpTesting.expectOne('/api/me').flush({ ...ana, name: 'Bea' });
+      await settle();
+      await stable();
+
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(item('Mis eventos'));
+    });
+
+    it('is left as it was with Escape, the menu still open; another one closes it', async () => {
+      await render();
+      await open();
+      await edit();
+
+      field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await stable();
+      expect(field()).toBeNull();
+      expect(name()?.textContent.trim()).toBe('Ana');
+      expect(document.activeElement).toBe(pencil());
+
+      pencil()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await stable();
+      expect(menu()).toBeNull();
+    });
+
+    it('shows the name, not its field, when the menu closed while it was typed and opens again', async () => {
+      await render();
+      await open();
+      await edit();
+      outside.click();
+      await stable();
+      expect(menu()).toBeNull();
+
+      await open();
+
+      expect(field()).toBeNull();
+      expect(name()?.textContent.trim()).toBe('Ana');
+    });
+  });
+
   describe('the trash beside the email', () => {
     beforeEach(() => {
       // jsdom has no modal dialogs: these stand for the browser's, closing with a `close` event.
@@ -264,20 +428,12 @@ describe('AccountMenu', () => {
       return menu()!.querySelector<HTMLButtonElement>('.email-row button')!;
     }
 
-    function tooltip(): HTMLElement | null {
-      return element().querySelector<HTMLElement>('app-tooltip');
-    }
-
     function deletion(): HTMLDialogElement | null {
       return element().querySelector('dialog');
     }
 
     function pointer(type: 'pointerenter' | 'pointerout', pointerType: string): void {
-      const event = new PointerEvent(type, {
-        bubbles: type === 'pointerout',
-        pointerType,
-      });
-      trash().dispatchEvent(event);
+      pointerOn(trash(), type, pointerType);
     }
 
     it('is a button named "Eliminar mi cuenta" at the end of the email’s row', async () => {

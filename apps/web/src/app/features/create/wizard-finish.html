@@ -7,7 +7,7 @@
       purpose="create"
       [email]="wait.email"
       [resendAfterSeconds]="secondsToResend()"
-      [name]="details().organizerName"
+      [name]="wait.name"
       (signedIn)="signedIn()"
       (changeEmail)="changeEmail()"
       (codeSent)="codeSent($event)"
@@ -112,15 +112,16 @@
 
       <app-organizer-name-field
         class="name"
+        *appUnfold="asksName()"
         [name]="details().organizerName"
         (nameChange)="setName($event)"
         [(refused)]="nameRefused"
-        (proposed)="proposed.emit($event)"
       />
 
       <div class="who">
         @if (account(); as account) {
           <div appSwap>
+            <p class="who-name" *appUnfold="accountName() as name">{{ name }}</p>
             <p class="email">{{ account.email }}</p>
             <p class="not-you">
               {{ 'create.finish.notYou' | transloco }}
@@ -130,8 +131,9 @@
             </p>
           </div>
         } @else if (waitsForAccount()) {
-          <!-- As tall as the account to come, its email on one line: "Crear" stays where it is. -->
+          <!-- As tall as an account with a name, its email on one line: "Crear" stays where it is. -->
           <div class="unseen" aria-hidden="true">
+            <p class="who-name">&nbsp;</p>
             <p class="email">&nbsp;</p>
             <p class="not-you">&nbsp;</p>
           </div>

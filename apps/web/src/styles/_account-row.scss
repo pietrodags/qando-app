@@ -1,0 +1,28 @@
+// A row at the top of the account menu: the name's or the email's, with its button at the end.
+
+@mixin row {
+  display: flex;
+  align-items: center;
+  gap: var(--q-space-4);
+  padding: var(--q-space-1) var(--q-space-4) var(--q-space-1) var(--q-space-7);
+}
+
+@mixin button {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: var(--q-account-menu-button-size);
+  height: var(--q-account-menu-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--q-radius-circle);
+  background: none;
+  color: var(--q-text);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  svg {
+    width: var(--q-icon-size-sm);
+    height: var(--q-icon-size-sm);
+  }
+}
