@@ -74,7 +74,6 @@ describe('The motion of the last step', () => {
     fixture.componentRef.setInput('selection', twoSaturdays);
     fixture.componentRef.setInput('step', 3);
     fixture.componentRef.setInput('ending', NO_ENDING);
-    fixture.componentRef.setInput('sent', null);
     fixture.componentRef.setInput('code', null);
     await fixture.whenStable();
   }

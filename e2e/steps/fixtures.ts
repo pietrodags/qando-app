@@ -293,6 +293,8 @@ export class MyEvent {
   note = '';
   /** The event's options as participants were served them once it was created. */
   served: unknown = undefined;
+  /** An event stored, and how its answer reaches the page once a scenario has held it back. */
+  heldBack: { readonly id: string; readonly answer: () => Promise<void> } | undefined;
 }
 
 export const test = base.extend<

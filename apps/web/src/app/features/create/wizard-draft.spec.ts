@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { NO_DATES } from './date-selection';
 import type { DayTimes } from './day-times';
 import { NO_ENDING } from './wizard-finish';
@@ -30,7 +32,6 @@ describe('the wizard draft', () => {
       anonymous: true,
       email: 'ana@example.com',
     },
-    sent: { token: 'tK3nAbCdEfGhIjKlMnOpQr', body: '{"title":"Cena de verano"}' },
     code: {
       email: 'ana@example.com',
       resendAt: new Date(2026, 5, 15, 12, 0, 30).getTime(),
@@ -82,7 +83,6 @@ describe('the wizard draft', () => {
       phrase: '',
       month: '2026-06',
       ending: { deadline: null, note: '', anonymous: false, email: '' },
-      sent: null,
       code: null,
     });
     expect(newDraft()).toEqual(openingDraft());
@@ -123,7 +123,7 @@ describe('the wizard draft', () => {
   it('opens a new wizard once the draft is forgotten', () => {
     keepDraft(left);
 
-    forgetDraft();
+    forgetDraft(TestBed.inject(ManagementTokens));
 
     expect(openingDraft()).toEqual(newDraft());
     expect(sessionStorage).toHaveLength(0);
@@ -325,7 +325,7 @@ describe('the wizard draft', () => {
 
     it('is none once the draft is forgotten', () => {
       keepDraft(left);
-      forgetDraft();
+      forgetDraft(TestBed.inject(ManagementTokens));
       expect(halfMadeEvent()).toBeNull();
     });
   });
@@ -368,7 +368,7 @@ describe('the wizard draft', () => {
     expect(openingDraft()).toEqual(newDraft());
     expect(halfMadeEvent()).toBeNull();
     expect(() => {
-      forgetDraft();
+      forgetDraft(TestBed.inject(ManagementTokens));
     }).not.toThrow();
   });
 });

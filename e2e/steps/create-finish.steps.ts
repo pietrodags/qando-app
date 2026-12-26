@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect } from '@playwright/test';
+import { type APIResponse, type Locator, type Page, type Route, expect } from '@playwright/test';
 import { type DataTable, createBdd } from 'playwright-bdd';
 import { type OptionRow, reachLastStep } from './create.steps.js';
 import { day } from './dates-calendar.js';
@@ -381,16 +381,22 @@ Given('the API will fail the next request', async ({ page }) => {
   );
 });
 
+/**
+ * A page's route runs before the context's, which names the scenario: `naming` does it here.
+ */
+async function storedBy(route: Route, naming: Record<string, string>): Promise<APIResponse> {
+  const response = await route.fetch({ headers: { ...route.request().headers(), ...naming } });
+  expect(response.status(), await response.text()).toBe(201);
+  return response;
+}
+
 Given(
   'the answer to the next "Crear" will be lost once the event is stored',
   async ({ page, baseURL, address, clock }) => {
     await page.route(
       '**/api/events',
       async (route) => {
-        // A page's route runs before the context's, which names the scenario: name it here.
-        const headers = { ...route.request().headers(), ...pageHeaders(baseURL, address, clock) };
-        const stored = await route.fetch({ headers });
-        expect(stored.status(), await stored.text()).toBe(201);
+        await storedBy(route, pageHeaders(baseURL, address, clock));
         await route.abort('failed');
       },
       { times: 1 },
@@ -400,6 +406,49 @@ Given(
 
 When('I press "Crear"', async ({ page }) => {
   await createButton(page).click();
+});
+
+When(
+  'I press "Crear", and the event is stored but its answer held back',
+  async ({ page, baseURL, address, clock, myEvent }) => {
+    const stored = new Promise<void>((resolve) => {
+      void page.route(
+        '**/api/events',
+        async (route) => {
+          const response = await storedBy(route, pageHeaders(baseURL, address, clock));
+          const { participationId } = (await response.json()) as { participationId: string };
+          myEvent.heldBack = { id: participationId, answer: () => route.fulfill({ response }) };
+          resolve();
+        },
+        { times: 1 },
+      );
+    });
+    await createButton(page).click();
+    await stored;
+  },
+);
+
+When('the answer held back arrives', async ({ page, myEvent }) => {
+  if (!myEvent.heldBack) throw new Error('No answer is held back');
+  const arrived = page.waitForResponse('**/api/events');
+  await myEvent.heldBack.answer();
+  await (await arrived).finished();
+});
+
+Then('this browser keeps no way into the event', async ({ page, myEvent }) => {
+  if (!myEvent.heldBack) throw new Error('No answer is held back');
+  const path = `/manage/${myEvent.heldBack.id}`;
+  const kept = await page.evaluate(() =>
+    [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) =>
+      ['qando.managementToken.', 'qando.sentEvent'].some((prefix) => key.startsWith(prefix)),
+    ),
+  );
+  expect(kept).toEqual([]);
+  await page.goto(path);
+  await expect(page).toHaveURL(
+    ({ pathname, searchParams }) =>
+      pathname === '/sign-in' && searchParams.get('returnTo') === path,
+  );
 });
 
 When('I press "Crear otro evento"', async ({ page }) => {

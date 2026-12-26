@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { NewEventButton } from './new-event-button';
@@ -220,6 +221,17 @@ describe('NewEventButton', () => {
       expect(url()).toBe('/new');
       expect(halfMadeEvent()).toBeNull();
       expect(openingDraft()).toEqual(newDraft());
+    });
+
+    it('"Empezar otro" has the same event made again take a management token of its own', async () => {
+      const tokens = TestBed.inject(ManagementTokens);
+      const event = '{"title":"Cena de verano"}';
+      const first = tokens.toSend(event, 'ana@example.com');
+      await render();
+      await press(plus());
+      await press(answer('Empezar otro'));
+
+      expect(tokens.toSend(event, 'ana@example.com')).not.toBe(first);
     });
 
     it('closed without an answer, stays on its page with the event kept, and asks again', async () => {

@@ -73,6 +73,16 @@ Feature: Sign in with an email code
     And the API refuses my old session
     And this browser no longer opens the management page of "Cena de verano" without its link
 
+  Scenario: Signing out while the event is being created leaves no way into it
+    Given I am signed in as "ana@example.com"
+    And I have reached the last step of the creation wizard
+    When I press "Crear", and the event is stored but its answer held back
+    And I choose "Cerrar sesión" in the header menu
+    Then I see "Has cerrado sesión." on the home page
+    When the answer held back arrives
+    Then this browser keeps no way into the event
+    And I own exactly one event
+
   Scenario: A wrong code tells how many attempts are left
     Given I have been sent a code at "ana@example.com"
     When I type a wrong code

@@ -3,11 +3,13 @@ import {
   type WritableSignal,
   computed,
   effect,
+  inject,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
@@ -22,13 +24,7 @@ import {
   newDraft,
   openingDraft,
 } from './wizard-draft';
-import {
-  type CodeWait,
-  type CreatedEvent,
-  type EventEnding,
-  type SentEvent,
-  WizardFinish,
-} from './wizard-finish';
+import { type CodeWait, type CreatedEvent, type EventEnding, WizardFinish } from './wizard-finish';
 import { WizardSummary } from './wizard-summary';
 import { WizardTimes } from './wizard-times';
 
@@ -56,8 +52,7 @@ export class CreatePage {
   private readonly opening = openingDraft();
   protected readonly step = signal<number>(this.opening.step);
   /**
-   * Step 3 shows the summary of its times, not the times. Kept on the other steps, so that step 3
-   * keeps what it shows while it folds or fades away.
+   * Kept on the other steps, so that step 3 keeps what it shows while it folds or fades away.
    */
   protected readonly summary: WritableSignal<boolean> = linkedSignal<number, boolean>({
     source: this.step,
@@ -80,7 +75,6 @@ export class CreatePage {
   protected readonly lastStep = computed<number>(() => lastStepOf(this.dates()));
   protected readonly month = signal<string>(this.opening.month);
   protected readonly ending = signal<EventEnding>(this.opening.ending);
-  protected readonly sent = signal<SentEvent | null>(this.opening.sent);
   protected readonly code = signal<CodeWait | null>(this.opening.code);
   protected readonly sending = signal(false);
   protected readonly locked = computed<boolean>(() => this.sending() || this.code() !== null);
@@ -89,9 +83,10 @@ export class CreatePage {
   private readonly stack = viewChild(StepStack);
 
   constructor() {
+    const tokens = inject(ManagementTokens);
     effect(() => {
       if (this.created()) {
-        forgetDraft();
+        forgetDraft(tokens);
         return;
       }
       keepDraft({
@@ -102,7 +97,6 @@ export class CreatePage {
         phrase: this.phrase(),
         month: this.month(),
         ending: this.ending(),
-        sent: this.sent(),
         code: this.code(),
       });
     });
@@ -121,7 +115,6 @@ export class CreatePage {
     this.phrase.set(draft.phrase);
     this.month.set(draft.month);
     this.ending.set(draft.ending);
-    this.sent.set(draft.sent);
     this.code.set(draft.code);
     this.sending.set(false);
     this.created.set(null);

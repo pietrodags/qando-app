@@ -1,4 +1,5 @@
 import { latestOptionDate, titleProblem } from '@qando/domain';
+import type { ManagementTokens } from '../../core/auth/management-tokens';
 import {
   type DateSelection,
   NO_DATES,
@@ -8,7 +9,7 @@ import {
 } from './date-selection';
 import { monthOf, monthWithin } from './month-grid';
 import { today } from './today';
-import { type CodeWait, type EventEnding, NO_ENDING, type SentEvent } from './wizard-finish';
+import { type CodeWait, type EventEnding, NO_ENDING } from './wizard-finish';
 
 export interface EventDetails {
   readonly organizerName: string;
@@ -27,15 +28,14 @@ export interface WizardDraft {
   /** The month the calendar shows, as `YYYY-MM`. */
   readonly month: string;
   readonly ending: EventEnding;
-  readonly sent: SentEvent | null;
   readonly code: CodeWait | null;
 }
 
 const KEY = 'qando.wizardDraft';
 
 /**
- * Raise it whenever `WizardDraft` changes, so that a tab still holding a draft of the shape before
- * it opens a new wizard instead.
+ * Raise it whenever a draft of the shape before would be misread, so that a tab still holding one
+ * opens a new wizard instead.
  */
 const VERSION = 6;
 
@@ -48,7 +48,6 @@ export function newDraft(): WizardDraft {
     phrase: '',
     month: monthOf(today()),
     ending: NO_ENDING,
-    sent: null,
     code: null,
   };
 }
@@ -85,7 +84,8 @@ export function halfMadeEvent(): HalfMadeEvent | null {
   return { title: title === '' ? null : title };
 }
 
-export function forgetDraft(): void {
+export function forgetDraft(tokens: ManagementTokens): void {
+  tokens.forgetSent();
   try {
     sessionStorage.removeItem(KEY);
   } catch {
