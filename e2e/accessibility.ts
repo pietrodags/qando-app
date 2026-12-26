@@ -41,8 +41,8 @@ export async function expectAccessible(page: Page): Promise<void> {
 }
 
 /**
- * axe measures only the part in sight of a target. What the open account menu covers in part is
- * whole again once it closes: with it open, only its own targets are measured.
+ * axe leaves out of a target's size what other targets cover. What those of the open account menu
+ * cover is whole again once it closes: with it open, only its own targets are measured.
  */
 async function readByAxe(page: Page): Promise<Violations> {
   const axe = new AxeBuilder({ page }).withTags(WCAG_22_AA);
