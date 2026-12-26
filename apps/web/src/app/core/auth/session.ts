@@ -35,8 +35,8 @@ export class Session {
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
   /**
-   * Names sent for an account without a settled one, each with its email, until one sent for it is
-   * seen saved.
+   * Names sent for an account without a settled one, each with its email, that this tab could not
+   * see saved. Only a later sending clears them: one found by any other question stays in doubt.
    */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
@@ -167,11 +167,10 @@ export class Session {
    */
   private async sendName(name: string, ifStill?: SignedInAccount): Promise<SignedInAccount | null> {
     const sentTo = ifStill ?? this.known();
-    const settled = () => this.known()?.email === sentTo?.email && this.settledName() !== '';
-    const wasSettled = settled();
-    this.unconfirmed.update((names) =>
-      names.filter((sent) => sent.email !== sentTo?.email || sent.name !== name),
-    );
+    const settled = this.settledName() !== '';
+    const doubt = () => {
+      if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
+    };
     const turn = this.turn;
     let account: SignedInAccount | null;
     try {
@@ -184,21 +183,20 @@ export class Session {
       );
     } catch (error) {
       const found = await this.learn();
-      if (sentTo && !wasSettled && !settled()) {
-        this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
-      }
+      doubt();
       if (found?.name !== name) throw error;
       this.confirm(found);
       return found;
     }
     if (account === null) return null;
-    if (account.name === name) this.confirm(account);
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
     } else if (!(await this.learn()) && this.known()?.email === account.email) {
-      this.known.set(account);
+      doubt();
+      return account;
     }
+    if (account.name === name) this.confirm(account);
     return account;
   }
 
