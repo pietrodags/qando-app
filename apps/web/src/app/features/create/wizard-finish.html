@@ -112,7 +112,7 @@
 
       <app-organizer-name-field
         class="name"
-        *appUnfold="asksName()"
+        *appUnfold="nameFieldShown()"
         [name]="details().organizerName"
         (nameChange)="setName($event)"
         [(refused)]="nameRefused"

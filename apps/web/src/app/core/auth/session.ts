@@ -46,8 +46,11 @@ export class Session {
   private turn = 0;
   private looks = 0;
   private learning = Promise.resolve<SignedInAccount | null>(null);
-  /** Names whose sending failed: one of them found on the account is taken for this tab's own. */
-  private readonly unconfirmed = new Set<string>();
+  /**
+   * What `giveName` sent and could not see saved. Found later on its account, such a name counts as
+   * none (`heard`): the person was told it was not saved, and may have corrected it since.
+   */
+  private notGiven: readonly SignedInAccount[] = [];
   private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
@@ -107,6 +110,7 @@ export class Session {
    * the answer, within `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
    */
   async changeName(name: string): Promise<boolean> {
+    this.notGiven = this.notGiven.filter((account) => account.name !== name);
     const turn = this.turn;
     let account: SignedInAccount | null;
     try {
@@ -120,13 +124,12 @@ export class Session {
     } catch (error) {
       // Its answer may have been lost, the name saved.
       const found = await this.learn();
-      if (found?.name !== name) {
-        this.unconfirmed.add(name);
-        throw error;
-      }
+      if (found?.name !== name) throw error;
+      this.notGiven = [];
       return true;
     }
     if (account === null) return false;
+    this.notGiven = [];
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
@@ -142,8 +145,14 @@ export class Session {
    */
   async giveName(name: string): Promise<boolean> {
     await this.learn();
-    const given = this.known()?.name;
-    return given && !this.unconfirmed.has(given) ? true : this.changeName(name);
+    const account = this.known();
+    if (account?.name) return true;
+    try {
+      return await this.changeName(name);
+    } catch (error) {
+      if (account) this.notGiven = [...this.notGiven, { ...account, name }];
+      throw error;
+    }
   }
 
   /**
@@ -232,7 +241,8 @@ export class Session {
     this.turn++;
     this.hasAnswer.set(true);
     const known = this.known();
-    if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
+    const heard = this.heard(found);
+    if (heard.email !== known?.email || heard.name !== known.name) this.known.set(heard);
     return found;
   }
 
@@ -249,7 +259,14 @@ export class Session {
     if (turn !== this.turn) return;
     this.onItsWay = false;
     this.hasAnswer.set(answered);
-    this.known.set(account);
+    this.known.set(account && this.heard(account));
+  }
+
+  private heard(account: SignedInAccount): SignedInAccount {
+    const notGiven = this.notGiven.some(
+      ({ email, name }) => email === account.email && name === account.name,
+    );
+    return notGiven ? { ...account, name: '' } : account;
   }
 }
 

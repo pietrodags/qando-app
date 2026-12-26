@@ -917,7 +917,6 @@ describe('WizardFinish', () => {
           window.dispatchEvent(new Event('online'));
           httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
           await answered();
-          expect(TestBed.inject(Session).account()?.name).toBe('An');
 
           expect(nameField().value).toBe('Ana');
           expect(element().querySelector('.who-name')).toBeNull();
@@ -934,6 +933,41 @@ describe('WizardFinish', () => {
 
           httpTesting.expectNone(createRequest);
           expect(nameField().value).toBe('Ana');
+        });
+
+        it('sends the name corrected with the code when the session had ended', async () => {
+          document.cookie = `${signedInMark}=1; path=/`;
+          window.dispatchEvent(new Event('online'));
+          httpTesting.expectOne('/api/auth/session').flush({ ...ana, name: 'An' });
+          await answered();
+          await create();
+          httpTesting.expectOne('/api/auth/session').flush(null);
+          await settle();
+          httpTesting
+            .expectOne(changeName)
+            .flush(
+              { error: { code: 'UNAUTHENTICATED', message: 'x', details: [] } },
+              { status: 401, statusText: 'Unauthorized' },
+            );
+          await settle();
+          httpTesting.expectOne('/api/auth/session').flush(null);
+          await answered();
+          httpTesting
+            .expectOne('/api/auth/sign-in-code')
+            .flush({ sent: true, resendAfterSeconds: 30 });
+          await answered();
+
+          expect(fixture.componentInstance.details().organizerName).toBe('Ana');
+        });
+
+        it('reads the name given in the account menu since', async () => {
+          const changed = TestBed.inject(Session).changeName('Ana García');
+          httpTesting.expectOne(changeName).flush({ ...ana, name: 'Ana García' });
+          await changed;
+          await answered();
+
+          expect(hasNameField()).toBe(false);
+          expect(text('.who-name')).toBe('Ana García');
         });
 
         it('reads the name of another account that signs in', async () => {

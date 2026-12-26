@@ -149,19 +149,15 @@ export class WizardFinish {
     () => this.account() === undefined && !this.nobodySignedIn(),
   );
   private readonly accountName = computed<string>(() => this.account()?.name.trim() ?? '');
-  /**
-   * The name typed was sent for this account: the step stays as it is until the event is created or
-   * fails. When the name itself may not be saved, it goes on asking for it, whatever the account
-   * is called by then.
-   */
-  private readonly naming = linkedSignal<string | undefined, boolean>({
-    // Computed: read straight from the account, a change of its name alone would count too.
-    source: computed(() => this.account()?.email),
-    computation: () => false,
-  });
-  protected readonly asksName = computed<boolean>(
-    () => (this.accountName() === '' || this.naming()) && !this.waitsForAccount(),
+  private readonly asksName = computed<boolean>(
+    () => this.accountName() === '' && !this.waitsForAccount(),
   );
+  /**
+   * The name typed is being given to the account: the step stays as it is until the event is
+   * created, or has failed.
+   */
+  private readonly naming = signal(false);
+  protected readonly nameFieldShown = computed<boolean>(() => this.asksName() || this.naming());
   protected readonly nameRead = computed<string>(() => (this.naming() ? '' : this.accountName()));
   protected readonly withGoogle = googleOffered();
   protected readonly noteMax = NOTE_MAX_LENGTH;
@@ -348,6 +344,7 @@ export class WizardFinish {
     });
     // Last: the page then gives this step's place to "¡Hecho!".
     if (created) this.created.emit(created);
+    else this.naming.set(false);
     return undefined;
   }
 
@@ -457,16 +454,11 @@ export class WizardFinish {
         const named = await this.session.giveName(this.details().organizerName.trim());
         if (!named) return 'signed-out';
       }
-      const answer = await this.api
-        .send(createEventEndpoint, {
-          params: {},
-          headers: { 'x-management-token': token },
-          body: event,
-        })
-        .catch((error: unknown) => {
-          this.naming.set(false);
-          throw error;
-        });
+      const answer = await this.api.send(createEventEndpoint, {
+        params: {},
+        headers: { 'x-management-token': token },
+        body: event,
+      });
       this.tokens.keep(answer.participationId, token);
       return { participationId: answer.participationId, deadline, title: title.trim() };
     } catch (error) {
