@@ -295,7 +295,7 @@ describe('Tour', () => {
     size = { ...SCREEN, cardHeights: [300, 301, 302, 500] };
     leave();
 
-    expect(one('app-create-done')).not.toBeNull();
+    expect(one('app-create-done:not(.card-to-come)')).not.toBeNull();
     expect(parseFloat(aside()) - atNothing).toBeCloseTo(300);
   });
 

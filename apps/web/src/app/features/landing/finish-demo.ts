@@ -55,6 +55,7 @@ class ShownCopier implements Pick<LinkCopier, 'copy'> {
         [filledIn]="filledIn()"
         [deadline]="event.deadline"
       />
+      <app-create-done class="card-to-come" [event]="event" />
     }
   `,
   providers: [

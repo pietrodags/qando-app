@@ -147,6 +147,25 @@ describe('FinishDemo', () => {
     },
   );
 
+  it('says from the start how much taller "¡Hecho!" will be, for the form not to shrink as it comes', async () => {
+    const heights = { '.face': 400, '.to-come': 130, '.card-to-come': 650 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Object.entries(heights).find(([selector]) => this.matches(selector))?.[1] ?? 0;
+    });
+    expect(card.toGrow()).toBe(250);
+
+    heights['.card-to-come'] = 500;
+    expect(card.toGrow()).toBe(130);
+
+    heights['.card-to-come'] = 650;
+    heights['.face'] = 650;
+    await play(() => find('app-create-done:not(.card-to-come)') !== null);
+    expect(card.toGrow()).toBe(0);
+    expect(find('.card-to-come')).toBeNull();
+  });
+
   it('says how much taller the note will make it, until it does', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
       this: HTMLElement,
@@ -157,7 +176,7 @@ describe('FinishDemo', () => {
 
     await play(() => find('[data-field="note"]') !== null);
     expect(card.toGrow()).toBe(0);
-    await play(() => find('app-create-done') !== null);
+    await play(() => find('app-create-done:not(.card-to-come)') !== null);
     expect(card.toGrow()).toBe(0);
   });
 
@@ -172,7 +191,7 @@ describe('FinishDemo', () => {
   });
 
   it('gives the whole card to "¡Hecho!", with the link and the day the voting ends', async () => {
-    await play(() => find('app-create-done') !== null);
+    await play(() => find('app-create-done:not(.card-to-come)') !== null);
 
     expect(find('.finish')).toBeNull();
     expect(text('.title')).toBe('¡Hecho!');
@@ -189,7 +208,7 @@ describe('FinishDemo', () => {
 
     await play(() => find('.spinner') !== null);
     const sent = performance.now();
-    await play(() => find('app-create-done') !== null);
+    await play(() => find('app-create-done:not(.card-to-come)') !== null);
 
     expect(performance.now() - sent).toBeLessThanOrEqual(340);
     expect(find('.before .finish')?.classList).toContain('busy');
@@ -227,7 +246,7 @@ describe('FinishDemo', () => {
     await play(() => find('.toast') !== null);
     await play(() => find('.finish') !== null);
 
-    expect(find('app-create-done')).toBeNull();
+    expect(find('app-create-done:not(.card-to-come)')).toBeNull();
     expect(find('.toast')).toBeNull();
     expect(find('.face')?.classList).not.toContain('bare');
     expect(find('[data-field="note"]')).toBeNull();
@@ -263,7 +282,7 @@ describe('FinishDemo', () => {
         says(),
         text('[data-field="note"]'),
         text('[data-field="email"]'),
-        text('.title'),
+        text('app-create-done:not(.card-to-come) .title'),
       ]);
       await vi.advanceTimersByTimeAsync(1500);
     }

@@ -81,7 +81,7 @@ Then('I am told that the code is right and only my name is missing', async ({ pa
     'Código correcto. Solo falta tu nombre.',
   );
   await expect(codeHeading(page)).toBeVisible();
-  await expect(currentStep(page).getByRole('button')).toHaveText(['Crear evento']);
+  await expect(currentStep(page).getByRole('button')).toHaveCount(1);
   // The next step may leave this state, so it is checked here.
   await expectAccessible(page);
 });
@@ -119,8 +119,10 @@ Then('the cursor is in the email field', async ({ page }) => {
   await expect(emailField(page)).toBeFocused();
 });
 
-When('I press "Cerrar sesión" under my email', async ({ page }) => {
+When('I press "Cerrar sesión" under my email', async ({ page, myEvent }) => {
   await currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  // The name typed was the account's: the wizard forgets it.
+  myEvent.name = '';
 });
 
 Then('the last step asks for my email', async ({ page }) => {

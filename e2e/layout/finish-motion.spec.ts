@@ -272,7 +272,7 @@ test('"Crear evento" keeps its width while the event is on its way', async ({ pa
 
   await button.click();
 
-  await expect(button).toHaveText('Creando…');
+  await expect(button).toHaveAccessibleName('Creando…');
   expect((await button.boundingBox())?.width).toBeCloseTo(before?.width ?? NaN, 0);
 });
 

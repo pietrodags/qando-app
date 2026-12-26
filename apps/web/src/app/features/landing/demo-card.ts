@@ -155,12 +155,15 @@ export class DemoCard {
 
   /**
    * How much taller than now it will be as its demo plays, in pixels: once still, and with what is
-   * yet to come, which the demo keeps the size of in an unseen box, `.to-come`.
+   * yet to come, which the demo keeps the size of in an unseen box: `.to-come` in the card, or
+   * `.card-to-come`, a card that takes its place.
    */
   toGrow(): number {
     const face = this.face().nativeElement;
     const toCome = face.querySelector<HTMLElement>('.to-come');
-    return this.motion.growth(face) + (toCome?.offsetHeight ?? 0);
+    const cardToCome = face.querySelector<HTMLElement>('.card-to-come');
+    const own = this.motion.growth(face) + (toCome?.offsetHeight ?? 0);
+    return cardToCome ? Math.max(own, cardToCome.offsetHeight - face.offsetHeight) : own;
   }
 
   private play(): void {
