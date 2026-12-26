@@ -227,6 +227,18 @@ describe('AccountNameField', () => {
     expect(closed).toBe(1);
   });
 
+  it('sends the name shown too after one not saved: that one may have been saved', async () => {
+    await render();
+    await notSaved(await saveUnanswered('Ana María'));
+
+    const request = await saveUnanswered('Ana');
+
+    expect(request.request.body).toEqual({ name: 'Ana' });
+    request.flush(ana);
+    await answered();
+    expect(closed).toBe(1);
+  });
+
   it('says nothing more of a name not saved once another is typed', async () => {
     await render();
     await notSaved(await saveUnanswered('Ana María'));

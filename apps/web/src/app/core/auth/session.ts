@@ -45,6 +45,7 @@ export class Session {
    */
   private turn = 0;
   private looks = 0;
+  private learning = Promise.resolve();
   private onItsWay = false;
   private asking = this.ask();
   private readonly otherTabs = otherTabs();
@@ -60,9 +61,11 @@ export class Session {
     };
     page.addEventListener('visibilitychange', look);
     window.addEventListener('focus', look);
+    window.addEventListener('online', look);
     destroyRef.onDestroy(() => {
       page.removeEventListener('visibilitychange', look);
       window.removeEventListener('focus', look);
+      window.removeEventListener('online', look);
     });
 
     const tabs = this.otherTabs;
@@ -98,8 +101,8 @@ export class Session {
 
   /**
    * For a name without spaces around it. False when the server knew no session any more, which
-   * this browser then forgets (`unlessEnded`). Rejects when the name was refused or could not be
-   * saved, also when it took over `CHANGE_TIME_LIMIT_MS`.
+   * this browser then forgets (`unlessEnded`). Rejects when the name was refused, or when neither
+   * the answer, within `CHANGE_TIME_LIMIT_MS`, nor the account asked for then says it was saved.
    */
   async changeName(name: string): Promise<boolean> {
     const turn = this.turn;
@@ -126,6 +129,15 @@ export class Session {
       await this.learn();
     }
     return true;
+  }
+
+  /**
+   * As `changeName`, for an account without a name: true also when it was given one elsewhere since
+   * this tab last asked, which stays.
+   */
+  async giveName(name: string): Promise<boolean> {
+    await this.learn();
+    return this.known()?.name ? true : this.changeName(name);
   }
 
   /**
@@ -195,15 +207,21 @@ export class Session {
   /**
    * Takes the account as the server has it now. Only an account found counts: without one, or
    * without an answer, all stays as it was, for the page's next request to say, in its own words,
-   * that the session ended.
+   * that the session ended. Resolves once the last question asked meanwhile is answered.
    */
-  private async learn(): Promise<void> {
+  private learn(): Promise<void> {
+    this.learning = this.look();
+    return this.learning;
+  }
+
+  private async look(): Promise<void> {
     const turn = this.turn;
     const look = ++this.looks;
     const found = await this.api
       .send(sessionEndpoint, { params: {}, within: QUESTION_LIMIT_MS })
       .catch(() => null);
-    if (!found || look !== this.looks || turn !== this.turn) return;
+    if (look !== this.looks) return this.learning;
+    if (!found || turn !== this.turn) return;
     this.turn++;
     this.hasAnswer.set(true);
     const known = this.known();

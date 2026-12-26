@@ -80,7 +80,6 @@ export interface CodeWait {
  */
 export interface SentEvent {
   readonly token: string;
-  /** The event sent, as JSON text. */
   readonly body: string;
 }
 
@@ -381,7 +380,8 @@ export class WizardFinish {
       return null;
     }
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
-    // The step asks it again should the code not be sent.
+    // For the code to name the account should it be made anew, and for the step to ask should the
+    // code not be sent.
     if (expired.name) this.setName(expired.name);
     await this.sendCode(expired.email, true);
     return null;
@@ -452,7 +452,7 @@ export class WizardFinish {
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.changeName(this.details().organizerName.trim());
+        const named = await this.session.giveName(this.details().organizerName.trim());
         if (!named) return 'signed-out';
       }
       const answer = await this.api.send(createEventEndpoint, {

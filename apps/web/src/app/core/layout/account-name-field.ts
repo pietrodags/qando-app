@@ -70,6 +70,8 @@ export class AccountNameField {
 
   protected readonly refused = signal(false);
   private readonly notSaved = signal(false);
+  /** A name not saved may have been, its answer lost: the one shown is then sent as any other. */
+  private mayHaveChanged = false;
   protected readonly said = computed<string | null>(() => {
     if (this.notSaved()) return NOT_SAVED;
     const problem = this.refused() ? organizerNameProblem(this.typed()) : undefined;
@@ -100,7 +102,7 @@ export class AccountNameField {
 
   private async save(): Promise<undefined> {
     const name = this.typed().trim();
-    if (name === this.name()) {
+    if (name === this.name() && !this.mayHaveChanged) {
       this.closed.emit();
       return;
     }
@@ -109,6 +111,7 @@ export class AccountNameField {
     try {
       changed = await this.session.changeName(name);
     } catch {
+      this.mayHaveChanged = true;
       // The menu may have closed meanwhile: nothing else would tell it.
       if (this.destroyRef.destroyed) this.tell(NOT_SAVED);
       else this.notSaved.set(true);

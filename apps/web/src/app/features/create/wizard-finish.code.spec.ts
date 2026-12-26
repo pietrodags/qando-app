@@ -478,6 +478,8 @@ describe('WizardFinish, "Crear" with a code', () => {
       httpTesting.expectOne(session).flush({ ...ana, name: '' });
       await pass();
 
+      httpTesting.expectOne(session).flush({ ...ana, name: '' });
+      await pass();
       const naming = httpTesting.expectOne(changeName);
       expect(naming.request.body).toEqual({ name: 'Ana' });
       naming.flush(ana);
@@ -778,6 +780,10 @@ describe('WizardFinish, "Crear" with a code', () => {
         await render({ account });
         fixture.componentRef.setInput('details', { organizerName: 'Bea', title: 'Cena de verano' });
         await click(button('Crear'));
+        if (sent === changeName) {
+          httpTesting.expectOne(session).flush(account);
+          await pass();
+        }
         signedOutAnswer(httpTesting.expectOne(sent));
         await pass();
         httpTesting.expectOne(session).flush(null);

@@ -491,6 +491,25 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
+    it('waits for the last question about the account when its own is replaced', async () => {
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
+      const session = await sessionAnswered(ana);
+      const changed = session.changeName('Ana María');
+      httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+      await settle();
+      const replaced = httpTesting.expectOne(sessionUrl);
+      window.dispatchEvent(new Event('focus'));
+      vi.restoreAllMocks();
+      const last = httpTesting.expectOne((request) => request !== replaced.request);
+
+      replaced.flush(anaMaria);
+      await settle();
+      last.flush(anaMaria);
+
+      await expect(changed).resolves.toBe(true);
+      expect(session.account()).toEqual(anaMaria);
+    });
+
     it('gives up after twenty seconds without an answer, and ten more asking for the account', async () => {
       vi.useFakeTimers();
       try {
@@ -562,6 +581,46 @@ describe('Session', () => {
 
       await expect(changed).resolves.toBe(true);
       expect(session.account()).toBeNull();
+    });
+  });
+
+  describe('giveName', () => {
+    const nameless = { ...ana, name: '' };
+
+    it('names an account that still has none', async () => {
+      const session = await sessionAnswered(nameless);
+
+      const given = session.giveName('Ana');
+      httpTesting.expectOne(sessionUrl).flush(nameless);
+      await settle();
+      const request = httpTesting.expectOne({ method: 'PATCH', url: nameUrl });
+      expect(request.request.body).toEqual({ name: 'Ana' });
+      request.flush(ana);
+
+      await expect(given).resolves.toBe(true);
+      expect(session.account()).toEqual(ana);
+    });
+
+    it('leaves the name the account was given elsewhere meanwhile', async () => {
+      const session = await sessionAnswered(nameless);
+
+      const given = session.giveName('Ana');
+      httpTesting.expectOne(sessionUrl).flush({ ...ana, name: 'Ana María' });
+
+      await expect(given).resolves.toBe(true);
+      httpTesting.expectNone(nameUrl);
+      expect(session.account()?.name).toBe('Ana María');
+    });
+
+    it('answers false when the server knew no session any more', async () => {
+      const session = await sessionAnswered(nameless);
+
+      const given = session.giveName('Ana');
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+      signedOut(httpTesting.expectOne(nameUrl));
+
+      await expect(given).resolves.toBe(false);
     });
   });
 
@@ -757,6 +816,7 @@ describe('Session', () => {
       ['another one', ana, comesToTheFront],
       ['the same one with another name', { ...luis, name: 'Lucho' }, comesToTheFront],
       ['another one, in a window beside', ana, () => window.dispatchEvent(new Event('focus'))],
+      ['another one, once back online', ana, () => window.dispatchEvent(new Event('online'))],
     ])('learns of an account signed in where no tab is told, having %s', async (_, had, comes) => {
       const session = await sessionAnswered(had);
 

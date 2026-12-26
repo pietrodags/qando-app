@@ -364,12 +364,14 @@ describe('AccountMenu', () => {
       await render();
       await open();
       const [block] = await fixture!.getDeferBlocks();
+      pencil()!.focus();
       await block!.render(DeferBlockState.Error);
       expect(menu()!.querySelector('[role="alert"]')).toBeNull();
 
       await edit();
 
       expect(name()?.textContent.trim()).toBe('Ana');
+      expect(document.activeElement).toBe(pencil());
       expect(menu()!.querySelector('[role="alert"]')?.textContent.trim()).toBe(
         'No se ha podido cargar. Recarga la página e inténtalo de nuevo.',
       );

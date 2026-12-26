@@ -9,8 +9,8 @@ import {
 } from '@qando/domain';
 
 /**
- * Storing an event gives its account the name sent only if the account has none: a page left open
- * would otherwise write an old name over the one changed since.
+ * Storing an event gives its account the name sent only if the account has none by then: the
+ * caller may have read it, or been given it, before the account changed it.
  */
 export interface NewEvents {
   /**

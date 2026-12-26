@@ -824,6 +824,8 @@ describe('WizardFinish', () => {
         await render({ account: nameless });
         await typeName(' Ana María ');
         await create();
+        httpTesting.expectOne('/api/auth/session').flush(nameless);
+        await settle();
       }
 
       async function answered(): Promise<void> {
@@ -867,6 +869,20 @@ describe('WizardFinish', () => {
         const again = httpTesting.expectOne(createRequest);
         expect(tokenOf(again)).toBe(tokenOf(first));
         again.flush(created, { status: 201, statusText: 'Created' });
+        await answered();
+        expect(createdEvents).toHaveLength(1);
+      });
+
+      it('leaves the name the account was given elsewhere meanwhile, and creates the event in it', async () => {
+        await render({ account: nameless });
+        await typeName('Ana');
+        await create();
+
+        httpTesting.expectOne('/api/auth/session').flush(anaMaria);
+        await answered();
+
+        httpTesting.expectNone(changeName);
+        httpTesting.expectOne(createRequest).flush(created, { status: 201, statusText: 'Created' });
         await answered();
         expect(createdEvents).toHaveLength(1);
       });

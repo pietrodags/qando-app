@@ -19,17 +19,43 @@
   <!-- Takes the focus itself on a press on none of its controls (its email), out of the Tab
        order: the focus stays in the menu, which a page then leaves alone. -->
   <div class="menu" id="account-menu" tabindex="-1">
-    <!-- Loaded apart, as the deletion below; the name stays in its place meanwhile. -->
+    <!-- Outside the block below, which draws its content anew when its code cannot be loaded: the
+         pencil pressed keeps the focus. -->
+    @if (!nameField()) {
+      <div class="name-row">
+        <p class="name" id="account-menu-name" [class.none]="!name()">
+          {{ name() || ('shell.noName' | transloco) }}
+        </p>
+        <button
+          #pencil
+          class="pencil"
+          type="button"
+          [attr.aria-label]="pencilKey() | transloco"
+          aria-describedby="account-menu-name"
+          (click)="editing.set(true)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <!-- Heroicons outline: pencil -->
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
+            />
+          </svg>
+        </button>
+      </div>
+    }
     @defer (when editing(); prefetch on idle) {
       @if (editing()) {
-        <app-account-name-field [name]="name()" (closed)="showName()" />
-      } @else {
-        <ng-container [ngTemplateOutlet]="nameRow" />
+        <app-account-name-field #nameField [name]="name()" (closed)="showName()" />
       }
-    } @placeholder {
-      <ng-container [ngTemplateOutlet]="nameRow" />
     } @error {
-      <ng-container [ngTemplateOutlet]="nameRow" />
       @if (editing()) {
         <p class="not-loaded" role="alert">{{ 'shell.notLoaded' | transloco }}</p>
       }
@@ -93,36 +119,6 @@
     </ul>
   </div>
 }
-<ng-template #nameRow>
-  <div class="name-row">
-    <p class="name" id="account-menu-name" [class.none]="!name()">
-      {{ name() || ('shell.noName' | transloco) }}
-    </p>
-    <button
-      #pencil
-      class="pencil"
-      type="button"
-      [attr.aria-label]="pencilKey() | transloco"
-      aria-describedby="account-menu-name"
-      (click)="editing.set(true)"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        aria-hidden="true"
-      >
-        <!-- Heroicons outline: pencil -->
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
-        />
-      </svg>
-    </button>
-  </div>
-</ng-template>
 <!-- Loaded apart, to keep the app's first code under the build's size limit (`angular.json`). -->
 @defer (when deleting(); prefetch on idle) {
   @if (deleting()) {

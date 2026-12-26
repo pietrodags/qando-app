@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -25,15 +24,7 @@ import { AccountNameField } from './account-name-field';
 
 @Component({
   selector: 'app-account-menu',
-  imports: [
-    AccountDeletion,
-    AccountNameField,
-    HoverTip,
-    NgTemplateOutlet,
-    RouterLink,
-    Tooltip,
-    TranslocoPipe,
-  ],
+  imports: [AccountDeletion, AccountNameField, HoverTip, RouterLink, Tooltip, TranslocoPipe],
   styleUrl: './account-menu.scss',
   templateUrl: './account-menu.html',
   host: {
@@ -55,6 +46,8 @@ export class AccountMenu {
 
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
   private readonly pencil = viewChild<ElementRef<HTMLButtonElement>>('pencil');
+  /** By its reference: asked for by its class, the build would no longer load it apart. */
+  protected readonly nameField = viewChild<unknown>('nameField');
   protected readonly open = signal(false);
   protected readonly editing: WritableSignal<boolean> = linkedSignal<boolean, boolean>({
     source: this.open,

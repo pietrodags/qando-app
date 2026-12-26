@@ -74,7 +74,6 @@ describe('POST /api/events against PostgreSQL', () => {
 
   const lastUpdate = new Date('2026-06-01T08:00:00Z');
 
-  /** As a sign-in without a name leaves it: verified, named `''` until its first event. */
   async function storeAccount(name = ''): Promise<string> {
     const id = randomUUID();
     await db.insert(users).values({
