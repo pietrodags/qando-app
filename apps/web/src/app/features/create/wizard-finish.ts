@@ -22,6 +22,7 @@ import {
   createEventEndpoint,
   sendSignInCodeEndpoint,
   signInCodeBodySchema,
+  type SignedInAccount,
 } from '@qando/contracts';
 import {
   NOTE_MAX_LENGTH,
@@ -385,7 +386,7 @@ export class WizardFinish {
         this.refuse();
         return null;
       }
-      const sent = await this.sendEvent();
+      const sent = await this.sendEvent(account);
       if (sent !== 'signed-out') return sent === 'failed' ? null : sent;
       await this.session.refresh();
       if (this.account()) {
@@ -465,11 +466,13 @@ export class WizardFinish {
     );
   }
 
-  private async sendEvent(): Promise<CreatedEvent | 'failed' | 'signed-out'> {
+  private async sendEvent(
+    account: SignedInAccount,
+  ): Promise<CreatedEvent | 'failed' | 'signed-out'> {
     // The deadline suggested is the one for today as the event is sent, not as the step opened.
     this.firstDay.set(today());
     const deadline = this.deadline();
-    const { title, organizerName, nameFor } = this.details();
+    const { title, organizerName } = this.details();
     const { note, anonymous } = this.ending();
     const event = {
       title,
@@ -486,7 +489,7 @@ export class WizardFinish {
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(organizerName, nameFor);
+        const named = await this.session.giveName(organizerName, account);
         if (!named) return 'signed-out';
       }
       const answer = await this.api.send(createEventEndpoint, {

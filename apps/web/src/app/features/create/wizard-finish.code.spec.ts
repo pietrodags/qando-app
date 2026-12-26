@@ -480,8 +480,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       async function giveName(name: string): Promise<TestRequest> {
         await typeName(name);
         await click(button('Crear evento'));
-        httpTesting.expectOne(session).flush(nameless);
-        await pass();
         return httpTesting.expectOne(changeName);
       }
 
@@ -509,7 +507,7 @@ describe('WizardFinish, "Crear" with a code', () => {
         await askedName();
 
         const naming = await giveName(' Ana ');
-        expect(naming.request.body).toEqual({ name: 'Ana' });
+        expect(naming.request.body).toEqual({ name: 'Ana', ifStill: nameless });
         expect(sending).toEqual([true, false, true]);
         expect(nameField()?.matches(':disabled')).toBe(true);
         expect(button('Creando…').getAttribute('aria-disabled')).toBe('true');
@@ -585,12 +583,11 @@ describe('WizardFinish, "Crear" with a code', () => {
           httpTesting.expectNone(createRequest);
         }
 
-        it('asks it for its own, found as the name typed was to be given', async () => {
+        it('asks it for its own, found as the name typed was not given to it', async () => {
           await askedName();
-          await typeName('Ana');
-          await click(button('Crear evento'));
+          const naming = await giveName('Ana');
 
-          httpTesting.expectOne(session).flush(bea);
+          naming.flush(bea);
           await pass();
           httpTesting.expectOne(session).flush(bea);
           await pass();
@@ -928,8 +925,6 @@ describe('WizardFinish, "Crear" with a code', () => {
       async function expired(): Promise<void> {
         await render({ account: nameless, name: 'Bea' });
         await click(button('Crear'));
-        httpTesting.expectOne(session).flush(nameless);
-        await pass();
         signedOutAnswer(httpTesting.expectOne(changeName));
         await pass();
         httpTesting.expectOne(session).flush(null);
@@ -944,10 +939,8 @@ describe('WizardFinish, "Crear" with a code', () => {
 
         await rightCodeOf(nameless);
 
-        httpTesting.expectOne(session).flush(nameless);
-        await pass();
         const naming = httpTesting.expectOne(changeName);
-        expect(naming.request.body).toEqual({ name: 'Bea' });
+        expect(naming.request.body).toEqual({ name: 'Bea', ifStill: nameless });
         naming.flush({ ...ana, name: 'Bea' });
         await pass();
         httpTesting.expectOne(createRequest).flush(created);
