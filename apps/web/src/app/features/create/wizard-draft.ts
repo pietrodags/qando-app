@@ -84,16 +84,6 @@ export function halfMadeEvent(): HalfMadeEvent | null {
   return { title: title === '' ? null : title };
 }
 
-/** The draft as it is kept now, to tell later whether it has changed. */
-export function draftKept(): string | null {
-  try {
-    return sessionStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** The event made next is another one, even if it is the same: it takes a token of its own. */
 export function forgetDraft(tokens: ManagementTokens): void {
   tokens.forgetSent();
   try {
@@ -105,7 +95,7 @@ export function forgetDraft(tokens: ManagementTokens): void {
 
 function keptDraft(): WizardDraft | null {
   try {
-    const kept = JSON.parse(draftKept() ?? 'null') as {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as {
       version?: unknown;
       draft?: WizardDraft;
     } | null;

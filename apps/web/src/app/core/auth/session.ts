@@ -14,7 +14,7 @@ import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
 /**
  * `signing-out`: the person has asked to sign out or to delete the account, and it is not answered
- * yet. `expired`: the server knew no session any more, as it answered another request.
+ * yet. `expired`: a request found that the session had already ended.
  */
 type SessionChange = 'signed-in' | 'signing-out' | SessionEnd;
 

@@ -1,9 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  type TestRequest,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -19,7 +15,7 @@ import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
-import { newDraft, openingDraft } from './wizard-draft';
+import { openingDraft } from './wizard-draft';
 
 @Component({ template: '' })
 class Blank {}
@@ -862,48 +858,20 @@ describe('CreatePage', () => {
       expect(again).not.toBe(first);
     });
 
-    describe('left before the answer', () => {
-      async function leftWhileCreating(): Promise<TestRequest> {
-        const left = await toLastStep();
-        await press(left, /^Crear$/);
-        const sent = TestBed.inject(HttpTestingController).expectOne({
-          method: 'POST',
-          url: '/api/events',
-        });
-        left.destroy();
-        return sent;
-      }
-
-      it('opens empty once the event is created: it is not half made', async () => {
-        const sent = await leftWhileCreating();
-
-        sent.flush(created, { status: 201, statusText: 'Created' });
-        await settle();
-
-        expect(openingDraft()).toEqual(newDraft());
-        expect(sessionStorage).toHaveLength(0);
+    it('sends the same event with the token of its first send when the page was left before the answer', async () => {
+      const left = await toLastStep();
+      await press(left, /^Crear$/);
+      const first = TestBed.inject(HttpTestingController).expectOne({
+        method: 'POST',
+        url: '/api/events',
       });
+      left.destroy();
+      first.flush(created, { status: 201, statusText: 'Created' });
+      await settle();
 
-      it('opens as it was left when the event could not be created', async () => {
-        const sent = await leftWhileCreating();
+      const again = await createEvent(await render());
 
-        sent.error(new ProgressEvent('error'));
-        await settle();
-
-        expect(openingDraft().details.title).toBe('Cena de verano');
-      });
-
-      it('keeps what was changed since, opened again meanwhile', async () => {
-        const sent = await leftWhileCreating();
-        const again = await render();
-        await press(again, /^\s*paso 1\s*$/);
-        await type(again, 'event-title', 'Cena de otoño');
-
-        sent.flush(created, { status: 201, statusText: 'Created' });
-        await settle();
-
-        expect(openingDraft().details.title).toBe('Cena de otoño');
-      });
+      expect(again).toBe(first.request.headers.get('X-Management-Token'));
     });
 
     it('sends an event changed after a lost answer with a management token of its own', async () => {

@@ -9,7 +9,6 @@ const SENT_KEY = 'qando.sentEvent';
 interface SentEvent {
   readonly token: string;
   readonly event: string;
-  /** The email of the account it was sent for. */
   readonly account: string;
 }
 
@@ -25,7 +24,7 @@ export class ManagementTokens {
   private readonly awaited = new Set<string>();
 
   constructor() {
-    // Signed out in another tab while this one was not there to hear it.
+    // Another tab may have signed out while this one was not there to hear it.
     if (!markedSignedIn()) this.forgetSent();
   }
 
@@ -76,13 +75,13 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /** Also of the events whose answer is still to come. */
+  /** `keepSent` then keeps nothing of what is still to be answered. */
   forgetUnstored(): void {
     this.unstored.clear();
     this.awaited.clear();
   }
 
-  /** Save the one of the event last sent, which a session that expired sends again. */
+  /** All but the one of the event last sent, which may be sent again after an expired session. */
   forgetAll(): void {
     this.forgetUnstored();
     for (const key of storedKeys()) {

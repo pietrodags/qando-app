@@ -55,7 +55,7 @@ import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
-import { type EventDetails, draftKept, forgetDraft } from './wizard-draft';
+import type { EventDetails } from './wizard-draft';
 
 export interface EventEnding {
   /** The deadline the organizer chose, `YYYY-MM-DD`; `null` while it is the suggested one. */
@@ -350,12 +350,9 @@ export class WizardFinish {
     // Enter in the name's field sends too, and the field goes off with the cursor in it.
     this.createNamedButton()?.nativeElement.focus();
     this.sending.emit(true);
-    const draft = draftKept();
     const created = await this.sendWhoever().finally(() => {
       this.sending.emit(false);
     });
-    // The page, which forgets the draft of an event created, was left meanwhile.
-    if (created && this.destroyRef.destroyed && draftKept() === draft) forgetDraft(this.tokens);
     // Last: the page then gives this step's place to "¡Hecho!".
     if (created) this.created.emit(created);
     else {
