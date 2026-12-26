@@ -1,3 +1,4 @@
+import type { SignedInAccount } from '@qando/contracts';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';
@@ -48,12 +49,12 @@ describe('PATCH /api/me against PostgreSQL', () => {
     return account;
   };
 
-  const change = async (email: string, name: string) =>
+  const change = async (email: string, name: string, ifStill?: SignedInAccount) =>
     request(app())
       .patch('/api/me')
       .set('Cookie', `${testSessionCookie}=${(await accountOf(email)).id}`)
       .set('Origin', testTrustedOrigin)
-      .send({ name });
+      .send({ name, ifStill });
 
   const seeded = (name: string, title: string) =>
     seedEvent(db, {
@@ -97,22 +98,73 @@ describe('PATCH /api/me against PostgreSQL', () => {
     expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
   });
 
-  it('answers 500 for an account deleted since the session was read', async () => {
-    const failures: unknown[] = [];
+  describe('for an account as the page showed it', () => {
+    const emailOf = (id: string) => `${id}@example.com`;
 
-    const response = await request(
-      createApp({
-        ...testDependencies(),
-        accountNames: createAccountNames(db),
-        logError: (entry) => failures.push(entry),
-      }),
-    )
-      .patch('/api/me')
-      .set('Cookie', `${testSessionCookie}=gone`)
-      .set('Origin', testTrustedOrigin)
-      .send({ name: 'Ana' });
+    async function account(id: string, name: string): Promise<SignedInAccount> {
+      await db.insert(users).values({ id, name, email: emailOf(id), emailVerified: true });
+      return { name, email: emailOf(id) };
+    }
 
-    expect(response.status).toBe(500);
-    expect(failures).toHaveLength(1);
+    it('gives the name to the account still like that', async () => {
+      const nameless = await account('dora', '');
+
+      const response = await change(emailOf('dora'), 'Dora', nameless);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ name: 'Dora', email: emailOf('dora') });
+      expect((await accountOf(emailOf('dora'))).name).toBe('Dora');
+    });
+
+    it.each([
+      ['another account, without a name either', 'elsa', '', { name: '', email: emailOf('dora') }],
+      ['the account, named since', 'fina', 'Fina', { name: '', email: emailOf('fina') }],
+    ])('changes nothing in %s, and answers it as it is', async (_case, id, name, shown) => {
+      const stored = await account(id, name);
+      const before = await accountOf(emailOf(id));
+
+      const response = await change(emailOf(id), 'Dora', shown);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(stored);
+      expect(await accountOf(emailOf(id))).toEqual(before);
+    });
+
+    it('gives one alone of two names sent at once', async () => {
+      const nameless = await account('gala', '');
+
+      const answers = await Promise.all(
+        ['Gala', 'Galia'].map((name) => change(emailOf('gala'), name, nameless)),
+      );
+
+      const { name } = await accountOf(emailOf('gala'));
+      expect(['Gala', 'Galia']).toContain(name);
+      expect(answers.map(({ body }) => (body as SignedInAccount).name)).toEqual([name, name]);
+    });
   });
+
+  it.each([
+    ['whatever it was', undefined],
+    ['as the page showed it', { name: '', email: 'gone@example.com' }],
+  ])(
+    'answers 500 for an account deleted since the session was read, %s',
+    async (_case, ifStill) => {
+      const failures: unknown[] = [];
+
+      const response = await request(
+        createApp({
+          ...testDependencies(),
+          accountNames: createAccountNames(db),
+          logError: (entry) => failures.push(entry),
+        }),
+      )
+        .patch('/api/me')
+        .set('Cookie', `${testSessionCookie}=gone`)
+        .set('Origin', testTrustedOrigin)
+        .send({ name: 'Ana', ifStill });
+
+      expect(response.status).toBe(500);
+      expect(failures).toHaveLength(1);
+    },
+  );
 });

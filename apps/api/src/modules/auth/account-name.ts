@@ -7,10 +7,14 @@ import { routePath } from '../../http/route-path.js';
 import { signedInAccountId, signedInOnly, type Sessions } from '../../http/session.js';
 
 export interface AccountNames {
-  change(accountId: string, name: string): Promise<SignedInAccount>;
+  /**
+   * With `ifStill`, only while the account has that email and that name, checked and changed in one
+   * step. Answers the account as it is left, changed or not.
+   */
+  change(accountId: string, name: string, ifStill?: SignedInAccount): Promise<SignedInAccount>;
 }
 
-/** One character as people see it can take dozens of bytes. */
+/** Two names and an email: one character as people see it can take dozens of bytes. */
 const bodyLimit = '4kb';
 
 export function accountNameRouter(accountNames: AccountNames, sessions: Sessions): Router {
@@ -37,8 +41,10 @@ export function accountNameRouter(accountNames: AccountNames, sessions: Sessions
         });
         return;
       }
-      const name = read.body.name.trim();
-      response.status(200).json(await accountNames.change(signedInAccountId(request), name));
+      const { name, ifStill } = read.body;
+      response
+        .status(200)
+        .json(await accountNames.change(signedInAccountId(request), name.trim(), ifStill));
     },
   );
   return router;
