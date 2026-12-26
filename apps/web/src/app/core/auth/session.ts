@@ -153,9 +153,10 @@ export class Session {
   }
 
   /**
-   * As `changeName`, for the account of `email`, without a name: true also when it was given one
-   * elsewhere since this tab last asked, which stays; false also when another account is signed in
-   * by then, which is given nothing.
+   * As `changeName`, for the account of `email`, without a name, once it has asked who is signed
+   * in: true also for a name found given elsewhere, which stays; false also for another account
+   * found, given nothing. With no answer to that, the name is sent all the same, to whatever
+   * account is signed in.
    */
   async giveName(name: string, email: string): Promise<boolean> {
     await this.learn();

@@ -379,7 +379,8 @@ export class WizardFinish {
     const shown = this.account();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
-      // Pressed before it was known who is signed in: the form did not check the name.
+      // The form checked the name for the account known as it was pressed, if any: this may be
+      // another.
       if (this.nameWrong()) {
         this.refuse();
         return null;
