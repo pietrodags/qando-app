@@ -402,6 +402,52 @@ When('I press "Crear"', async ({ page }) => {
   await createButton(page).click();
 });
 
+When(
+  'I press "Crear", and the event is stored but its answer held back',
+  async ({ page, baseURL, address, clock, myEvent }) => {
+    const stored = new Promise<void>((resolve) => {
+      void page.route(
+        '**/api/events',
+        async (route) => {
+          // A page's route runs before the context's, which names the scenario: name it here.
+          const headers = { ...route.request().headers(), ...pageHeaders(baseURL, address, clock) };
+          const response = await route.fetch({ headers });
+          expect(response.status(), await response.text()).toBe(201);
+          const { participationId } = (await response.json()) as { participationId: string };
+          myEvent.heldBack = { id: participationId, answer: () => route.fulfill({ response }) };
+          resolve();
+        },
+        { times: 1 },
+      );
+    });
+    await createButton(page).click();
+    await stored;
+  },
+);
+
+When('the answer held back arrives', async ({ page, myEvent }) => {
+  if (!myEvent.heldBack) throw new Error('No answer is held back');
+  const arrived = page.waitForResponse('**/api/events');
+  await myEvent.heldBack.answer();
+  await (await arrived).finished();
+});
+
+Then('this browser keeps no way into the event', async ({ page, myEvent }) => {
+  if (!myEvent.heldBack) throw new Error('No answer is held back');
+  const path = `/manage/${myEvent.heldBack.id}`;
+  const kept = await page.evaluate(() =>
+    [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) =>
+      ['qando.managementToken.', 'qando.sentEvent'].some((prefix) => key.startsWith(prefix)),
+    ),
+  );
+  expect(kept).toEqual([]);
+  await page.goto(path);
+  await expect(page).toHaveURL(
+    ({ pathname, searchParams }) =>
+      pathname === '/sign-in' && searchParams.get('returnTo') === path,
+  );
+});
+
 When('I press "Crear otro evento"', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear otro evento', exact: true }).click();
 });

@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   type ElementRef,
   Injector,
   type WritableSignal,
@@ -35,7 +36,6 @@ import {
 } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
-import { newCapabilityToken } from '../../core/api/capability-token';
 import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
 import { googleOffered } from '../../core/auth/google-offered';
 import { ManagementTokens } from '../../core/auth/management-tokens';
@@ -73,15 +73,6 @@ export interface CodeWait {
   /** When another code may be asked, in milliseconds since the epoch. */
   readonly resendAt: number;
   readonly sessionExpired: boolean;
-}
-
-/**
- * Sending the same event again repeats the token, so an answer lost on the way leaves one event; an
- * event that has changed since is another event, with a token of its own.
- */
-export interface SentEvent {
-  readonly token: string;
-  readonly body: string;
 }
 
 export interface CreatedEvent {
@@ -123,7 +114,6 @@ export class WizardFinish {
   readonly selection = input.required<DateSelection>();
   readonly step = input.required<number>();
   readonly ending = model.required<EventEnding>();
-  readonly sent = model.required<SentEvent | null>();
   readonly code = model.required<CodeWait | null>();
   readonly back = output();
   /** `true` when a send starts, the event's or a sign-in code's; `false` when it ends. */
@@ -136,6 +126,7 @@ export class WizardFinish {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly location = inject(Location);
   private readonly words: CalendarWords = calendarWords(this.transloco.getActiveLang());
   protected readonly account = this.session.account;
@@ -348,8 +339,6 @@ export class WizardFinish {
     }
     this.ending.update((ending) => ({ ...ending, email: '' }));
     this.setName('');
-    // A send before was the account signed out's: its token is not sent again.
-    this.sent.set(null);
     this.failed.set(false);
     this.codeError.set(null);
     this.toaster.show(this.transloco.translate('shell.signedOut'));
@@ -378,6 +367,7 @@ export class WizardFinish {
     this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
+    const signOuts = this.session.signOuts();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
       // The form checked the name for the account known as it was pressed, if any: this may be
@@ -397,6 +387,8 @@ export class WizardFinish {
         return null;
       }
     }
+    // No page waits for a code any more.
+    if (this.destroyRef.destroyed) return null;
     const expired = account ?? shown;
     // Pressed before it was known who is signed in: the form did not check the email.
     if (!expired && this.noAddress()) {
@@ -408,6 +400,8 @@ export class WizardFinish {
       await this.sendCode(this.ending().email, false);
       return null;
     }
+    // Signed out meanwhile: the session did not expire.
+    if (this.session.signOuts() !== signOuts) return null;
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
     await this.sendCode(expired.email, true);
     return null;
@@ -482,10 +476,7 @@ export class WizardFinish {
       anonymous,
       options: this.options(),
     };
-    const body = JSON.stringify(event);
-    const last = this.sent();
-    const token = last?.body === body ? last.token : newCapabilityToken();
-    this.sent.set({ token, body });
+    const token = this.tokens.toSend(JSON.stringify(event));
     try {
       if (this.asksName()) {
         this.naming.set(true);
@@ -497,11 +488,11 @@ export class WizardFinish {
         headers: { 'x-management-token': token },
         body: event,
       });
-      this.tokens.keep(answer.participationId, token);
+      this.tokens.keepSent(answer.participationId, token);
       return { participationId: answer.participationId, deadline, title: title.trim() };
     } catch (error) {
       if (apiError(createEventEndpoint, error)?.status === 401) return 'signed-out';
-      if (tokenTaken(error)) this.sent.set(null);
+      if (tokenTaken(error)) this.tokens.forgetSent();
       this.failed.set(true);
       return 'failed';
     }

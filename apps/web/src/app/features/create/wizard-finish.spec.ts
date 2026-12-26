@@ -60,6 +60,7 @@ describe('WizardFinish', () => {
     httpTesting.verify();
     vi.useRealTimers();
     localStorage.clear();
+    sessionStorage.clear();
     document.cookie = `${signedInMark}=; path=/; max-age=0`;
   });
 
@@ -90,7 +91,6 @@ describe('WizardFinish', () => {
     fixture.componentRef.setInput('selection', selection);
     fixture.componentRef.setInput('step', step);
     fixture.componentRef.setInput('ending', ending);
-    fixture.componentRef.setInput('sent', null);
     fixture.componentRef.setInput('code', null);
     events = [];
     createdEvents = [];

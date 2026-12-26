@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { managementTokenSchema } from '@qando/contracts';
 import { ManagementTokens } from './management-tokens';
 
 /** A new instance, as after reloading the page or in another tab. */
@@ -17,11 +18,13 @@ function refuseStorage(...methods: ('setItem' | 'getItem')[]): void {
 describe('ManagementTokens', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('keeps one token per event, for every tab and after a reload', () => {
@@ -107,5 +110,112 @@ describe('ManagementTokens', () => {
     page.forgetAll();
 
     expect(localStorage).toHaveLength(1);
+  });
+
+  describe('of an event being created', () => {
+    const cena = '{"title":"Cena de verano"}';
+    const cafe = '{"title":"Café"}';
+
+    it('is a new one for each event', () => {
+      const page = tokens();
+      const first = page.toSend(cena);
+
+      expect(managementTokenSchema.safeParse(first).success).toBe(true);
+      expect(page.toSend(cafe)).not.toBe(first);
+    });
+
+    it('is the same while the same event is sent again, also after a reload', () => {
+      const page = tokens();
+      const first = page.toSend(cena);
+
+      expect(page.toSend(cena)).toBe(first);
+      expect(tokens().toSend(cena)).toBe(first);
+    });
+
+    it('is the same while the same event is sent again in a browser that refuses its storage', () => {
+      refuseStorage('setItem', 'getItem');
+      const page = tokens();
+
+      expect(page.toSend(cena)).toBe(page.toSend(cena));
+    });
+
+    it('is a new one over what the browser holds broken', () => {
+      sessionStorage.setItem('qando.sentEvent', '{');
+
+      expect(managementTokenSchema.safeParse(tokens().toSend(cena)).success).toBe(true);
+    });
+
+    it('is a new one once the event sent is forgotten, also after a reload', () => {
+      const page = tokens();
+      const first = page.toSend(cena);
+
+      page.forgetSent();
+
+      expect(sessionStorage).toHaveLength(0);
+      expect(tokens().toSend(cena)).not.toBe(first);
+      expect(page.toSend(cena)).not.toBe(first);
+    });
+
+    it('is of this tab alone until the event is created', () => {
+      tokens().toSend(cena);
+
+      expect(localStorage).toHaveLength(0);
+    });
+
+    it('is kept once the event is created, for every tab', () => {
+      const page = tokens();
+      const token = page.toSend(cena);
+
+      page.keepSent('k3Jd9', token);
+
+      expect(page.of('k3Jd9')).toBe(token);
+      expect(tokens().of('k3Jd9')).toBe(token);
+    });
+
+    it('is kept too when another event was sent meanwhile', () => {
+      const page = tokens();
+      const token = page.toSend(cena);
+      page.toSend(cafe);
+
+      page.keepSent('k3Jd9', token);
+
+      expect(page.of('k3Jd9')).toBe(token);
+    });
+
+    it.each(['forgetAll', 'forgetOwn'] as const)(
+      'is not kept when the answer comes after %s, nor sent again',
+      (forget) => {
+        const page = tokens();
+        const token = page.toSend(cena);
+
+        page[forget]();
+        page.keepSent('k3Jd9', token);
+
+        expect(page.of('k3Jd9')).toBeNull();
+        expect(localStorage).toHaveLength(0);
+        expect(sessionStorage).toHaveLength(0);
+        expect(page.toSend(cena)).not.toBe(token);
+      },
+    );
+
+    it('is forgotten when the answer comes just before it is heard that another tab signed out', () => {
+      const page = tokens();
+      page.keepSent('k3Jd9', page.toSend(cena));
+
+      page.forgetOwn();
+
+      expect(page.of('k3Jd9')).toBeNull();
+      expect(localStorage).toHaveLength(0);
+    });
+  });
+
+  it('leaves the tokens of other tabs as it forgets its own', () => {
+    const page = tokens();
+    tokens().keep('Re0YV', 'token-of-cafe');
+    page.toSend('{"title":"Cena de verano"}');
+
+    page.forgetOwn();
+
+    expect(page.of('Re0YV')).toBe('token-of-cafe');
   });
 });

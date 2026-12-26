@@ -30,7 +30,6 @@ describe('the wizard draft', () => {
       anonymous: true,
       email: 'ana@example.com',
     },
-    sent: { token: 'tK3nAbCdEfGhIjKlMnOpQr', body: '{"title":"Cena de verano"}' },
     code: {
       email: 'ana@example.com',
       resendAt: new Date(2026, 5, 15, 12, 0, 30).getTime(),
@@ -82,7 +81,6 @@ describe('the wizard draft', () => {
       phrase: '',
       month: '2026-06',
       ending: { deadline: null, note: '', anonymous: false, email: '' },
-      sent: null,
       code: null,
     });
     expect(newDraft()).toEqual(openingDraft());

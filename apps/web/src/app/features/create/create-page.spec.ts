@@ -5,6 +5,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { managementTokenSchema } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
+import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
@@ -836,6 +837,39 @@ describe('CreatePage', () => {
       expect(managementTokenSchema.safeParse(first).success).toBe(true);
       expect(again).toBe(first);
       expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBe(first);
+    });
+
+    it('sends the same event with a token of its own once signed out, the page left meanwhile', async () => {
+      const left = await toLastStep();
+      const first = await failToCreate(left);
+      left.destroy();
+      const signedOut = TestBed.inject(Session).signOut();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/sign-out')
+        .flush({ signedOut: true });
+      await signedOut;
+      void TestBed.inject(Session).refresh();
+
+      const again = await createEvent(await render());
+
+      expect(managementTokenSchema.safeParse(again).success).toBe(true);
+      expect(again).not.toBe(first);
+    });
+
+    it('sends the same event with the token of its first send when the page was left before the answer', async () => {
+      const left = await toLastStep();
+      await press(left, /^Crear$/);
+      const first = TestBed.inject(HttpTestingController).expectOne({
+        method: 'POST',
+        url: '/api/events',
+      });
+      left.destroy();
+      first.flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+
+      const again = await createEvent(await render());
+
+      expect(again).toBe(first.request.headers.get('X-Management-Token'));
     });
 
     it('sends an event changed after a lost answer with a management token of its own', async () => {

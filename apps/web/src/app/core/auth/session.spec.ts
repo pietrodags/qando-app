@@ -254,6 +254,19 @@ describe('Session', () => {
       expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('vote-token');
     });
 
+    it('keeps no management link of an event answered afterwards', async () => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      const token = tokens.toSend('{"title":"Cena de verano"}');
+
+      const signedOut = session.signOut();
+      httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
+      await signedOut;
+      tokens.keepSent('k3Jd9', token);
+
+      expect(tokens.of('k3Jd9')).toBeNull();
+    });
+
     it('fails, keeping the account and the links, when the server could not end the session', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
@@ -284,6 +297,29 @@ describe('Session', () => {
       await settle();
 
       expect(session.account()).toBeNull();
+    });
+  });
+
+  describe('signOuts', () => {
+    it('goes up as soon as the person asks to sign out or to delete the account, not when the session expires', async () => {
+      const session = await sessionAnswered(ana);
+      expect(session.signOuts()).toBe(0);
+
+      const signedOutNow = session.signOut();
+      expect(session.signOuts()).toBe(1);
+      httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
+      await signedOutNow;
+      expect(session.signOuts()).toBe(1);
+
+      const deleted = session.deleteAccount('482913');
+      expect(session.signOuts()).toBe(2);
+      httpTesting.expectOne(deletionUrl).flush({ deleted: true, events: 1 });
+      await deleted;
+
+      const sent = session.sendDeletionCode();
+      signedOut(httpTesting.expectOne(deletionCodeUrl));
+      await sent;
+      expect(session.signOuts()).toBe(2);
     });
   });
 
@@ -1063,7 +1099,7 @@ describe('Session', () => {
       });
     });
 
-    it('tells them when the server knew no session any more', async () => {
+    it('tells them that it expired when the server knew no session any more', async () => {
       const session = await sessionAnswered(ana);
 
       const sent = session.sendDeletionCode();
@@ -1071,8 +1107,36 @@ describe('Session', () => {
       await sent;
 
       await vi.waitFor(() => {
-        expect(told).toEqual(['signed-out']);
+        expect(told).toEqual(['expired']);
       });
+    });
+
+    it.each([
+      { heard: 'signed-out', signOuts: 1 },
+      { heard: 'expired', signOuts: 0 },
+    ])('forgets the account once $heard is heard, $signOuts sign-outs', async (told) => {
+      const session = await sessionAnswered(ana);
+
+      otherTab.postMessage(told.heard);
+
+      await vi.waitFor(() => {
+        expect(session.account()).toBeNull();
+      });
+      expect(session.signOuts()).toBe(told.signOuts);
+    });
+
+    it('keeps no management link of an event answered once another tab signed out', async () => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      const token = tokens.toSend('{"title":"Cena de verano"}');
+
+      otherTab.postMessage('signed-out');
+      await vi.waitFor(() => {
+        expect(session.account()).toBeNull();
+      });
+      tokens.keepSent('k3Jd9', token);
+
+      expect(tokens.of('k3Jd9')).toBeNull();
     });
 
     it('tells them to ask again once a code signed in', async () => {
