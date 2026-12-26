@@ -562,6 +562,41 @@ describe('Session', () => {
       expect(session.account()).toEqual(anaMaria);
     });
 
+    it('takes the name answered when the account, asked for again, gets no answer', async () => {
+      vi.spyOn(document, 'cookie', 'get').mockReturnValue(`${signedInMark}=1`);
+      const session = await sessionAnswered(ana);
+      const changed = session.changeName('Ana María');
+      const request = httpTesting.expectOne(nameUrl);
+      window.dispatchEvent(new Event('online'));
+      vi.restoreAllMocks();
+      httpTesting.expectOne(sessionUrl).flush(ana);
+      await settle();
+      request.flush(anaMaria);
+      await settle();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+
+      await expect(changed).resolves.toBe(true);
+      expect(session.account()).toEqual(anaMaria);
+    });
+
+    it('keeps the name sent last when the answer to the one before comes after its own', async () => {
+      const session = await sessionAnswered(ana);
+      const first = session.changeName('Ana María');
+      const late = httpTesting.expectOne(nameUrl);
+      const second = session.changeName('Anita');
+      httpTesting
+        .expectOne(({ body }) => (body as { name?: string } | null)?.name === 'Anita')
+        .flush({ ...ana, name: 'Anita' });
+      await second;
+
+      late.flush(anaMaria);
+      await settle();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+
+      await expect(first).resolves.toBe(true);
+      expect(session.account()?.name).toBe('Anita');
+    });
+
     it('does not doubt the name of an account that had one, whoever is signed in once its answer is lost', async () => {
       const session = await sessionAnswered(ana);
       const changed = session.changeName('Ana María');
@@ -792,6 +827,28 @@ describe('Session', () => {
         });
       });
 
+      it('writes over it when the server answers it, whatever is known of the account', async () => {
+        const corrected = session.giveName('Ana', nameless);
+        const request = httpTesting.expectOne(nameUrl);
+        const refreshed = session.refresh();
+        const asked = httpTesting.expectOne(sessionUrl);
+        request.flush(an);
+        await settle();
+        httpTesting
+          .expectOne((sent) => sent.url === sessionUrl && sent !== asked.request)
+          .error(new ProgressEvent('error'));
+        await settle();
+        const again = httpTesting.expectOne(nameUrl);
+        expect(again.request.body).toEqual({ name: 'Ana', ifStill: an });
+        again.flush(ana);
+        await settle();
+        asked.flush(ana);
+        await refreshed;
+
+        await expect(corrected).resolves.toBe(true);
+        expect(session.settledName()).toBe('Ana');
+      });
+
       it('still doubts it when it is sent again and that answer is lost too', async () => {
         await find(an);
         const again = session.giveName('An', an);
@@ -885,19 +942,11 @@ describe('Session', () => {
         return { session, given: await given };
       }
 
-      it('answers true, and writes over that name when it is corrected', async () => {
+      it('takes the name the server answered', async () => {
         const { session, given } = await answered(ana);
+
         expect(given).toBe(true);
-
-        const corrected = session.giveName('Anna', nameless);
-        httpTesting.expectOne(nameUrl).flush(ana);
-        await settle();
-        const request = httpTesting.expectOne(nameUrl);
-        expect(request.request.body).toEqual({ name: 'Anna', ifStill: ana });
-        request.flush({ ...ana, name: 'Anna' });
-
-        await expect(corrected).resolves.toBe(true);
-        expect(session.settledName()).toBe('Anna');
+        expect(session.settledName()).toBe('Ana');
       });
 
       it('answers false for another account, whichever is known', async () => {

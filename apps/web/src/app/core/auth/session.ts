@@ -35,8 +35,9 @@ export class Session {
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
   /**
-   * Names sent for an account without a settled one, each with its email, that this tab could not
-   * see saved. Only a later sending clears them: one found by any other question stays in doubt.
+   * Names whose sending failed, which may be saved all the same, each with the email of its
+   * account, without a settled name then. Only a later sending clears them: one found by any other
+   * question stays in doubt.
    */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
@@ -126,9 +127,8 @@ export class Session {
    * also when another account is signed in by the time of the answer.
    */
   async giveName(typed: string, shown: SignedInAccount): Promise<boolean> {
-    const answered = await this.sendName(typed.trim(), shown);
-    const account = this.known();
-    if (answered?.email !== shown.email || account?.email !== shown.email) return false;
+    const account = await this.sendName(typed.trim(), shown);
+    if (account?.email !== shown.email || this.known()?.email !== shown.email) return false;
     // Its name is one this tab sent, saved with its answer lost: the person has typed another.
     return this.inDoubt(account) ? this.giveName(typed, account) : true;
   }
@@ -168,9 +168,6 @@ export class Session {
   private async sendName(name: string, ifStill?: SignedInAccount): Promise<SignedInAccount | null> {
     const sentTo = ifStill ?? this.known();
     const settled = this.settledName() !== '';
-    const doubt = () => {
-      if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
-    };
     const turn = this.turn;
     let account: SignedInAccount | null;
     try {
@@ -183,7 +180,7 @@ export class Session {
       );
     } catch (error) {
       const found = await this.learn();
-      doubt();
+      if (sentTo && !settled) this.unconfirmed.update((names) => [...names, { ...sentTo, name }]);
       if (found?.name !== name) throw error;
       this.confirm(found);
       return found;
@@ -192,9 +189,10 @@ export class Session {
     if (turn === this.turn) {
       this.turn++;
       this.known.set(account);
-    } else if (!(await this.learn()) && this.known()?.email === account.email) {
-      doubt();
-      return account;
+    } else if (!(await this.learn())) {
+      // What was learned since the sending may be newer than its answer.
+      if (account.email !== sentTo?.email || !same(this.known(), sentTo)) return account;
+      this.known.set(account);
     }
     if (account.name === name) this.confirm(account);
     return account;
@@ -204,8 +202,8 @@ export class Session {
     this.unconfirmed.update((names) => names.filter((sent) => sent.email !== email));
   }
 
-  private inDoubt({ email, name }: SignedInAccount): boolean {
-    return this.unconfirmed().some((sent) => sent.email === email && sent.name === name);
+  private inDoubt(account: SignedInAccount): boolean {
+    return this.unconfirmed().some((sent) => same(sent, account));
   }
 
   /**
@@ -265,8 +263,7 @@ export class Session {
     if (!found || turn !== this.turn) return null;
     this.turn++;
     this.hasAnswer.set(true);
-    const known = this.known();
-    if (found.email !== known?.email || found.name !== known.name) this.known.set(found);
+    if (!same(this.known(), found)) this.known.set(found);
     return found;
   }
 
@@ -285,6 +282,10 @@ export class Session {
     this.hasAnswer.set(answered);
     this.known.set(account);
   }
+}
+
+function same(one: SignedInAccount | null | undefined, other: SignedInAccount): boolean {
+  return one?.email === other.email && one.name === other.name;
 }
 
 function otherTabs(): BroadcastChannel | undefined {
