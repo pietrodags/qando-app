@@ -35,7 +35,7 @@ export class Session {
   private readonly known = signal<SignedInAccount | null | undefined>(undefined);
   /** The account signed in: `undefined` until the first question ends, `null` without a session. */
   readonly account = this.known.asReadonly();
-  /** Names sent for an account without one, each with its email, and not seen saved. */
+  /** Names sent for an account without a settled one, each with its email, and not seen saved. */
   private readonly unconfirmed = signal<readonly SignedInAccount[]>([]);
   /**
    * The account's name, for a page that asks for it when there is none: empty also while the name

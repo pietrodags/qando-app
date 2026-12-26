@@ -733,6 +733,20 @@ describe('Session', () => {
         expect(session.settledName()).toBe('');
       });
 
+      it('does not count as settled either one sent while the first was in doubt', async () => {
+        const corrected = session.giveName('Ana');
+        httpTesting.expectOne(sessionUrl).flush(an);
+        await settle();
+        httpTesting.expectOne(nameUrl).error(new ProgressEvent('error'));
+        await settle();
+        httpTesting.expectOne(sessionUrl).flush(an);
+        await expect(corrected).rejects.toMatchObject({ status: 0 });
+
+        await find(ana);
+
+        expect(session.settledName()).toBe('');
+      });
+
       it('goes on with the name found while it was being sent', async () => {
         const again = session.giveName('An');
         httpTesting.expectOne(sessionUrl).flush(nameless);
