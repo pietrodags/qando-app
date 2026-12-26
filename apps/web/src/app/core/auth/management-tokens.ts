@@ -87,7 +87,6 @@ export class ManagementTokens {
     if (end === 'signed-out') this.forgetSent();
   }
 
-  /** What the tabs share. */
   forgetStored(): void {
     for (const key of storedKeys()) {
       try {

@@ -17,7 +17,7 @@ export const openManagementLink: CanActivateFn = async ({ params, fragment }) =>
   // Not imported at the top: `EventManagement` and the contract it reads load with the page, not
   // with the app.
   const { EventManagement } = await import('./event-management');
-  // Signed out meanwhile, the browser has forgotten every token.
+  // Kept once the person has signed out, it would stay in the browser.
   if (session.signOuts() === signOuts) {
     injector.get(EventManagement).claim(String(params['eventId']), token);
   }

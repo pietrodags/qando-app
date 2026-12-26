@@ -16,7 +16,7 @@ class Page {}
 describe('openManagementLink', () => {
   let meanwhile: () => void;
 
-  /** What happens while the link is opening, its code still to be downloaded. */
+  /** Runs `meanwhile` while the link's code is still to be downloaded. */
   const opening: CanActivateFn = (route, state) => {
     const opened = openManagementLink(route, state);
     meanwhile();

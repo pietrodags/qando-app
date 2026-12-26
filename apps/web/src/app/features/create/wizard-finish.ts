@@ -391,7 +391,7 @@ export class WizardFinish {
     // No page waits for a code any more.
     if (this.destroyRef.destroyed) return null;
     // Signed out meanwhile: the step asks for the email first.
-    if (!emailAsked && this.session.signOuts() !== signOuts) return null;
+    if ((account || !emailAsked) && this.session.signOuts() !== signOuts) return null;
     const expired = account ?? shown;
     // Pressed before it was known who is signed in: the form did not check the email.
     if (!expired && this.noAddress()) {

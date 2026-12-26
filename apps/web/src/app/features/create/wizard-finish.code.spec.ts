@@ -1239,6 +1239,23 @@ describe('WizardFinish, "Crear" with a code', () => {
         expect(httpTesting.expectOne(sendCode).request.body).toEqual({ email: 'bea@example.com' });
       });
 
+      it('sends no code when the account was found only as "Crear" was pressed', async () => {
+        await render({ account: null });
+        await typeEmail('bea@example.com');
+        void TestBed.inject(Session).refresh();
+        await click(button('Crear'));
+        httpTesting.expectOne(session).flush(ana);
+        await pass();
+        const request = httpTesting.expectOne(createRequest);
+
+        await hearFromAnotherTab('signed-out');
+        signedOutAnswer(request);
+        await nobodySignedInAnyMore();
+
+        expect(code()).toBeNull();
+        expect(emailField()?.value).toBe('bea@example.com');
+      });
+
       it('sends its code when another tab found that it had expired', async () => {
         await render({ account: ana });
         await click(button('Crear'));
