@@ -119,6 +119,10 @@ Then('the cursor is in the email field', async ({ page }) => {
   await expect(emailField(page)).toBeFocused();
 });
 
+When('I type the email {string} in the last step', async ({ page, mailbox }, email: string) => {
+  await emailField(page).fill(mailbox.addressOf(email));
+});
+
 When('I press "Cerrar sesión" under my email', async ({ page, myEvent }) => {
   await currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   // The name typed was the account's: the wizard forgets it.

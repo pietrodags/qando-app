@@ -8,6 +8,7 @@ import type { MyEvent } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { backTrail } from '../../shared/ui/back-link';
+import { WizardDrafts } from '../create/wizard-draft';
 import { MyEventsPage } from './my-events-page';
 import pageStyles from './my-events-page.scss' with { loader: 'text' };
 
@@ -226,6 +227,78 @@ describe('MyEventsPage', () => {
     httpTesting.expectOne('/api/me/events').flush([excursion]);
     await fixture.whenStable();
     expect(rows(fixture)).toHaveLength(1);
+  });
+
+  describe('when an event is created once its wizard was left', () => {
+    async function answered(fixture: ComponentFixture<MyEventsPage>): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    }
+
+    it('reads the list again, the one before staying meanwhile', async () => {
+      const fixture = await listed([excursion]);
+
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+      TestBed.tick();
+      const again = httpTesting.expectOne('/api/me/events');
+      expect(rows(fixture)).toHaveLength(1);
+      again.flush([dinner, excursion]);
+
+      await vi.waitFor(() => {
+        expect(rows(fixture)).toHaveLength(2);
+      });
+    });
+
+    it('shows that reading, not the first, still on its way, which may be of before', async () => {
+      const fixture = render();
+      const first = httpTesting.expectOne('/api/me/events');
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+      TestBed.tick();
+
+      httpTesting.expectOne(({ url }) => url === '/api/me/events').flush([dinner, excursion]);
+
+      await vi.waitFor(() => {
+        expect(rows(fixture)).toHaveLength(2);
+      });
+      expect(first.cancelled).toBe(true);
+    });
+
+    it('stays as it is when that reading fails', async () => {
+      const fixture = await listed([excursion]);
+
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+      TestBed.tick();
+      httpTesting.expectOne('/api/me/events').error(new ProgressEvent('error'));
+      await answered(fixture);
+
+      expect(rows(fixture)).toHaveLength(1);
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('shows the last of two readings, whichever arrives last', async () => {
+      const fixture = await listed([]);
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+      TestBed.tick();
+      const before = httpTesting.expectOne('/api/me/events');
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+      TestBed.tick();
+      const [last] = httpTesting.match('/api/me/events');
+
+      last?.flush([dinner, excursion]);
+      await answered(fixture);
+      before.flush([excursion]);
+      await answered(fixture);
+
+      expect(rows(fixture)).toHaveLength(2);
+    });
+
+    it('reads it once for the events created before it opened', async () => {
+      TestBed.inject(WizardDrafts).created('key-of-cena');
+
+      await listed([dinner]);
+
+      httpTesting.expectNone('/api/me/events');
+    });
   });
 
   it('sends to the sign-in page, back to "Mis eventos" afterwards, when the session has ended', async () => {

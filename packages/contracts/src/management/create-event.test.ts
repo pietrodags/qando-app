@@ -68,6 +68,16 @@ describe('create event contract', () => {
     }
   });
 
+  it('takes beside it an idempotency key, which may be missing', () => {
+    const headers = { 'x-management-token': 'A0_-'.repeat(6), 'idempotency-key': 'b1_-'.repeat(6) };
+    expect(createEventHeadersSchema.parse(headers)).toEqual(headers);
+    for (const key of ['', 'b'.repeat(21), 'b'.repeat(65), `${'b'.repeat(22)}!`]) {
+      expect(
+        createEventHeadersSchema.safeParse({ ...headers, 'idempotency-key': key }).success,
+      ).toBe(false);
+    }
+  });
+
   it('answers the new event’s participation and results IDs, never its management token', () => {
     const created = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
@@ -76,6 +86,22 @@ describe('create event contract', () => {
     expect(eventCreatedSchema.parse({ ...created, managementToken: 'a'.repeat(22) })).toEqual(
       created,
     );
+  });
+
+  it('says of an event stored by an earlier send its deadline, whether its voting is open and whether the token opens it', () => {
+    const links = {
+      participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
+      resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
+    };
+    const earlier = { deadline: '2026-07-01', votingOpen: true, opensWithToken: false };
+    expect(eventCreatedSchema.parse({ ...links, earlier })).toEqual({ ...links, earlier });
+    for (const wrong of [
+      { ...earlier, deadline: 'x' },
+      { ...earlier, votingOpen: undefined },
+      { ...earlier, opensWithToken: undefined },
+    ]) {
+      expect(eventCreatedSchema.safeParse({ ...links, earlier: wrong }).success).toBe(false);
+    }
   });
 
   it('refuses a management token that holds an event of another account, saying nothing else', () => {

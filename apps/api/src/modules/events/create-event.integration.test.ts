@@ -102,6 +102,9 @@ describe('POST /api/events against PostgreSQL', () => {
       .set('X-Management-Token', token)
       .send(body as object);
 
+  const createWith = (key: string, accountId: string, body: unknown, token?: string) =>
+    createAs(accountId, body, token).set('Idempotency-Key', key);
+
   const eventsOf = (accountId: string) =>
     db.select().from(events).where(eq(events.ownerId, accountId));
 
@@ -300,6 +303,129 @@ describe('POST /api/events against PostgreSQL', () => {
     expect(await optionsOf(ana)).toHaveLength(3);
   });
 
+  describe('sent again with the same idempotency key', () => {
+    const { deadline } = cena;
+
+    it('and another token, is answered with the event stored, which only the first token opens', async () => {
+      const ana = await storeAccount();
+      const key = newCapabilityToken();
+      const [token, another] = [newCapabilityToken(), newCapabilityToken()];
+      const first = await createWith(key, ana, cena, token);
+
+      const again = await createWith(key, ana, cena, another);
+
+      expect(again.status).toBe(201);
+      expect(again.body).toEqual({
+        ...(first.body as EventCreated),
+        earlier: { deadline, votingOpen: true, opensWithToken: false },
+      });
+      expect(await eventsOf(ana)).toHaveLength(1);
+      expect(await optionsOf(ana)).toHaveLength(3);
+      expect(await emailsOf(ana)).toHaveLength(2);
+      const { participationId } = first.body as EventCreated;
+      const opened = (sent: string) =>
+        request(app()).get(`/api/events/${participationId}`).set('X-Management-Token', sent);
+      expect((await opened(token)).status).toBe(200);
+      expect((await opened(another)).status).toBe(403);
+    });
+
+    it('and the same token, says that it opens the event', async () => {
+      const ana = await storeAccount();
+      const key = newCapabilityToken();
+      const token = newCapabilityToken();
+
+      const first = await createWith(key, ana, cena, token);
+      const again = await createWith(key, ana, cena, token);
+
+      expect(first.body).not.toHaveProperty('earlier');
+      expect(again.body).toEqual({
+        ...(first.body as EventCreated),
+        earlier: { deadline, votingOpen: true, opensWithToken: true },
+      });
+      expect(await eventsOf(ana)).toHaveLength(1);
+    });
+
+    it('at once, with two tokens, is stored once', async () => {
+      const ana = await storeAccount();
+      const key = newCapabilityToken();
+
+      const answers = await Promise.all([createWith(key, ana, cena), createWith(key, ana, cena)]);
+
+      expect(answers.map((answer) => answer.status)).toEqual([201, 201]);
+      expect(await eventsOf(ana)).toHaveLength(1);
+      expect(await emailsOf(ana)).toHaveLength(2);
+    });
+
+    it('is the event stored, with its deadline as it is now, whatever is sent', async () => {
+      const ana = await storeAccount();
+      const key = newCapabilityToken();
+      const { participationId } = (await createWith(key, ana, cena)).body as EventCreated;
+      await db.update(events).set({ deadline: '2026-07-03' }).where(eq(events.ownerId, ana));
+
+      const again = await createWith(key, ana, { ...cena, deadline: '2026-07-02' });
+
+      expect(again.body).toMatchObject({ participationId, earlier: { deadline: '2026-07-03' } });
+      expect(await eventsOf(ana)).toHaveLength(1);
+    });
+
+    it('is the event stored also once its deadline has gone past, and refused if none was', async () => {
+      const ana = await storeAccount();
+      const key = newCapabilityToken();
+      const { participationId } = (await createWith(key, ana, cena)).body as EventCreated;
+      const past = { ...cena, deadline: '2026-06-14' };
+
+      const again = await createWith(key, ana, past);
+      const never = await createWith(newCapabilityToken(), ana, past);
+
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ participationId, earlier: { deadline } });
+      expect(never.status).toBe(400);
+      expect(await eventsOf(ana)).toHaveLength(1);
+    });
+
+    it('says that voting is over once the event is closed, or its time to vote is', async () => {
+      const ana = await storeAccount();
+      const [closed, late] = [newCapabilityToken(), newCapabilityToken()];
+      const earlierOf = async (key: string) =>
+        ((await createWith(key, ana, cena)).body as EventCreated).earlier;
+      const { participationId } = (await createWith(closed, ana, cena)).body as EventCreated;
+      const second = (await createWith(late, ana, cena)).body as EventCreated;
+      await db.update(events).set({ state: 'closed' }).where(eq(events.publicId, participationId));
+      await db
+        .update(events)
+        .set({ closesAt: morning })
+        .where(eq(events.publicId, second.participationId));
+
+      expect(await earlierOf(closed)).toMatchObject({ votingOpen: false });
+      expect(await earlierOf(late)).toMatchObject({ votingOpen: false });
+    });
+
+    it('is an event of its own for another account', async () => {
+      const ana = await storeAccount();
+      const bea = await storeAccount();
+      const key = newCapabilityToken();
+      const first = (await createWith(key, ana, cena)).body as EventCreated;
+
+      const hers = (await createWith(key, bea, cena)).body as EventCreated;
+
+      expect(hers.participationId).not.toBe(first.participationId);
+      expect(hers).not.toHaveProperty('earlier');
+      expect(await eventsOf(ana)).toHaveLength(1);
+      expect(await eventsOf(bea)).toHaveLength(1);
+    });
+  });
+
+  it('stores the same event sent with another key, or with none, as another one', async () => {
+    const ana = await storeAccount();
+
+    await createWith(newCapabilityToken(), ana, cena);
+    await createWith(newCapabilityToken(), ana, cena);
+    await createAs(ana, cena);
+    await createAs(ana, cena);
+
+    expect(await eventsOf(ana)).toHaveLength(4);
+  });
+
   it('refuses the token of another account’s event, storing nothing and naming no account', async () => {
     const ana = await storeAccount();
     const bea = await storeAccount();
@@ -405,7 +531,7 @@ describe('POST /api/events against PostgreSQL', () => {
       const { clock, newEvents } = onAClock();
       clock.advance(minute);
 
-      await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
+      await newEvents.create(ana, { managementToken: newCapabilityToken() }, checked(), 'Ana');
 
       expect((await eventsOf(ana)).map(({ createdAt }) => createdAt)).toEqual([clock.now()]);
     });
@@ -470,7 +596,12 @@ describe('POST /api/events against PostgreSQL', () => {
     it('answers the same event created in the web with its links', async () => {
       const ana = await storeAccount('Ana');
       const { newEvents } = onAClock();
-      const fromTheWeb = await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
+      const fromTheWeb = await newEvents.create(
+        ana,
+        { managementToken: newCapabilityToken() },
+        checked(),
+        'Ana',
+      );
 
       expect(await newEvents.createOnce(ana, checked(), 'Ana', rules)).toEqual({
         links: fromTheWeb,
@@ -507,7 +638,12 @@ describe('POST /api/events against PostgreSQL', () => {
       const ana = await storeAccount('Ana');
       const { clock, newEvents } = onAClock();
       const firstAt = clock.now();
-      await newEvents.create(ana, newCapabilityToken(), checked({ title: 'Evento 1' }), 'Ana');
+      await newEvents.create(
+        ana,
+        { managementToken: newCapabilityToken() },
+        checked({ title: 'Evento 1' }),
+        'Ana',
+      );
       for (let number = 2; number <= 10; number += 1) {
         clock.advance(minute);
         await newEvents.createOnce(
@@ -591,7 +727,7 @@ describe('POST /api/events against PostgreSQL', () => {
       const ana = await storeAccount('Ana María');
       const newEvents = createNewEvents(db, () => morning);
 
-      await newEvents.create(ana, newCapabilityToken(), checked(), 'Ana');
+      await newEvents.create(ana, { managementToken: newCapabilityToken() }, checked(), 'Ana');
       const once = await newEvents.createOnce(ana, checked(), 'Ana', rules);
 
       expect(once).toMatchObject({ organizerName: 'Ana María' });
@@ -625,7 +761,12 @@ describe('POST /api/events against PostgreSQL', () => {
       };
 
       await expect(
-        createNewEvents(db, () => morning).create(ana, newCapabilityToken(), broken, 'Ana'),
+        createNewEvents(db, () => morning).create(
+          ana,
+          { managementToken: newCapabilityToken() },
+          broken,
+          'Ana',
+        ),
       ).rejects.toThrow();
 
       expect(await eventsOf(ana)).toEqual([]);
@@ -644,9 +785,9 @@ describe('POST /api/events against PostgreSQL', () => {
       const newEvents = createNewEvents(db, () => morning);
       const noAccount = 'The account of the session no longer exists';
 
-      await expect(newEvents.create(gone, newCapabilityToken(), valid, 'Ana')).rejects.toThrow(
-        noAccount,
-      );
+      await expect(
+        newEvents.create(gone, { managementToken: newCapabilityToken() }, valid, 'Ana'),
+      ).rejects.toThrow(noAccount);
       await expect(
         newEvents.createOnce(gone, valid, 'Ana', {
           sameWithinMs: 600_000,

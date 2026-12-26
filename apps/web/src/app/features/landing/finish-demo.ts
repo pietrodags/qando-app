@@ -75,6 +75,7 @@ export class FinishDemo extends Demo {
     participationId: PARTICIPATION_ID,
     deadline: suggestedDeadline([], today()),
     title: '',
+    votingOpen: true,
   };
 
   override reset(): void {

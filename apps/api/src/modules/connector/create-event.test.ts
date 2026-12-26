@@ -49,6 +49,7 @@ function store({
   const stored: { ownerId: string; event: NewEvent; name: string; rules: OnceRules }[] = [];
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('An assistant sends no token')),
+    sentBefore: () => Promise.reject(new Error('An assistant sends no key')),
     createOnce: (ownerId, event, name, rules) => {
       stored.push({ ownerId, event, name, rules });
       return Promise.resolve(answer ?? { links, organizerName: accountName || name });

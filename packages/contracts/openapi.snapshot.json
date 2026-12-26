@@ -629,6 +629,16 @@
             },
             "required": true,
             "description": "The token of the new event’s management link; only its hash is stored. Sending it again stores no second event and gets the same answer."
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "schema": {
+              "description": "What the event is known by when the same account sends it again: it is answered as stored the first time, whatever the token and the body are now. It opens nothing. Without it, only the same token says that a send is repeated.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            },
+            "description": "What the event is known by when the same account sends it again: it is answered as stored the first time, whatever the token and the body are now. It opens nothing. Without it, only the same token says that a send is repeated."
           }
         ],
         "requestBody": {
@@ -643,7 +653,7 @@
         },
         "responses": {
           "201": {
-            "description": "The event is created (or was, by a send of the account with this token)",
+            "description": "The event is created (or was, by a send of the account with this token or this idempotency key)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3973,6 +3983,32 @@
           "resultsId": {
             "type": "string",
             "description": "The ID of the results link."
+          },
+          "earlier": {
+            "description": "Only when an earlier send with the same idempotency key stored the event.",
+            "type": "object",
+            "properties": {
+              "deadline": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "The event’s deadline as it is now, which may not be the one just sent."
+              },
+              "votingOpen": {
+                "type": "boolean",
+                "description": "Whether it can still be voted: its deadline may have gone past since."
+              },
+              "opensWithToken": {
+                "type": "boolean",
+                "description": "Whether the management token just sent opens the event."
+              }
+            },
+            "required": [
+              "deadline",
+              "votingOpen",
+              "opensWithToken"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -3980,7 +4016,7 @@
           "resultsId"
         ],
         "additionalProperties": false,
-        "description": "The new event’s links, with the management token the page sent; the same answer for a repeated send."
+        "description": "The new event’s links, with the management token the page sent; the same links for a repeated send."
       },
       "EventRejected": {
         "type": "object",

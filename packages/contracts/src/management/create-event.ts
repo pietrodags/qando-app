@@ -53,26 +53,49 @@ export const createEventBodySchema = z
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 
 /**
- * The page creates the event's management token (at least 128 random bits, base64url without
- * padding) before the first send, so a repeated send carries the same token and a lost answer
- * never leaves a second event behind.
+ * The page makes both before the first send, so that a send repeated after a lost answer never
+ * leaves a second event behind.
  */
 export const createEventHeadersSchema = z.object({
   'x-management-token': managementTokenSchema.meta({
     description:
       'The token of the new event’s management link; only its hash is stored. Sending it again stores no second event and gets the same answer.',
   }),
+  'idempotency-key': z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{22,64}$/)
+    .optional()
+    .meta({
+      description:
+        'What the event is known by when the same account sends it again: it is answered as stored the first time, whatever the token and the body are now. It opens nothing. Without it, only the same token says that a send is repeated.',
+    }),
 });
 
 export const eventCreatedSchema = z
   .object({
     participationId: z.string().meta({ description: 'The ID of the participation link.' }),
     resultsId: z.string().meta({ description: 'The ID of the results link.' }),
+    earlier: z
+      .object({
+        deadline: calendarDate.meta({
+          description: 'The event’s deadline as it is now, which may not be the one just sent.',
+        }),
+        votingOpen: z.boolean().meta({
+          description: 'Whether it can still be voted: its deadline may have gone past since.',
+        }),
+        opensWithToken: z.boolean().meta({
+          description: 'Whether the management token just sent opens the event.',
+        }),
+      })
+      .optional()
+      .meta({
+        description: 'Only when an earlier send with the same idempotency key stored the event.',
+      }),
   })
   .meta({
     id: 'EventCreated',
     description:
-      'The new event’s links, with the management token the page sent; the same answer for a repeated send.',
+      'The new event’s links, with the management token the page sent; the same links for a repeated send.',
   });
 
 export type EventCreated = z.infer<typeof eventCreatedSchema>;
@@ -138,7 +161,8 @@ export const createEventEndpoint = defineEndpoint({
   body: createEventBodySchema,
   responses: {
     201: {
-      description: 'The event is created (or was, by a send of the account with this token)',
+      description:
+        'The event is created (or was, by a send of the account with this token or this idempotency key)',
       schema: eventCreatedSchema,
     },
     400: { description: 'Nothing was created', schema: eventRejectedSchema },

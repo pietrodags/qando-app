@@ -81,7 +81,7 @@ describe('ManagementTokens', () => {
     page.keep('k3Jd9', 'token-of-cena');
     expect(page.of('k3Jd9')).toBe('token-of-cena');
 
-    page.forgetInThisTab('expired');
+    page.forgetInThisTab();
 
     expect(page.of('k3Jd9')).toBeNull();
   });
@@ -113,9 +113,25 @@ describe('ManagementTokens', () => {
     expect(localStorage).toHaveLength(1);
   });
 
+  it('takes away the token an earlier version left in the tab', () => {
+    sessionStorage.setItem('qando.sentEvent', '{"token":"token-of-cena"}');
+
+    tokens();
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('opens in a browser that refuses to take anything away', () => {
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+
+    expect(() => tokens()).not.toThrow();
+  });
+
   describe('of an event being created', () => {
-    const cena = '{"title":"Cena de verano"}';
-    const cafe = '{"title":"Café"}';
+    const cena = 'dR4fT0fC3n4D3v3r4n0_-1-cena';
+    const cafe = 'dR4fT0fC3n4D3v3r4n0_-1-cafe';
     const ana = 'ana@example.com';
 
     beforeEach(() => {
@@ -134,12 +150,10 @@ describe('ManagementTokens', () => {
       expect(page.toSend(cafe, ana)).not.toBe(first);
     });
 
-    it('is the same while the same event is sent again, also after a reload', () => {
+    it('is the same while the same event is sent again', () => {
       const page = tokens();
-      const first = page.toSend(cena, ana);
 
-      expect(page.toSend(cena, ana)).toBe(first);
-      expect(tokens().toSend(cena, ana)).toBe(first);
+      expect(page.toSend(cena, ana)).toBe(page.toSend(cena, ana));
     });
 
     it('is a new one when another account sends the same event', () => {
@@ -148,44 +162,20 @@ describe('ManagementTokens', () => {
       expect(page.toSend(cena, ana)).not.toBe(page.toSend(cena, 'bea@example.com'));
     });
 
-    it('is the same while the same event is sent again in a browser that refuses its storage', () => {
-      refuseStorage('setItem', 'getItem');
-      const page = tokens();
-
-      expect(page.toSend(cena, ana)).toBe(page.toSend(cena, ana));
-    });
-
-    it('is a new one over what the browser holds broken', () => {
-      sessionStorage.setItem('qando.sentEvent', '{');
-
-      expect(managementTokenSchema.safeParse(tokens().toSend(cena, ana)).success).toBe(true);
-    });
-
-    it('is a new one once the event sent is forgotten, also after a reload', () => {
+    it('is a new one once the event sent is forgotten', () => {
       const page = tokens();
       const first = page.toSend(cena, ana);
 
       page.forgetSent();
 
-      expect(sessionStorage).toHaveLength(0);
-      expect(tokens().toSend(cena, ana)).not.toBe(first);
       expect(page.toSend(cena, ana)).not.toBe(first);
     });
 
-    it('is forgotten by a page that opens again once nobody is signed in', () => {
-      const first = tokens().toSend(cena, ana);
-      removeSignedInMark();
-
-      const page = tokens();
-
-      expect(sessionStorage).toHaveLength(0);
-      expect(page.toSend(cena, ana)).not.toBe(first);
-    });
-
-    it('is of this tab alone until the event is created', () => {
+    it('is nowhere in the browser until the event is created', () => {
       tokens().toSend(cena, ana);
 
       expect(localStorage).toHaveLength(0);
+      expect(sessionStorage).toHaveLength(0);
     });
 
     it('is kept once the event is created, for every tab', () => {
@@ -208,23 +198,17 @@ describe('ManagementTokens', () => {
       expect(page.of('k3Jd9')).toBe(token);
     });
 
-    it.each([
-      { end: 'signed-out', sentAgain: false },
-      { end: 'expired', sentAgain: true },
-    ] as const)(
-      'is not kept when the answer comes once the session ended ($end), nor sent again unless it expired',
-      ({ end, sentAgain }) => {
-        const page = tokens();
-        const token = page.toSend(cena, ana);
+    it('is not kept when the answer comes once the session ended, nor sent again', () => {
+      const page = tokens();
+      const token = page.toSend(cena, ana);
 
-        page.forgetInThisTab(end);
-        page.keepSent('k3Jd9', token);
+      page.forgetInThisTab();
+      page.keepSent('k3Jd9', token);
 
-        expect(page.of('k3Jd9')).toBeNull();
-        expect(localStorage).toHaveLength(0);
-        expect(page.toSend(cena, ana) === token).toBe(sentAgain);
-      },
-    );
+      expect(page.of('k3Jd9')).toBeNull();
+      expect(localStorage).toHaveLength(0);
+      expect(page.toSend(cena, ana)).not.toBe(token);
+    });
 
     it('is not kept when the answer comes before it is heard that another tab signed out', () => {
       const page = tokens();

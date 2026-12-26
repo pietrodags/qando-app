@@ -142,7 +142,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     const managementToken = newCapabilityToken();
     const created = await createNewEvents(db, () => new Date()).create(
       await idOf(email),
-      managementToken,
+      { managementToken },
       event(title),
       'Ana',
     );

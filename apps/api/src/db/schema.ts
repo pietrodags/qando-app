@@ -333,6 +333,7 @@ export const events = pgTable(
     publicId: text('public_id').notNull().unique(),
     resultsId: text('results_id').notNull().unique(),
     managementTokenHash: text('management_token_hash').notNull().unique(),
+    idempotencyKey: text('idempotency_key'),
     organizerEmail: text('organizer_email').notNull(),
     title: text('title').notNull(),
     note: text('note'),

@@ -417,7 +417,13 @@ When(
         async (route) => {
           const response = await storedBy(route, pageHeaders(baseURL, address, clock));
           const { participationId } = (await response.json()) as { participationId: string };
-          myEvent.heldBack = { id: participationId, answer: () => route.fulfill({ response }) };
+          const token = route.request().headers()['x-management-token'];
+          if (token === undefined) throw new Error('The event was sent without a management token');
+          myEvent.heldBack = {
+            id: participationId,
+            token,
+            answer: () => route.fulfill({ response }),
+          };
           resolve();
         },
         { times: 1 },
@@ -432,18 +438,19 @@ When('the answer held back arrives', async ({ page, myEvent }) => {
   if (!myEvent.heldBack) throw new Error('No answer is held back');
   const arrived = page.waitForResponse('**/api/events');
   await myEvent.heldBack.answer();
-  await (await arrived).finished();
+  const response = await arrived;
+  // Now and then Chromium never says that an answer given here has finished, though the page has
+  // read it within milliseconds.
+  await Promise.race([response.finished(), page.waitForTimeout(1_000)]);
 });
 
 Then('this browser keeps no way into the event', async ({ page, myEvent }) => {
   if (!myEvent.heldBack) throw new Error('No answer is held back');
-  const path = `/manage/${myEvent.heldBack.id}`;
-  const kept = await page.evaluate(() =>
-    [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) =>
-      ['qando.managementToken.', 'qando.sentEvent'].some((prefix) => key.startsWith(prefix)),
-    ),
-  );
-  expect(kept).toEqual([]);
+  const { id, token } = myEvent.heldBack;
+  const path = `/manage/${id}`;
+  const kept = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+  expect(kept).toContain('qando.wizardDraft');
+  expect(kept).not.toContain(token);
   await page.goto(path);
   await expect(page).toHaveURL(
     ({ pathname, searchParams }) =>

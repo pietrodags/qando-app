@@ -32,7 +32,6 @@ import {
   countCharacters,
   firstOptionDay,
   organizerNameProblem,
-  suggestedDeadline,
 } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';
@@ -55,25 +54,13 @@ import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
-import type { EventDetails } from './wizard-draft';
-
-export interface EventEnding {
-  /** The deadline the organizer chose, `YYYY-MM-DD`; `null` while it is the suggested one. */
-  readonly deadline: string | null;
-  readonly note: string;
-  readonly anonymous: boolean;
-  /** Asked without a session only: the sign-in code goes to it. */
-  readonly email: string;
-}
-
-export const NO_ENDING: EventEnding = { deadline: null, note: '', anonymous: false, email: '' };
-
-export interface CodeWait {
-  readonly email: string;
-  /** When another code may be asked, in milliseconds since the epoch. */
-  readonly resendAt: number;
-  readonly sessionExpired: boolean;
-}
+import {
+  type CodeWait,
+  type EventDetails,
+  type EventEnding,
+  WizardDrafts,
+  deadlineOf,
+} from './wizard-draft';
 
 export interface CreatedEvent {
   readonly participationId: string;
@@ -81,6 +68,8 @@ export interface CreatedEvent {
   readonly deadline: string;
   /** Trimmed, as the event keeps it. */
   readonly title: string;
+  /** Not when an earlier send stored it and its voting has ended since. */
+  readonly votingOpen: boolean;
 }
 
 @Component({
@@ -110,6 +99,7 @@ export interface CreatedEvent {
   },
 })
 export class WizardFinish {
+  readonly draftId = input.required<string>();
   readonly details = model.required<EventDetails>();
   readonly selection = input.required<DateSelection>();
   readonly step = input.required<number>();
@@ -122,6 +112,7 @@ export class WizardFinish {
 
   private readonly api = inject(ApiClient);
   private readonly tokens = inject(ManagementTokens);
+  private readonly drafts = inject(WizardDrafts);
   private readonly session = inject(Session);
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
@@ -220,8 +211,8 @@ export class WizardFinish {
 
   private readonly firstDay = signal<string>(today());
   private readonly options = computed<ProposedOption[]>(() => proposedOptions(this.selection()));
-  protected readonly deadline = computed<string>(
-    () => this.ending().deadline ?? suggestedDeadline(this.options(), this.firstDay()),
+  protected readonly deadline = computed<string>(() =>
+    deadlineOf(this.ending(), this.options(), this.firstDay()),
   );
   protected readonly afterFirst = computed<{ weekday: string; day: string } | null>(() => {
     const first = firstOptionDay(this.options());
@@ -464,33 +455,35 @@ export class WizardFinish {
   private async sendEvent(
     account: SignedInAccount,
   ): Promise<CreatedEvent | 'failed' | 'signed-out'> {
-    // The deadline suggested is the one for today as the event is sent, not as the step opened.
+    // The step may have opened another day: it shows the deadline that is sent.
     this.firstDay.set(today());
-    const deadline = this.deadline();
-    const { title, organizerName } = this.details();
-    const { note, anonymous } = this.ending();
-    const event = {
-      title,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      deadline,
-      note,
-      anonymous,
-      options: this.options(),
-    };
-    const token = this.tokens.toSend(JSON.stringify(event), account.email);
+    const details = this.details();
+    const { idempotencyKey, event } = this.drafts.toSend({
+      id: this.draftId(),
+      details,
+      dates: this.selection(),
+      ending: this.ending(),
+    });
+    const token = this.tokens.toSend(idempotencyKey, account.email);
     try {
       if (this.asksName()) {
         this.naming.set(true);
-        const named = await this.session.giveName(organizerName, account);
+        const named = await this.session.giveName(details.organizerName, account);
         if (!named) return 'signed-out';
       }
-      const answer = await this.api.send(createEventEndpoint, {
+      const { participationId, earlier } = await this.api.send(createEventEndpoint, {
         params: {},
-        headers: { 'x-management-token': token },
-        body: event,
+        headers: { 'x-management-token': token, 'idempotency-key': idempotencyKey },
+        body: { ...event, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       });
-      this.tokens.keepSent(answer.participationId, token);
-      return { participationId: answer.participationId, deadline, title: title.trim() };
+      if (earlier?.opensWithToken ?? true) this.tokens.keepSent(participationId, token);
+      this.drafts.created(idempotencyKey);
+      return {
+        participationId,
+        deadline: earlier?.deadline ?? event.deadline,
+        title: event.title,
+        votingOpen: earlier?.votingOpen ?? true,
+      };
     } catch (error) {
       if (apiError(createEventEndpoint, error)?.status === 401) return 'signed-out';
       if (tokenTaken(error)) this.tokens.forgetSent();

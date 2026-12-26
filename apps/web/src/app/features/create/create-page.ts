@@ -8,8 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ManagementTokens } from '../../core/auth/management-tokens';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
@@ -17,14 +17,14 @@ import { type DateSelection, asksForTimes } from './date-selection';
 import { WizardDates } from './wizard-dates';
 import { WizardDetails } from './wizard-details';
 import {
+  type CodeWait,
   type EventDetails,
-  forgetDraft,
-  keepDraft,
+  type EventEnding,
+  WizardDrafts,
   lastStepOf,
   newDraft,
-  openingDraft,
 } from './wizard-draft';
-import { type CodeWait, type CreatedEvent, type EventEnding, WizardFinish } from './wizard-finish';
+import { type CreatedEvent, WizardFinish } from './wizard-finish';
 import { WizardSummary } from './wizard-summary';
 import { WizardTimes } from './wizard-times';
 
@@ -49,7 +49,10 @@ const TIMES_STEP = 3;
   templateUrl: './create-page.html',
 })
 export class CreatePage {
-  private readonly opening = openingDraft();
+  private readonly drafts = inject(WizardDrafts);
+  private readonly router = inject(Router);
+  private readonly opening = this.drafts.opening();
+  protected readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
   /**
    * Kept on the other steps, so that step 3 keeps what it shows while it folds or fades away.
@@ -83,13 +86,13 @@ export class CreatePage {
   private readonly stack = viewChild(StepStack);
 
   constructor() {
-    const tokens = inject(ManagementTokens);
     effect(() => {
       if (this.created()) {
-        forgetDraft(tokens);
+        this.drafts.forget();
         return;
       }
-      keepDraft({
+      this.drafts.keep({
+        id: this.draftId(),
         step: this.step(),
         summary: this.summary(),
         details: this.details(),
@@ -107,8 +110,15 @@ export class CreatePage {
     this.stack()?.focusCard();
   }
 
+  protected finish(event: CreatedEvent): void {
+    if (event.votingOpen) this.created.set(event);
+    // "¡Hecho!" would ask to share a link nobody can vote with any more.
+    else void this.router.navigate(['/manage', event.participationId]);
+  }
+
   protected startAgain(): void {
     const draft = newDraft();
+    this.draftId.set(draft.id);
     this.step.set(draft.step);
     this.details.set(draft.details);
     this.dates.set(draft.dates);

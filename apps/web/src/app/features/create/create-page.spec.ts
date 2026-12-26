@@ -1,9 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  type TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { Router, provideRouter } from '@angular/router';
+import { type EventCreated, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -15,7 +19,7 @@ import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
-import { openingDraft } from './wizard-draft';
+import { WizardDrafts } from './wizard-draft';
 
 @Component({ template: '' })
 class Blank {}
@@ -113,7 +117,11 @@ describe('CreatePage', () => {
     const fixture = await render();
 
     expect(shown(fixture, 'event-title')).toBe('');
-    expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
+    expect(TestBed.inject(WizardDrafts).opening().details).toEqual({
+      organizerName: '',
+      nameFor: '',
+      title: '',
+    });
   });
 
   it('stays on step 1 until the title is valid', async () => {
@@ -708,7 +716,19 @@ describe('CreatePage', () => {
       await fixture.whenStable();
     }
 
-    async function createEvent(fixture: ComponentFixture<CreatePage>): Promise<string | null> {
+    interface Sent {
+      readonly token: string | null;
+      readonly key: string | null;
+    }
+
+    function sentWith({ headers }: TestRequest['request']): Sent {
+      return { token: headers.get('X-Management-Token'), key: headers.get('Idempotency-Key') };
+    }
+
+    async function createEvent(
+      fixture: ComponentFixture<CreatePage>,
+      answer: EventCreated = created,
+    ): Promise<Sent> {
       for (const asked of TestBed.inject(HttpTestingController).match('/api/auth/session')) {
         asked.flush(ana);
       }
@@ -719,13 +739,13 @@ describe('CreatePage', () => {
         method: 'POST',
         url: '/api/events',
       });
-      sent.flush(created, { status: 201, statusText: 'Created' });
+      sent.flush(answer, { status: 201, statusText: 'Created' });
       await settle();
       await fixture.whenStable();
-      return sent.request.headers.get('X-Management-Token');
+      return sentWith(sent.request);
     }
 
-    async function failToCreate(fixture: ComponentFixture<CreatePage>): Promise<string | null> {
+    async function failToCreate(fixture: ComponentFixture<CreatePage>): Promise<Sent> {
       await press(fixture, /^Crear$/);
       const sent = TestBed.inject(HttpTestingController).expectOne({
         method: 'POST',
@@ -734,7 +754,7 @@ describe('CreatePage', () => {
       sent.error(new ProgressEvent('error'));
       await settle();
       await fixture.whenStable();
-      return sent.request.headers.get('X-Management-Token');
+      return sentWith(sent.request);
     }
 
     it('suggests the day before the first date as the deadline, and shows the email', async () => {
@@ -826,6 +846,14 @@ describe('CreatePage', () => {
       expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
     });
 
+    async function signOut(): Promise<void> {
+      const signedOut = TestBed.inject(Session).signOut();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/auth/sign-out')
+        .flush({ signedOut: true });
+      await signedOut;
+    }
+
     it('sends the event again with the management token of its first send, also after a visit to step 1', async () => {
       document.cookie = `${signedInMark}=1; path=/`;
       const fixture = await toLastStep();
@@ -836,29 +864,45 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       const again = await createEvent(fixture);
 
-      expect(managementTokenSchema.safeParse(first).success).toBe(true);
-      expect(again).toBe(first);
-      expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBe(first);
+      expect(managementTokenSchema.safeParse(first.token).success).toBe(true);
+      expect(again).toEqual(first);
+      expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBe(first.token);
     });
 
-    it('sends the same event with a token of its own once signed out, the page left meanwhile', async () => {
+    it('sends the same event with the same key and another token once signed out, the page left meanwhile', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
       left.destroy();
-      const signedOut = TestBed.inject(Session).signOut();
-      TestBed.inject(HttpTestingController)
-        .expectOne('/api/auth/sign-out')
-        .flush({ signedOut: true });
-      await signedOut;
+      await signOut();
       void TestBed.inject(Session).refresh();
 
       const again = await createEvent(await render());
 
-      expect(managementTokenSchema.safeParse(again).success).toBe(true);
-      expect(again).not.toBe(first);
+      expect(managementTokenSchema.safeParse(again.token).success).toBe(true);
+      expect(again.token).not.toBe(first.token);
+      expect(first.key).toMatch(/^[\w-]{24,34}$/);
+      expect(again.key).toBe(first.key);
     });
 
-    it('sends the same event with the token of its first send when the page was left before the answer', async () => {
+    it('opens empty once the event is created after its page was left', async () => {
+      const left = await toLastStep();
+      await press(left, /^Crear$/);
+      const sent = TestBed.inject(HttpTestingController).expectOne({
+        method: 'POST',
+        url: '/api/events',
+      });
+      left.destroy();
+      sent.flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+
+      const fixture = await render();
+
+      expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
+      expect(shown(fixture, 'event-title')).toBe('');
+      expect(TestBed.inject(WizardDrafts).creations()).toBe(1);
+    });
+
+    it('sends the same event again when the wizard is open again as its answer arrives, half made no more', async () => {
       const left = await toLastStep();
       await press(left, /^Crear$/);
       const first = TestBed.inject(HttpTestingController).expectOne({
@@ -866,12 +910,16 @@ describe('CreatePage', () => {
         url: '/api/events',
       });
       left.destroy();
+      const open = await render();
       first.flush(created, { status: 201, statusText: 'Created' });
       await settle();
+      await press(open, /^\s*paso 1\s*$/);
 
-      const again = await createEvent(await render());
+      expect(TestBed.inject(WizardDrafts).halfMade()).toBeNull();
 
-      expect(again).toBe(first.request.headers.get('X-Management-Token'));
+      await press(open, /^Siguiente$/);
+      await press(open, /^Siguiente$/);
+      expect(await createEvent(open)).toEqual(sentWith(first.request));
     });
 
     it('sends an event changed after a lost answer with a management token of its own', async () => {
@@ -884,11 +932,11 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       const changed = await createEvent(fixture);
 
-      expect(managementTokenSchema.safeParse(changed).success).toBe(true);
-      expect(changed).not.toBe(first);
+      expect(managementTokenSchema.safeParse(changed.token).success).toBe(true);
+      expect(changed.token).not.toBe(first.token);
     });
 
-    it('sends the event made after "Crear otro evento" with a management token of its own', async () => {
+    it('sends the same event made after "Crear otro evento" with another key and another token', async () => {
       const fixture = await toLastStep();
       const first = await createEvent(fixture);
 
@@ -899,8 +947,10 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       const next = await createEvent(fixture);
 
-      expect(managementTokenSchema.safeParse(next).success).toBe(true);
-      expect(next).not.toBe(first);
+      expect(managementTokenSchema.safeParse(next.token).success).toBe(true);
+      expect(next.token).not.toBe(first.token);
+      expect(next.key).toMatch(/^[\w-]{24,34}$/);
+      expect(next.key).not.toBe(first.key);
     });
 
     async function reload(
@@ -946,14 +996,82 @@ describe('CreatePage', () => {
       expect(tabsOff(fixture)).toEqual([true, true]);
     });
 
-    it('sends the event again after a reload with the management token of its first send', async () => {
+    it('sends the event again with the same key after a reload', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
 
       const again = await createEvent(await reload(left));
 
-      expect(managementTokenSchema.safeParse(first).success).toBe(true);
-      expect(again).toBe(first);
+      expect(again.key).toBe(first.key);
+    });
+
+    it('sends the event again with the same key the day after, its suggested deadline moved on', async () => {
+      const fixture = await toLastStep();
+      await press(fixture, /^\s*paso 2\s*$/);
+      await press(fixture, /^sábado, 20 de junio$/);
+      await press(fixture, /^martes, 30 de junio$/);
+      await press(fixture, /^Siguiente$/);
+      const first = await failToCreate(fixture);
+      const suggested = deadline(fixture);
+
+      vi.setSystemTime(new Date(2026, 5, 16, 9));
+      const again = await createEvent(await reload(fixture));
+
+      expect(suggested).toBe('22 junio 2026');
+      expect(again).toEqual(first);
+    });
+
+    it('sends the event again with the same key another day, a date and the deadline gone past', async () => {
+      const fixture = await toLastStep();
+      await press(fixture, /^\s*paso 2\s*$/);
+      await press(fixture, /^martes, 16 de junio$/);
+      await press(fixture, /^Siguiente$/);
+      const first = await failToCreate(fixture);
+      expect(deadline(fixture)).toBe('15 junio 2026');
+
+      vi.setSystemTime(new Date(2026, 5, 17, 9));
+      const again = await createEvent(await reload(fixture));
+
+      expect(again).toEqual(first);
+    });
+
+    it('goes to the management page of an event stored by an earlier send whose voting is over', async () => {
+      const fixture = await toLastStep();
+
+      await createEvent(fixture, {
+        ...created,
+        earlier: { deadline: '2026-06-14', votingOpen: false, opensWithToken: true },
+      });
+
+      expect(TestBed.inject(Router).url).toBe(`/manage/${created.participationId}`);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-create-done')).toBeNull();
+      expect(TestBed.inject(WizardDrafts).halfMade()).toBeNull();
+    });
+
+    it('sends the event again with the same key after a reload while the code of an expired session is waited for', async () => {
+      const left = await toLastStep();
+      const first = await failToCreate(left);
+      await press(left, /^Crear$/);
+      const http = TestBed.inject(HttpTestingController);
+      http
+        .expectOne({ method: 'POST', url: '/api/events' })
+        .flush(
+          { error: { code: 'UNAUTHENTICATED', message: 'x', details: [] } },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+      await settle();
+      http.expectOne('/api/auth/session').flush(null);
+      await settle();
+      http
+        .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
+        .flush({ sent: true, resendAfterSeconds: 30 });
+      await settle();
+
+      const fixture = await reload(left);
+      expect(tabsOff(fixture)).toEqual([true, true]);
+
+      const drafts = TestBed.inject(WizardDrafts);
+      expect(drafts.toSend(drafts.opening()).idempotencyKey).toBe(first.key);
     });
 
     it('opens empty again after a reload once the event is created', async () => {
@@ -964,7 +1082,11 @@ describe('CreatePage', () => {
 
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
       expect(shown(fixture, 'event-title')).toBe('');
-      expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
+      expect(TestBed.inject(WizardDrafts).opening().details).toEqual({
+        organizerName: '',
+        nameFor: '',
+        title: '',
+      });
     });
 
     it('keeps what is entered after "Crear otro evento" for a reload too', async () => {
@@ -976,7 +1098,7 @@ describe('CreatePage', () => {
       const fixture = await reload(left);
 
       expect(shown(fixture, 'event-title')).toBe('Cena de otoño');
-      expect(openingDraft().details).toEqual({
+      expect(TestBed.inject(WizardDrafts).opening().details).toEqual({
         organizerName: '',
         nameFor: '',
         title: 'Cena de otoño',
@@ -1067,7 +1189,11 @@ describe('CreatePage', () => {
       expect(element(fixture).querySelector('app-create-done')).toBeNull();
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 1');
       expect(shown(fixture, 'event-title')).toBe('');
-      expect(openingDraft().details).toEqual({ organizerName: '', nameFor: '', title: '' });
+      expect(TestBed.inject(WizardDrafts).opening().details).toEqual({
+        organizerName: '',
+        nameFor: '',
+        title: '',
+      });
 
       await fillDetails(fixture);
       await press(fixture, /^Siguiente$/);

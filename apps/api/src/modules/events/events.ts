@@ -34,7 +34,10 @@ export function createEventRouter(
       const creation = await createEvent(
         newEvents,
         signedInAccountId(request),
-        read.headers['x-management-token'],
+        {
+          managementToken: read.headers['x-management-token'],
+          idempotencyKey: read.headers['idempotency-key'],
+        },
         read.body,
         now(),
       );

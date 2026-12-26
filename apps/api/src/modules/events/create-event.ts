@@ -16,16 +16,19 @@ export interface NewEvents {
   /**
    * Stores the event owned by the account, managed with the token given, with its options in
    * their order, two new links and its emails queued to the account, in one transaction: all of
-   * it or nothing. Answers the links. When the token already holds an event of the account (a
-   * repeated send, also one running at the same time), nothing is stored and that event's links
-   * are answered; when it holds one of another account, `taken`.
+   * it or nothing. Answers the links. When the account already sent an event with the same
+   * idempotency key, or the token already holds an event of the account (a repeated send, also one
+   * running at the same time), nothing is stored and that event is answered; when the token holds
+   * one of another account, `taken`.
    */
   create(
     ownerId: string,
-    managementToken: string,
+    sending: EventSending,
     event: NewEvent,
     name: string,
   ): Promise<EventCreated | 'taken'>;
+  /** The event the account already sent with the same idempotency key. */
+  sentBefore(ownerId: string, sending: EventSending): Promise<EventCreated | undefined>;
   /**
    * Stores the event as `create` does, for a client that sends no token of its own (an
    * assistant): the management token is made here and answered to no one. An event of the account
@@ -43,6 +46,11 @@ export interface NewEvents {
   ): Promise<OnceStored | { readonly retryAt: Date }>;
   /** Empty while the account has none. */
   accountName(ownerId: string): Promise<string>;
+}
+
+export interface EventSending {
+  readonly managementToken: string;
+  readonly idempotencyKey?: string | undefined;
 }
 
 export interface OnceStored {
@@ -72,14 +80,19 @@ export type EventCreation =
 export async function createEvent(
   newEvents: NewEvents,
   ownerId: string,
-  managementToken: string,
+  sending: EventSending,
   input: EventInput,
   now: Date,
 ): Promise<EventCreation> {
   const checked = await check(newEvents, ownerId, input, now);
-  if (!checked.ok) return { status: 'rejected', problems: checked.problems };
+  if (!checked.ok) {
+    // Valid when it was stored: its deadline or a date of its own may have gone past since.
+    const before = await newEvents.sentBefore(ownerId, sending);
+    if (before) return { status: 'created', links: before };
+    return { status: 'rejected', problems: checked.problems };
+  }
   const { name, event } = checked;
-  const stored = await newEvents.create(ownerId, managementToken, event, name);
+  const stored = await newEvents.create(ownerId, sending, event, name);
   if (stored === 'taken') {
     return { status: 'rejected', problems: [{ code: 'MANAGEMENT_TOKEN_TAKEN' }] };
   }
