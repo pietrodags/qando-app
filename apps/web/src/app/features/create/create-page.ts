@@ -19,6 +19,7 @@ import {
   type CodeWait,
   type EventDetails,
   type EventEnding,
+  type WizardDraft,
   WizardDrafts,
   lastStepOf,
   newDraft,
@@ -50,7 +51,7 @@ const TIMES_STEP = 3;
 export class CreatePage {
   private readonly drafts = inject(WizardDrafts);
   private readonly opening = this.drafts.opening();
-  protected readonly draftId = signal<string>(this.opening.id);
+  private readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
   /**
    * Kept on the other steps, so that step 3 keeps what it shows while it folds or fades away.
@@ -77,6 +78,17 @@ export class CreatePage {
   protected readonly month = signal<string>(this.opening.month);
   protected readonly ending = signal<EventEnding>(this.opening.ending);
   protected readonly code = signal<CodeWait | null>(this.opening.code);
+  protected readonly draft = computed<WizardDraft>(() => ({
+    id: this.draftId(),
+    step: this.step(),
+    summary: this.summary(),
+    details: this.details(),
+    dates: this.dates(),
+    phrase: this.phrase(),
+    month: this.month(),
+    ending: this.ending(),
+    code: this.code(),
+  }));
   protected readonly sending = signal(false);
   protected readonly locked = computed<boolean>(() => this.sending() || this.code() !== null);
   protected readonly created = signal<CreatedEvent | null>(null);
@@ -89,17 +101,7 @@ export class CreatePage {
         this.drafts.forget();
         return;
       }
-      this.drafts.keep({
-        id: this.draftId(),
-        step: this.step(),
-        summary: this.summary(),
-        details: this.details(),
-        dates: this.dates(),
-        phrase: this.phrase(),
-        month: this.month(),
-        ending: this.ending(),
-        code: this.code(),
-      });
+      this.drafts.keep(this.draft());
     });
   }
 

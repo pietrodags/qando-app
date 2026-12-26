@@ -38,10 +38,7 @@ export interface CodeWait {
 }
 
 export interface WizardDraft {
-  /**
-   * Sent with the event, for the API to know it when it is sent again. It opens nothing: unlike the
-   * management token, it stays after a sign-out.
-   */
+  /** At random: the same event made again from another draft is another one. */
   readonly id: string;
   readonly step: number;
   /** Step 3 shows the summary of the times instead of the times themselves. */
@@ -82,20 +79,17 @@ export interface HalfMadeEvent {
   readonly title: string | null;
 }
 
-/** What a draft says of its event, whatever the step it is on and who sends it. */
-export type DraftedEvent = Pick<WizardDraft, 'id' | 'details' | 'dates' | 'ending'>;
-
 interface Kept {
   readonly version: number;
   readonly draft: WizardDraft;
-  /** The events created from the draft, as `contentsOf` writes them. */
+  /** What the draft held as each event was created from it, as `madeOf` writes it. */
   readonly created: readonly string[];
 }
 
 /**
  * The draft of the wizard, one per tab. A page that leaves the wizard before its event is answered
  * keeps it, and so may another one that opened it meanwhile: once `created` is told, it is a draft
- * no more, wherever it is kept from, until what it says of the event changes.
+ * no more, wherever it is kept from, until something is written or chosen in it.
  */
 @Service()
 export class WizardDrafts {
@@ -122,10 +116,11 @@ export class WizardDrafts {
     }
   }
 
-  created(event: DraftedEvent): void {
+  /** `draft` is as it was sent: the one kept may have changed since. */
+  created(draft: WizardDraft): void {
     const before = kept();
-    if (before?.draft.id === event.id) {
-      store({ draft: before.draft, created: [...before.created, contentsOf(event)] });
+    if (before?.draft.id === draft.id) {
+      store({ draft: before.draft, created: [...before.created, madeOf(draft)] });
     }
     this.creationCount.update((count) => count + 1);
   }
@@ -149,18 +144,16 @@ export class WizardDrafts {
 
 function keptDraft(): WizardDraft | null {
   const { draft, created } = kept() ?? {};
-  return draft && !created?.includes(contentsOf(draft)) ? draft : null;
+  return draft && !created?.includes(madeOf(draft)) ? draft : null;
 }
 
-function contentsOf({ details, dates, ending }: DraftedEvent): string {
+function madeOf(draft: WizardDraft): string {
+  return JSON.stringify([eventOf(draft), draft.phrase.trim(), draft.dates.timed]);
+}
+
+function eventOf({ details, dates, ending }: WizardDraft): unknown[] {
   const { deadline, note, anonymous } = ending;
-  return JSON.stringify([
-    details.title.trim(),
-    proposedOptions(dates),
-    deadline,
-    note.trim(),
-    anonymous,
-  ]);
+  return [details.title.trim(), proposedOptions(dates), deadline, note.trim(), anonymous];
 }
 
 function kept(): Kept | null {
@@ -192,6 +185,29 @@ function asOf(draft: WizardDraft, first: string): WizardDraft {
     month: monthWithin(draft.month, { first, last: latestOptionDate(first) }),
     ending: { ...draft.ending, deadline: deadline !== null && deadline < first ? null : deadline },
   };
+}
+
+/**
+ * What the API knows the event of a draft by when it is sent again: another one once the organizer
+ * changes the event, the same whatever day it is sent, though the deadline suggested is another. It
+ * opens nothing, so the draft may stay in the browser after a sign-out.
+ */
+export function idempotencyKeyOf(draft: WizardDraft): string {
+  return `${draft.id}-${fingerprint(JSON.stringify(eventOf(draft)))}`;
+}
+
+/** 53 bits (cyrb53): only the events of one draft are told apart by it. */
+function fingerprint(text: string): string {
+  let high = 0xdeadbeef;
+  let low = 0x41c6ce57;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    high = Math.imul(high ^ code, 2654435761);
+    low = Math.imul(low ^ code, 1597334677);
+  }
+  high = Math.imul(high ^ (high >>> 16), 2246822507) ^ Math.imul(low ^ (low >>> 13), 3266489909);
+  low = Math.imul(low ^ (low >>> 16), 2246822507) ^ Math.imul(high ^ (high >>> 13), 3266489909);
+  return (4294967296 * (2097151 & low) + (high >>> 0)).toString(36);
 }
 
 export function lastStepOf(dates: DateSelection): number {

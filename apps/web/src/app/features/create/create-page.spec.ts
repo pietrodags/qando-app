@@ -19,7 +19,7 @@ import { TestTransition } from '../../../test/scrolling-page';
 import { Motion } from '../../shared/ui/motion';
 import { CreatePage } from './create-page';
 import pageStyles from './create-page.scss' with { loader: 'text' };
-import { WizardDrafts } from './wizard-draft';
+import { WizardDrafts, idempotencyKeyOf } from './wizard-draft';
 
 @Component({ template: '' })
 class Blank {}
@@ -718,11 +718,11 @@ describe('CreatePage', () => {
 
     interface Sent {
       readonly token: string | null;
-      readonly draft: string | null;
+      readonly key: string | null;
     }
 
     function sentWith({ headers }: TestRequest['request']): Sent {
-      return { token: headers.get('X-Management-Token'), draft: headers.get('X-Draft-Id') };
+      return { token: headers.get('X-Management-Token'), key: headers.get('Idempotency-Key') };
     }
 
     async function createEvent(fixture: ComponentFixture<CreatePage>): Promise<Sent> {
@@ -866,7 +866,7 @@ describe('CreatePage', () => {
       expect(TestBed.inject(ManagementTokens).of(created.participationId)).toBe(first.token);
     });
 
-    it('sends the same event from the same draft, with another token, once signed out, the page left meanwhile', async () => {
+    it('sends the same event with the same key and another token once signed out, the page left meanwhile', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
       left.destroy();
@@ -877,8 +877,8 @@ describe('CreatePage', () => {
 
       expect(managementTokenSchema.safeParse(again.token).success).toBe(true);
       expect(again.token).not.toBe(first.token);
-      expect(first.draft).toMatch(/^[\w-]{22}$/);
-      expect(again.draft).toBe(first.draft);
+      expect(first.key).toMatch(/^[\w-]{24,34}$/);
+      expect(again.key).toBe(first.key);
     });
 
     it('opens empty once the event is created after its page was left', async () => {
@@ -899,7 +899,7 @@ describe('CreatePage', () => {
       expect(TestBed.inject(WizardDrafts).creations()).toBe(1);
     });
 
-    it('sends the same event from the same draft when it is open again as its answer arrives, half made no more', async () => {
+    it('sends the same event again when the wizard is open again as its answer arrives, half made no more', async () => {
       const left = await toLastStep();
       await press(left, /^Crear$/);
       const first = TestBed.inject(HttpTestingController).expectOne({
@@ -933,7 +933,7 @@ describe('CreatePage', () => {
       expect(changed.token).not.toBe(first.token);
     });
 
-    it('sends the same event made after "Crear otro evento" from another draft, with another token', async () => {
+    it('sends the same event made after "Crear otro evento" with another key and another token', async () => {
       const fixture = await toLastStep();
       const first = await createEvent(fixture);
 
@@ -946,8 +946,8 @@ describe('CreatePage', () => {
 
       expect(managementTokenSchema.safeParse(next.token).success).toBe(true);
       expect(next.token).not.toBe(first.token);
-      expect(next.draft).toMatch(/^[\w-]{22}$/);
-      expect(next.draft).not.toBe(first.draft);
+      expect(next.key).toMatch(/^[\w-]{24,34}$/);
+      expect(next.key).not.toBe(first.key);
     });
 
     async function reload(
@@ -993,16 +993,32 @@ describe('CreatePage', () => {
       expect(tabsOff(fixture)).toEqual([true, true]);
     });
 
-    it('sends the event again from the same draft after a reload', async () => {
+    it('sends the event again with the same key after a reload', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
 
       const again = await createEvent(await reload(left));
 
-      expect(again.draft).toBe(first.draft);
+      expect(again.key).toBe(first.key);
     });
 
-    it('sends the event again from the same draft after a reload while the code of an expired session is waited for', async () => {
+    it('sends the event again with the same key the day after, its suggested deadline moved on', async () => {
+      const fixture = await toLastStep();
+      await press(fixture, /^\s*paso 2\s*$/);
+      await press(fixture, /^sábado, 20 de junio$/);
+      await press(fixture, /^martes, 30 de junio$/);
+      await press(fixture, /^Siguiente$/);
+      const first = await failToCreate(fixture);
+      const suggested = deadline(fixture);
+
+      vi.setSystemTime(new Date(2026, 5, 16, 9));
+      const again = await createEvent(await reload(fixture));
+
+      expect(suggested).toBe('22 junio 2026');
+      expect(again).toEqual(first);
+    });
+
+    it('sends the event again with the same key after a reload while the code of an expired session is waited for', async () => {
       const left = await toLastStep();
       const first = await failToCreate(left);
       await press(left, /^Crear$/);
@@ -1024,7 +1040,7 @@ describe('CreatePage', () => {
       const fixture = await reload(left);
       expect(tabsOff(fixture)).toEqual([true, true]);
 
-      expect(TestBed.inject(WizardDrafts).opening().id).toBe(first.draft);
+      expect(idempotencyKeyOf(TestBed.inject(WizardDrafts).opening())).toBe(first.key);
     });
 
     it('opens empty again after a reload once the event is created', async () => {

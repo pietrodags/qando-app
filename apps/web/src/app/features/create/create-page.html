@@ -37,7 +37,7 @@
       <!-- Named "último paso", not by its number: nothing is asked after it. -->
       <ng-template [appStep]="'create.lastStep' | transloco">
         <app-wizard-finish
-          [draftId]="draftId()"
+          [draft]="draft()"
           [(details)]="details"
           [selection]="dates()"
           [step]="lastStep()"

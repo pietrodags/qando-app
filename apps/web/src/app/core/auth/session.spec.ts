@@ -257,7 +257,7 @@ describe('Session', () => {
     it('keeps no management link of an event answered afterwards', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('{"title":"Cena de verano"}');
+      const token = tokens.toSend('key-of-cena', ana.email);
 
       const signedOut = session.signOut();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
@@ -265,7 +265,7 @@ describe('Session', () => {
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
-      expect(tokens.toSend('{"title":"Cena de verano"}')).not.toBe(token);
+      expect(tokens.toSend('key-of-cena', ana.email)).not.toBe(token);
     });
 
     it('fails, keeping the account and the links, when the server could not end the session', async () => {
@@ -1157,7 +1157,7 @@ describe('Session', () => {
       document.cookie = `${signedInMark}=1; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('{"title":"Cena de verano"}');
+      const token = tokens.toSend('key-of-cena', ana.email);
 
       otherTab.postMessage('signed-out');
       await vi.waitFor(() => {

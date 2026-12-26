@@ -26,7 +26,7 @@ export class NewEventButton {
   });
 
   protected press(): void {
-    // A draft with nothing half made may still hold the step or the month it was left on: the
+    // A draft with nothing half made may still hold a month, a name typed or an event created: the
     // wizard opens empty.
     if (this.halfMade() === null) this.startAnother();
     else this.asking.set({});

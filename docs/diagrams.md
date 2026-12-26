@@ -85,7 +85,7 @@ erDiagram
     text public_id UK "participation link"
     text results_id UK "results link"
     text management_token_hash UK
-    text send_hash "nullable, draft and event as sent"
+    text idempotency_key "nullable, of the send that stored it"
     text owner_id FK
     text organizer_email
     text title "1..50 chars"

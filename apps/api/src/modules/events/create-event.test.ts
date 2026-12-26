@@ -20,7 +20,7 @@ const links: EventCreated = {
 
 const sending: EventSending = {
   managementToken: 'Zx81aB2cD4eF6gH8iJ0kLm',
-  draftId: 'dR4fT0fC3n4D3v3r4n0_-1',
+  idempotencyKey: 'dR4fT0fC3n4D3v3r4n0_-1',
 };
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
@@ -36,13 +36,19 @@ const cena: EventInput = {
 
 const unnamed: EventInput = { ...cena, organizerName: undefined };
 
-function storedEvents(answer: EventCreated | 'taken' = links, accountName = 'Ana') {
+function storedEvents(
+  answer: EventCreated | 'taken' = links,
+  accountName = 'Ana',
+  before?: EventCreated,
+) {
   const stored: { ownerId: string; sending: EventSending; event: NewEvent; name: string }[] = [];
   const newEvents: NewEvents = {
     create: (ownerId, sent, event, name) => {
       stored.push({ ownerId, sending: sent, event, name });
       return Promise.resolve(answer);
     },
+    sentBefore: (ownerId, sent) =>
+      Promise.resolve(ownerId === 'ana' && sent === sending ? before : undefined),
     createOnce: () => Promise.reject(new Error('Not created once in this test')),
     accountName: (ownerId) => Promise.resolve(ownerId === 'ana' ? accountName : ''),
   };
@@ -142,6 +148,22 @@ describe('createEvent', () => {
     expect(stored).toEqual([]);
   });
 
+  it('answers the event an earlier send stored once its deadline has gone past', async () => {
+    const before = { ...links, earlier: { deadline: '2026-06-14', opensWithToken: true } };
+    const { stored, newEvents } = storedEvents(links, 'Ana', before);
+
+    const creation = await createEvent(
+      newEvents,
+      'ana',
+      sending,
+      { ...cena, deadline: '2026-06-14' },
+      morning,
+    );
+
+    expect(creation).toEqual({ status: 'created', links: before });
+    expect(stored).toEqual([]);
+  });
+
   it('refuses a token that holds an event of another account', async () => {
     const { newEvents } = storedEvents('taken');
 
@@ -181,6 +203,7 @@ function storedOnce({
   const asked: string[] = [];
   const newEvents: NewEvents = {
     create: () => Promise.reject(new Error('No token is sent by an assistant')),
+    sentBefore: () => Promise.reject(new Error('No key is sent by an assistant')),
     createOnce: (ownerId, event, name, rules) => {
       stored.push({ ownerId, event, name, rules });
       return Promise.resolve(answer);

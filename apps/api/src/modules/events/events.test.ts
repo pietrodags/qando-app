@@ -21,7 +21,7 @@ const links: EventCreated = {
 };
 
 const token = 'Zx81aB2cD4eF6gH8iJ0kLm';
-const draftId = 'dR4fT0fC3n4D3v3r4n0_-1';
+const idempotencyKey = 'dR4fT0fC3n4D3v3r4n0_-1';
 
 const wholeDay = (date: string) => ({ dates: { kind: 'single', date }, time: null }) as const;
 
@@ -41,6 +41,7 @@ function recordingNewEvents(answer: EventCreated | 'taken' = links) {
       created.push({ ownerId, sending, event, name });
       return Promise.resolve(answer);
     },
+    sentBefore: () => Promise.resolve(undefined),
     createOnce: () => Promise.reject(new Error('The page always sends a token')),
     accountName: () => Promise.resolve(''),
   };
@@ -73,7 +74,7 @@ describe('POST /api/events', () => {
     expect(created).toEqual([
       {
         ownerId: 'ana',
-        sending: { managementToken: token, draftId: undefined },
+        sending: { managementToken: token, idempotencyKey: undefined },
         name: 'Ana',
         event: {
           title: 'Cena de verano',
@@ -88,25 +89,30 @@ describe('POST /api/events', () => {
     ]);
   });
 
-  it('stores the event with the draft it is sent from, and tells when another token opens it', async () => {
-    const answered: EventCreated = { ...links, opensWithAnotherToken: true };
+  it('stores the event with its idempotency key, and tells what an earlier send stored', async () => {
+    const answered: EventCreated = {
+      ...links,
+      earlier: { deadline: '2026-07-01', opensWithToken: false },
+    };
     const { created, newEvents } = recordingNewEvents(answered);
 
-    const response = await create(newEvents, cena).set('X-Draft-Id', draftId);
+    const response = await create(newEvents, cena).set('Idempotency-Key', idempotencyKey);
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual(answered);
-    expect(created.map(({ sending }) => sending)).toEqual([{ managementToken: token, draftId }]);
+    expect(created.map(({ sending }) => sending)).toEqual([
+      { managementToken: token, idempotencyKey },
+    ]);
   });
 
-  it('refuses the ID of a draft of another shape, naming the header', async () => {
+  it('refuses an idempotency key of another shape, naming the header', async () => {
     const { created, newEvents } = recordingNewEvents();
 
-    const response = await create(newEvents, cena).set('X-Draft-Id', 'short');
+    const response = await create(newEvents, cena).set('Idempotency-Key', 'short');
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
-      error: { details: [{ code: 'INVALID_FIELD', in: 'header', path: ['x-draft-id'] }] },
+      error: { details: [{ code: 'INVALID_FIELD', in: 'header', path: ['idempotency-key'] }] },
     });
     expect(created).toEqual([]);
   });
@@ -303,6 +309,7 @@ describe('POST /api/events', () => {
     const logged: ErrorLogEntry[] = [];
     const failing: NewEvents = {
       create: () => Promise.reject(new Error('connection lost')),
+      sentBefore: () => Promise.resolve(undefined),
       createOnce: () => Promise.reject(new Error('The page always sends a token')),
       accountName: () => Promise.resolve(''),
     };

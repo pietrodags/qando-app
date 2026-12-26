@@ -55,7 +55,14 @@ import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
-import { type CodeWait, type EventDetails, type EventEnding, WizardDrafts } from './wizard-draft';
+import {
+  type CodeWait,
+  type EventDetails,
+  type EventEnding,
+  type WizardDraft,
+  WizardDrafts,
+  idempotencyKeyOf,
+} from './wizard-draft';
 
 export interface CreatedEvent {
   readonly participationId: string;
@@ -92,7 +99,7 @@ export interface CreatedEvent {
   },
 })
 export class WizardFinish {
-  readonly draftId = input.required<string>();
+  readonly draft = input.required<WizardDraft>();
   readonly details = model.required<EventDetails>();
   readonly selection = input.required<DateSelection>();
   readonly step = input.required<number>();
@@ -452,7 +459,7 @@ export class WizardFinish {
     this.firstDay.set(today());
     const deadline = this.deadline();
     const drafted = {
-      id: this.draftId(),
+      ...this.draft(),
       details: this.details(),
       dates: this.selection(),
       ending: this.ending(),
@@ -467,21 +474,26 @@ export class WizardFinish {
       anonymous,
       options: this.options(),
     };
-    const token = this.tokens.toSend(JSON.stringify([drafted.id, account.email, event]));
+    const idempotencyKey = idempotencyKeyOf(drafted);
+    const token = this.tokens.toSend(idempotencyKey, account.email);
     try {
       if (this.asksName()) {
         this.naming.set(true);
         const named = await this.session.giveName(organizerName, account);
         if (!named) return 'signed-out';
       }
-      const answer = await this.api.send(createEventEndpoint, {
+      const { participationId, earlier } = await this.api.send(createEventEndpoint, {
         params: {},
-        headers: { 'x-management-token': token, 'x-draft-id': drafted.id },
+        headers: { 'x-management-token': token, 'idempotency-key': idempotencyKey },
         body: event,
       });
-      if (!answer.opensWithAnotherToken) this.tokens.keepSent(answer.participationId, token);
+      if (earlier?.opensWithToken ?? true) this.tokens.keepSent(participationId, token);
       this.drafts.created(drafted);
-      return { participationId: answer.participationId, deadline, title: title.trim() };
+      return {
+        participationId,
+        deadline: earlier?.deadline ?? deadline,
+        title: title.trim(),
+      };
     } catch (error) {
       if (apiError(createEventEndpoint, error)?.status === 401) return 'signed-out';
       if (tokenTaken(error)) this.tokens.forgetSent();

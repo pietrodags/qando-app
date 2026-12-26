@@ -128,6 +128,7 @@ export function testDependencies({
     },
     newEvents: {
       create: () => Promise.reject(new Error('No event is created in this test')),
+      sentBefore: () => Promise.reject(new Error('No event is created in this test')),
       createOnce: () => Promise.reject(new Error('No event is created in this test')),
       accountName: () => Promise.reject(new Error('No event is created in this test')),
     },

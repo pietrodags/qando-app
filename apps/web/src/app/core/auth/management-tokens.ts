@@ -4,6 +4,12 @@ import { markedSignedIn } from './signed-in-mark';
 
 const KEY_PREFIX = 'qando.managementToken.';
 
+interface SentEvent {
+  readonly token: string;
+  readonly idempotencyKey: string;
+  readonly account: string;
+}
+
 /**
  * One token per event created in this browser or opened from a management link that carries one. A
  * browser that refuses its storage (blocked site data) keeps them for the page alone. Signing out
@@ -12,8 +18,17 @@ const KEY_PREFIX = 'qando.managementToken.';
 @Service()
 export class ManagementTokens {
   private readonly unstored = new Map<string, string>();
-  private sent: { readonly token: string; readonly event: string } | null = null;
+  private sent: SentEvent | null = null;
   private readonly awaited = new Set<string>();
+
+  constructor() {
+    try {
+      // A tab open since an earlier version of qando may hold a token here.
+      sessionStorage.removeItem('qando.sentEvent');
+    } catch {
+      // A storage that refuses to be used kept nothing.
+    }
+  }
 
   keep(eventId: string, token: string): void {
     try {
@@ -25,12 +40,14 @@ export class ManagementTokens {
   }
 
   /**
-   * The token to create an event with: the same one while the same `event` is sent again, as an
-   * answer lost on the way may be of an event created. On this page alone until `keepSent`: a
-   * reload or the end of the session loses it.
+   * The token to create an event with, for the account of that email: the same one while the event
+   * of the same idempotency key is sent again, as an answer lost on the way may be of an event
+   * created. On this page alone until `keepSent`: a reload or the end of the session loses it.
    */
-  toSend(event: string): string {
-    if (this.sent?.event !== event) this.sent = { token: newCapabilityToken(), event };
+  toSend(idempotencyKey: string, account: string): string {
+    if (this.sent?.idempotencyKey !== idempotencyKey || this.sent.account !== account) {
+      this.sent = { token: newCapabilityToken(), idempotencyKey, account };
+    }
     const { token } = this.sent;
     this.awaited.add(token);
     return token;
@@ -51,7 +68,6 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /** What this tab alone holds; `keepSent` then keeps nothing of what is still to be answered. */
   forgetInThisTab(): void {
     this.unstored.clear();
     this.awaited.clear();

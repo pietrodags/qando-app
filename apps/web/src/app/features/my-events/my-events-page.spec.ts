@@ -230,6 +230,11 @@ describe('MyEventsPage', () => {
   });
 
   describe('when an event is created once its wizard was left', () => {
+    async function answered(fixture: ComponentFixture<MyEventsPage>): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    }
+
     it('reads the list again, the one before staying meanwhile', async () => {
       const fixture = await listed([excursion]);
 
@@ -238,22 +243,51 @@ describe('MyEventsPage', () => {
       const again = httpTesting.expectOne('/api/me/events');
       expect(rows(fixture)).toHaveLength(1);
       again.flush([dinner, excursion]);
-      await fixture.whenStable();
 
-      expect(rows(fixture)).toHaveLength(2);
+      await vi.waitFor(() => {
+        expect(rows(fixture)).toHaveLength(2);
+      });
     });
 
-    it('reads it again after the first reading, which may be of before', async () => {
+    it('shows that reading, not the first, still on its way, which may be of before', async () => {
       const fixture = render();
+      const first = httpTesting.expectOne('/api/me/events');
       TestBed.inject(WizardDrafts).created(newDraft());
       TestBed.tick();
-      httpTesting.expectOne('/api/me/events').flush([excursion]);
-      // Not `whenStable`: it would wait for the reading that comes now.
-      await new Promise((resolve) => setTimeout(resolve));
-      TestBed.tick();
 
-      httpTesting.expectOne('/api/me/events').flush([dinner, excursion]);
-      await fixture.whenStable();
+      httpTesting.expectOne(({ url }) => url === '/api/me/events').flush([dinner, excursion]);
+
+      await vi.waitFor(() => {
+        expect(rows(fixture)).toHaveLength(2);
+      });
+      expect(first.cancelled).toBe(true);
+    });
+
+    it('stays as it is when that reading fails', async () => {
+      const fixture = await listed([excursion]);
+
+      TestBed.inject(WizardDrafts).created(newDraft());
+      TestBed.tick();
+      httpTesting.expectOne('/api/me/events').error(new ProgressEvent('error'));
+      await answered(fixture);
+
+      expect(rows(fixture)).toHaveLength(1);
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('shows the last of two readings, whichever arrives last', async () => {
+      const fixture = await listed([]);
+      TestBed.inject(WizardDrafts).created(newDraft());
+      TestBed.tick();
+      const before = httpTesting.expectOne('/api/me/events');
+      TestBed.inject(WizardDrafts).created(newDraft());
+      TestBed.tick();
+      const [last] = httpTesting.match('/api/me/events');
+
+      last?.flush([dinner, excursion]);
+      await answered(fixture);
+      before.flush([excursion]);
+      await answered(fixture);
 
       expect(rows(fixture)).toHaveLength(2);
     });

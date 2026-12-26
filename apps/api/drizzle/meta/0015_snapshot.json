@@ -1,5 +1,5 @@
 {
-  "id": "b75fe0cf-2c10-43f6-a602-3b04f2b45e67",
+  "id": "1183f6d3-f173-4c49-89bc-db922f2f7ec1",
   "prevId": "95c65a6a-ca7c-476e-9d95-ba17d8a56aa3",
   "version": "7",
   "dialect": "postgresql",
@@ -312,8 +312,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "send_hash": {
-          "name": "send_hash",
+        "idempotency_key": {
+          "name": "idempotency_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false

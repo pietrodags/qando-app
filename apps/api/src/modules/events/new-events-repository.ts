@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { EventCreated } from '@qando/contracts';
 import type { NewEvent } from '@qando/domain';
@@ -7,28 +6,27 @@ import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
 import { events, options, users } from '../../db/schema.js';
 import { scheduleEmail, scheduleVotingClosed } from '../../email/outbox.js';
-import type { NewEvents } from './create-event.js';
+import type { EventSending, NewEvents } from './create-event.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
  * The account is locked first, so two events it creates at once wait for each other: the first
- * may name it, and a repeat of the same token, of the same draft, or of the same event from an
- * assistant, finds the event the first stored. Each event is stamped with the clock's time
+ * may name it, and a repeat of the same token, of the same idempotency key, or of the same event
+ * from an assistant, finds the event the first stored. Each event is stamped with the clock's time
  * (`now`), read once, which the counts of an assistant's events are taken on.
  */
 export function createNewEvents(db: Database, now: () => Date): NewEvents {
   return {
-    create: (ownerId, { managementToken, draftId }, event, name) =>
+    create: (ownerId, sending, event, name) =>
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
-        const tokenHash = hashCapabilityToken(managementToken);
-        const sendHash = draftId === undefined ? null : hashOfSend(draftId, event);
-        const repeated = sendHash && (await eventSentAs(tx, { sendHash, ownerId, tokenHash }));
-        if (repeated) return repeated;
-        const links = await store(tx, { account, name, tokenHash, sendHash, event, at: now() });
-        return links ?? eventHolding(tx, tokenHash, ownerId);
+        const before = await sentBefore(tx, ownerId, sending);
+        if (before) return before;
+        const links = await store(tx, { account, name, sending, event, at: now() });
+        return links ?? eventHolding(tx, sending.managementToken, ownerId);
       }),
+    sentBefore: (ownerId, sending) => sentBefore(db, ownerId, sending),
     createOnce: (ownerId, event, name, { sameWithinMs, atMost }) =>
       db.transaction(async (tx) => {
         const account = await lockedAccount(tx, ownerId);
@@ -43,8 +41,8 @@ export function createNewEvents(db: Database, now: () => Date): NewEvents {
           .orderBy(asc(events.createdAt));
         const freeing = recent.at(-atMost.count);
         if (freeing) return { retryAt: new Date(freeing.createdAt.getTime() + atMost.withinMs) };
-        const tokenHash = hashCapabilityToken(newCapabilityToken());
-        const links = await store(tx, { account, name, tokenHash, sendHash: null, event, at });
+        const sending = { managementToken: newCapabilityToken() };
+        const links = await store(tx, { account, name, sending, event, at });
         // Stryker disable next-line all: a new token of 128 random bits is never held already;
         // the check is for the compiler.
         if (!links) throw new Error('A new management token is held already');
@@ -83,15 +81,13 @@ async function store(
   {
     account,
     name,
-    tokenHash,
-    sendHash,
+    sending,
     event,
     at,
   }: {
     account: Account;
     name: string;
-    tokenHash: string;
-    sendHash: string | null;
+    sending: EventSending;
     event: NewEvent;
     at: Date;
   },
@@ -103,8 +99,8 @@ async function store(
       ownerId: account.id,
       publicId: links.participationId,
       resultsId: links.resultsId,
-      managementTokenHash: tokenHash,
-      sendHash,
+      managementTokenHash: hashCapabilityToken(sending.managementToken),
+      idempotencyKey: sending.idempotencyKey,
       organizerEmail: account.email,
       title: event.title,
       note: event.note,
@@ -138,28 +134,25 @@ async function store(
   return links;
 }
 
-function hashOfSend(draftId: string, event: NewEvent): string {
-  return createHash('sha256')
-    .update(JSON.stringify([draftId, event]))
-    .digest('hex');
-}
-
-async function eventSentAs(
-  tx: Transaction,
-  { sendHash, ownerId, tokenHash }: { sendHash: string; ownerId: string; tokenHash: string },
+async function sentBefore(
+  db: Database | Transaction,
+  ownerId: string,
+  { managementToken, idempotencyKey }: EventSending,
 ): Promise<EventCreated | undefined> {
-  const [sent] = await tx
+  if (idempotencyKey === undefined) return undefined;
+  const [sent] = await db
     .select({
       tokenHash: events.managementTokenHash,
       participationId: events.publicId,
       resultsId: events.resultsId,
+      deadline: events.deadline,
     })
     .from(events)
-    .where(and(eq(events.ownerId, ownerId), eq(events.sendHash, sendHash)));
+    .where(and(eq(events.ownerId, ownerId), eq(events.idempotencyKey, idempotencyKey)));
   if (!sent) return undefined;
-  const { participationId, resultsId } = sent;
-  const links = { participationId, resultsId };
-  return sent.tokenHash === tokenHash ? links : { ...links, opensWithAnotherToken: true };
+  const { tokenHash, participationId, resultsId, deadline } = sent;
+  const opensWithToken = tokenHash === hashCapabilityToken(managementToken);
+  return { participationId, resultsId, earlier: { deadline, opensWithToken } };
 }
 
 /** The options are compared in their order, which the domain makes chronological. */
@@ -206,7 +199,7 @@ async function sameEvent(
 
 async function eventHolding(
   tx: Transaction,
-  tokenHash: string,
+  managementToken: string,
   ownerId: string,
 ): Promise<EventCreated | 'taken'> {
   const [holder] = await tx
@@ -216,7 +209,7 @@ async function eventHolding(
       resultsId: events.resultsId,
     })
     .from(events)
-    .where(eq(events.managementTokenHash, tokenHash));
+    .where(eq(events.managementTokenHash, hashCapabilityToken(managementToken)));
   if (!holder) throw new Error('The event that holds the token is not visible');
   const { participationId, resultsId } = holder;
   return holder.ownerId === ownerId ? { participationId, resultsId } : 'taken';

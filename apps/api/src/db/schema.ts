@@ -333,11 +333,8 @@ export const events = pgTable(
     publicId: text('public_id').notNull().unique(),
     resultsId: text('results_id').notNull().unique(),
     managementTokenHash: text('management_token_hash').notNull().unique(),
-    /**
-     * Of the wizard's draft and the event as it was sent, for a send repeated with another token to
-     * be known by. Null for an event sent without a draft.
-     */
-    sendHash: text('send_hash'),
+    /** Of the send that stored it, for the same event sent again to be known by. */
+    idempotencyKey: text('idempotency_key'),
     organizerEmail: text('organizer_email').notNull(),
     title: text('title').notNull(),
     note: text('note'),

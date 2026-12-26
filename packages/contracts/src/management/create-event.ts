@@ -54,21 +54,20 @@ export type CreateEventBody = z.infer<typeof createEventBodySchema>;
 
 /**
  * The page makes both before the first send, so that a send repeated after a lost answer never
- * leaves a second event behind. The draft's ID outlives the token in the browser: it opens nothing,
- * so signing out leaves it.
+ * leaves a second event behind.
  */
 export const createEventHeadersSchema = z.object({
   'x-management-token': managementTokenSchema.meta({
     description:
       'The token of the new event’s management link; only its hash is stored. Sending it again stores no second event and gets the same answer.',
   }),
-  'x-draft-id': z
+  'idempotency-key': z
     .string()
     .regex(/^[A-Za-z0-9_-]{22,64}$/)
     .optional()
     .meta({
       description:
-        'The ID of the draft the event is sent from, at random. The same event sent again from it by the same account is the one stored, whatever the token; without it, only the same token says so.',
+        'What the event is known by when the same account sends it again: it is answered as stored the first time, whatever the token and the body are now. It opens nothing. Without it, only the same token says that a send is repeated.',
     }),
 });
 
@@ -76,10 +75,19 @@ export const eventCreatedSchema = z
   .object({
     participationId: z.string().meta({ description: 'The ID of the participation link.' }),
     resultsId: z.string().meta({ description: 'The ID of the results link.' }),
-    opensWithAnotherToken: z.literal(true).optional().meta({
-      description:
-        'Only for a send that repeats an earlier one, made with another management token: that one opens the event, and the one just sent does not.',
-    }),
+    earlier: z
+      .object({
+        deadline: calendarDate.meta({
+          description: 'The event’s deadline as it is now, which may not be the one just sent.',
+        }),
+        opensWithToken: z.boolean().meta({
+          description: 'Whether the management token just sent opens the event.',
+        }),
+      })
+      .optional()
+      .meta({
+        description: 'Only when an earlier send with the same idempotency key stored the event.',
+      }),
   })
   .meta({
     id: 'EventCreated',
@@ -151,7 +159,7 @@ export const createEventEndpoint = defineEndpoint({
   responses: {
     201: {
       description:
-        'The event is created (or was, by a send of the account with this token or from this draft)',
+        'The event is created (or was, by a send of the account with this token or this idempotency key)',
       schema: eventCreatedSchema,
     },
     400: { description: 'Nothing was created', schema: eventRejectedSchema },

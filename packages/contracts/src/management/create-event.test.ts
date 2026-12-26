@@ -68,13 +68,13 @@ describe('create event contract', () => {
     }
   });
 
-  it('takes beside it the ID of the draft the event is sent from, which may be missing', () => {
-    const headers = { 'x-management-token': 'A0_-'.repeat(6), 'x-draft-id': 'b1_-'.repeat(6) };
+  it('takes beside it an idempotency key, which may be missing', () => {
+    const headers = { 'x-management-token': 'A0_-'.repeat(6), 'idempotency-key': 'b1_-'.repeat(6) };
     expect(createEventHeadersSchema.parse(headers)).toEqual(headers);
-    for (const id of ['', 'b'.repeat(21), 'b'.repeat(65), `${'b'.repeat(22)}!`]) {
-      expect(createEventHeadersSchema.safeParse({ ...headers, 'x-draft-id': id }).success).toBe(
-        false,
-      );
+    for (const key of ['', 'b'.repeat(21), 'b'.repeat(65), `${'b'.repeat(22)}!`]) {
+      expect(
+        createEventHeadersSchema.safeParse({ ...headers, 'idempotency-key': key }).success,
+      ).toBe(false);
     }
   });
 
@@ -88,16 +88,16 @@ describe('create event contract', () => {
     );
   });
 
-  it('says only of an event that another management token opens that it is so', () => {
+  it('says of an event stored by an earlier send its deadline and whether the token opens it', () => {
     const links = {
       participationId: 'uHuaiU4BzZfa7oUR2OC3QQ',
       resultsId: 'Re0YVYWmRfkSlDvhAzL-Yw',
     };
-    const repeated = { ...links, opensWithAnotherToken: true };
+    const repeated = { ...links, earlier: { deadline: '2026-07-01', opensWithToken: false } };
     expect(eventCreatedSchema.parse(repeated)).toEqual(repeated);
-    expect(eventCreatedSchema.safeParse({ ...links, opensWithAnotherToken: false }).success).toBe(
-      false,
-    );
+    for (const earlier of [{ deadline: '2026-07-01' }, { deadline: 'x', opensWithToken: true }]) {
+      expect(eventCreatedSchema.safeParse({ ...links, earlier }).success).toBe(false);
+    }
   });
 
   it('refuses a management token that holds an event of another account, saying nothing else', () => {

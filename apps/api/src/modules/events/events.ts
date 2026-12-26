@@ -36,7 +36,7 @@ export function createEventRouter(
         signedInAccountId(request),
         {
           managementToken: read.headers['x-management-token'],
-          draftId: read.headers['x-draft-id'],
+          idempotencyKey: read.headers['idempotency-key'],
         },
         read.body,
         now(),
