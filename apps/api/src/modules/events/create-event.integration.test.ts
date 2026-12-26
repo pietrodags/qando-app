@@ -547,7 +547,7 @@ describe('POST /api/events against PostgreSQL', () => {
       clock.advance(1);
       expect(
         await newEvents.createOnce(ana, checked({ title: 'Evento 11' }), 'Ana', rules),
-      ).toHaveProperty('participationId');
+      ).toHaveProperty('links');
       expect(await eventsOf(ana)).toHaveLength(11);
     });
   });
