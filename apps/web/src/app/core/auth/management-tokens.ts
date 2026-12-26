@@ -12,6 +12,8 @@ interface SentEvent {
   readonly account: string;
 }
 
+export type SessionEnd = 'signed-out' | 'expired';
+
 /**
  * One token per event created in this browser or opened from a management link that carries one. A
  * browser that refuses its storage (blocked site data) keeps them for the page alone. Signing out
@@ -75,15 +77,18 @@ export class ManagementTokens {
     return this.unstored.get(eventId) ?? stored(eventId);
   }
 
-  /** `keepSent` then keeps nothing of what is still to be answered. */
-  forgetUnstored(): void {
+  /**
+   * What this tab alone holds; `keepSent` then keeps nothing of what is still to be answered. The
+   * event last sent may be sent again after a session that expired, with its token.
+   */
+  forgetInThisTab(end: SessionEnd): void {
     this.unstored.clear();
     this.awaited.clear();
+    if (end === 'signed-out') this.forgetSent();
   }
 
-  /** All but the one of the event last sent, which may be sent again after an expired session. */
-  forgetAll(): void {
-    this.forgetUnstored();
+  /** What the tabs share. */
+  forgetStored(): void {
     for (const key of storedKeys()) {
       try {
         localStorage.removeItem(key);

@@ -66,7 +66,7 @@ describe('ManagementTokens', () => {
     page.keep('k3Jd9', 'token-of-cena');
     page.keep('Re0YV', 'token-of-cafe');
 
-    tokens().forgetAll();
+    tokens().forgetStored();
 
     expect(page.of('k3Jd9')).toBeNull();
     expect(page.of('Re0YV')).toBeNull();
@@ -81,7 +81,7 @@ describe('ManagementTokens', () => {
     page.keep('k3Jd9', 'token-of-cena');
     expect(page.of('k3Jd9')).toBe('token-of-cena');
 
-    page.forgetAll();
+    page.forgetInThisTab('expired');
 
     expect(page.of('k3Jd9')).toBeNull();
   });
@@ -92,7 +92,7 @@ describe('ManagementTokens', () => {
     localStorage.setItem('other', 'value');
     tokens().keep('k3Jd9', 'token-of-cena');
 
-    tokens().forgetAll();
+    tokens().forgetStored();
 
     expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('vote-token');
     expect(localStorage.getItem('qando.voteToken.k3Jd9.fromLink')).toBe('vote-token');
@@ -108,7 +108,7 @@ describe('ManagementTokens', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
 
-    page.forgetAll();
+    page.forgetStored();
 
     expect(localStorage).toHaveLength(1);
   });
@@ -208,17 +208,21 @@ describe('ManagementTokens', () => {
       expect(page.of('k3Jd9')).toBe(token);
     });
 
-    it.each(['forgetAll', 'forgetUnstored'] as const)(
-      'is not kept when the answer comes after %s',
-      (forget) => {
+    it.each([
+      { end: 'signed-out', sentAgain: false },
+      { end: 'expired', sentAgain: true },
+    ] as const)(
+      'is not kept when the answer comes once the session ended ($end), nor sent again unless it expired',
+      ({ end, sentAgain }) => {
         const page = tokens();
         const token = page.toSend(cena, ana);
 
-        page[forget]();
+        page.forgetInThisTab(end);
         page.keepSent('k3Jd9', token);
 
         expect(page.of('k3Jd9')).toBeNull();
         expect(localStorage).toHaveLength(0);
+        expect(page.toSend(cena, ana) === token).toBe(sentAgain);
       },
     );
 

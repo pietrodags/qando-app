@@ -1207,6 +1207,38 @@ describe('WizardFinish, "Crear" with a code', () => {
         expectTheEmailAskedAnew();
       });
 
+      it('sends no code to the email it held, "Crear" pressed before it was known who is signed in', async () => {
+        document.cookie = `${signedInMark}=1; path=/`;
+        await render({
+          account: 'unanswered',
+          ending: { ...NO_ENDING, email: 'ana@example.com' },
+        });
+        const asked = httpTesting.expectOne(session);
+        await click(button('Crear'));
+        document.cookie = `${signedInMark}=; path=/; max-age=0`;
+
+        await hearFromAnotherTab('signed-out');
+        asked.flush(null);
+        await pass();
+
+        expect(code()).toBeNull();
+        expect(emailField()?.value).toBe('ana@example.com');
+        expect(sending).toEqual([true, false]);
+      });
+
+      it('sends its code to the email typed, though another tab signs out meanwhile', async () => {
+        await render({ account: null });
+        await typeEmail('bea@example.com');
+        void TestBed.inject(Session).refresh();
+        await click(button('Crear'));
+
+        await hearFromAnotherTab('signed-out');
+
+        httpTesting.expectOne(session).flush(null);
+        await pass();
+        expect(httpTesting.expectOne(sendCode).request.body).toEqual({ email: 'bea@example.com' });
+      });
+
       it('sends its code when another tab found that it had expired', async () => {
         await render({ account: ana });
         await click(button('Crear'));

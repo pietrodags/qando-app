@@ -1160,6 +1160,8 @@ describe('Session', () => {
     });
 
     it('keeps no management link of an event answered once another tab signed out', async () => {
+      // Somebody has signed in there since.
+      document.cookie = `${signedInMark}=1; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
       const token = tokens.toSend('{"title":"Cena de verano"}', ana.email);
@@ -1168,9 +1170,12 @@ describe('Session', () => {
       await vi.waitFor(() => {
         expect(session.account()).toBeNull();
       });
+      httpTesting.expectOne(sessionUrl).flush(luis);
+      await settle();
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });
 
     it('tells them to ask again once a code signed in', async () => {

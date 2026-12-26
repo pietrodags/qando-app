@@ -367,6 +367,7 @@ export class WizardFinish {
     this.failed.set(false);
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
+    const emailAsked = this.nobodySignedIn();
     const signOuts = this.session.signOuts();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
@@ -389,6 +390,8 @@ export class WizardFinish {
     }
     // No page waits for a code any more.
     if (this.destroyRef.destroyed) return null;
+    // Signed out meanwhile: the step asks for the email first.
+    if (!emailAsked && this.session.signOuts() !== signOuts) return null;
     const expired = account ?? shown;
     // Pressed before it was known who is signed in: the form did not check the email.
     if (!expired && this.noAddress()) {
@@ -400,7 +403,6 @@ export class WizardFinish {
       await this.sendCode(this.ending().email, false);
       return null;
     }
-    if (this.session.signOuts() !== signOuts) return null;
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
     await this.sendCode(expired.email, true);
     return null;
