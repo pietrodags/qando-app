@@ -28,7 +28,6 @@ const cena: StoredOrganizerEvent = {
   note: 'Traed algo de postre',
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'named',
   state: 'open',
   closesAt: new Date('2026-07-01T21:59:59.999Z'),
@@ -49,7 +48,6 @@ const partido: StoredOrganizerEvent = {
   note: null,
   deadline: '2026-06-18',
   timeZone: 'Europe/Madrid',
-  anonymous: true,
   voterIdentity: 'anonymous',
   state: 'confirmed',
   closesAt: new Date('2026-06-14T10:00:00Z'),
@@ -164,7 +162,6 @@ function anas(
   return {
     Ev3nt: owned('ana', 'Ev3nt', {
       ...cena,
-      anonymous: true,
       voterIdentity: 'anonymous',
       options,
       votes: votes.map((states) => ({ name: null, votes: states })),
@@ -173,7 +170,7 @@ function anas(
   };
 }
 
-const named = { anonymous: false, voterIdentity: 'named' } as const;
+const named = { voterIdentity: 'named' } as const;
 
 const notDone = (text: string) => ({ content: [{ type: 'text', text }], isError: true });
 
@@ -297,11 +294,7 @@ describe('"Ver un evento" (read_event)', () => {
   });
 
   it('says that each email votes only once in an event that asks for it', async () => {
-    const events = anas([july6, july10], [], {
-      anonymous: false,
-      voterIdentity: 'verified',
-      note: null,
-    });
+    const events = anas([july6, july10], [], { voterIdentity: 'verified', note: null });
 
     expect((await words('ana', 'Ev3nt', events)).split('\n').slice(1, 4)).toEqual([
       'Enlace para votar: https://qando.test/vote/Ev3nt',

@@ -151,7 +151,7 @@ describe('GET /api/results/:resultsId against PostgreSQL', () => {
   it('shows no names on an anonymous event', async () => {
     const seeded = await seedEvent(db, {
       ...cena,
-      anonymous: true,
+      voterIdentity: 'anonymous',
       votes: [{ states: ['preferred', 'available', 'unavailable'] }],
     });
 

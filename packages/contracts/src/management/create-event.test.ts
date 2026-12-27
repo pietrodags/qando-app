@@ -14,7 +14,7 @@ const cena = {
   organizerName: 'Ana',
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
-  anonymous: false,
+  voterIdentity: 'named',
   options: [
     { dates: { kind: 'single', date: '2026-07-06' }, time: null },
     { dates: { kind: 'range', start: '2026-07-10', end: '2026-07-12' }, time: null },
@@ -43,7 +43,7 @@ describe('create event contract', () => {
     ['a time zone the runtime does not know', { ...cena, timeZone: 'Europe/Atlantis' }],
     ['a time zone written as an offset', { ...cena, timeZone: '-02:00' }],
     ['a deadline that is no calendar date', { ...cena, deadline: '1 July' }],
-    ['no anonymous switch', { ...cena, anonymous: undefined }],
+    ['nothing on what it asks of its voters', { ...cena, voterIdentity: undefined }],
     ['voters who say who they are in no known way', { ...cena, voterIdentity: 'secret' }],
     ['a note that is no text', { ...cena, note: 5 }],
     ['no options', { ...cena, options: undefined }],
@@ -57,6 +57,11 @@ describe('create event contract', () => {
     ['a sign-in code', { ...cena, verification: { email: 'ana@example.com', code: '123456' } }],
   ])('rejects a body with %s', (_name, body) => {
     expect(createEventBodySchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each(['anonymous', 'named', 'verified'])('takes voters who are %s', (voterIdentity) => {
+    const body = { ...cena, voterIdentity };
+    expect(createEventBodySchema.parse(body)).toEqual(body);
   });
 
   it.each([

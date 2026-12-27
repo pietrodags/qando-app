@@ -1,9 +1,10 @@
 import { countCharacters } from './characters.js';
+import type { VoterIdentity } from './voter-identity.js';
 
 export type VoteState = 'available' | 'preferred' | 'unavailable';
 
 export interface VotingEvent {
-  readonly anonymous: boolean;
+  readonly voterIdentity: VoterIdentity;
   readonly optionIds: readonly string[];
 }
 
@@ -46,7 +47,7 @@ export function validateVote(event: VotingEvent, input: VoteInput): VoteValidati
   if (Object.keys(input.votes).some((optionId) => !offered.has(optionId))) {
     return { status: 'other-options' };
   }
-  const name = event.anonymous ? null : (input.name ?? '').trim();
+  const name = event.voterIdentity === 'anonymous' ? null : (input.name ?? '').trim();
   const problems = [
     ...nameProblems(name, input.name),
     ...optionProblems(event.optionIds, input.votes),

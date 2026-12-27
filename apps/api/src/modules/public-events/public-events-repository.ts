@@ -1,4 +1,3 @@
-import { voterIdentityOf } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { optionFromRow } from '../../db/option-row.js';
@@ -15,7 +14,6 @@ export function createPublicEvents(db: Database): PublicEvents {
           note: true,
           deadline: true,
           timeZone: true,
-          anonymous: true,
           voterIdentity: true,
           state: true,
           closesAt: true,
@@ -32,7 +30,6 @@ export function createPublicEvents(db: Database): PublicEvents {
           status: 'found',
           event: {
             ...shown,
-            voterIdentity: voterIdentityOf(event),
             organizerName: owner.name,
             options: offered.map(optionFromRow),
             confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,

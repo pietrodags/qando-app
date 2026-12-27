@@ -1,6 +1,7 @@
 import { createEventBodySchema, proposedOptionSchema, voterIdentitySchema } from '@qando/contracts';
 import {
   onQuarter,
+  voterIdentityOf,
   type NewEventProblem,
   type OrganizerNameProblem,
   type ProposedOption,
@@ -28,7 +29,7 @@ const askedSchema = z.object({
     .meta({ description: described.voterIdentity }),
   // An application may keep the list of tools it read long ago, and ask for an anonymous vote
   // with it: left out, that event would ask for names.
-  anonymous: body.anonymous.optional().meta({ description: described.anonymous }),
+  anonymous: z.boolean().optional().meta({ description: described.anonymous }),
 });
 
 const createdSchema = z.object({ id: z.string(), title: z.string(), votingLink: z.url() });
@@ -45,8 +46,14 @@ export function createEventTool(
     effect: 'adds',
     input: askedSchema,
     data: createdSchema,
-    answer: async ({ accountId }, { anonymous = false, ...event }) => {
-      const creation = await createEventOnce(newEvents, accountId, { ...event, anonymous }, now());
+    answer: async ({ accountId }, { anonymous, ...event }) => {
+      const voterIdentity = voterIdentityOf({ anonymous, voterIdentity: event.voterIdentity });
+      const creation = await createEventOnce(
+        newEvents,
+        accountId,
+        { ...event, voterIdentity },
+        now(),
+      );
       switch (creation.status) {
         case 'created': {
           const { title, organizerName, links } = creation;

@@ -163,7 +163,7 @@ describe('seedEvent against PostgreSQL', () => {
   it('stores an anonymous event and its votes without names', async () => {
     const seeded = await seedEvent(db, {
       ...cena,
-      anonymous: true,
+      voterIdentity: 'anonymous',
       votes: [{ states: ['available', 'available', 'preferred'] }],
     });
 
@@ -172,7 +172,7 @@ describe('seedEvent against PostgreSQL', () => {
       .get(`/api/public/events/${seeded.publicId}/participations/mine`)
       .set('X-Vote-Token', seeded.votes[0]!.token);
 
-    expect(event.body).toMatchObject({ anonymous: true });
+    expect(event.body).toMatchObject({ voterIdentity: 'anonymous' });
     expect(vote.body).not.toHaveProperty('name');
   });
 
@@ -307,7 +307,7 @@ describe('seedEvent against PostgreSQL', () => {
   it('reads the votes of anonymous events without a name', async () => {
     const seeded = await seedEvent(db, {
       ...cena,
-      anonymous: true,
+      voterIdentity: 'anonymous',
       votes: [{ states: ['available', 'available', 'preferred'] }],
     });
 

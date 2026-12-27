@@ -23,7 +23,6 @@ const cena: StoredPublicEvent = {
   note: null,
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'named',
   state: 'open',
   closesAt,
@@ -31,7 +30,7 @@ const cena: StoredPublicEvent = {
   confirmedOption: null,
 };
 
-const unnamedCena: StoredPublicEvent = { ...cena, anonymous: true, voterIdentity: 'anonymous' };
+const unnamedCena: StoredPublicEvent = { ...cena, voterIdentity: 'anonymous' };
 
 const luisToken = 'kQ7vZ2xT9bLm4Np0Rs8wYA';
 const evaToken = 'Zx81pQ0aLm3Nv7Rt5Ws2Yb';

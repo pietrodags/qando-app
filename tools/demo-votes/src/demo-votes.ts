@@ -228,7 +228,8 @@ function refuseUnvotable(event: PublicEvent): PublicEvent {
 async function vote(event: PublicEvent, request: Request, edges: Edges): Promise<number> {
   const names = request.names ?? DEFAULT_NAMES.slice(0, request.people);
   const voters = names.length;
-  const labels = event.anonymous ? names.map((_, index) => texts.person(index + 1)) : names;
+  const anonymous = event.voterIdentity === 'anonymous';
+  const labels = anonymous ? names.map((_, index) => texts.person(index + 1)) : names;
   const width = Math.max(...labels.map((label) => label.length));
   const plan = planVotes(event.options, voters, winnerOf(event, request.winner));
   printPlan(event, plan, voters, edges);
@@ -236,7 +237,7 @@ async function vote(event: PublicEvent, request: Request, edges: Edges): Promise
   const url = request.origin + urlOf(castVoteEndpoint, { id: request.id });
   for (const [voter, votes] of plan.votes.entries()) {
     const label = labels[voter] ?? '';
-    const body = event.anonymous ? { votes } : { name: label, votes };
+    const body = anonymous ? { votes } : { name: label, votes };
     const stop = await sent(url, body, label, request.origin, edges);
     if (stop !== undefined) {
       edges.print('');
@@ -262,7 +263,7 @@ function winnerOf(event: PublicEvent, value: string | undefined): Option {
 
 function printPlan(event: PublicEvent, plan: VotePlan<Option>, voters: number, edges: Edges): void {
   const header = texts.header(event.title, event.organizerName, event.options.length, voters);
-  edges.print(event.anonymous ? `${header} ${texts.anonymous}` : header);
+  edges.print(event.voterIdentity === 'anonymous' ? `${header} ${texts.anonymous}` : header);
   for (const [index, option] of event.options.entries()) {
     const role =
       option === plan.winner

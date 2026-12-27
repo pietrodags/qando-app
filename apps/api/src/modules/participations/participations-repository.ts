@@ -1,4 +1,4 @@
-import { voterIdentityOf, type ValidVote } from '@qando/domain';
+import type { ValidVote } from '@qando/domain';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import {
@@ -59,7 +59,6 @@ export function ballotIn(tx: Queries): Ballot {
       const [event] = await tx
         .select({
           id: events.id,
-          anonymous: events.anonymous,
           voterIdentity: events.voterIdentity,
           state: events.state,
           closesAt: events.closesAt,
@@ -77,7 +76,6 @@ export function ballotIn(tx: Queries): Ballot {
           status: 'found',
           event: {
             ...event,
-            voterIdentity: voterIdentityOf(event),
             optionIds: offered.map((option) => option.id),
           },
         };

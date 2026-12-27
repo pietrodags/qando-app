@@ -171,7 +171,6 @@ test('the round ✓ that closes a modal sinks under the mouse', async ({ page })
         note: null,
         deadline: '2026-07-01',
         timeZone: 'Europe/Madrid',
-        anonymous: false,
         voterIdentity: 'named',
         state: 'open',
         options: [range('2026-07-07', '2026-07-10'), range('2026-07-08', '2026-07-11')],

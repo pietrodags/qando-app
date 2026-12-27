@@ -347,9 +347,12 @@ export const events = pgTable(
      * in `timeZone`, or the moment its organizer closed it.
      */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
-    anonymous: boolean('anonymous').notNull(),
-    /** Null on an event stored with `anonymous` alone: read it with `voterIdentityOf`. */
-    voterIdentity: voterIdentity('voter_identity'),
+    voterIdentity: voterIdentity('voter_identity').notNull(),
+    /**
+     * Nothing reads it here: it is written for the version of the API that still serves while this
+     * one starts, and for going back to it.
+     */
+    anonymous: boolean('anonymous'),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },

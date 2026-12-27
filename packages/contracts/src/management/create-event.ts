@@ -38,10 +38,14 @@ export const createEventBodySchema = z
       description:
         'At most 150 characters as people see them, once trimmed; empty or only spaces is no note.',
     }),
-    anonymous: z.boolean().meta({ description: 'Whether participants vote without a name.' }),
+    anonymous: z.boolean().optional().meta({
+      deprecated: true,
+      description:
+        'The older way to say `voterIdentity`: alone, true asks for `anonymous` voters and false for `named` ones; beside it, it must be true exactly when that is `anonymous`.',
+    }),
     voterIdentity: voterIdentitySchema.optional().meta({
       description:
-        'What the event asks of its voters. Left out, it is what `anonymous` says: `anonymous` or `named`. It must agree with it: `anonymous` exactly when that is true.',
+        'What the event asks of its voters. Left out, it is what `anonymous` says; one of the two has to be sent.',
     }),
     options: z.array(proposedOptionSchema).meta({
       description:
@@ -50,7 +54,9 @@ export const createEventBodySchema = z
   })
   .refine(
     ({ anonymous, voterIdentity }) =>
-      voterIdentity === undefined || (voterIdentity === 'anonymous') === anonymous,
+      voterIdentity === undefined
+        ? anonymous !== undefined
+        : anonymous === undefined || (voterIdentity === 'anonymous') === anonymous,
     { path: ['voterIdentity'] },
   )
   .meta({

@@ -3,22 +3,18 @@ import { voterIdentityOf } from './voter-identity.js';
 
 describe('voterIdentityOf', () => {
   it.each([
-    ['anonymous', true, null],
-    ['named', false, null],
-    ['anonymous', true, undefined],
-    ['named', false, undefined],
-  ])(
-    'is %s where `anonymous` is %s and nothing else is told (%s)',
-    (identity, anonymous, untold) => {
-      expect(voterIdentityOf({ anonymous, voterIdentity: untold })).toBe(identity);
-    },
-  );
-
-  it.each([
     ['anonymous', true],
     ['named', false],
-    ['verified', false],
-  ] as const)('is the one told: %s', (voterIdentity, anonymous) => {
+    ['named', undefined],
+  ])('is %s where only `anonymous` may be told, as %s', (identity, anonymous) => {
+    expect(voterIdentityOf({ anonymous })).toBe(identity);
+  });
+
+  it.each([
+    ['anonymous', false],
+    ['named', true],
+    ['verified', undefined],
+  ] as const)('is the one told, %s, whatever `anonymous` says', (voterIdentity, anonymous) => {
     expect(voterIdentityOf({ anonymous, voterIdentity })).toBe(voterIdentity);
   });
 });

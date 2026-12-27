@@ -6,8 +6,9 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
+import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
 
 describe('runMigrations', () => {
@@ -422,6 +423,96 @@ describe('the migration that keeps one consent per account and application', () 
     await expect(
       consent('again', 'ana', 'claude', '{events:read}', '2026-11-26T10:00:00Z'),
     ).rejects.toMatchObject({ code: '23505' });
+  });
+});
+
+describe('the migration that has every event say what it asks of its voters', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let earlier: string;
+
+  beforeEach(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    earlier = await migrationsBefore('0017_voter_identity_of_every_event');
+    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
+    );
+  });
+
+  afterEach(async () => {
+    await pool.end();
+    await database.drop();
+    await rm(earlier, { recursive: true, force: true });
+  });
+
+  const eventAsking = (title: string, anonymous: boolean | null, voterIdentity: string | null) =>
+    pool.query(
+      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_email,
+         title, time_zone, deadline, closes_at, anonymous, voter_identity)
+       VALUES ('ana', $1, $2, $3, 'ana@example.com', $4, 'Europe/Madrid', '2026-12-01',
+         '2026-12-01T22:59:59.999Z', $5, $6)`,
+      [randomUUID(), randomUUID(), randomUUID(), title, anonymous, voterIdentity],
+    );
+
+  const asked = async () => {
+    const stored = await pool.query<{ title: string; voter_identity: string }>(
+      'SELECT title, voter_identity FROM events ORDER BY title',
+    );
+    return stored.rows;
+  };
+
+  it('reads it from `anonymous` for the events stored with that alone, and changes no other', async () => {
+    await eventAsking('Boda', true, null);
+    await eventAsking('Cena', false, null);
+    await eventAsking('Partido', false, 'named');
+    await eventAsking('Regalo', true, 'anonymous');
+    await eventAsking('Viaje', false, 'verified');
+
+    await runMigrations(pool);
+
+    expect(await asked()).toEqual([
+      { title: 'Boda', voter_identity: 'anonymous' },
+      { title: 'Cena', voter_identity: 'named' },
+      { title: 'Partido', voter_identity: 'named' },
+      { title: 'Regalo', voter_identity: 'anonymous' },
+      { title: 'Viaje', voter_identity: 'verified' },
+    ]);
+  });
+
+  it('takes after it an event without `anonymous`, one with both from the version of the API before, and none that does not say it', async () => {
+    await runMigrations(pool);
+
+    await eventAsking('Boda', null, 'verified');
+    await eventAsking('Regalo', true, 'anonymous');
+    await expect(eventAsking('Cena', false, null)).rejects.toMatchObject({
+      code: '23502',
+      column: 'voter_identity',
+    });
+
+    expect(await asked()).toHaveLength(2);
+  });
+
+  it('has a vote sent meanwhile wait for it, and fails neither', async () => {
+    await eventAsking('Boda', true, null);
+    await eventAsking('Cena', false, null);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(`SELECT id FROM events WHERE title = 'Cena' FOR UPDATE`);
+      const migrating = runMigrations(pool);
+      await waitingInTheDatabase(pool, 1);
+      const voting = pool.query(`SELECT voter_identity FROM events WHERE title = 'Boda' FOR SHARE`);
+      const both = Promise.all([voting, migrating]);
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      expect((await both)[0].rows).toEqual([{ voter_identity: 'anonymous' }]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
   });
 });
 

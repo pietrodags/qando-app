@@ -30,7 +30,7 @@ const cena: EventInput = {
   organizerName: 'Ana',
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
-  anonymous: false,
+  voterIdentity: 'named',
   options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
 };
 

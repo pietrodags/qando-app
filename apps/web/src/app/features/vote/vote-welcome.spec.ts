@@ -15,7 +15,6 @@ const cenaDeVerano: PublicEvent = {
   note: 'Traed algo de picar.',
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'named',
   state: 'open',
   options: [
@@ -156,7 +155,6 @@ describe('VoteWelcome', () => {
     const fixture = TestBed.createComponent(VoteWelcome);
     fixture.componentRef.setInput('event', {
       ...cenaDeVerano,
-      anonymous: true,
       voterIdentity: 'anonymous',
     });
     fixture.componentRef.setInput('notice', 'unknownLink');
@@ -171,7 +169,7 @@ describe('VoteWelcome', () => {
   });
 
   it('asks the page for the next step when the voter wants to choose', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+    const fixture = await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
     let chosen = 0;
     fixture.componentInstance.choose.subscribe(() => (chosen += 1));
 
@@ -181,7 +179,7 @@ describe('VoteWelcome', () => {
   });
 
   it('asks the page to send the quick vote when the voter fits in with the majority', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+    const fixture = await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
     let quick = 0;
     fixture.componentInstance.quickVote.subscribe(() => (quick += 1));
 
@@ -191,7 +189,7 @@ describe('VoteWelcome', () => {
   });
 
   it('disables both choices while the quick vote is on its way', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+    const fixture = await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
 
     fixture.componentRef.setInput('sending', true);
     await fixture.whenStable();
@@ -200,7 +198,7 @@ describe('VoteWelcome', () => {
   });
 
   it('says under the choices when the quick vote could not be sent', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+    const fixture = await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
     expect(element(fixture).querySelector('[role="alert"]')).toBeNull();
 
     fixture.componentRef.setInput('quickVoteFailure', { kind: 'failed' });
@@ -212,7 +210,7 @@ describe('VoteWelcome', () => {
   });
 
   it('holds both choices while the API limits the requests, saying for how long', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+    const fixture = await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
 
     fixture.componentRef.setInput('quickVoteFailure', { kind: 'limited', seconds: 42 });
     await fixture.whenStable();
@@ -398,7 +396,6 @@ describe('VoteWelcome', () => {
     it('does not ask for a name and says the vote is anonymous', async () => {
       const fixture = await render({
         ...cenaDeVerano,
-        anonymous: true,
         voterIdentity: 'anonymous',
       });
 
@@ -409,7 +406,7 @@ describe('VoteWelcome', () => {
     });
 
     it('has no field to put the cursor in, even from 650 px', async () => {
-      await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
+      await render({ ...cenaDeVerano, voterIdentity: 'anonymous' });
 
       expect(document.activeElement).toBe(document.body);
       expect(errors).toEqual([]);
@@ -418,7 +415,6 @@ describe('VoteWelcome', () => {
     it('enables both choices at once', async () => {
       const fixture = await render({
         ...cenaDeVerano,
-        anonymous: true,
         voterIdentity: 'anonymous',
       });
 

@@ -34,7 +34,6 @@ const cena = (voterIdentity: VoterIdentity = 'verified'): StoredPublicEvent => (
   note: null,
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: voterIdentity === 'anonymous',
   voterIdentity,
   state: 'open',
   closesAt: new Date('2026-07-01T21:59:59.999Z'),

@@ -57,7 +57,6 @@ export function deleteParticipant(
       .select({
         id: events.id,
         title: events.title,
-        anonymous: events.anonymous,
         voterIdentity: events.voterIdentity,
       })
       .from(events)
@@ -71,7 +70,9 @@ export function deleteParticipant(
       return cancelled ? { outcome: 'cancelled', title: cancelled.title } : { outcome: 'no event' };
     }
     const { title } = event;
-    if ('name' in request && event.anonymous) return { outcome: 'anonymous', title };
+    if ('name' in request && event.voterIdentity === 'anonymous') {
+      return { outcome: 'anonymous', title };
+    }
     if ('email' in request && event.voterIdentity !== 'verified') {
       return { outcome: 'no email', title };
     }

@@ -18,7 +18,6 @@ const cena: StoredPublicEvent = {
   note: 'En el sitio de siempre',
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'named',
   state: 'open',
   closesAt,
@@ -53,6 +52,21 @@ describe('GET /api/public/events/:id', () => {
       confirmedOption: null,
     });
   });
+
+  it.each([
+    ['anonymous', true],
+    ['named', false],
+    ['verified', false],
+  ] as const)(
+    'tells what it asks of its voters, %s, with `anonymous` for a page already open',
+    async (voterIdentity, anonymous) => {
+      const app = appWith({ k3P9x: { status: 'found', event: { ...cena, voterIdentity } } });
+
+      const response = await read(app, 'k3P9x');
+
+      expect(response.body).toMatchObject({ voterIdentity, anonymous });
+    },
+  );
 
   it('reads the event of the link it was given', async () => {
     const app = appWith({

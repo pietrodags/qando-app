@@ -83,7 +83,7 @@ describe('database schema', () => {
         timeZone: 'Europe/Madrid',
         deadline: '2026-12-01',
         closesAt: new Date('2026-12-01T22:59:59Z'),
-        anonymous: false,
+        voterIdentity: 'named',
         ...values,
       })
       .returning();
@@ -185,7 +185,7 @@ describe('database schema', () => {
   });
 
   it('stores an anonymous participation without a name', async () => {
-    const event = await insertEvent({ anonymous: true });
+    const event = await insertEvent({ voterIdentity: 'anonymous' });
 
     const participation = await insertParticipation(event.id, null);
 
@@ -193,13 +193,6 @@ describe('database schema', () => {
   });
 
   describe('events that ask their voters for an email', () => {
-    it('an event says who its voters are only when it is told', async () => {
-      const { voterIdentity } = await insertEvent({ voterIdentity: 'verified' });
-
-      expect(voterIdentity).toBe('verified');
-      expect((await insertEvent()).voterIdentity).toBeNull();
-    });
-
     it.each([
       ['an anonymous event that asks for a name', true, 'named'],
       ['an anonymous event that asks for an email', true, 'verified'],

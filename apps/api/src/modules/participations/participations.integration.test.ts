@@ -64,7 +64,7 @@ describe('participations against PostgreSQL', () => {
         timeZone: 'Europe/Madrid',
         deadline: '2026-07-01',
         closesAt,
-        anonymous: false,
+        voterIdentity: 'named',
         ...values,
       })
       .returning();
@@ -111,7 +111,7 @@ describe('participations against PostgreSQL', () => {
   });
 
   it('stores no name on an anonymous event', async () => {
-    const { event, july6, july10 } = await storeCena({ anonymous: true });
+    const { event, july6, july10 } = await storeCena({ voterIdentity: 'anonymous' });
 
     const response = await vote(event.publicId, token(), {
       votes: { [july6.id]: 'unavailable', [july10.id]: 'available' },

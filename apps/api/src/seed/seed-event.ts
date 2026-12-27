@@ -42,8 +42,7 @@ export interface EventSeed {
   readonly deadline: string;
   /** IANA name; `Europe/Madrid` when left out. */
   readonly timeZone?: string;
-  readonly anonymous?: boolean;
-  /** Told only where `anonymous` does not say it: an event that asks its voters for an email. */
+  /** `named` when left out. */
   readonly voterIdentity?: VoterIdentity;
   readonly note?: string;
   readonly organizer?: { readonly name: string; readonly email: string };
@@ -80,8 +79,7 @@ export interface SeededEvent {
 
 /**
  * In one transaction: a seed that breaks a rule of the database (two preferred options, a
- * degenerate range) stores nothing. A cancelled event is stored as what is left of one: its title
- * behind its links.
+ * degenerate range) stores nothing.
  */
 export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEvent> {
   const links = {
@@ -101,6 +99,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
   const outcome = seed.outcome;
   const organizer = seed.organizer ?? { name: 'Ana', email: 'ana@example.com' };
   const closesAt = closingInstant(seed.deadline, timeZone);
+  const voterIdentity = seed.voterIdentity ?? 'named';
   return db.transaction(async (tx) => {
     const ownerId = await ownerOf(tx, organizer);
     const { id: eventId } = onlyRow(
@@ -117,8 +116,8 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           timeZone,
           deadline: seed.deadline,
           closesAt,
-          anonymous: seed.anonymous ?? false,
-          voterIdentity: seed.voterIdentity ?? null,
+          voterIdentity,
+          anonymous: voterIdentity === 'anonymous',
           createdAt: seed.createdAt,
           state:
             outcome === 'closed early' ? 'closed' : outcome === undefined ? 'open' : 'confirmed',
