@@ -29,42 +29,66 @@ describe('ManagementTokens', () => {
   });
 
   it('keeps one token per event, for every tab and after a reload', () => {
-    tokens().keep('k3Jd9', 'token-of-cena');
-    tokens().keep('Re0YV', 'token-of-cafe');
+    tokens().claim('k3Jd9', 'token-of-cena-de-verano');
+    tokens().claim('Re0YV', 'token-of-cafe-con-leche');
 
-    expect(tokens().of('k3Jd9')).toBe('token-of-cena');
-    expect(tokens().of('Re0YV')).toBe('token-of-cafe');
+    expect(tokens().of('k3Jd9')).toBe('token-of-cena-de-verano');
+    expect(tokens().of('Re0YV')).toBe('token-of-cafe-con-leche');
   });
 
   it('holds none for an event whose link this browser never opened', () => {
-    tokens().keep('k3Jd9', 'token-of-cena');
+    tokens().claim('k3Jd9', 'token-of-cena-de-verano');
 
     expect(tokens().of('Re0YV')).toBeNull();
   });
 
   it('replaces the token kept before for the event', () => {
     const page = tokens();
-    page.keep('k3Jd9', 'old-token');
-    page.keep('k3Jd9', 'new-token');
+    page.claim('k3Jd9', 'old-token-of-the-dinner');
+    page.claim('k3Jd9', 'new-token-of-the-dinner');
 
-    expect(page.of('k3Jd9')).toBe('new-token');
-    expect(tokens().of('k3Jd9')).toBe('new-token');
+    expect(page.of('k3Jd9')).toBe('new-token-of-the-dinner');
+    expect(tokens().of('k3Jd9')).toBe('new-token-of-the-dinner');
+  });
+
+  it.each([
+    ['cut short', 'token-of-cena'],
+    ['empty', ''],
+    ['with characters no token has', 'token-of-cena-de-verano='],
+  ])('takes no token %s from a link, and keeps the one held before', (_name, broken) => {
+    const page = tokens();
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+
+    page.claim('k3Jd9', broken);
+
+    expect(page.of('k3Jd9')).toBe('token-of-cena-de-verano');
+    expect(page.claims()).toBe(1);
+  });
+
+  it('counts the links taken, for a page that shows their event', () => {
+    const page = tokens();
+    expect(page.claims()).toBe(0);
+
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+
+    expect(page.claims()).toBe(2);
   });
 
   it('keeps the token on the page alone when the browser refuses its storage', () => {
     refuseStorage('setItem', 'getItem');
     const page = tokens();
-    page.keep('k3Jd9', 'token-of-cena');
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
 
-    expect(page.of('k3Jd9')).toBe('token-of-cena');
+    expect(page.of('k3Jd9')).toBe('token-of-cena-de-verano');
     expect(page.of('Re0YV')).toBeNull();
     expect(tokens().of('k3Jd9')).toBeNull();
   });
 
   it('forgets every token, also for the page that kept them', () => {
     const page = tokens();
-    page.keep('k3Jd9', 'token-of-cena');
-    page.keep('Re0YV', 'token-of-cafe');
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+    page.claim('Re0YV', 'token-of-cafe-con-leche');
 
     tokens().forgetStored();
 
@@ -78,8 +102,8 @@ describe('ManagementTokens', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
     const page = tokens();
-    page.keep('k3Jd9', 'token-of-cena');
-    expect(page.of('k3Jd9')).toBe('token-of-cena');
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+    expect(page.of('k3Jd9')).toBe('token-of-cena-de-verano');
 
     page.forgetInThisTab();
 
@@ -90,7 +114,7 @@ describe('ManagementTokens', () => {
     localStorage.setItem('qando.voteToken.k3Jd9', 'vote-token');
     localStorage.setItem('qando.voteToken.k3Jd9.fromLink', 'vote-token');
     localStorage.setItem('other', 'value');
-    tokens().keep('k3Jd9', 'token-of-cena');
+    tokens().claim('k3Jd9', 'token-of-cena-de-verano');
 
     tokens().forgetStored();
 
@@ -102,8 +126,8 @@ describe('ManagementTokens', () => {
 
   it('forgets the tokens it can when one cannot be removed', () => {
     const page = tokens();
-    page.keep('k3Jd9', 'token-of-cena');
-    page.keep('Re0YV', 'token-of-cafe');
+    page.claim('k3Jd9', 'token-of-cena-de-verano');
+    page.claim('Re0YV', 'token-of-cafe-con-leche');
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
@@ -132,10 +156,13 @@ describe('ManagementTokens', () => {
   describe('of an event being created', () => {
     const cena = 'dR4fT0fC3n4D3v3r4n0_-1-cena';
     const cafe = 'dR4fT0fC3n4D3v3r4n0_-1-cafe';
-    const ana = 'ana@example.com';
+
+    function signedInAs(mark: string): void {
+      document.cookie = `${signedInMark}=${mark}; path=/`;
+    }
 
     beforeEach(() => {
-      document.cookie = `${signedInMark}=1; path=/`;
+      signedInAs('ana-signed-in');
     });
 
     afterEach(() => {
@@ -144,35 +171,38 @@ describe('ManagementTokens', () => {
 
     it('is a new one for each event', () => {
       const page = tokens();
-      const first = page.toSend(cena, ana);
+      const first = page.toSend(cena);
 
       expect(managementTokenSchema.safeParse(first).success).toBe(true);
-      expect(page.toSend(cafe, ana)).not.toBe(first);
+      expect(page.toSend(cafe)).not.toBe(first);
     });
 
     it('is the same while the same event is sent again', () => {
       const page = tokens();
 
-      expect(page.toSend(cena, ana)).toBe(page.toSend(cena, ana));
+      expect(page.toSend(cena)).toBe(page.toSend(cena));
     });
 
-    it('is a new one when another account sends the same event', () => {
+    it('is a new one when the same event is sent from another sign-in', () => {
       const page = tokens();
+      const first = page.toSend(cena);
 
-      expect(page.toSend(cena, ana)).not.toBe(page.toSend(cena, 'bea@example.com'));
+      signedInAs('bea-signed-in');
+
+      expect(page.toSend(cena)).not.toBe(first);
     });
 
     it('is a new one once the event sent is forgotten', () => {
       const page = tokens();
-      const first = page.toSend(cena, ana);
+      const first = page.toSend(cena);
 
       page.forgetSent();
 
-      expect(page.toSend(cena, ana)).not.toBe(first);
+      expect(page.toSend(cena)).not.toBe(first);
     });
 
     it('is nowhere in the browser until the event is created', () => {
-      tokens().toSend(cena, ana);
+      tokens().toSend(cena);
 
       expect(localStorage).toHaveLength(0);
       expect(sessionStorage).toHaveLength(0);
@@ -180,7 +210,7 @@ describe('ManagementTokens', () => {
 
     it('is kept once the event is created, for every tab', () => {
       const page = tokens();
-      const token = page.toSend(cena, ana);
+      const token = page.toSend(cena);
 
       page.keepSent('k3Jd9', token);
 
@@ -190,8 +220,8 @@ describe('ManagementTokens', () => {
 
     it('is kept too when another event was sent meanwhile', () => {
       const page = tokens();
-      const token = page.toSend(cena, ana);
-      page.toSend(cafe, ana);
+      const token = page.toSend(cena);
+      page.toSend(cafe);
 
       page.keepSent('k3Jd9', token);
 
@@ -200,24 +230,47 @@ describe('ManagementTokens', () => {
 
     it('is not kept when the answer comes once the session ended, nor sent again', () => {
       const page = tokens();
-      const token = page.toSend(cena, ana);
+      const token = page.toSend(cena);
 
       page.forgetInThisTab();
       page.keepSent('k3Jd9', token);
 
       expect(page.of('k3Jd9')).toBeNull();
       expect(localStorage).toHaveLength(0);
-      expect(page.toSend(cena, ana)).not.toBe(token);
+      expect(page.toSend(cena)).not.toBe(token);
     });
 
-    it('is not kept when the answer comes before it is heard that another tab signed out', () => {
+    it.each([
+      { since: 'nobody else signed in', then: () => undefined },
+      {
+        since: 'somebody else signed in',
+        then: () => {
+          signedInAs('bea-signed-in');
+        },
+      },
+    ])(
+      'is not kept when the answer comes before it is heard that another tab signed out, $since',
+      ({ then }) => {
+        const page = tokens();
+        const token = page.toSend(cena);
+
+        // The server's answers change the mark in every tab at once.
+        removeSignedInMark();
+        then();
+        page.keepSent('k3Jd9', token);
+
+        expect(page.of('k3Jd9')).toBeNull();
+        expect(page.claims()).toBe(0);
+      },
+    );
+
+    it('is not kept in a browser with no mark, nor one never sent', () => {
       const page = tokens();
-      const token = page.toSend(cena, ana);
-
-      // The server's answer to a sign-out takes the mark away in every tab at once.
+      page.keepSent('Re0YV', 'token-of-cafe-con-leche');
       removeSignedInMark();
-      page.keepSent('k3Jd9', token);
+      page.keepSent('k3Jd9', page.toSend(cena));
 
+      expect(page.of('Re0YV')).toBeNull();
       expect(page.of('k3Jd9')).toBeNull();
     });
   });

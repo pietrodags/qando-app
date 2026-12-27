@@ -1,13 +1,14 @@
-import { Service } from '@angular/core';
+import { Service, signal } from '@angular/core';
+import { managementTokenSchema } from '@qando/contracts';
 import { newCapabilityToken } from '../api/capability-token';
-import { markedSignedIn } from './signed-in-mark';
+import { currentSignIn } from './signed-in-mark';
 
 const KEY_PREFIX = 'qando.managementToken.';
 
 interface SentEvent {
   readonly token: string;
   readonly idempotencyKey: string;
-  readonly account: string;
+  readonly signIn: string | null;
 }
 
 /**
@@ -19,7 +20,14 @@ interface SentEvent {
 export class ManagementTokens {
   private readonly unstored = new Map<string, string>();
   private sent: SentEvent | null = null;
-  private readonly awaited = new Set<string>();
+  /** By the token of each event sent, the sign-in it was sent from. */
+  private readonly awaited = new Map<string, string | null>();
+  private readonly claimCount = signal(0);
+  /**
+   * How many management links this page has taken: a page that shows an event reads it again
+   * when it grows, as when the full link is pasted over the refused page of its event.
+   */
+  readonly claims = this.claimCount.asReadonly();
 
   constructor() {
     try {
@@ -30,33 +38,35 @@ export class ManagementTokens {
     }
   }
 
-  keep(eventId: string, token: string): void {
-    try {
-      localStorage.setItem(KEY_PREFIX + eventId, token);
-      this.unstored.delete(eventId);
-    } catch {
-      this.unstored.set(eventId, token);
-    }
+  /** Takes the token of a management link; a malformed one (a link cut short) is ignored. */
+  claim(eventId: string, token: string): void {
+    if (!managementTokenSchema.safeParse(token).success) return;
+    this.keep(eventId, token);
+    this.claimCount.update((count) => count + 1);
   }
 
   /**
-   * The token to create an event with, for the account of that email: the same one while the event
-   * of the same idempotency key is sent again, as an answer lost on the way may be of an event
-   * created. On this page alone until `keepSent`: a reload or the end of the session loses it.
+   * The token to create an event with: the same one while the event of the same idempotency key is
+   * sent again from the same sign-in, as an answer lost on the way may be of an event created. On
+   * this page alone until `keepSent`: a reload or the end of the session loses it.
    */
-  toSend(idempotencyKey: string, account: string): string {
-    if (this.sent?.idempotencyKey !== idempotencyKey || this.sent.account !== account) {
-      this.sent = { token: newCapabilityToken(), idempotencyKey, account };
+  toSend(idempotencyKey: string): string {
+    const signIn = currentSignIn();
+    if (this.sent?.idempotencyKey !== idempotencyKey || this.sent.signIn !== signIn) {
+      this.sent = { token: newCapabilityToken(), idempotencyKey, signIn };
     }
     const { token } = this.sent;
-    this.awaited.add(token);
+    this.awaited.set(token, signIn);
     return token;
   }
 
-  /** For the answer to an event sent: keeps nothing when the session it was sent in has ended. */
+  /**
+   * For the answer to an event sent: keeps nothing when the session it was sent in has ended,
+   * whoever has signed in since.
+   */
   keepSent(eventId: string, token: string): void {
-    // The mark goes before this tab hears that another one has signed out.
-    if (this.awaited.has(token) && markedSignedIn()) this.keep(eventId, token);
+    const signIn = currentSignIn();
+    if (signIn !== null && this.awaited.get(token) === signIn) this.keep(eventId, token);
   }
 
   /** The next event sent takes a token of its own, even the same event. */
@@ -81,6 +91,15 @@ export class ManagementTokens {
       } catch {
         // The others are still removed.
       }
+    }
+  }
+
+  private keep(eventId: string, token: string): void {
+    try {
+      localStorage.setItem(KEY_PREFIX + eventId, token);
+      this.unstored.delete(eventId);
+    } catch {
+      this.unstored.set(eventId, token);
     }
   }
 }

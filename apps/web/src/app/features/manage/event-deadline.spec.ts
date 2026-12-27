@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { ManagedEvent } from '@qando/contracts';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { Motion } from '../../shared/ui/motion';
@@ -10,7 +11,7 @@ import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';
 import { literalValues } from '../../../styles/token-usage';
 import { EventDeadline } from './event-deadline';
-import { EventManagement, type Management } from './event-management';
+import type { Management } from './event-management';
 import deadlineStyles from './event-deadline.scss' with { loader: 'text' };
 
 const TOKEN = 'Zx81aB2cD4eF6gH8iJ0kLm';
@@ -93,7 +94,7 @@ describe('EventDeadline', () => {
   });
 
   async function render(event: ManagedEvent = cena, { open = true } = {}): Promise<void> {
-    TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
+    TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     fixture = TestBed.createComponent(Host);
     fixture.componentInstance.event.set(event);
     await fixture.whenStable();

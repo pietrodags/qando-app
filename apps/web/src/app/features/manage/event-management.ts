@@ -1,12 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Service, inject, signal } from '@angular/core';
+import { Service, inject } from '@angular/core';
 import {
   cancelEventEndpoint,
   changeDeadlineEndpoint,
   closeVotingEndpoint,
   confirmOptionEndpoint,
   managedEventEndpoint,
-  managementTokenSchema,
   replaceOptionsEndpoint,
   retryEmailEndpoint,
   type EmailState,
@@ -64,19 +63,6 @@ export type RetryAnswer = { readonly kind: 'retried'; readonly email: EmailState
 export class EventManagement {
   private readonly api = inject(ApiClient);
   private readonly tokens = inject(ManagementTokens);
-  private readonly claimCount = signal(0);
-  /**
-   * How many management links this page has taken: a page that shows an event reads it again
-   * when it grows, as when the full link is pasted over the refused page of its event.
-   */
-  readonly claims = this.claimCount.asReadonly();
-
-  /** A malformed token (a link cut short) is ignored. */
-  claim(eventId: string, token: string): void {
-    if (!managementTokenSchema.safeParse(token).success) return;
-    this.tokens.keep(eventId, token);
-    this.claimCount.update((count) => count + 1);
-  }
 
   async read(eventId: string): Promise<Management> {
     try {

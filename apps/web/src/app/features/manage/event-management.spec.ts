@@ -2,10 +2,10 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { ManagedEvent } from '@qando/contracts';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { EventManagement } from './event-management';
 
 const TOKEN = 'Zx81aB2cD4eF6gH8iJ0kLm';
-const OTHER_TOKEN = 'Yw92aB2cD4eF6gH8iJ0kLm';
 const july10 = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
 
 const cena: ManagedEvent = {
@@ -68,7 +68,7 @@ describe('EventManagement', () => {
 
   describe('read', () => {
     it('reads the event with the token of the management link this browser opened', async () => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
 
       const read = management().read('k3Jd9');
       const request = httpTesting.expectOne(managed);
@@ -92,7 +92,7 @@ describe('EventManagement', () => {
       [403, 'FORBIDDEN', 'another event’s token, or an event that does not exist'],
       [400, 'VALIDATION_FAILED', 'a malformed event ID'],
     ])('is refused on %i %s (%s)', async (status, code) => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
       const read = management().read('k3Jd9');
       httpTesting.expectOne(managed).flush(errorBody(code), { status, statusText: code });
 
@@ -100,7 +100,7 @@ describe('EventManagement', () => {
     });
 
     it('tells a cancelled event by its kept title', async () => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
       const read = management().read('k3Jd9');
       httpTesting
         .expectOne(managed)
@@ -130,70 +130,9 @@ describe('EventManagement', () => {
     });
   });
 
-  describe('claim', () => {
-    it('keeps one token per event', async () => {
-      management().claim('k3Jd9', TOKEN);
-      management().claim('Re0YV', OTHER_TOKEN);
-
-      void management().read('k3Jd9');
-      void management().read('Re0YV');
-
-      const first = httpTesting.expectOne(managed);
-      const second = httpTesting.expectOne('/api/events/Re0YV');
-      expect(first.request.headers.get('x-management-token')).toBe(TOKEN);
-      expect(second.request.headers.get('x-management-token')).toBe(OTHER_TOKEN);
-      first.flush(cena);
-      second.flush(cena);
-      await settle();
-    });
-
-    it('replaces the token held before: the link just opened wins', async () => {
-      management().claim('k3Jd9', OTHER_TOKEN);
-      management().claim('k3Jd9', TOKEN);
-
-      void management().read('k3Jd9');
-      const request = httpTesting.expectOne(managed);
-      expect(request.request.headers.get('x-management-token')).toBe(TOKEN);
-      request.flush(cena);
-      await settle();
-    });
-
-    it.each([
-      ['cut short', TOKEN.slice(0, 10)],
-      ['empty', ''],
-      ['with characters no token has', `${TOKEN.slice(0, 21)}=`],
-    ])('ignores a token %s, keeping the one held before', async (_name, broken) => {
-      management().claim('k3Jd9', TOKEN);
-      management().claim('k3Jd9', broken);
-
-      void management().read('k3Jd9');
-      const request = httpTesting.expectOne(managed);
-      expect(request.request.headers.get('x-management-token')).toBe(TOKEN);
-      request.flush(cena);
-      await settle();
-    });
-
-    it('keeps the token on this page when the browser refuses its storage', async () => {
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new DOMException('blocked', 'SecurityError');
-      });
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new DOMException('blocked', 'SecurityError');
-      });
-      const page = management();
-      page.claim('k3Jd9', TOKEN);
-
-      void page.read('k3Jd9');
-      const request = httpTesting.expectOne(managed);
-      expect(request.request.headers.get('x-management-token')).toBe(TOKEN);
-      request.flush(cena);
-      await settle();
-    });
-  });
-
   describe('confirm', () => {
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('confirms the option with the token and answers the confirmed event', async () => {
@@ -308,7 +247,7 @@ describe('EventManagement', () => {
   });
   describe('retry', () => {
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('asks the API to try the email again with the token, and answers the email’s new state', async () => {
@@ -385,7 +324,7 @@ describe('EventManagement', () => {
     const extended: ManagedEvent = { ...cena, deadline: '2026-07-03' };
 
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('sends the new deadline with the token and answers the event as the API leaves it', async () => {
@@ -450,7 +389,7 @@ describe('EventManagement', () => {
     const closed: ManagedEvent = { ...cena, state: 'closed', deadline: '2026-06-20' };
 
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('closes voting with the token and answers the event closed', async () => {
@@ -513,7 +452,7 @@ describe('EventManagement', () => {
     ] as const;
 
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('sends the options and those they replace with the token, and answers them saved', async () => {
@@ -575,7 +514,7 @@ describe('EventManagement', () => {
 
   describe('cancel', () => {
     beforeEach(() => {
-      management().claim('k3Jd9', TOKEN);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     });
 
     it('cancels the event with the token and answers it cancelled, with its title', async () => {

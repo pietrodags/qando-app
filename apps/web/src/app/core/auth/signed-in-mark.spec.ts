@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { CanMatchFn } from '@angular/router';
 import { signedInMark } from '@qando/contracts';
-import { unmarkedOnly } from './signed-in-mark';
+import { currentSignIn, unmarkedOnly } from './signed-in-mark';
 
 describe('unmarkedOnly', () => {
   function matches(): ReturnType<CanMatchFn> {
@@ -18,12 +18,13 @@ describe('unmarkedOnly', () => {
     expect(matches()).toBe(true);
   });
 
-  it.each([`${signedInMark}=1`, `a=b; ${signedInMark}=1`, `${signedInMark}=1; a=b`])(
+  it.each([`${signedInMark}=x_-1`, `a=b; ${signedInMark}=x_-1`, `${signedInMark}=x_-1; a=b`])(
     'keeps it from a browser that the server says is signed in: %s',
     (cookies) => {
       vi.spyOn(document, 'cookie', 'get').mockReturnValue(cookies);
 
       expect(matches()).toBe(false);
+      expect(currentSignIn()).toBe('x_-1');
     },
   );
 
@@ -33,6 +34,7 @@ describe('unmarkedOnly', () => {
       vi.spyOn(document, 'cookie', 'get').mockReturnValue(cookies);
 
       expect(matches()).toBe(true);
+      expect(currentSignIn()).toBeNull();
     },
   );
 });

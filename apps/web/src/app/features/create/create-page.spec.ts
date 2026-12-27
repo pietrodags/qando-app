@@ -985,6 +985,125 @@ describe('CreatePage', () => {
       expect(shown(fixture, 'event-title')).toBe('Cena de verano');
     });
 
+    describe('once somebody signs out', () => {
+      let otherTab: BroadcastChannel;
+
+      beforeEach(() => {
+        otherTab = new BroadcastChannel('qando.session');
+      });
+
+      afterEach(() => {
+        otherTab.close();
+      });
+
+      async function hear(message: 'signed-out' | 'expired'): Promise<void> {
+        const session = TestBed.inject(Session);
+        await session.signedIn();
+        void session.refresh();
+        TestBed.inject(HttpTestingController).expectOne('/api/auth/session').flush(ana);
+        await settle();
+        expect(session.account()).toEqual(ana);
+        otherTab.postMessage(message);
+        await vi.waitFor(() => {
+          expect(session.account()).toBeNull();
+        });
+      }
+
+      const ends = [
+        { where: 'here', end: signOut },
+        { where: 'in another tab', end: () => hear('signed-out') },
+      ];
+
+      it.each(ends)('$where, asks for the email anew and keeps the event', async ({ end }) => {
+        const fixture = await toLastStep(null);
+        await writeNote(fixture, 'Cenamos en casa de Marta.');
+        await type(fixture, 'event-email', 'ana@example.com');
+        void TestBed.inject(Session).refresh();
+        TestBed.inject(HttpTestingController).expectOne('/api/auth/session').flush(ana);
+        await settle();
+
+        await end();
+        await fixture.whenStable();
+
+        expect(shown(fixture, 'event-email')).toBe('');
+        expect(note(fixture).value).toBe('Cenamos en casa de Marta.');
+        const kept = TestBed.inject(WizardDrafts).opening();
+        expect(kept.details.title).toBe('Cena de verano');
+        expect(kept.ending.email).toBe('');
+      });
+
+      it.each(ends)('$where, forgets the name typed for the account', async ({ end }) => {
+        const fixture = await toLastStep(nameless);
+        expect(shown(fixture, 'organizer-name')).toBe('Ana');
+
+        await end();
+        await fixture.whenStable();
+
+        expect(TestBed.inject(WizardDrafts).opening().details).toEqual({
+          organizerName: '',
+          nameFor: '',
+          title: 'Cena de verano',
+        });
+      });
+
+      it('in another tab, waits for no code', async () => {
+        const fixture = await toLastStep(null);
+        await waitForCode(fixture);
+
+        otherTab.postMessage('signed-out');
+        await vi.waitFor(() => {
+          expect(TestBed.inject(Session).signOutsDone()).toBe(1);
+        });
+        await fixture.whenStable();
+
+        expect(shown(fixture, 'event-email')).toBe('');
+        expect(tabsOff(fixture)).toEqual([false, false]);
+      });
+
+      it('sends the code to the email typed, "Crear" pressed before', async () => {
+        const fixture = await toLastStep(null);
+        await type(fixture, 'event-email', 'ana@example.com');
+        void TestBed.inject(Session).refresh();
+        const http = TestBed.inject(HttpTestingController);
+        const asked = http.expectOne('/api/auth/session');
+        await press(fixture, /^Crear$/);
+
+        otherTab.postMessage('signed-out');
+        await vi.waitFor(() => {
+          expect(TestBed.inject(Session).signOutsDone()).toBe(1);
+        });
+        asked.flush(null);
+        await settle();
+
+        expect(
+          http.expectOne({ method: 'POST', url: '/api/auth/sign-in-code' }).request.body,
+        ).toEqual({ email: 'ana@example.com' });
+      });
+
+      it('keeps the name typed when the sign-out fails', async () => {
+        const fixture = await toLastStep(nameless);
+
+        const failed = TestBed.inject(Session).signOut();
+        TestBed.inject(HttpTestingController)
+          .expectOne('/api/auth/sign-out')
+          .flush(null, { status: 500, statusText: 'Server Error' });
+        await expect(failed).rejects.toBeDefined();
+        await fixture.whenStable();
+
+        expect(shown(fixture, 'organizer-name')).toBe('Ana');
+      });
+
+      it('keeps what was typed when the session only expired', async () => {
+        const fixture = await toLastStep(null);
+        await type(fixture, 'event-email', 'ana@example.com');
+
+        await hear('expired');
+        await fixture.whenStable();
+
+        expect(shown(fixture, 'event-email')).toBe('ana@example.com');
+      });
+    });
+
     it('comes back to the code waited for after a reload, the other steps closed', async () => {
       const left = await toLastStep(null);
       await waitForCode(left);

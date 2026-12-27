@@ -6,6 +6,7 @@ import {
   titleProblem,
 } from '@qando/domain';
 import { newCapabilityToken } from '../../core/api/capability-token';
+import { lastSignOut } from '../../core/auth/last-sign-out';
 import {
   type DateSelection,
   NO_DATES,
@@ -79,6 +80,17 @@ export function newDraft(): WizardDraft {
   };
 }
 
+/** What a sign-out leaves of each part that says who is making the event. */
+export const afterSignOut = {
+  details: (details: EventDetails): EventDetails => ({
+    ...details,
+    organizerName: '',
+    nameFor: '',
+  }),
+  ending: (ending: EventEnding): EventEnding => ({ ...ending, email: '' }),
+  code: (): null => null,
+};
+
 export interface HalfMadeEvent {
   /** Its title as written, without the spaces around it; `null` while it has none. */
   readonly title: string | null;
@@ -97,10 +109,7 @@ interface Said {
   readonly chosenDeadline: string | null;
 }
 
-/**
- * Without the name and the email of who sent it: the last step's "Cerrar sesión" takes them away
- * from the draft alone.
- */
+/** Without the name and the email of who sent it: a sign-out takes them from the draft alone. */
 interface Sent extends Said {
   readonly idempotencyKey: string;
   readonly phrase: string;
@@ -109,6 +118,8 @@ interface Sent extends Said {
 
 interface Kept {
   readonly version: number;
+  /** As it was when the draft was kept; missing in one of an earlier version of the web. */
+  readonly lastSignOut?: string | null;
   readonly draft: WizardDraft;
   readonly sent: readonly Sent[];
   readonly created: readonly string[];
@@ -271,15 +282,25 @@ function keptOf(id: string): Kept | null {
 function kept(): Kept | null {
   try {
     const found = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Kept | null;
-    return found?.version === VERSION ? found : null;
+    if (found?.version !== VERSION) return null;
+    if ((found.lastSignOut ?? null) === lastSignOut()) return found;
+    const { details, ending } = found.draft;
+    const draft = {
+      ...found.draft,
+      details: afterSignOut.details(details),
+      ending: afterSignOut.ending(ending),
+      code: afterSignOut.code(),
+    };
+    return { ...found, draft };
   } catch {
     return null;
   }
 }
 
-function store(entry: Omit<Kept, 'version'>): void {
+function store(entry: Omit<Kept, 'version' | 'lastSignOut'>): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...entry }));
+    const kept: Kept = { ...entry, version: VERSION, lastSignOut: lastSignOut() };
+    sessionStorage.setItem(KEY, JSON.stringify(kept));
   } catch {
     // Nothing kept: the page still holds the wizard.
   }

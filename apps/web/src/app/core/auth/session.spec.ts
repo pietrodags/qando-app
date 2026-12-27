@@ -6,6 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { lastSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { Session } from './session';
 
@@ -237,14 +238,14 @@ describe('Session', () => {
     it('ends the session on the server, then forgets the account and every management link', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       localStorage.setItem('qando.voteToken.k3Jd9', 'vote-token');
 
       const signedOut = session.signOut();
       const request = httpTesting.expectOne(signOutUrl);
       expect(request.request.method).toBe('POST');
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
       request.flush({ signedOut: true });
       await signedOut;
 
@@ -257,7 +258,7 @@ describe('Session', () => {
     it('keeps no management link of an event answered afterwards', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('key-of-cena', ana.email);
+      const token = tokens.toSend('key-of-cena');
 
       const signedOut = session.signOut();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
@@ -265,13 +266,13 @@ describe('Session', () => {
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
-      expect(tokens.toSend('key-of-cena', ana.email)).not.toBe(token);
+      expect(tokens.toSend('key-of-cena')).not.toBe(token);
     });
 
     it('fails, keeping the account and the links, when the server could not end the session', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const signedOut = session.signOut();
       httpTesting
@@ -283,7 +284,7 @@ describe('Session', () => {
 
       await expect(signedOut).rejects.toMatchObject({ status: 500 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -308,10 +309,14 @@ describe('Session', () => {
 
       const signedOut = session.signOut();
       expect(session.signOuts()).toBe(1);
+      expect(session.signOutsDone()).toBe(0);
+      expect(lastSignOut()).toBeNull();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
       await signedOut;
 
       expect(session.signOuts()).toBe(2);
+      expect(session.signOutsDone()).toBe(1);
+      expect(lastSignOut()).not.toBeNull();
     });
 
     it('goes up as the person asks to delete the account, and once deleted', async () => {
@@ -319,10 +324,13 @@ describe('Session', () => {
 
       const deleted = session.deleteAccount('482913');
       expect(session.signOuts()).toBe(1);
+      expect(session.signOutsDone()).toBe(0);
       httpTesting.expectOne(deletionUrl).flush({ deleted: true, events: 1 });
       await deleted;
 
       expect(session.signOuts()).toBe(2);
+      expect(session.signOutsDone()).toBe(1);
+      expect(lastSignOut()).not.toBeNull();
     });
 
     it('stays as it is when the session expired', async () => {
@@ -333,6 +341,8 @@ describe('Session', () => {
       await sent;
 
       expect(session.signOuts()).toBe(0);
+      expect(session.signOutsDone()).toBe(0);
+      expect(lastSignOut()).toBeNull();
     });
   });
 
@@ -340,7 +350,7 @@ describe('Session', () => {
     it('deletes the account with the code, then forgets it and every management link, telling how many events went with it', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       localStorage.setItem('qando.voteToken.k3Jd9', 'vote-token');
 
       const deleted = session.deleteAccount('482913');
@@ -348,7 +358,7 @@ describe('Session', () => {
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ code: '482913' });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
       request.flush({ deleted: true, events: 2 });
 
       await expect(deleted).resolves.toBe(2);
@@ -361,7 +371,7 @@ describe('Session', () => {
     it('fails, keeping the account and the links, when the code was refused', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482914');
       httpTesting
@@ -373,7 +383,7 @@ describe('Session', () => {
 
       await expect(deleted).rejects.toMatchObject({ status: 400 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -393,7 +403,7 @@ describe('Session', () => {
     it('answers null, forgetting the account and the links, when the server knew no session any more', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482913');
       signedOut(httpTesting.expectOne(deletionUrl));
@@ -406,14 +416,14 @@ describe('Session', () => {
     it('fails, keeping the account and the links, when the answer was lost', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482913');
       httpTesting.expectOne(deletionUrl).error(new ProgressEvent('error'));
 
       await expect(deleted).rejects.toMatchObject({ status: 0 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
   });
 
@@ -433,7 +443,7 @@ describe('Session', () => {
     it('answers null, forgetting the account and the links, when the server knew no session any more', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const sent = session.sendDeletionCode();
       signedOut(httpTesting.expectOne(deletionCodeUrl));
@@ -458,7 +468,7 @@ describe('Session', () => {
     it('forgets nothing when the answer without a session comes after a newer answer about it', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       const bea = { name: 'Bea', email: 'bea@example.com' };
 
       const sent = session.sendDeletionCode();
@@ -471,7 +481,7 @@ describe('Session', () => {
 
       await expect(sent).rejects.toMatchObject({ status: 401 });
       expect(session.account()).toEqual(bea);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('fails, keeping the account, when the code was not sent', async () => {
@@ -1138,6 +1148,7 @@ describe('Session', () => {
           expect(session.account()).toBeNull();
         });
         expect(session.signOuts()).toBe(signOuts);
+        expect(session.signOutsDone()).toBe(signOuts);
       },
     );
 
@@ -1149,6 +1160,7 @@ describe('Session', () => {
       await vi.waitFor(() => {
         expect(session.signOuts()).toBe(1);
       });
+      expect(session.signOutsDone()).toBe(0);
       expect(session.account()).toEqual(ana);
     });
 
@@ -1157,7 +1169,7 @@ describe('Session', () => {
       document.cookie = `${signedInMark}=1; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('key-of-cena', ana.email);
+      const token = tokens.toSend('key-of-cena');
 
       otherTab.postMessage('signed-out');
       await vi.waitFor(() => {
@@ -1207,7 +1219,7 @@ describe('Session', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
         throw new DOMException('refused', 'QuotaExceededError');
       });
-      tokens.keep('k3Jd9', 'kept-by-this-tab-alone');
+      tokens.claim('k3Jd9', 'kept-by-this-tab-alone');
       vi.restoreAllMocks();
       expect(tokens.of('k3Jd9')).not.toBeNull();
       void session.refresh();
@@ -1284,7 +1296,7 @@ describe('Session', () => {
     it('leaves the session opened since, when it hears late that another tab signed out', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'kept-since');
+      tokens.claim('k3Jd9', 'kept-since-the-sign-out');
       document.cookie = `${signedInMark}=1; path=/`;
 
       otherTab.postMessage('signed-out');
@@ -1295,7 +1307,7 @@ describe('Session', () => {
       await settle();
 
       expect(session.account()).toEqual(luis);
-      expect(tokens.of('k3Jd9')).toBe('kept-since');
+      expect(tokens.of('k3Jd9')).toBe('kept-since-the-sign-out');
       expect(document.cookie).toContain(signedInMark);
       document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });

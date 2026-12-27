@@ -5,13 +5,13 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { ManagedEvent, Option } from '@qando/contracts';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { backTrail } from '../../shared/ui/back-link';
 import { Toaster } from '../../shared/ui/toast';
-import { EventManagement } from './event-management';
 import { OptionsEditor } from './options-editor';
 import editorStyles from './options-editor.scss' with { loader: 'text' };
 
@@ -109,7 +109,7 @@ describe('OptionsEditor', () => {
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
-    TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
+    TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
   });
 
   afterEach(() => {

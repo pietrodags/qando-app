@@ -16,7 +16,7 @@ class Page {}
 describe('openManagementLink', () => {
   let meanwhile: () => void;
 
-  /** Runs `meanwhile` while the link's code is still to be downloaded. */
+  /** Runs `meanwhile` while the link is still opening. */
   const opening: CanActivateFn = (route, state) => {
     const opened = openManagementLink(route, state);
     meanwhile();
@@ -48,10 +48,22 @@ describe('openManagementLink', () => {
     expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
   });
 
+  it('keeps its token before anything else is downloaded, for a sign-out in any tab to find it', async () => {
+    const kept: (string | null)[] = [];
+    meanwhile = () => {
+      kept.push(TestBed.inject(ManagementTokens).of('k3Jd9'));
+    };
+
+    await RouterTestingHarness.create(`/manage/k3Jd9#t=${token}`);
+
+    expect(kept[0]).toBe(token);
+  });
+
   it('keeps no token when the person signs out while it opens', async () => {
+    let signedOut = Promise.resolve();
     meanwhile = () => {
       meanwhile = () => undefined;
-      void TestBed.inject(Session).signOut();
+      signedOut = TestBed.inject(Session).signOut();
     };
 
     await RouterTestingHarness.create(`/manage/k3Jd9#t=${token}`);
@@ -59,6 +71,7 @@ describe('openManagementLink', () => {
     TestBed.inject(HttpTestingController)
       .expectOne('/api/auth/sign-out')
       .flush({ signedOut: true });
+    await signedOut;
     expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
   });

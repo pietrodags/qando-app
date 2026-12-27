@@ -14,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { ManagedEvent } from '@qando/contracts';
 import { requestFailure } from '../../core/api/request-failure';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { signInFrom } from '../../core/auth/sign-in-return';
 import { Arrival } from '../../shared/ui/arrival';
 import { ErrorState } from '../../shared/ui/error-state';
@@ -63,12 +64,13 @@ export class ManagePage {
   readonly eventId = input.required<string>();
 
   private readonly management = inject(EventManagement);
+  private readonly tokens = inject(ManagementTokens);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
   private readonly locale = this.transloco.getActiveLang();
 
   protected readonly view = resource<Management, { eventId: string; claims: number }>({
-    params: () => ({ eventId: this.eventId(), claims: this.management.claims() }),
+    params: () => ({ eventId: this.eventId(), claims: this.tokens.claims() }),
     loader: ({ params }) => this.management.read(params.eventId),
   });
   // Typed on the field: what the template reads keeps its type whatever a mutant does inside.

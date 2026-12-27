@@ -9,6 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
+import { rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
@@ -63,6 +64,9 @@ export class Session {
    * another tab, and again once it has ended: a session found ended meanwhile did not expire.
    */
   readonly signOuts = this.signOutCount.asReadonly();
+  private readonly signOutDoneCount = signal(0);
+  /** Grows once each has ended the session: what the page holds of the person goes with it. */
+  readonly signOutsDone = this.signOutDoneCount.asReadonly();
 
   /**
    * Goes up with each `ask`, each sign-out, each account learned and each name changed: what was
@@ -258,6 +262,7 @@ export class Session {
 
   private ended(how: SessionEnd): void {
     this.forget(how);
+    if (how === 'signed-out') rememberSignOut();
     this.managementTokens.forgetStored();
     removeSignedInMark();
     this.otherTabs?.postMessage(how satisfies SessionChange);
@@ -268,7 +273,10 @@ export class Session {
    * one that slept hears it late: a new session may have been opened since.
    */
   private forget(how: SessionEnd): void {
-    if (how === 'signed-out') this.countSignOut();
+    if (how === 'signed-out') {
+      this.countSignOut();
+      this.signOutDoneCount.update((count) => count + 1);
+    }
     this.turn++;
     this.onItsWay = false;
     this.hasAnswer.set(true);

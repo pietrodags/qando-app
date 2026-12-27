@@ -448,6 +448,52 @@ When('I choose {string} in the header menu', async ({ page }, name: string) => {
     .click();
 });
 
+async function signOutIn(tab: Page): Promise<void> {
+  const menu = await openAccountMenu(tab);
+  await menu.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(tab.getByText('Has cerrado sesión.', { exact: true })).toBeVisible();
+}
+
+async function signInIn(tab: Page, mailbox: Mailbox, email: string): Promise<void> {
+  await tab.goto('/sign-in');
+  await askForCode(tab, mailbox, email);
+  await typeCode(tab, (await mailbox.codesSentTo(email)).at(-1) ?? '');
+  await expect(tab).toHaveURL(({ pathname }) => pathname === '/my-events');
+}
+
+/** As a tab the browser has suspended: what the others tell it is heard late. */
+Given('this tab hears nothing from the others', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(BroadcastChannel.prototype, 'onmessage', { set: () => undefined });
+  });
+});
+
+When(
+  'I sign out in another tab, where {string} then signs in',
+  async ({ context, clock, mailbox }, email: string) => {
+    const other = await context.newPage();
+    await clock.follow(other);
+    await other.goto('/my-events');
+    await signOutIn(other);
+    await signInIn(other, mailbox, email);
+  },
+);
+
+Given('I have left qando in this tab', async ({ page }) => {
+  await page.goto('about:blank');
+});
+
+Given(
+  'I have signed in as {string} and signed out in another tab',
+  async ({ context, clock, mailbox }, email: string) => {
+    const other = await context.newPage();
+    await clock.follow(other);
+    await signInIn(other, mailbox, email);
+    await signOutIn(other);
+    await other.close();
+  },
+);
+
 Then('I see {string} on the home page', async ({ page }, text: string) => {
   await expect(page).toHaveURL(({ pathname }) => pathname === '/');
   await expect(page.getByText(text, { exact: true })).toBeVisible();

@@ -241,7 +241,7 @@ describe('AccountDeletion', () => {
 
   it('deletes the account with the last digit, opens the home page and says what went with it', async () => {
     await render();
-    TestBed.inject(ManagementTokens).keep('k3Jd9', 'token-of-cena');
+    TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
     await codeSent();
 
     await type('482913');
@@ -357,7 +357,7 @@ describe('AccountDeletion', () => {
 
   it('signs out at home, saying how to check, when the deletion was answered without a session (its first answer lost)', async () => {
     await render();
-    TestBed.inject(ManagementTokens).keep('k3Jd9', 'token-of-cena');
+    TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
     await codeSent();
 
     await type('482913');
@@ -375,7 +375,7 @@ describe('AccountDeletion', () => {
 
   it('signs out at home, saying how to check, when the first code was answered without a session', async () => {
     await render();
-    TestBed.inject(ManagementTokens).keep('k3Jd9', 'token-of-cena');
+    TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
 
     button('Enviar código').click();
     await pass();
@@ -388,7 +388,7 @@ describe('AccountDeletion', () => {
 
   it('signs out at home, saying how to check, when a new code was answered without a session', async () => {
     await render();
-    TestBed.inject(ManagementTokens).keep('k3Jd9', 'token-of-cena');
+    TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
     await codeSent(30);
 
     await pass(30_000);

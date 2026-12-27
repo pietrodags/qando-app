@@ -12,7 +12,17 @@ export const unmarkedOnly: CanMatchFn = (route) =>
   inject(Router).routerState.snapshot.root.firstChild?.routeConfig === route || !markedSignedIn();
 
 export function markedSignedIn(): boolean {
-  return document.cookie.split('; ').some((cookie) => cookie.startsWith(`${signedInMark}=`));
+  return currentSignIn() !== null;
+}
+
+/**
+ * The mark of the sign-in this browser is in, another one each time somebody signs in; null
+ * without one. Known in every tab at once, before `Session` hears that another tab signed out.
+ */
+export function currentSignIn(): string | null {
+  const name = `${signedInMark}=`;
+  const cookie = document.cookie.split('; ').find((candidate) => candidate.startsWith(name));
+  return cookie?.slice(name.length) ?? null;
 }
 
 /** For a browser that knows its session ended by other means than the server's sign-out. */
