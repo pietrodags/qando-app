@@ -134,7 +134,6 @@ export function signedInAccount(request: Request): string | undefined {
   return accounts.get(request)?.id;
 }
 
-/** The email of that account, as `signedInAccount`. */
 export function signedInEmail(request: Request): string | undefined {
   return accounts.get(request)?.email;
 }

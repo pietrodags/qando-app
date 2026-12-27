@@ -201,10 +201,22 @@ describe('POST /api/public/events/:id/voter-code', () => {
     expect(sent).toEqual([]);
   });
 
-  it('reads no body larger than an email', async () => {
-    const { sendCode } = setUp();
+  it('reads no body larger than an email needs, here nor to confirm it', async () => {
+    const { app, sent, tried } = setUp();
+    const long = (body: object) => JSON.stringify(body) + ' '.repeat(2048);
+    const statusOf = async (path: string, body: object) =>
+      (
+        await request(app)
+          .post(`/api/public/events/cena/${path}`)
+          .set('Origin', testTrustedOrigin)
+          .set('X-Vote-Token', token())
+          .type('json')
+          .send(long(body))
+      ).status;
 
-    expect((await sendCode({ email: `${'e'.repeat(2048)}@example.com` })).status).toBe(400);
+    expect(await statusOf('voter-code', { email: eva })).toBe(400);
+    expect(await statusOf('voter-email', { email: eva, code: right })).toBe(400);
+    expect([...sent, ...tried]).toEqual([]);
   });
 
   it('answers 502 when the email was not taken, and lets another code be asked for at once', async () => {
@@ -432,6 +444,12 @@ describe('POST /api/public/events/:id/voter-email', () => {
     expect(errorOf(response).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
     expect(tried).toEqual([]);
     expect(emailProofs).toEqual([]);
+  });
+
+  it('refuses a token that confirms another email as the code is tried', async () => {
+    const { confirm } = setUp({ meanwhile: { confirmEmail: () => Promise.resolve(false) } });
+
+    expect(errorOf(await confirm(token())).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
   });
 
   it('names what breaks the contract', async () => {

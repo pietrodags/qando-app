@@ -52,7 +52,10 @@ export interface Ballot {
   participation(tokenHash: string): Promise<StoredParticipation | undefined>;
   /** The email the token has confirmed, in whichever event. */
   proof(tokenHash: string): Promise<EmailProof | undefined>;
-  /** False, storing nothing, when the token has confirmed another, here or in another event. */
+  /**
+   * False, storing nothing, when the token has confirmed another email here, or any email in
+   * another event.
+   */
   confirmEmail(eventId: string, tokenHash: string, emailFingerprint: string): Promise<boolean>;
   participationOf(
     eventId: string,

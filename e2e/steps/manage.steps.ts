@@ -881,6 +881,7 @@ Then(
       votes: 0,
       confirmations: 0,
       emails: 0,
+      emailProofs: 0,
     });
   },
 );

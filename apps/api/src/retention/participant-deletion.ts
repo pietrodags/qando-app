@@ -115,7 +115,6 @@ export function deleteParticipant(
   });
 }
 
-/** The token of any device that confirmed the email holds its vote, whichever cast it. */
 async function emailConfirmedBy(
   queries: Queries,
   eventId: string,
