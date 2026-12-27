@@ -44,6 +44,7 @@ describe('create event contract', () => {
     ['a time zone written as an offset', { ...cena, timeZone: '-02:00' }],
     ['a deadline that is no calendar date', { ...cena, deadline: '1 July' }],
     ['no anonymous switch', { ...cena, anonymous: undefined }],
+    ['voters who say who they are in no known way', { ...cena, voterIdentity: 'secret' }],
     ['a note that is no text', { ...cena, note: 5 }],
     ['no options', { ...cena, options: undefined }],
     ['an option with an ID', { ...cena, options: [{ ...cena.options[0], id: 'x' }] }],
@@ -57,6 +58,29 @@ describe('create event contract', () => {
   ])('rejects a body with %s', (_name, body) => {
     expect(createEventBodySchema.safeParse(body).success).toBe(false);
   });
+
+  it.each([
+    [true, 'anonymous'],
+    [false, 'named'],
+    [false, 'verified'],
+    [true, undefined],
+    [false, undefined],
+  ])('takes, beside `anonymous` %s, voters who are %s', (anonymous, voterIdentity) => {
+    const body = { ...cena, anonymous, voterIdentity };
+    expect(createEventBodySchema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    [true, 'named'],
+    [true, 'verified'],
+    [false, 'anonymous'],
+  ])(
+    'rejects, beside `anonymous` %s, voters who are %s, naming `voterIdentity`',
+    (anonymous, voterIdentity) => {
+      const read = createEventBodySchema.safeParse({ ...cena, anonymous, voterIdentity });
+      expect(read.error?.issues.map(({ path }) => path)).toEqual([['voterIdentity']]);
+    },
+  );
 
   it('takes the management token the page created in its header, and no other header', () => {
     const token = 'A0_-'.repeat(6);

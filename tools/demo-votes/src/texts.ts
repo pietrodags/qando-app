@@ -71,6 +71,7 @@ export const texts = {
     `No se ha podido llegar a ${origin} (${reason}).`,
   noOptions: (title: string) => `«${title}» no tiene opciones: no se envía nada.`,
   closed: (title: string) => `La votación de «${title}» está cerrada: no se envía nada.`,
+  asksEmail: (title: string) => `«${title}» pide un email confirmado para votar: no se envía nada.`,
   confirmed: (title: string) => `«${title}» ya tiene la fecha confirmada: no se envía nada.`,
 
   header: (title: string, organizer: string, options: number, voters: number) =>

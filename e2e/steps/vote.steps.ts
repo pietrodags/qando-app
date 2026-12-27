@@ -5,6 +5,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
 import { databaseUrl } from '../database-url.js';
+import type { Mailbox } from '../mailbox/mailbox.js';
 import { localInstant } from './clock.steps.js';
 import {
   type MyVote,
@@ -63,15 +64,22 @@ function choiceName(dates: string): string {
 }
 
 /**
+ * Leaves the first step for the calendar, unless the calendar is open, or about to be: a voter's
+ * code just typed opens it once the API answers.
+ */
+async function openCalendar(page: Page): Promise<void> {
+  const choose = currentStep(page).getByRole('button', { name: 'Quiero elegir mis preferencias…' });
+  const laterStep = page.getByRole('region', { name: /^paso [23]$/ });
+  await expect(choose.or(laterStep)).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
+}
+
+/**
  * Marks a day, or the chip of an overlapping range, with a mouse: a click toggles available ↔
  * unavailable, a double-click prefers.
  */
 async function mark(page: Page, dates: string, answer: Answer): Promise<void> {
-  if ((await currentStep(page).getAttribute('aria-label')) === 'paso 1') {
-    await currentStep(page)
-      .getByRole('button', { name: 'Quiero elegir mis preferencias…' })
-      .click();
-  }
+  await openCalendar(page);
   const name = choiceName(dates);
   const target = currentStep(page).getByRole('button', { name: new RegExp(`^${name}:`) });
   const modal = await openOverlaps(page, dates, target);
@@ -125,8 +133,44 @@ function votingChoices(page: Page) {
   ];
 }
 
+function nameField(page: Page) {
+  return page.getByLabel('Escribe tu nombre para votar');
+}
+
+function emailField(page: Page) {
+  return page.getByLabel('Escribe tu email', { exact: true });
+}
+
 async function typeName(page: Page, name: string): Promise<void> {
-  await page.getByLabel('Escribe tu nombre para votar').fill(name);
+  await nameField(page).fill(name);
+}
+
+/** `address` is the scenario's own (`mailbox.addressOf`). */
+async function openWithEmail(
+  page: Page,
+  publicId: string,
+  name: string,
+  address: string,
+): Promise<void> {
+  await page.goto(`/vote/${publicId}`);
+  await typeName(page, name);
+  await emailField(page).fill(address);
+}
+
+async function pressAndTypeCode(
+  page: Page,
+  mailbox: Mailbox,
+  choice: string,
+  email: string,
+): Promise<void> {
+  const sentBefore = (await mailbox.codesSentTo(email)).length;
+  await currentStep(page).getByRole('button', { name: choice, exact: true }).click();
+  const field = currentStep(page).getByLabel('Código', { exact: true });
+  await expect(field).toBeVisible();
+  // The code's last digit leaves this state, so it is checked here.
+  await expectAccessible(page);
+  await expect.poll(() => mailbox.codesSentTo(email)).toHaveLength(sentBefore + 1);
+  await field.fill((await mailbox.codesSentTo(email)).at(-1) ?? '');
 }
 
 When(
@@ -134,6 +178,23 @@ When(
   async ({ page, events }, name: string) => {
     await page.goto(`/vote/${events.latest.publicId}`);
     await typeName(page, name);
+  },
+);
+
+When(
+  'I open the participation link and type the name {string} and the email {string}',
+  async ({ page, events, mailbox }, name: string, email: string) => {
+    await openWithEmail(page, events.latest.publicId, name, mailbox.addressOf(email));
+  },
+);
+
+When(
+  /^I press "(Me adapto a lo que elija la mayoría…|Quiero elegir mis preferencias…)"$/,
+  async ({ page }, name: string) => {
+    const choice = currentStep(page).getByRole('button', { name, exact: true });
+    await choice.click();
+    // The next step may read the votes stored, which only says something once the page has gone on.
+    await expect(choice).toBeHidden();
   },
 );
 
@@ -235,6 +296,12 @@ Then(
   },
 );
 
+Then('I see the thank-you screen without a private link', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Editar mi voto' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copiar enlace' })).toHaveCount(0);
+});
+
 Then(
   'the results of {string} show {string} available on 6 and 10 July, preferring 10 July',
   async ({ events }, title: string, name: string) => {
@@ -263,6 +330,30 @@ function optionDates(events: StoredEvents, title = events.latest.title): string[
   return seed.options.map((option) => (typeof option === 'string' ? option : option.date));
 }
 
+/** That day available and the others unavailable: answers a new vote would not start from. */
+function onlyAvailable(events: StoredEvents, date: string): Record<string, Answer> {
+  return Object.fromEntries(
+    optionDates(events).map((option): [string, Answer] => [
+      option,
+      option === date ? 'available' : 'unavailable',
+    ]),
+  );
+}
+
+/** From the first step, its fields filled, or from the calendar. */
+async function sendAnswers(
+  page: Page,
+  myVote: MyVote,
+  name: string,
+  answers: Record<string, Answer>,
+): Promise<void> {
+  for (const [date, answer] of Object.entries(answers)) await mark(page, date, answer);
+  await openConfirmation(page);
+  await sendButton(page).click();
+  await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeVisible();
+  Object.assign(myVote, { name, answers, page });
+}
+
 async function vote(
   page: Page,
   events: StoredEvents,
@@ -272,21 +363,24 @@ async function vote(
 ): Promise<void> {
   await page.goto(`/vote/${events.latest.publicId}`);
   await typeName(page, name);
-  for (const [date, answer] of Object.entries(answers)) await mark(page, date, answer);
-  await openConfirmation(page);
-  await sendButton(page).click();
+  await sendAnswers(page, myVote, name, answers);
   const link = page.getByRole('link', { name: 'Editar mi voto' });
-  Object.assign(myVote, { name, answers, link: (await link.getAttribute('href')) ?? '', page });
+  myVote.link = (await link.getAttribute('href')) ?? '';
 }
 
 Given(
   'I have voted as {string} with {string} available',
   async ({ page, events, myVote }, name: string, date: string) => {
-    // That day available and the others unavailable: answers a new vote would not start from.
-    const answers = Object.fromEntries(
-      optionDates(events).map((option) => [option, option === date ? 'available' : 'unavailable']),
-    ) as Record<string, Answer>;
-    await vote(page, events, myVote, name, answers);
+    await vote(page, events, myVote, name, onlyAvailable(events, date));
+  },
+);
+
+Given(
+  'I have voted as {string} with the email {string} and {string} available',
+  async ({ page, events, mailbox, myVote }, name: string, email: string, date: string) => {
+    await openWithEmail(page, events.latest.publicId, name, mailbox.addressOf(email));
+    await pressAndTypeCode(page, mailbox, 'Quiero elegir mis preferencias…', email);
+    await sendAnswers(page, myVote, name, onlyAvailable(events, date));
   },
 );
 
@@ -317,6 +411,39 @@ When(
   },
 );
 
+When(
+  'I open the participation link in another browser with the name {string} and the email {string}',
+  async ({ otherBrowsers, events, mailbox, myVote }, name: string, email: string) => {
+    const page = await otherBrowsers.page();
+    await openWithEmail(page, events.latest.publicId, name, mailbox.addressOf(email));
+    myVote.page = page;
+  },
+);
+
+When(
+  'I press "Me adapto a lo que elija la mayoría…" there and type the code emailed to {string}',
+  async ({ clock, mailbox, myVote }, email: string) => {
+    // An email is sent a new code only 30 seconds after its last one, whatever the browser.
+    await clock.advance(30_000);
+    const choice = 'Me adapto a lo que elija la mayoría…';
+    await pressAndTypeCode(myVote.page, mailbox, choice, email);
+  },
+);
+
+When(
+  'I press "Votar con otro email" and type the name {string} and the email {string}',
+  async ({ mailbox, myVote }, name: string, email: string) => {
+    const page = myVote.page;
+    await currentStep(page)
+      .getByRole('button', { name: 'Votar con otro email', exact: true })
+      .click();
+    await expect(nameField(page)).toHaveValue('');
+    await expect(emailField(page)).toHaveValue('');
+    await typeName(page, name);
+    await emailField(page).fill(mailbox.addressOf(email));
+  },
+);
+
 When('my vote is deleted on request with my {string} link', async ({ myVote }, name: string) => {
   expect(name).toBe('Editar mi voto');
   // The whole link, as the participant would paste it into their email.
@@ -331,7 +458,7 @@ When('my vote is deleted on request with my {string} link', async ({ myVote }, n
 
 Then('I see no previous vote', async ({ myVote }) => {
   const page = myVote.page;
-  await expect(page.getByLabel('Escribe tu nombre para votar')).toHaveValue('');
+  await expect(nameField(page)).toHaveValue('');
   await expect(page.getByText('Ya has votado.')).toHaveCount(0);
 });
 
@@ -339,11 +466,40 @@ Then('that browser says {string}', async ({ myVote }, text: string) => {
   await expect(myVote.page.getByText(text, { exact: true })).toBeVisible();
 });
 
+Then('I see {string} with the name {string}', async ({ myVote }, notice: string, name: string) => {
+  const page = myVote.page;
+  await expectTexts(page, [notice]);
+  await expect(nameField(page)).toHaveValue(name);
+});
+
+Then('I am not asked for an email', async ({ myVote }) => {
+  await expect(emailField(myVote.page)).toHaveCount(0);
+});
+
+Then(
+  'the name {string} and the email {string} are already there',
+  async ({ page, mailbox }, name: string, email: string) => {
+    const step = currentStep(page);
+    await expect(nameField(page)).toHaveValue(name);
+    await expect(step.getByText(mailbox.addressOf(email), { exact: true })).toBeVisible();
+    await expect(step.getByRole('button', { name: 'Cambiar email', exact: true })).toBeVisible();
+    await expect(emailField(page)).toHaveCount(0);
+  },
+);
+
+When('I go on to choose my preferences', async ({ myVote }) => {
+  await openCalendar(myVote.page);
+  await expect(currentStep(myVote.page)).toHaveAccessibleName('paso 2');
+});
+
 Then('I see my previous answers', async ({ myVote }) => {
   const page = myVote.page;
-  await expect(page.getByText('Ya has votado.')).toBeVisible();
-  await expect(page.getByLabel('Escribe tu nombre para votar')).toHaveValue(myVote.name);
-  await currentStep(page).getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  // The step before may have gone on to the calendar, which shows neither notice nor name.
+  if ((await currentStep(page).getAttribute('aria-label')) === 'paso 1') {
+    await expect(page.getByText('Ya has votado.')).toBeVisible();
+    await expect(nameField(page)).toHaveValue(myVote.name);
+    await openCalendar(page);
+  }
   for (const [date, answer] of Object.entries(myVote.answers)) {
     await expect(day(page, date)).toHaveAccessibleName(
       `${dayName(date)}: ${ANSWER_NAMES[answer as Answer]}`,
@@ -544,7 +700,7 @@ When('I vote on it', async ({ page, events, myVote }) => {
   // The first step is on screen (its choices enabled without a name) before the name field is
   // looked for, so a field still loading is not taken for one that is absent.
   await expect(choose).toBeEnabled();
-  myVote.askedForName = (await page.getByLabel('Escribe tu nombre para votar').count()) > 0;
+  myVote.askedForName = (await nameField(page).count()) > 0;
   await choose.click();
   await openConfirmation(page);
   await sendButton(page).click();
@@ -662,12 +818,18 @@ When(
   },
 );
 
+async function expectKept(events: StoredEvents, myVote: MyVote): Promise<void> {
+  const states = optionDates(events).map((date) => myVote.answers[date]);
+  expect(await events.votesOf(events.latest.title)).toEqual([{ name: myVote.name, states }]);
+}
+
 Then('the vote of {string} is kept', async ({ events, myVote }, name: string) => {
-  // Its answers, in the order of the event's options, as it was sent.
-  const { title } = events.latest;
-  const states = optionDates(events, title).map((date) => myVote.answers[date]);
   expect(myVote.name).toBe(name);
-  expect(await events.votesOf(title)).toEqual([{ name, states }]);
+  await expectKept(events, myVote);
+});
+
+Then('my vote is still the one I sent', async ({ events, myVote }) => {
+  await expectKept(events, myVote);
 });
 
 Then('it answers {int} and nothing is stored', async ({ events, apiAnswer }, status: number) => {

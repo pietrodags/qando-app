@@ -140,10 +140,12 @@ describe('cast vote endpoint', () => {
     ]);
   });
 
-  it('answers only the participation ID: the voter already holds the token', () => {
+  it('answers the participation ID, not the token the voter holds, and whether it was stored before', () => {
     const created = castVoteEndpoint.responses[201].schema;
-    expect(created.parse({ participationId: july6 })).toEqual({ participationId: july6 });
-    expect(created.safeParse({ participationId: 'p-1' }).success).toBe(false);
+    const cast = { participationId: july6 };
+    expect(created.parse(cast)).toEqual(cast);
+    expect(created.safeParse({ ...cast, participationId: 'p-1' }).success).toBe(false);
+    expect(created.parse({ ...cast, repeated: true })).toEqual({ ...cast, repeated: true });
   });
 });
 

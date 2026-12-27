@@ -111,6 +111,21 @@ describe('VoteThanks', () => {
     );
   });
 
+  it('gives no private link where the email finds the vote, and says how to come back', async () => {
+    const fixture = TestBed.createComponent(VoteThanks);
+    fixture.componentRef.setInput('organizerName', 'ana');
+    fixture.componentRef.setInput('deadline', '2026-07-01');
+    fixture.componentRef.setInput('editLink', null);
+    await fixture.whenStable();
+
+    expect(text(fixture, 'h3')).toBe('¿Quieres cambiar tu voto?');
+    expect(text(fixture, '.change-help')).toBe(
+      'Abre de nuevo el enlace de la votación. Desde otro dispositivo, escribe este mismo email y verás tu voto.',
+    );
+    expect(element(fixture).querySelectorAll('a, button')).toHaveLength(0);
+    expect(element(fixture).querySelector('.keep-private')).toBeNull();
+  });
+
   function toast(): () => string | undefined {
     const shell = TestBed.createComponent(Toast);
     return () => {

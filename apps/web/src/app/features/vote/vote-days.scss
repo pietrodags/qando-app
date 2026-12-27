@@ -1,4 +1,5 @@
 @use 'calendar';
+@use 'vote-notice';
 @use 'vote-step';
 
 :host {
@@ -7,17 +8,11 @@
   @include calendar.day-height;
 }
 
-// As `.notice.warn` of `vote-welcome.scss`, without its shadow.
 .changed {
-  max-width: var(--q-vote-notice-max);
   margin: 0 auto var(--q-space-7);
-  padding: var(--q-space-7) var(--q-space-8);
-  border-radius: var(--q-radius-lg);
-  background: var(--q-notice-info-bg);
-  color: var(--q-on-notice-info);
-  font-size: var(--q-fs-md);
-  line-height: var(--q-lh-relaxed);
   text-align: center;
+
+  @include vote-notice.box;
 }
 
 .calendar {

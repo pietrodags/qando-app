@@ -32,6 +32,7 @@ function eventWith(options: readonly Option[]): object {
     deadline: '2026-12-20',
     timeZone: 'Europe/Madrid',
     anonymous: false,
+    voterIdentity: 'named',
     state: 'open',
     options,
     confirmedOption: null,

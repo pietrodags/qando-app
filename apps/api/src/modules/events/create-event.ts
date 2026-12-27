@@ -32,9 +32,9 @@ export interface NewEvents {
   /**
    * Stores the event as `create` does, for a client that sends no token of its own (an
    * assistant): the management token is made here and answered to no one. An event of the account
-   * the same in everything it holds (title, deadline, time zone, voting with or without names,
-   * note and options), created less than `sameWithinMs` ago, is the same event, so nothing is
-   * stored and its links are answered; an account with `atMost.count` events created less than
+   * the same in everything it holds (title, deadline, time zone, what it asks of its voters, note
+   * and options), created less than `sameWithinMs` ago, is the same event, so nothing is stored
+   * and its links are answered; an account with `atMost.count` events created less than
    * `atMost.withinMs` ago, whatever created them, stores nothing either, and is answered when the
    * next one can be (`retryAt`).
    */

@@ -5,6 +5,7 @@ import type { PublicEvent } from '@qando/contracts';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { VoteWelcome } from './vote-welcome';
+import type { EmailFailure, EmailShown } from './voter-email';
 import welcomeStyles from './vote-welcome.scss' with { loader: 'text' };
 import { installTestScreen, type TestScreen } from '../../../test/media-queries';
 
@@ -15,6 +16,7 @@ const cenaDeVerano: PublicEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   options: [
     {
@@ -113,12 +115,11 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'alreadyVoted');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Ya has votado. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
     );
     expect(notice?.querySelector('strong')?.textContent).toBe('Ya has votado.');
-    expect(notice?.classList.contains('warn')).toBe(false);
     expect(notice?.getAttribute('role')).toBeNull();
   });
 
@@ -143,7 +144,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'optionsChanged');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice.warn');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Las opciones han cambiado: vuelve a marcar tus preferencias.',
     );
@@ -153,11 +154,15 @@ describe('VoteWelcome', () => {
 
   it('warns that the private link holds no vote, and still lets the voter vote', async () => {
     const fixture = TestBed.createComponent(VoteWelcome);
-    fixture.componentRef.setInput('event', { ...cenaDeVerano, anonymous: true });
+    fixture.componentRef.setInput('event', {
+      ...cenaDeVerano,
+      anonymous: true,
+      voterIdentity: 'anonymous',
+    });
     fixture.componentRef.setInput('notice', 'unknownLink');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice.warn');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'No encontramos ningún voto con este enlace. Comprueba que lo has copiado entero, o vota aquí.',
     );
@@ -166,7 +171,7 @@ describe('VoteWelcome', () => {
   });
 
   it('asks the page for the next step when the voter wants to choose', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true });
+    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
     let chosen = 0;
     fixture.componentInstance.choose.subscribe(() => (chosen += 1));
 
@@ -176,7 +181,7 @@ describe('VoteWelcome', () => {
   });
 
   it('asks the page to send the quick vote when the voter fits in with the majority', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true });
+    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
     let quick = 0;
     fixture.componentInstance.quickVote.subscribe(() => (quick += 1));
 
@@ -186,7 +191,7 @@ describe('VoteWelcome', () => {
   });
 
   it('disables both choices while the quick vote is on its way', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true });
+    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
 
     fixture.componentRef.setInput('sending', true);
     await fixture.whenStable();
@@ -195,7 +200,7 @@ describe('VoteWelcome', () => {
   });
 
   it('says under the choices when the quick vote could not be sent', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true });
+    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
     expect(element(fixture).querySelector('[role="alert"]')).toBeNull();
 
     fixture.componentRef.setInput('quickVoteFailure', { kind: 'failed' });
@@ -207,7 +212,7 @@ describe('VoteWelcome', () => {
   });
 
   it('holds both choices while the API limits the requests, saying for how long', async () => {
-    const fixture = await render({ ...cenaDeVerano, anonymous: true });
+    const fixture = await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
 
     fixture.componentRef.setInput('quickVoteFailure', { kind: 'limited', seconds: 42 });
     await fixture.whenStable();
@@ -391,7 +396,11 @@ describe('VoteWelcome', () => {
 
   describe('on an anonymous event', () => {
     it('does not ask for a name and says the vote is anonymous', async () => {
-      const fixture = await render({ ...cenaDeVerano, anonymous: true });
+      const fixture = await render({
+        ...cenaDeVerano,
+        anonymous: true,
+        voterIdentity: 'anonymous',
+      });
 
       expect(nameField(fixture)).toBeNull();
       expect(text(fixture)).toContain(
@@ -400,17 +409,299 @@ describe('VoteWelcome', () => {
     });
 
     it('has no field to put the cursor in, even from 650 px', async () => {
-      await render({ ...cenaDeVerano, anonymous: true });
+      await render({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous' });
 
       expect(document.activeElement).toBe(document.body);
       expect(errors).toEqual([]);
     });
 
     it('enables both choices at once', async () => {
-      const fixture = await render({ ...cenaDeVerano, anonymous: true });
+      const fixture = await render({
+        ...cenaDeVerano,
+        anonymous: true,
+        voterIdentity: 'anonymous',
+      });
 
       expect(choices(fixture)).toHaveLength(2);
       expect(choices(fixture).every((button) => !button.disabled)).toBe(true);
+    });
+  });
+
+  describe('on an event that asks for the email', () => {
+    const cenaConEmail: PublicEvent = { ...cenaDeVerano, voterIdentity: 'verified' };
+    const empty: EmailShown = { kind: 'field', email: '' };
+    const anas: EmailShown = { kind: 'read', email: 'ana@example.com', confirmed: false };
+    const confirmed: EmailShown = { kind: 'read', email: 'ana@example.com', confirmed: true };
+
+    async function renderAsking(email: EmailShown): Promise<ComponentFixture<VoteWelcome>> {
+      const fixture = TestBed.createComponent(VoteWelcome);
+      fixture.componentRef.setInput('event', cenaConEmail);
+      fixture.componentRef.setInput('name', 'Ana');
+      fixture.componentRef.setInput('email', email);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    function emailField(fixture: ComponentFixture<VoteWelcome>): HTMLInputElement | null {
+      return element(fixture).querySelector('input[type="email"]');
+    }
+
+    function choice(fixture: ComponentFixture<VoteWelcome>, name: RegExp): HTMLButtonElement {
+      const found = choices(fixture).find((button) => name.test(button.textContent));
+      if (!found) throw new Error(`No button named ${String(name)}`);
+      return found;
+    }
+
+    function pressed(fixture: ComponentFixture<VoteWelcome>): string[] {
+      const heard: string[] = [];
+      fixture.componentInstance.choose.subscribe(() => heard.push('choose'));
+      fixture.componentInstance.quickVote.subscribe(() => heard.push('quickVote'));
+      return heard;
+    }
+
+    it('asks for it under the name, saying what it is for and who will not see it', async () => {
+      const fixture = await renderAsking(empty);
+
+      const field = emailField(fixture);
+      const label = element(fixture).querySelector(`label[for="${field?.id ?? ''}"]`);
+      expect(label?.textContent.trim()).toBe('Escribe tu email');
+      expect(field?.getAttribute('autocomplete')).toBe('email');
+      expect(field?.value).toBe('');
+      const hint = document.getElementById(field?.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent.trim()).toBe(
+        'Te enviaremos un código para confirmarlo. Pietro no verá tu email.',
+      );
+      expect(nameField(fixture)?.id).toBe('voter-name');
+    });
+
+    it('offers "Privacidad y condiciones" once, beside what it says of the email', async () => {
+      const fixture = await renderAsking(empty);
+
+      const links = element(fixture).querySelectorAll('app-privacy-link');
+      expect(links).toHaveLength(1);
+      expect(links[0]?.closest('.said')).not.toBeNull();
+    });
+
+    it('offers both choices once there is a name and something typed as the email', async () => {
+      const fixture = await renderAsking(empty);
+      expect(choice(fixture, /Me adapto/).disabled).toBe(true);
+      expect(choice(fixture, /Quiero elegir/).disabled).toBe(true);
+
+      fixture.componentRef.setInput('email', { kind: 'field', email: ' ' });
+      await fixture.whenStable();
+      expect(choice(fixture, /Me adapto/).disabled).toBe(true);
+
+      fixture.componentRef.setInput('email', { kind: 'field', email: 'ana' });
+      await fixture.whenStable();
+      expect(choice(fixture, /Me adapto/).disabled).toBe(false);
+      expect(choice(fixture, /Quiero elegir/).disabled).toBe(false);
+
+      await typeName(fixture, 'A');
+      expect(choice(fixture, /Me adapto/).disabled).toBe(true);
+    });
+
+    it('tells the page what is typed in the field, and shows what the page holds', async () => {
+      const fixture = await renderAsking({ kind: 'field', email: 'ana@exa' });
+      const typed: string[] = [];
+      fixture.componentInstance.emailTyped.subscribe((email) => typed.push(email));
+
+      const field = emailField(fixture);
+      if (!field) throw new Error('No email field');
+      expect(field.value).toBe('ana@exa');
+      field.value = 'ana@example.com';
+      field.dispatchEvent(new Event('input'));
+
+      expect(typed).toEqual(['ana@example.com']);
+    });
+
+    it.each([/Me adapto/, /Quiero elegir/])(
+      'refuses what is not an address as %s is pressed, the cursor in its field',
+      async (name) => {
+        const fixture = await renderAsking({ kind: 'field', email: 'ana@example' });
+        const heard = pressed(fixture);
+        expect(element(fixture).querySelector('[role="alert"]')).toBeNull();
+
+        choice(fixture, name).click();
+        await fixture.whenStable();
+
+        expect(heard).toEqual([]);
+        const alert = element(fixture).querySelector('[role="alert"]');
+        expect(alert?.textContent.trim()).toBe(
+          'Revisa el email: no parece una dirección completa.',
+        );
+        const field = emailField(fixture);
+        expect(field?.getAttribute('aria-invalid')).toBe('true');
+        expect(field?.getAttribute('aria-describedby')).toBe(alert?.id);
+        expect(document.activeElement).toBe(field);
+      },
+    );
+
+    it('says no more that the email was refused once another is typed', async () => {
+      const fixture = await renderAsking({ kind: 'field', email: 'ana@example' });
+      choice(fixture, /Me adapto/).click();
+      await fixture.whenStable();
+
+      emailField(fixture)?.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      expect(element(fixture).querySelector('[role="alert"]')).toBeNull();
+      expect(emailField(fixture)?.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('goes on the way chosen with an address', async () => {
+      const fixture = await renderAsking({ kind: 'field', email: ' Ana@example.com ' });
+      const heard = pressed(fixture);
+
+      choice(fixture, /Me adapto/).click();
+      choice(fixture, /Quiero elegir/).click();
+
+      expect(heard).toEqual(['quickVote', 'choose']);
+    });
+
+    it('leaves the email as it was sent while its code is on its way', async () => {
+      const fixture = await renderAsking({ kind: 'field', email: 'ana@example.com' });
+      expect(emailField(fixture)?.readOnly).toBe(false);
+
+      fixture.componentRef.setInput('sending', true);
+      await fixture.whenStable();
+
+      expect(emailField(fixture)?.readOnly).toBe(true);
+    });
+
+    it('reads the email of the account signed in, which needs no code', async () => {
+      const fixture = await renderAsking(anas);
+      const heard = pressed(fixture);
+
+      expect(emailField(fixture)).toBeNull();
+      expect(text(fixture)).toContain(
+        'ana@example.com ¿No es tu email? Cambiar email Pietro no verá tu email.',
+      );
+      expect(text(fixture)).not.toContain('código');
+      choice(fixture, /Me adapto/).click();
+      expect(heard).toEqual(['quickVote']);
+    });
+
+    it('reads the email confirmed', async () => {
+      const fixture = await renderAsking(confirmed);
+
+      expect(emailField(fixture)).toBeNull();
+      expect(text(fixture)).toContain('ana@example.com ¿No es tu email? Cambiar email');
+      expect(text(fixture)).not.toContain('Pietro no verá tu email.');
+      expect(element(fixture).querySelector('.choices ~ .privacy app-privacy-link')).not.toBeNull();
+    });
+
+    it('asks for another email on request, the cursor in its field', async () => {
+      const fixture = await renderAsking(anas);
+      let asked = 0;
+      fixture.componentInstance.otherEmail.subscribe(() => {
+        asked += 1;
+        fixture.componentRef.setInput('email', empty);
+      });
+
+      choice(fixture, /Cambiar email/).click();
+      await fixture.whenStable();
+
+      expect(asked).toBe(1);
+      expect(document.activeElement).toBe(emailField(fixture));
+    });
+
+    it('asks for no email where this browser holds a vote, but to vote with another', async () => {
+      const fixture = await renderAsking({ kind: 'kept' });
+
+      expect(emailField(fixture)).toBeNull();
+      expect(text(fixture)).toContain('¿No eres tú? Votar con otro email');
+      expect(choice(fixture, /Me adapto/).disabled).toBe(false);
+    });
+
+    it('puts the cursor in the name, which is another’s too, to vote with another email', async () => {
+      const fixture = await renderAsking({ kind: 'kept' });
+      fixture.componentInstance.otherEmail.subscribe(() => {
+        fixture.componentRef.setInput('email', empty);
+        fixture.componentRef.setInput('name', '');
+      });
+
+      choice(fixture, /Votar con otro email/).click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(nameField(fixture));
+    });
+
+    it.each([anas, { kind: 'kept' } satisfies EmailShown])(
+      'does not change the email while the vote is on its way ($kind)',
+      async (email) => {
+        const fixture = await renderAsking(email);
+
+        fixture.componentRef.setInput('sending', true);
+        await fixture.whenStable();
+
+        expect(choice(fixture, /email\s*$/).disabled).toBe(true);
+      },
+    );
+
+    it.each<[EmailFailure, string]>([
+      [
+        { of: 'code', failure: { kind: 'failed' } },
+        'No hemos podido enviarte el código. Inténtalo de nuevo.',
+      ],
+      [
+        { of: 'confirmation', failure: { kind: 'failed' } },
+        'No hemos podido confirmar tu email. Inténtalo de nuevo.',
+      ],
+    ])('says why the email could not be confirmed, to try again: %o', async (failure, said) => {
+      const fixture = await renderAsking({ kind: 'field', email: 'ana@example.com' });
+
+      fixture.componentRef.setInput('emailFailure', failure);
+      await fixture.whenStable();
+
+      expect(element(fixture).querySelector('[role="alert"]')?.textContent.trim()).toBe(said);
+      expect(choice(fixture, /Me adapto/).disabled).toBe(false);
+    });
+
+    it.each<[EmailFailure['of'], string]>([
+      ['code', 'Has pedido demasiados códigos. Podrás pedir otro en 42 s.'],
+      [
+        'confirmation',
+        'Hay demasiadas visitas desde tu red en este momento. Podrás probar de nuevo en 42 s.',
+      ],
+    ])('holds both choices while the API limits the %s, saying for how long', async (of, said) => {
+      const fixture = await renderAsking({ kind: 'field', email: 'ana@example.com' });
+
+      fixture.componentRef.setInput('emailFailure', {
+        of,
+        failure: { kind: 'limited', seconds: 42 },
+      } satisfies EmailFailure);
+      await fixture.whenStable();
+
+      expect(text(fixture)).toContain(said);
+      expect(choice(fixture, /Me adapto/).disabled).toBe(true);
+      expect(choice(fixture, /Quiero elegir/).disabled).toBe(true);
+    });
+
+    it('tells at once of the vote found, before it is replaced', async () => {
+      const fixture = await renderAsking(confirmed);
+
+      fixture.componentRef.setInput('notice', 'emailVoted');
+      await fixture.whenStable();
+
+      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+        'Ya has votado con este email. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
+      );
+      expect(notice?.querySelector('strong')?.textContent).toBe('Ya has votado con este email.');
+      expect(notice?.getAttribute('role')).toBe('alert');
+    });
+
+    it('warns at once that the vote was not sent when its email has to be confirmed again', async () => {
+      const fixture = await renderAsking(empty);
+
+      fixture.componentRef.setInput('notice', 'emailLost');
+      await fixture.whenStable();
+
+      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+        'Tu voto no se ha enviado. Vuelve a confirmar tu email para votar.',
+      );
+      expect(notice?.getAttribute('role')).toBe('alert');
     });
   });
 });

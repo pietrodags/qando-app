@@ -1,6 +1,6 @@
 // The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { currentStep } from '../steps/step-card.js';
 import { expectEveryStopShowsFocus, tabTo } from './focus.js';
@@ -17,6 +17,7 @@ const event = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   options: [july6, july10],
   confirmedOption: null,
@@ -64,7 +65,6 @@ const manyOverlapping = {
   ],
 };
 
-/** Opens the voting page, answering the API with `shown`; returns the votes it sends. */
 async function open(page: Page, shown: object = event): Promise<unknown[]> {
   const sent: unknown[] = [];
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
@@ -256,3 +256,59 @@ test('a chip’s times sit on it in a modal scrolled down to it', async ({ page 
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThanOrEqual(10);
 });
+
+test('the focus stays on "Me adapto…" when the vote cannot be sent', async ({ page }) => {
+  await open(page);
+  await page.route(`**/api/public/events/${participationId}/participations`, async (route) => {
+    // Time for the browser to take the focus off a button that is off.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  const quick = page.getByRole('button', { name: 'Me adapto a lo que elija la mayoría…' });
+
+  await quick.press('Enter');
+
+  await expect(page.getByText('No se ha podido enviar tu voto.', { exact: false })).toBeVisible();
+  await expect(quick).toBeFocused();
+});
+
+async function noticeAndAmber(notice: Locator): Promise<[object, object]> {
+  return notice.evaluate((element) => {
+    const looks = (drawn: Element): object => {
+      const { backgroundImage, backgroundColor, color, boxShadow } = getComputedStyle(drawn);
+      return { backgroundImage, backgroundColor, color, boxShadow };
+    };
+    const probe = document.createElement('p');
+    probe.style.background = 'var(--q-notice-info-bg)';
+    probe.style.color = 'var(--q-on-notice-info)';
+    element.after(probe);
+    const both: [object, object] = [looks(element), looks(probe)];
+    probe.remove();
+    return both;
+  });
+}
+
+for (const [what, state, words] of [
+  ['step 1', 'open', 'Ya has votado.'],
+  ['the closed card', 'closed', 'Tu voto quedó registrado.'],
+] as const) {
+  test(`the notice of ${what} is the app’s amber box, not sunken`, async ({ page }) => {
+    await page.addInitScript(
+      ([key, token]) => {
+        localStorage.setItem(key, token);
+      },
+      [`qando.voteToken.${participationId}`, 'v'.repeat(22)] as const,
+    );
+    await page.route(`**/api/public/events/${participationId}/participations/mine`, (route) =>
+      route.fulfill({ json: { name: 'Luis', votes: { [july6.id]: 'available' } } }),
+    );
+    await open(page, { ...event, state });
+
+    const notice = page.locator('.notice').filter({ hasText: words });
+    await expect(notice).toBeVisible();
+    const [drawn, amber] = await noticeAndAmber(notice);
+
+    expect(drawn).toEqual(amber);
+  });
+}

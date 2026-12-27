@@ -7,6 +7,7 @@ import {
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PublicEvent } from '@qando/contracts';
+import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { MyVotes } from './my-votes';
@@ -22,6 +23,7 @@ const cenaDeVerano: PublicEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   options: [
     {
@@ -56,6 +58,8 @@ describe('VotePage', () => {
       animationsEnabled,
     });
     httpTesting = TestBed.inject(HttpTestingController);
+    TestBed.inject(Session);
+    httpTesting.expectOne('/api/auth/session').flush(null);
   }
 
   afterEach(() => {
@@ -208,7 +212,6 @@ describe('VotePage', () => {
     describe('sending the vote', () => {
       const optionId = cenaDeVerano.options[0]?.id ?? '';
       const castUrl = '/api/public/events/k3Jd9/participations';
-      const forbidden = { status: 403, statusText: 'Forbidden' };
 
       beforeEach(() => {
         localStorage.clear();
@@ -387,15 +390,7 @@ describe('VotePage', () => {
         button(fixture, /Confirmar mi voto/).click();
         await fixture.whenStable();
         expect(bubble(fixture)).not.toContain('No se ha podido enviar');
-        // The token was sent before: the page tries to edit a stored vote, and casts when none is.
-        httpTesting
-          .expectOne(`${castUrl}/mine`)
-          .flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-        await new Promise((resolve) => setTimeout(resolve));
         const second = await answer(fixture);
-        httpTesting.expectOne(`${castUrl}/mine`).flush(second.body as object);
-        await new Promise((resolve) => setTimeout(resolve));
-        await fixture.whenStable();
 
         expect(second.token).toBe(first.token);
         expect(element(fixture).querySelector('h2')?.textContent.trim()).toBe('¡Hecho!');
@@ -432,7 +427,11 @@ describe('VotePage', () => {
       });
 
       it('says under the step 1 choices when the quick vote could not be sent', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         await answer(fixture, 0);
@@ -444,7 +443,11 @@ describe('VotePage', () => {
       });
 
       it('tells another event the route opens next nothing of a send that failed for this one', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
         button(fixture, /Me adapto/).click();
         await answer(fixture, 0);
 
@@ -452,7 +455,7 @@ describe('VotePage', () => {
         TestBed.tick();
         httpTesting
           .expectOne('/api/public/events/m8Qz2')
-          .flush({ ...cenaDeVerano, anonymous: true, title: 'Pádel' });
+          .flush({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous', title: 'Pádel' });
         await new Promise((resolve) => setTimeout(resolve));
         await fixture.whenStable();
 
@@ -461,7 +464,11 @@ describe('VotePage', () => {
       });
 
       it('holds the step 1 choices while the API limits the requests, saying for how long', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         await answer(fixture, 429);
@@ -493,7 +500,11 @@ describe('VotePage', () => {
       });
 
       it('tells a failed send only where the vote was sent from', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
         button(fixture, /Me adapto/).click();
         await answer(fixture, 500);
 
@@ -501,11 +512,6 @@ describe('VotePage', () => {
         expect(bubble(fixture)).not.toContain('No se ha podido enviar');
 
         button(fixture, /Confirmar mi voto/).click();
-        await new Promise((resolve) => setTimeout(resolve));
-        httpTesting
-          .expectOne(`${castUrl}/mine`)
-          .flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-        await new Promise((resolve) => setTimeout(resolve));
         await answer(fixture, 500);
         button(fixture, /^\s*paso 1\s*$/).click();
         await fixture.whenStable();
@@ -525,7 +531,11 @@ describe('VotePage', () => {
       });
 
       it('sends no name on an anonymous event', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         const { body } = await answer(fixture);
@@ -764,7 +774,7 @@ describe('VotePage', () => {
         request.flush(null, { status: 403, statusText: 'Forbidden' });
       });
 
-      expect(element(fixture).querySelector('.notice.warn')?.textContent).toContain(
+      expect(element(fixture).querySelector('.notice')?.textContent).toContain(
         'No encontramos ningún voto con este enlace.',
       );
       expect(element(fixture).querySelector('input')?.value).toBe('');
@@ -1193,7 +1203,6 @@ describe('VotePage', () => {
   describe('when the organizer replaced the options while the page was open', () => {
     const eventUrl = '/api/public/events/k3Jd9';
     const castUrl = `${eventUrl}/participations`;
-    const mine = `${castUrl}/mine`;
     const replaced: PublicEvent = {
       ...cenaDeVerano,
       options: [
@@ -1268,21 +1277,6 @@ describe('VotePage', () => {
       return fixture;
     }
 
-    /**
-     * A vote sent again carries the refused send's token: the page first asks to edit the vote it
-     * may have stored, which finds none, and then casts it.
-     */
-    async function castAgain(fixture: ComponentFixture<VotePage>): Promise<TestRequest> {
-      httpTesting
-        .expectOne(mine)
-        .flush(
-          { error: { code: 'FORBIDDEN', message: 'no vote', details: [] } },
-          { status: 403, statusText: 'Forbidden' },
-        );
-      await settled(fixture);
-      return httpTesting.expectOne(castUrl);
-    }
-
     async function refused(
       fixture: ComponentFixture<VotePage>,
       readAgain: (request: TestRequest) => void = (request) => {
@@ -1332,7 +1326,7 @@ describe('VotePage', () => {
       await settled(fixture);
 
       expect(shownNotice(fixture)).toBeUndefined();
-      const send = await castAgain(fixture);
+      const send = httpTesting.expectOne(castUrl);
       const votes = {
         '6f1c2a0e-0000-4000-8000-000000000021': 'available',
         '6f1c2a0e-0000-4000-8000-000000000022': 'unavailable',
@@ -1342,9 +1336,6 @@ describe('VotePage', () => {
         { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
         { status: 201, statusText: 'Created' },
       );
-      await settled(fixture);
-      // An earlier send with the token may have been stored first: its answers are replaced.
-      httpTesting.expectOne(mine).flush({ name: 'Luis', votes });
       await settled(fixture);
       expect(element(fixture).textContent).toContain('¡Hecho!');
     });
@@ -1363,7 +1354,7 @@ describe('VotePage', () => {
       expect(shownNotice(fixture)).toBe(notice);
       button(fixture, /Me adapto/).click();
       await settled(fixture);
-      const send = await castAgain(fixture);
+      const send = httpTesting.expectOne(castUrl);
       expect(send.request.body).toEqual({
         name: 'Luis',
         votes: {

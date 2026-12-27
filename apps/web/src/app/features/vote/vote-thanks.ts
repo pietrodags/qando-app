@@ -22,8 +22,11 @@ export class VoteThanks {
   readonly organizerName = input.required<string>();
   /** As `YYYY-MM-DD`. */
   readonly deadline = input.required<string>();
-  /** The private edit link, a path: `/vote/:id/my-vote#t=<token>`. */
-  readonly editLink = input.required<string>();
+  /**
+   * The private edit link, a path: `/vote/:id/my-vote#t=<token>`. Null where the voter's email
+   * finds the vote.
+   */
+  readonly editLink = input.required<string | null>();
   readonly updated = input(false);
 
   private readonly transloco = inject(TranslocoService);
@@ -41,7 +44,7 @@ export class VoteThanks {
     });
   }
 
-  protected copy(): Promise<void> {
-    return this.copier.copy(`${location.origin}${this.editLink()}`);
+  protected copy(editLink: string): Promise<void> {
+    return this.copier.copy(`${location.origin}${editLink}`);
   }
 }

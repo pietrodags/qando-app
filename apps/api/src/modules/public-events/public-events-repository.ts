@@ -1,7 +1,7 @@
+import { voterIdentityOf } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { optionFromRow } from '../../db/option-row.js';
-import { voterIdentityOf } from '../../db/voter-identity.js';
 import { cancelledEvents, events, options } from '../../db/schema.js';
 import type { PublicEventLookup, PublicEvents } from './public-events.js';
 

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { EventCreated } from '@qando/contracts';
-import { type NewEvent, currentState } from '@qando/domain';
+import { type NewEvent, currentState, voterIdentityOf } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../../capability-token.js';
 import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
@@ -107,7 +107,8 @@ async function store(
       timeZone: event.timeZone,
       deadline: event.deadline,
       closesAt: event.closesAt,
-      anonymous: event.anonymous,
+      anonymous: event.voterIdentity === 'anonymous',
+      voterIdentity: event.voterIdentity,
       createdAt: at,
     })
     // Stryker disable next-line ObjectLiteral: the token's hash is the only unique column a new
@@ -166,7 +167,13 @@ async function sameEvent(
   after: Date,
 ): Promise<EventCreated | undefined> {
   const candidates = await tx
-    .select({ id: events.id, participationId: events.publicId, resultsId: events.resultsId })
+    .select({
+      id: events.id,
+      participationId: events.publicId,
+      resultsId: events.resultsId,
+      anonymous: events.anonymous,
+      voterIdentity: events.voterIdentity,
+    })
     .from(events)
     .where(
       and(
@@ -174,7 +181,6 @@ async function sameEvent(
         eq(events.title, event.title),
         eq(events.deadline, event.deadline),
         eq(events.timeZone, event.timeZone),
-        eq(events.anonymous, event.anonymous),
         // Two events without a note hold the same note.
         sql`${events.note} is not distinct from ${event.note}`,
         gt(events.createdAt, after),
@@ -182,7 +188,8 @@ async function sameEvent(
     )
     .orderBy(desc(events.createdAt));
   const proposed = JSON.stringify(event.options.map(optionColumns));
-  for (const { id, participationId, resultsId } of candidates) {
+  const asking = candidates.filter((stored) => voterIdentityOf(stored) === event.voterIdentity);
+  for (const { id, participationId, resultsId } of asking) {
     const rows = await tx
       .select({
         id: options.id,

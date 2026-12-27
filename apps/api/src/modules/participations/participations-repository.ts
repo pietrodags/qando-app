@@ -1,7 +1,6 @@
-import type { ValidVote } from '@qando/domain';
+import { voterIdentityOf, type ValidVote } from '@qando/domain';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
-import { voterIdentityOf } from '../../db/voter-identity.js';
 import {
   cancelledEvents,
   emailProofs,
@@ -11,13 +10,7 @@ import {
   votes,
 } from '../../db/schema.js';
 import type { Queries } from '../auth/whole-requests.js';
-import type {
-  Ballot,
-  EmailProof,
-  Participations,
-  StoredParticipation,
-  VotingEventLookup,
-} from './participations.js';
+import type { Ballot, EmailProof, Participations, VotingEventLookup } from './participations.js';
 
 export function createParticipations(db: Database): Participations {
   return {
@@ -115,28 +108,17 @@ export function ballotIn(tx: Queries): Ballot {
       return (await proof(tokenHash))?.emailFingerprint === emailFingerprint;
     },
 
-    async add(
-      eventId,
-      tokenHash,
-      vote,
-      emailFingerprint,
-    ): Promise<StoredParticipation | undefined> {
+    async add(eventId, tokenHash, vote, emailFingerprint): Promise<string | undefined> {
       // A send with the same token or the same email running at the same time makes this insert
       // wait for it, then do nothing; the participation it stored is then visible.
       const [added] = await tx
         .insert(participations)
         .values({ eventId, name: vote.name, editTokenHash: tokenHash, emailFingerprint })
         .onConflictDoNothing()
-        .returning({ id: participations.id, eventId: participations.eventId });
-      if (!added) {
-        const earlier = await participationWith(tokenHash);
-        if (!earlier && emailFingerprint === undefined) {
-          throw new Error('The conflicting participation is not visible');
-        }
-        return earlier;
-      }
+        .returning({ id: participations.id });
+      if (!added) return undefined;
       await storeStates(eventId, added.id, vote);
-      return { ...added, vote };
+      return added.id;
     },
 
     async replace(eventId, participationId, vote): Promise<void> {

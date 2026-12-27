@@ -70,6 +70,70 @@ Feature: Vote and edit my vote
     Then I was not asked for a name
     And the API stores no name for my vote
 
+  Scenario: A participant votes with an email confirmed by a code
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    When I open the participation link and type the name "Eva" and the email "eva@example.com"
+    And I press "Quiero elegir mis preferencias…"
+    Then I am asked for the voting code emailed to "eva@example.com"
+    When I type the code emailed to "eva@example.com"
+    And I mark "2026-07-06" as available, "2026-07-10" as preferred and "2026-07-11" as unavailable
+    And I confirm my vote
+    Then I see the thank-you screen without a private link
+    And the results of "Cena con email" show "Eva" available on 6 and 10 July, preferring 10 July
+
+  Scenario: "Me adapto…" is sent once the code is right
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    When I open the participation link and type the name "Eva" and the email "eva@example.com"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then the results count 0 voters
+    When I type the code emailed to "eva@example.com"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+
+  Scenario: The page still asks for the code after it is loaded again
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    When I open the participation link and type the name "Eva" and the email "eva@example.com"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I am asked for the voting code emailed to "eva@example.com"
+    When I reload the page
+    Then I am asked for the voting code emailed to "eva@example.com"
+    When I type the code emailed to "eva@example.com"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+
+  Scenario: The same email from another browser opens the vote it has
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I have voted as "Eva" with the email "eva@example.com" and "2026-07-06" available
+    When I open the participation link in another browser with the name "Eva María" and the email "eva@example.com"
+    And I press "Me adapto a lo que elija la mayoría…" there and type the code emailed to "eva@example.com"
+    Then I see "Ya has votado con este email." with the name "Eva"
+    And my vote is still the one I sent
+    When I go on to choose my preferences
+    Then I see my previous answers
+    When I mark "2026-07-06" as unavailable and confirm
+    Then the results count 1 voter and "Eva" is unavailable on 6 July
+
+  Scenario: The same browser reopens the vote of its email, or votes with another
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I have voted as "Eva" with the email "eva@example.com" and "2026-07-06" available
+    When I open the participation link again in the same browser
+    Then I see "Ya has votado." with the name "Eva"
+    And I am not asked for an email
+    When I press "Votar con otro email" and type the name "Luis" and the email "luis@example.com"
+    And I press "Me adapto a lo que elija la mayoría…"
+    And I type the code emailed to "luis@example.com"
+    Then I see the thank-you screen without a private link
+    And the results count 2 voters
+
+  Scenario: Whoever is signed in votes with the email of the account and no code
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    Then the name "Ana" and the email "ana@example.com" are already there
+    When I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+
   Scenario: Submitting twice stores one vote
     When I confirm my vote twice in a row
     Then the results count 1 voter

@@ -18,6 +18,7 @@ const withTimes = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   confirmedOption: null,
   options: ['2026-07-06', '2026-07-07', '2026-07-08', '2026-07-10'].flatMap((date) => [
@@ -110,6 +111,24 @@ async function voting(page: Page, step: number): Promise<void> {
   await leave(page, 'Confirmar mis horas');
 }
 
+async function votingByEmail(page: Page, { asksCode }: { asksCode: boolean }): Promise<void> {
+  const eventApi = `**/api/public/events/${participationId}`;
+  await page.route(eventApi, (route) =>
+    route.fulfill({ json: { ...withTimes, voterIdentity: 'verified' } }),
+  );
+  await page.route(`${eventApi}/voter-code`, (route) =>
+    route.fulfill({ json: { sent: true, resendAfterSeconds: 30 } }),
+  );
+  await page.goto(`/vote/${participationId}`);
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  await page
+    .getByLabel('Escribe tu email', { exact: true })
+    .fill('maria.del.carmen.fernandez.de.cordoba@universidad.example.com');
+  if (!asksCode) return;
+  await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  await expect(page.getByLabel('Código', { exact: true })).toBeVisible();
+}
+
 /**
  * Turns the step's pages with its forward arrow until it leaves the step by `last`, with the
  * keyboard: a step that does not fit the screen may put the arrow where no finger reaches it, and
@@ -134,6 +153,8 @@ const pages: [string, (page: Page) => Promise<void>][] = [
   ["the wizard's summary of the times", (page) => wizard(page, 4)],
   ["the wizard's last step", (page) => wizard(page, 5)],
   ["the voting page's name step", (page) => voting(page, 1)],
+  ["the voting page's email", (page) => votingByEmail(page, { asksCode: false })],
+  ["the voting page's code step", (page) => votingByEmail(page, { asksCode: true })],
   ["the voting page's days step", (page) => voting(page, 2)],
   ["the voting page's times step", (page) => voting(page, 3)],
   ["the voting page's end", (page) => voting(page, 4)],

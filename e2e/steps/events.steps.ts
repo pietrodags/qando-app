@@ -21,6 +21,25 @@ Given(
 );
 
 Given(
+  'an event {string} that asks for the email, with the dates {string}, {string} and {string} and the deadline {string}',
+  async (
+    { events },
+    title: string,
+    first: string,
+    second: string,
+    third: string,
+    deadline: string,
+  ) => {
+    await events.store({
+      title,
+      options: [first, second, third],
+      deadline,
+      voterIdentity: 'verified',
+    });
+  },
+);
+
+Given(
   '{string} owns the named event {string} with the dates {string}, {string} and {string} and the deadline {string}',
   async (
     { events },

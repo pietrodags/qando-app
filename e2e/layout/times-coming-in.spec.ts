@@ -20,6 +20,7 @@ const withTimes = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   confirmedOption: null,
   options: ['2026-07-06', '2026-07-07', '2026-07-08'].flatMap((date) =>

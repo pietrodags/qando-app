@@ -18,7 +18,7 @@ export const voteTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 export const castVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
     description:
-      'The new vote-edit token. Sending it again stores no second vote and gets the same answer.',
+      'The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`).',
   }),
 });
 
@@ -38,8 +38,14 @@ export const castVoteBodySchema = z
 export type CastVoteBody = z.infer<typeof castVoteBodySchema>;
 
 export const voteCastSchema = z
-  .object({ participationId: z.uuid() })
-  .meta({ id: 'VoteCast', description: 'The stored vote; the same answer for a repeated send.' });
+  .object({
+    participationId: z.uuid(),
+    repeated: z.literal(true).optional().meta({
+      description:
+        'Only when a send with this token had stored the vote before: it stays as it was, and an edit replaces it.',
+    }),
+  })
+  .meta({ id: 'VoteCast', description: 'The vote stored with this token.' });
 
 export type VoteCast = z.infer<typeof voteCastSchema>;
 

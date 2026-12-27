@@ -525,7 +525,7 @@ function event(title: string): NewEvent {
     timeZone: 'Europe/Madrid',
     deadline: '2027-01-10',
     closesAt: closingInstant('2027-01-10', 'Europe/Madrid'),
-    anonymous: false,
+    voterIdentity: 'named',
     options: [{ dates: { kind: 'single', date: '2027-01-20' }, time: null }],
   };
 }

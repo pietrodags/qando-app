@@ -130,7 +130,7 @@ describe('participations against PostgreSQL', () => {
     const again = await vote(event.publicId, luis, body);
 
     expect(again.status).toBe(201);
-    expect(again.body).toEqual(first.body);
+    expect(again.body).toEqual({ ...(first.body as VoteCast), repeated: true });
     expect(await storedVotesOf(event.id)).toHaveLength(1);
   });
 
@@ -148,6 +148,7 @@ describe('participations against PostgreSQL', () => {
     expect(answers.map((answer) => answer.status)).toEqual([201, 201, 201]);
     const ids = new Set(answers.map((answer) => (answer.body as VoteCast).participationId));
     expect(ids.size).toBe(1);
+    expect(answers.filter((answer) => !(answer.body as VoteCast).repeated)).toHaveLength(1);
     expect(await storedVotesOf(event.id)).toHaveLength(1);
   });
 
@@ -212,7 +213,7 @@ describe('participations against PostgreSQL', () => {
     const again = await vote(event.publicId, luis, body, afterDeadline);
 
     expect(again.status).toBe(201);
-    expect(again.body).toEqual(first.body);
+    expect(again.body).toEqual({ ...(first.body as VoteCast), repeated: true });
   });
 
   it('answers 410 on a cancelled event', async () => {

@@ -65,7 +65,11 @@ export async function readResults(
 }
 
 export type OrganizerEventReading =
-  | { readonly status: 'found'; readonly event: PublicEvent; readonly results: Results }
+  | {
+      readonly status: 'found';
+      readonly event: Omit<PublicEvent, 'voterIdentity'>;
+      readonly results: Results;
+    }
   | ManagementRefusal;
 
 /** The event as its voting page shows it and its results, both from one read. */
