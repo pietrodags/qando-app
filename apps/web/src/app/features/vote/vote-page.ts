@@ -181,13 +181,19 @@ export class VotePage {
    * Null: step 1 asks no code. It stays while step 1 leaves the screen, and is over on coming back
    * to it.
    */
-  protected readonly code = linkedSignal<{ eventId: string; step: number }, CodeWait | null>({
+  protected readonly code: WritableSignal<CodeWait | null> = linkedSignal<
+    { eventId: string; step: number },
+    CodeWait | null
+  >({
     source: () => ({ eventId: this.eventId(), step: this.step() }),
     computation: ({ eventId, step }, previous) =>
       previous?.source.eventId === eventId && step !== 1 ? previous.value : null,
   });
   /** The vote's or, without one, the account's, which goes with it unless the voter changed it. */
-  protected readonly name = linkedSignal<{ vote: string | undefined; account: string }, string>({
+  protected readonly name: WritableSignal<string> = linkedSignal<
+    { vote: string | undefined; account: string },
+    string
+  >({
     source: () => ({
       vote: this.voterEmail.vote()?.name,
       account: this.asksEmail() ? this.session.settledName() : '',
