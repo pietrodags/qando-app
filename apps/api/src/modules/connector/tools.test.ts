@@ -328,11 +328,11 @@ describe('the tools of the connector (/api/mcp)', () => {
                       'note',
                       'deadline',
                       'timeZone',
-                      'anonymous',
                       'voterIdentity',
                       'state',
                       'options',
                       'confirmedOption',
+                      'anonymous',
                     ],
                   },
                   results: {

@@ -4,7 +4,6 @@ import {
   type EventProblem,
   type EventRejectedBody,
 } from '@qando/contracts';
-import { voterIdentityOf } from '@qando/domain';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
@@ -39,7 +38,7 @@ export function createEventRouter(
           managementToken: read.headers['x-management-token'],
           idempotencyKey: read.headers['idempotency-key'],
         },
-        { ...read.body, voterIdentity: voterIdentityOf(read.body) },
+        read.body,
         now(),
       );
       if (creation.status === 'rejected') {

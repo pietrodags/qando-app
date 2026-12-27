@@ -45,7 +45,6 @@ describe('GET /api/public/events/:id', () => {
       note: 'En el sitio de siempre',
       deadline: '2026-07-01',
       timeZone: 'Europe/Madrid',
-      anonymous: false,
       voterIdentity: 'named',
       state: 'open',
       options: [july10],
@@ -53,18 +52,14 @@ describe('GET /api/public/events/:id', () => {
     });
   });
 
-  it.each([
-    ['anonymous', true],
-    ['named', false],
-    ['verified', false],
-  ] as const)(
-    'tells what it asks of its voters, %s, with `anonymous` for a page already open',
-    async (voterIdentity, anonymous) => {
+  it.each(['anonymous', 'named', 'verified'] as const)(
+    'tells what it asks of its voters: %s',
+    async (voterIdentity) => {
       const app = appWith({ k3P9x: { status: 'found', event: { ...cena, voterIdentity } } });
 
       const response = await read(app, 'k3P9x');
 
-      expect(response.body).toMatchObject({ voterIdentity, anonymous });
+      expect(response.body).toMatchObject({ voterIdentity });
     },
   );
 

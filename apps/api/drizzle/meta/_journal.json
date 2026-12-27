@@ -134,6 +134,13 @@
       "when": 1798395310623,
       "tag": "0018_voter_identity_alone",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798396760882,
+      "tag": "0019_anonymous_dropped",
+      "breakpoints": true
     }
   ]
 }

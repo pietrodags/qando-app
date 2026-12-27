@@ -2932,13 +2932,7 @@
             "description": "At most 150 characters as people see them, once trimmed; empty or only spaces is no note.",
             "type": "string"
           },
-          "anonymous": {
-            "deprecated": true,
-            "description": "The older way to say `voterIdentity`: alone, true asks for `anonymous` voters and false for `named` ones; beside it, it must be true exactly when that is `anonymous`.",
-            "type": "boolean"
-          },
           "voterIdentity": {
-            "description": "What the event asks of its voters. Left out, it is what `anonymous` says; one of the two has to be sent.",
             "$ref": "#/components/schemas/VoterIdentity"
           },
           "options": {
@@ -2953,6 +2947,7 @@
           "title",
           "timeZone",
           "deadline",
+          "voterIdentity",
           "options"
         ],
         "additionalProperties": false,
@@ -3360,11 +3355,6 @@
           "timeZone": {
             "type": "string",
             "description": "IANA name, e.g. `Europe/Madrid`."
-          },
-          "anonymous": {
-            "deprecated": true,
-            "description": "Whether `voterIdentity` is `anonymous`: a page already open refuses an event without it.",
-            "type": "boolean"
           },
           "voterIdentity": {
             "$ref": "#/components/schemas/VoterIdentity"

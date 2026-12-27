@@ -95,7 +95,6 @@ erDiagram
     date deadline
     timestamptz closes_at "deadline 23:59 in time_zone"
     enum voter_identity "anonymous | named | verified"
-    bool anonymous "nullable, no longer written"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }

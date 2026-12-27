@@ -1,7 +1,6 @@
 import { createEventBodySchema, proposedOptionSchema, voterIdentitySchema } from '@qando/contracts';
 import {
   onQuarter,
-  voterIdentityOf,
   type NewEventProblem,
   type OrganizerNameProblem,
   type ProposedOption,
@@ -46,12 +45,11 @@ export function createEventTool(
     effect: 'adds',
     input: askedSchema,
     data: createdSchema,
-    answer: async ({ accountId }, { anonymous, ...event }) => {
-      const voterIdentity = voterIdentityOf({ anonymous, voterIdentity: event.voterIdentity });
+    answer: async ({ accountId }, { anonymous, voterIdentity, ...event }) => {
       const creation = await createEventOnce(
         newEvents,
         accountId,
-        { ...event, voterIdentity },
+        { ...event, voterIdentity: voterIdentity ?? (anonymous ? 'anonymous' : 'named') },
         now(),
       );
       switch (creation.status) {

@@ -279,43 +279,21 @@ describe('POST /api/events', () => {
     expect(created.map(({ event }) => event.voterIdentity)).toEqual(['verified']);
   });
 
-  it.each([
-    [true, 'anonymous'],
-    [false, 'named'],
-  ])(
-    'takes `anonymous` %s alone, as a page already open sends it, for voters who are %s',
-    async (anonymous, voterIdentity) => {
-      const { created, newEvents } = recordingNewEvents();
+  it('refuses an event that does not say what it asks of its voters, naming `voterIdentity`', async () => {
+    const { created, newEvents } = recordingNewEvents();
 
-      const response = await create(newEvents, { ...cena, voterIdentity: undefined, anonymous });
+    const response = await create(newEvents, { ...cena, voterIdentity: undefined });
 
-      expect(response.status).toBe(201);
-      expect(created.map(({ event }) => event.voterIdentity)).toEqual([voterIdentity]);
-    },
-  );
-
-  it.each([
-    [undefined, undefined],
-    [true, 'verified'],
-    [false, 'anonymous'],
-  ])(
-    'refuses `anonymous` %s with voters who are %s, naming `voterIdentity`',
-    async (anonymous, voterIdentity) => {
-      const { created, newEvents } = recordingNewEvents();
-
-      const response = await create(newEvents, { ...cena, anonymous, voterIdentity });
-
-      expect(response.status).toBe(400);
-      expect(response.body).toEqual({
-        error: {
-          code: 'VALIDATION_FAILED',
-          message: 'The request breaks the contract',
-          details: [{ code: 'INVALID_FIELD', in: 'body', path: ['voterIdentity'] }],
-        },
-      });
-      expect(created).toEqual([]);
-    },
-  );
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'The request breaks the contract',
+        details: [{ code: 'INVALID_FIELD', in: 'body', path: ['voterIdentity'] }],
+      },
+    });
+    expect(created).toEqual([]);
+  });
 
   it('refuses a body that is not JSON', async () => {
     const { created, newEvents } = recordingNewEvents();

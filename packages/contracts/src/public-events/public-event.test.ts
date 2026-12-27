@@ -121,9 +121,4 @@ describe('how the voters of an event say who they are', () => {
   it('is never missing', () => {
     expect(publicEventSchema.safeParse({ ...cena, voterIdentity: undefined }).success).toBe(false);
   });
-
-  it('may come with `anonymous` beside it', () => {
-    const event = { ...cena, anonymous: false };
-    expect(publicEventSchema.parse(event)).toEqual(event);
-  });
 });

@@ -38,27 +38,12 @@ export const createEventBodySchema = z
       description:
         'At most 150 characters as people see them, once trimmed; empty or only spaces is no note.',
     }),
-    anonymous: z.boolean().optional().meta({
-      deprecated: true,
-      description:
-        'The older way to say `voterIdentity`: alone, true asks for `anonymous` voters and false for `named` ones; beside it, it must be true exactly when that is `anonymous`.',
-    }),
-    voterIdentity: voterIdentitySchema.optional().meta({
-      description:
-        'What the event asks of its voters. Left out, it is what `anonymous` says; one of the two has to be sent.',
-    }),
+    voterIdentity: voterIdentitySchema,
     options: z.array(proposedOptionSchema).meta({
       description:
         '1 to 60, from today to the same day twelve months later in `timeZone`, in any order: the API stores them in chronological order.',
     }),
   })
-  .refine(
-    ({ anonymous, voterIdentity }) =>
-      voterIdentity === undefined
-        ? anonymous !== undefined
-        : anonymous === undefined || (voterIdentity === 'anonymous') === anonymous,
-    { path: ['voterIdentity'] },
-  )
   .meta({
     id: 'CreateEvent',
     description:
