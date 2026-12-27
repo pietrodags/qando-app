@@ -3,9 +3,9 @@ import { newCapabilityToken } from '../api/capability-token';
 const KEY = 'qando.lastSignOut';
 
 /**
- * Another one as each sign-out of this browser is asked, in whatever tab, and null before the
- * first: what a tab keeps of a person is not to be shown once this has changed, also when that tab
- * was closed or on another site meanwhile, where `Session` hears nothing.
+ * Another one as each sign-out of this browser is asked, in whatever tab, and again once done; null
+ * before the first: what a tab keeps of a person is not to be shown once this has changed, also
+ * when that tab was closed or on another site meanwhile, where `Session` hears nothing.
  */
 export function lastSignOut(): string | null {
   try {

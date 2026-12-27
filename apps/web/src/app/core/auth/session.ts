@@ -11,7 +11,7 @@ import {
 import { ApiClient } from '../api/api-client';
 import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
-import { changeSignedInMark, markedSignedIn, removeSignedInMark } from './signed-in-mark';
+import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
 /**
  * `signing-out`: the person has asked to sign out or to delete the account, and it is not answered
@@ -269,7 +269,6 @@ export class Session {
    */
   private signingOut(): void {
     rememberSignOut();
-    changeSignedInMark();
     this.managementTokens.forgetStored();
     this.personIsLeaving();
     this.otherTabs?.postMessage('signing-out' satisfies SessionChange);

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { CanMatchFn } from '@angular/router';
 import { signedInMark } from '@qando/contracts';
-import { changeSignedInMark, currentSignIn, unmarkedOnly } from './signed-in-mark';
+import { currentSignIn, unmarkedOnly } from './signed-in-mark';
 
 describe('unmarkedOnly', () => {
   function matches(): ReturnType<CanMatchFn> {
@@ -37,24 +37,4 @@ describe('unmarkedOnly', () => {
       expect(currentSignIn()).toBeNull();
     },
   );
-});
-
-describe('changeSignedInMark', () => {
-  afterEach(() => {
-    document.cookie = `${signedInMark}=; path=/; max-age=0`;
-  });
-
-  it('leaves the browser marked, as for another sign-in', () => {
-    document.cookie = `${signedInMark}=ana-signed-in; path=/`;
-
-    changeSignedInMark();
-
-    expect(currentSignIn()).toMatch(/^[\w-]{22}$/);
-  });
-
-  it('marks no browser that was not', () => {
-    changeSignedInMark();
-
-    expect(currentSignIn()).toBeNull();
-  });
 });

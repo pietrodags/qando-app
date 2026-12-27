@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { removeSignedInMark } from './signed-in-mark';
 
@@ -262,6 +263,26 @@ describe('ManagementTokens', () => {
         expect(page.claims()).toBe(0);
       },
     );
+
+    it('is not kept when a sign-out was asked meanwhile, whatever became of it', () => {
+      const page = tokens();
+      const token = page.toSend(cena);
+
+      rememberSignOut();
+      page.keepSent('k3Jd9', token);
+
+      expect(page.of('k3Jd9')).toBeNull();
+      expect(page.toSend(cena)).not.toBe(token);
+    });
+
+    it('is kept when the sign-out was asked before', () => {
+      rememberSignOut();
+      const page = tokens();
+
+      page.keepSent('k3Jd9', page.toSend(cena));
+
+      expect(page.of('k3Jd9')).not.toBeNull();
+    });
 
     it('is not kept in a browser with no mark, nor one never sent', () => {
       const page = tokens();

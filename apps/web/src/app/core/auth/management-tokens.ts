@@ -1,6 +1,7 @@
 import { Service, signal } from '@angular/core';
 import { managementTokenSchema } from '@qando/contracts';
 import { newCapabilityToken } from '../api/capability-token';
+import { lastSignOut } from './last-sign-out';
 import { currentSignIn } from './signed-in-mark';
 
 const KEY_PREFIX = 'qando.managementToken.';
@@ -8,7 +9,7 @@ const KEY_PREFIX = 'qando.managementToken.';
 interface SentEvent {
   readonly token: string;
   readonly idempotencyKey: string;
-  readonly signIn: string | null;
+  readonly session: string | null;
 }
 
 /**
@@ -46,26 +47,26 @@ export class ManagementTokens {
 
   /**
    * The token to create an event with: the same one while the event of the same idempotency key is
-   * sent again from the same sign-in, as an answer lost on the way may be of an event created. On
+   * sent again in the same session, as an answer lost on the way may be of an event created. On
    * this page alone until `keepSent`: a reload or the end of the session loses it.
    */
   toSend(idempotencyKey: string): string {
-    const signIn = currentSignIn();
-    if (this.sent?.idempotencyKey !== idempotencyKey || this.sent.signIn !== signIn) {
-      this.sent = { token: newCapabilityToken(), idempotencyKey, signIn };
+    const session = currentSession();
+    if (this.sent?.idempotencyKey !== idempotencyKey || this.sent.session !== session) {
+      this.sent = { token: newCapabilityToken(), idempotencyKey, session };
     }
     const { token } = this.sent;
-    this.awaited.set(token, signIn);
+    this.awaited.set(token, session);
     return token;
   }
 
   /**
-   * For the answer to an event sent: keeps nothing when the session it was sent in has ended,
-   * whoever has signed in since.
+   * For the answer to an event sent: keeps nothing when the session it was sent in has ended, or
+   * was asked to, whoever has signed in since.
    */
   keepSent(eventId: string, token: string): void {
-    const signIn = currentSignIn();
-    if (signIn !== null && this.awaited.get(token) === signIn) this.keep(eventId, token);
+    const session = currentSession();
+    if (session !== null && this.awaited.get(token) === session) this.keep(eventId, token);
   }
 
   /** The next event sent takes a token of its own, even the same event. */
@@ -101,6 +102,15 @@ export class ManagementTokens {
       this.unstored.set(eventId, token);
     }
   }
+}
+
+/**
+ * Both are needed: the mark stays as it was when the answer to a sign-out is lost, and a tab may
+ * read an old `lastSignOut` for a moment.
+ */
+function currentSession(): string | null {
+  const signIn = currentSignIn();
+  return signIn === null ? null : `${signIn} ${lastSignOut()}`;
 }
 
 function stored(eventId: string): string | null {

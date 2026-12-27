@@ -8,7 +8,6 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
-import { markedSignedIn } from './signed-in-mark';
 import { Session } from './session';
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
@@ -337,10 +336,16 @@ describe('Session', () => {
 
   describe('once the person asked to sign out or to delete the account', () => {
     const asks = [
-      { what: 'to sign out', url: signOutUrl, ask: (session: Session) => session.signOut() },
+      {
+        what: 'to sign out',
+        url: signOutUrl,
+        answer: { signedOut: true },
+        ask: (session: Session) => session.signOut(),
+      },
       {
         what: 'to delete the account',
         url: deletionUrl,
+        answer: { deleted: true, events: 1 },
         ask: (session: Session) => session.deleteAccount('482913'),
       },
     ];
@@ -366,6 +371,23 @@ describe('Session', () => {
     });
 
     it.each(asks)(
+      '$what, nothing kept until the answer is left either',
+      async ({ url, answer, ask }) => {
+        const session = await sessionAnswered(ana);
+        const tokens = TestBed.inject(ManagementTokens);
+
+        const asked = ask(session);
+        const meanwhile = lastSignOut();
+        tokens.claim('k3Jd9', 'token-of-cena-de-verano');
+        httpTesting.expectOne(url).flush(answer);
+        await asked;
+
+        expect(tokens.of('k3Jd9')).toBeNull();
+        expect(lastSignOut()).not.toBe(meanwhile);
+      },
+    );
+
+    it.each(asks)(
       '$what, an event answered before its tab hears of it keeps no management link',
       async ({ url, ask }) => {
         const session = await sessionAnswered(ana);
@@ -377,7 +399,6 @@ describe('Session', () => {
         inOtherTab.keepSent('k3Jd9', token);
 
         expect(inOtherTab.of('k3Jd9')).toBeNull();
-        expect(markedSignedIn()).toBe(true);
       },
     );
 
