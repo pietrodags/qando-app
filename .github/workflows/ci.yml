@@ -154,8 +154,10 @@ jobs:
         with:
           path: ${{ matrix.workspace }}/reports/stryker-incremental*.json
           key: ${{ steps.report.outputs.prefix }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # A failed upload must not fail a job that passed: the deploy waits for every check.
       - name: Attach the report to the run
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: mutation-report-${{ github.job }}-${{ strategy.job-index }}
