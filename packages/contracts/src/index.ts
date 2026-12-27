@@ -63,6 +63,7 @@ export {
   type SignedOut,
 } from './auth/sign-out.js';
 export {
+  codeEmailSchema,
   codeExpiredSchema,
   codeNotDeliveredSchema,
   sendSignInCodeEndpoint,

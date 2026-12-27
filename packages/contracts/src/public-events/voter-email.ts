@@ -82,7 +82,7 @@ const confirmationRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 }).meta({
   id: 'ConfirmationRejected',
   description:
-    'The request breaks the contract, or the token has confirmed another email: another email takes a new token.',
+    'The request breaks the contract, or the token has confirmed another email or is used in another event: a new token takes the same code.',
 });
 
 export const emailRefusedSchema = z.union([

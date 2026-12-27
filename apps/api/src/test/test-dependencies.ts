@@ -189,11 +189,7 @@ function inMemoryParticipations(
       const stored = byHash(tokenHash);
       return Promise.resolve(stored && asStored(stored));
     },
-    confirmedEmail: (eventId, tokenHash) =>
-      Promise.resolve(
-        proofs.find((proof) => proof.eventId === eventId && proof.tokenHash === tokenHash)
-          ?.emailFingerprint,
-      ),
+    proof: (tokenHash) => Promise.resolve(proofs.find((proof) => proof.tokenHash === tokenHash)),
     confirmEmail: (eventId, tokenHash, emailFingerprint) => {
       const held = proofs.find((proof) => proof.tokenHash === tokenHash);
       if (!held) proofs.push({ eventId, tokenHash, emailFingerprint });

@@ -57,8 +57,8 @@ export interface AppDependencies {
   connectionRequests: ConnectionRequests;
   connectorAccess: ConnectorAccess;
   /**
-   * The connector's confirmation codes and the fingerprints of the voters' emails are each made with
-   * a key of their own derived from it.
+   * Keys are derived from it, one for each use: the connector's confirmation codes and the
+   * fingerprints of the voters' emails.
    */
   derivationSecret: string;
   connectedApplications: ConnectedApplications;

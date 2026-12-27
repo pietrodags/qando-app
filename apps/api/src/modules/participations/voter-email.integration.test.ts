@@ -314,7 +314,48 @@ describe('the voter’s email against PostgreSQL', () => {
     expect((await cast(publicId, phone, vote)).status).toBe(201);
   });
 
-  it('keeps no code or proof waiting for an event deleted meanwhile', async () => {
+  it('answers the same to one confirmation sent twice at once', async () => {
+    const { id, publicId } = await storeEvent();
+    const email = newEmail();
+    const code = await codeFor(publicId, email);
+    const phone = token();
+
+    const answers = await Promise.all([1, 2, 3].map(() => confirm(publicId, phone, email, code)));
+
+    expect(answers.map(({ status, body }) => [status, body as unknown])).toEqual(
+      [1, 2, 3].map(() => [200, { vote: null }]),
+    );
+    expect(await db.$count(emailProofs, eq(emailProofs.eventId, id))).toBe(1);
+  });
+
+  it('counts every wrong try of several sent at once', async () => {
+    const { publicId } = await storeEvent();
+    const email = newEmail();
+    const code = await codeFor(publicId, email);
+
+    const answers = await Promise.all(
+      Array.from({ length: 8 }, () => confirm(publicId, token(), email, otherThan(code))),
+    );
+
+    const told = answers
+      .map(errorOf)
+      .map(({ code: reason, attemptsLeft }) => attemptsLeft ?? reason);
+    expect(told.filter((left) => typeof left === 'number').sort()).toEqual([1, 2, 3, 4]);
+    expect(told.filter((left) => left === 'TOO_MANY_ATTEMPTS')).toHaveLength(4);
+  });
+
+  it('leaves the code good for a new token when the one sent is of another event', async () => {
+    const [cena, viaje] = [await storeEvent(), await storeEvent()];
+    const email = newEmail();
+    const phone = await confirmedToken(viaje.publicId, email);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31_000 });
+    const code = await codeFor(cena.publicId, email);
+
+    expect((await confirm(cena.publicId, phone, email, code)).status).toBe(400);
+    expect((await confirm(cena.publicId, token(), email, code)).status).toBe(200);
+  });
+
+  it('confirms nothing in an event deleted since the code was sent', async () => {
     const { id, publicId } = await storeEvent();
     const email = newEmail();
     const code = await codeFor(publicId, email);

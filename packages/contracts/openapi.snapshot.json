@@ -291,10 +291,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created for this vote."
+              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created for this vote."
+            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
           }
         ],
         "responses": {
@@ -405,10 +405,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created for this vote."
+              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created for this vote."
+            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
           }
         ],
         "requestBody": {
@@ -4038,7 +4038,7 @@
           "votes"
         ],
         "additionalProperties": false,
-        "description": "The answer stored under a vote-edit token."
+        "description": "The vote a vote-edit token holds."
       },
       "Forbidden": {
         "type": "object",
@@ -4070,7 +4070,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "The token holds no vote of this event (none at all, or one of another event)."
+        "description": "The token holds no vote of this event: none at all, one of another event, or its email has not voted."
       },
       "EditVoteRejected": {
         "type": "object",
@@ -4358,7 +4358,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "The request breaks the contract, or the token has confirmed another email: another email takes a new token."
+        "description": "The request breaks the contract, or the token has confirmed another email or is used in another event: a new token takes the same code."
       },
       "WrongCode": {
         "type": "object",

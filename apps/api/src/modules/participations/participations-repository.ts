@@ -13,6 +13,7 @@ import {
 import type { Queries } from '../auth/whole-requests.js';
 import type {
   Ballot,
+  EmailProof,
   Participations,
   StoredParticipation,
   VotingEventLookup,
@@ -40,12 +41,12 @@ export function ballotIn(tx: Queries): Ballot {
   const participationWith = (tokenHash: string) =>
     participationWhere(eq(participations.editTokenHash, tokenHash));
 
-  const confirmedEmail = async (eventId: string, tokenHash: string) => {
-    const [proof] = await tx
-      .select({ emailFingerprint: emailProofs.emailFingerprint })
+  const proof = async (tokenHash: string): Promise<EmailProof | undefined> => {
+    const [stored] = await tx
+      .select({ eventId: emailProofs.eventId, emailFingerprint: emailProofs.emailFingerprint })
       .from(emailProofs)
-      .where(and(eq(emailProofs.tokenHash, tokenHash), eq(emailProofs.eventId, eventId)));
-    return proof?.emailFingerprint;
+      .where(eq(emailProofs.tokenHash, tokenHash));
+    return stored;
   };
 
   const storeStates = async (eventId: string, participationId: string, vote: ValidVote) => {
@@ -97,7 +98,7 @@ export function ballotIn(tx: Queries): Ballot {
     },
 
     participation: participationWith,
-    confirmedEmail,
+    proof,
     participationOf: (eventId, emailFingerprint) =>
       participationWhere(
         and(
@@ -111,7 +112,7 @@ export function ballotIn(tx: Queries): Ballot {
         .insert(emailProofs)
         .values({ eventId, tokenHash, emailFingerprint })
         .onConflictDoNothing();
-      return (await confirmedEmail(eventId, tokenHash)) === emailFingerprint;
+      return (await proof(tokenHash))?.emailFingerprint === emailFingerprint;
     },
 
     async add(

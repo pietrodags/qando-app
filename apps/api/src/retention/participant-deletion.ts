@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, emailProofs, events, participations } from '../db/schema.js';
+import type { Queries } from '../modules/auth/whole-requests.js';
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
@@ -39,8 +40,9 @@ export type ParticipantDeletion =
     };
 
 /**
- * Deletes the vote, and what its email confirmed, only when `confirmed`; without it, it answers the vote it would delete (`found`). A name
- * identifies a vote only when it is the event's one vote with that name.
+ * Deletes the vote, and every confirmation of its email, only when `confirmed`; without it, it
+ * answers what it would delete (`found`). A name identifies a vote only when it is the event's one
+ * vote with that name.
  */
 export function deleteParticipant(
   db: Database,
@@ -74,30 +76,26 @@ export function deleteParticipant(
       return { outcome: 'no email', title };
     }
     const requested =
-      'email' in request ? request.fingerprintOf(event.id, request.email) : undefined;
+      'email' in request
+        ? request.fingerprintOf(event.id, request.email)
+        : 'token' in request
+          ? await emailConfirmedBy(tx, event.id, request.token)
+          : undefined;
 
     const votes = tx
       .select({
         id: participations.id,
         name: participations.name,
+        tokenHash: participations.editTokenHash,
         emailFingerprint: participations.emailFingerprint,
         castAt: participations.createdAt,
       })
       .from(participations);
-    const matches =
-      'token' in request
-        ? await votes.where(
-            and(
-              eq(participations.eventId, event.id),
-              eq(participations.editTokenHash, hashCapabilityToken(request.token)),
-            ),
-          )
-        : (await votes.where(eq(participations.eventId, event.id))).filter(
-            ({ name, emailFingerprint }) =>
-              'name' in request
-                ? name !== null && sameVoterName(name, request.name)
-                : emailFingerprint === requested,
-          );
+    const matches = (await votes.where(eq(participations.eventId, event.id))).filter((cast) => {
+      if (requested !== undefined && cast.emailFingerprint === requested) return true;
+      if ('token' in request) return cast.tokenHash === hashCapabilityToken(request.token);
+      return 'name' in request && cast.name !== null && sameVoterName(cast.name, request.name);
+    });
     const [match] = matches;
     const fingerprint = match ? match.emailFingerprint : requested;
     const proofs =
@@ -115,4 +113,19 @@ export function deleteParticipant(
     if (proofs) await tx.delete(emailProofs).where(proofs);
     return { outcome: 'deleted', title, vote };
   });
+}
+
+/** The token of any device that confirmed the email holds its vote, whichever cast it. */
+async function emailConfirmedBy(
+  queries: Queries,
+  eventId: string,
+  token: string,
+): Promise<string | undefined> {
+  const [proof] = await queries
+    .select({ emailFingerprint: emailProofs.emailFingerprint })
+    .from(emailProofs)
+    .where(
+      and(eq(emailProofs.eventId, eventId), eq(emailProofs.tokenHash, hashCapabilityToken(token))),
+    );
+  return proof?.emailFingerprint;
 }

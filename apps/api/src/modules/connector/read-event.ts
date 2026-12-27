@@ -37,7 +37,6 @@ const readSchema = z.object({
   votingLink: z.url(),
   event: describedAs(
     z.object({
-      // The tool's answer does not carry it.
       ...publicEventSchema.omit({ voterIdentity: true }).shape,
       options: describedAs(z.array(optionShape), publicEventSchema.shape.options),
       confirmedOption: optionShape.nullable(),

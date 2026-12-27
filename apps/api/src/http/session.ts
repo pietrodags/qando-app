@@ -38,7 +38,7 @@ export interface Sessions {
 
 const readOnly = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-const accounts = new WeakMap<Request, string | undefined>();
+const accounts = new WeakMap<Request, SessionAccount | undefined>();
 
 /**
  * `SameSite=Lax` keeps the session cookie from other sites' changes, not from a page of the same
@@ -123,7 +123,7 @@ export function sessionReader(sessions: Sessions): RequestHandler[] {
     const { account, renewedCookies } = await sessions.read(request.headers);
     // Appending none sends no header.
     response.append('Set-Cookie', [...renewedCookies]);
-    accounts.set(request, account?.id);
+    accounts.set(request, account);
     next();
   };
   return [sessionOriginCheck(sessions), read];
@@ -131,7 +131,12 @@ export function sessionReader(sessions: Sessions): RequestHandler[] {
 
 /** The ID of the account the request is signed in as, once `sessionReader` has read it. */
 export function signedInAccount(request: Request): string | undefined {
-  return accounts.get(request);
+  return accounts.get(request)?.id;
+}
+
+/** The email of that account, as `signedInAccount`. */
+export function signedInEmail(request: Request): string | undefined {
+  return accounts.get(request)?.email;
 }
 
 type UnauthenticatedBody = z.infer<typeof unauthenticatedSchema>;
@@ -159,7 +164,7 @@ export function signedInOnly(sessions: Sessions): RequestHandler[] {
  * nobody.
  */
 export function signedInAccountId(request: Request): string {
-  const account = accounts.get(request);
+  const account = signedInAccount(request);
   if (account === undefined) throw new Error('The route reads an account without signedInOnly');
   return account;
 }

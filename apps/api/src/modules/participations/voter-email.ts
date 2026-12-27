@@ -6,13 +6,13 @@ import {
   type SignInCodeSent,
 } from '@qando/contracts';
 import { currentState } from '@qando/domain';
-import express, { Router, type Request, type Response } from 'express';
+import express, { Router, type Response } from 'express';
 import { hashCapabilityToken } from '../../capability-token.js';
 import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
-import { ownPagesOnly, type Sessions } from '../../http/session.js';
+import { ownPagesOnly, sessionReader, signedInEmail, type Sessions } from '../../http/session.js';
 import { codeSending, type CodeDelivery } from '../auth/code-sending.js';
 import { codeRefusalBody, type CodeRefusal } from '../auth/sign-in.js';
 import {
@@ -33,12 +33,15 @@ import {
 export interface VoterCodes {
   /** A delivery that failed is logged and answered, never thrown. */
   send(voter: string, email: string): Promise<CodeDelivery>;
-  /** The right code is used up with what `work` stores: both or neither. */
+  /**
+   * Runs `work` in one transaction, one at a time for each voter. `useUp` tries the code: it
+   * answers why it is refused, a wrong try counted, or nothing once the right one is used up,
+   * which only a `work` that throws gives back.
+   */
   redeem<T>(
     voter: string,
-    code: string,
-    work: (ballot: Ballot) => Promise<T>,
-  ): Promise<T | CodeRefusal>;
+    work: (ballot: Ballot, useUp: (code: string) => Promise<CodeRefusal | undefined>) => Promise<T>,
+  ): Promise<T>;
 }
 
 export interface VoterEmailDependencies {
@@ -77,31 +80,32 @@ async function confirmEmail(
   code: string | undefined,
 ): Promise<Confirmation | CodeRefusal> {
   const tokenHash = hashCapabilityToken(token);
-  // Before the code is tried, as it is good once: a repeated send, after a lost answer, would find
-  // it used up.
-  const before = await participations.transaction(async (ballot) => {
-    const lookup = await eventAskingForEmail(ballot, publicId);
-    if (lookup.status !== 'found') return lookup;
-    const { id } = lookup.event;
-    const voter = fingerprintOf(id, email);
-    const held = await ballot.confirmedEmail(id, tokenHash);
-    if (held === undefined) return { status: 'to-confirm', voter } as const;
-    return held === voter ? confirmed(ballot, id, voter) : ({ status: 'token-taken' } as const);
-  });
-  if (before.status !== 'to-confirm') return before;
+  const asked = await participations.transaction((ballot) => eventAskingForEmail(ballot, publicId));
+  if (asked.status !== 'found') return asked;
+  const voter = fingerprintOf(asked.event.id, email);
 
-  const { voter } = before;
-  const confirm = async (ballot: Ballot): Promise<Confirmation> => {
+  const confirm = async (
+    ballot: Ballot,
+    refusalOfCode: () => Promise<CodeRefusal | undefined>,
+  ): Promise<Confirmation | CodeRefusal> => {
     const lookup = await eventAskingForEmail(ballot, publicId);
     if (lookup.status !== 'found') return lookup;
     const { id } = lookup.event;
+    // The token before the code, which is good once: the same request sent again finds the code
+    // used up, and a token that cannot be confirmed must not spend it.
+    const proof = await ballot.proof(tokenHash);
+    if (proof?.emailFingerprint === voter) return confirmed(ballot, id, voter);
+    const cast = await ballot.participation(tokenHash);
+    if (proof || cast) return { status: 'token-taken' };
+    const refusal = await refusalOfCode();
+    if (refusal) return refusal;
     return (await ballot.confirmEmail(id, tokenHash, voter))
       ? confirmed(ballot, id, voter)
       : { status: 'token-taken' };
   };
   return code === undefined
-    ? participations.transaction(confirm)
-    : codes.redeem(voter, code, confirm);
+    ? participations.transaction((ballot) => confirm(ballot, () => Promise.resolve(undefined)))
+    : codes.redeem(voter, (ballot, useUp) => confirm(ballot, () => useUp(code)));
 }
 
 const hourMs = 60 * 60_000;
@@ -117,13 +121,6 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
   const router = Router();
   const fromOwnPages = ownPagesOnly(sessions);
   const sendCode = codeSending(now);
-
-  const signedInWith = async (email: string, { headers }: Request, response: Response) => {
-    if (!(await sessions.carried(headers))) return false;
-    const { account, renewedCookies } = await sessions.read(headers);
-    response.append('Set-Cookie', [...renewedCookies]);
-    return account?.email === email;
-  };
 
   router.post(
     routePath(sendVoterCodeEndpoint),
@@ -164,6 +161,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
     fromOwnPages,
     requestLimit({ limit: triesPerAddress, windowMs: triesWindowMs }),
     express.json({ limit: bodyLimit }),
+    ...sessionReader(sessions),
     async (
       request,
       response: Response<EmailConfirmed | ErrorResponse<typeof confirmEmailEndpoint>['body']>,
@@ -174,7 +172,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
         return;
       }
       const { email, code } = read.body;
-      if (code === undefined && !(await signedInWith(email, request, response))) {
+      if (code === undefined && signedInEmail(request) !== email) {
         response.status(401).json({
           error: {
             code: 'UNAUTHENTICATED',

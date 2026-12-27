@@ -811,18 +811,18 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
     voterCodes: {
       send: (voter, email) =>
         deliver(voting(voter), email, voterCodeEmail, 'Voter’s code not delivered'),
-      redeem: (voter, code, work) =>
-        inTurn(voting(voter), async (queries) => {
-          const refusal = await useUp(auth, voting(voter), code);
-          return refusal ?? work(ballotIn(queries));
-        }),
+      redeem: (voter, work) =>
+        inTurn(voting(voter), (queries) =>
+          work(ballotIn(queries), (code) => useUp(auth, voting(voter), code)),
+        ),
     },
   };
 }
 
 /**
- * Tries a code outside Better Auth, whose own ways to check one all need an account with the email.
- * In the holder's turn, or a try at the same time would not count.
+ * Tries a voter's code as Better Auth would: its own ways take an email address, not a voter. The
+ * hash it stores is the code's SHA-256 in base64url. Only in the holder's turn, or a try at the
+ * same time would not count.
  */
 async function useUp(
   auth: Auth,
@@ -924,14 +924,14 @@ export function googleSignInOf(
 
 /**
  * Where Better Auth stores a holder's code, as `<hash>:<wrong tries>`. Its storage is not a public
- * interface: an upgrade that changes it fails loudly, here (`triesLeft`) and in the integration
- * tests, never with a wrong count or a lost code.
+ * interface: `triesLeft` throws on another shape rather than tell a wrong count, and the
+ * integration tests catch any other change of an upgrade.
  */
 const storedCodeOf = ({ type, email }: CodeHolder) => `${type}-otp-${email}`;
 
 /**
- * After a wrong code, the tries left: Better Auth keeps them with the stored code and answers only
- * that the code is wrong. A wrong code with none stored means there is no valid code.
+ * How the holder's code stands: `wrong-code`, with the tries left, is one that can still be tried.
+ * Read after a wrong try, as Better Auth then says only that the code is wrong.
  */
 async function triesLeft(auth: Auth, holder: CodeHolder): Promise<CodeRefusal> {
   const { internalAdapter } = await auth.$context;

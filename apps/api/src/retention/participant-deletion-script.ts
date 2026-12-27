@@ -1,3 +1,4 @@
+import { codeEmailSchema } from '@qando/contracts';
 import type { IdentifiedVote, ParticipantDeletion } from './participant-deletion.js';
 
 export type ScriptRequest = { readonly publicId: string } & (
@@ -10,7 +11,7 @@ export type ScriptArguments =
 export const usage = [
   'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
   "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
-  "           or the event's link (…/vote/<id>) followed by the voter's name or email",
+  "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
   "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
   '           the API runs with',
   '  --yes    deletes the vote; without it, only says what would be deleted',
@@ -38,13 +39,10 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
     };
   }
   const confirmed = options.includes('--yes');
-  const email = options
-    .find((option) => option.startsWith(emailOption))
-    ?.slice(emailOption.length)
-    .trim()
-    .toLowerCase();
-  if (email !== undefined) {
-    if (!email.includes('@')) {
+  const given = options.find((option) => option.startsWith(emailOption));
+  if (given !== undefined) {
+    const { data: email } = codeEmailSchema.safeParse(given.slice(emailOption.length));
+    if (email === undefined) {
       return { problem: 'Give the email after "--email=", e.g. --email=eva@example.com.' };
     }
     return read.token === undefined && words.length === 0
@@ -111,7 +109,7 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
     case 'several':
       return (
         `${deletion.count} votes of "${deletion.title}" have that name: ` +
-        'nothing deleted. Ask the voter for their edit link.'
+        'nothing deleted. Ask the voter for their edit link, or their email if the event asks for it.'
       );
     case 'found':
       if (deletion.vote === null) {

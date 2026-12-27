@@ -37,6 +37,11 @@ export interface StoredParticipation {
   readonly vote: ValidVote;
 }
 
+export interface EmailProof {
+  readonly eventId: string;
+  readonly emailFingerprint: string;
+}
+
 export interface Ballot {
   /**
    * The event of a participation link, locked until the transaction ends so the organizer cannot
@@ -45,9 +50,9 @@ export interface Ballot {
   event(publicId: string): Promise<VotingEventLookup>;
   /** The participation cast with the token that has this hash, in whichever event. */
   participation(tokenHash: string): Promise<StoredParticipation | undefined>;
-  /** The fingerprint of the email the token has confirmed in this event. */
-  confirmedEmail(eventId: string, tokenHash: string): Promise<string | undefined>;
-  /** False, storing nothing, when the token has confirmed another email, or one of another event. */
+  /** The email the token has confirmed, in whichever event. */
+  proof(tokenHash: string): Promise<EmailProof | undefined>;
+  /** False, storing nothing, when the token has confirmed another, here or in another event. */
   confirmEmail(eventId: string, tokenHash: string, emailFingerprint: string): Promise<boolean>;
   participationOf(
     eventId: string,
@@ -122,7 +127,7 @@ async function castVote(
 
     let email: string | undefined;
     if (event.voterIdentity === 'verified') {
-      email = await ballot.confirmedEmail(event.id, tokenHash);
+      email = await emailConfirmedIn(ballot, event, tokenHash);
       if (email === undefined) return { status: 'email-not-confirmed' };
       if (await ballot.participationOf(event.id, email)) return { status: 'already-voted' };
     }
@@ -152,9 +157,14 @@ async function yourVote(ballot: Ballot, publicId: string, token: string) {
   return { status: 'yours', event: lookup.event, participation } as const;
 }
 
+async function emailConfirmedIn(ballot: Ballot, event: StoredVotingEvent, tokenHash: string) {
+  const proof = await ballot.proof(tokenHash);
+  return proof?.eventId === event.id ? proof.emailFingerprint : undefined;
+}
+
 async function voteHeldBy(ballot: Ballot, event: StoredVotingEvent, tokenHash: string) {
   if (event.voterIdentity !== 'verified') return ballot.participation(tokenHash);
-  const email = await ballot.confirmedEmail(event.id, tokenHash);
+  const email = await emailConfirmedIn(ballot, event, tokenHash);
   return email === undefined ? undefined : ballot.participationOf(event.id, email);
 }
 

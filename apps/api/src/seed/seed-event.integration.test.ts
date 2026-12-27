@@ -437,6 +437,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 6,
       confirmations: 1,
       emails: 1,
+      emailProofs: 0,
     });
     await db.delete(events).where(eq(events.id, seeded.eventId));
     expect(await storedRows(db, seeded.eventId)).toEqual({
@@ -445,6 +446,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 0,
       confirmations: 0,
       emails: 0,
+      emailProofs: 0,
     });
     expect(await storedRows(db, other.eventId)).toEqual({
       options: 3,
@@ -452,6 +454,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 3,
       confirmations: 0,
       emails: 1,
+      emailProofs: 0,
     });
   });
 

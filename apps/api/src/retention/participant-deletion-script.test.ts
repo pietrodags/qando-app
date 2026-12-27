@@ -119,7 +119,7 @@ describe('readScriptArguments', () => {
   });
 
   it('refuses an email that is none', () => {
-    for (const option of ['--email=', '--email=eva']) {
+    for (const option of ['--email=', '--email=eva', '--email=eva@']) {
       expect(readScriptArguments([eventLink, option])).toEqual({
         problem: 'Give the email after "--email=", e.g. --email=eva@example.com.',
       });
@@ -149,7 +149,7 @@ describe('usage', () => {
       [
         'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
         "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
-        "           or the event's link (…/vote/<id>) followed by the voter's name or email",
+        "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
         "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
         '           the API runs with',
         '  --yes    deletes the vote; without it, only says what would be deleted',
@@ -250,7 +250,7 @@ describe('describeDeletion', () => {
   it('says how many votes share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
       '2 votes of "Cena de verano" have that name: nothing deleted. ' +
-        'Ask the voter for their edit link.',
+        'Ask the voter for their edit link, or their email if the event asks for it.',
     );
   });
 });

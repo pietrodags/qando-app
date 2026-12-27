@@ -218,6 +218,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
       votes: 0,
       confirmations: 0,
       emails: 0,
+      emailProofs: 0,
     });
     expect(await db.select().from(events)).toEqual([]);
     expect(await cancelledTitles()).toEqual([]);

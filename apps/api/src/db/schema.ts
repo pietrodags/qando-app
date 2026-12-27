@@ -106,8 +106,9 @@ export const accounts = pgTable(
 
 /**
  * What is pending until it expires: a sign-in code, for an email that may have no account yet
- * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), a code
- * given to an application that connects (`value` a JSON object whose `type` is
+ * (`identifier` is `sign-in-otp-<email>`, `value` the code's hash and its failed attempts), a
+ * voter's code (`email-verification-otp-<fingerprint of the email in the event>`), a code given to
+ * an application that connects (`value` a JSON object whose `type` is
  * `authorization_code`), a proof that an application holds its key, once used
  * (`dpop-proof:<key>`), and a sign-in with Google under way (`auth-state:<state>`).
  */

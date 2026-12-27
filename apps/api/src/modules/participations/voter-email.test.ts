@@ -78,12 +78,13 @@ function setUp({
       sent.push({ voter, email });
       return Promise.resolve(delivery());
     },
-    redeem: (voter, code, work) => {
-      tried.push({ voter, code });
-      return refusal
-        ? Promise.resolve(refusal)
-        : dependencies.participations.transaction((ballot) => work({ ...ballot, ...meanwhile }));
-    },
+    redeem: (voter, work) =>
+      dependencies.participations.transaction((ballot) =>
+        work({ ...ballot, ...meanwhile }, (code) => {
+          tried.push({ voter, code });
+          return Promise.resolve(refusal);
+        }),
+      ),
   };
   const app = createApp({ ...dependencies, voterCodes, now, sessions });
 
@@ -312,13 +313,14 @@ describe('POST /api/public/events/:id/voter-email', () => {
   });
 
   it('refuses a token that confirmed an email of another event', async () => {
-    const { confirm, emailProofs } = setUp();
+    const { confirm, emailProofs, tried } = setUp();
     const phone = token();
     await confirm(phone, undefined, 'viaje');
 
     const response = await confirm(phone);
 
     expect(errorOf(response).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
+    expect(tried).toHaveLength(1);
     expect(emailProofs.map(({ eventId }) => eventId)).toEqual(['viaje']);
   });
 
@@ -420,6 +422,18 @@ describe('POST /api/public/events/:id/voter-email', () => {
     expect(emailProofs).toEqual([]);
   });
 
+  it('refuses a token that cast a vote in another event, without trying the code', async () => {
+    const { cast, confirm, tried, emailProofs } = setUp();
+    const phone = token();
+    await cast(phone, evasVote, 'nombres');
+
+    const response = await confirm(phone);
+
+    expect(errorOf(response).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
+    expect(tried).toEqual([]);
+    expect(emailProofs).toEqual([]);
+  });
+
   it('names what breaks the contract', async () => {
     const { confirm } = setUp();
 
@@ -490,7 +504,7 @@ describe('a vote in an event that asks for the email', () => {
           dependencies.participations.transaction((ballot) =>
             work({
               ...ballot,
-              confirmedEmail: () => Promise.resolve('eva'),
+              proof: () => Promise.resolve({ eventId: 'cena', emailFingerprint: 'eva' }),
               add: () => Promise.resolve(undefined),
             }),
           ),

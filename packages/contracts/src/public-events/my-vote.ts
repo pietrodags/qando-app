@@ -18,7 +18,8 @@ import { eventCancelledSchema, eventNotFoundSchema } from './public-event.js';
 
 export const myVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
-    description: 'The vote-edit token the voting page created for this vote.',
+    description:
+      'The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed.',
   }),
 });
 
@@ -33,13 +34,14 @@ export const myVoteSchema = z
       .record(z.string(), voteStateSchema)
       .meta({ description: 'One state per option ID of the event.' }),
   })
-  .meta({ id: 'MyVote', description: 'The answer stored under a vote-edit token.' });
+  .meta({ id: 'MyVote', description: 'The vote a vote-edit token holds.' });
 
 export type MyVote = z.infer<typeof myVoteSchema>;
 
 export const voteForbiddenSchema = errorBodySchema('FORBIDDEN', {}).meta({
   id: 'Forbidden',
-  description: 'The token holds no vote of this event (none at all, or one of another event).',
+  description:
+    'The token holds no vote of this event: none at all, one of another event, or its email has not voted.',
 });
 
 export const editVoteProblemSchema = z

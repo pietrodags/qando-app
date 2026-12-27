@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { hashCapabilityToken } from '../capability-token.js';
 import { createDatabase, type Database } from '../db/database.js';
 import { runMigrations } from '../db/migrate.js';
 import { cancelledEvents, emailProofs, events, participations, users } from '../db/schema.js';
@@ -103,6 +104,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         votes: 4,
         confirmations: 1,
         emails: 0,
+        emailProofs: 0,
       });
     });
 
@@ -227,7 +229,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     const eva = 'eva@example.com';
     const fingerprintOf = (eventId: string, email: string) => `${eventId} ${email}`;
 
-    /** Luis's vote as Eva's email cast it; both emails are confirmed, from two devices each. */
     async function seedVerified() {
       const seeded = await seedEvent(db, { ...cena, voterIdentity: 'verified' });
       const eventId = seeded.eventId!;
@@ -293,6 +294,23 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
       expect(await confirmations(eventId, mar)).toBe(0);
       expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+    });
+
+    it('finds the vote by the edit link of any device that confirmed its email', async () => {
+      const { publicId, eventId } = await seedVerified();
+      const laptop = 'a token of the laptop';
+      await db.insert(emailProofs).values({
+        eventId,
+        tokenHash: hashCapabilityToken(laptop),
+        emailFingerprint: fingerprintOf(eventId, eva),
+      });
+
+      expect(await deleteParticipant(db, { publicId, token: laptop }, true)).toMatchObject({
+        outcome: 'deleted',
+        vote: { name: 'Luis' },
+      });
+      expect(await names(publicId)).toEqual(['Marta López', 'Pablo']);
+      expect(await confirmations(eventId, eva)).toBe(0);
     });
 
     it('finds nothing of an email never confirmed there', async () => {

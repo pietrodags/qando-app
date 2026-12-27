@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
-import { confirmations, notifications, options, participations, votes } from '../db/schema.js';
+import {
+  confirmations,
+  emailProofs,
+  notifications,
+  options,
+  participations,
+  votes,
+} from '../db/schema.js';
 
 export interface StoredRows {
   readonly options: number;
@@ -8,6 +15,7 @@ export interface StoredRows {
   readonly votes: number;
   readonly confirmations: number;
   readonly emails: number;
+  readonly emailProofs: number;
 }
 
 /**
@@ -15,18 +23,21 @@ export interface StoredRows {
  * check with it that nothing is left behind.
  */
 export async function storedRows(db: Database, eventId: string): Promise<StoredRows> {
-  const [optionRows, participationRows, voteRows, confirmationRows, emailRows] = await Promise.all([
-    db.$count(options, eq(options.eventId, eventId)),
-    db.$count(participations, eq(participations.eventId, eventId)),
-    db.$count(votes, eq(votes.eventId, eventId)),
-    db.$count(confirmations, eq(confirmations.eventId, eventId)),
-    db.$count(notifications, eq(notifications.eventId, eventId)),
-  ]);
+  const [optionRows, participationRows, voteRows, confirmationRows, emailRows, proofRows] =
+    await Promise.all([
+      db.$count(options, eq(options.eventId, eventId)),
+      db.$count(participations, eq(participations.eventId, eventId)),
+      db.$count(votes, eq(votes.eventId, eventId)),
+      db.$count(confirmations, eq(confirmations.eventId, eventId)),
+      db.$count(notifications, eq(notifications.eventId, eventId)),
+      db.$count(emailProofs, eq(emailProofs.eventId, eventId)),
+    ]);
   return {
     options: optionRows,
     participations: participationRows,
     votes: voteRows,
     confirmations: confirmationRows,
     emails: emailRows,
+    emailProofs: proofRows,
   };
 }
