@@ -45,15 +45,14 @@ import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
-import { Switch } from '../../shared/ui/switch';
 import { Toaster } from '../../shared/ui/toast';
-import { Tooltip } from '../../shared/ui/tooltip';
 import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
 import { DeadlineField } from './deadline-field';
 import { OrganizerNameField } from './organizer-name-field';
 import { today } from './today';
+import { VoterIdentityField } from './voter-identity-field';
 import {
   type CodeWait,
   type EventDetails,
@@ -86,17 +85,12 @@ export interface CreatedEvent {
     SignInCode,
     Swap,
     SwapFoot,
-    Switch,
-    Tooltip,
     TranslocoPipe,
     Unfold,
+    VoterIdentityField,
   ],
   styleUrl: './wizard-finish.scss',
   templateUrl: './wizard-finish.html',
-  host: {
-    '(keydown.escape)': 'helpOpen.set(false)',
-    '(document:click)': 'clicked($event)',
-  },
 })
 export class WizardFinish {
   readonly draftId = input.required<string>();
@@ -197,7 +191,6 @@ export class WizardFinish {
     CodeWait | null
   >({ source: this.asked, computation: () => null });
   protected readonly codeShown = computed<CodeWait | null>(() => this.code() ?? this.codeRight());
-  /** Null when nothing is told of it, for its box to fold. */
   protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
     told(this.codeFailure()),
   );
@@ -206,7 +199,6 @@ export class WizardFinish {
     const wait = this.codeShown();
     return wait ? Math.max(0, Math.ceil((wait.resendAt - Date.now()) / 1000)) : 0;
   });
-  protected readonly helpOpen = signal(false);
 
   private readonly firstDay = signal<string>(today());
   private readonly options = computed<ProposedOption[]>(() => proposedOptions(this.selection()));
@@ -226,7 +218,6 @@ export class WizardFinish {
 
   private readonly createButton = viewChild<ElementRef<HTMLButtonElement>>('create');
   private readonly createNamedButton = viewChild<ElementRef<HTMLButtonElement>>('createNamed');
-  private readonly infoButton = viewChild<ElementRef<HTMLButtonElement>>('info');
   private readonly emailField = viewChild<ElementRef<HTMLInputElement>>('emailField');
   private readonly nameField = viewChild(OrganizerNameField);
   private readonly noteField = viewChild<ElementRef<HTMLTextAreaElement>>('noteField');
@@ -276,20 +267,10 @@ export class WizardFinish {
     );
   }
 
-  protected setAnonymous(anonymous: boolean): void {
-    this.ending.update((ending) => ({ ...ending, anonymous }));
-  }
-
   /** The focus goes to "Crear", which shows that the send is under way. */
   protected retry(): void {
     this.createButton()?.nativeElement.focus();
     void submit(this.fields);
-  }
-
-  protected clicked(event: Event): void {
-    if (event.target instanceof Node && this.infoButton()?.nativeElement.contains(event.target))
-      return;
-    this.helpOpen.set(false);
   }
 
   protected emailChanged(): void {
@@ -473,7 +454,11 @@ export class WizardFinish {
       const { participationId, earlier } = await this.api.send(createEventEndpoint, {
         params: {},
         headers: { 'x-management-token': token, 'idempotency-key': idempotencyKey },
-        body: { ...event, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        body: {
+          ...event,
+          anonymous: event.voterIdentity === 'anonymous',
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
       });
       if (earlier?.opensWithToken ?? true) this.tokens.keepSent(participationId, token);
       this.drafts.created(idempotencyKey);

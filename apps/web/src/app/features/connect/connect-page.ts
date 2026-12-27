@@ -107,7 +107,6 @@ export class ConnectPage {
   protected readonly sending = signal(false);
   private readonly sendError = signal<unknown>(null);
   protected readonly failure = requestFailure(this.sendError);
-  /** Null when nothing is told of it, for its box to fold with the room over it. */
   protected readonly failureShown = computed<RequestFailure | null>(() => told(this.failure()));
   protected readonly canAnswer = computed<boolean>(
     () => !this.sending() && !waiting(this.failure()),

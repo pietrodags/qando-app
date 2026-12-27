@@ -3,8 +3,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { NOTE_MAX_LENGTH } from '@qando/domain';
 import { Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
-import { Switch } from '../../shared/ui/switch';
 import { DeadlineField } from '../create/deadline-field';
+import { VoterIdentityField } from '../create/voter-identity-field';
 import { TypedText } from './typed-text';
 
 export type Field = 'note' | 'email';
@@ -29,7 +29,7 @@ export const BLANK: FilledIn = {
  */
 @Component({
   selector: 'app-finish-form',
-  imports: [DeadlineField, PrivacyLink, Switch, TranslocoPipe, TypedText, Unfold],
+  imports: [DeadlineField, PrivacyLink, TranslocoPipe, TypedText, Unfold, VoterIdentityField],
   styleUrls: ['../create/wizard-finish.scss', './finish-form.scss'],
   templateUrl: './finish-form.html',
 })

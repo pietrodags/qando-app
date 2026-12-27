@@ -8,6 +8,7 @@ import {
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { googleSignInFailed, managementTokenSchema, signedInMark } from '@qando/contracts';
+import type { VoterIdentity } from '@qando/domain';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
@@ -165,10 +166,13 @@ describe('WizardFinish', () => {
     return id === null ? null : (element().querySelector(`#${id}`)?.textContent.trim() ?? '');
   }
 
-  function anonymousSwitch(): HTMLInputElement {
-    const found = element().querySelector<HTMLInputElement>('input[role="switch"]');
-    if (!found) throw new Error('No switch');
-    return found;
+  function wayOfVoting(name: string): HTMLInputElement {
+    const found = Array.from(
+      element().querySelectorAll<HTMLLabelElement>('app-voter-identity-field label'),
+    ).find((label) => label.textContent.trim() === name);
+    const input = found?.querySelector('input');
+    if (!input) throw new Error(`No way of voting "${name}"`);
+    return input;
   }
 
   function ending(): EventEnding {
@@ -206,24 +210,22 @@ describe('WizardFinish', () => {
   });
 
   describe('its fields', () => {
-    it('ask for the deadline, a folded note beside anonymous voting, the name of an account without one, then show the email, in this order', async () => {
+    it('ask for the deadline, how they vote, a folded note, the name of an account without one, then show the email, in this order', async () => {
       await render({ account: nameless });
 
       const shown = Array.from(
         element().querySelectorAll(
-          '#deadline-label, .note-toggle, app-switch, app-organizer-name-field label, .email, .label',
+          '#deadline-label, #voter-identity-question, .note-toggle, app-organizer-name-field label, .email, .label',
         ),
         (found) => found.textContent.trim(),
       );
-      // Signed in, the email is shown without its label.
       expect(shown).toEqual([
         '¿Hasta cuándo quieres que voten los participantes?',
+        '¿Cómo quieres que voten?',
         'Añade un comentario, si quieres.',
-        'Voto anónimo',
         'Tu nombre, para comunicárselo a los demás.',
         'ana@example.com',
       ]);
-      expect(noteToggle().closest('.row')?.querySelector('app-switch')).not.toBeNull();
     });
 
     it('name the deadline’s selects by its question', async () => {
@@ -234,12 +236,12 @@ describe('WizardFinish', () => {
       expect(name?.textContent.trim()).toBe('¿Hasta cuándo quieres que voten los participantes?');
     });
 
-    it('start with the suggested deadline, no note and anonymous voting off', async () => {
+    it('start with the suggested deadline, no note and the voters’ names asked', async () => {
       await render();
 
       expect(deadlineShown()).toBe('27 noviembre 2026');
       expect(ending().note).toBe('');
-      expect(anonymousSwitch().checked).toBe(false);
+      expect(wayOfVoting('Con nombre').checked).toBe(true);
     });
   });
 
@@ -452,53 +454,14 @@ describe('WizardFinish', () => {
     });
   });
 
-  describe('anonymous voting', () => {
-    it('is turned on and off with its switch', async () => {
-      await render();
+  describe('how they vote', () => {
+    it('shows the way the page holds, and gives the page the way chosen', async () => {
+      await render({ ending: { ...NO_ENDING, voterIdentity: 'anonymous' } });
+      expect(wayOfVoting('Anónimo').checked).toBe(true);
 
-      await click(anonymousSwitch());
-      expect(ending().anonymous).toBe(true);
+      await click(wayOfVoting('Con nombre y email'));
 
-      await click(anonymousSwitch());
-      expect(ending().anonymous).toBe(false);
-    });
-
-    it('explains itself in a tip that its button opens and closes', async () => {
-      await render();
-      const info = button('¿Qué es el voto anónimo?');
-      expect(info.getAttribute('aria-expanded')).toBe('false');
-      expect(element().querySelector('app-tooltip')).toBeNull();
-
-      await click(info);
-
-      expect(info.getAttribute('aria-expanded')).toBe('true');
-      expect(
-        Array.from(element().querySelectorAll('app-tooltip > *')).map((part) =>
-          part.textContent.trim(),
-        ),
-      ).toEqual([
-        'Voto anónimo',
-        'Si activas este switch, el voto será anónimo y no se pedirá el nombre a los participantes al voto.',
-        'Más facilidad para ellos; menos trazabilidad para ti.',
-      ]);
-
-      await click(info);
-
-      expect(element().querySelector('app-tooltip')).toBeNull();
-    });
-
-    it('closes its tip on Escape and on a press anywhere else', async () => {
-      await render({ account: nameless });
-      const info = button('¿Qué es el voto anónimo?');
-
-      await click(info);
-      info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await fixture.whenStable();
-      expect(element().querySelector('app-tooltip')).toBeNull();
-
-      await click(info);
-      await click(nameField());
-      expect(element().querySelector('app-tooltip')).toBeNull();
+      expect(ending().voterIdentity).toBe('verified');
     });
   });
 
@@ -770,7 +733,7 @@ describe('WizardFinish', () => {
   });
 
   describe('"Crear"', () => {
-    it('sends the event with every option, the deadline, the note and anonymous voting', async () => {
+    it('sends the event with every option, the deadline, the note and an anonymous vote', async () => {
       await render({
         selection: {
           ...NO_DATES,
@@ -780,7 +743,7 @@ describe('WizardFinish', () => {
       });
       await click(noteToggle());
       await type('Cenamos en casa de Marta.');
-      await click(anonymousSwitch());
+      await click(wayOfVoting('Anónimo'));
 
       await create();
 
@@ -791,12 +754,28 @@ describe('WizardFinish', () => {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         deadline: '2026-11-27',
         note: 'Cenamos en casa de Marta.',
+        voterIdentity: 'anonymous',
         anonymous: true,
         options: [
           { dates: { kind: 'single', date: '2026-11-28' }, time: null },
           { dates: { kind: 'range', start: '2026-12-01', end: '2026-12-03' }, time: null },
         ],
       });
+      request.flush(created, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it.each<[string, VoterIdentity]>([
+      ['Con nombre', 'named'],
+      ['Con nombre y email', 'verified'],
+    ])('sends an event whose voters give a name as not anonymous: %s', async (way, identity) => {
+      await render();
+      await click(wayOfVoting(way));
+
+      await create();
+
+      const request = httpTesting.expectOne(createRequest);
+      expect(request.request.body).toMatchObject({ voterIdentity: identity, anonymous: false });
       request.flush(created, { status: 201, statusText: 'Created' });
       await settle();
     });

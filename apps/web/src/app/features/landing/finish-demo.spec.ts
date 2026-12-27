@@ -110,7 +110,7 @@ describe('FinishDemo', () => {
     expect(literalValues(styles)).toEqual([]);
   });
 
-  it('starts as the last step does: a deadline in a week, the note folded, the fields empty', () => {
+  it('starts as the last step does: a deadline in a week, the voters’ names asked, the note folded, the fields empty', () => {
     expect(text('.label')).toBe('¿Hasta cuándo quieres que voten los participantes?');
     expect(chosen()).toEqual(['4', 'enero', '2027']);
     expect(find('.note-toggle')?.getAttribute('aria-expanded')).toBe('false');
@@ -119,6 +119,8 @@ describe('FinishDemo', () => {
     expect(find('.spinner')).toBeNull();
     expect(find('.blinking')).toBeNull();
     expect(find('app-finish-form')?.classList).not.toContain('after-done');
+    expect(text('app-voter-identity-field .chosen')).toBe('Con nombre');
+    expect(find('app-voter-identity-field .tips')).toBeNull();
   });
 
   it('unfolds the note and writes it, with the count of its letters', async () => {

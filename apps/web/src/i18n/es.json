@@ -382,10 +382,27 @@
       "afterFirst": "Ojo: la votación cierra después de la primera fecha, el {weekday} {day}.",
       "noteLabel": "Añade un comentario, si quieres.",
       "counter": "{count}/{max}",
-      "anonymous": "Voto anónimo",
-      "anonymousInfo": "¿Qué es el voto anónimo?",
-      "anonymousHelp": "Si activas este switch, el voto será anónimo y no se pedirá el nombre a los participantes al voto.",
-      "anonymousHelpMore": "Más facilidad para ellos; menos trazabilidad para ti.",
+      "voterIdentity": {
+        "question": "¿Cómo quieres que voten?",
+        "info": "Qué supone cada opción",
+        "forThem": "Para ellos:",
+        "forYou": "Para ti:",
+        "anonymous": {
+          "name": "Anónimo",
+          "them": "Votan directamente, sin dar ningún dato.",
+          "you": "No sabrás quién ha votado, y alguien podría votar dos veces."
+        },
+        "named": {
+          "name": "Con nombre",
+          "them": "Escriben su nombre y votan.",
+          "you": "Sabrás quién ha votado, pero alguien podría votar dos veces."
+        },
+        "verified": {
+          "name": "Con nombre y email",
+          "them": "Escriben su nombre y su email, y lo confirman con un código.",
+          "you": "Sabrás quién ha votado, y cada email vota una sola vez."
+        }
+      },
       "emailLabel": "Tu email, para recibir un resumen y los resultados.",
       "orEmail": "o escríbelo aquí",
       "emailPlaceholder": "tu@email.com",

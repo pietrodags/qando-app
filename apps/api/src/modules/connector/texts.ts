@@ -150,8 +150,10 @@ export const texts = {
           'El último día para votar (AAAA-MM-DD), desde hoy hasta dentro de 12 meses en la zona horaria del organizador; la votación se cierra al terminar ese día.',
         timeZone:
           'La zona horaria del organizador, por su nombre IANA (por ejemplo, "Europe/Madrid"): las fechas y el plazo se toman en ella.',
+        voterIdentity:
+          'Lo que se pide a los participantes para votar: "anonymous", nada; "named", su nombre; "verified", su nombre y su email, que confirman con un código, y cada email vota una sola vez. Con las dos primeras, alguien podría votar dos veces. Por defecto, "named".',
         anonymous:
-          'Si es true, el voto es anónimo: no se pide el nombre a los participantes. Por defecto, false.',
+          'La forma anterior de pedir un voto anónimo: true es lo mismo que "anonymous" en voterIdentity, que vale más si llegan las dos.',
       },
     },
     listEvents: {
@@ -282,7 +284,11 @@ export const texts = {
       `${written(title)}: ${state}. ${voters}.`,
     votingLink: (link: string) => `Enlace para votar: ${link}`,
     note: (note: string) => `Nota: ${written(note)}`,
-    anonymous: 'Voto anónimo: los resultados no tienen nombres.',
+    voterIdentity: {
+      anonymous: ['Voto anónimo: los resultados no tienen nombres.'],
+      named: [],
+      verified: ['Voto con nombre y email: cada email vota una sola vez.'],
+    },
     /** `zone` is null when no option has a time. */
     options: (zone: string | null) =>
       zone === null ? 'Opciones:' : `Opciones (hora de ${zoneCity(zone)}):`,

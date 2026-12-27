@@ -23,7 +23,7 @@ describe('the wizard draft', () => {
     ending: {
       deadline: '2026-06-18',
       note: 'Cenamos en casa de Marta.',
-      anonymous: true,
+      voterIdentity: 'anonymous',
       email: 'ana@example.com',
     },
     code: {
@@ -98,7 +98,7 @@ describe('the wizard draft', () => {
       dates: { singles: [], ranges: [], saved: [], times: {}, timed: false },
       phrase: '',
       month: '2026-06',
-      ending: { deadline: null, note: '', anonymous: false, email: '' },
+      ending: { deadline: null, note: '', voterIdentity: 'named', email: '' },
       code: null,
     });
     expect(drafts().opening()).toEqual(empty());
@@ -370,7 +370,8 @@ describe('the wizard draft', () => {
       ["the calendar's phrase", { phrase: 'el sábado' }],
       ['a deadline', { ending: { ...NO_ENDING, deadline: '2026-06-18' } }],
       ['a note', { ending: { ...NO_ENDING, note: 'Cenamos en casa de Marta.' } }],
-      ['voting without names', { ending: { ...NO_ENDING, anonymous: true } }],
+      ['voting without names', { ending: { ...NO_ENDING, voterIdentity: 'anonymous' } }],
+      ['voting with an email', { ending: { ...NO_ENDING, voterIdentity: 'verified' } }],
       ['an email', { ending: { ...NO_ENDING, email: 'ana@example.com' } }],
     ])('is one without a title with %s alone', (_what, chosen) => {
       drafts().keep({ ...opened, ...chosen });
@@ -423,7 +424,7 @@ describe('the wizard draft', () => {
       expect(drafts().toSend(left).event).toEqual({
         title: 'Cena de verano',
         note: 'Cenamos en casa de Marta.',
-        anonymous: true,
+        voterIdentity: 'anonymous',
         options: [
           { dates: { kind: 'single', date: '2026-06-20' }, time: null },
           { dates: { kind: 'range', start: '2026-06-26', end: '2026-06-28' }, time: null },
@@ -461,7 +462,7 @@ describe('the wizard draft', () => {
       ['date', { ...left, dates: { ...left.dates, singles: ['2026-06-21'] } }],
       ['deadline', withDeadline('2026-06-17')(left)],
       ['note', { ...left, ending: { ...left.ending, note: 'Cenamos en casa de Marto.' } }],
-      ['voting', { ...left, ending: { ...left.ending, anonymous: false } }],
+      ['voting', { ...left, ending: { ...left.ending, voterIdentity: 'verified' as const } }],
     ])('has another key with another %s, and its own again once put back', (_what, changed) => {
       const first = send(left);
 
@@ -617,7 +618,7 @@ describe('the wizard draft', () => {
       ['dates', { ...left, dates: { ...left.dates, singles: ['2026-06-21'] } }],
       ['deadline', { ...left, ending: { ...left.ending, deadline: null } }],
       ['note', { ...left, ending: { ...left.ending, note: '' } }],
-      ['voting', { ...left, ending: { ...left.ending, anonymous: false } }],
+      ['voting', { ...left, ending: { ...left.ending, voterIdentity: 'verified' as const } }],
       ['phrase in the smart calendar', { ...left, phrase: 'el jueves 16' }],
       // With times to ask there is another step before the last, which holds the code.
       ['"Horario"', { ...left, dates: { ...left.dates, timed: true }, code: null }],

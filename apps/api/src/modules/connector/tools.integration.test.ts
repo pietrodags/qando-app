@@ -252,6 +252,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
           deadline: '2026-07-01',
           timeZone: 'Europe/Madrid',
           anonymous: false,
+          voterIdentity: 'named',
           state: 'open',
           options: [{ id: july6 }, { id: july10 }],
           confirmedOption: null,

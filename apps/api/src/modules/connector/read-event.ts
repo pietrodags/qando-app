@@ -3,6 +3,7 @@ import {
   publicEventSchema,
   resultsOptionSchema,
   resultsSchema,
+  voterIdentitySchema,
   type Results,
   type ResultsOption,
 } from '@qando/contracts';
@@ -36,7 +37,8 @@ const readSchema = z.object({
   votingLink: z.url(),
   event: describedAs(
     z.object({
-      ...publicEventSchema.omit({ voterIdentity: true }).shape,
+      ...publicEventSchema.shape,
+      voterIdentity: describedAs(z.enum(voterIdentitySchema.options), voterIdentitySchema),
       options: describedAs(z.array(optionShape), publicEventSchema.shape.options),
       confirmedOption: optionShape.nullable(),
     }),
@@ -95,7 +97,7 @@ function eventSaid(
     ),
     say.votingLink(votingLink),
     ...(event.note === null ? [] : [say.note(event.note)]),
-    ...(event.anonymous ? [say.anonymous] : []),
+    ...say.voterIdentity[event.voterIdentity],
     say.options(timed ? event.timeZone : null),
     ...event.options.map(({ dates, time }) => say.option(dates, time)),
     ...(confirmed === null ? [] : [say.confirmed(confirmed.dates, confirmed.time)]),

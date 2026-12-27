@@ -232,6 +232,8 @@
   --q-shadow-raised:
     inset 2px 2px 3px #fff, -7px -7px 15px rgb(255 255 255 / 90%),
     calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);
+  --q-shadow-raised-sm: calc(4px + var(--d) * 5px) calc(4px + var(--d) * 5px)
+    calc(10px + var(--d) * 6px) rgb(0 0 0 / calc(0.09 + var(--d) * 0.13));
   --q-shadow-popover:
     inset 2px 2px 3px #fff,
     calc(7px + var(--d) * 9px) calc(7px + var(--d) * 9px) calc(15px + var(--d) * 9px) var(--cast);

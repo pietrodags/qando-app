@@ -687,11 +687,11 @@ describe('CreatePage', () => {
       await fixture.whenStable();
     }
 
-    function anonymous(fixture: ComponentFixture<CreatePage>): HTMLInputElement {
+    function withEmail(fixture: ComponentFixture<CreatePage>): HTMLInputElement {
       const found = card(fixture)?.querySelector<HTMLInputElement>(
-        'app-wizard-finish input[role="switch"]',
+        'app-voter-identity-field label:last-child input',
       );
-      if (!found) throw new Error('No anonymous voting');
+      if (!found) throw new Error('No way of voting with an email');
       return found;
     }
 
@@ -772,10 +772,10 @@ describe('CreatePage', () => {
       expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
     });
 
-    it('keeps the name, the note and anonymous voting while the organizer visits step 1', async () => {
+    it('keeps the name, the note and how they vote while the organizer visits step 1', async () => {
       const fixture = await toLastStep(nameless);
       await writeNote(fixture, 'Cenamos en casa de Marta.');
-      anonymous(fixture).click();
+      withEmail(fixture).click();
       await fixture.whenStable();
 
       await press(fixture, /^\s*paso 1\s*$/);
@@ -784,7 +784,7 @@ describe('CreatePage', () => {
 
       expect(shown(fixture, 'organizer-name')).toBe('Ana');
       expect(note(fixture).value).toBe('Cenamos en casa de Marta.');
-      expect(anonymous(fixture).checked).toBe(true);
+      expect(withEmail(fixture).checked).toBe(true);
     });
 
     it('keeps the other steps closed while the event is sent', async () => {
@@ -970,7 +970,7 @@ describe('CreatePage', () => {
     it('opens again on the step it was left, with everything entered, after a reload', async () => {
       const left = await toLastStep(nameless);
       await writeNote(left, 'Cenamos en casa de Marta.');
-      anonymous(left).click();
+      withEmail(left).click();
       await left.whenStable();
 
       const fixture = await reload(left, nameless);
@@ -978,7 +978,7 @@ describe('CreatePage', () => {
       expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
       expect(shown(fixture, 'organizer-name')).toBe('Ana');
       expect(note(fixture).value).toBe('Cenamos en casa de Marta.');
-      expect(anonymous(fixture).checked).toBe(true);
+      expect(withEmail(fixture).checked).toBe(true);
       await press(fixture, /^Volver al paso 2$/);
       expect(markedDays(fixture)).toEqual(['sábado, 20 de junio']);
       await press(fixture, /^Volver al paso 1$/);
@@ -1299,7 +1299,7 @@ describe('CreatePage', () => {
       await press(fixture, /^Siguiente$/);
       await press(fixture, /^Siguiente$/);
       await writeNote(fixture, 'Cenamos en casa de Marta.');
-      anonymous(fixture).click();
+      withEmail(fixture).click();
       await fixture.whenStable();
       await createEvent(fixture);
 
@@ -1326,7 +1326,7 @@ describe('CreatePage', () => {
 
       await press(fixture, /Añade un comentario, si quieres\./);
       expect(note(fixture).value).toBe('');
-      expect(anonymous(fixture).checked).toBe(false);
+      expect(withEmail(fixture).checked).toBe(false);
       expect(deadline(fixture)).toBe('22 junio 2026');
     });
 
