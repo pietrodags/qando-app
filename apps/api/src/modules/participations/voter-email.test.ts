@@ -446,6 +446,15 @@ describe('POST /api/public/events/:id/voter-email', () => {
     expect(emailProofs).toEqual([]);
   });
 
+  it('refuses a token that confirmed the email and then voted in another event', async () => {
+    const { cast, confirm } = setUp();
+    const phone = token();
+    await confirm(phone);
+    await cast(phone, evasVote, 'nombres');
+
+    expect(errorOf(await confirm(phone)).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
+  });
+
   it('refuses a token that confirms another email as the code is tried', async () => {
     const { confirm } = setUp({ meanwhile: { confirmEmail: () => Promise.resolve(false) } });
 

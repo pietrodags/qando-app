@@ -5,6 +5,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { hashCapabilityToken } from '../../capability-token.js';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { emailProofs, events, participations, users, verifications } from '../../db/schema.js';
@@ -12,6 +13,7 @@ import type { EmailContent } from '../../email/email.js';
 import { seedEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { testDependencies } from '../../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from '../auth/auth.js';
 import { createParticipations } from './participations-repository.js';
 
@@ -353,6 +355,39 @@ describe('the voter’s email against PostgreSQL', () => {
 
     expect((await confirm(cena.publicId, phone, email, code)).status).toBe(400);
     expect((await confirm(cena.publicId, token(), email, code)).status).toBe(200);
+  });
+
+  it('leaves the code good when its token confirms another email at the same moment', async () => {
+    const { id, publicId } = await storeEvent();
+    const email = newEmail();
+    const code = await codeFor(publicId, email);
+    const phone = token();
+
+    const answer = await db.transaction(async (tx) => {
+      await tx.insert(emailProofs).values({
+        eventId: id,
+        tokenHash: hashCapabilityToken(phone),
+        emailFingerprint: 'another email',
+      });
+      const sent = confirm(publicId, phone, email, code).then((response) => response);
+      await waitingInTheDatabase(pool, 1);
+      return { sent };
+    });
+
+    expect((await answer.sent).status).toBe(400);
+    expect((await confirm(publicId, token(), email, code)).status).toBe(200);
+  });
+
+  it('refuses a token that confirmed the email and then voted in another event', async () => {
+    const [cena, viaje] = [await storeEvent(), await storeEvent('named')];
+    const email = newEmail();
+    const phone = await confirmedToken(cena.publicId, email);
+    expect((await cast(viaje.publicId, phone, viaje.vote)).status).toBe(201);
+
+    const response = await confirm(cena.publicId, phone, email, '000000');
+
+    expect(response.status).toBe(400);
+    expect(errorOf(response)).toMatchObject({ details: [{ code: 'VOTE_TOKEN_TAKEN' }] });
   });
 
   it('confirms nothing in an event deleted since the code was sent', async () => {

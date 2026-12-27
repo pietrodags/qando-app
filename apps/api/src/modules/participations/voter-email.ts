@@ -72,6 +72,9 @@ async function confirmed(ballot: Ballot, eventId: string, voter: string): Promis
   return { status: 'confirmed', answer: { vote: cast ? myVote(cast.vote) : null } };
 }
 
+/** Thrown and not answered, as only a failure gives back the code used up. */
+class TokenTakenMeanwhile extends Error {}
+
 async function confirmEmail(
   { participations, codes, fingerprintOf }: VoterEmailDependencies,
   publicId: string,
@@ -94,18 +97,23 @@ async function confirmEmail(
     // The token before the code, which is good once: the same request sent again finds the code
     // used up, and a token that cannot be confirmed must not spend it.
     const proof = await ballot.proof(tokenHash);
-    if (proof?.emailFingerprint === voter) return confirmed(ballot, id, voter);
     const cast = await ballot.participation(tokenHash);
+    const votedElsewhere = cast !== undefined && cast.eventId !== id;
+    if (proof?.emailFingerprint === voter && !votedElsewhere) return confirmed(ballot, id, voter);
     if (proof || cast) return { status: 'token-taken' };
     const refusal = await refusalOfCode();
     if (refusal) return refusal;
-    return (await ballot.confirmEmail(id, tokenHash, voter))
-      ? confirmed(ballot, id, voter)
-      : { status: 'token-taken' };
+    if (!(await ballot.confirmEmail(id, tokenHash, voter))) throw new TokenTakenMeanwhile();
+    return confirmed(ballot, id, voter);
   };
-  return code === undefined
-    ? participations.transaction((ballot) => confirm(ballot, () => Promise.resolve(undefined)))
-    : codes.redeem(voter, (ballot, useUp) => confirm(ballot, () => useUp(code)));
+  try {
+    return await (code === undefined
+      ? participations.transaction((ballot) => confirm(ballot, () => Promise.resolve(undefined)))
+      : codes.redeem(voter, (ballot, useUp) => confirm(ballot, () => useUp(code))));
+  } catch (error) {
+    if (error instanceof TokenTakenMeanwhile) return { status: 'token-taken' };
+    throw error;
+  }
 }
 
 const hourMs = 60 * 60_000;
@@ -192,7 +200,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
           response.status(400).json({
             error: {
               code: 'VALIDATION_FAILED',
-              message: 'The token has confirmed another email',
+              message: 'The token has confirmed another email or is used in another event',
               details: [{ code: 'VOTE_TOKEN_TAKEN' }],
             },
           });
