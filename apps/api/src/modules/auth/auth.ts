@@ -740,7 +740,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
   return {
     signInCodes: {
       send: (email) => deliver(email, signInCodeEmail),
-      signIn: async (email, code, name, connectionRequest) => {
+      signIn: async (email, code, connectionRequest) => {
         // Where to go on is known before the code is tried: nothing is left to fail once the
         // code is used up and the session open.
         const continueTo =
@@ -752,9 +752,8 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
             .from(users)
             .where(eq(users.email, email))
             .for('no key update');
-          // Better Auth gives the name only to an account it creates.
           const { headers } = await auth.api.signInEmailOTP({
-            body: { email, otp: code, ...(name !== undefined && { name }) },
+            body: { email, otp: code },
             returnHeaders: true,
           });
           return { status: 'signed-in', cookies: headers.getSetCookie() } as const;

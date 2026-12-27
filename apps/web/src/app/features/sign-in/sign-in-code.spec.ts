@@ -59,18 +59,15 @@ describe('SignInCode', () => {
     resendAfterSeconds = 30,
     {
       purpose,
-      name,
       connectionRequest,
-    }: { purpose?: 'sign-in' | 'create'; name?: string; connectionRequest?: string } = {},
+    }: { purpose?: 'sign-in' | 'create'; connectionRequest?: string } = {},
   ): Promise<void> {
-    // The app asked for the session when it started: there was none.
     TestBed.inject(Session);
     httpTesting.expectOne(session).flush(null);
     fixture = TestBed.createComponent(SignInCode);
     fixture.componentRef.setInput('email', 'ana@example.com');
     fixture.componentRef.setInput('resendAfterSeconds', resendAfterSeconds);
     if (purpose) fixture.componentRef.setInput('purpose', purpose);
-    if (name !== undefined) fixture.componentRef.setInput('name', name);
     if (connectionRequest !== undefined) {
       fixture.componentRef.setInput('connectionRequest', connectionRequest);
     }
