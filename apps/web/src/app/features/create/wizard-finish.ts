@@ -191,7 +191,6 @@ export class WizardFinish {
     CodeWait | null
   >({ source: this.asked, computation: () => null });
   protected readonly codeShown = computed<CodeWait | null>(() => this.code() ?? this.codeRight());
-  /** Null when nothing is told of it, for its box to fold. */
   protected readonly codeFailureShown = computed<RequestFailure | null>(() =>
     told(this.codeFailure()),
   );

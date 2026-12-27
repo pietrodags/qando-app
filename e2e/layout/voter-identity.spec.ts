@@ -32,7 +32,6 @@ interface Edges {
   readonly right: number;
 }
 
-/** Drawn by the page as it is laid out, wherever it is scrolled. */
 async function edges(part: Locator): Promise<Edges> {
   return part.evaluate((element) => {
     const { top, bottom, left, right } = element.getBoundingClientRect();

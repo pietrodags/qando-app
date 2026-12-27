@@ -219,7 +219,6 @@ describe('WizardFinish', () => {
         ),
         (found) => found.textContent.trim(),
       );
-      // Signed in, the email is shown without its label.
       expect(shown).toEqual([
         '¿Hasta cuándo quieres que voten los participantes?',
         '¿Cómo quieres que voten?',

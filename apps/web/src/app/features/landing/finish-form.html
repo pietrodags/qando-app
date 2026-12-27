@@ -40,7 +40,7 @@
       </div>
     }
 
-    <p class="label email-label">{{ 'create.finish.emailLabel' | transloco }}</p>
+    <p class="label">{{ 'create.finish.emailLabel' | transloco }}</p>
     <div class="email-field" data-field="email" [class.writing]="filledIn().writing === 'email'">
       <app-typed-text [text]="filledIn().email" [writing]="filledIn().writing === 'email'" />
       @if (filledIn().email === '') {

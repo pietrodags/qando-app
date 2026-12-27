@@ -305,6 +305,12 @@ describe('the tools of the connector (/api/mcp)', () => {
                     description:
                       'What a participant may see of an event: never the organizer email, tokens, counts or votes.',
                     properties: {
+                      voterIdentity: {
+                        type: 'string',
+                        enum: ['anonymous', 'named', 'verified'],
+                        description:
+                          'What a voter gives: nothing, a name, or a name and a confirmed email, which then votes once.',
+                      },
                       options: {
                         type: 'array',
                         description: 'In chronological order.',

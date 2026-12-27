@@ -17,7 +17,7 @@
   margin: 0;
 }
 
-// As large as a finger, and no taller than its line.
+// Its negative margins keep the question's line from growing as tall as the button.
 .info {
   display: flex;
   align-items: center;

@@ -19,7 +19,7 @@
 .label {
   @include last-step.label;
   display: block;
-  margin: var(--q-space-9) 0 var(--q-space-4);
+  margin: var(--q-space-11) 0 var(--q-space-4);
 }
 
 .label:first-child {

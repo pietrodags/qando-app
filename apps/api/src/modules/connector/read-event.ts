@@ -38,7 +38,7 @@ const readSchema = z.object({
   event: describedAs(
     z.object({
       ...publicEventSchema.shape,
-      voterIdentity: z.enum(voterIdentitySchema.options),
+      voterIdentity: describedAs(z.enum(voterIdentitySchema.options), voterIdentitySchema),
       options: describedAs(z.array(optionShape), publicEventSchema.shape.options),
       confirmedOption: optionShape.nullable(),
     }),
