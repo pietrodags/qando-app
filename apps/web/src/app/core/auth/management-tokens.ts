@@ -47,8 +47,8 @@ export class ManagementTokens {
 
   /**
    * The token to create an event with: the same one while the event of the same idempotency key is
-   * sent again in the same session, as an answer lost on the way may be of an event created. On
-   * this page alone until `keepSent`: a reload or the end of the session loses it.
+   * sent again, as an answer lost on the way may be of an event created. On this page alone until
+   * `keepSent`: a reload, the end of the session or a sign-out asked, done or not, loses it.
    */
   toSend(idempotencyKey: string): string {
     const session = currentSession();
