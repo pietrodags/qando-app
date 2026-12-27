@@ -41,11 +41,11 @@ export const createEventBodySchema = z
     anonymous: z.boolean().optional().meta({
       deprecated: true,
       description:
-        'What a page already open sends: alone, true asks for `anonymous` voters and false for `named` ones; beside `voterIdentity`, it must be true exactly when that is `anonymous`.',
+        'The older way to say `voterIdentity`: alone, true asks for `anonymous` voters and false for `named` ones; beside it, it must be true exactly when that is `anonymous`.',
     }),
     voterIdentity: voterIdentitySchema.optional().meta({
       description:
-        'What the event asks of its voters. Only a page that sends `anonymous` may leave it out.',
+        'What the event asks of its voters. Left out, it is what `anonymous` says; one of the two has to be sent.',
     }),
     options: z.array(proposedOptionSchema).meta({
       description:

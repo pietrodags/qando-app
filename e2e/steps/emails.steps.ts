@@ -27,7 +27,6 @@ interface NewEvent {
   readonly deadline: string;
 }
 
-/** Creates the event through the API, as the wizard does, with a signed-in `client`. */
 async function createEvent(
   client: APIRequestContext,
   headers: Record<string, string>,
@@ -35,7 +34,6 @@ async function createEvent(
   { email, title, dates, deadline }: NewEvent,
 ): Promise<void> {
   const answer = await client.post('/api/events', {
-    // A new management token, as the wizard makes for each event.
     headers: { ...headers, 'X-Management-Token': randomBytes(16).toString('base64url') },
     data: {
       title,

@@ -28,7 +28,7 @@ interface Asker {
   readonly clock: ScenarioClock;
 }
 
-/** Everything but the options is as the wizard sends it, so only the options can break a rule. */
+/** Everything but the options is valid, so only they can break a rule. */
 async function askToCreate(
   { request, baseURL, address, clock }: Asker,
   apiAnswer: ApiAnswer,

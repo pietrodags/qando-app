@@ -6,8 +6,9 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
+import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
 
 describe('runMigrations', () => {
@@ -430,7 +431,7 @@ describe('the migration that has every event say what it asks of its voters', ()
   let pool: pg.Pool;
   let earlier: string;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
     earlier = await migrationsBefore('0017_voter_identity_of_every_event');
@@ -438,15 +439,9 @@ describe('the migration that has every event say what it asks of its voters', ()
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
-    await eventAsking('Regalo', true, null);
-    await eventAsking('Cena', false, null);
-    await eventAsking('Comida', true, 'anonymous');
-    await eventAsking('Partido', false, 'named');
-    await eventAsking('Viaje', false, 'verified');
-    await runMigrations(pool);
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await pool.end();
     await database.drop();
     await rm(earlier, { recursive: true, force: true });
@@ -461,41 +456,63 @@ describe('the migration that has every event say what it asks of its voters', ()
       [randomUUID(), randomUUID(), randomUUID(), title, anonymous, voterIdentity],
     );
 
-  const askedBy = async (...titles: string[]) => {
+  const asked = async () => {
     const stored = await pool.query<{ title: string; voter_identity: string }>(
-      'SELECT title, voter_identity FROM events WHERE title = ANY($1) ORDER BY title',
-      [titles],
+      'SELECT title, voter_identity FROM events ORDER BY title',
     );
     return stored.rows;
   };
 
-  it('reads it from `anonymous` for the events stored with that alone', async () => {
-    expect(await askedBy('Cena', 'Regalo')).toEqual([
-      { title: 'Cena', voter_identity: 'named' },
-      { title: 'Regalo', voter_identity: 'anonymous' },
-    ]);
-  });
+  it('reads it from `anonymous` for the events stored with that alone, and changes no other', async () => {
+    await eventAsking('Boda', true, null);
+    await eventAsking('Cena', false, null);
+    await eventAsking('Partido', false, 'named');
+    await eventAsking('Regalo', true, 'anonymous');
+    await eventAsking('Viaje', false, 'verified');
 
-  it('changes nothing of the events that said it', async () => {
-    expect(await askedBy('Comida', 'Partido', 'Viaje')).toEqual([
-      { title: 'Comida', voter_identity: 'anonymous' },
+    await runMigrations(pool);
+
+    expect(await asked()).toEqual([
+      { title: 'Boda', voter_identity: 'anonymous' },
+      { title: 'Cena', voter_identity: 'named' },
       { title: 'Partido', voter_identity: 'named' },
+      { title: 'Regalo', voter_identity: 'anonymous' },
       { title: 'Viaje', voter_identity: 'verified' },
     ]);
   });
 
-  it('takes an event without `anonymous`, and one with both from the version of the API before', async () => {
+  it('takes after it an event without `anonymous`, one with both from the version of the API before, and none that does not say it', async () => {
+    await runMigrations(pool);
+
     await eventAsking('Boda', null, 'verified');
-    await eventAsking('Bautizo', true, 'anonymous');
-
-    expect(await askedBy('Boda', 'Bautizo')).toHaveLength(2);
-  });
-
-  it('refuses an event that does not say it', async () => {
-    await expect(eventAsking('Charla', false, null)).rejects.toMatchObject({
+    await eventAsking('Regalo', true, 'anonymous');
+    await expect(eventAsking('Cena', false, null)).rejects.toMatchObject({
       code: '23502',
       column: 'voter_identity',
     });
+
+    expect(await asked()).toHaveLength(2);
+  });
+
+  it('has a vote sent meanwhile wait for it, and fails neither', async () => {
+    await eventAsking('Boda', true, null);
+    await eventAsking('Cena', false, null);
+    const holder = await pool.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(`SELECT id FROM events WHERE title = 'Cena' FOR UPDATE`);
+      const migrating = runMigrations(pool);
+      await waitingInTheDatabase(pool, 1);
+      const voting = pool.query(`SELECT voter_identity FROM events WHERE title = 'Boda' FOR SHARE`);
+      const both = Promise.all([voting, migrating]);
+      await waitingInTheDatabase(pool, 2);
+      await holder.query('COMMIT');
+
+      expect((await both)[0].rows).toEqual([{ voter_identity: 'anonymous' }]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
   });
 });
 

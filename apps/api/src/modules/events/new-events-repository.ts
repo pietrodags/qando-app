@@ -108,6 +108,7 @@ async function store(
       deadline: event.deadline,
       closesAt: event.closesAt,
       voterIdentity: event.voterIdentity,
+      anonymous: event.voterIdentity === 'anonymous',
       createdAt: at,
     })
     // Stryker disable next-line ObjectLiteral: the token's hash is the only unique column a new

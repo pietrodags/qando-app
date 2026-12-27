@@ -193,6 +193,16 @@ describe('database schema', () => {
   });
 
   describe('events that ask their voters for an email', () => {
+    it.each([
+      ['an anonymous event that asks for a name', true, 'named'],
+      ['an anonymous event that asks for an email', true, 'verified'],
+      ['a named event that asks for nothing', false, 'anonymous'],
+    ] as const)('events_voter_identity_check: refuses %s', async (_case, anonymous, identity) => {
+      await expectRefusedBy('events_voter_identity_check', () =>
+        insertEvent({ anonymous, voterIdentity: identity }),
+      );
+    });
+
     const voteOf = (eventId: string, emailFingerprint: string | null) =>
       db
         .insert(participations)

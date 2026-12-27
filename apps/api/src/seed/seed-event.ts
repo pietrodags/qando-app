@@ -100,6 +100,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
   const outcome = seed.outcome;
   const organizer = seed.organizer ?? { name: 'Ana', email: 'ana@example.com' };
   const closesAt = closingInstant(seed.deadline, timeZone);
+  const voterIdentity = seed.voterIdentity ?? 'named';
   return db.transaction(async (tx) => {
     const ownerId = await ownerOf(tx, organizer);
     const { id: eventId } = onlyRow(
@@ -116,7 +117,8 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           timeZone,
           deadline: seed.deadline,
           closesAt,
-          voterIdentity: seed.voterIdentity ?? 'named',
+          voterIdentity,
+          anonymous: voterIdentity === 'anonymous',
           createdAt: seed.createdAt,
           state:
             outcome === 'closed early' ? 'closed' : outcome === undefined ? 'open' : 'confirmed',

@@ -348,6 +348,11 @@ export const events = pgTable(
      */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
     voterIdentity: voterIdentity('voter_identity').notNull(),
+    /**
+     * Nothing reads it here: it is written for the version of the API that still serves while this
+     * one starts, and for going back to it.
+     */
+    anonymous: boolean('anonymous'),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
@@ -358,6 +363,10 @@ export const events = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     index('events_owner_id_idx').on(table.ownerId),
+    check(
+      'events_voter_identity_check',
+      sql`(${table.voterIdentity} = 'anonymous') = ${table.anonymous}`,
+    ),
   ],
 );
 

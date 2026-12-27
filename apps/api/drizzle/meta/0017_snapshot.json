@@ -1,5 +1,5 @@
 {
-  "id": "78540259-b790-4d83-8421-04a1d3300e44",
+  "id": "aced8a58-4825-4a3a-826a-cdca57394cd0",
   "prevId": "101020a1-97d9-49b9-9600-470be91e27b4",
   "version": "7",
   "dialect": "postgresql",
@@ -435,6 +435,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "anonymous": {
+          "name": "anonymous",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "event_state",
@@ -508,7 +514,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "events_voter_identity_check": {
+          "name": "events_voter_identity_check",
+          "value": "(\"events\".\"voter_identity\" = 'anonymous') = \"events\".\"anonymous\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.notifications": {

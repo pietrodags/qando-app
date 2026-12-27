@@ -2934,11 +2934,11 @@
           },
           "anonymous": {
             "deprecated": true,
-            "description": "What a page already open sends: alone, true asks for `anonymous` voters and false for `named` ones; beside `voterIdentity`, it must be true exactly when that is `anonymous`.",
+            "description": "The older way to say `voterIdentity`: alone, true asks for `anonymous` voters and false for `named` ones; beside it, it must be true exactly when that is `anonymous`.",
             "type": "boolean"
           },
           "voterIdentity": {
-            "description": "What the event asks of its voters. Only a page that sends `anonymous` may leave it out.",
+            "description": "What the event asks of its voters. Left out, it is what `anonymous` says; one of the two has to be sent.",
             "$ref": "#/components/schemas/VoterIdentity"
           },
           "options": {
