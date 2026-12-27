@@ -105,6 +105,20 @@ Feature: Sign in with an email code
     Then the email field is empty
     And the wizard still holds everything I entered
 
+  Scenario: The email typed in the wizard goes with a sign-out whose answer was lost
+    Given the account "ana@example.com" has the name "Ana"
+    And I have filled the creation wizard with the email "ana@example.com"
+    And the answer to the next "Crear" will be lost once the event is stored
+    When I press "Crear"
+    And I type the code emailed to "ana@example.com"
+    Then I see an error with "Reintentar"
+    Given the answer to the next sign-out will be lost once the session has ended
+    When I choose "Cerrar sesión" in the header menu
+    Then I see "No se ha podido cerrar sesión. Inténtalo de nuevo."
+    When I open the creation wizard
+    Then the email field is empty
+    And the wizard still holds everything I entered
+
   Scenario: The email typed in the wizard goes with a sign-out while its tab was away
     Given I have filled the creation wizard with the email "ana@example.com"
     And I have left qando in this tab

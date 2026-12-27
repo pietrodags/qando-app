@@ -358,6 +358,145 @@ describe('Session', () => {
     });
   });
 
+  describe('once the answer to a sign-out or a deletion was lost', () => {
+    const asks = [
+      {
+        what: 'a sign-out',
+        url: signOutUrl,
+        ask: (session: Session) => session.signOut(),
+      },
+      {
+        what: 'a deletion',
+        url: deletionUrl,
+        ask: (session: Session) => session.deleteAccount('482913'),
+      },
+    ];
+
+    async function lost(
+      session: Session,
+      { url, ask }: (typeof asks)[number],
+      answer: { status: number } | null = null,
+    ): Promise<void> {
+      const asked = ask(session);
+      const request = httpTesting.expectOne(url);
+      if (answer) request.flush(null, { ...answer, statusText: 'x' });
+      else request.error(new ProgressEvent('error'));
+      await expect(asked).rejects.toBeDefined();
+    }
+
+    /** The app opened again in the same browser. */
+    function reloaded(): Session {
+      return TestBed.runInInjectionContext(() => new Session());
+    }
+
+    it.each(asks)('$what, a session found ended after a reload was signed out', async (end) => {
+      const session = await sessionAnswered(ana);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
+      await lost(session, end);
+      expect(session.account()).toEqual(ana);
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+
+      expect(again.account()).toBeNull();
+      expect(again.signOutsDone()).toBe(1);
+      expect(lastSignOut()).not.toBeNull();
+      expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBeNull();
+    });
+
+    it.each(asks)('$what, a proxy answering for the server says nothing of it', async (end) => {
+      const session = await sessionAnswered(ana);
+      await lost(session, end, { status: 502 });
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+
+      expect(again.signOutsDone()).toBe(1);
+    });
+
+    it.each(asks)('$what, a new code to delete the account finds it signed out', async (end) => {
+      const session = await sessionAnswered(ana);
+      await lost(session, end);
+
+      const sent = session.sendDeletionCode();
+      signedOut(httpTesting.expectOne(deletionCodeUrl));
+
+      await expect(sent).resolves.toBeNull();
+      expect(session.signOutsDone()).toBe(1);
+    });
+
+    it('is still in doubt when a second try is refused, as the first may go on', async () => {
+      const session = await sessionAnswered(ana);
+      await lost(session, asks[1]!);
+      await lost(session, asks[1]!, { status: 400 });
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+
+      expect(again.signOutsDone()).toBe(1);
+    });
+
+    it('expires as any other when the server refused it', async () => {
+      const session = await sessionAnswered(ana);
+      TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
+      await lost(session, asks[1]!, { status: 400 });
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+
+      expect(again.account()).toBeNull();
+      expect(again.signOutsDone()).toBe(0);
+      expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBe('token-of-cena-de-verano');
+    });
+
+    it('expires as any other the next session, once it is known that the first was signed out', async () => {
+      const session = await sessionAnswered(ana);
+      const signedOutNow = session.signOut();
+      httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
+      await signedOutNow;
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(null);
+      await settle();
+
+      expect(again.signOutsDone()).toBe(0);
+    });
+
+    it('expires as any other the session of whoever signed in since', async () => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
+      const session = await sessionAnswered(ana);
+      await lost(session, asks[0]!);
+
+      document.cookie = `${signedInMark}=luis-signed-in; path=/`;
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).flush(luis);
+      await settle();
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+      const sent = again.sendDeletionCode();
+      signedOut(httpTesting.expectOne(deletionCodeUrl));
+      await sent;
+
+      expect(again.account()).toBeNull();
+      expect(again.signOutsDone()).toBe(0);
+    });
+
+    it('stays as it is while nobody answers who is signed in', async () => {
+      const session = await sessionAnswered(ana);
+      await lost(session, asks[0]!);
+
+      const again = reloaded();
+      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
+      await settle();
+
+      expect(again.answered()).toBe(false);
+      expect(again.signOutsDone()).toBe(0);
+    });
+  });
+
   describe('on a page the browser gives back as it was left', () => {
     function goAndComeBack(meanwhile: () => void, persisted = true): void {
       window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));

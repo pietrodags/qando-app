@@ -9,7 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
-import { lastSignOut, rememberSignOut } from './last-sign-out';
+import { lastSignOut, rememberSignOut, setSignOutAsked, signOutAsked } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
@@ -140,8 +140,7 @@ export class Session {
   }
 
   async signOut(): Promise<void> {
-    this.signingOut();
-    await this.api.send(signOutEndpoint, { params: {} });
+    await this.signingOut(() => this.api.send(signOutEndpoint, { params: {} }));
     this.ended('signed-out');
   }
 
@@ -182,14 +181,14 @@ export class Session {
    * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
-    this.signingOut();
     const deleted = await this.unlessEnded(
-      this.api.send(deleteAccountEndpoint, {
-        params: {},
-        body: { code },
-        within: CHANGE_TIME_LIMIT_MS,
-      }),
-      'signed-out',
+      this.signingOut(() =>
+        this.api.send(deleteAccountEndpoint, {
+          params: {},
+          body: { code },
+          within: CHANGE_TIME_LIMIT_MS,
+        }),
+      ),
     );
     if (deleted === null) return null;
     this.ended('signed-out');
@@ -250,29 +249,35 @@ export class Session {
   }
 
   /**
-   * Null when the server knew no session any more (`401`), which this browser then forgets as `how`
-   * says. A `401` that arrives once the session was asked again, found again or forgotten
-   * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
+   * Null when the server knew no session any more (`401`), which this browser then forgets. A `401`
+   * that arrives once the session was asked again, found again or forgotten meanwhile rejects
+   * instead: it may be about a session already replaced (another tab signed in).
    */
-  private async unlessEnded<T>(
-    request: Promise<T>,
-    how: SessionEnd = 'expired',
-  ): Promise<T | null> {
+  private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
     const turn = this.turn;
     try {
       return await request;
     } catch (error) {
       const ended = error instanceof HttpErrorResponse && error.status === 401;
       if (!ended || turn !== this.turn) throw error;
-      this.ended(how);
+      this.ended(signOutAsked() ? 'signed-out' : 'expired');
       return null;
     }
   }
 
-  /** What the server refuses because of it may be answered before it is. */
-  private signingOut(): void {
+  private async signingOut<T>(send: () => Promise<T>): Promise<T> {
+    const askedBefore = signOutAsked();
+    setSignOutAsked(true);
+    // Before it is sent: what the server refuses because of it may be answered first.
     this.countSignOut();
     this.otherTabs?.postMessage('signing-out' satisfies SessionChange);
+    try {
+      return await send();
+    } catch (error) {
+      // A try before this one, whose answer was lost, may still end the session.
+      if (!askedBefore && refused(error)) setSignOutAsked(false);
+      throw error;
+    }
   }
 
   private countSignOut(): void {
@@ -339,10 +344,22 @@ export class Session {
       answered = false;
     }
     if (turn !== this.turn) return;
+    if (answered && !account && signOutAsked()) {
+      this.ended('signed-out');
+      return;
+    }
+    // What was asked for an earlier sign-in, if anything, says nothing of this one.
+    if (account && !signOutAsked()) setSignOutAsked(false);
     this.onItsWay = false;
     this.hasAnswer.set(answered);
     this.known.set(account);
   }
+}
+
+/** Whether the server itself said no: another answer, or none, does not tell what it did. */
+function refused(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status === 401) return false;
+  return Math.floor(error.status / 100) === 4;
 }
 
 function same(one: SignedInAccount | null | undefined, other: SignedInAccount): boolean {

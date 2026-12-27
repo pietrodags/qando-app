@@ -438,6 +438,20 @@ Given(
   },
 );
 
+Given(
+  'the answer to the next sign-out will be lost once the session has ended',
+  async ({ page }) => {
+    await page.route(
+      '**/api/auth/sign-out',
+      async (route) => {
+        expect((await route.fetch()).status()).toBe(200);
+        await route.abort('failed');
+      },
+      { times: 1 },
+    );
+  },
+);
+
 When('I choose {string} in the header menu', async ({ page }, name: string) => {
   const menu = await openAccountMenu(page);
   // The open menu is a state this step leaves, so it is checked here.
