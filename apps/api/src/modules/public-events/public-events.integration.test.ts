@@ -54,7 +54,7 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
         timeZone: 'Europe/Madrid',
         deadline: '2026-07-01',
         closesAt,
-        anonymous: false,
+        voterIdentity: 'named',
         ...values,
       })
       .returning();
@@ -132,26 +132,16 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
     }
   });
 
-  it.each([
-    ['anonymous', { anonymous: true }],
-    ['named', { anonymous: false }],
-    ['named', { anonymous: false, voterIdentity: 'named' }],
-    ['verified', { anonymous: false, voterIdentity: 'verified' }],
-  ] as const)('tells what a voter gives: %s, stored as %o', async (voterIdentity, stored) => {
-    const { event } = await storeCena(stored);
+  it.each(['anonymous', 'named', 'verified'] as const)(
+    'tells what a voter gives: %s',
+    async (voterIdentity) => {
+      const { event } = await storeCena({ voterIdentity });
 
-    const response = await read(event.publicId);
+      const response = await read(event.publicId);
 
-    expect(response.body).toMatchObject({ voterIdentity, anonymous: stored.anonymous });
-  });
-
-  it('answers an anonymous event as anonymous', async () => {
-    const { event } = await storeCena({ anonymous: true });
-
-    const response = await read(event.publicId);
-
-    expect(response.body).toMatchObject({ anonymous: true });
-  });
+      expect(response.body).toMatchObject({ voterIdentity });
+    },
+  );
 
   it('answers closed after the deadline, though the stored state is still open', async () => {
     const { event } = await storeCena();

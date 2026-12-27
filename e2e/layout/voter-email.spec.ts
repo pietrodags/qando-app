@@ -41,7 +41,6 @@ async function open(page: Page, { account, kept, found }: Known = {}): Promise<v
         note: null,
         deadline: '2026-07-01',
         timeZone: 'Europe/Madrid',
-        anonymous: false,
         voterIdentity: 'verified',
         state: 'open',
         options: [july6],

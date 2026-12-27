@@ -2933,11 +2933,12 @@
             "type": "string"
           },
           "anonymous": {
-            "type": "boolean",
-            "description": "Whether participants vote without a name."
+            "deprecated": true,
+            "description": "What a page already open sends: alone, true asks for `anonymous` voters and false for `named` ones; beside `voterIdentity`, it must be true exactly when that is `anonymous`.",
+            "type": "boolean"
           },
           "voterIdentity": {
-            "description": "What the event asks of its voters. Left out, it is what `anonymous` says: `anonymous` or `named`. It must agree with it: `anonymous` exactly when that is true.",
+            "description": "What the event asks of its voters. Only a page that sends `anonymous` may leave it out.",
             "$ref": "#/components/schemas/VoterIdentity"
           },
           "options": {
@@ -2952,7 +2953,6 @@
           "title",
           "timeZone",
           "deadline",
-          "anonymous",
           "options"
         ],
         "additionalProperties": false,
@@ -3362,6 +3362,8 @@
             "description": "IANA name, e.g. `Europe/Madrid`."
           },
           "anonymous": {
+            "deprecated": true,
+            "description": "Whether `voterIdentity` is `anonymous`: a page already open refuses an event without it.",
             "type": "boolean"
           },
           "voterIdentity": {
@@ -3400,7 +3402,6 @@
           "note",
           "deadline",
           "timeZone",
-          "anonymous",
           "voterIdentity",
           "state",
           "options",

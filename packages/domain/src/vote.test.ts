@@ -8,8 +8,8 @@ import {
   type VotingEvent,
 } from './vote.js';
 
-const named: VotingEvent = { anonymous: false, optionIds: ['jul-06', 'jul-10', 'jul-11'] };
-const anonymous: VotingEvent = { ...named, anonymous: true };
+const named: VotingEvent = { voterIdentity: 'named', optionIds: ['jul-06', 'jul-10', 'jul-11'] };
+const anonymous: VotingEvent = { ...named, voterIdentity: 'anonymous' };
 
 const marcos: VoteInput = {
   name: 'Marcos',
@@ -25,6 +25,13 @@ describe('validateVote', () => {
   describe('a valid vote', () => {
     it('is accepted with its answers', () => {
       expect(validateVote(named, marcos)).toEqual({
+        status: 'valid',
+        vote: { name: 'Marcos', votes: marcos.votes },
+      });
+    });
+
+    it('carries its name where each email votes once too', () => {
+      expect(validateVote({ ...named, voterIdentity: 'verified' }, marcos)).toEqual({
         status: 'valid',
         vote: { name: 'Marcos', votes: marcos.votes },
       });
@@ -113,7 +120,10 @@ describe('validateVote', () => {
     });
 
     it('were made for other options when the options were replaced since the page loaded', () => {
-      const event: VotingEvent = { anonymous: false, optionIds: ['jul-06', 'jul-10', 'jul-12'] };
+      const event: VotingEvent = {
+        voterIdentity: 'named',
+        optionIds: ['jul-06', 'jul-10', 'jul-12'],
+      };
       expect(validateVote(event, marcos)).toEqual({ status: 'other-options' });
     });
 
@@ -136,7 +146,7 @@ describe('validateVote', () => {
     });
 
     it('does not take inherited keys as answers', () => {
-      const event: VotingEvent = { anonymous: false, optionIds: ['toString'] };
+      const event: VotingEvent = { voterIdentity: 'named', optionIds: ['toString'] };
       expect(problemsOf(event, { name: 'Luis', votes: {} })).toEqual([
         { code: 'OPTION_MISSING', optionId: 'toString' },
       ]);

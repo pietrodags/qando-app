@@ -35,7 +35,7 @@ const vote = (
 const cena: StoredResultsEvent = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   closesAt,
   options: [july6, july10, july11],
@@ -213,9 +213,18 @@ describe('GET /api/results/:resultsId', () => {
     expect(resultsIn(response).winners.map((shown) => shown.option)).toEqual([july6, july10]);
   });
 
+  it('shows the names of voters who confirmed an email', async () => {
+    const response = await readCena({
+      voterIdentity: 'verified',
+      votes: [vote('Eva', ['available', 'preferred', 'unavailable'])],
+    });
+
+    expect((response.body as Results).winners[0]?.names?.preferred).toEqual(['Eva']);
+  });
+
   it('shows no names on an anonymous event', async () => {
     const response = await readCena({
-      anonymous: true,
+      voterIdentity: 'anonymous',
       votes: [
         vote(null, ['preferred', 'available', 'unavailable']),
         vote(null, ['preferred', 'available', 'unavailable']),

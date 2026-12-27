@@ -63,7 +63,7 @@ Given(
   'an anonymous event {string} with the date {string}',
   async ({ events }, title: string, date: string) => {
     // No deadline in the scenario: one that leaves the event open on the scenario's day.
-    await events.store({ title, options: [date], deadline: date, anonymous: true });
+    await events.store({ title, options: [date], deadline: date, voterIdentity: 'anonymous' });
   },
 );
 
@@ -174,7 +174,7 @@ Given(
       title,
       options,
       deadline: '2026-07-01',
-      anonymous: true,
+      voterIdentity: 'anonymous',
       votes: Array.from({ length: count }, () => ({ states })),
     });
   },

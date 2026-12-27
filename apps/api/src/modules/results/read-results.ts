@@ -23,7 +23,7 @@ export interface StoredVote {
 export type StoredResultsEvent = {
   readonly title: string;
   readonly timeZone: string;
-  readonly anonymous: boolean;
+  readonly voterIdentity: VoterIdentity;
   readonly options: readonly Option[];
   readonly confirmedOption: Option | null;
   /** In the order they were cast, so voters with the same name are told apart the same way. */
@@ -40,7 +40,6 @@ export type StoredOrganizerEvent = StoredResultsEvent & {
   readonly organizerName: string;
   readonly note: string | null;
   readonly deadline: string;
-  readonly voterIdentity: VoterIdentity;
 };
 
 /** Port to the stored events, by their results link or for the organizer who manages one. */
@@ -95,7 +94,6 @@ export async function readOrganizerEvent(
       note,
       deadline,
       timeZone,
-      anonymous: stored.anonymous,
       voterIdentity: stored.voterIdentity,
       state: currentState(stored, at),
       options: [...options],
@@ -112,7 +110,7 @@ function resultsOfEvent(event: StoredResultsEvent, at: Date): Results {
     event.options.map(({ id }) => id),
     event.votes.map(({ votes }) => votes),
   );
-  const labels = event.anonymous ? null : nameLabels(event.votes);
+  const labels = event.voterIdentity === 'anonymous' ? null : nameLabels(event.votes);
   const optionsById = new Map(event.options.map((option) => [option.id, option]));
   const optionOf = (optionId: string): Option => {
     const option = optionsById.get(optionId);

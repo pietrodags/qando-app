@@ -38,7 +38,6 @@ test('every step of the voting page has the same salmon dot beside its label', a
         note: null,
         deadline: '2026-07-01',
         timeZone: 'Europe/Madrid',
-        anonymous: false,
         voterIdentity: 'named',
         state: 'open',
         options: [

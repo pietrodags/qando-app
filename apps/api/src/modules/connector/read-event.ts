@@ -4,6 +4,7 @@ import {
   resultsOptionSchema,
   resultsSchema,
   voterIdentitySchema,
+  type PublicEvent,
   type Results,
   type ResultsOption,
 } from '@qando/contracts';
@@ -39,6 +40,9 @@ const readSchema = z.object({
     z.object({
       ...publicEventSchema.shape,
       voterIdentity: describedAs(z.enum(voterIdentitySchema.options), voterIdentitySchema),
+      // An application may check the answer against the list of tools it read long ago, which
+      // requires it.
+      anonymous: z.boolean(),
       options: describedAs(z.array(optionShape), publicEventSchema.shape.options),
       confirmedOption: optionShape.nullable(),
     }),
@@ -75,17 +79,18 @@ export function readEventTool(
       const votingLink = votingLinkOf(website, id);
       return {
         text: eventSaid(event, results, votingLink),
-        data: { id, votingLink, event, results },
+        data: {
+          id,
+          votingLink,
+          event: { ...event, anonymous: event.voterIdentity === 'anonymous' },
+          results,
+        },
       };
     },
   };
 }
 
-function eventSaid(
-  event: z.infer<typeof readSchema>['event'],
-  results: Results,
-  votingLink: string,
-): string {
+function eventSaid(event: PublicEvent, results: Results, votingLink: string): string {
   const say = texts.event;
   const { confirmedOption: confirmed } = event;
   const timed = event.options.some(({ time }) => time !== null);

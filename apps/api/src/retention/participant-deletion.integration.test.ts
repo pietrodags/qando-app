@@ -29,7 +29,7 @@ const cafe: EventSeed = {
   title: 'Café',
   options: ['2026-07-02'],
   deadline: '2026-07-01',
-  anonymous: true,
+  voterIdentity: 'anonymous',
   votes: [{ states: ['available'] }, { states: ['unavailable'] }],
 };
 

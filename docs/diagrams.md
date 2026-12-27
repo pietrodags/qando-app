@@ -94,8 +94,7 @@ erDiagram
     text time_zone "IANA"
     date deadline
     timestamptz closes_at "deadline 23:59 in time_zone"
-    bool anonymous
-    enum voter_identity "anonymous | named | verified; nullable: as anonymous says"
+    enum voter_identity "anonymous | named | verified"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }
@@ -165,7 +164,7 @@ erDiagram
 |---|---|---|
 | EVENT | `public_id`, `results_id`: ≥ 128 random bits, unique | Capability links that cannot be guessed. They are kept in clear because the management page shows them again; the management token is only stored as a hash. |
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
-| EVENT | Check: `voter_identity` is `anonymous` exactly when `anonymous` is true; null passes | The two columns never disagree. An event with a null one is `anonymous` or `named`, as `anonymous` says. |
+| EVENT | `voter_identity` NOT NULL | Every event says what it asks of its voters. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |
 | OPTION | `end_date > start_date` when set; `end_time > start_time` when set; times only when `end_date` is null; unique (`event_id`, `start_date`, `end_date`, `start_time`, `end_time`) with nulls not distinct; unique (`event_id`, `position`) | No degenerate ranges, times only on single dates, no exact duplicates (a whole day twice counts as a duplicate), one option per position. |

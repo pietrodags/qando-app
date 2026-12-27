@@ -425,6 +425,80 @@ describe('the migration that keeps one consent per account and application', () 
   });
 });
 
+describe('the migration that has every event say what it asks of its voters', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+  let earlier: string;
+
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    earlier = await migrationsBefore('0017_voter_identity_of_every_event');
+    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
+    );
+    await eventAsking('Regalo', true, null);
+    await eventAsking('Cena', false, null);
+    await eventAsking('Comida', true, 'anonymous');
+    await eventAsking('Partido', false, 'named');
+    await eventAsking('Viaje', false, 'verified');
+    await runMigrations(pool);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+    await database.drop();
+    await rm(earlier, { recursive: true, force: true });
+  });
+
+  const eventAsking = (title: string, anonymous: boolean | null, voterIdentity: string | null) =>
+    pool.query(
+      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_email,
+         title, time_zone, deadline, closes_at, anonymous, voter_identity)
+       VALUES ('ana', $1, $2, $3, 'ana@example.com', $4, 'Europe/Madrid', '2026-12-01',
+         '2026-12-01T22:59:59.999Z', $5, $6)`,
+      [randomUUID(), randomUUID(), randomUUID(), title, anonymous, voterIdentity],
+    );
+
+  const askedBy = async (...titles: string[]) => {
+    const stored = await pool.query<{ title: string; voter_identity: string }>(
+      'SELECT title, voter_identity FROM events WHERE title = ANY($1) ORDER BY title',
+      [titles],
+    );
+    return stored.rows;
+  };
+
+  it('reads it from `anonymous` for the events stored with that alone', async () => {
+    expect(await askedBy('Cena', 'Regalo')).toEqual([
+      { title: 'Cena', voter_identity: 'named' },
+      { title: 'Regalo', voter_identity: 'anonymous' },
+    ]);
+  });
+
+  it('changes nothing of the events that said it', async () => {
+    expect(await askedBy('Comida', 'Partido', 'Viaje')).toEqual([
+      { title: 'Comida', voter_identity: 'anonymous' },
+      { title: 'Partido', voter_identity: 'named' },
+      { title: 'Viaje', voter_identity: 'verified' },
+    ]);
+  });
+
+  it('takes an event without `anonymous`, and one with both from the version of the API before', async () => {
+    await eventAsking('Boda', null, 'verified');
+    await eventAsking('Bautizo', true, 'anonymous');
+
+    expect(await askedBy('Boda', 'Bautizo')).toHaveLength(2);
+  });
+
+  it('refuses an event that does not say it', async () => {
+    await expect(eventAsking('Charla', false, null)).rejects.toMatchObject({
+      code: '23502',
+      column: 'voter_identity',
+    });
+  });
+});
+
 const eventNamed = (pool: pg.Pool, ownerId: string, organizerName: string, createdAt: string) =>
   pool.query(
     `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_name,

@@ -44,7 +44,7 @@ async function askToCreate(
       organizerName: 'Ana',
       timeZone: 'Europe/Madrid',
       deadline: '2026-07-01',
-      anonymous: false,
+      voterIdentity: 'named',
       options,
     },
   });

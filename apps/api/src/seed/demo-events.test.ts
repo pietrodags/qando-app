@@ -91,7 +91,7 @@ describe('demoEvents', () => {
         }
         const votes = Object.fromEntries(vote.states.map((state, i) => [optionIds[i]!, state]));
         const validation = validateVote(
-          { anonymous: seed.anonymous ?? false, optionIds },
+          { voterIdentity: seed.voterIdentity ?? 'named', optionIds },
           { name: vote.name, votes },
         );
         expect(validation, `${seed.title}: ${vote.name ?? 'anonymous'}`).toMatchObject({

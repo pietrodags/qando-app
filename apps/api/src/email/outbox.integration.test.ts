@@ -101,7 +101,7 @@ describe('email outbox against PostgreSQL', () => {
         timeZone: 'Europe/Madrid',
         deadline: '2026-07-01',
         closesAt: new Date('2026-07-01T21:59:59Z'),
-        anonymous: false,
+        voterIdentity: 'named',
       })
       .returning({ id: events.id });
     return event!.id;

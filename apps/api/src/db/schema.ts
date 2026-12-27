@@ -347,9 +347,7 @@ export const events = pgTable(
      * in `timeZone`, or the moment its organizer closed it.
      */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
-    anonymous: boolean('anonymous').notNull(),
-    /** Null on an event stored with `anonymous` alone: read it with `voterIdentityOf`. */
-    voterIdentity: voterIdentity('voter_identity'),
+    voterIdentity: voterIdentity('voter_identity').notNull(),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
@@ -360,10 +358,6 @@ export const events = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     index('events_owner_id_idx').on(table.ownerId),
-    check(
-      'events_voter_identity_check',
-      sql`(${table.voterIdentity} = 'anonymous') = ${table.anonymous}`,
-    ),
   ],
 );
 

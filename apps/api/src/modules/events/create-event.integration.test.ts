@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { EventCreated } from '@qando/contracts';
+import type { EventCreated, VoterIdentity } from '@qando/contracts';
 import { closingInstant, validateNewEvent, type NewEvent, type NewEventInput } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import pg from 'pg';
@@ -46,7 +46,7 @@ const cena = {
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
   note: 'Trae postre.',
-  anonymous: false,
+  voterIdentity: 'named' as VoterIdentity,
   // Sent out of order: stored by day, then by time.
   options: [
     onTheSixth({ kind: 'range', start: '20:00', end: '22:00' }),
@@ -158,7 +158,6 @@ describe('POST /api/events against PostgreSQL', () => {
       timeZone: 'Europe/Madrid',
       deadline: '2026-07-01',
       closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
-      anonymous: false,
       voterIdentity: 'named',
       state: 'open',
     });
@@ -192,20 +191,19 @@ describe('POST /api/events against PostgreSQL', () => {
     ]);
   });
 
-  it.each([
-    ['anonymous', { anonymous: true }],
-    ['named', { anonymous: false, voterIdentity: 'named' }],
-    ['verified', { anonymous: false, voterIdentity: 'verified' }],
-  ])('stores what it asks of its voters: %s', async (voterIdentity, asked) => {
-    const ana = await storeAccount();
+  it.each(['anonymous', 'named', 'verified'])(
+    'stores what it asks of its voters: %s',
+    async (voterIdentity) => {
+      const ana = await storeAccount();
 
-    const { participationId } = (await createAs(ana, { ...cena, ...asked })).body as EventCreated;
+      const { participationId } = (await createAs(ana, { ...cena, voterIdentity }))
+        .body as EventCreated;
 
-    const { anonymous } = asked;
-    expect(await eventsOf(ana)).toMatchObject([{ anonymous, voterIdentity }]);
-    const voting = await request(app()).get(`/api/public/events/${participationId}`);
-    expect(voting.body).toMatchObject({ anonymous, voterIdentity });
-  });
+      expect(await eventsOf(ana)).toMatchObject([{ voterIdentity }]);
+      const voting = await request(app()).get(`/api/public/events/${participationId}`);
+      expect(voting.body).toMatchObject({ voterIdentity });
+    },
+  );
 
   it('queues the summary to the account, due at once, and "voting closed" for the closing', async () => {
     const ana = await storeAccount();
@@ -595,7 +593,7 @@ describe('POST /api/events against PostgreSQL', () => {
         { options: [onTheSixth({ kind: 'single', at: '18:15' }), ...cena.options.slice(1)] },
       ],
       ['another time zone', { timeZone: 'America/New_York' }],
-      ['voting without names', { anonymous: true }],
+      ['voting without names', { voterIdentity: 'anonymous' }],
       ['voters who confirm an email', { voterIdentity: 'verified' }],
       ['another note', { note: 'Otra nota.' }],
       ['no note', { note: '' }],
@@ -608,41 +606,6 @@ describe('POST /api/events against PostgreSQL', () => {
 
       expect(other).not.toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(2);
-    });
-
-    describe('of an event stored with `anonymous` alone', () => {
-      const storedAlone = async (anonymous: boolean) => {
-        const ana = await storeAccount('Ana');
-        const { newEvents } = onAClock();
-        const first = await newEvents.createOnce(ana, checked({ anonymous }), 'Ana', rules);
-        await db.update(events).set({ voterIdentity: null }).where(eq(events.ownerId, ana));
-        return { ana, first, newEvents };
-      };
-
-      it.each([
-        ['anonymous', true],
-        ['named', false],
-      ] as const)(
-        'answers it again when the same is asked: %s',
-        async (voterIdentity, anonymous) => {
-          const { ana, first, newEvents } = await storedAlone(anonymous);
-          const same = checked({ anonymous, voterIdentity });
-
-          expect(await newEvents.createOnce(ana, same, 'Ana', rules)).toEqual(first);
-          expect(await eventsOf(ana)).toHaveLength(1);
-        },
-      );
-
-      it.each(['anonymous', 'verified'] as const)(
-        'stores another when a named one asks to be %s',
-        async (voterIdentity) => {
-          const { ana, first, newEvents } = await storedAlone(false);
-          const other = checked({ anonymous: voterIdentity === 'anonymous', voterIdentity });
-
-          expect(await newEvents.createOnce(ana, other, 'Ana', rules)).not.toEqual(first);
-          expect(await eventsOf(ana)).toHaveLength(2);
-        },
-      );
     });
 
     it('answers the same event created in the web with its links', async () => {

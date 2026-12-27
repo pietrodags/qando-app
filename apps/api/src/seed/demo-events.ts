@@ -37,7 +37,7 @@ export function demoEvents(today: string): readonly DemoEvent[] {
         title: 'Regalo para Lucía',
         note: 'Para decidir cuándo quedamos a comprarlo',
         deadline: day(7),
-        anonymous: true,
+        voterIdentity: 'anonymous',
         options: [day(10), day(12), { date: day(13), startTime: '18:00', endTime: '20:00' }],
         votes: [
           { states: ['preferred', 'available', 'unavailable'] },

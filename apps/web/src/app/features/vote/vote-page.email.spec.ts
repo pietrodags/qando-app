@@ -29,7 +29,6 @@ const cenaConEmail: PublicEvent = {
   note: null,
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'verified',
   state: 'open',
   options: [{ id: optionId, dates: { kind: 'single', date: '2026-07-06' }, time: null }],

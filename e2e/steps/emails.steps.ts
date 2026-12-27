@@ -42,7 +42,7 @@ async function createEvent(
       organizerName: nameOf(email),
       timeZone: 'Europe/Madrid',
       deadline,
-      anonymous: false,
+      voterIdentity: 'named',
       options: dates.map((date) => ({ dates: { kind: 'single', date }, time: null })),
     },
   });

@@ -30,7 +30,7 @@ const cena = {
   organizerName: 'Ana',
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
-  anonymous: false,
+  voterIdentity: 'named',
   options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
 };
 
@@ -280,6 +280,22 @@ describe('POST /api/events', () => {
   });
 
   it.each([
+    [true, 'anonymous'],
+    [false, 'named'],
+  ])(
+    'takes `anonymous` %s alone, as a page already open sends it, for voters who are %s',
+    async (anonymous, voterIdentity) => {
+      const { created, newEvents } = recordingNewEvents();
+
+      const response = await create(newEvents, { ...cena, voterIdentity: undefined, anonymous });
+
+      expect(response.status).toBe(201);
+      expect(created.map(({ event }) => event.voterIdentity)).toEqual([voterIdentity]);
+    },
+  );
+
+  it.each([
+    [undefined, undefined],
     [true, 'verified'],
     [false, 'anonymous'],
   ])(

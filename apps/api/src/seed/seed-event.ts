@@ -42,8 +42,7 @@ export interface EventSeed {
   readonly deadline: string;
   /** IANA name; `Europe/Madrid` when left out. */
   readonly timeZone?: string;
-  readonly anonymous?: boolean;
-  /** Told only where `anonymous` does not say it: an event that asks its voters for an email. */
+  /** `named` when left out. */
   readonly voterIdentity?: VoterIdentity;
   readonly note?: string;
   readonly organizer?: { readonly name: string; readonly email: string };
@@ -117,8 +116,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           timeZone,
           deadline: seed.deadline,
           closesAt,
-          anonymous: seed.anonymous ?? false,
-          voterIdentity: seed.voterIdentity ?? null,
+          voterIdentity: seed.voterIdentity ?? 'named',
           createdAt: seed.createdAt,
           state:
             outcome === 'closed early' ? 'closed' : outcome === undefined ? 'open' : 'confirmed',

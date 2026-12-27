@@ -17,7 +17,6 @@ const withTimes = {
   note: null,
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
-  anonymous: false,
   voterIdentity: 'named',
   state: 'open',
   confirmedOption: null,

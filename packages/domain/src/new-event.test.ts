@@ -19,7 +19,7 @@ const cena: NewEventInput = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
-  anonymous: false,
+  voterIdentity: 'named',
   options: [wholeDay('2026-07-06')],
 };
 
@@ -36,7 +36,7 @@ describe('validateNewEvent', () => {
         note: '  Trae postre. ',
         timeZone: 'Europe/Madrid',
         deadline: '2026-07-01',
-        anonymous: true,
+        voterIdentity: 'anonymous',
         options: [wholeDay('2026-07-10'), wholeDay('2026-07-06')],
       },
       morning,
@@ -56,16 +56,15 @@ describe('validateNewEvent', () => {
     });
   });
 
-  it.each([
-    ['anonymous', { anonymous: true }],
-    ['named', { anonymous: false }],
-    ['verified', { anonymous: false, voterIdentity: 'verified' }],
-  ] as const)('answers what the event asks of its voters: %s', (voterIdentity, asked) => {
-    expect(validateNewEvent({ ...cena, ...asked }, morning)).toMatchObject({
-      ok: true,
-      event: { voterIdentity },
-    });
-  });
+  it.each(['anonymous', 'named', 'verified'] as const)(
+    'answers what the event asks of its voters: %s',
+    (voterIdentity) => {
+      expect(validateNewEvent({ ...cena, voterIdentity }, morning)).toMatchObject({
+        ok: true,
+        event: { voterIdentity },
+      });
+    },
+  );
 
   it('keeps an event without a note, or with only spaces in it, without one', () => {
     const without = validateNewEvent(cena, morning);
@@ -147,7 +146,7 @@ describe('validateNewEvent', () => {
         note: 'a'.repeat(NOTE_MAX_LENGTH + 1),
         timeZone: 'Europe/Madrid',
         deadline: '2026-06-14',
-        anonymous: false,
+        voterIdentity: 'named',
         options: [wholeDay('2026-07-06'), wholeDay('2026-07-06')],
       },
       morning,
