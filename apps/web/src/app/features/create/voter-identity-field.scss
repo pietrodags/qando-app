@@ -1,0 +1,205 @@
+@use 'last-step';
+
+:host {
+  display: block;
+  margin-top: var(--q-space-11);
+  font-family: var(--q-font-brand);
+}
+
+.asked {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--q-space-5);
+}
+
+.question {
+  @include last-step.label;
+  margin: 0;
+}
+
+// As large as a finger, and no taller than its line.
+.info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--q-space-11);
+  height: var(--q-space-11);
+  margin-block: calc(var(--q-space-5) * -1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--q-radius-circle);
+  background: none;
+  color: var(--q-text-label);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:disabled {
+    opacity: var(--q-busy-opacity);
+    cursor: default;
+  }
+
+  svg {
+    width: var(--q-space-8);
+    height: var(--q-space-8);
+  }
+
+  @media (hover: hover) {
+    &:hover:enabled {
+      color: var(--q-text-heading);
+    }
+  }
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--q-space-4);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--q-space-4);
+  padding: var(--q-space-6) var(--q-space-2);
+  border: var(--q-border-raised);
+  border-radius: var(--q-radius-lg);
+  background: var(--q-button-bg);
+  box-shadow: var(--q-shadow-raised-sm);
+  color: var(--q-text-label);
+  font-size: var(--q-fs-sm-plus);
+  line-height: var(--q-lh-snug);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--q-duration-base) var(--q-ease),
+    box-shadow var(--q-duration-base) var(--q-ease);
+
+  &:has(:focus-visible) {
+    outline: var(--q-focus-width) solid var(--q-focus-color);
+    outline-offset: var(--q-focus-offset);
+  }
+
+  &:has(:disabled) {
+    opacity: var(--q-busy-opacity);
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(.chosen, :has(:disabled)) {
+      box-shadow: var(--q-shadow-ring-width) var(--q-ring-neutral);
+      transform: scale(0.98);
+    }
+  }
+}
+
+.chosen {
+  background: var(--q-available-bg);
+  box-shadow: var(--q-shadow-well-cast);
+  color: var(--q-on-available);
+  font-weight: var(--q-fw-bold);
+}
+
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--q-space-2);
+  height: var(--q-space-8);
+
+  i {
+    width: var(--q-voter-bar-width);
+    border-radius: var(--q-radius-pill);
+    background: var(--q-divider);
+  }
+
+  i:nth-child(1) {
+    height: 40%;
+  }
+
+  i:nth-child(2) {
+    height: 70%;
+  }
+
+  i:nth-child(3) {
+    height: 100%;
+  }
+
+  .lit {
+    background: var(--q-success-icon);
+  }
+}
+
+.chosen .bars {
+  i {
+    background: var(--q-voter-bar-unlit-chosen);
+  }
+
+  .lit {
+    background: var(--q-on-available);
+  }
+}
+
+// What unfolds is cut at its own edges: the room over the tip holds its point, the one under it
+// its shadow, which takes no room from what follows.
+.tips-room {
+  margin-bottom: calc(var(--q-space-9) * -1);
+  padding: var(--q-space-8) 0 var(--q-space-9);
+}
+
+.tips {
+  position: relative;
+  display: grid;
+  border-radius: var(--q-radius-md-plus);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-popover);
+  color: var(--q-text-strong);
+  font-size: var(--q-fs-md);
+  line-height: var(--q-lh-snug);
+
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: calc((var(--at) + 0.5) * 100% / 3);
+    width: var(--q-tip-point-size);
+    height: var(--q-tip-point-size);
+    border-start-start-radius: var(--q-radius-2xs);
+    background: var(--q-surface);
+    box-shadow: var(--q-shadow-tip-point);
+    translate: -50% 50%;
+    rotate: 45deg;
+    transition: left var(--q-duration-snappy) var(--q-ease);
+  }
+}
+
+.tip {
+  grid-area: 1 / 1;
+  padding: var(--q-space-6) var(--q-space-7);
+  visibility: hidden;
+
+  &.shown {
+    visibility: visible;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: var(--q-space-3);
+  }
+}

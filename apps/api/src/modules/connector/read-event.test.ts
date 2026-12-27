@@ -29,6 +29,7 @@ const cena: StoredOrganizerEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   closesAt: new Date('2026-07-01T21:59:59.999Z'),
   options: [july6, july10],
@@ -49,6 +50,7 @@ const partido: StoredOrganizerEvent = {
   deadline: '2026-06-18',
   timeZone: 'Europe/Madrid',
   anonymous: true,
+  voterIdentity: 'anonymous',
   state: 'confirmed',
   closesAt: new Date('2026-06-14T10:00:00Z'),
   options: [saturday, sunday],
@@ -163,12 +165,15 @@ function anas(
     Ev3nt: owned('ana', 'Ev3nt', {
       ...cena,
       anonymous: true,
+      voterIdentity: 'anonymous',
       options,
       votes: votes.map((states) => ({ name: null, votes: states })),
       ...event,
     }),
   };
 }
+
+const named = { anonymous: false, voterIdentity: 'named' } as const;
 
 const notDone = (text: string) => ({ content: [{ type: 'text', text }], isError: true });
 
@@ -216,6 +221,7 @@ describe('"Ver un evento" (read_event)', () => {
         deadline: '2026-07-01',
         timeZone: 'Europe/Madrid',
         anonymous: false,
+        voterIdentity: 'named',
         state: 'open',
         options: [july6, july10],
         confirmedOption: null,
@@ -272,7 +278,12 @@ describe('"Ver un evento" (read_event)', () => {
       ].join('\n'),
     );
     expect(answer.structuredContent).toMatchObject({
-      event: { anonymous: true, state: 'confirmed', confirmedOption: sunday },
+      event: {
+        anonymous: true,
+        voterIdentity: 'anonymous',
+        state: 'confirmed',
+        confirmedOption: sunday,
+      },
       results: {
         final: true,
         winners: [{ option: saturday, preferred: 2, available: 0, unavailable: 1 }],
@@ -285,8 +296,26 @@ describe('"Ver un evento" (read_event)', () => {
     ).not.toHaveProperty('names');
   });
 
+  it('says that each email votes only once in an event that asks for it', async () => {
+    const events = anas([july6, july10], [], {
+      anonymous: false,
+      voterIdentity: 'verified',
+      note: null,
+    });
+
+    expect((await words('ana', 'Ev3nt', events)).split('\n').slice(1, 4)).toEqual([
+      'Enlace para votar: https://qando.test/vote/Ev3nt',
+      'Voto con nombre y email: cada email vota una sola vez.',
+      'Opciones:',
+    ]);
+    const answer = await reading('ana', { id: 'Ev3nt' }, { events });
+    expect(answer.structuredContent).toMatchObject({
+      event: { anonymous: false, voterIdentity: 'verified' },
+    });
+  });
+
   it('says no results when nobody has voted, the first line already says so', async () => {
-    const events = anas([july6, july10], [], { anonymous: false, note: null });
+    const events = anas([july6, july10], [], { ...named, note: null });
 
     expect(await words('ana', 'Ev3nt', events)).toBe(
       [
@@ -302,7 +331,7 @@ describe('"Ver un evento" (read_event)', () => {
 
   it('says the confirmed date of an event nobody voted on', async () => {
     const events = anas([july6, july10], [], {
-      anonymous: false,
+      ...named,
       note: null,
       state: 'confirmed',
       confirmedOption: july10,
@@ -528,7 +557,7 @@ describe('"Ver un evento" (read_event)', () => {
     ['America/Argentina/Buenos_Aires', 'Buenos Aires'],
     ['UTC', 'UTC'],
   ])('names the hours of %s by its city, "%s"', async (timeZone, city) => {
-    const events = anas([saturday, july10], [], { timeZone, anonymous: false, note: null });
+    const events = anas([saturday, july10], [], { ...named, timeZone, note: null });
 
     expect((await words('ana', 'Ev3nt', events)).split('\n')[2]).toBe(
       `Opciones (hora de ${city}):`,

@@ -1,5 +1,5 @@
 import { asc, eq, type SQL } from 'drizzle-orm';
-import type { VoteState } from '@qando/domain';
+import { voterIdentityOf, type VoteState } from '@qando/domain';
 import type { Database } from '../../db/database.js';
 import { optionFromRow } from '../../db/option-row.js';
 import { cancelledEvents, events, options, participations } from '../../db/schema.js';
@@ -35,6 +35,7 @@ async function storedEvent(db: Database, where: SQL): Promise<StoredOrganizerEve
       deadline: true,
       timeZone: true,
       anonymous: true,
+      voterIdentity: true,
       state: true,
       closesAt: true,
     },
@@ -54,6 +55,7 @@ async function storedEvent(db: Database, where: SQL): Promise<StoredOrganizerEve
   const { owner, options: offered, confirmation, participations: cast, ...shown } = event;
   return {
     ...shown,
+    voterIdentity: voterIdentityOf(event),
     organizerName: owner.name,
     options: offered.map(optionFromRow),
     confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,

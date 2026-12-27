@@ -107,6 +107,68 @@ Then('the cursor is in the comment box', async ({ page }) => {
   await expect(noteField(page)).toBeFocused();
 });
 
+const waysOfVoting = (page: Page): Locator =>
+  currentStep(page).getByRole('radiogroup', { name: '¿Cómo quieres que voten?', exact: true });
+
+const meaningToggle = (page: Page): Locator =>
+  currentStep(page).getByRole('button', { name: 'Qué supone cada opción', exact: true });
+
+Then('the way of voting chosen is {string}', async ({ page }, way: string) => {
+  await expect(waysOfVoting(page).getByRole('radio', { checked: true })).toHaveAccessibleName(way);
+});
+
+When('I choose that they vote {string}', async ({ page }, way: string) => {
+  await waysOfVoting(page).getByRole('radio', { name: way, exact: true }).check();
+});
+
+When('I choose the next way of voting with the keyboard', async ({ page }) => {
+  await waysOfVoting(page).getByRole('radio', { checked: true }).focus();
+  await page.keyboard.press('ArrowRight');
+});
+
+When('I press the "i" beside "¿Cómo quieres que voten?"', async ({ page }) => {
+  await meaningToggle(page).click();
+});
+
+Then('what the way of voting means is folded', async ({ page }) => {
+  await expect(meaningToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(currentStep(page).getByText('Para ti:')).toHaveCount(0);
+});
+
+Then('I read {string} of the way of voting', async ({ page }, meaning: string) => {
+  await expect(meaningToggle(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(currentStep(page).getByText('Para ti:').filter({ visible: true })).toHaveText(
+    `Para ti: ${meaning}`,
+  );
+});
+
+const asks = {
+  nothing: { names: 0, emails: 0 },
+  'a name': { names: 1, emails: 0 },
+  'a name and an email': { names: 1, emails: 1 },
+} as const;
+
+/** What the first step of the voting page, open on `page`, asks of a voter. */
+export async function expectAsked(page: Page, asked: keyof typeof asks): Promise<void> {
+  await expect(
+    page.getByRole('button', { name: 'Me adapto a lo que elija la mayoría…' }),
+  ).toBeVisible();
+  const { names, emails } = asks[asked];
+  await expect(page.getByLabel('Escribe tu nombre para votar')).toHaveCount(names);
+  await expect(page.getByLabel('Escribe tu email', { exact: true })).toHaveCount(emails);
+}
+
+for (const asked of ['nothing', 'a name', 'a name and an email'] as const) {
+  Then(
+    `the participation link asks for ${asked}`,
+    async ({ page, otherBrowsers, baseURL, address, clock }) => {
+      const headers = pageHeaders(baseURL, address, clock);
+      const participant = await openAsParticipant(await createdId(page), otherBrowsers, headers);
+      await expectAsked(participant.page, asked);
+    },
+  );
+}
+
 When('I reload the page', async ({ page, events }) => {
   await (events.openedOn ?? page).reload();
 });

@@ -61,6 +61,13 @@ Feature: Use qando from an AI assistant
     And "ana@example.com" sees "Cena con el grupo" in "Mis eventos"
     And "ana@example.com" receives the summary email of "Cena con el grupo"
 
+  Scenario: Creating an event that asks its voters for an email
+    Given "Claude" is connected to the account of "ana@example.com"
+    When the assistant creates the event "Cena con email" asking the voters for a confirmed email
+    Then the voting link asks for a name and an email
+    When the assistant reads the event it has created
+    Then the answer says that each email votes only once
+
   Scenario: A phrase understood in part says what was not read
     Given "Claude" is connected to the account of "ana@example.com"
     When the assistant reads the phrase "el viernes por la tarde, el sábado a medianoche y el 31 de junio"

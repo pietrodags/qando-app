@@ -139,6 +139,27 @@ describe('"Crear un evento" (create_event)', () => {
       },
     );
 
+    it.each([
+      ['a name when nothing is said of it', {}, 'named'],
+      ['a name when it is said', { voterIdentity: 'named' }, 'named'],
+      ['a confirmed email', { voterIdentity: 'verified' }, 'verified'],
+      ['nothing', { voterIdentity: 'anonymous' }, 'anonymous'],
+      ['nothing, said as before', { anonymous: true }, 'anonymous'],
+      ['a name, said as before', { anonymous: false }, 'named'],
+      [
+        'what `voterIdentity` says, whatever is said as before',
+        { voterIdentity: 'verified', anonymous: true },
+        'verified',
+      ],
+    ])('asks the voters for %s', async (_what, asked, voterIdentity) => {
+      const { stored, newEvents } = store();
+
+      const answer = await creating(newEvents, { ...cena, ...asked });
+
+      expect(answer.isError).toBeUndefined();
+      expect(stored).toMatchObject([{ event: { voterIdentity } }]);
+    });
+
     it('never answers the results link nor the management link', async () => {
       const answer = await creating(store().newEvents, cena);
 

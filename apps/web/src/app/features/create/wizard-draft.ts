@@ -1,6 +1,7 @@
 import { Service, signal } from '@angular/core';
 import {
   type ProposedOption,
+  type VoterIdentity,
   latestOptionDate,
   suggestedDeadline,
   titleProblem,
@@ -29,12 +30,17 @@ export interface EventEnding {
   /** The deadline the organizer chose, `YYYY-MM-DD`; `null` while it is the suggested one. */
   readonly deadline: string | null;
   readonly note: string;
-  readonly anonymous: boolean;
+  readonly voterIdentity: VoterIdentity;
   /** Asked without a session only: the sign-in code goes to it. */
   readonly email: string;
 }
 
-export const NO_ENDING: EventEnding = { deadline: null, note: '', anonymous: false, email: '' };
+export const NO_ENDING: EventEnding = {
+  deadline: null,
+  note: '',
+  voterIdentity: 'named',
+  email: '',
+};
 
 export interface CodeWait {
   readonly email: string;
@@ -64,7 +70,7 @@ const KEY = 'qando.wizardDraft';
  * Raise it whenever a draft of the shape before would be misread, so that a tab still holding one
  * opens a new wizard instead.
  */
-const VERSION = 7;
+const VERSION = 8;
 
 export function newDraft(): WizardDraft {
   return {
@@ -99,7 +105,7 @@ export interface HalfMadeEvent {
 export interface DraftedEvent {
   readonly title: string;
   readonly note: string;
-  readonly anonymous: boolean;
+  readonly voterIdentity: VoterIdentity;
   readonly options: ProposedOption[];
   readonly deadline: string;
 }
@@ -194,7 +200,11 @@ export class WizardDrafts {
     const written = [details.title, phrase, ending.note, ending.email].some(
       (text) => text.trim() !== '',
     );
-    const chosen = hasDates(dates) || dates.timed || ending.deadline !== null || ending.anonymous;
+    const chosen =
+      hasDates(dates) ||
+      dates.timed ||
+      ending.deadline !== null ||
+      ending.voterIdentity !== NO_ENDING.voterIdentity;
     if (!written && !chosen) return null;
     const title = details.title.trim();
     return { title: title === '' ? null : title };
@@ -259,7 +269,7 @@ function saidBy(
   const event = {
     title: details.title.trim(),
     note: ending.note.trim(),
-    anonymous: ending.anonymous,
+    voterIdentity: ending.voterIdentity,
     options,
     deadline: deadlineOf(ending, options, day),
   };

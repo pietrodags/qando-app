@@ -219,10 +219,16 @@ describe('the tools of the connector (/api/mcp)', () => {
                     description:
                       'La zona horaria del organizador, por su nombre IANA (por ejemplo, "Europe/Madrid"): las fechas y el plazo se toman en ella.',
                   },
+                  voterIdentity: {
+                    type: 'string',
+                    enum: ['anonymous', 'named', 'verified'],
+                    description:
+                      'Lo que se pide a los participantes para votar: "anonymous", nada; "named", su nombre; "verified", su nombre y su email, que confirman con un código, y cada email vota una sola vez. Con las dos primeras, alguien podría votar dos veces. Por defecto, "named".',
+                  },
                   anonymous: {
                     type: 'boolean',
                     description:
-                      'Si es true, el voto es anónimo: no se pide el nombre a los participantes. Por defecto, false.',
+                      'La forma anterior de pedir un voto anónimo: true es lo mismo que "anonymous" en voterIdentity, que vale más si llegan las dos.',
                   },
                 },
                 required: ['title', 'options', 'deadline', 'timeZone'],
@@ -317,6 +323,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                       'deadline',
                       'timeZone',
                       'anonymous',
+                      'voterIdentity',
                       'state',
                       'options',
                       'confirmedOption',
@@ -537,13 +544,6 @@ describe('the tools of the connector (/api/mcp)', () => {
       const announced = JSON.stringify(tools.map(({ outputSchema }) => outputSchema));
       expect(announced).toContain('"properties"');
       expect(announced).not.toContain('"additionalProperties":false');
-    });
-
-    it('takes no email of the voters into an event it creates or reads', async () => {
-      const response = await ask(connector(), '2026-07-28', 'tools/list', {}, as('ana'));
-
-      expect(response.text).toContain('"anonymous"');
-      expect(response.text).not.toContain('voterIdentity');
     });
 
     it('says to every revision that its tools stay the same: no assistant needs to listen for changes', async () => {

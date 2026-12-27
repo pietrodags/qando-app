@@ -18,6 +18,7 @@ import {
 } from '../assistants.js';
 import type { Mailbox } from '../mailbox/mailbox.js';
 import { localInstant } from './clock.steps.js';
+import { expectAsked } from './create-finish.steps.js';
 import { summaryEmailsOf, type ReadingEmails } from './emails.steps.js';
 import { storeOwned } from './events.steps.js';
 import { test, type ApiSessions, type ScenarioClock, type StoredEvents } from './fixtures.js';
@@ -403,6 +404,7 @@ interface EventSent {
   readonly options: readonly ProposedOption[];
   readonly deadline: string;
   readonly timeZone: string;
+  readonly voterIdentity?: string;
 }
 
 const timeZone = 'Europe/Madrid';
@@ -609,6 +611,32 @@ Then(
     for (const said of [text, json]) expect(said).not.toMatch(/\/(manage|results)\b/);
   },
 );
+
+When(
+  'the assistant creates the event {string} asking the voters for a confirmed email',
+  async ({ assistants, seeder }, title: string) => {
+    created(
+      await create({ assistants, seeder }, { ...validEvent(title), voterIdentity: 'verified' }),
+    );
+  },
+);
+
+Then('the voting link asks for a name and an email', async ({ assistants, page }) => {
+  await page.goto(created(lastCreation(assistants).answer).votingLink);
+  await expectAsked(page, 'a name and an email');
+});
+
+When('the assistant reads the event it has created', async ({ assistants }) => {
+  const { id } = created(lastCreation(assistants).answer);
+  await call(assistants, assistants.connected, 'read_event', { id });
+});
+
+Then('the answer says that each email votes only once', ({ assistants }) => {
+  const { text, data, error } = answered(lastAnswer(assistants));
+  expect(error, text).toBe(false);
+  expect(text.split('\n')).toContain('Voto con nombre y email: cada email vota una sola vez.');
+  expect(data).toMatchObject({ event: { voterIdentity: 'verified' } });
+});
 
 Given(
   'the assistant has created the event {string}',

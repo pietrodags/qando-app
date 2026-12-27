@@ -16,6 +16,11 @@
   padding-top: var(--q-space-4);
 }
 
+// The room `.who` gives the email in the step.
+.email-label {
+  margin-top: var(--q-space-11);
+}
+
 .email-field {
   color: var(--q-text-typed);
   font-family: var(--q-font-ui);

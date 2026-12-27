@@ -86,14 +86,8 @@
 }
 
 .row {
-  // The tip of anonymous voting is placed inside it: as wide as the fields at most, never cut.
-  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--q-space-4) var(--q-space-6);
-  margin: var(--q-space-9) 0 0;
+  margin-top: var(--q-space-11);
 }
 
 // The note and its count, with the room over them as their own: it unfolds with them from
@@ -110,6 +104,7 @@
   align-items: center;
   gap: var(--q-space-3);
   padding: 0;
+  text-align: start;
   touch-action: manipulation;
 
   &:disabled {
@@ -122,58 +117,12 @@
   height: var(--q-space-7);
 }
 
-.anonymous {
-  display: flex;
-  align-items: center;
-  // At the row's end also when it wraps onto a line of its own.
-  margin-inline-start: auto;
-}
-
 .name {
-  margin-top: var(--q-space-9);
-}
-
-.info {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--q-space-11);
-  height: var(--q-space-11);
-  padding: 0;
-  border: 0;
-  border-radius: var(--q-radius-circle);
-  background: none;
-  color: var(--q-text-label);
-  cursor: pointer;
-  touch-action: manipulation;
-
-  svg {
-    width: var(--q-space-8);
-    height: var(--q-space-8);
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--q-text-heading);
-    }
-  }
-}
-
-.help {
-  max-inline-size: min(100%, var(--q-help-tip-width));
-}
-
-.help-title,
-.help-text {
-  display: block;
-}
-
-.help-text {
-  margin-top: var(--q-space-2);
+  margin-top: var(--q-space-11);
 }
 
 .who {
-  margin-top: var(--q-space-9);
+  margin-top: var(--q-space-11);
 }
 
 .email {
@@ -309,7 +258,6 @@
 .busy {
   .grow,
   .count,
-  .anonymous,
   .email-field,
   .not-you,
   .note-toggle,

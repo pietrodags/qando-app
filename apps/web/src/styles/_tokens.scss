@@ -95,6 +95,7 @@
   --q-holiday-local: rgba(95, 165, 182, 1);
   // Dark enough for the white check on it to reach 3:1.
   --q-success-icon: var(--q-waves-deep-emerald-1);
+  --q-voter-bar-unlit-chosen: rgba(0, 105, 92, 0.22);
   // The circle behind each state's icon once voting has ended.
   --q-ended-closed-icon: var(--q-grey-600);
   --q-ended-confirmed-icon: var(--q-success-icon);
@@ -187,7 +188,6 @@
   --q-account-menu-min-width: 220px;
   --q-account-menu-max-width: 310px;
   --q-account-menu-button-size: 32px;
-  --q-help-tip-width: 288px;
   --q-logo-height: 20px;
   --q-account-corner-size: calc(var(--q-icon-size) + 2 * var(--q-space-2));
   --q-header-top: var(--q-space-5);
@@ -218,6 +218,8 @@
   --q-mic-bar-height-3: 10px;
   --q-mic-bar-height-4: 16px;
   --q-mic-bar-height-5: 8px;
+  --q-voter-bar-width: 6px;
+  --q-tip-point-size: 14px;
   --q-thanks-change-max: 420px;
   --q-vote-notice-max: 420px;
   --q-sign-in-text-max: 440px;
@@ -279,6 +281,7 @@
   --q-shadow-card: inset 2px 2px 3px rgba(255, 255, 255, 1), 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-shadow-raised:
     inset 2px 2px 3px #fff, -7px -7px 15px rgba(255, 255, 255, 0.9), 7px 7px 15px rgba(0, 0, 0, 0.1);
+  --q-shadow-raised-sm: 4px 4px 10px rgba(0, 0, 0, 0.09);
   --q-shadow-popover: inset 2px 2px 3px #fff, 7px 7px 15px rgba(0, 0, 0, 0.1);
   --q-shadow-well:
     inset 2px 2px 5px rgba(0, 0, 0, 0.15), inset -4px -4px 8px rgba(255, 255, 255, 0.9),
@@ -295,6 +298,7 @@
     inset 0 0 2px rgba(0, 0, 0, 0.05);
   --q-shadow-thumb: 2px 2px 3px rgba(0, 0, 0, 0.15), -1px -1px 2px rgba(255, 255, 255, 0.9);
   --q-shadow-outline-soft: inset 0 0 2px 0 rgba(71, 81, 96, 0.3);
+  --q-shadow-tip-point: -2px -2px 4px rgba(0, 0, 0, 0.06);
   --q-shadow-notice: 0 8px 6px -6px rgba(0, 0, 0, 0.1);
   --q-shadow-ring-width: 0 0 3px 0;
   --q-choice-ring-width: 3px;

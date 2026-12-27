@@ -1,4 +1,4 @@
-import type { Option, PublicEvent, Results, ResultsOption } from '@qando/contracts';
+import type { Option, PublicEvent, Results, ResultsOption, VoterIdentity } from '@qando/contracts';
 import {
   currentState,
   resultsOf,
@@ -40,6 +40,7 @@ export type StoredOrganizerEvent = StoredResultsEvent & {
   readonly organizerName: string;
   readonly note: string | null;
   readonly deadline: string;
+  readonly voterIdentity: VoterIdentity;
 };
 
 /** Port to the stored events, by their results link or for the organizer who manages one. */
@@ -67,7 +68,7 @@ export async function readResults(
 export type OrganizerEventReading =
   | {
       readonly status: 'found';
-      readonly event: Omit<PublicEvent, 'voterIdentity'>;
+      readonly event: PublicEvent;
       readonly results: Results;
     }
   | ManagementRefusal;
@@ -85,8 +86,7 @@ export async function readOrganizerEvent(
   const stored = await eventResults.ofOrganizer(access.organizer);
   if (!stored) return refusalSinceTheCheck(managedEvents, participationId, { accountId });
   const at = now();
-  const { title, organizerName, note, deadline, timeZone, anonymous, options, confirmedOption } =
-    stored;
+  const { title, organizerName, note, deadline, timeZone, options, confirmedOption } = stored;
   return {
     status: 'found',
     event: {
@@ -95,7 +95,8 @@ export async function readOrganizerEvent(
       note,
       deadline,
       timeZone,
-      anonymous,
+      anonymous: stored.anonymous,
+      voterIdentity: stored.voterIdentity,
       state: currentState(stored, at),
       options: [...options],
       confirmedOption,

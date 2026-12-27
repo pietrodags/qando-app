@@ -1,4 +1,4 @@
-import { createEventBodySchema, proposedOptionSchema } from '@qando/contracts';
+import { createEventBodySchema, proposedOptionSchema, voterIdentitySchema } from '@qando/contracts';
 import {
   onQuarter,
   type NewEventProblem,
@@ -22,6 +22,12 @@ const askedSchema = z.object({
   options: z.array(z.object(proposedOptionSchema.shape)).meta({ description: described.options }),
   deadline: body.deadline.meta({ description: described.deadline }),
   timeZone: body.timeZone.meta({ description: described.timeZone }),
+  voterIdentity: z
+    .enum(voterIdentitySchema.options)
+    .optional()
+    .meta({ description: described.voterIdentity }),
+  // An application may keep the list of tools it read long ago, and ask for an anonymous vote
+  // with it: left out, that event would ask for names.
   anonymous: body.anonymous.optional().meta({ description: described.anonymous }),
 });
 

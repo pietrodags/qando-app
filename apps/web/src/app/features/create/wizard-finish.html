@@ -57,6 +57,8 @@
         </p>
       </div>
 
+      <app-voter-identity-field [formField]="fields.voterIdentity" />
+
       <div class="row">
         <button
           id="event-note-toggle"
@@ -79,42 +81,6 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
           </svg>
         </button>
-
-        <div class="anonymous">
-          <button
-            #info
-            type="button"
-            class="info"
-            [attr.aria-label]="'create.finish.anonymousInfo' | transloco"
-            [attr.aria-expanded]="helpOpen()"
-            (click)="helpOpen.set(!helpOpen())"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <!-- Heroicons outline: information-circle -->
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"
-              />
-            </svg>
-          </button>
-          <app-switch [on]="ending().anonymous" (pressed)="setAnonymous($event)">{{
-            'create.finish.anonymous' | transloco
-          }}</app-switch>
-          @if (helpOpen()) {
-            <app-tooltip class="help" [anchor]="info">
-              <strong class="help-title">{{ 'create.finish.anonymous' | transloco }}</strong>
-              <span class="help-text">{{ 'create.finish.anonymousHelp' | transloco }}</span>
-              <span class="help-text">{{ 'create.finish.anonymousHelpMore' | transloco }}</span>
-            </app-tooltip>
-          }
-        </div>
       </div>
       <div class="note-block" *appUnfold="noteOpen()">
         <!-- The text box grows with what is written: its wrapper lays the same text out under

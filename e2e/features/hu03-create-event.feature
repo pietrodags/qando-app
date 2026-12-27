@@ -385,6 +385,41 @@ Feature: Create an event with date and time options
     When I press "Añade un comentario, si quieres."
     Then the comment box is folded
 
+  Scenario: The voters are asked for their name unless the organizer chooses another way
+    Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    Then the way of voting chosen is "Con nombre"
+
+  Scenario Outline: The event asks its voters for what the last step says
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I have chosen the date "2026-07-06"
+    When I choose that they vote "<way>"
+    And I press "Crear"
+    Then I see the "¡Hecho!" step with the participation link
+    And the participation link asks for <asked>
+
+    Examples:
+      | way                | asked               |
+      | Anónimo            | nothing             |
+      | Con nombre         | a name              |
+      | Con nombre y email | a name and an email |
+
+  Scenario: What each way of voting means is folded until it is asked for
+    Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    Then what the way of voting means is folded
+    When I press the "i" beside "¿Cómo quieres que voten?"
+    Then I read "Sabrás quién ha votado, pero alguien podría votar dos veces." of the way of voting
+    When I choose that they vote "Con nombre y email"
+    Then I read "Sabrás quién ha votado, y cada email vota una sola vez." of the way of voting
+    When I press the "i" beside "¿Cómo quieres que voten?"
+    Then what the way of voting means is folded
+
+  Scenario: The way of voting is chosen with the keyboard and kept over a reload
+    Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
+    When I choose the next way of voting with the keyboard
+    Then the way of voting chosen is "Con nombre y email"
+    When I reload the page
+    Then the way of voting chosen is "Con nombre y email"
+
   Scenario: Days are marked and removed one by one on the calendar
     Given I am on the dates step of the creation wizard
     Then the calendar shows "Junio 2026"
