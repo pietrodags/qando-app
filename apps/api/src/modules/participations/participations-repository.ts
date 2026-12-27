@@ -1,15 +1,23 @@
 import type { ValidVote } from '@qando/domain';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
-import { cancelledEvents, events, options, participations, votes } from '../../db/schema.js';
+import { voterIdentityOf } from '../../db/voter-identity.js';
+import {
+  cancelledEvents,
+  emailProofs,
+  events,
+  options,
+  participations,
+  votes,
+} from '../../db/schema.js';
+import type { Queries } from '../auth/whole-requests.js';
 import type {
   Ballot,
+  EmailProof,
   Participations,
   StoredParticipation,
   VotingEventLookup,
 } from './participations.js';
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export function createParticipations(db: Database): Participations {
   return {
@@ -17,10 +25,11 @@ export function createParticipations(db: Database): Participations {
   };
 }
 
-function ballotIn(tx: Transaction): Ballot {
-  const participationWith = async (tokenHash: string) => {
+/** `tx` is a transaction: the locks the ballot takes last until it ends. */
+export function ballotIn(tx: Queries): Ballot {
+  const participationWhere = async (which: SQL | undefined) => {
     const stored = await tx.query.participations.findFirst({
-      where: eq(participations.editTokenHash, tokenHash),
+      where: which,
       columns: { id: true, eventId: true, name: true },
       with: { votes: { columns: { optionId: true, state: true } } },
     });
@@ -28,6 +37,16 @@ function ballotIn(tx: Transaction): Ballot {
     const { id, eventId, name, votes: states } = stored;
     const answered = Object.fromEntries(states.map(({ optionId, state }) => [optionId, state]));
     return { id, eventId, vote: { name, votes: answered } };
+  };
+  const participationWith = (tokenHash: string) =>
+    participationWhere(eq(participations.editTokenHash, tokenHash));
+
+  const proof = async (tokenHash: string): Promise<EmailProof | undefined> => {
+    const [stored] = await tx
+      .select({ eventId: emailProofs.eventId, emailFingerprint: emailProofs.emailFingerprint })
+      .from(emailProofs)
+      .where(eq(emailProofs.tokenHash, tokenHash));
+    return stored;
   };
 
   const storeStates = async (eventId: string, participationId: string, vote: ValidVote) => {
@@ -48,6 +67,7 @@ function ballotIn(tx: Transaction): Ballot {
         .select({
           id: events.id,
           anonymous: events.anonymous,
+          voterIdentity: events.voterIdentity,
           state: events.state,
           closesAt: events.closesAt,
         })
@@ -62,7 +82,11 @@ function ballotIn(tx: Transaction): Ballot {
           .orderBy(asc(options.position));
         return {
           status: 'found',
-          event: { ...event, optionIds: offered.map((option) => option.id) },
+          event: {
+            ...event,
+            voterIdentity: voterIdentityOf(event),
+            optionIds: offered.map((option) => option.id),
+          },
         };
       }
 
@@ -74,18 +98,41 @@ function ballotIn(tx: Transaction): Ballot {
     },
 
     participation: participationWith,
+    proof,
+    participationOf: (eventId, emailFingerprint) =>
+      participationWhere(
+        and(
+          eq(participations.eventId, eventId),
+          eq(participations.emailFingerprint, emailFingerprint),
+        ),
+      ),
 
-    async add(eventId, tokenHash, vote): Promise<StoredParticipation> {
-      // A send with the same token running at the same time makes this insert wait for it, then
-      // do nothing; the participation it stored is then visible and answered instead.
+    async confirmEmail(eventId, tokenHash, emailFingerprint): Promise<boolean> {
+      await tx
+        .insert(emailProofs)
+        .values({ eventId, tokenHash, emailFingerprint })
+        .onConflictDoNothing();
+      return (await proof(tokenHash))?.emailFingerprint === emailFingerprint;
+    },
+
+    async add(
+      eventId,
+      tokenHash,
+      vote,
+      emailFingerprint,
+    ): Promise<StoredParticipation | undefined> {
+      // A send with the same token or the same email running at the same time makes this insert
+      // wait for it, then do nothing; the participation it stored is then visible.
       const [added] = await tx
         .insert(participations)
-        .values({ eventId, name: vote.name, editTokenHash: tokenHash })
-        .onConflictDoNothing({ target: participations.editTokenHash })
+        .values({ eventId, name: vote.name, editTokenHash: tokenHash, emailFingerprint })
+        .onConflictDoNothing()
         .returning({ id: participations.id, eventId: participations.eventId });
       if (!added) {
         const earlier = await participationWith(tokenHash);
-        if (!earlier) throw new Error('The conflicting participation is not visible');
+        if (!earlier && emailFingerprint === undefined) {
+          throw new Error('The conflicting participation is not visible');
+        }
         return earlier;
       }
       await storeStates(eventId, added.id, vote);

@@ -11,7 +11,8 @@ import {
   testTrustedOrigin,
 } from '../../test/test-dependencies.js';
 import type { AccountDeletion, DeletionOutcome } from './account-deletion.js';
-import type { CodeDelivery } from './sign-in.js';
+import type { CodeDelivery } from './code-sending.js';
+import type {} from './sign-in.js';
 
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number } }).error;

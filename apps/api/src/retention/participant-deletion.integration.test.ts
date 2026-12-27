@@ -1,8 +1,10 @@
+import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { hashCapabilityToken } from '../capability-token.js';
 import { createDatabase, type Database } from '../db/database.js';
 import { runMigrations } from '../db/migrate.js';
-import { cancelledEvents, events, users } from '../db/schema.js';
+import { cancelledEvents, emailProofs, events, participations, users } from '../db/schema.js';
 import { seedEvent, type EventSeed } from '../seed/seed-event.js';
 import { storedRows } from '../seed/stored-rows.js';
 import { storedVotes } from '../seed/stored-votes.js';
@@ -102,6 +104,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         votes: 4,
         confirmations: 1,
         emails: 0,
+        emailProofs: 0,
       });
     });
 
@@ -116,7 +119,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         false,
       );
 
-      const castAt = deletion.outcome === 'found' ? deletion.vote.castAt.getTime() : NaN;
+      const castAt = deletion.outcome === 'found' ? deletion.vote?.castAt.getTime() : NaN;
       expect(castAt).toBeGreaterThanOrEqual(before.getTime() - 1000);
       expect(castAt).toBeLessThanOrEqual(after.getTime() + 1000);
     });
@@ -219,6 +222,110 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         await deleteParticipant(db, { publicId: seeded.publicId, name: 'Marta' }, true),
       ).toEqual({ outcome: 'anonymous', title: 'Café' });
       expect(await storedRows(db, seeded.eventId!)).toMatchObject({ participations: 2 });
+    });
+  });
+
+  describe('in an event that asks its voters for an email', () => {
+    const eva = 'eva@example.com';
+    const fingerprintOf = (eventId: string, email: string) => `${eventId} ${email}`;
+
+    async function seedVerified() {
+      const seeded = await seedEvent(db, { ...cena, voterIdentity: 'verified' });
+      const eventId = seeded.eventId!;
+      for (const email of [eva, 'mar@example.com']) {
+        const emailFingerprint = fingerprintOf(eventId, email);
+        await db.insert(emailProofs).values([
+          { eventId, tokenHash: `${email} phone ${eventId}`, emailFingerprint },
+          { eventId, tokenHash: `${email} laptop ${eventId}`, emailFingerprint },
+        ]);
+      }
+      await db
+        .update(participations)
+        .set({ emailFingerprint: fingerprintOf(eventId, eva) })
+        .where(and(eq(participations.eventId, eventId), eq(participations.name, 'Luis')));
+      return { ...seeded, eventId };
+    }
+
+    const confirmations = (eventId: string, email: string) =>
+      db.$count(emailProofs, eq(emailProofs.emailFingerprint, fingerprintOf(eventId, email)));
+    const byEmail = (publicId: string, email = eva, confirmed = true) =>
+      deleteParticipant(db, { publicId, email, fingerprintOf }, confirmed);
+
+    it('says the vote of the email and deletes nothing without the confirmation', async () => {
+      const { publicId, eventId } = await seedVerified();
+
+      expect(await byEmail(publicId, eva, false)).toEqual({
+        outcome: 'found',
+        title: 'Cena de verano',
+        vote: { name: 'Luis', castAt: anyDate },
+      });
+      expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+      expect(await confirmations(eventId, eva)).toBe(2);
+    });
+
+    it('deletes the vote with every confirmation of its email, and nothing else', async () => {
+      const [{ publicId, eventId }, other] = [await seedVerified(), await seedVerified()];
+
+      expect(await byEmail(publicId)).toMatchObject({ outcome: 'deleted', vote: { name: 'Luis' } });
+
+      expect(await names(publicId)).toEqual(['Marta López', 'Pablo']);
+      expect(await confirmations(eventId, eva)).toBe(0);
+      expect(await confirmations(eventId, 'mar@example.com')).toBe(2);
+      expect(await names(other.publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+      expect(await confirmations(other.eventId, eva)).toBe(2);
+    });
+
+    it('deletes them too when the vote is named by its voter', async () => {
+      const { publicId, eventId } = await seedVerified();
+
+      await deleteParticipant(db, { publicId, name: 'Luis' }, true);
+
+      expect(await confirmations(eventId, eva)).toBe(0);
+      expect(await confirmations(eventId, 'mar@example.com')).toBe(2);
+    });
+
+    it('deletes the confirmations of an email that has not voted', async () => {
+      const { publicId, eventId } = await seedVerified();
+      const mar = 'mar@example.com';
+
+      expect(await byEmail(publicId, mar, false)).toMatchObject({ outcome: 'found', vote: null });
+      expect(await confirmations(eventId, mar)).toBe(2);
+      expect(await byEmail(publicId, mar)).toMatchObject({ outcome: 'deleted', vote: null });
+
+      expect(await confirmations(eventId, mar)).toBe(0);
+      expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+    });
+
+    it('finds the vote by the edit link of any device that confirmed its email', async () => {
+      const { publicId, eventId } = await seedVerified();
+      const laptop = 'a token of the laptop';
+      await db.insert(emailProofs).values({
+        eventId,
+        tokenHash: hashCapabilityToken(laptop),
+        emailFingerprint: fingerprintOf(eventId, eva),
+      });
+
+      expect(await deleteParticipant(db, { publicId, token: laptop }, true)).toMatchObject({
+        outcome: 'deleted',
+        vote: { name: 'Luis' },
+      });
+      expect(await names(publicId)).toEqual(['Marta López', 'Pablo']);
+      expect(await confirmations(eventId, eva)).toBe(0);
+    });
+
+    it('finds nothing of an email never confirmed there', async () => {
+      const { publicId } = await seedVerified();
+
+      expect(await byEmail(publicId, 'nadie@example.com')).toEqual({
+        outcome: 'no vote',
+        title: 'Cena de verano',
+      });
+    });
+
+    it('says when the event asks for no email', async () => {
+      const { publicId } = await seedEvent(db, cena);
+
+      expect(await byEmail(publicId)).toEqual({ outcome: 'no email', title: 'Cena de verano' });
     });
   });
 

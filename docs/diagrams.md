@@ -29,7 +29,7 @@ flowchart LR
   api -->|SQL| db
   worker -->|"reads pending rows<br/>FOR UPDATE SKIP LOCKED"| db
   worker -->|"Nodemailer SMTP"| smtp
-  api -->|"sign-in code, sent at once"| smtp
+  api -->|"sign-in and voter's codes, sent at once"| smtp
   api -->|"phrase to copy-edit"| ai
   chat -->|"link preview (og: tags)"| api
 ```
@@ -59,6 +59,7 @@ erDiagram
   EVENT ||--o| CONFIRMATION : "may have"
   OPTION ||--o| CONFIRMATION : "is confirmed as"
   EVENT ||--o{ NOTIFICATION : "queues (≤ 1 per type)"
+  EVENT ||--o{ EMAIL_PROOF : "keeps (verified only)"
 
   USER {
     text id PK
@@ -76,7 +77,7 @@ erDiagram
   }
   VERIFICATION {
     text id PK
-    text identifier "sign-in-otp-email"
+    text identifier "sign-in-otp-email, or email-verification-otp-fingerprint"
     text value "code hash and attempts"
     timestamptz expires_at
   }
@@ -94,6 +95,7 @@ erDiagram
     date deadline
     timestamptz closes_at "deadline 23:59 in time_zone"
     bool anonymous
+    enum voter_identity "anonymous | named | verified; nullable: as anonymous says"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }
@@ -111,8 +113,15 @@ erDiagram
     uuid event_id FK
     text name "nullable: anonymous"
     text edit_token_hash UK
+    text email_fingerprint "nullable: verified events only"
     timestamptz created_at
     timestamptz updated_at
+  }
+  EMAIL_PROOF {
+    text token_hash PK "of the vote-edit token"
+    uuid event_id FK
+    text email_fingerprint
+    timestamptz created_at
   }
   VOTE {
     uuid participation_id PK, FK
@@ -146,7 +155,9 @@ erDiagram
   }
 ```
 
-`VERIFICATION` (sign-in codes) has no relation: a code belongs to an email that may have no account yet. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner, or gives them to the account it is joined to. The ones cancelled before owners were kept have none.
+`VERIFICATION` (sign-in codes and voters' codes) has no relation: a sign-in code belongs to an email that may have no account yet, a voter's code to an email in one event, named by its fingerprint. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner, or gives them to the account it is joined to. The ones cancelled before owners were kept have none.
+
+`EMAIL_PROOF` says which email a vote-edit token has confirmed in an event; it has no key to `PARTICIPATION`, as an email is confirmed before it votes, by as many tokens as devices it is used from, and each of them reads and edits the one vote with that `email_fingerprint`. The fingerprint is a keyed hash of the event and the email; the voter's email itself is not stored.
 
 **Constraints**
 
@@ -154,17 +165,20 @@ erDiagram
 |---|---|---|
 | EVENT | `public_id`, `results_id`: ≥ 128 random bits, unique | Capability links that cannot be guessed. They are kept in clear because the management page shows them again; the management token is only stored as a hash. |
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
+| EVENT | Check: `voter_identity` is `anonymous` exactly when `anonymous` is true; null passes | The two columns never disagree. An event with a null one is `anonymous` or `named`, as `anonymous` says. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |
 | OPTION | `end_date > start_date` when set; `end_time > start_time` when set; times only when `end_date` is null; unique (`event_id`, `start_date`, `end_date`, `start_time`, `end_time`) with nulls not distinct; unique (`event_id`, `position`) | No degenerate ranges, times only on single dates, no exact duplicates (a whole day twice counts as a duplicate), one option per position. |
 | OPTION | At most 60 per event, dates at most 12 months ahead | Checked by the API in the same transaction (a row count is not a column constraint). |
+| PARTICIPATION | Unique (`event_id`, `email_fingerprint`) | An email votes once in an event, also when two devices vote at once. The votes without one (null) are not limited. |
+| EMAIL_PROOF | Primary key `token_hash`; index (`event_id`, `email_fingerprint`) | A token confirms one email, in one event; an email may be confirmed by several tokens. |
 | VOTE | Composite FKs (`participation_id`, `event_id`) and (`option_id`, `event_id`) | A vote can never point at an option of another event. |
 | VOTE | Partial unique index: one `preferred` per participation | At most one preferred option. |
 | — | Text lengths (title, note, names) | Not a column check: lengths count characters as people see them (graphemes), which only the domain does; the API validates them before writing. |
 | CONFIRMATION | Primary key `event_id` | A confirmation is final: a second one is impossible. |
 | NOTIFICATION | Unique (`event_id`, `type`) | One summary row and one "voting closed" row per event (the latter reused at each closing): retries and restarts never create duplicates. |
 
-**Deletion policy (cancelling an event).** One transaction inserts the `CANCELLED_EVENT` row and deletes the `EVENT`. Options, participations, votes, the confirmation and its notifications go with it (`ON DELETE CASCADE`).
+**Deletion policy (cancelling an event).** One transaction inserts the `CANCELLED_EVENT` row and deletes the `EVENT`. Options, participations, votes, the proofs of its voters' emails, the confirmation and its notifications go with it (`ON DELETE CASCADE`).
 
 **Deletion policy (deleting an account).** An organizer deletes their account with a code sent to its email. One transaction holds the `USER` row, deletes its events (everything under them cascades), its tombstones (by owner) and then the `USER`, whose sessions cascade, and uses the code up. `EVENT.owner_id` stays `ON DELETE RESTRICT`, so an account is never deleted with events left behind.
 
@@ -236,4 +250,4 @@ sequenceDiagram
 | Summary | Event created | Organizer email | Removed if the event is cancelled before it is sent |
 | Voting closed | `closes_at` reached, or the organizer closes voting early (scheduled for now); once per closing | Organizer email | Rescheduled when the deadline is extended (set back to pending with the new closing instant, also once sent); removed when a date is confirmed before it is sent, or the event is cancelled |
 
-The sign-in code email is the only one outside the queue: the organizer is waiting for it on screen, so the API sends it at once and shows a failure there with "Reenviar código". A row marked `sent` is never sent again for the same closing: only extending the deadline sets the "voting closed" row back to `pending` with the new closing instant, so that email is sent once per closing, while the summary is sent once per event. The unique (`event_id`, `type`) index keeps one row per event and type, reused, never a second one. Delivery is *at least once*: if the worker dies in the instant between the provider accepting an email and the row being marked `sent`, that one email can go out twice after the restart. This window is accepted; it cannot be closed with SMTP. The copy carries the same `Message-ID` (the row's `message_id`, kept across attempts and new each time the row is queued again, so each closing's "voting closed" is a new message), so mail clients can tell it is the same message, and some show it once. SMTP acceptance does not prove the email reached the inbox; the management page says "enviado", not "recibido".
+The emails that carry a code (to sign in, to delete an account, to vote) are the only ones outside the queue: whoever asked is waiting for it, so the API sends it at once and answers a failure (`502`); the sign-in page then offers "Reenviar código". A row marked `sent` is never sent again for the same closing: only extending the deadline sets the "voting closed" row back to `pending` with the new closing instant, so that email is sent once per closing, while the summary is sent once per event. The unique (`event_id`, `type`) index keeps one row per event and type, reused, never a second one. Delivery is *at least once*: if the worker dies in the instant between the provider accepting an email and the row being marked `sent`, that one email can go out twice after the restart. This window is accepted; it cannot be closed with SMTP. The copy carries the same `Message-ID` (the row's `message_id`, kept across attempts and new each time the row is queued again, so each closing's "voting closed" is a new message), so mail clients can tell it is the same message, and some show it once. SMTP acceptance does not prove the email reached the inbox; the management page says "enviado", not "recibido".

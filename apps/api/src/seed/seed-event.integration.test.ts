@@ -55,6 +55,18 @@ describe('seedEvent against PostgreSQL', () => {
       }),
     );
 
+  it('stores an event that asks its voters for an email', async () => {
+    const { eventId } = await seedEvent(db, {
+      title: 'Cena de verano',
+      options: ['2026-07-06', '2026-07-10'],
+      deadline: '2026-07-01',
+      voterIdentity: 'verified',
+    });
+
+    const stored = await db.query.events.findFirst({ where: eq(events.id, eventId!) });
+    expect(stored).toMatchObject({ voterIdentity: 'verified', anonymous: false });
+  });
+
   it('stores an open event that the participation link opens', async () => {
     const seeded = await seedEvent(db, cena);
 
@@ -68,6 +80,7 @@ describe('seedEvent against PostgreSQL', () => {
       deadline: '2026-07-01',
       timeZone: 'Europe/Madrid',
       anonymous: false,
+      voterIdentity: 'named',
       state: 'open',
       options: [
         {
@@ -424,6 +437,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 6,
       confirmations: 1,
       emails: 1,
+      emailProofs: 0,
     });
     await db.delete(events).where(eq(events.id, seeded.eventId));
     expect(await storedRows(db, seeded.eventId)).toEqual({
@@ -432,6 +446,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 0,
       confirmations: 0,
       emails: 0,
+      emailProofs: 0,
     });
     expect(await storedRows(db, other.eventId)).toEqual({
       options: 3,
@@ -439,6 +454,7 @@ describe('seedEvent against PostgreSQL', () => {
       votes: 3,
       confirmations: 0,
       emails: 1,
+      emailProofs: 0,
     });
   });
 

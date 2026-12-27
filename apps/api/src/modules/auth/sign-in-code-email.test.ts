@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deletionCodeEmail, signInCodeEmail } from './sign-in-code-email.js';
+import { deletionCodeEmail, signInCodeEmail, voterCodeEmail } from './sign-in-code-email.js';
 
 const siteUrl = 'https://qando.app';
 
@@ -105,5 +105,20 @@ describe('deletionCodeEmail', () => {
     const email = deletionCodeEmail({ code: '482913', name: '', siteUrl });
 
     expect(email.text.split('\n')[0]).toBe('Hola:');
+  });
+});
+
+describe('voterCodeEmail', () => {
+  it('is the sign-in’s but for one sentence: the code is to vote', () => {
+    const data = { code: '482915', name: 'Eva', siteUrl };
+    const [vote, signIn] = [voterCodeEmail(data), signInCodeEmail(data)];
+
+    expect(vote.subject).toBe('482915 es tu código de qando');
+    expect(vote.text).toContain('Tu código para votar en qando es: 482915');
+    expect(vote.html).toContain(
+      '>Tu código para votar en <strong style="color:#444444;">qando</strong> es:</p>',
+    );
+    expect(vote.text.replace('para votar', 'para entrar')).toBe(signIn.text);
+    expect(vote.html.replaceAll('para votar', 'para entrar')).toBe(signIn.html);
   });
 });

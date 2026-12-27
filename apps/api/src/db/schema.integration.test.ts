@@ -9,6 +9,7 @@ import * as schema from './schema.js';
 import {
   cancelledEvents,
   confirmations,
+  emailProofs,
   events,
   notifications,
   oauthAccessTokens,
@@ -189,6 +190,68 @@ describe('database schema', () => {
     const participation = await insertParticipation(event.id, null);
 
     expect(participation.name).toBeNull();
+  });
+
+  describe('events that ask their voters for an email', () => {
+    it('an event says who its voters are only when it is told', async () => {
+      const { voterIdentity } = await insertEvent({ voterIdentity: 'verified' });
+
+      expect(voterIdentity).toBe('verified');
+      expect((await insertEvent()).voterIdentity).toBeNull();
+    });
+
+    it.each([
+      ['an anonymous event that asks for a name', true, 'named'],
+      ['an anonymous event that asks for an email', true, 'verified'],
+      ['a named event that asks for nothing', false, 'anonymous'],
+    ] as const)('events_voter_identity_check: refuses %s', async (_case, anonymous, identity) => {
+      await expectRefusedBy('events_voter_identity_check', () =>
+        insertEvent({ anonymous, voterIdentity: identity }),
+      );
+    });
+
+    const voteOf = (eventId: string, emailFingerprint: string | null) =>
+      db
+        .insert(participations)
+        .values({ eventId, name: 'Eva', editTokenHash: token(), emailFingerprint });
+
+    it('participations_event_email_unique: an email votes once in an event', async () => {
+      const event = await insertEvent({ voterIdentity: 'verified' });
+      await voteOf(event.id, 'eva');
+
+      await voteOf(event.id, 'luis');
+      await voteOf((await insertEvent({ voterIdentity: 'verified' })).id, 'eva');
+      await expectRefusedBy('participations_event_email_unique', () => voteOf(event.id, 'eva'));
+    });
+
+    it('takes any number of votes without an email', async () => {
+      const event = await insertEvent();
+
+      await voteOf(event.id, null);
+      await voteOf(event.id, null);
+    });
+
+    it('email_proofs_pkey: a token proves one email, and an email may have several tokens', async () => {
+      const event = await insertEvent({ voterIdentity: 'verified' });
+      const proof = { eventId: event.id, tokenHash: token(), emailFingerprint: 'eva' };
+      await db.insert(emailProofs).values(proof);
+
+      await db.insert(emailProofs).values({ ...proof, tokenHash: token() });
+      await expectRefusedBy('email_proofs_pkey', () =>
+        db.insert(emailProofs).values({ ...proof, emailFingerprint: 'luis' }),
+      );
+    });
+
+    it('deleting an event deletes the emails proved in it', async () => {
+      const event = await insertEvent({ voterIdentity: 'verified' });
+      await db
+        .insert(emailProofs)
+        .values({ eventId: event.id, tokenHash: token(), emailFingerprint: 'eva' });
+
+      await db.delete(events).where(eq(events.id, event.id));
+
+      expect(await db.$count(emailProofs, eq(emailProofs.eventId, event.id))).toBe(0);
+    });
   });
 
   describe('capability links and tokens are unique', () => {

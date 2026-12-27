@@ -192,6 +192,16 @@
               }
             }
           },
+          "403": {
+            "description": "The event asks for an email, and the token has confirmed none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailNotConfirmed"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No event has this participation link",
             "content": {
@@ -203,11 +213,11 @@
             }
           },
           "409": {
-            "description": "Voting is closed, or the options were replaced since the page loaded",
+            "description": "Voting is closed, the options were replaced since the page loaded, or the email has voted",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VoteConflict"
+                  "$ref": "#/components/schemas/CastConflict"
                 }
               }
             }
@@ -281,10 +291,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created for this vote."
+              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created for this vote."
+            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
           }
         ],
         "responses": {
@@ -395,10 +405,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created for this vote."
+              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created for this vote."
+            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
           }
         ],
         "requestBody": {
@@ -458,6 +468,290 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VoteConflict"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/events/{id}/voter-code": {
+      "post": {
+        "summary": "Sends a code to a voter’s email, replacing the last one for this event; it opens no session",
+        "tags": [
+          "voting"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoterCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code was delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInCodeSent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailed"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was sent from a page of another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForeignPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No event that asks its voters for an email has this participation link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Voting is closed; no code was sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VotingClosed"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The code email could not be delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeNotDelivered"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/events/{id}/voter-email": {
+      "post": {
+        "summary": "Confirms a voter’s email for a vote token, with the code sent to it or the session of its account",
+        "tags": [
+          "voting"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          },
+          {
+            "in": "header",
+            "name": "x-vote-token",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$",
+              "description": "The vote-edit token the voting page created. Sending it again with the same email gets the same answer, whatever the code, unless it has voted in another event since."
+            },
+            "required": true,
+            "description": "The vote-edit token the voting page created. Sending it again with the same email gets the same answer, whatever the code, unless it has voted in another event since."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email is confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailConfirmed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not confirmed: the code is wrong, expired or void, or the request is rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConfirmationRejected"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrongCode"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CodeExpired"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TooManyAttempts"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No code, and no session of an account with this email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was sent from a page of another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForeignPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No event that asks its voters for an email has this participation link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
                 }
               }
             }
@@ -2580,6 +2874,39 @@
         "additionalProperties": false,
         "description": "A participant’s answer to every option of the event."
       },
+      "VoterCodeRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "The email the code is sent to; trimmed and compared in lower case.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "The email the voter gives, to send a code to."
+      },
+      "ConfirmEmail": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "The email the code is sent to; trimmed and compared in lower case.",
+            "type": "string"
+          },
+          "code": {
+            "description": "Left out by whoever is signed in with this email: the session confirms it.",
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "description": "The voter’s email and the code sent to it."
+      },
       "CreateEvent": {
         "type": "object",
         "properties": {
@@ -3024,6 +3351,9 @@
           "anonymous": {
             "type": "boolean"
           },
+          "voterIdentity": {
+            "$ref": "#/components/schemas/VoterIdentity"
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -3064,6 +3394,15 @@
         ],
         "additionalProperties": false,
         "description": "What a participant may see of an event: never the organizer email, tokens, counts or votes."
+      },
+      "VoterIdentity": {
+        "type": "string",
+        "enum": [
+          "anonymous",
+          "named",
+          "verified"
+        ],
+        "description": "What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once."
       },
       "Option": {
         "type": "object",
@@ -3530,16 +3869,51 @@
         ],
         "type": "object"
       },
-      "VoteConflict": {
+      "EmailNotConfirmed": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "EMAIL_NOT_CONFIRMED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The event asks for an email, and the token has confirmed none."
+      },
+      "CastConflict": {
         "anyOf": [
           {
             "$ref": "#/components/schemas/VotingClosed"
           },
           {
             "$ref": "#/components/schemas/OptionsChanged"
+          },
+          {
+            "$ref": "#/components/schemas/AlreadyVoted"
           }
         ],
-        "description": "Nothing was stored: voting is closed (`VOTING_CLOSED`), or the vote answers an option the event no longer has (`OPTIONS_CHANGED`), checked before its rules."
+        "description": "Nothing was stored: a conflict of any vote, or the token’s email has voted already (`ALREADY_VOTED`)."
       },
       "VotingClosed": {
         "type": "object",
@@ -3605,6 +3979,38 @@
         "additionalProperties": false,
         "description": "The organizer replaced the options since the page loaded: an option sent is not one of the event’s now, or an edit did not start from its current options. Nothing changed; read the event again."
       },
+      "AlreadyVoted": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "ALREADY_VOTED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The email has a vote in the event, cast with another token. This token reads and edits it."
+      },
       "MyVote": {
         "type": "object",
         "properties": {
@@ -3632,7 +4038,7 @@
           "votes"
         ],
         "additionalProperties": false,
-        "description": "The answer stored under a vote-edit token."
+        "description": "The vote a vote-edit token holds."
       },
       "Forbidden": {
         "type": "object",
@@ -3664,7 +4070,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "The token holds no vote of this event (none at all, or one of another event)."
+        "description": "The token holds no vote of this event: none at all, one of another event, or its email has not voted."
       },
       "EditVoteRejected": {
         "type": "object",
@@ -3784,6 +4190,310 @@
           }
         ],
         "type": "object"
+      },
+      "VoteConflict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/VotingClosed"
+          },
+          {
+            "$ref": "#/components/schemas/OptionsChanged"
+          }
+        ],
+        "description": "Nothing was stored: voting is closed (`VOTING_CLOSED`), or the vote answers an option the event no longer has (`OPTIONS_CHANGED`), checked before its rules."
+      },
+      "SignInCodeSent": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Seconds until a new code may be asked for the same email."
+          }
+        },
+        "required": [
+          "sent",
+          "resendAfterSeconds"
+        ],
+        "additionalProperties": false,
+        "description": "A new 6-digit code was delivered to the email; it replaces the last one and is valid for 10 minutes and 5 wrong tries."
+      },
+      "ForeignPage": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "FORBIDDEN"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The request was sent from a page of another site, or without `Origin`."
+      },
+      "CodeNotDelivered": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "CODE_NOT_DELIVERED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The email server did not take the code email; asking again sends a new code."
+      },
+      "EmailConfirmed": {
+        "type": "object",
+        "properties": {
+          "vote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyVote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vote the email has in the event, from whichever device: the token now reads and edits it. Null when it has not voted."
+          }
+        },
+        "required": [
+          "vote"
+        ],
+        "additionalProperties": false,
+        "description": "The token may cast or edit the vote of the email."
+      },
+      "ConfirmationRejected": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VALIDATION_FAILED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FieldProblem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "const": "VOTE_TOKEN_TAKEN"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The request breaks the contract, or the token has confirmed another email or is used in another event: it takes a new token, and no code is spent."
+      },
+      "WrongCode": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "WRONG_CODE"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              },
+              "attemptsLeft": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4,
+                "description": "Wrong tries left for this code."
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details",
+              "attemptsLeft"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The code is not the last one sent to the email."
+      },
+      "CodeExpired": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "CODE_EXPIRED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The email has no valid code: it expired after 10 minutes, was already used, or was never sent."
+      },
+      "TooManyAttempts": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "TOO_MANY_ATTEMPTS"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The code was void after 5 wrong tries, even if this one is right."
+      },
+      "Unauthenticated": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "UNAUTHENTICATED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The request carries no credential that could grant it."
       },
       "Results": {
         "type": "object",
@@ -4123,38 +4833,6 @@
             "additionalProperties": false
           }
         ]
-      },
-      "Unauthenticated": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "UNAUTHENTICATED"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The request carries no credential that could grant it."
       },
       "CrossSiteSession": {
         "type": "object",
@@ -4697,91 +5375,6 @@
         "additionalProperties": false,
         "description": "One event of the signed-in account, as its list shows it."
       },
-      "SignInCodeSent": {
-        "type": "object",
-        "properties": {
-          "sent": {
-            "type": "boolean",
-            "const": true
-          },
-          "resendAfterSeconds": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991,
-            "description": "Seconds until a new code may be asked for the same email."
-          }
-        },
-        "required": [
-          "sent",
-          "resendAfterSeconds"
-        ],
-        "additionalProperties": false,
-        "description": "A new 6-digit code was delivered to the email; it replaces the last one and is valid for 10 minutes and 5 wrong tries."
-      },
-      "ForeignPage": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "FORBIDDEN"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The request was sent from a page of another site, or without `Origin`."
-      },
-      "CodeNotDelivered": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "CODE_NOT_DELIVERED"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The email server did not take the code email; asking again sends a new code."
-      },
       "SignedIn": {
         "type": "object",
         "properties": {
@@ -4800,109 +5393,6 @@
         ],
         "additionalProperties": false,
         "description": "The browser is signed in: its session cookie is set."
-      },
-      "WrongCode": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "WRONG_CODE"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              },
-              "attemptsLeft": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 4,
-                "description": "Wrong tries left for this code."
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details",
-              "attemptsLeft"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The code is not the last one sent to the email."
-      },
-      "CodeExpired": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "CODE_EXPIRED"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The email has no valid code: it expired after 10 minutes, was already used, or was never sent."
-      },
-      "TooManyAttempts": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "TOO_MANY_ATTEMPTS"
-              },
-              "message": {
-                "type": "string"
-              },
-              "details": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false,
-        "description": "The code was void after 5 wrong tries, even if this one is right."
       },
       "GoogleSignInStarted": {
         "type": "object",

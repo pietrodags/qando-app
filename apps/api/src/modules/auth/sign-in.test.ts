@@ -4,7 +4,8 @@ import { createApp } from '../../app.js';
 import { movingClock } from '../../test/moving-clock.js';
 import { markSet } from '../../test/signed-in-mark.js';
 import { testDependencies, testTrustedOrigin } from '../../test/test-dependencies.js';
-import type { CodeDelivery, SignInCodes, SignInOutcome } from './sign-in.js';
+import type { CodeDelivery } from './code-sending.js';
+import type { SignInCodes, SignInOutcome } from './sign-in.js';
 
 const errorOf = (response: request.Response) =>
   (response.body as { error: { code: string; attemptsLeft?: number; details: unknown[] } }).error;

@@ -63,6 +63,7 @@ export {
   type SignedOut,
 } from './auth/sign-out.js';
 export {
+  codeEmailSchema,
   codeExpiredSchema,
   codeNotDeliveredSchema,
   sendSignInCodeEndpoint,
@@ -135,8 +136,10 @@ export {
   optionSchema,
   publicEventEndpoint,
   publicEventSchema,
+  voterIdentitySchema,
   type Option,
   type PublicEvent,
+  type VoterIdentity,
 } from './public-events/public-event.js';
 export {
   castVoteBodySchema,
@@ -164,6 +167,12 @@ export {
   type EditVoteProblemDetail,
   type MyVote,
 } from './public-events/my-vote.js';
+export {
+  confirmEmailEndpoint,
+  emailConfirmedSchema,
+  sendVoterCodeEndpoint,
+  type EmailConfirmed,
+} from './public-events/voter-email.js';
 export {
   emailStateSchema,
   emailTypeSchema,

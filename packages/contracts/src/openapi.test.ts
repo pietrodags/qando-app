@@ -98,6 +98,7 @@ describe('createOpenApiDocument', () => {
     expect(Object.keys(operation?.responses ?? {})).toEqual([
       '201',
       '400',
+      '403',
       '404',
       '409',
       '410',

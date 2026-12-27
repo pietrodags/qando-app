@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
@@ -36,6 +37,8 @@ import { consentsWrittenOver } from './consents-written-over.js';
 import { consentsOf, onlyWhileConnected } from './account-connections.js';
 import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
+import { ballotIn } from '../participations/participations-repository.js';
+import type { VoterCodes } from '../participations/voter-email.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
 import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';
@@ -43,9 +46,11 @@ import { googleReturnPath, type GoogleReturn, type GoogleSignIn } from './google
 import {
   deletionCodeEmail,
   signInCodeEmail,
+  voterCodeEmail,
   type SignInCodeEmailData,
 } from './sign-in-code-email.js';
-import type { CodeDelivery, CodeRefusal, SignInCodes } from './sign-in.js';
+import type { CodeDelivery } from './code-sending.js';
+import type { CodeRefusal, SignInCodes } from './sign-in.js';
 import { wholeRequests, type Queries } from './whole-requests.js';
 
 export interface AuthDependencies {
@@ -89,7 +94,8 @@ const unlimitedFetches = {
  */
 export type AuthLogEntry = {
   readonly level: 'error' | 'warn';
-  readonly message: 'Authentication problem' | 'Sign-in code not delivered';
+  readonly message:
+    'Authentication problem' | 'Sign-in code not delivered' | 'Voter’s code not delivered';
 } & Partial<Pick<ErrorLogEntry, 'error' | 'cause' | 'code' | 'stack'>>;
 
 const cookiePrefix = 'qando';
@@ -328,7 +334,7 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
-      googleAccounts((email, work) => whole.inTurn(storedCodeOf(email), work), google),
+      googleAccounts((email, work) => whole.inTurn(storedCodeOf(signingIn(email)), work), google),
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({
@@ -653,18 +659,32 @@ export interface EmailCodeDependencies {
 export interface EmailCodes {
   readonly signInCodes: SignInCodes;
   readonly accountDeletion: AccountDeletion;
+  readonly voterCodes: VoterCodes;
 }
 
+/** Whose code it is, by the type and the "email" Better Auth is given: each has one good code. */
+interface CodeHolder {
+  readonly type: 'sign-in' | 'email-verification';
+  readonly email: string;
+}
+
+const signingIn = (email: string): CodeHolder => ({ type: 'sign-in', email });
+
+/** Of another type than signing in's, which the sign-in never looks for. */
+const voting = (voter: string): CodeHolder => ({ type: 'email-verification', email: voter });
+
 export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependencies): EmailCodes {
-  const inTurn = <T>(email: string, steps: (queries: Queries) => Promise<T>) =>
-    auth.inTurn(storedCodeOf(email), steps);
+  const inTurn = <T>(holder: CodeHolder, steps: (queries: Queries) => Promise<T>) =>
+    auth.inTurn(storedCodeOf(holder), steps);
 
   const deliver = async (
+    holder: CodeHolder,
     email: string,
     write: (data: SignInCodeEmailData) => EmailContent,
+    failure: AuthLogEntry['message'] = 'Sign-in code not delivered',
   ): Promise<CodeDelivery> => {
     const { internalAdapter } = await auth.$context;
-    const stored = storedCodeOf(email);
+    const stored = storedCodeOf(holder);
     const store = async (code: { readonly value: string; readonly expiresAt: Date } | null) => {
       await internalAdapter.deleteVerificationByIdentifier(stored);
       if (code) {
@@ -680,16 +700,16 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
     // one stored latest, to the millisecond. So the new code is created alone, set aside as
     // stored, and the last delivered one put back while the email is on its way: tries are
     // checked against the code the person holds, and a failed delivery has nothing to undo.
-    // Each swap of the stored code is one transaction, in the email's turn: a database failure
+    // Each swap of the stored code is one transaction, in its holder's turn: a database failure
     // midway leaves the code that was stored, and two sends of one email (a slow one may still
     // be on its way when the next is granted, or each sent to another process while a
     // deployment switches over) never mix their steps, nor with a try of the code, which takes
     // its turn too. The email is delivered between two swaps, so no turn and no connection is
     // held while it is on its way.
-    const { code, created } = await inTurn(email, async () => {
+    const { code, created } = await inTurn(holder, async () => {
       const lastDelivered = await internalAdapter.findVerificationValue(stored);
       await internalAdapter.deleteVerificationByIdentifier(stored);
-      const code = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } });
+      const code = await auth.api.createVerificationOTP({ body: holder });
       const created = await internalAdapter.findVerificationValue(stored);
       if (!created) throw new Error('The code just created is not stored');
       await store(lastDelivered);
@@ -701,10 +721,10 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
     try {
       await sendEmail({ to: email, ...content });
     } catch (error) {
-      log({ level: 'error', message: 'Sign-in code not delivered', ...describeError(error) });
+      log({ level: 'error', message: failure, ...describeError(error) });
       return 'not-delivered';
     }
-    await inTurn(email, () => store(created));
+    await inTurn(holder, () => store(created));
     return 'sent';
   };
 
@@ -716,14 +736,14 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
     email: string,
     attempt: (queries: Queries) => Promise<T>,
   ): Promise<T | CodeRefusal> =>
-    inTurn(email, async (queries) => {
+    inTurn(signingIn(email), async (queries) => {
       try {
         return await attempt(queries);
       } catch (error) {
         if (!isAPIError(error)) throw error;
         switch (error.body?.code) {
           case 'INVALID_OTP':
-            return triesLeft(auth, email);
+            return triesLeft(auth, signingIn(email));
           case 'OTP_EXPIRED':
             return { status: 'expired' } as const;
           case 'TOO_MANY_ATTEMPTS':
@@ -739,7 +759,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
 
   return {
     signInCodes: {
-      send: (email) => deliver(email, signInCodeEmail),
+      send: (email) => deliver(signingIn(email), email, signInCodeEmail),
       signIn: async (email, code, connectionRequest) => {
         // Where to go on is known before the code is tried: nothing is left to fail once the
         // code is used up and the session open.
@@ -766,7 +786,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
       sendCode: async (accountId) => {
         const email = await emailOf(accountId);
         if (email === undefined) throw new Error('The account to send a deletion code to is gone');
-        return deliver(email, deletionCodeEmail);
+        return deliver(signingIn(email), email, deletionCodeEmail);
       },
       delete: async (accountId, code) => {
         const email = await emailOf(accountId);
@@ -783,12 +803,47 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
           // Checks the code and counts a wrong try, leaving it stored: the deletion uses it up,
           // in the same turn and transaction.
           await auth.api.checkVerificationOTP({ body: { email, type: 'sign-in', otp: code } });
-          const events = await deleteAccount(queries, accountId, storedCodeOf(email));
+          const events = await deleteAccount(queries, accountId, storedCodeOf(signingIn(email)));
           return { status: 'deleted', events } as const;
         });
       },
     },
+    voterCodes: {
+      send: (voter, email) =>
+        deliver(voting(voter), email, voterCodeEmail, 'Voter’s code not delivered'),
+      redeem: (voter, work) =>
+        inTurn(voting(voter), (queries) =>
+          work(ballotIn(queries), (code) => useUp(auth, voting(voter), code)),
+        ),
+    },
   };
+}
+
+/**
+ * Tries a voter's code as Better Auth would: its own ways take an email address, not a voter. The
+ * hash it stores is the code's SHA-256 in base64url. Only in the holder's turn, or a try at the
+ * same time would not count.
+ */
+async function useUp(
+  auth: Auth,
+  holder: CodeHolder,
+  code: string,
+): Promise<CodeRefusal | undefined> {
+  const { internalAdapter } = await auth.$context;
+  const identifier = storedCodeOf(holder);
+  const before = await triesLeft(auth, holder);
+  if (before.status !== 'wrong-code') return before;
+  const stored = await internalAdapter.findVerificationValue(identifier);
+  const [hash = '', tries] = stored?.value.split(':') ?? [];
+  const given = createHash('sha256').update(code).digest('base64url');
+  if (given.length === hash.length && timingSafeEqual(Buffer.from(given), Buffer.from(hash))) {
+    await internalAdapter.deleteVerificationByIdentifier(identifier);
+    return undefined;
+  }
+  await internalAdapter.updateVerificationByIdentifier(identifier, {
+    value: `${hash}:${Number(tries) + 1}`,
+  });
+  return triesLeft(auth, holder);
 }
 
 /**
@@ -868,19 +923,18 @@ export function googleSignInOf(
 }
 
 /**
- * Where Better Auth stores an email's sign-in code, as `<hash>:<wrong tries>`. Its storage is not
- * a public interface: an upgrade that changes it fails loudly, here (`triesLeft`) and in the
- * integration tests, never with a wrong count or a lost code.
+ * Where Better Auth stores a holder's code, as `<hash>:<wrong tries>`. Its storage is not a public
+ * interface: `triesLeft` throws on another shape rather than tell a wrong count, and the
+ * integration tests catch any other change of an upgrade.
  */
-const storedCodeOf = (email: string) => `sign-in-otp-${email}`;
+const storedCodeOf = ({ type, email }: CodeHolder) => `${type}-otp-${email}`;
 
 /**
- * After a wrong code, the tries left: Better Auth keeps them with the stored code and answers only
- * that the code is wrong. A wrong code with none stored means there is no valid code.
+ * How the holder's code stands: `wrong-code`, with the tries left, is one that can still be tried.
  */
-async function triesLeft(auth: Auth, email: string): Promise<CodeRefusal> {
+async function triesLeft(auth: Auth, holder: CodeHolder): Promise<CodeRefusal> {
   const { internalAdapter } = await auth.$context;
-  const stored = await internalAdapter.findVerificationValue(storedCodeOf(email));
+  const stored = await internalAdapter.findVerificationValue(storedCodeOf(holder));
   // The system's clock, never the API's injectable one: Better Auth wrote this expiry from the
   // system's clock and checks it against it, and this must answer as the library would.
   if (!stored || stored.expiresAt.getTime() <= Date.now()) return { status: 'expired' };

@@ -9,12 +9,12 @@ import {
 } from '@qando/contracts';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
-import { answerRateLimited, requestLimit } from '../../http/rate-limit.js';
+import { requestLimit } from '../../http/rate-limit.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
-import { quota } from '../../http/quota.js';
 import { signedInAccountId, signedInOnly, type Sessions } from '../../http/session.js';
-import { codeRefusalBody, type CodeDelivery, type CodeRefusal } from './sign-in.js';
+import { codeSending, type CodeDelivery } from './code-sending.js';
+import { codeRefusalBody, type CodeRefusal } from './sign-in.js';
 import { unmarkSignedIn } from './signed-in-mark.js';
 
 export type DeletionOutcome =
@@ -41,8 +41,6 @@ export interface AccountDeletion {
 }
 
 /** The limits of signing in (`sign-in.ts`). */
-const resendAfterSeconds = 30;
-const codesPerHour = 5;
 const sendsPerAddressPerHour = 20;
 const triesPerAddress = 30;
 const triesWindowMs = 15 * 60_000;
@@ -55,10 +53,7 @@ export function accountDeletionRouter(
   now: () => Date,
 ): Router {
   const router = Router();
-  const perAccount = quota(
-    { gapMs: resendAfterSeconds * 1000, limit: codesPerHour, per: 'hour' },
-    now,
-  );
+  const sendCode = codeSending(now);
 
   router.post(
     routePath(sendDeletionCodeEndpoint),
@@ -70,23 +65,7 @@ export function accountDeletionRouter(
       response: Response<DeletionCodeSent | CodeNotDeliveredBody | RateLimitedBody>,
     ) => {
       const accountId = signedInAccountId(request);
-      const quota = perAccount.take(accountId);
-      if (!quota.granted) {
-        answerRateLimited(response, quota.retryAfterSeconds);
-        return;
-      }
-      if ((await deletion.sendCode(accountId)) === 'not-delivered') {
-        quota.release();
-        response.status(502).json({
-          error: {
-            code: 'CODE_NOT_DELIVERED',
-            message: 'The code email could not be delivered',
-            details: [],
-          },
-        });
-        return;
-      }
-      response.status(200).json({ sent: true, resendAfterSeconds });
+      await sendCode(response, accountId, () => deletion.sendCode(accountId));
     },
   );
 

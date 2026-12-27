@@ -33,6 +33,8 @@ import {
   participationsRouter,
   type Participations,
 } from './modules/participations/participations.js';
+import { voterEmailRouter, type VoterCodes } from './modules/participations/voter-email.js';
+import { voterFingerprints } from './modules/participations/voter-fingerprints.js';
 import type { EditPhrase } from './phrase-editor/phrase-editor.js';
 import { publicEventsRouter, type PublicEvents } from './modules/public-events/public-events.js';
 import type { EventResults } from './modules/results/read-results.js';
@@ -42,6 +44,7 @@ export interface AppDependencies {
   checkDatabase: DatabaseCheck;
   publicEvents: PublicEvents;
   participations: Participations;
+  voterCodes: VoterCodes;
   results: EventResults;
   managedEvents: ManagedEvents;
   newEvents: NewEvents;
@@ -53,8 +56,11 @@ export interface AppDependencies {
   authorizationServer: RequestHandler;
   connectionRequests: ConnectionRequests;
   connectorAccess: ConnectorAccess;
-  /** Signs the connector's confirmation codes, with a key of their own derived from it. */
-  confirmationSecret: string;
+  /**
+   * Keys are derived from it, one for each use: the connector's confirmation codes and the
+   * fingerprints of the voters' emails.
+   */
+  derivationSecret: string;
   connectedApplications: ConnectedApplications;
   editPhrase: EditPhrase;
   now: () => Date;
@@ -66,6 +72,7 @@ export function createApp({
   checkDatabase,
   publicEvents,
   participations,
+  voterCodes,
   results,
   managedEvents,
   newEvents,
@@ -77,7 +84,7 @@ export function createApp({
   authorizationServer,
   connectionRequests,
   connectorAccess,
-  confirmationSecret,
+  derivationSecret,
   connectedApplications,
   editPhrase,
   now,
@@ -105,7 +112,7 @@ export function createApp({
       connectorAccess,
       sessions,
       { managedEvents, interpret, newEvents, eventResults: results },
-      { now, website: publicUrl, logError, confirmationSecret },
+      { now, website: publicUrl, logError, confirmationSecret: derivationSecret },
     ),
   );
   app.use(dateInterpretationsRouter(interpret, sessions));
@@ -116,6 +123,15 @@ export function createApp({
   app.use(routePath(managedEventEndpoint), capabilityLimit, ...sessionReader(sessions));
   app.use(publicEventsRouter(publicEvents, now));
   app.use(participationsRouter(participations, now));
+  app.use(
+    voterEmailRouter({
+      participations,
+      codes: voterCodes,
+      fingerprintOf: voterFingerprints(derivationSecret),
+      sessions,
+      now,
+    }),
+  );
   app.use(resultsRouter(results, now));
   app.use(managementRouter(managedEvents, now));
   app.use(myEventsRouter(managedEvents, sessions, now));

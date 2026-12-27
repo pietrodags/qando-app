@@ -16,6 +16,7 @@ import {
   sessions,
   users,
   verifications,
+  emailProofs,
 } from '../db/schema.js';
 import { actingOrganizer } from '../modules/management/managed-events.js';
 import { createManagedEvents } from '../modules/management/managed-events-repository.js';
@@ -103,6 +104,9 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
 
     it('deletes it on the next day, with its options, votes, confirmation and emails', async () => {
       const { eventId } = await seedEvent(db, cena);
+      await db
+        .insert(emailProofs)
+        .values({ eventId: eventId!, tokenHash: 'expired', emailFingerprint: 'eva' });
       const stored = await storedRows(db, eventId!);
 
       // 19 January 2027, 00:00 in Madrid.
@@ -114,6 +118,7 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
         votes: 4,
         confirmations: 1,
         emails: 1,
+        emailProofs: 1,
       });
       expect(await eventExists(eventId)).toBe(false);
       expect(await storedRows(db, eventId!)).toEqual({
@@ -122,6 +127,7 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
         votes: 0,
         confirmations: 0,
         emails: 0,
+        emailProofs: 0,
       });
     });
 

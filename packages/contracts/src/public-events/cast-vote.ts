@@ -81,6 +81,25 @@ export const voteConflictSchema = z.union([votingClosedSchema, optionsChangedSch
     'Nothing was stored: voting is closed (`VOTING_CLOSED`), or the vote answers an option the event no longer has (`OPTIONS_CHANGED`), checked before its rules.',
 });
 
+export const alreadyVotedSchema = errorBodySchema('ALREADY_VOTED', {}).meta({
+  id: 'AlreadyVoted',
+  description:
+    'The email has a vote in the event, cast with another token. This token reads and edits it.',
+});
+
+export const castConflictSchema = z
+  .union([votingClosedSchema, optionsChangedSchema, alreadyVotedSchema])
+  .meta({
+    id: 'CastConflict',
+    description:
+      'Nothing was stored: a conflict of any vote, or the token’s email has voted already (`ALREADY_VOTED`).',
+  });
+
+export const emailNotConfirmedSchema = errorBodySchema('EMAIL_NOT_CONFIRMED', {}).meta({
+  id: 'EmailNotConfirmed',
+  description: 'The event asks for an email, and the token has confirmed none.',
+});
+
 export const castVoteEndpoint = defineEndpoint({
   method: 'post',
   path: '/api/public/events/{id}/participations',
@@ -97,10 +116,15 @@ export const castVoteEndpoint = defineEndpoint({
       schema: voteCastSchema,
     },
     400: { description: 'The vote was rejected; nothing was stored', schema: voteRejectedSchema },
+    403: {
+      description: 'The event asks for an email, and the token has confirmed none',
+      schema: emailNotConfirmedSchema,
+    },
     404: { description: 'No event has this participation link', schema: eventNotFoundSchema },
     409: {
-      description: 'Voting is closed, or the options were replaced since the page loaded',
-      schema: voteConflictSchema,
+      description:
+        'Voting is closed, the options were replaced since the page loaded, or the email has voted',
+      schema: castConflictSchema,
     },
     410: { description: 'The event was cancelled', schema: eventCancelledSchema },
     429: rateLimitedResponse,

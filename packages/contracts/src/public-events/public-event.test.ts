@@ -108,3 +108,17 @@ describe('public event contract', () => {
     expect(publicEventEndpoint.params.parse({ id: 'k3P9x' })).toEqual({ id: 'k3P9x' });
   });
 });
+
+describe('how the voters of an event say who they are', () => {
+  it.each(['anonymous', 'named', 'verified'])('is told as %s', (voterIdentity) => {
+    expect(publicEventSchema.parse({ ...cena, voterIdentity })).toEqual({ ...cena, voterIdentity });
+  });
+
+  it('is one of the three', () => {
+    expect(publicEventSchema.safeParse({ ...cena, voterIdentity: 'secret' }).success).toBe(false);
+  });
+
+  it('may be missing, in the answer of an API deployed before it told', () => {
+    expect(publicEventSchema.safeParse(cena).success).toBe(true);
+  });
+});

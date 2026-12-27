@@ -27,7 +27,7 @@ const applicationKeptFor = 24 * 60 * 60 * 1000;
 /**
  * Deletes what the sign-in no longer keeps, in the caller's transaction (the scheduled
  * deletion's, `apps/api/src/retention`). An account's sessions, consents and tokens go with it
- * by the cascade of their keys; an expired code goes as it holds the email it was asked for.
+ * by the cascade of their keys; expired codes go because those of signing in hold an email.
  * Answers how many accounts it deleted.
  */
 export async function deleteNoLongerKept(
