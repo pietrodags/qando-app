@@ -245,7 +245,6 @@ describe('Session', () => {
       const request = httpTesting.expectOne(signOutUrl);
       expect(request.request.method).toBe('POST');
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
       request.flush({ signedOut: true });
       await signedOut;
 
@@ -269,10 +268,8 @@ describe('Session', () => {
       expect(tokens.toSend('key-of-cena')).not.toBe(token);
     });
 
-    it('fails, keeping the account and the links, when the server could not end the session', async () => {
+    it('fails, keeping the account, when the server could not end the session', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const signedOut = session.signOut();
       httpTesting
@@ -284,7 +281,6 @@ describe('Session', () => {
 
       await expect(signedOut).rejects.toMatchObject({ status: 500 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -309,14 +305,10 @@ describe('Session', () => {
 
       const signedOut = session.signOut();
       expect(session.signOuts()).toBe(1);
-      expect(session.signOutsDone()).toBe(0);
-      expect(lastSignOut()).toBeNull();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
       await signedOut;
 
       expect(session.signOuts()).toBe(2);
-      expect(session.signOutsDone()).toBe(1);
-      expect(lastSignOut()).not.toBeNull();
     });
 
     it('goes up as the person asks to delete the account, and once deleted', async () => {
@@ -324,25 +316,10 @@ describe('Session', () => {
 
       const deleted = session.deleteAccount('482913');
       expect(session.signOuts()).toBe(1);
-      expect(session.signOutsDone()).toBe(0);
       httpTesting.expectOne(deletionUrl).flush({ deleted: true, events: 1 });
       await deleted;
 
       expect(session.signOuts()).toBe(2);
-      expect(session.signOutsDone()).toBe(1);
-      expect(lastSignOut()).not.toBeNull();
-    });
-
-    it('goes up too when the account to delete had no session any more, as after a lost answer', async () => {
-      const session = await sessionAnswered(ana);
-
-      const deleted = session.deleteAccount('482913');
-      signedOut(httpTesting.expectOne(deletionUrl));
-      await deleted;
-
-      expect(session.signOuts()).toBe(2);
-      expect(session.signOutsDone()).toBe(1);
-      expect(lastSignOut()).not.toBeNull();
     });
 
     it('stays as it is when the session expired', async () => {
@@ -353,147 +330,46 @@ describe('Session', () => {
       await sent;
 
       expect(session.signOuts()).toBe(0);
-      expect(session.signOutsDone()).toBe(0);
       expect(lastSignOut()).toBeNull();
     });
   });
 
-  describe('once the answer to a sign-out or a deletion was lost', () => {
+  describe('once the person asked to sign out or to delete the account', () => {
     const asks = [
+      { what: 'to sign out', url: signOutUrl, ask: (session: Session) => session.signOut() },
       {
-        what: 'a sign-out',
-        url: signOutUrl,
-        ask: (session: Session) => session.signOut(),
-      },
-      {
-        what: 'a deletion',
+        what: 'to delete the account',
         url: deletionUrl,
         ask: (session: Session) => session.deleteAccount('482913'),
       },
     ];
 
-    async function lost(
-      session: Session,
-      { url, ask }: (typeof asks)[number],
-      answer: { status: number } | null = null,
-    ): Promise<void> {
-      const asked = ask(session);
-      const request = httpTesting.expectOne(url);
-      if (answer) request.flush(null, { ...answer, statusText: 'x' });
-      else request.error(new ProgressEvent('error'));
-      await expect(asked).rejects.toBeDefined();
-    }
-
-    /** The app opened again in the same browser. */
-    function reloaded(): Session {
-      return TestBed.runInInjectionContext(() => new Session());
-    }
-
-    it.each(asks)('$what, a session found ended after a reload was signed out', async (end) => {
+    it.each(asks)('$what, nothing of them is left before the answer', async ({ url, ask }) => {
       const session = await sessionAnswered(ana);
-      TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
-      await lost(session, end);
-      expect(session.account()).toEqual(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
+      const token = tokens.toSend('key-of-cena');
 
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(null);
-      await settle();
+      ask(session).catch(() => undefined);
+      httpTesting.expectOne(url);
 
-      expect(again.account()).toBeNull();
-      expect(again.signOutsDone()).toBe(1);
+      expect(tokens.of('k3Jd9')).toBeNull();
+      tokens.keepSent('r7Qx2', token);
+      expect(tokens.of('r7Qx2')).toBeNull();
       expect(lastSignOut()).not.toBeNull();
-      expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBeNull();
     });
 
-    it.each(asks)('$what, a proxy answering for the server says nothing of it', async (end) => {
+    it.each(asks)('$what, only the account stays when it is not answered', async (end) => {
       const session = await sessionAnswered(ana);
-      await lost(session, end, { status: 502 });
+      const tokens = TestBed.inject(ManagementTokens);
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(null);
-      await settle();
+      const asked = end.ask(session);
+      httpTesting.expectOne(end.url).error(new ProgressEvent('error'));
 
-      expect(again.signOutsDone()).toBe(1);
-    });
-
-    it.each(asks)('$what, a new code to delete the account finds it signed out', async (end) => {
-      const session = await sessionAnswered(ana);
-      await lost(session, end);
-
-      const sent = session.sendDeletionCode();
-      signedOut(httpTesting.expectOne(deletionCodeUrl));
-
-      await expect(sent).resolves.toBeNull();
-      expect(session.signOutsDone()).toBe(1);
-    });
-
-    it('is still in doubt when a second try is refused, as the first may go on', async () => {
-      const session = await sessionAnswered(ana);
-      await lost(session, asks[1]!);
-      await lost(session, asks[1]!, { status: 400 });
-
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(null);
-      await settle();
-
-      expect(again.signOutsDone()).toBe(1);
-    });
-
-    it('expires as any other when the server refused it', async () => {
-      const session = await sessionAnswered(ana);
-      TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
-      await lost(session, asks[1]!, { status: 400 });
-
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(null);
-      await settle();
-
-      expect(again.account()).toBeNull();
-      expect(again.signOutsDone()).toBe(0);
-      expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBe('token-of-cena-de-verano');
-    });
-
-    it('expires as any other the next session, once it is known that the first was signed out', async () => {
-      const session = await sessionAnswered(ana);
-      const signedOutNow = session.signOut();
-      httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
-      await signedOutNow;
-
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(null);
-      await settle();
-
-      expect(again.signOutsDone()).toBe(0);
-    });
-
-    it('expires as any other the session of whoever signed in since', async () => {
-      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
-      const session = await sessionAnswered(ana);
-      await lost(session, asks[0]!);
-
-      document.cookie = `${signedInMark}=luis-signed-in; path=/`;
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).flush(luis);
-      await settle();
-      document.cookie = `${signedInMark}=; path=/; max-age=0`;
-      const sent = again.sendDeletionCode();
-      signedOut(httpTesting.expectOne(deletionCodeUrl));
-      await sent;
-
-      expect(again.account()).toBeNull();
-      expect(again.signOutsDone()).toBe(0);
-    });
-
-    it('stays as it is while nobody answers who is signed in', async () => {
-      const session = await sessionAnswered(ana);
-      await lost(session, asks[0]!);
-
-      const again = reloaded();
-      httpTesting.expectOne(sessionUrl).error(new ProgressEvent('error'));
-      await settle();
-
-      expect(again.answered()).toBe(false);
-      expect(again.signOutsDone()).toBe(0);
+      await expect(asked).rejects.toBeDefined();
+      expect(session.account()).toEqual(ana);
+      expect(tokens.of('k3Jd9')).toBeNull();
     });
   });
 
@@ -514,7 +390,7 @@ describe('Session', () => {
       goAndComeBack(rememberSignOut);
 
       expect(session.account()).toBeNull();
-      expect(session.signOutsDone()).toBe(1);
+      expect(session.signOuts()).toBe(1);
     });
 
     it('asks who is signed in when somebody else has signed in since', async () => {
@@ -537,7 +413,7 @@ describe('Session', () => {
       goAndComeBack(() => undefined);
 
       expect(session.account()).toEqual(ana);
-      expect(session.signOutsDone()).toBe(0);
+      expect(session.signOuts()).toBe(0);
     });
 
     it('leaves a page that is only opening to its own question', async () => {
@@ -570,7 +446,6 @@ describe('Session', () => {
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ code: '482913' });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
       request.flush({ deleted: true, events: 2 });
 
       await expect(deleted).resolves.toBe(2);
@@ -580,10 +455,8 @@ describe('Session', () => {
       expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('vote-token');
     });
 
-    it('fails, keeping the account and the links, when the code was refused', async () => {
+    it('fails, keeping the account, when the code was refused', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482914');
       httpTesting
@@ -595,7 +468,6 @@ describe('Session', () => {
 
       await expect(deleted).rejects.toMatchObject({ status: 400 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -625,17 +497,14 @@ describe('Session', () => {
       expect(tokens.of('k3Jd9')).toBeNull();
     });
 
-    it('fails, keeping the account and the links, when the answer was lost', async () => {
+    it('fails, keeping the account, when the answer was lost', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482913');
       httpTesting.expectOne(deletionUrl).error(new ProgressEvent('error'));
 
       await expect(deleted).rejects.toMatchObject({ status: 0 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
   });
 
@@ -1360,7 +1229,6 @@ describe('Session', () => {
           expect(session.account()).toBeNull();
         });
         expect(session.signOuts()).toBe(signOuts);
-        expect(session.signOutsDone()).toBe(signOuts);
       },
     );
 
@@ -1372,8 +1240,21 @@ describe('Session', () => {
       await vi.waitFor(() => {
         expect(session.signOuts()).toBe(1);
       });
-      expect(session.signOutsDone()).toBe(0);
       expect(session.account()).toEqual(ana);
+    });
+
+    it('keeps no management link of an event answered once another tab asked to sign out', async () => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      const token = tokens.toSend('key-of-cena');
+
+      otherTab.postMessage('signing-out');
+      await vi.waitFor(() => {
+        expect(session.signOuts()).toBe(1);
+      });
+      tokens.keepSent('k3Jd9', token);
+
+      expect(tokens.of('k3Jd9')).toBeNull();
     });
 
     it('keeps no management link of an event answered once another tab signed out', async () => {

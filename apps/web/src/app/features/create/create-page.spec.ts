@@ -1052,7 +1052,7 @@ describe('CreatePage', () => {
 
         otherTab.postMessage('signed-out');
         await vi.waitFor(() => {
-          expect(TestBed.inject(Session).signOutsDone()).toBe(1);
+          expect(TestBed.inject(Session).signOuts()).toBe(1);
         });
         await fixture.whenStable();
 
@@ -1070,7 +1070,7 @@ describe('CreatePage', () => {
 
         otherTab.postMessage('signed-out');
         await vi.waitFor(() => {
-          expect(TestBed.inject(Session).signOutsDone()).toBe(1);
+          expect(TestBed.inject(Session).signOuts()).toBe(1);
         });
         asked.flush(null);
         await settle();
@@ -1080,7 +1080,7 @@ describe('CreatePage', () => {
         ).toEqual({ email: 'ana@example.com' });
       });
 
-      it('keeps the name typed when the sign-out fails', async () => {
+      it('forgets the name typed as soon as the sign-out is asked, also when it fails', async () => {
         const fixture = await toLastStep(nameless);
 
         const failed = TestBed.inject(Session).signOut();
@@ -1090,7 +1090,7 @@ describe('CreatePage', () => {
         await expect(failed).rejects.toBeDefined();
         await fixture.whenStable();
 
-        expect(shown(fixture, 'organizer-name')).toBe('Ana');
+        expect(shown(fixture, 'organizer-name')).toBe('');
       });
 
       it('keeps what was typed when the session only expired', async () => {

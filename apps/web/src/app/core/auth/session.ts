@@ -9,7 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
-import { lastSignOut, rememberSignOut, setSignOutAsked, signOutAsked } from './last-sign-out';
+import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
@@ -61,12 +61,10 @@ export class Session {
   private readonly signOutCount = signal(0);
   /**
    * Grows as the person asks to end the session, signing out or deleting the account, here or in
-   * another tab, and again once it has ended: a session found ended meanwhile did not expire.
+   * another tab, and again once it has ended: a session found ended meanwhile did not expire, and
+   * what a page holds of the person goes as it is asked.
    */
   readonly signOuts = this.signOutCount.asReadonly();
-  private readonly signOutDoneCount = signal(0);
-  /** Grows once each has ended the session: what the page holds of the person goes with it. */
-  readonly signOutsDone = this.signOutDoneCount.asReadonly();
 
   /**
    * Goes up with each `ask`, each sign-out, each account learned and each name changed: what was
@@ -115,7 +113,7 @@ export class Session {
     const tabs = this.otherTabs;
     if (!tabs) return;
     tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (data === 'signing-out') this.countSignOut();
+      if (data === 'signing-out') this.personIsLeaving();
       if (data === 'signed-out' || data === 'expired') {
         this.forget(data);
         look();
@@ -140,7 +138,8 @@ export class Session {
   }
 
   async signOut(): Promise<void> {
-    await this.signingOut(() => this.api.send(signOutEndpoint, { params: {} }));
+    this.signingOut();
+    await this.api.send(signOutEndpoint, { params: {} });
     this.ended('signed-out');
   }
 
@@ -177,18 +176,17 @@ export class Session {
   /**
    * Answers how many events went with the account, or null when the server knew no session any more
    * (it ended elsewhere, or an earlier try deleted the account and its answer was lost), forgotten
-   * all the same. Rejects, with nothing forgotten, when it was not deleted, its answer was lost or
+   * all the same. Rejects, with the account kept, when it was not deleted, its answer was lost or
    * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
+    this.signingOut();
     const deleted = await this.unlessEnded(
-      this.signingOut(() =>
-        this.api.send(deleteAccountEndpoint, {
-          params: {},
-          body: { code },
-          within: CHANGE_TIME_LIMIT_MS,
-        }),
-      ),
+      this.api.send(deleteAccountEndpoint, {
+        params: {},
+        body: { code },
+        within: CHANGE_TIME_LIMIT_MS,
+      }),
     );
     if (deleted === null) return null;
     this.ended('signed-out');
@@ -249,9 +247,9 @@ export class Session {
   }
 
   /**
-   * Null when the server knew no session any more (`401`), which this browser then forgets. A `401`
-   * that arrives once the session was asked again, found again or forgotten meanwhile rejects
-   * instead: it may be about a session already replaced (another tab signed in).
+   * Null when the server knew no session any more (`401`), which this browser then forgets as when
+   * signing out. A `401` that arrives once the session was asked again, found again or forgotten
+   * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
    */
   private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
     const turn = this.turn;
@@ -260,27 +258,24 @@ export class Session {
     } catch (error) {
       const ended = error instanceof HttpErrorResponse && error.status === 401;
       if (!ended || turn !== this.turn) throw error;
-      this.ended(signOutAsked() ? 'signed-out' : 'expired');
+      this.ended('expired');
       return null;
     }
   }
 
-  private async signingOut<T>(send: () => Promise<T>): Promise<T> {
-    const askedBefore = signOutAsked();
-    setSignOutAsked(true);
-    // Before it is sent: what the server refuses because of it may be answered first.
-    this.countSignOut();
+  /**
+   * Before the request is sent: its answer may be lost with the session ended, and what the server
+   * refuses because of it may be answered first.
+   */
+  private signingOut(): void {
+    rememberSignOut();
+    this.managementTokens.forgetStored();
+    this.personIsLeaving();
     this.otherTabs?.postMessage('signing-out' satisfies SessionChange);
-    try {
-      return await send();
-    } catch (error) {
-      // A try before this one, whose answer was lost, may still end the session.
-      if (!askedBefore && refused(error)) setSignOutAsked(false);
-      throw error;
-    }
   }
 
-  private countSignOut(): void {
+  private personIsLeaving(): void {
+    this.managementTokens.forgetInThisTab();
     this.signOutCount.update((count) => count + 1);
   }
 
@@ -297,14 +292,11 @@ export class Session {
    * one that slept hears it late: a new session may have been opened since.
    */
   private forget(how: SessionEnd): void {
-    if (how === 'signed-out') {
-      this.countSignOut();
-      this.signOutDoneCount.update((count) => count + 1);
-    }
+    if (how === 'signed-out') this.personIsLeaving();
+    else this.managementTokens.forgetInThisTab();
     this.turn++;
     this.onItsWay = false;
     this.hasAnswer.set(true);
-    this.managementTokens.forgetInThisTab();
     this.known.set(null);
   }
 
@@ -344,22 +336,10 @@ export class Session {
       answered = false;
     }
     if (turn !== this.turn) return;
-    if (answered && !account && signOutAsked()) {
-      this.ended('signed-out');
-      return;
-    }
-    // What was asked for an earlier sign-in, if anything, says nothing of this one.
-    if (account && !signOutAsked()) setSignOutAsked(false);
     this.onItsWay = false;
     this.hasAnswer.set(answered);
     this.known.set(account);
   }
-}
-
-/** Whether the server itself said no: another answer, or none, does not tell what it did. */
-function refused(error: unknown): boolean {
-  if (!(error instanceof HttpErrorResponse) || error.status === 401) return false;
-  return Math.floor(error.status / 100) === 4;
 }
 
 function same(one: SignedInAccount | null | undefined, other: SignedInAccount): boolean {

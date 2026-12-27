@@ -144,8 +144,8 @@ export class CreatePage {
 
   private untilSignOut<T>(opening: T, left: (value: T) => T): WritableSignal<T> {
     return linkedSignal<number, T>({
-      source: this.session.signOutsDone,
-      computation: (_done, previous) => (previous ? left(previous.value) : opening),
+      source: this.session.signOuts,
+      computation: (_signOuts, previous) => (previous ? left(previous.value) : opening),
     });
   }
 }
