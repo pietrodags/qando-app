@@ -15,116 +15,124 @@
   <strong class="emph date">{{ deadline() }}</strong>
   {{ 'vote.welcome.deadlineAfter' | transloco }}
 </p>
-<!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
-<div class="notices" *appUnfold="notice() as notice">
-  @if (ALERTS[notice]; as alert) {
-    <!--
-    It comes in answer to what the voter sent: an alert of its own, heard at once over any notice
-    before.
-    -->
-    <p
-      class="notice"
-      role="alert"
-      appSwap="cut"
-      [class.warn]="alert.warns"
-      [innerHTML]="alert.key | transloco"
-    ></p>
-  } @else {
-    <p
-      class="notice"
-      appSwap="cut"
-      [class.warn]="notice === 'unknownLink'"
-      [innerHTML]="'vote.welcome.' + notice | transloco"
-    ></p>
-  }
-</div>
+<!--
+As one part, drawn anew with each state of the email: a notice that folds over a field that unfolds
+would take the choices down and back up.
+-->
+<div class="voter">
+  @for (state of [emailState()]; track state) {
+    <div appSwap>
+      <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
+      <div class="notices" *appUnfold="notice() as notice">
+        @if (ALERTS[notice]; as alert) {
+          <!--
+          It comes in answer to what the voter sent: an alert of its own, heard at once over any
+          notice before.
+          -->
+          <p
+            class="notice"
+            role="alert"
+            appSwap="cut"
+            [class.warn]="alert.warns"
+            [innerHTML]="alert.key | transloco"
+          ></p>
+        } @else {
+          <p
+            class="notice"
+            appSwap="cut"
+            [class.warn]="notice === 'unknownLink'"
+            [innerHTML]="'vote.welcome.' + notice | transloco"
+          ></p>
+        }
+      </div>
 
-@if (event().voterIdentity === 'anonymous') {
-  <p class="anonymous">{{ 'vote.welcome.anonymous' | transloco }}</p>
-} @else {
-  <label class="name-label" for="voter-name">{{ 'vote.welcome.nameLabel' | transloco }}</label>
-  <input
-    #nameField
-    id="voter-name"
-    class="name"
-    type="text"
-    autocomplete="name"
-    [formField]="voterName"
-    [appCharacterLimit]="nameLimit"
-  />
-}
-@if (email(); as email) {
-  <div class="email">
-    @switch (email.kind) {
-      @case ('field') {
-        <div appSwap>
-          <label class="email-label" for="voter-email">{{
-            'vote.byEmail.emailLabel' | transloco
-          }}</label>
-          <input
-            #emailField
-            id="voter-email"
-            class="name"
-            type="email"
-            autocomplete="email"
-            autocapitalize="none"
-            spellcheck="false"
-            [placeholder]="'create.finish.emailPlaceholder' | transloco"
-            [value]="email.email"
-            [readOnly]="sending()"
-            [attr.aria-invalid]="emailRefused() ? 'true' : null"
-            [attr.aria-describedby]="emailRefused() ? 'voter-email-error' : 'voter-email-hint'"
-            (input)="typed($event)"
-          />
-          <!-- As tall as the hint or the email refused, whichever is taller: saying one in place
-               of the other moves nothing. -->
-          <div class="said">
-            <!-- The field is described by the sentences alone; the link closes the line, a space
-                 apart. -->
-            <p class="hint" [class.unseen]="emailRefused()">
-              <span id="voter-email-hint"
-                >{{ 'vote.byEmail.codeHint' | transloco }}
-                {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }} </span
-              ><app-privacy-link />
-            </p>
-            <p class="hint error unseen" aria-hidden="true">
-              {{ 'signIn.email.invalid' | transloco }}
-            </p>
-            @if (emailRefused()) {
-              <p id="voter-email-error" class="hint error" role="alert">
-                {{ 'signIn.email.invalid' | transloco }}
+      @if (event().voterIdentity === 'anonymous') {
+        <p class="anonymous">{{ 'vote.welcome.anonymous' | transloco }}</p>
+      } @else {
+        <label class="name-label" for="voter-name">{{
+          'vote.welcome.nameLabel' | transloco
+        }}</label>
+        <input
+          #nameField
+          id="voter-name"
+          class="name"
+          type="text"
+          autocomplete="name"
+          [formField]="voterName"
+          [appCharacterLimit]="nameLimit"
+        />
+      }
+      @if (email(); as email) {
+        <div class="email">
+          @switch (email.kind) {
+            @case ('field') {
+              <label class="email-label" for="voter-email">{{
+                'vote.byEmail.emailLabel' | transloco
+              }}</label>
+              <input
+                #emailField
+                id="voter-email"
+                class="name"
+                type="email"
+                autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
+                [placeholder]="'create.finish.emailPlaceholder' | transloco"
+                [value]="email.email"
+                [readOnly]="sending()"
+                [attr.aria-invalid]="emailRefused() ? 'true' : null"
+                [attr.aria-describedby]="emailRefused() ? 'voter-email-error' : 'voter-email-hint'"
+                (input)="typed($event)"
+              />
+              <!-- As tall as the hint or the email refused, whichever is taller: saying one in
+                   place of the other moves nothing. -->
+              <div class="said">
+                <!-- The field is described by the sentences alone; the link closes the line, a
+                     space apart. -->
+                <p class="hint" [class.unseen]="emailRefused()">
+                  <span id="voter-email-hint"
+                    >{{ 'vote.byEmail.codeHint' | transloco }}
+                    {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }} </span
+                  ><app-privacy-link />
+                </p>
+                <p class="hint error unseen" aria-hidden="true">
+                  {{ 'signIn.email.invalid' | transloco }}
+                </p>
+                @if (emailRefused()) {
+                  <p id="voter-email-error" class="hint error" role="alert">
+                    {{ 'signIn.email.invalid' | transloco }}
+                  </p>
+                }
+              </div>
+            }
+            @case ('read') {
+              <p class="email-read">{{ email.email }}</p>
+              <p class="other">
+                {{ 'vote.byEmail.notYours' | transloco }}
+                <button class="link" type="button" [disabled]="sending()" (click)="changeEmail()">
+                  {{ 'vote.byEmail.change' | transloco }}
+                </button>
+              </p>
+              @if (!email.confirmed) {
+                <p class="hint">
+                  {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
+                </p>
+              }
+            }
+            @case ('kept') {
+              <p class="other">
+                {{ 'vote.byEmail.notYou' | transloco }}
+                <button class="link" type="button" [disabled]="sending()" (click)="voteAsAnother()">
+                  {{ 'vote.byEmail.other' | transloco }}
+                </button>
               </p>
             }
-          </div>
+          }
         </div>
       }
-      @case ('read') {
-        <div appSwap>
-          <p class="email-read">{{ email.email }}</p>
-          <p class="other">
-            {{ 'vote.byEmail.notYours' | transloco }}
-            <button class="link" type="button" [disabled]="sending()" (click)="changeEmail()">
-              {{ 'vote.byEmail.change' | transloco }}
-            </button>
-          </p>
-          <p class="hint" *appUnfold="!email.confirmed">
-            {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
-          </p>
-        </div>
-      }
-      @case ('kept') {
-        <div appSwap>
-          <p class="other">
-            {{ 'vote.byEmail.notYou' | transloco }}
-            <button class="link" type="button" [disabled]="sending()" (click)="voteAsAnother()">
-              {{ 'vote.byEmail.other' | transloco }}
-            </button>
-          </p>
-        </div>
-      }
-    }
-  </div>
-}
+    </div>
+  }
+</div>
 
 <div class="choices">
   <button class="choice flexible" type="button" [disabled]="!canVote()" (click)="press(quickVote)">

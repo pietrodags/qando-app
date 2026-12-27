@@ -13,6 +13,7 @@ export function eventOn(dates: readonly string[], timeZone = 'Europe/Madrid'): o
     deadline: '2026-12-20',
     timeZone,
     anonymous: false,
+    voterIdentity: 'named',
     state: 'open',
     confirmedOption: null,
     options: dates.map((date) => ({

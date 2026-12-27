@@ -103,10 +103,17 @@
   line-height: var(--q-lh-normal);
 }
 
-.email {
+.voter {
   display: flex;
   flex-direction: column;
+}
+
+.email {
   margin-top: var(--q-space-8);
+
+  .name::placeholder {
+    font-weight: var(--q-fw-regular);
+  }
 }
 
 .email-label {

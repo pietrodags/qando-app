@@ -39,6 +39,7 @@ test('every step of the voting page has the same salmon dot beside its label', a
         deadline: '2026-07-01',
         timeZone: 'Europe/Madrid',
         anonymous: false,
+        voterIdentity: 'named',
         state: 'open',
         options: [
           { id: crypto.randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null },

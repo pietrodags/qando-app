@@ -100,6 +100,11 @@ export class VoteWelcome {
   protected readonly nameLimit = VOTER_NAME_MAX_LENGTH;
 
   protected readonly ALERTS = ALERTS;
+  protected readonly emailState = computed<string>(() => {
+    const email = this.email();
+    if (email === null) return 'unasked';
+    return email.kind === 'read' && email.confirmed ? 'confirmed' : email.kind;
+  });
   protected readonly emailFailureKeys = computed(
     () => EMAIL_FAILURE_KEYS[this.emailFailure()?.of ?? 'code'],
   );

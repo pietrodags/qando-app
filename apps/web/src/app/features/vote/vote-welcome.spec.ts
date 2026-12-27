@@ -115,7 +115,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'alreadyVoted');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Ya has votado. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
     );
@@ -145,7 +145,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'optionsChanged');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice.warn');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice.warn');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Las opciones han cambiado: vuelve a marcar tus preferencias.',
     );
@@ -163,7 +163,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'unknownLink');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .notices > .notice.warn');
+    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice.warn');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'No encontramos ningún voto con este enlace. Comprueba que lo has copiado entero, o vota aquí.',
     );
@@ -684,7 +684,7 @@ describe('VoteWelcome', () => {
       fixture.componentRef.setInput('notice', 'emailVoted');
       await fixture.whenStable();
 
-      const notice = element(fixture).querySelector('.deadline + .notices > .notice');
+      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
       expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
         'Ya has votado con este email. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
       );
@@ -699,7 +699,7 @@ describe('VoteWelcome', () => {
       fixture.componentRef.setInput('notice', 'emailLost');
       await fixture.whenStable();
 
-      const notice = element(fixture).querySelector('.deadline + .notices > .notice.warn');
+      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice.warn');
       expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
         'Tu voto no se ha enviado. Vuelve a confirmar tu email para votar.',
       );
