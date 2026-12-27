@@ -240,7 +240,7 @@ describe('VotePage', () => {
         };
         if (status === 201) {
           request.flush(
-            { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
+            { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
             { status, statusText: 'Created' },
           );
         } else if (status === 429) {
@@ -638,7 +638,7 @@ describe('VotePage', () => {
           },
         });
         request.flush(
-          { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
+          { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
           { status: 201, statusText: 'Created' },
         );
       });
@@ -1333,7 +1333,7 @@ describe('VotePage', () => {
       };
       expect(send.request.body).toEqual({ name: 'Luis', votes });
       send.flush(
-        { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
+        { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
         { status: 201, statusText: 'Created' },
       );
       await settled(fixture);

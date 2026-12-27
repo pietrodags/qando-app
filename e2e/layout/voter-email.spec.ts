@@ -56,7 +56,7 @@ async function open(page: Page, { account, kept, found }: Known = {}): Promise<v
     route.fulfill({ json: { vote: found ?? null } }),
   );
   await page.route(`${eventApi}/participations`, (route) =>
-    route.fulfill({ status: 201, json: { participationId: randomUUID(), repeated: false } }),
+    route.fulfill({ status: 201, json: { participationId: randomUUID() } }),
   );
   await page.route(`${eventApi}/participations/mine`, (route) =>
     route.fulfill({ json: kept ?? EVAS }),

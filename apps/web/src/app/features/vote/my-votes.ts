@@ -39,8 +39,8 @@ export type StoredVote =
  * A vote is guarded by a token this browser creates and keeps per event before the first send, so a
  * retry, a double click or a reload after a lost answer sends the same token and the API stores one
  * vote. The API says when it had one already (its answer was lost, or another tab sent it), which
- * is then edited: the answers sent last stand. A vote is edited at once only when the voter has
- * seen it.
+ * is then edited: the answers sent last stand. Only a private link's vote and one the voter knows
+ * of are edited at once.
  */
 @Service()
 export class MyVotes {
@@ -197,6 +197,7 @@ export class MyVotes {
     const own = this.unshown.get(eventId);
     if (own?.token != null && own.name !== undefined && sameVoterName(own.name, name)) {
       this.links.delete(eventId);
+      this.used.set(eventId, own.token);
       this.existing.add(eventId);
       return own.token;
     }

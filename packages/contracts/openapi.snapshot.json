@@ -155,10 +155,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The new vote-edit token. Sending it again stores no second vote and gets the same answer."
+              "description": "The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
             },
             "required": true,
-            "description": "The new vote-edit token. Sending it again stores no second vote and gets the same answer."
+            "description": "The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
           }
         ],
         "requestBody": {
@@ -3736,13 +3736,13 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "repeated": {
+            "description": "Only when a send with this token had stored the vote before: it stays as it was, and an edit replaces it.",
             "type": "boolean",
-            "description": "Whether a send with this token had stored the vote before: it stays as it was, and an edit replaces it."
+            "const": true
           }
         },
         "required": [
-          "participationId",
-          "repeated"
+          "participationId"
         ],
         "additionalProperties": false,
         "description": "The vote stored with this token."

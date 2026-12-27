@@ -118,7 +118,7 @@ async function castVote(
   publicId: string,
   token: string,
   input: VoteInput,
-): Promise<Refusal | ({ readonly status: 'cast' } & VoteCast)> {
+): Promise<Refusal | { readonly status: 'cast'; readonly answer: VoteCast }> {
   const tokenHash = hashCapabilityToken(token);
   return participations.transaction(async (ballot) => {
     const lookup = await ballot.event(publicId);
@@ -138,7 +138,7 @@ async function castVote(
     const accepted = accept(event, now(), input);
     if (accepted.status !== 'valid') return accepted;
     const participationId = await ballot.add(event.id, tokenHash, accepted.vote, email);
-    if (participationId !== undefined) return { status: 'cast', participationId, repeated: false };
+    if (participationId !== undefined) return { status: 'cast', answer: { participationId } };
     const meanwhile = await ballot.participation(tokenHash);
     return meanwhile ? repeatedCast(meanwhile, event) : { status: 'already-voted' };
   });
@@ -146,7 +146,7 @@ async function castVote(
 
 function repeatedCast(participation: StoredParticipation, event: StoredVotingEvent) {
   return participation.eventId === event.id
-    ? ({ status: 'cast', participationId: participation.id, repeated: true } as const)
+    ? ({ status: 'cast', answer: { participationId: participation.id, repeated: true } } as const)
     : ({ status: 'rejected', problems: [{ code: 'VOTE_TOKEN_TAKEN' }] } as const);
 }
 
@@ -334,8 +334,7 @@ export function participationsRouter(participations: Participations, now: () => 
         read.body,
       );
       if (outcome.status === 'cast') {
-        const { participationId, repeated } = outcome;
-        response.status(201).json({ participationId, repeated });
+        response.status(201).json(outcome.answer);
         return;
       }
       const refused = refusalAnswer(outcome);

@@ -82,7 +82,7 @@ async function fetchFromApi(input: string | URL | Request, init?: RequestInit): 
   if (answer instanceof Error) throw answer;
   if (answer) return json(answer.status, answer.body ?? {}, answer.headers);
   if (request.method === 'GET') return json(200, api.event);
-  return json(201, { participationId: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', repeated: false });
+  return json(201, { participationId: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d' });
 }
 
 function run(...args: string[]): Promise<number> {
@@ -346,9 +346,9 @@ describe('demoVotes', () => {
   ])('stops at the vote qando does not take: $message', async ({ answer, message }) => {
     api.answers = [
       { status: 200, body: event() },
-      { status: 201, body: { participationId: ids[0], repeated: false } },
+      { status: 201, body: { participationId: ids[0] } },
     ];
-    api.answers.push({ status: 201, body: { participationId: ids[1], repeated: false } }, answer);
+    api.answers.push({ status: 201, body: { participationId: ids[1] } }, answer);
     expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen, Javier')).toBe(1);
 
     expect(printed.slice(-3)).toEqual([
@@ -393,7 +393,7 @@ describe('demoVotes', () => {
   ])(
     'stops when the answers keep being lost, saying the vote may be stored: $reason',
     async ({ lost, reason }) => {
-      const stored = { status: 201, body: { participationId: ids[0], repeated: false } };
+      const stored = { status: 201, body: { participationId: ids[0] } };
       api.answers = [{ status: 200, body: event() }, stored, lost, lost, lost, lost];
       expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen')).toBe(1);
 
@@ -416,7 +416,7 @@ describe('demoVotes', () => {
   ])(
     'still says a vote may be stored when it stops after a lost answer: $reason',
     async ({ answer, reason }) => {
-      const stored = { status: 201, body: { participationId: ids[0], repeated: false } };
+      const stored = { status: 201, body: { participationId: ids[0] } };
       api.answers = [{ status: 200, body: event() }, stored, { status: 502, body: '' }, answer];
       expect(await run(LINK, '--names', 'Lucía, Marcos, Carmen')).toBe(1);
 

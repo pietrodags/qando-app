@@ -73,7 +73,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     const sent = votes.cast('k3Jd9', vote);
     await settle();
     const cast = httpTesting.expectOne(`${event}/participations`);
-    cast.flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
+    cast.flush({ participationId }, { status: 201, statusText: 'Created' });
     const { updated } = await sent;
     return { token: tokenOf(cast), updated };
   }

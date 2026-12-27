@@ -566,7 +566,7 @@ describe('a vote in an event that asks for the email', () => {
 
     const again = await cast(phone);
 
-    expect([first.status, first.body]).toMatchObject([201, { repeated: false }]);
+    expect(first.body).not.toHaveProperty('repeated');
     expect(again.status).toBe(201);
     expect(again.body).toEqual({ ...(first.body as object), repeated: true });
     expect(participations).toHaveLength(1);

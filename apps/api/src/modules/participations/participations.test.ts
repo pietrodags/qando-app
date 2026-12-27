@@ -64,7 +64,7 @@ describe('POST /api/public/events/:id/participations', () => {
     const response = await vote(luisVote);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ participationId: participations[0]?.id, repeated: false });
+    expect(response.body).toEqual({ participationId: participations[0]?.id });
     expect(participations).toEqual([
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,

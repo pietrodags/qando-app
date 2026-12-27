@@ -39,7 +39,7 @@ describe('ApiClient', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('x-vote-token')).toBe(token);
     expect(request.request.body).toEqual({ name: 'Luis', votes: { a: 'available' } });
-    request.flush({ participationId, repeated: false });
+    request.flush({ participationId });
   });
 
   it('answers the success body of the contract', async () => {
@@ -47,9 +47,9 @@ describe('ApiClient', () => {
 
     httpTesting
       .expectOne('/api/public/events/k3%2FJd9/participations')
-      .flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
+      .flush({ participationId }, { status: 201, statusText: 'Created' });
 
-    await expect(sent).resolves.toEqual({ participationId, repeated: false });
+    await expect(sent).resolves.toEqual({ participationId });
   });
 
   it('fails when the success body breaks the contract', async () => {
@@ -103,9 +103,9 @@ describe('ApiClient', () => {
       const request = httpTesting.expectOne('/api/public/events/k3%2FJd9/participations');
 
       await vi.advanceTimersByTimeAsync(9_999);
-      request.flush({ participationId, repeated: false });
+      request.flush({ participationId });
 
-      await expect(sent).resolves.toEqual({ participationId, repeated: false });
+      await expect(sent).resolves.toEqual({ participationId });
     });
 
     it('waits for the answer as long as it takes when given none', async () => {
@@ -114,9 +114,9 @@ describe('ApiClient', () => {
 
       await vi.advanceTimersByTimeAsync(3_600_000);
       expect(request.cancelled).toBe(false);
-      request.flush({ participationId, repeated: false });
+      request.flush({ participationId });
 
-      await expect(sent).resolves.toEqual({ participationId, repeated: false });
+      await expect(sent).resolves.toEqual({ participationId });
     });
   });
 });

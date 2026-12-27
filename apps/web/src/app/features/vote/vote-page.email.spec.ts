@@ -237,7 +237,7 @@ describe('VotePage, in an event that asks for the email', () => {
     const confirmation = await answer('/voter-email', { vote: null });
     expect(confirmation.body).toEqual({ email: 'eva@example.com', code: '482915' });
     expect(text()).toContain('Comprobando…');
-    const vote = await answer('/participations', { participationId, repeated: false }, 201);
+    const vote = await answer('/participations', { participationId }, 201);
 
     expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
     expect(vote.headers.get('x-vote-token')).toBe(confirmation.headers.get('x-vote-token'));
@@ -257,7 +257,7 @@ describe('VotePage, in an event that asks for the email', () => {
     expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
 
     await sendConfirmed();
-    const vote = await answer('/participations', { participationId, repeated: false }, 201);
+    const vote = await answer('/participations', { participationId }, 201);
     expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
     expect(text()).toContain('¡Hecho!');
   });
@@ -299,7 +299,7 @@ describe('VotePage, in an event that asks for the email', () => {
     expect(text()).toContain('No se ha podido comprobar el código.');
     await press(/Reintentar/);
     await answer('/voter-email', { vote: null });
-    await answer('/participations', { participationId, repeated: false }, 201);
+    await answer('/participations', { participationId }, 201);
     expect(text()).toContain('¡Hecho!');
   });
 
@@ -409,7 +409,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await press(quick);
       const confirmation = await answer('/voter-email', { vote: null });
       expect(confirmation.body).toEqual({ email: 'ana@example.com' });
-      const vote = await answer('/participations', { participationId, repeated: false }, 201);
+      const vote = await answer('/participations', { participationId }, 201);
 
       expect(vote.body).toEqual({ name: 'Ana', votes: { [optionId]: 'available' } });
       expect(text()).toContain('¡Hecho!');
@@ -493,7 +493,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await signOutElsewhere(now);
       await sendConfirmed();
 
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Ana' });
     });
 
@@ -511,7 +511,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await type('sign-in-code', '482915');
       await answer('/voter-email', { vote: null });
 
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Ana' });
     });
 
@@ -523,7 +523,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await signOutElsewhere();
       confirmation.flush({ vote: null });
 
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Ana' });
     });
   });
@@ -640,7 +640,7 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(text()).toContain('No se ha podido enviar tu voto. Inténtalo de nuevo.');
       await press(quick);
       expect(text()).not.toContain('No se ha podido enviar tu voto.');
-      await answer('/participations', { participationId, repeated: false }, 201);
+      await answer('/participations', { participationId }, 201);
       expect(text()).toContain('¡Hecho!');
     });
 
@@ -767,7 +767,7 @@ describe('VotePage, in an event that asks for the email', () => {
 
       await type('sign-in-code', '482915');
       await answer('/voter-email', { vote: null });
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Eva', votes: { [optionId]: 'available' } });
     });
 
@@ -784,7 +784,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await answer('/voter-email', { vote: null });
       await sendConfirmed();
 
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toEqual({ name: 'Luis', votes: { [optionId]: 'available' } });
     });
 
@@ -814,7 +814,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await type('sign-in-code', '482915');
       await answer('/voter-email', { vote: null });
 
-      const sent = await answer('/participations', { participationId, repeated: false }, 201);
+      const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Ana' });
     });
 
@@ -989,7 +989,7 @@ describe('VotePage, in an event that asks for the email', () => {
 
       await goToPadel();
       field('voter-name')?.focus();
-      vote.flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
+      vote.flush({ participationId }, { status: 201, statusText: 'Created' });
       await settle();
       await fixture.whenStable();
 

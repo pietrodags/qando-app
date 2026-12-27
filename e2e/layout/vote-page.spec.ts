@@ -65,7 +65,6 @@ const manyOverlapping = {
   ],
 };
 
-/** Opens the voting page, answering the API with `shown`; returns the votes it sends. */
 async function open(page: Page, shown: object = event): Promise<unknown[]> {
   const sent: unknown[] = [];
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
@@ -74,7 +73,7 @@ async function open(page: Page, shown: object = event): Promise<unknown[]> {
   );
   await page.route(`**/api/public/events/${participationId}/participations`, async (route) => {
     sent.push(route.request().postDataJSON());
-    await route.fulfill({ status: 201, json: { participationId: randomUUID(), repeated: false } });
+    await route.fulfill({ status: 201, json: { participationId: randomUUID() } });
   });
   await page.goto(`/vote/${participationId}`);
   await expect(page.getByRole('heading', { name: 'Cena de verano' })).toBeVisible();

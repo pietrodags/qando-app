@@ -36,12 +36,15 @@ describe('MyVotes', () => {
     return TestBed.runInInjectionContext(() => new MyVotes());
   }
 
-  async function answer(eventId: string, status = 201, repeated = false): Promise<string> {
+  async function answer(eventId: string, status = 201, repeated?: true): Promise<string> {
     await settle();
     const request = httpTesting.expectOne(`/api/public/events/${eventId}/participations`);
     const token = request.request.headers.get('x-vote-token') ?? '';
     if (status === 201)
-      request.flush({ participationId, repeated }, { status, statusText: 'Created' });
+      request.flush(
+        { participationId, ...(repeated && { repeated }) },
+        { status, statusText: 'Created' },
+      );
     else request.flush(null, { status, statusText: 'Error' });
     return token;
   }
@@ -55,7 +58,7 @@ describe('MyVotes', () => {
     expect(request.request.body).toEqual(vote);
     const token = request.request.headers.get('x-vote-token') ?? '';
     expect(token).toMatch(TOKEN);
-    request.flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
+    request.flush({ participationId }, { status: 201, statusText: 'Created' });
 
     await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${token}`);
   });
@@ -182,7 +185,10 @@ describe('MyVotes', () => {
       const [token, ...others] = casts.map(({ request }) => request.headers.get('x-vote-token'));
       expect(others).toEqual([token]);
       casts.forEach((cast, at) => {
-        cast.flush({ participationId, repeated: at > 0 }, { status: 201, statusText: 'Created' });
+        cast.flush(
+          { participationId, ...(at > 0 && { repeated: true }) },
+          { status: 201, statusText: 'Created' },
+        );
       });
       await settle();
       const edit = httpTesting.expectOne(mine);
@@ -516,6 +522,22 @@ describe('MyVotes', () => {
         void votes.cast('k3Jd9', vote);
 
         expect(await answer('k3Jd9')).not.toBe(BROWSER_TOKEN);
+      });
+
+      it('retries the edit of the browser’s vote with its token, whatever another tab stored', async () => {
+        const votes = await openedPartialLink({ name: 'Luis', votes: {} });
+        const failed = votes.cast('k3Jd9', vote);
+        await settle();
+        httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+        await expect(failed).rejects.toBeDefined();
+        localStorage.setItem('qando.voteToken.k3Jd9', 'CCCCCCCCCCCCCCCCCCCCCC');
+
+        void votes.cast('k3Jd9', vote);
+        await settle();
+
+        const edit = httpTesting.expectOne(mine);
+        expect(edit.request.headers.get('x-vote-token')).toBe(BROWSER_TOKEN);
+        edit.flush(vote);
       });
 
       it('retries a new vote with its own token', async () => {
