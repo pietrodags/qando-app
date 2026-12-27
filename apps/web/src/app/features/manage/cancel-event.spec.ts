@@ -2,10 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { CancelEvent } from './cancel-event';
-import { EventManagement, type Management } from './event-management';
+import type { Management } from './event-management';
 import cancelStyles from './cancel-event.scss' with { loader: 'text' };
 import questionStyles from '../../../styles/_question.scss' with { loader: 'text' };
 
@@ -57,7 +58,7 @@ describe('CancelEvent', () => {
   });
 
   async function render(): Promise<void> {
-    TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
+    TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
   }

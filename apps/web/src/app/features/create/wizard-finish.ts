@@ -164,10 +164,9 @@ export class WizardFinish {
   private readonly nameWrong = computed<boolean>(
     () => this.asksName() && organizerNameProblem(this.nameTyped()) !== undefined,
   );
-  private readonly noAddress = computed<boolean>(
-    () => !signInCodeBodySchema.safeParse({ email: this.ending().email }).success,
+  private readonly emailWrong = computed<boolean>(
+    () => this.nobodySignedIn() && !isAddress(this.ending().email),
   );
-  private readonly emailWrong = computed<boolean>(() => this.nobodySignedIn() && this.noAddress());
 
   protected readonly fields = form(
     this.ending,
@@ -328,8 +327,6 @@ export class WizardFinish {
       this.toaster.show(this.transloco.translate('shell.signOutFailed'));
       return;
     }
-    this.ending.update((ending) => ({ ...ending, email: '' }));
-    this.setName('');
     this.failed.set(false);
     this.codeError.set(null);
     this.toaster.show(this.transloco.translate('shell.signedOut'));
@@ -359,6 +356,8 @@ export class WizardFinish {
     // The account on screen as "Crear" was pressed: with one, the form did not check the email.
     const shown = this.account();
     const emailAsked = this.nobodySignedIn();
+    // Another tab's sign-out takes it from the field, not from who has just pressed "Crear".
+    const { email } = this.ending();
     const signOuts = this.session.signOuts();
     const account = (await this.session.signedIn()) ? this.account() : null;
     if (account) {
@@ -385,13 +384,13 @@ export class WizardFinish {
     if ((account || !emailAsked) && this.session.signOuts() !== signOuts) return null;
     const expired = account ?? shown;
     // Pressed before it was known who is signed in: the form did not check the email.
-    if (!expired && this.noAddress()) {
+    if (!expired && !isAddress(email)) {
       if (this.nobodySignedIn()) this.refuse();
       else this.failed.set(true);
       return null;
     }
     if (!expired) {
-      await this.sendCode(this.ending().email, false);
+      await this.sendCode(email, false);
       return null;
     }
     this.ending.update((ending) => ({ ...ending, email: expired.email }));
@@ -464,7 +463,7 @@ export class WizardFinish {
       dates: this.selection(),
       ending: this.ending(),
     });
-    const token = this.tokens.toSend(idempotencyKey, account.email);
+    const token = this.tokens.toSend(idempotencyKey);
     try {
       if (this.asksName()) {
         this.naming.set(true);
@@ -491,6 +490,10 @@ export class WizardFinish {
       return 'failed';
     }
   }
+}
+
+function isAddress(email: string): boolean {
+  return signInCodeBodySchema.safeParse({ email }).success;
 }
 
 function inSeconds(seconds: number): number {

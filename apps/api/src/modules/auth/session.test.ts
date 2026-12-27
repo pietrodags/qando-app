@@ -17,7 +17,7 @@ function readSessions(fail = false): Sessions & { reads: number } {
       sessions.reads += 1;
       if (fail) throw new Error('database down');
       const read = await testSessions.read(headers);
-      return headers.cookie === `${testSessionCookie}=ana`
+      return headers.cookie?.split('; ').includes(`${testSessionCookie}=ana`)
         ? {
             account: { id: 'account-1', name: 'Ana', email: 'ana@example.com' },
             renewedCookies: renewed,
@@ -61,8 +61,40 @@ describe('GET /api/auth/session', () => {
       .set('Cookie', `${testSessionCookie}=ana`);
 
     expect(response.headers['set-cookie']).toContainEqual(
-      expect.stringMatching(/^qando\.signed_in=1; .*; Secure; SameSite=Lax$/),
+      expect.stringMatching(/^qando\.signed_in=[\w-]{22}; .*; Secure; SameSite=Lax$/),
     );
+  });
+
+  it.each([
+    ['', 'dGhlIG1hcmsgb2YgYW5h_-'],
+    ['a=b; ', 'dGhlIG1hcmsgb2YgYW5h_-'],
+    // The mark of a sign-in made with an earlier version.
+    ['', '1'],
+  ])('leaves its mark as the browser has it: %s%s', async (before, mark) => {
+    const response = await request(appWith(readSessions()))
+      .get('/api/auth/session')
+      .set('Cookie', `${before}qando.signed_in=${mark}; ${testSessionCookie}=ana`);
+
+    expect(response.headers['set-cookie']).toEqual([
+      ...renewed,
+      expect.stringMatching(
+        new RegExp(`^qando\\.signed_in=${mark}; Max-Age=7776000; Path=/; .*; SameSite=Lax$`),
+      ),
+    ]);
+  });
+
+  it.each([
+    'other.qando.signed_in=dGhlIG1hcmsgb2YgYW5h_-',
+    'qando.signed_in.other=dGhlIG1hcmsgb2YgYW5h_-',
+    'qando.signed_in=',
+    'qando.signed_in=not a mark',
+  ])('takes no other cookie for its mark: %s', async (cookie) => {
+    const response = await request(appWith(readSessions()))
+      .get('/api/auth/session')
+      .set('Cookie', `${cookie}; ${testSessionCookie}=ana`);
+
+    expect(response.headers['set-cookie']).toEqual([...renewed, markSet]);
+    expect(response.headers['set-cookie']?.at(-1)).not.toContain('dGhlIG1hcmsgb2YgYW5h_-');
   });
 
   it('answers null to a browser without a session, reading nothing', async () => {

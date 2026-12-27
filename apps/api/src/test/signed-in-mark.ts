@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
 export const markSet: unknown = expect.stringMatching(
-  /^qando\.signed_in=1; Max-Age=7776000; Path=\/; Expires=[^;]+; SameSite=Lax$/,
+  /^qando\.signed_in=[\w-]{22}; Max-Age=7776000; Path=\/; Expires=[^;]+; SameSite=Lax$/,
 );
 
 export const markCleared =

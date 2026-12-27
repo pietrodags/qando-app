@@ -9,6 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
+import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
@@ -60,7 +61,8 @@ export class Session {
   private readonly signOutCount = signal(0);
   /**
    * Grows as the person asks to end the session, signing out or deleting the account, here or in
-   * another tab, and again once it has ended: a session found ended meanwhile did not expire.
+   * another tab, and again once it has ended: a session found ended meanwhile did not expire, and
+   * what a page holds of the person goes as it is asked.
    */
   readonly signOuts = this.signOutCount.asReadonly();
 
@@ -87,7 +89,22 @@ export class Session {
     page.addEventListener('visibilitychange', look);
     window.addEventListener('focus', look);
     window.addEventListener('online', look);
+    // A page the browser gives back as it was left, on going back to it, may have missed what the
+    // other tabs said meanwhile.
+    let lastSeen: string | null = null;
+    const leave = () => {
+      lastSeen = lastSignOut();
+    };
+    const comeBack = ({ persisted }: PageTransitionEvent) => {
+      if (!persisted || lastSignOut() === lastSeen) return;
+      this.forget('signed-out');
+      look();
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', comeBack);
     destroyRef.onDestroy(() => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', comeBack);
       page.removeEventListener('visibilitychange', look);
       window.removeEventListener('focus', look);
       window.removeEventListener('online', look);
@@ -96,7 +113,7 @@ export class Session {
     const tabs = this.otherTabs;
     if (!tabs) return;
     tabs.onmessage = ({ data }: MessageEvent<unknown>) => {
-      if (data === 'signing-out') this.countSignOut();
+      if (data === 'signing-out') this.personIsLeaving();
       if (data === 'signed-out' || data === 'expired') {
         this.forget(data);
         look();
@@ -122,7 +139,7 @@ export class Session {
 
   async signOut(): Promise<void> {
     this.signingOut();
-    await this.api.send(signOutEndpoint, { params: {} });
+    await this.api.send(signOutEndpoint, { params: {}, within: CHANGE_TIME_LIMIT_MS });
     this.ended('signed-out');
   }
 
@@ -159,7 +176,7 @@ export class Session {
   /**
    * Answers how many events went with the account, or null when the server knew no session any more
    * (it ended elsewhere, or an earlier try deleted the account and its answer was lost), forgotten
-   * all the same. Rejects, with nothing forgotten, when it was not deleted, its answer was lost or
+   * all the same. Rejects, with the account kept, when it was not deleted, its answer was lost or
    * it took over `CHANGE_TIME_LIMIT_MS`.
    */
   async deleteAccount(code: string): Promise<number | null> {
@@ -230,8 +247,8 @@ export class Session {
   }
 
   /**
-   * Null when the server knew no session any more (`401`), which this browser then forgets as when
-   * signing out. A `401` that arrives once the session was asked again, found again or forgotten
+   * Null when the server knew no session any more (`401`), which this browser then forgets as
+   * expired. A `401` that arrives once the session was asked again, found again or forgotten
    * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
    */
   private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
@@ -246,18 +263,25 @@ export class Session {
     }
   }
 
-  /** What the server refuses because of it may be answered before it is. */
+  /**
+   * Before the request is sent: its answer may be lost with the session ended, and what the server
+   * refuses because of it may be answered first.
+   */
   private signingOut(): void {
-    this.countSignOut();
+    rememberSignOut();
+    this.managementTokens.forgetStored();
+    this.personIsLeaving();
     this.otherTabs?.postMessage('signing-out' satisfies SessionChange);
   }
 
-  private countSignOut(): void {
+  private personIsLeaving(): void {
+    this.managementTokens.forgetInThisTab();
     this.signOutCount.update((count) => count + 1);
   }
 
   private ended(how: SessionEnd): void {
     this.forget(how);
+    if (how === 'signed-out') rememberSignOut();
     this.managementTokens.forgetStored();
     removeSignedInMark();
     this.otherTabs?.postMessage(how satisfies SessionChange);
@@ -268,11 +292,11 @@ export class Session {
    * one that slept hears it late: a new session may have been opened since.
    */
   private forget(how: SessionEnd): void {
-    if (how === 'signed-out') this.countSignOut();
+    if (how === 'signed-out') this.personIsLeaving();
+    else this.managementTokens.forgetInThisTab();
     this.turn++;
     this.onItsWay = false;
     this.hasAnswer.set(true);
-    this.managementTokens.forgetInThisTab();
     this.known.set(null);
   }
 

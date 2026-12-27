@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { rememberSignOut } from '../../core/auth/last-sign-out';
 import { NO_DATES } from './date-selection';
 import type { DayTimes } from './day-times';
 import { NO_ENDING, type WizardDraft, WizardDrafts, newDraft } from './wizard-draft';
@@ -266,6 +267,68 @@ describe('the wizard draft', () => {
 
     drafts().keep({ ...left, details: { ...left.details, organizerName: 'A' } });
     expect(drafts().opening().step).toBe(left.step);
+  });
+
+  describe('once somebody has signed out of this browser', () => {
+    const nobodys: WizardDraft = {
+      ...left,
+      details: { organizerName: '', nameFor: '', title: 'Cena de verano' },
+      ending: { ...left.ending, email: '' },
+      code: null,
+    };
+
+    it('opens with the event, and without who was making it', () => {
+      drafts().keep(left);
+
+      rememberSignOut();
+
+      expect(drafts().opening()).toEqual(nobodys);
+      expect(drafts().opening()).toEqual(nobodys);
+    });
+
+    it('opens as it was left when it was kept since', () => {
+      rememberSignOut();
+      drafts().keep(left);
+
+      expect(drafts().opening()).toEqual(left);
+    });
+
+    it('takes who was making it away for good when its event is sent since', () => {
+      drafts().keep(left);
+      rememberSignOut();
+
+      drafts().toSend(left);
+
+      expect(drafts().opening()).toEqual(nobodys);
+    });
+
+    it('is half made no more when it held an email alone', () => {
+      drafts().keep({ ...newDraft(), ending: { ...NO_ENDING, email: 'ana@example.com' } });
+      expect(drafts().halfMade()).toEqual({ title: null });
+
+      rememberSignOut();
+
+      expect(drafts().halfMade()).toBeNull();
+    });
+
+    it('is the same event when it is sent again', () => {
+      drafts().keep(left);
+      const before = send(left);
+
+      rememberSignOut();
+
+      expect(send(drafts().opening())).toBe(before);
+    });
+
+    it('is not taken for one kept before by a tab of an earlier version, where nobody has signed out', () => {
+      drafts().keep(left);
+      const key = sessionStorage.key(0) ?? '';
+      const earlier = JSON.parse(sessionStorage.getItem(key) ?? '') as { lastSignOut?: null };
+      delete earlier.lastSignOut;
+      sessionStorage.setItem(key, JSON.stringify(earlier));
+
+      expect(drafts().opening()).toEqual(left);
+    });
   });
 
   describe('the event half made', () => {

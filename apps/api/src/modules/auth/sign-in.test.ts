@@ -287,6 +287,24 @@ describe('POST /api/auth/sign-in', () => {
     expect(tried).toEqual([{ email: 'ana@example.com', code: '482915' }]);
   });
 
+  it('marks each sign-in apart, whatever mark the browser has', async () => {
+    const app = appWith(fakeCodes().codes);
+    const marks: (string | undefined)[] = [];
+
+    for (const code of ['482915', '482916']) {
+      const response = await signIn(app, { email: 'ana@example.com', code }).set(
+        'Cookie',
+        `qando.signed_in=${marks.at(-1) ?? 'dGhlIG1hcmsgb2YgYW5h_-'}`,
+      );
+      marks.push(/^qando\.signed_in=([^;]+);/.exec(response.get('Set-Cookie')?.at(-1) ?? '')?.[1]);
+    }
+
+    expect(marks[0]).toMatch(/^[\w-]{22}$/);
+    expect(marks[0]).not.toBe('dGhlIG1hcmsgb2YgYW5h_-');
+    expect(marks[1]).toMatch(/^[\w-]{22}$/);
+    expect(marks[1]).not.toBe(marks[0]);
+  });
+
   it('tells a wrong code with the attempts left', async () => {
     const { codes } = fakeCodes('sent', { status: 'wrong-code', attemptsLeft: 4 });
 

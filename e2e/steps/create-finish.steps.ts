@@ -444,6 +444,12 @@ When('the answer held back arrives', async ({ page, myEvent }) => {
   await Promise.race([response.finished(), page.waitForTimeout(1_000)]);
 });
 
+Then('this browser keeps no management link of the event created', async ({ page }) => {
+  await expect(done(page)).toBeVisible();
+  const kept = await page.evaluate(() => Object.keys(localStorage));
+  expect(kept.filter((key) => key.startsWith('qando.managementToken.'))).toEqual([]);
+});
+
 Then('this browser keeps no way into the event', async ({ page, myEvent }) => {
   if (!myEvent.heldBack) throw new Error('No answer is held back');
   const { id, token } = myEvent.heldBack;

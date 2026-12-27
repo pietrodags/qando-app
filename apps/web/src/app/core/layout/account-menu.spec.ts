@@ -530,7 +530,7 @@ describe('AccountMenu', () => {
   describe('"Cerrar sesión"', () => {
     it('signs out, opens the home page and says "Has cerrado sesión."', async () => {
       await render();
-      TestBed.inject(ManagementTokens).keep('k3Jd9', 'token-of-cena');
+      TestBed.inject(ManagementTokens).claim('k3Jd9', 'token-of-cena-de-verano');
       await open();
 
       item('Cerrar sesión').click();

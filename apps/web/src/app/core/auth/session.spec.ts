@@ -6,6 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { Session } from './session';
 
@@ -237,14 +238,13 @@ describe('Session', () => {
     it('ends the session on the server, then forgets the account and every management link', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       localStorage.setItem('qando.voteToken.k3Jd9', 'vote-token');
 
       const signedOut = session.signOut();
       const request = httpTesting.expectOne(signOutUrl);
       expect(request.request.method).toBe('POST');
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
       request.flush({ signedOut: true });
       await signedOut;
 
@@ -257,7 +257,7 @@ describe('Session', () => {
     it('keeps no management link of an event answered afterwards', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('key-of-cena', ana.email);
+      const token = tokens.toSend('key-of-cena');
 
       const signedOut = session.signOut();
       httpTesting.expectOne(signOutUrl).flush({ signedOut: true });
@@ -265,13 +265,11 @@ describe('Session', () => {
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
-      expect(tokens.toSend('key-of-cena', ana.email)).not.toBe(token);
+      expect(tokens.toSend('key-of-cena')).not.toBe(token);
     });
 
-    it('fails, keeping the account and the links, when the server could not end the session', async () => {
+    it('fails, keeping the account, when the server could not end the session', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
 
       const signedOut = session.signOut();
       httpTesting
@@ -283,7 +281,6 @@ describe('Session', () => {
 
       await expect(signedOut).rejects.toMatchObject({ status: 500 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -333,6 +330,167 @@ describe('Session', () => {
       await sent;
 
       expect(session.signOuts()).toBe(0);
+      expect(lastSignOut()).toBeNull();
+    });
+  });
+
+  describe('once the person asked to sign out or to delete the account', () => {
+    const asks = [
+      {
+        what: 'to sign out',
+        url: signOutUrl,
+        answer: { signedOut: true },
+        ask: (session: Session) => session.signOut(),
+      },
+      {
+        what: 'to delete the account',
+        url: deletionUrl,
+        answer: { deleted: true, events: 1 },
+        ask: (session: Session) => session.deleteAccount('482913'),
+      },
+    ];
+
+    beforeEach(() => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
+    });
+
+    afterEach(() => {
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+    });
+
+    it.each(asks)('$what, nothing of them is left before the answer', async ({ url, ask }) => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
+
+      ask(session).catch(() => undefined);
+      httpTesting.expectOne(url);
+
+      expect(tokens.of('k3Jd9')).toBeNull();
+      expect(lastSignOut()).not.toBeNull();
+    });
+
+    it.each(asks)(
+      '$what, nothing kept until the answer is left either',
+      async ({ url, answer, ask }) => {
+        const session = await sessionAnswered(ana);
+        const tokens = TestBed.inject(ManagementTokens);
+
+        const asked = ask(session);
+        const meanwhile = lastSignOut();
+        tokens.claim('k3Jd9', 'token-of-cena-de-verano');
+        httpTesting.expectOne(url).flush(answer);
+        await asked;
+
+        expect(tokens.of('k3Jd9')).toBeNull();
+        expect(lastSignOut()).not.toBe(meanwhile);
+      },
+    );
+
+    it.each(asks)(
+      '$what, an event answered before its tab hears of it keeps no management link',
+      async ({ url, ask }) => {
+        const session = await sessionAnswered(ana);
+        const inOtherTab = TestBed.runInInjectionContext(() => new ManagementTokens());
+        const token = inOtherTab.toSend('key-of-cena');
+
+        ask(session).catch(() => undefined);
+        httpTesting.expectOne(url);
+        inOtherTab.keepSent('k3Jd9', token);
+
+        expect(inOtherTab.of('k3Jd9')).toBeNull();
+      },
+    );
+
+    it('rejects, the account kept, when signing out takes over 20 seconds', async () => {
+      const session = await sessionAnswered(ana);
+      vi.useFakeTimers();
+      try {
+        const asked = session.signOut();
+        const late = expect(asked).rejects.toBeDefined();
+        const request = httpTesting.expectOne(signOutUrl);
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        await late;
+        expect(request.cancelled).toBe(true);
+        expect(session.account()).toEqual(ana);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(asks)('$what, only the account stays when it is not answered', async (end) => {
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
+
+      const asked = end.ask(session);
+      httpTesting.expectOne(end.url).error(new ProgressEvent('error'));
+
+      await expect(asked).rejects.toBeDefined();
+      expect(session.account()).toEqual(ana);
+      expect(tokens.of('k3Jd9')).toBeNull();
+    });
+  });
+
+  describe('on a page the browser gives back as it was left', () => {
+    function goAndComeBack(meanwhile: () => void, persisted = true): void {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
+      meanwhile();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+    }
+
+    afterEach(() => {
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+    });
+
+    it('forgets the account when somebody signed out meanwhile', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(rememberSignOut);
+
+      expect(session.account()).toBeNull();
+      expect(session.signOuts()).toBe(1);
+    });
+
+    it('asks who is signed in when somebody else has signed in since', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(() => {
+        rememberSignOut();
+        document.cookie = `${signedInMark}=luis-signed-in; path=/`;
+      });
+      httpTesting.expectOne(sessionUrl).flush(luis);
+      await settle();
+
+      expect(session.account()).toEqual(luis);
+    });
+
+    it('keeps the account when nobody signed out meanwhile, whoever did before', async () => {
+      const session = await sessionAnswered(ana);
+      rememberSignOut();
+
+      goAndComeBack(() => undefined);
+
+      expect(session.account()).toEqual(ana);
+      expect(session.signOuts()).toBe(0);
+    });
+
+    it('leaves a page that is only opening to its own question', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(rememberSignOut, false);
+
+      expect(session.account()).toEqual(ana);
+    });
+
+    it('hears no more of it once the app is gone', async () => {
+      const session = await sessionAnswered(ana);
+      TestBed.resetTestingModule();
+
+      goAndComeBack(rememberSignOut);
+
+      expect(session.account()).toEqual(ana);
     });
   });
 
@@ -340,7 +498,7 @@ describe('Session', () => {
     it('deletes the account with the code, then forgets it and every management link, telling how many events went with it', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       localStorage.setItem('qando.voteToken.k3Jd9', 'vote-token');
 
       const deleted = session.deleteAccount('482913');
@@ -348,7 +506,6 @@ describe('Session', () => {
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ code: '482913' });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
       request.flush({ deleted: true, events: 2 });
 
       await expect(deleted).resolves.toBe(2);
@@ -358,10 +515,8 @@ describe('Session', () => {
       expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('vote-token');
     });
 
-    it('fails, keeping the account and the links, when the code was refused', async () => {
+    it('fails, keeping the account, when the code was refused', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
 
       const deleted = session.deleteAccount('482914');
       httpTesting
@@ -373,7 +528,6 @@ describe('Session', () => {
 
       await expect(deleted).rejects.toMatchObject({ status: 400 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
     });
 
     it('stays signed out when an answer from before arrives afterwards', async () => {
@@ -393,7 +547,7 @@ describe('Session', () => {
     it('answers null, forgetting the account and the links, when the server knew no session any more', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const deleted = session.deleteAccount('482913');
       signedOut(httpTesting.expectOne(deletionUrl));
@@ -403,17 +557,14 @@ describe('Session', () => {
       expect(tokens.of('k3Jd9')).toBeNull();
     });
 
-    it('fails, keeping the account and the links, when the answer was lost', async () => {
+    it('fails, keeping the account, when the answer was lost', async () => {
       const session = await sessionAnswered(ana);
-      const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
 
       const deleted = session.deleteAccount('482913');
       httpTesting.expectOne(deletionUrl).error(new ProgressEvent('error'));
 
       await expect(deleted).rejects.toMatchObject({ status: 0 });
       expect(session.account()).toEqual(ana);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
     });
   });
 
@@ -433,7 +584,7 @@ describe('Session', () => {
     it('answers null, forgetting the account and the links, when the server knew no session any more', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
 
       const sent = session.sendDeletionCode();
       signedOut(httpTesting.expectOne(deletionCodeUrl));
@@ -458,7 +609,7 @@ describe('Session', () => {
     it('forgets nothing when the answer without a session comes after a newer answer about it', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'token-of-cena');
+      tokens.claim('k3Jd9', 'token-of-cena-de-verano');
       const bea = { name: 'Bea', email: 'bea@example.com' };
 
       const sent = session.sendDeletionCode();
@@ -471,7 +622,7 @@ describe('Session', () => {
 
       await expect(sent).rejects.toMatchObject({ status: 401 });
       expect(session.account()).toEqual(bea);
-      expect(tokens.of('k3Jd9')).toBe('token-of-cena');
+      expect(tokens.of('k3Jd9')).toBe('token-of-cena-de-verano');
     });
 
     it('fails, keeping the account, when the code was not sent', async () => {
@@ -1152,13 +1303,29 @@ describe('Session', () => {
       expect(session.account()).toEqual(ana);
     });
 
-    it('keeps no management link of an event answered once another tab signed out', async () => {
-      // Somebody has signed in there since.
-      document.cookie = `${signedInMark}=1; path=/`;
+    it('keeps no management link of an event answered once another tab asked to sign out', async () => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      const token = tokens.toSend('key-of-cena', ana.email);
+      const token = tokens.toSend('key-of-cena');
 
+      otherTab.postMessage('signing-out');
+      await vi.waitFor(() => {
+        expect(session.signOuts()).toBe(1);
+      });
+      tokens.keepSent('k3Jd9', token);
+
+      expect(tokens.of('k3Jd9')).toBeNull();
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+    });
+
+    it('keeps no management link of an event answered once another tab signed out', async () => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
+      const session = await sessionAnswered(ana);
+      const tokens = TestBed.inject(ManagementTokens);
+      const token = tokens.toSend('key-of-cena');
+
+      document.cookie = `${signedInMark}=luis-signed-in; path=/`;
       otherTab.postMessage('signed-out');
       await vi.waitFor(() => {
         expect(session.account()).toBeNull();
@@ -1207,7 +1374,7 @@ describe('Session', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
         throw new DOMException('refused', 'QuotaExceededError');
       });
-      tokens.keep('k3Jd9', 'kept-by-this-tab-alone');
+      tokens.claim('k3Jd9', 'kept-by-this-tab-alone');
       vi.restoreAllMocks();
       expect(tokens.of('k3Jd9')).not.toBeNull();
       void session.refresh();
@@ -1284,7 +1451,7 @@ describe('Session', () => {
     it('leaves the session opened since, when it hears late that another tab signed out', async () => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
-      tokens.keep('k3Jd9', 'kept-since');
+      tokens.claim('k3Jd9', 'kept-since-the-sign-out');
       document.cookie = `${signedInMark}=1; path=/`;
 
       otherTab.postMessage('signed-out');
@@ -1295,7 +1462,7 @@ describe('Session', () => {
       await settle();
 
       expect(session.account()).toEqual(luis);
-      expect(tokens.of('k3Jd9')).toBe('kept-since');
+      expect(tokens.of('k3Jd9')).toBe('kept-since-the-sign-out');
       expect(document.cookie).toContain(signedInMark);
       document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });

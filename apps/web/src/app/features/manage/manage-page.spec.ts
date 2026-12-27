@@ -6,12 +6,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { ManagedEvent, Option } from '@qando/contracts';
+import { ManagementTokens } from '../../core/auth/management-tokens';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { TestTransition } from '../../../test/scrolling-page';
 import { backTrail } from '../../shared/ui/back-link';
-import { EventManagement } from './event-management';
 import { ManagePage } from './manage-page';
 import pageStyles from './manage-page.scss' with { loader: 'text' };
 
@@ -97,7 +97,7 @@ describe('ManagePage', () => {
       animationsEnabled,
     });
     httpTesting = TestBed.inject(HttpTestingController);
-    TestBed.inject(EventManagement).claim('k3Jd9', TOKEN);
+    TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
   }
 
   afterEach(() => {
@@ -613,7 +613,7 @@ describe('ManagePage', () => {
       .flush(errorBody('FORBIDDEN'), { status: 403, statusText: 'Forbidden' });
     await update();
 
-    TestBed.inject(EventManagement).claim('k3Jd9', 'Ab12aB2cD4eF6gH8iJ0kLm');
+    TestBed.inject(ManagementTokens).claim('k3Jd9', 'Ab12aB2cD4eF6gH8iJ0kLm');
     TestBed.tick();
     const reread = httpTesting.expectOne(managed);
     expect(reread.request.headers.get('x-management-token')).toBe('Ab12aB2cD4eF6gH8iJ0kLm');

@@ -135,6 +135,10 @@ Then('the last step asks for my email', async ({ page }) => {
   await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
 });
 
+Then('the email field is empty', async ({ page }) => {
+  await expect(emailField(page)).toHaveValue('');
+});
+
 Given(
   'my session has expired an hour after signing in',
   async ({ seeder, mailbox, mySession, clock }) => {

@@ -83,6 +83,50 @@ Feature: Sign in with an email code
     Then this browser keeps no way into the event
     And I own exactly one event
 
+  Scenario: An event answered before its tab hears of the sign-out leaves no way into it
+    Given this tab hears nothing from the others
+    And I am signed in as "ana@example.com"
+    And I have reached the last step of the creation wizard
+    When I press "Crear", and the event is stored but its answer held back
+    And I sign out in another tab, where "bea@example.com" then signs in
+    And the answer held back arrives
+    Then this browser keeps no management link of the event created
+
+  Scenario: The email typed in the wizard goes with a sign-out from the account menu
+    Given the account "ana@example.com" has the name "Ana"
+    And I have filled the creation wizard with the email "ana@example.com"
+    And the answer to the next "Crear" will be lost once the event is stored
+    When I press "Crear"
+    And I type the code emailed to "ana@example.com"
+    Then I see an error with "Reintentar"
+    When I choose "Cerrar sesión" in the header menu
+    Then I see "Has cerrado sesión." on the home page
+    When I open the creation wizard
+    Then the email field is empty
+    And the wizard still holds everything I entered
+
+  Scenario: The email typed in the wizard goes with a sign-out whose answer was lost
+    Given the account "ana@example.com" has the name "Ana"
+    And I have filled the creation wizard with the email "ana@example.com"
+    And the answer to the next "Crear" will be lost once the event is stored
+    When I press "Crear"
+    And I type the code emailed to "ana@example.com"
+    Then I see an error with "Reintentar"
+    Given the answer to the next sign-out will be lost once the session has ended
+    When I choose "Cerrar sesión" in the header menu
+    Then I see "No se ha podido cerrar sesión. Inténtalo de nuevo."
+    When I open the creation wizard
+    Then the email field is empty
+    And the wizard still holds everything I entered
+
+  Scenario: The email typed in the wizard goes with a sign-out while its tab was away
+    Given I have filled the creation wizard with the email "ana@example.com"
+    And I have left qando in this tab
+    And I have signed in as "ana@example.com" and signed out in another tab
+    When I open the creation wizard
+    Then the email field is empty
+    And the wizard still holds everything I entered
+
   Scenario: A wrong code tells how many attempts are left
     Given I have been sent a code at "ana@example.com"
     When I type a wrong code

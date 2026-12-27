@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { Session } from '../../core/auth/session';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
@@ -21,6 +22,7 @@ import {
   type EventDetails,
   type EventEnding,
   WizardDrafts,
+  afterSignOut,
   lastStepOf,
   newDraft,
 } from './wizard-draft';
@@ -51,6 +53,7 @@ const TIMES_STEP = 3;
 export class CreatePage {
   private readonly drafts = inject(WizardDrafts);
   private readonly router = inject(Router);
+  private readonly session = inject(Session);
   private readonly opening = this.drafts.opening();
   protected readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
@@ -71,14 +74,23 @@ export class CreatePage {
       return previous.value;
     },
   });
-  protected readonly details = signal<EventDetails>(this.opening.details);
+  protected readonly details = this.untilSignOut<EventDetails>(
+    this.opening.details,
+    afterSignOut.details,
+  );
   protected readonly dates = signal<DateSelection>(this.opening.dates);
   protected readonly phrase = signal<string>(this.opening.phrase);
   protected readonly timesAsked = computed<boolean>(() => asksForTimes(this.dates()));
   protected readonly lastStep = computed<number>(() => lastStepOf(this.dates()));
   protected readonly month = signal<string>(this.opening.month);
-  protected readonly ending = signal<EventEnding>(this.opening.ending);
-  protected readonly code = signal<CodeWait | null>(this.opening.code);
+  protected readonly ending = this.untilSignOut<EventEnding>(
+    this.opening.ending,
+    afterSignOut.ending,
+  );
+  protected readonly code = this.untilSignOut<CodeWait | null>(
+    this.opening.code,
+    afterSignOut.code,
+  );
   protected readonly sending = signal(false);
   protected readonly locked = computed<boolean>(() => this.sending() || this.code() !== null);
   protected readonly created = signal<CreatedEvent | null>(null);
@@ -128,5 +140,12 @@ export class CreatePage {
     this.code.set(draft.code);
     this.sending.set(false);
     this.created.set(null);
+  }
+
+  private untilSignOut<T>(opening: T, left: (value: T) => T): WritableSignal<T> {
+    return linkedSignal<number, T>({
+      source: this.session.signOuts,
+      computation: (_signOuts, previous) => (previous ? left(previous.value) : opening),
+    });
   }
 }

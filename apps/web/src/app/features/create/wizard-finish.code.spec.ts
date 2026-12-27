@@ -829,10 +829,9 @@ describe('WizardFinish, "Crear" with a code', () => {
       expect(nameField()?.value).toBe('');
     });
 
-    it('signs out with it, keeps the step but the name typed, and asks for the email, the focus in it', async () => {
+    it('signs out with it, keeps the step, and asks for the email, the focus in it', async () => {
       await render({
         account: nameless,
-        name: 'Bea',
         ending: { ...NO_ENDING, note: 'Cenamos en casa de Marta.' },
       });
 
@@ -842,7 +841,6 @@ describe('WizardFinish, "Crear" with a code', () => {
 
       expect(emailField()?.value).toBe('');
       expect(document.activeElement).toBe(emailField());
-      expect(fixture.componentInstance.details().organizerName).toBe('');
       expect(ending()).toEqual({ ...NO_ENDING, note: 'Cenamos en casa de Marta.' });
       expect(TestBed.inject(Toaster).message()).toBe('Has cerrado sesión.');
     });
