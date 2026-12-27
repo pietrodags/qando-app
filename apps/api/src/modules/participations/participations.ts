@@ -4,6 +4,7 @@ import {
   myVoteEndpoint,
   type ErrorResponse,
   type MyVote,
+  type VoterIdentity,
   type VoteCast,
   type VoteProblemDetail,
 } from '@qando/contracts';
@@ -20,12 +21,15 @@ import { hashCapabilityToken } from '../../capability-token.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
 
-export type StoredVotingEvent = VotingEvent & StoredEventState & { readonly id: string };
+export type StoredVotingEvent = VotingEvent &
+  StoredEventState & { readonly id: string; readonly voterIdentity: VoterIdentity };
 
 export type VotingEventLookup =
   | { readonly status: 'found'; readonly event: StoredVotingEvent }
   | { readonly status: 'cancelled'; readonly title: string }
   | { readonly status: 'missing' };
+
+export type NoSuchEvent = Exclude<VotingEventLookup, { status: 'found' }>;
 
 export interface StoredParticipation {
   readonly id: string;
@@ -39,13 +43,26 @@ export interface Ballot {
    * close voting, confirm a date or replace the options in between.
    */
   event(publicId: string): Promise<VotingEventLookup>;
-  /** The participation whose edit token has this hash, in whichever event. */
+  /** The participation cast with the token that has this hash, in whichever event. */
   participation(tokenHash: string): Promise<StoredParticipation | undefined>;
+  /** The fingerprint of the email the token has confirmed in this event. */
+  confirmedEmail(eventId: string, tokenHash: string): Promise<string | undefined>;
+  /** False, storing nothing, when the token has confirmed another email, or one of another event. */
+  confirmEmail(eventId: string, tokenHash: string, emailFingerprint: string): Promise<boolean>;
+  participationOf(
+    eventId: string,
+    emailFingerprint: string,
+  ): Promise<StoredParticipation | undefined>;
   /**
-   * Stores the vote under the token's hash and answers it; if another send stored one with this
-   * hash meanwhile, answers that one instead and stores nothing.
+   * Stores the vote under the token's hash and answers it. If another send stored one meanwhile,
+   * stores nothing and answers that one when it has this hash, or undefined when it has this email.
    */
-  add(eventId: string, tokenHash: string, vote: ValidVote): Promise<StoredParticipation>;
+  add(
+    eventId: string,
+    tokenHash: string,
+    vote: ValidVote,
+    emailFingerprint?: string,
+  ): Promise<StoredParticipation | undefined>;
   /**
    * Edits of the same participation running at the same time are applied one after the other:
    * the last one wins.
@@ -63,7 +80,9 @@ type Refusal =
   | { readonly status: 'closed' }
   | { readonly status: 'other-options' }
   | { readonly status: 'forbidden' }
-  | Exclude<VotingEventLookup, { status: 'found' }>;
+  | { readonly status: 'email-not-confirmed' }
+  | { readonly status: 'already-voted' }
+  | NoSuchEvent;
 
 /**
  * `now` is read once the event is locked: the request may have waited past the deadline for it.
@@ -101,9 +120,17 @@ async function castVote(
     const earlier = await ballot.participation(tokenHash);
     if (earlier) return answerFor(earlier, event);
 
+    let email: string | undefined;
+    if (event.voterIdentity === 'verified') {
+      email = await ballot.confirmedEmail(event.id, tokenHash);
+      if (email === undefined) return { status: 'email-not-confirmed' };
+      if (await ballot.participationOf(event.id, email)) return { status: 'already-voted' };
+    }
+
     const accepted = accept(event, now(), input);
     if (accepted.status !== 'valid') return accepted;
-    return answerFor(await ballot.add(event.id, tokenHash, accepted.vote), event);
+    const stored = await ballot.add(event.id, tokenHash, accepted.vote, email);
+    return stored ? answerFor(stored, event) : { status: 'already-voted' };
   });
 }
 
@@ -120,9 +147,15 @@ function answerFor(participation: StoredParticipation, event: StoredVotingEvent)
 async function yourVote(ballot: Ballot, publicId: string, token: string) {
   const lookup = await ballot.event(publicId);
   if (lookup.status !== 'found') return lookup;
-  const participation = await ballot.participation(hashCapabilityToken(token));
+  const participation = await voteHeldBy(ballot, lookup.event, hashCapabilityToken(token));
   if (participation?.eventId !== lookup.event.id) return { status: 'forbidden' } as const;
   return { status: 'yours', event: lookup.event, participation } as const;
+}
+
+async function voteHeldBy(ballot: Ballot, event: StoredVotingEvent, tokenHash: string) {
+  if (event.voterIdentity !== 'verified') return ballot.participation(tokenHash);
+  const email = await ballot.confirmedEmail(event.id, tokenHash);
+  return email === undefined ? undefined : ballot.participationOf(event.id, email);
 }
 
 /** Whatever the event's state: closing voting hides no one's answer. */
@@ -156,7 +189,7 @@ async function editVote(
   });
 }
 
-function myVote({ name, votes }: ValidVote): MyVote {
+export function myVote({ name, votes }: ValidVote): MyVote {
   return name === null ? { votes } : { name, votes };
 }
 
@@ -179,9 +212,28 @@ function refusalAnswer(refusal: Refusal): RefusalAnswer {
         },
       };
     case 'closed':
+      return { status: 409, body: votingClosedBody };
+    case 'already-voted':
       return {
         status: 409,
-        body: { error: { code: 'VOTING_CLOSED', message: 'Voting is closed', details: [] } },
+        body: {
+          error: {
+            code: 'ALREADY_VOTED',
+            message: 'The email has a vote in the event, cast with another token',
+            details: [],
+          },
+        },
+      };
+    case 'email-not-confirmed':
+      return {
+        status: 403,
+        body: {
+          error: {
+            code: 'EMAIL_NOT_CONFIRMED',
+            message: 'The event asks for an email, and the token has confirmed none',
+            details: [],
+          },
+        },
       };
     case 'other-options':
       return {
@@ -206,29 +258,38 @@ function refusalAnswer(refusal: Refusal): RefusalAnswer {
         },
       };
     case 'cancelled':
-      return {
+    case 'missing':
+      return noEventAnswer(refusal);
+  }
+}
+
+export const votingClosedBody = {
+  error: { code: 'VOTING_CLOSED', message: 'Voting is closed', details: [] as unknown[] },
+} as const;
+
+export function noEventAnswer(lookup: NoSuchEvent) {
+  return lookup.status === 'cancelled'
+    ? ({
         status: 410,
         body: {
           error: {
             code: 'EVENT_CANCELLED',
             message: 'The event was cancelled',
-            details: [],
-            title: refusal.title,
+            details: [] as unknown[],
+            title: lookup.title,
           },
         },
-      };
-    case 'missing':
-      return {
+      } as const)
+    : ({
         status: 404,
         body: {
           error: {
             code: 'NOT_FOUND',
             message: 'No event has this participation link',
-            details: [],
+            details: [] as unknown[],
           },
         },
-      };
-  }
+      } as const);
 }
 
 /** A vote is a name and at most sixty states: far below this, so nothing larger is read. */

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { VoterIdentity } from '@qando/contracts';
 import { closingInstant, type VoteState } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
@@ -42,6 +43,8 @@ export interface EventSeed {
   /** IANA name; `Europe/Madrid` when left out. */
   readonly timeZone?: string;
   readonly anonymous?: boolean;
+  /** Told only where `anonymous` does not say it: an event that asks its voters for an email. */
+  readonly voterIdentity?: VoterIdentity;
   readonly note?: string;
   readonly organizer?: { readonly name: string; readonly email: string };
   readonly votes?: readonly VoteSeed[];
@@ -115,6 +118,7 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
           deadline: seed.deadline,
           closesAt,
           anonymous: seed.anonymous ?? false,
+          voterIdentity: seed.voterIdentity ?? null,
           createdAt: seed.createdAt,
           state:
             outcome === 'closed early' ? 'closed' : outcome === undefined ? 'open' : 'confirmed',

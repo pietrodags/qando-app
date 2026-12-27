@@ -10,14 +10,12 @@ import {
 } from '@qando/contracts';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
-import { answerRateLimited, requestLimit } from '../../http/rate-limit.js';
+import { requestLimit } from '../../http/rate-limit.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
-import { quota } from '../../http/quota.js';
 import { ownPagesOnly, type Sessions } from '../../http/session.js';
+import { codeSending, type CodeDelivery } from './code-sending.js';
 import { markSignedIn } from './signed-in-mark.js';
-
-export type CodeDelivery = 'sent' | 'not-delivered';
 
 export type CodeRefusal =
   | { readonly status: 'wrong-code'; readonly attemptsLeft: number }
@@ -58,8 +56,6 @@ export interface SignInCodes {
   signIn(email: string, code: string, connectionRequest?: string): Promise<SignInOutcome>;
 }
 
-const resendAfterSeconds = 30;
-const codesPerHour = 5;
 /** From one address, whatever the email: an office sharing an address still fits. */
 const sendsPerAddressPerHour = 20;
 /** Tries from one address: five codes' worth of wrong tries and more, never enough to guess. */
@@ -77,10 +73,7 @@ const signInBodyLimit = '32kb';
 export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => Date): Router {
   const router = Router();
   const fromOwnPages = ownPagesOnly(sessions);
-  const perEmail = quota(
-    { gapMs: resendAfterSeconds * 1000, limit: codesPerHour, per: 'hour' },
-    now,
-  );
+  const sendCode = codeSending(now);
 
   router.post(
     routePath(sendSignInCodeEndpoint),
@@ -102,25 +95,7 @@ export function signInRouter(codes: SignInCodes, sessions: Sessions, now: () => 
       response: Response<SignInCodeSent | CodeNotDeliveredBody | RateLimitedBody>,
     ) => {
       const email = String(response.locals.email);
-      const quota = perEmail.take(email);
-      if (!quota.granted) {
-        answerRateLimited(response, quota.retryAfterSeconds);
-        return;
-      }
-      const delivery = await codes.send(email);
-      if (delivery === 'not-delivered') {
-        // A code that never arrived does not count, so "Reenviar código" works at once.
-        quota.release();
-        response.status(502).json({
-          error: {
-            code: 'CODE_NOT_DELIVERED',
-            message: 'The code email could not be delivered',
-            details: [],
-          },
-        });
-        return;
-      }
-      response.status(200).json({ sent: true, resendAfterSeconds });
+      await sendCode(response, email, () => codes.send(email));
     },
   );
 

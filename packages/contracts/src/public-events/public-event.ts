@@ -34,6 +34,14 @@ export const optionSchema = z
 
 export type Option = z.infer<typeof optionSchema>;
 
+export const voterIdentitySchema = z.enum(['anonymous', 'named', 'verified']).meta({
+  id: 'VoterIdentity',
+  description:
+    'What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once.',
+});
+
+export type VoterIdentity = z.infer<typeof voterIdentitySchema>;
+
 export const publicEventSchema = z
   .object({
     title: z.string(),
@@ -42,6 +50,8 @@ export const publicEventSchema = z
     deadline: calendarDate.meta({ description: 'Last day of voting, in `timeZone`.' }),
     timeZone: z.string().meta({ description: 'IANA name, e.g. `Europe/Madrid`.' }),
     anonymous: z.boolean(),
+    // Optional while an API that does not answer it may still be serving the web.
+    voterIdentity: voterIdentitySchema.optional(),
     state: z.enum(['open', 'closed', 'confirmed']).meta({
       description: 'Closed once the deadline has passed, even before anything else changes it.',
     }),

@@ -11,14 +11,29 @@ export interface SignInCodeEmailData {
   readonly siteUrl: string;
 }
 
+export function signInCodeEmail(data: SignInCodeEmailData): EmailContent {
+  return codeEmail('entrar', data);
+}
+
+/**
+ * Names neither the event nor its organizer: anybody can create an event and ask for a code to any
+ * address, and qando would send their words to strangers in its own name.
+ */
+export function voterCodeEmail(data: SignInCodeEmailData): EmailContent {
+  return codeEmail('votar', data);
+}
+
 /** The code goes in the subject, readable in a phone notification. */
-export function signInCodeEmail({ code, name, siteUrl }: SignInCodeEmailData): EmailContent {
+function codeEmail(
+  purpose: 'entrar' | 'votar',
+  { code, name, siteUrl }: SignInCodeEmailData,
+): EmailContent {
   return renderEmail({
     subject: `${code} es tu código de qando`,
     preview: 'Caduca en 10 minutos.',
     name,
     blocks: [
-      { kind: 'lead', text: ['Tu código para entrar en ', { strong: 'qando' }, ' es:'] },
+      { kind: 'lead', text: [`Tu código para ${purpose} en `, { strong: 'qando' }, ' es:'] },
       { kind: 'code', code },
       { kind: 'paragraph', text: ['Caduca en 10 minutos.'] },
     ],

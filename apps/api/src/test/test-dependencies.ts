@@ -17,6 +17,13 @@ export interface TestParticipation {
   readonly name: string | null;
   readonly tokenHash: string;
   readonly votes: Readonly<Record<string, VoteState>>;
+  readonly emailFingerprint?: string;
+}
+
+export interface TestEmailProof {
+  readonly eventId: string;
+  readonly tokenHash: string;
+  readonly emailFingerprint: string;
 }
 
 export type TestManagedEvent =
@@ -41,6 +48,8 @@ export interface TestState {
   organizerEvents?: Readonly<Record<string, StoredOrganizerEvent>>;
   /** The app adds the votes it stores to this same list, so a test can read them. */
   participations?: TestParticipation[];
+  /** As `participations`, the emails the app confirms. */
+  emailProofs?: TestEmailProof[];
   now?: Date;
 }
 
@@ -80,6 +89,7 @@ export function testDependencies({
   databaseUp = true,
   publicEvents = {},
   participations = [],
+  emailProofs = [],
   results = {},
   managedEvents = {},
   organizerEvents = {},
@@ -91,7 +101,7 @@ export function testDependencies({
     publicEvents: {
       find: (publicId) => Promise.resolve(stored.get(publicId) ?? { status: 'missing' }),
     },
-    participations: inMemoryParticipations(stored, participations),
+    participations: inMemoryParticipations(stored, participations, emailProofs),
     results: {
       find: (resultsId) => Promise.resolve(results[resultsId] ?? { status: 'missing' }),
       ofOrganizer: ({ eventId }) => Promise.resolve(organizerEvents[eventId]),
@@ -121,7 +131,11 @@ export function testDependencies({
     },
     connectorAccess: () => () =>
       Promise.reject(new Error('The connector is not called in this test')),
-    confirmationSecret: 'the secret of the unit tests',
+    voterCodes: {
+      send: () => Promise.reject(new Error('No voter is sent a code in this test')),
+      redeem: () => Promise.reject(new Error('No voter tries a code in this test')),
+    },
+    derivationSecret: 'the secret of the unit tests',
     connectedApplications: {
       of: () => Promise.reject(new Error('No connected application is read in this test')),
       disconnect: () => Promise.reject(new Error('No application is disconnected in this test')),
@@ -146,6 +160,7 @@ export function testDependencies({
 function inMemoryParticipations(
   events: ReadonlyMap<string, PublicEventLookup>,
   list: TestParticipation[],
+  proofs: TestEmailProof[],
 ): Participations {
   const byHash = (tokenHash: string) => list.find((stored) => stored.tokenHash === tokenHash);
   const asStored = ({ id, eventId, name, votes }: TestParticipation): StoredParticipation => ({
@@ -157,12 +172,13 @@ function inMemoryParticipations(
     event: (publicId) => {
       const lookup = events.get(publicId) ?? { status: 'missing' };
       if (lookup.status !== 'found') return Promise.resolve(lookup);
-      const { anonymous, state, closesAt, options } = lookup.event;
+      const { anonymous, voterIdentity = 'named', state, closesAt, options } = lookup.event;
       return Promise.resolve({
         status: 'found',
         event: {
           id: publicId,
           anonymous,
+          voterIdentity,
           state,
           closesAt,
           optionIds: options.map((option) => option.id),
@@ -173,10 +189,32 @@ function inMemoryParticipations(
       const stored = byHash(tokenHash);
       return Promise.resolve(stored && asStored(stored));
     },
-    add: (eventId, tokenHash, vote) => {
+    confirmedEmail: (eventId, tokenHash) =>
+      Promise.resolve(
+        proofs.find((proof) => proof.eventId === eventId && proof.tokenHash === tokenHash)
+          ?.emailFingerprint,
+      ),
+    confirmEmail: (eventId, tokenHash, emailFingerprint) => {
+      const held = proofs.find((proof) => proof.tokenHash === tokenHash);
+      if (!held) proofs.push({ eventId, tokenHash, emailFingerprint });
+      return Promise.resolve(!held || held.emailFingerprint === emailFingerprint);
+    },
+    participationOf: (eventId, emailFingerprint) => {
+      const stored = list.find(
+        (cast) => cast.eventId === eventId && cast.emailFingerprint === emailFingerprint,
+      );
+      return Promise.resolve(stored && asStored(stored));
+    },
+    add: (eventId, tokenHash, vote, emailFingerprint) => {
       const earlier = byHash(tokenHash);
       if (earlier) return Promise.resolve(asStored(earlier));
-      const participation = { id: randomUUID(), eventId, tokenHash, ...vote };
+      const participation = {
+        id: randomUUID(),
+        eventId,
+        tokenHash,
+        ...vote,
+        ...(emailFingerprint !== undefined && { emailFingerprint }),
+      };
       list.push(participation);
       return Promise.resolve(asStored(participation));
     },

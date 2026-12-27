@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  alreadyVotedSchema,
+  castConflictSchema,
   castVoteBodySchema,
   castVoteEndpoint,
   castVoteHeadersSchema,
+  emailNotConfirmedSchema,
   voteConflictSchema,
   voteRejectedSchema,
   voteTokenSchema,
@@ -113,7 +116,7 @@ describe('cast vote errors', () => {
     expect(voteConflictSchema.safeParse(conflict('OPTIONS_CHANGED')).success).toBe(true);
     expect(voteConflictSchema.safeParse(conflict('VOTING_CLOSED')).success).toBe(true);
     expect(voteConflictSchema.safeParse(conflict('ALREADY_CONFIRMED')).success).toBe(false);
-    expect(castVoteEndpoint.responses[409].schema).toBe(voteConflictSchema);
+    expect(castVoteEndpoint.responses[409].schema).toBe(castConflictSchema);
   });
 });
 
@@ -128,6 +131,7 @@ describe('cast vote endpoint', () => {
     expect(Object.keys(castVoteEndpoint.responses)).toEqual([
       '201',
       '400',
+      '403',
       '404',
       '409',
       '410',
@@ -140,5 +144,26 @@ describe('cast vote endpoint', () => {
     const created = castVoteEndpoint.responses[201].schema;
     expect(created.parse({ participationId: july6 })).toEqual({ participationId: july6 });
     expect(created.safeParse({ participationId: 'p-1' }).success).toBe(false);
+  });
+});
+
+describe('a vote of an event that asks for the email', () => {
+  const refusal = (code: string) => ({ error: { code, message: 'No', details: [] } });
+
+  it('is refused until the token has confirmed one', () => {
+    const body = refusal('EMAIL_NOT_CONFIRMED');
+    expect(emailNotConfirmedSchema.parse(body)).toEqual(body);
+    expect(castVoteEndpoint.responses[403].schema).toBe(emailNotConfirmedSchema);
+  });
+
+  it('is refused when the email has voted, a conflict of casting only', () => {
+    const body = refusal('ALREADY_VOTED');
+    expect(alreadyVotedSchema.parse(body)).toEqual(body);
+    expect(castConflictSchema.parse(body)).toEqual(body);
+    expect(voteConflictSchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each(['VOTING_CLOSED', 'OPTIONS_CHANGED'])('keeps the conflict %s', (code) => {
+    expect(castConflictSchema.parse(refusal(code))).toEqual(refusal(code));
   });
 });

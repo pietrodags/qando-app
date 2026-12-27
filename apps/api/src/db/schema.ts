@@ -26,6 +26,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const eventState = pgEnum('event_state', ['open', 'closed', 'confirmed']);
+export const voterIdentity = pgEnum('voter_identity', ['anonymous', 'named', 'verified']);
 export const voteState = pgEnum('vote_state', ['available', 'preferred', 'unavailable']);
 export const notificationType = pgEnum('notification_type', ['summary', 'voting_closed']);
 export const notificationStatus = pgEnum('notification_status', ['pending', 'sent', 'failed']);
@@ -346,6 +347,8 @@ export const events = pgTable(
      */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
     anonymous: boolean('anonymous').notNull(),
+    /** Null on an event stored with `anonymous` alone: read it with `voterIdentityOf`. */
+    voterIdentity: voterIdentity('voter_identity'),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
@@ -356,6 +359,10 @@ export const events = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     index('events_owner_id_idx').on(table.ownerId),
+    check(
+      'events_voter_identity_check',
+      sql`(${table.voterIdentity} = 'anonymous') = ${table.anonymous}`,
+    ),
   ],
 );
 
@@ -406,10 +413,32 @@ export const participations = pgTable(
     /** Null on anonymous events. */
     name: text('name'),
     editTokenHash: text('edit_token_hash').notNull().unique(),
+    /** Null unless the event asks for the email (`voterFingerprints`), which is stored nowhere. */
+    emailFingerprint: text('email_fingerprint'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [unique('participations_id_event_unique').on(table.id, table.eventId)],
+  (table) => [
+    unique('participations_id_event_unique').on(table.id, table.eventId),
+    unique('participations_event_email_unique').on(table.eventId, table.emailFingerprint),
+  ],
+);
+
+/**
+ * The email each vote token has confirmed: the token reads and edits the vote of that email,
+ * whichever token cast it.
+ */
+export const emailProofs = pgTable(
+  'email_proofs',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    emailFingerprint: text('email_fingerprint').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('email_proofs_event_email_idx').on(table.eventId, table.emailFingerprint)],
 );
 
 /**

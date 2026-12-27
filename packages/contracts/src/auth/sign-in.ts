@@ -9,15 +9,20 @@ import {
 } from '../error.js';
 import { ownPathSchema } from './own-path.js';
 
-const accountEmailSchema = z
+export const codeEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
   .pipe(z.email().max(254))
   .meta({ description: 'The email the code is sent to; trimmed and compared in lower case.' });
 
+export const emailCodeSchema = z
+  .string()
+  .regex(/^\d{6}$/)
+  .meta({ description: 'The 6 digits of the last code sent to the email.' });
+
 export const signInCodeBodySchema = z
-  .strictObject({ email: accountEmailSchema })
+  .strictObject({ email: codeEmailSchema })
   .meta({ id: 'SignInCodeRequest', description: 'The email to send a sign-in code to.' });
 
 export type SignInCodeBody = z.input<typeof signInCodeBodySchema>;
@@ -72,11 +77,8 @@ export const sendSignInCodeEndpoint = defineEndpoint({
 
 export const signInBodySchema = z
   .strictObject({
-    email: accountEmailSchema,
-    code: z
-      .string()
-      .regex(/^\d{6}$/)
-      .meta({ description: 'The 6 digits of the last code sent to the email.' }),
+    email: codeEmailSchema,
+    code: emailCodeSchema,
     connectionRequest: z.string().min(1).optional().meta({
       description:
         'The query of the sign-in page’s address, whole and as it is, when an application’s request to connect opened the page: the request as the authorization server signed it, valid for 10 minutes.',

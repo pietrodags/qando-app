@@ -94,6 +94,7 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
       deadline: '2026-07-01',
       timeZone: 'Europe/Madrid',
       anonymous: false,
+      voterIdentity: 'named',
       state: 'open',
       options: [
         {
@@ -129,6 +130,19 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
     ]) {
       expect(response.text).not.toContain(secret);
     }
+  });
+
+  it.each([
+    ['anonymous', { anonymous: true }],
+    ['named', { anonymous: false }],
+    ['named', { anonymous: false, voterIdentity: 'named' }],
+    ['verified', { anonymous: false, voterIdentity: 'verified' }],
+  ] as const)('tells what a voter gives: %s, stored as %o', async (voterIdentity, stored) => {
+    const { event } = await storeCena(stored);
+
+    const response = await read(event.publicId);
+
+    expect(response.body).toMatchObject({ voterIdentity, anonymous: stored.anonymous });
   });
 
   it('answers an anonymous event as anonymous', async () => {
