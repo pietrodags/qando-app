@@ -645,7 +645,7 @@ describe('MyVotes', () => {
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
   });
 
-  describe('whether a cast replaced a vote stored before', () => {
+  describe('whether a cast replaced a vote the voter knew of', () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
     const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
