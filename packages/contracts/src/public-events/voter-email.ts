@@ -82,7 +82,7 @@ const confirmationRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 }).meta({
   id: 'ConfirmationRejected',
   description:
-    'The request breaks the contract, or the token has confirmed another email or is used in another event: a new token takes the same code.',
+    'The request breaks the contract, or the token has confirmed another email or is used in another event: it takes a new token, and no code is spent.',
 });
 
 export const emailRefusedSchema = z.union([
@@ -102,7 +102,7 @@ export const confirmEmailEndpoint = defineEndpoint({
   headers: z.object({
     'x-vote-token': voteTokenSchema.meta({
       description:
-        'The vote-edit token the voting page created. Sending it again with the same email gets the same answer, whatever the code.',
+        'The vote-edit token the voting page created. Sending it again with the same email gets the same answer, whatever the code, unless it has voted in another event since.',
     }),
   }),
   body: confirmEmailBodySchema,
