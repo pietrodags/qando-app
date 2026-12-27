@@ -203,7 +203,7 @@ async function readEvent(
   const event = answer.status === 200 ? readable(answer.body) : undefined;
   if (event !== undefined) {
     return {
-      event: refuseClosed(event),
+      event: refuseUnvotable(event),
       origin: new URL(answer.url === '' ? url : answer.url).origin,
     };
   }
@@ -218,9 +218,10 @@ function readable(body: unknown): PublicEvent | undefined {
   return event.success ? event.data : undefined;
 }
 
-function refuseClosed(event: PublicEvent): PublicEvent {
+function refuseUnvotable(event: PublicEvent): PublicEvent {
   if (event.state === 'closed') throw new Refusal([texts.closed(event.title)]);
   if (event.state === 'confirmed') throw new Refusal([texts.confirmed(event.title)]);
+  if (event.voterIdentity === 'verified') throw new Refusal([texts.asksEmail(event.title)]);
   return event;
 }
 

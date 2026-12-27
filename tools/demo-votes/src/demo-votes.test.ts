@@ -201,6 +201,18 @@ describe('demoVotes', () => {
     );
   });
 
+  it('sends nothing to an event that asks its voters for an email', async () => {
+    api.event = event({ voterIdentity: 'verified' });
+
+    const code = await run(LINK);
+
+    expect(code).toBe(1);
+    expect(printed).toEqual([
+      '«Cena de verano» pide un email confirmado para votar: no se envía nada.',
+    ]);
+    expect(votesSent()).toEqual([]);
+  });
+
   it('sends no names to an anonymous event, and counts the names given', async () => {
     api.event = event({ anonymous: true, voterIdentity: 'anonymous' });
     await run(LINK, '--names', 'Lucía, Marcos, Carmen');
