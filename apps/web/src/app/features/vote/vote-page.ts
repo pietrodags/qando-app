@@ -5,6 +5,7 @@ import {
   type WritableSignal,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -124,7 +125,6 @@ export class VotePage {
     this.storedVote,
     computed(() => this.kept()?.email ?? null),
   );
-  /** What the last vote sent was refused for, to send it again. */
   private readonly refusedFor = linkedSignal<string, 'optionsChanged' | 'emailLost' | null>({
     source: this.eventId,
     computation: () => null,
@@ -199,8 +199,8 @@ export class VotePage {
     },
   });
   /**
-   * The vote's or, without one, the account's, which goes with it while step 1 shows it, unless the
-   * voter changed it.
+   * Without a vote, it goes with the account's in step 1, unless the voter changed it; past step 1,
+   * a sign-out in another tab must not empty it.
    */
   protected readonly name: WritableSignal<string> = linkedSignal<
     { eventId: string; step: number; vote: string | undefined; account: string },
@@ -261,16 +261,27 @@ export class VotePage {
     return here || waiting(failure) ? failure : null;
   }
 
+  constructor() {
+    // What the name goes with is told from its first read, which a page loaded again on its code
+    // step would leave for after the code: too late to see the vote found or the account gone.
+    effect(() => {
+      if (this.ready()) this.name();
+    });
+  }
+
   protected async choose(choice: Choice): Promise<void> {
     const eventId = this.eventId();
     const pressed = document.activeElement;
     if (this.asksEmail()) await this.giveEmail(eventId, choice);
     else await this.goOn(choice);
-    // The browser takes the focus off a button that is off meanwhile.
+    // The browser takes the focus off a button that is off, but only as it draws it: a quick answer
+    // finds it still there.
     this.onceRendered(() => {
-      if (!this.staysInStep1(eventId) || document.activeElement !== document.body) return;
-      if (pressed instanceof HTMLElement) pressed.focus();
-      if (document.activeElement === document.body) this.steps()?.focusCard();
+      const focused = document.activeElement;
+      if (!this.staysInStep1(eventId)) return;
+      if (focused !== document.body && focused !== pressed) return;
+      if (pressed instanceof HTMLButtonElement && !pressed.disabled) pressed.focus();
+      else this.steps()?.focusCard();
     });
   }
 
@@ -398,7 +409,7 @@ export class VotePage {
    */
   private async refuse(eventId: string, error: unknown, late: LateNotice | null): Promise<boolean> {
     const refused = refusalOf(error, late);
-    // The steps stay, locked, while a closed event is read again: its card then shows once.
+    // A closed event is read again before its card shows, for the card not to change once seen.
     const refusal = refused?.kind === 'closed' ? await this.whyClosed(eventId, refused) : refused;
     if (refusal === null) return false;
     this.refusal.set({ eventId, refusal });
@@ -482,7 +493,7 @@ function refusalCode(error: unknown): string | undefined {
 }
 
 function refusalOf(error: unknown, late: LateNotice | null): Refusal | null {
-  // The edit endpoint answers these statuses with the same bodies as the cast.
+  // The edit and the voter's email endpoints answer these statuses with the cast's bodies.
   const refused = apiError(castVoteEndpoint, error);
   switch (refused?.status) {
     case 409:

@@ -111,7 +111,6 @@ async function voting(page: Page, step: number): Promise<void> {
   await leave(page, 'Confirmar mis horas');
 }
 
-/** The first step of an event that asks its voters for an email, or its code step. */
 async function votingByEmail(page: Page, { asksCode }: { asksCode: boolean }): Promise<void> {
   const eventApi = `**/api/public/events/${participationId}`;
   await page.route(eventApi, (route) =>

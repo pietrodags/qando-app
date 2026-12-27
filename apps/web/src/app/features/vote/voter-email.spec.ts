@@ -77,7 +77,6 @@ describe('VoterEmail', () => {
     refused.flush(body, { status, statusText: 'Refused', headers });
   }
 
-  /** The email typed and confirmed with its code. */
   async function confirmed(email: VoterEmail, vote: MyVote | null = null): Promise<void> {
     email.type('eva@example.com');
     const confirming = email.confirm('eva@example.com', '482915');

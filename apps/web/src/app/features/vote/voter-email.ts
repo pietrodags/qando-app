@@ -39,12 +39,13 @@ interface Failed {
 }
 
 /**
- * The email of a voter, in an event that asks for it, and the vote it has there. It starts anew
- * with each event. Must be created in an injection context.
+ * The email a voter gives and the vote it has, starting anew with each event. In an event that asks
+ * for no email, `vote` is this browser's and nothing is to be given. Must be created in an
+ * injection context.
  */
 export class VoterEmail {
   readonly shown: Signal<EmailShown>;
-  /** The vote going on would replace: the email's or, until one is given, this browser's. */
+  /** What going on would replace: the email's or, until another is asked for, this browser's. */
   readonly vote: Signal<MyVote | null>;
   /** Why `give` could not go on; null once another email is typed. */
   readonly failure: Signal<EmailFailure | null>;
@@ -137,7 +138,6 @@ export class VoterEmail {
     return resendAfterSeconds;
   }
 
-  /** Without a code, the session of the email's account confirms it. */
   async confirm(email: string, code?: string): Promise<Confirmed> {
     const eventId = this.eventId();
     const vote = await this.myVotes.confirmEmail(eventId, email, code);
@@ -162,7 +162,6 @@ export class VoterEmail {
     return vote !== null;
   }
 
-  /** Null when the session has ended. */
   private async confirmBySession(email: string): Promise<Confirmed | null> {
     try {
       return await this.confirm(email);

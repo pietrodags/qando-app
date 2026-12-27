@@ -818,7 +818,6 @@ When(
   },
 );
 
-/** The event's one vote is `myVote`, as it was sent. */
 async function expectKept(events: StoredEvents, myVote: MyVote): Promise<void> {
   const states = optionDates(events).map((date) => myVote.answers[date]);
   expect(await events.votesOf(events.latest.title)).toEqual([{ name: myVote.name, states }]);

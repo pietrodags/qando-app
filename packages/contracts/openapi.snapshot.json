@@ -2965,7 +2965,7 @@
           "named",
           "verified"
         ],
-        "description": "What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once."
+        "description": "What a voter gives: nothing, a name, or a name and a confirmed email, which then votes once."
       },
       "ProposedOption": {
         "type": "object",

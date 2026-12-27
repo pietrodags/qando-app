@@ -67,11 +67,10 @@ would take the choices down and back up.
                 autocapitalize="none"
                 spellcheck="false"
                 [placeholder]="'create.finish.emailPlaceholder' | transloco"
-                [value]="email.email"
-                [readOnly]="sending()"
+                [formField]="voterEmail"
                 [attr.aria-invalid]="emailRefused() ? 'true' : null"
                 [attr.aria-describedby]="emailRefused() ? 'voter-email-error' : 'voter-email-hint'"
-                (input)="typed($event)"
+                (input)="emailChanged()"
               />
               <!-- As tall as the hint or the email refused, whichever is taller: saying one in
                    place of the other moves nothing. -->

@@ -1,6 +1,5 @@
 import { lastSignOut } from '../../core/auth/last-sign-out';
 
-/** What the voter wants to do once the email is confirmed. */
 export type Choice = 'quick' | 'days';
 
 export interface KeptCode {
@@ -37,7 +36,6 @@ export function keepCode(eventId: string, code: KeptCode): void {
   }
 }
 
-/** Leaves alone the code of another event. */
 export function forgetCode(eventId: string): void {
   if (readKept()?.eventId === eventId) sessionStorage.removeItem(KEY);
 }

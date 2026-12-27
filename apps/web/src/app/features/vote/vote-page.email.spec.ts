@@ -104,6 +104,14 @@ describe('VotePage, in an event that asks for the email', () => {
     return asked.request;
   }
 
+  /** The cast and the edit that follows it, both answered. */
+  async function firstVoteStored(): Promise<TestRequest['request']> {
+    const cast = await answer('/participations', { participationId }, 201);
+    const edit = await answer('/participations/mine', evasVote);
+    expect(edit.body).toEqual(cast.body);
+    return cast;
+  }
+
   async function refuse(
     path: Parameters<typeof answer>[0] | '',
     status: number,
@@ -117,7 +125,18 @@ describe('VotePage, in an event that asks for the email', () => {
     await settle();
   }
 
-  /** The page opened, its session answered: nobody signed in, unless `account`. */
+  async function signOutElsewhere(now: SignedInAccount | null = null): Promise<void> {
+    const session = TestBed.inject(Session);
+    const signingOut = session.signOut();
+    httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+    await signingOut;
+    if (now) {
+      void session.refresh();
+      httpTesting.expectOne('/api/auth/session').flush(now);
+    }
+    await settle();
+  }
+
   async function open({
     account = null,
     vote,
@@ -226,7 +245,7 @@ describe('VotePage, in an event that asks for the email', () => {
     const confirmation = await answer('/voter-email', { vote: null });
     expect(confirmation.body).toEqual({ email: 'eva@example.com', code: '482915' });
     expect(text()).toContain('Comprobando…');
-    const vote = await answer('/participations', { participationId }, 201);
+    const vote = await firstVoteStored();
 
     expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
     expect(vote.headers.get('x-vote-token')).toBe(confirmation.headers.get('x-vote-token'));
@@ -246,7 +265,7 @@ describe('VotePage, in an event that asks for the email', () => {
     expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
 
     await sendConfirmed();
-    const vote = await answer('/participations', { participationId }, 201);
+    const vote = await firstVoteStored();
     expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
     expect(text()).toContain('¡Hecho!');
   });
@@ -288,7 +307,7 @@ describe('VotePage, in an event that asks for the email', () => {
     expect(text()).toContain('No se ha podido comprobar el código.');
     await press(/Reintentar/);
     await answer('/voter-email', { vote: null });
-    await answer('/participations', { participationId }, 201);
+    await firstVoteStored();
     expect(text()).toContain('¡Hecho!');
   });
 
@@ -398,7 +417,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await press(quick);
       const confirmation = await answer('/voter-email', { vote: null });
       expect(confirmation.body).toEqual({ email: 'ana@example.com' });
-      const vote = await answer('/participations', { participationId }, 201);
+      const vote = await firstVoteStored();
 
       expect(vote.body).toEqual({ name: 'Ana', votes: { [optionId]: 'available' } });
       expect(text()).toContain('¡Hecho!');
@@ -453,18 +472,6 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-name')?.value).toBe('Ana');
     });
 
-    async function signOutElsewhere(now: SignedInAccount | null = null): Promise<void> {
-      const session = TestBed.inject(Session);
-      const signingOut = session.signOut();
-      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
-      await signingOut;
-      if (now) {
-        void session.refresh();
-        httpTesting.expectOne('/api/auth/session').flush(now);
-      }
-      await settle();
-    }
-
     it('keeps nothing of the account once it is signed out', async () => {
       await open({ account: ana });
 
@@ -494,7 +501,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await signOutElsewhere(now);
       await sendConfirmed();
 
-      const sent = await answer('/participations', { participationId }, 201);
+      const sent = await firstVoteStored();
       expect(sent.body).toMatchObject({ name: 'Ana' });
     });
 
@@ -627,8 +634,7 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(text()).toContain('No se ha podido enviar tu voto. Inténtalo de nuevo.');
       await press(quick);
       expect(text()).not.toContain('No se ha podido enviar tu voto.');
-      await answer('/participations', { participationId });
-      await answer('/participations/mine', evasVote);
+      await firstVoteStored();
       expect(text()).toContain('¡Hecho!');
     });
 
@@ -755,7 +761,7 @@ describe('VotePage, in an event that asks for the email', () => {
 
       await type('sign-in-code', '482915');
       await answer('/voter-email', { vote: null });
-      const sent = await answer('/participations', { participationId }, 201);
+      const sent = await firstVoteStored();
       expect(sent.body).toMatchObject({ name: 'Eva', votes: { [optionId]: 'available' } });
     });
 
@@ -772,9 +778,38 @@ describe('VotePage, in an event that asks for the email', () => {
       await answer('/voter-email', { vote: null });
       await sendConfirmed();
 
-      const sent = await answer('/participations', { participationId }, 201);
-      await answer('/participations/mine', evasVote);
+      const sent = await firstVoteStored();
       expect(sent.body).toEqual({ name: 'Luis', votes: { [optionId]: 'available' } });
+    });
+
+    it('shows the vote the email has, with its name', async () => {
+      await open();
+      await type('voter-name', 'Eva María');
+      await type('voter-email', 'eva@example.com');
+      await press(quick);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+      await reload();
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: evasVote });
+
+      expect(text()).toContain('Ya has votado con este email.');
+      expect(field('voter-name')?.value).toBe('Eva');
+    });
+
+    it('sends no vote with the name of an account signed out meanwhile', async () => {
+      await open({ account: ana });
+      await press(/Cambiar email/);
+      await type('voter-email', 'eva@example.com');
+      await press(quick);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+      await reload({ account: ana });
+      await signOutElsewhere();
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+
+      expect(field('voter-name')?.value).toBe('');
     });
 
     it('goes back to the name and the email to correct it', async () => {
@@ -868,6 +903,18 @@ describe('VotePage, in an event that asks for the email', () => {
     });
   });
 
+  // As a browser has it until it draws the button off, which takes the focus off it.
+  it('moves the focus to step 1 when the choice that still holds it is off', async () => {
+    await open({ vote: evasVote });
+    button(quick).focus();
+    await press(quick);
+    await refuse('/participations/mine', 403, refusals.forbidden);
+    await refuse('/participations', 403, refusals.notConfirmed);
+
+    expect(button(quick).disabled).toBe(true);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('paso 1');
+  });
+
   // A failure would be a rejection that nobody handles, which fails the run.
   it('fails at nothing when the page is left with a vote on its way', async () => {
     await open({ vote: evasVote });
@@ -938,6 +985,8 @@ describe('VotePage, in an event that asks for the email', () => {
       await goToPadel();
       field('voter-name')?.focus();
       vote.flush({ participationId }, { status: 201, statusText: 'Created' });
+      await settle();
+      (await request('/participations/mine')).flush(evasVote);
       await settle();
       await fixture.whenStable();
 

@@ -1,4 +1,4 @@
-/** `verified`: a name, and an email confirmed with a code, which then votes once. */
+/** `verified`: a name, and a confirmed email, which then votes once. */
 export type VoterIdentity = 'anonymous' | 'named' | 'verified';
 
 /** What an event asks of its voters, also where it was told or stored with `anonymous` alone. */

@@ -37,7 +37,7 @@ export type Option = z.infer<typeof optionSchema>;
 export const voterIdentitySchema = z.enum(['anonymous', 'named', 'verified']).meta({
   id: 'VoterIdentity',
   description:
-    'What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once.',
+    'What a voter gives: nothing, a name, or a name and a confirmed email, which then votes once.',
 });
 
 export type VoterIdentity = z.infer<typeof voterIdentitySchema>;

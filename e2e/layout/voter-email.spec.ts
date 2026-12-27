@@ -58,7 +58,9 @@ async function open(page: Page, { account, kept, found }: Known = {}): Promise<v
   await page.route(`${eventApi}/participations`, (route) =>
     route.fulfill({ status: 201, json: { participationId: randomUUID() } }),
   );
-  await page.route(`${eventApi}/participations/mine`, (route) => route.fulfill({ json: kept }));
+  await page.route(`${eventApi}/participations/mine`, (route) =>
+    route.fulfill({ json: kept ?? EVAS }),
+  );
   await page.clock.setSystemTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.goto(`/vote/${participationId}`);
   await expect(page.getByRole('button', { name: CHOOSE })).toBeVisible();
@@ -252,7 +254,7 @@ test.describe('with motion', () => {
     );
   });
 
-  /** The choices, and the card with them, go one way: what is over them changes as one. */
+  /** What is over the choices changes as one, so they go one way. */
   function expectOneWay(frames: Awaited<ReturnType<typeof framesWhile>>): void {
     expectSmooth(
       frames.map(({ under }) => under),

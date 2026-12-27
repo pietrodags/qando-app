@@ -69,13 +69,20 @@ describe('MyVotes, in an event that asks for the email', () => {
     return tokenOf(request);
   }
 
-  async function castAlone(votes: MyVotes): Promise<{ token: string; updated: boolean }> {
+  /** The `PUT` is for the vote another tab may have sent with the token, which the cast keeps. */
+  async function castThenEdited(votes: MyVotes): Promise<{ token: string; updated: boolean }> {
     const sent = votes.cast('k3Jd9', vote);
     await settle();
-    const request = httpTesting.expectOne(`${event}/participations`);
-    request.flush({ participationId }, { status: 201, statusText: 'Created' });
+    const cast = httpTesting.expectOne(`${event}/participations`);
+    cast.flush({ participationId }, { status: 201, statusText: 'Created' });
+    await settle();
+    const edit = httpTesting.expectOne(`${event}/participations/mine`);
+    expect(edit.request.method).toBe('PUT');
+    expect(edit.request.body).toEqual(vote);
+    expect(tokenOf(edit)).toBe(tokenOf(cast));
+    edit.flush(vote);
     const { updated } = await sent;
-    return { token: tokenOf(request), updated };
+    return { token: tokenOf(cast), updated };
   }
 
   it('confirms the email with its code for a new token, which the browser then holds', async () => {
@@ -91,17 +98,17 @@ describe('MyVotes, in an event that asks for the email', () => {
     expect(localStorage.getItem(storageKey)).toBe(tokenOf(request));
   });
 
-  it('casts the first vote of the email in one request, with the token confirmed', async () => {
+  it('casts the first vote of the email with the token confirmed, whose answers stand', async () => {
     const votes = myVotes();
     const token = await confirmed(votes);
 
-    await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
+    await expect(castThenEdited(votes)).resolves.toEqual({ token, updated: false });
   });
 
   it('edits the vote when it is sent again', async () => {
     const votes = myVotes();
     const token = await confirmed(votes);
-    await castAlone(votes);
+    await castThenEdited(votes);
 
     const sent = votes.cast('k3Jd9', vote);
     await settle();
@@ -206,7 +213,10 @@ describe('MyVotes, in an event that asks for the email', () => {
 
       await expect(confirming).resolves.toBeNull();
       expect(localStorage.getItem(storageKey)).toBe(tokenOf(second));
-      await expect(castAlone(votes)).resolves.toEqual({ token: tokenOf(second), updated: false });
+      await expect(castThenEdited(votes)).resolves.toEqual({
+        token: tokenOf(second),
+        updated: false,
+      });
     });
 
     it('keeps the browser’s until then, and tries the next code with the same new one', async () => {
@@ -240,7 +250,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       (await confirmation()).flush({ vote: null });
       await confirming;
 
-      await expect(castAlone(votes)).resolves.toMatchObject({ updated: false });
+      await expect(castThenEdited(votes)).resolves.toMatchObject({ updated: false });
     });
   });
 
@@ -255,6 +265,6 @@ describe('MyVotes, in an event that asks for the email', () => {
 
     const token = await confirmed(votes);
 
-    await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
+    await expect(castThenEdited(votes)).resolves.toEqual({ token, updated: false });
   });
 });

@@ -274,7 +274,6 @@ test('the focus stays on "Me adapto…" when the vote cannot be sent', async ({ 
   await expect(quick).toBeFocused();
 });
 
-/** How a notice is drawn, and how the app's amber box is. */
 async function noticeAndAmber(notice: Locator): Promise<[object, object]> {
   return notice.evaluate((element) => {
     const looks = (drawn: Element): object => {

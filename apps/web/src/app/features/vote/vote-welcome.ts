@@ -7,12 +7,13 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { FormField, form, validate } from '@angular/forms/signals';
+import { FormField, form, readonly, validate } from '@angular/forms/signals';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type PublicEvent, codeEmailSchema } from '@qando/contracts';
 import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
@@ -29,7 +30,6 @@ export type VoteNotice =
   | 'alreadyVoted'
   | 'unknownLink'
   | 'optionsChanged'
-  /** The email just confirmed has a vote. */
   | 'emailVoted'
   /** A vote was refused: its email is confirmed no more. */
   | 'emailLost';
@@ -69,7 +69,6 @@ export class VoteWelcome {
   readonly email = input<EmailShown | null>(null);
   readonly emailFailure = input<EmailFailure | null>(null);
   readonly emailTyped = output<string>();
-  /** The voter asks to give another email than the one read, or than the vote kept has. */
   readonly otherEmail = output();
   readonly choose = output();
   readonly quickVote = output();
@@ -96,6 +95,16 @@ export class VoteWelcome {
   protected readonly voterName = form(this.name, (path) => {
     validate(path, ({ value }) => (isValidVoterName(value()) ? null : { kind: 'voterName' }));
   });
+  private readonly emailText = linkedSignal<string>(() => {
+    const email = this.email();
+    return email?.kind === 'field' ? email.email : '';
+  });
+  protected readonly voterEmail = form(this.emailText, (path) => {
+    validate(path, ({ value }) =>
+      codeEmailSchema.safeParse(value()).success ? null : { kind: 'voterEmail' },
+    );
+    readonly(path, { when: () => this.sending() });
+  });
 
   protected readonly nameLimit = VOTER_NAME_MAX_LENGTH;
 
@@ -111,13 +120,12 @@ export class VoteWelcome {
   protected readonly emailRefused = signal(false);
 
   protected readonly canVote = computed(() => {
-    const email = this.email();
     return (
       !this.sending() &&
       !waiting(this.quickVoteFailure()) &&
       !waiting(this.emailFailure()?.failure ?? null) &&
       (this.event().voterIdentity === 'anonymous' || this.voterName().valid()) &&
-      (email?.kind !== 'field' || email.email.trim() !== '')
+      (this.email()?.kind !== 'field' || this.emailText().trim() !== '')
     );
   });
 
@@ -132,9 +140,9 @@ export class VoteWelcome {
     this.emailField()?.nativeElement.focus();
   }
 
-  protected typed(event: Event): void {
+  protected emailChanged(): void {
     this.emailRefused.set(false);
-    this.emailTyped.emit((event.target as HTMLInputElement).value);
+    this.emailTyped.emit(this.emailText());
   }
 
   protected changeEmail(): void {
@@ -148,8 +156,7 @@ export class VoteWelcome {
   }
 
   protected press(way: OutputEmitterRef<void>): void {
-    const email = this.email();
-    if (email?.kind === 'field' && !codeEmailSchema.safeParse(email.email).success) {
+    if (this.email()?.kind === 'field' && !this.voterEmail().valid()) {
       this.emailRefused.set(true);
       this.focusOnceRendered(() => this.emailField());
       return;

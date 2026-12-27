@@ -37,7 +37,10 @@ export type StoredVote =
 
 interface HeldToken {
   readonly token: string;
-  /** A send may have carried it (on this page, in another tab or before a reload). */
+  /**
+   * There may be a vote to edit: a send may have carried the token (on this page, in another tab or
+   * before a reload), or its email had a vote.
+   */
   readonly sentBefore: boolean;
   /**
    * The email it has confirmed had no vote then: an edit would replace, unseen, the one another
@@ -57,7 +60,7 @@ export class MyVotes {
   private readonly api = inject(ApiClient);
   private readonly used = new Map<string, HeldToken>();
   /** New tokens that a voter's email is being confirmed for: the browser holds another's. */
-  private readonly confirming = new Map<string, HeldToken>();
+  private readonly confirming = new Map<string, string>();
   private readonly existing = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
@@ -116,26 +119,23 @@ export class MyVotes {
    */
   async confirmEmail(eventId: string, email: string, code?: string): Promise<MyVote | null> {
     this.links.delete(eventId);
-    let held = this.confirming.get(eventId) ?? (await this.tokenOf(eventId));
+    let token = this.confirming.get(eventId) ?? (await this.tokenOf(eventId)).token;
     const confirm = () =>
       this.api.send(confirmEmailEndpoint, {
         params: { id: eventId },
-        headers: { 'x-vote-token': held.token },
+        headers: { 'x-vote-token': token },
         body: { email, code },
       });
     const { vote } = await confirm().catch((error: unknown) => {
       if (!tokenTaken(error)) throw error;
-      held = { token: newCapabilityToken(), sentBefore: false };
-      this.confirming.set(eventId, held);
+      token = newCapabilityToken();
+      this.confirming.set(eventId, token);
       return confirm();
     });
     this.confirming.delete(eventId);
-    store(eventId, held.token);
-    this.used.set(eventId, {
-      token: held.token,
-      sentBefore: held.sentBefore || vote !== null,
-      castFirst: vote === null,
-    });
+    store(eventId, token);
+    // From here on another tab may send it.
+    this.used.set(eventId, { token, sentBefore: true, castFirst: vote === null });
     if (vote === null) this.existing.delete(eventId);
     else this.existing.add(eventId);
     return vote;
