@@ -3,11 +3,13 @@ import type { Option, VoterIdentity } from '@qando/contracts';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import type { Sessions } from '../../http/session.js';
 import { hashCapabilityToken } from '../../capability-token.js';
 import { movingClock } from '../../test/moving-clock.js';
 import {
   testDependencies,
   testSessionCookie,
+  testSessions,
   testTrustedOrigin,
   type TestEmailProof,
   type TestParticipation,
@@ -15,6 +17,7 @@ import {
 import type { CodeDelivery } from '../auth/code-sending.js';
 import type { CodeRefusal } from '../auth/sign-in.js';
 import type { PublicEventLookup, StoredPublicEvent } from '../public-events/public-events.js';
+import type { Ballot } from './participations.js';
 import type { VoterCodes } from './voter-email.js';
 
 const july6Id = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
@@ -52,6 +55,9 @@ interface Circumstances {
   readonly delivery?: () => CodeDelivery;
   readonly refusal?: CodeRefusal;
   readonly now?: () => Date;
+  readonly sessions?: Sessions;
+  /** What another request changes once the first look at the event is over. */
+  readonly meanwhile?: Partial<Ballot>;
 }
 
 function setUp({
@@ -59,6 +65,8 @@ function setUp({
   delivery = () => 'sent',
   refusal,
   now = () => new Date('2026-06-15T08:00:00Z'),
+  sessions = testSessions,
+  meanwhile = {},
 }: Circumstances = {}) {
   const participations: TestParticipation[] = [];
   const emailProofs: TestEmailProof[] = [];
@@ -72,10 +80,12 @@ function setUp({
     },
     redeem: (voter, code, work) => {
       tried.push({ voter, code });
-      return refusal ? Promise.resolve(refusal) : dependencies.participations.transaction(work);
+      return refusal
+        ? Promise.resolve(refusal)
+        : dependencies.participations.transaction((ballot) => work({ ...ballot, ...meanwhile }));
     },
   };
-  const app = createApp({ ...dependencies, voterCodes, now });
+  const app = createApp({ ...dependencies, voterCodes, now, sessions });
 
   const post = (path: string, ip = '1.1.1.1') =>
     request(app)
@@ -293,7 +303,10 @@ describe('POST /api/public/events/:id/voter-email', () => {
     const response = await confirm(phone, { email: 'luis@example.com', code: right });
 
     expect(response.status).toBe(400);
-    expect(errorOf(response).details).toEqual([{ code: 'VOTE_TOKEN_TAKEN' }]);
+    expect(errorOf(response)).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: [{ code: 'VOTE_TOKEN_TAKEN' }],
+    });
     expect(tried).toHaveLength(1);
     expect(emailProofs).toHaveLength(1);
   });
@@ -337,6 +350,26 @@ describe('POST /api/public/events/:id/voter-email', () => {
     expect((await cast(phone)).status).toBe(201);
   });
 
+  it('sends back the cookie of a session renewed as it is read', async () => {
+    const renewed = 'session=later; Path=/';
+    const { confirm } = setUp({
+      sessions: {
+        ...testSessions,
+        read: async (headers) => ({
+          ...(await testSessions.read(headers)),
+          renewedCookies: [renewed],
+        }),
+      },
+    });
+
+    const response = await confirm(token(), { email: eva }).set(
+      'Cookie',
+      `${testSessionCookie}=eva`,
+    );
+
+    expect(response.get('Set-Cookie')).toEqual([renewed]);
+  });
+
   it.each([
     ['nobody signed in', undefined],
     ['somebody else signed in', `${testSessionCookie}=luis`],
@@ -374,6 +407,17 @@ describe('POST /api/public/events/:id/voter-email', () => {
     expect((await confirm(token(), undefined, 'none')).status).toBe(404);
     expect((await confirm(token(), undefined, 'viaje')).status).toBe(410);
     expect(tried).toEqual([]);
+  });
+
+  it('confirms nothing when the event is cancelled as the code is tried', async () => {
+    const { confirm, emailProofs } = setUp({
+      meanwhile: { event: () => Promise.resolve({ status: 'cancelled', title: 'Cena' }) },
+    });
+
+    const response = await confirm(token());
+
+    expect([response.status, errorOf(response).code]).toEqual([410, 'EVENT_CANCELLED']);
+    expect(emailProofs).toEqual([]);
   });
 
   it('names what breaks the contract', async () => {
@@ -435,6 +479,30 @@ describe('a vote in an event that asks for the email', () => {
 
     expect([response.status, errorOf(response).code]).toEqual([409, 'ALREADY_VOTED']);
     expect(participations.map(({ name }) => name)).toEqual(['Eva']);
+  });
+
+  it('is told it has voted when another token casts the vote of its email meanwhile', async () => {
+    const dependencies = testDependencies({ publicEvents: { cena: found(cena()) } });
+    const app = createApp({
+      ...dependencies,
+      participations: {
+        transaction: (work) =>
+          dependencies.participations.transaction((ballot) =>
+            work({
+              ...ballot,
+              confirmedEmail: () => Promise.resolve('eva'),
+              add: () => Promise.resolve(undefined),
+            }),
+          ),
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/public/events/cena/participations')
+      .set('X-Vote-Token', token())
+      .send(evasVote);
+
+    expect([response.status, errorOf(response).code]).toEqual([409, 'ALREADY_VOTED']);
   });
 
   it('gets the first answer when it is sent again with its token', async () => {

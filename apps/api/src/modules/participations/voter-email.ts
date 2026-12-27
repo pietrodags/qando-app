@@ -6,7 +6,7 @@ import {
   type SignInCodeSent,
 } from '@qando/contracts';
 import { currentState } from '@qando/domain';
-import express, { Router, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import { hashCapabilityToken } from '../../capability-token.js';
 import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';
@@ -118,6 +118,13 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
   const fromOwnPages = ownPagesOnly(sessions);
   const sendCode = codeSending(now);
 
+  const signedInWith = async (email: string, { headers }: Request, response: Response) => {
+    if (!(await sessions.carried(headers))) return false;
+    const { account, renewedCookies } = await sessions.read(headers);
+    response.append('Set-Cookie', [...renewedCookies]);
+    return account?.email === email;
+  };
+
   router.post(
     routePath(sendVoterCodeEndpoint),
     noStore,
@@ -167,7 +174,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
         return;
       }
       const { email, code } = read.body;
-      if (code === undefined && !(await signedInWith(email, request.headers))) {
+      if (code === undefined && !(await signedInWith(email, request, response))) {
         response.status(401).json({
           error: {
             code: 'UNAUTHENTICATED',
@@ -203,9 +210,6 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
       }
     },
   );
-
-  const signedInWith = async (email: string, headers: express.Request['headers']) =>
-    (await sessions.carried(headers)) && (await sessions.read(headers)).account?.email === email;
 
   return router;
 }

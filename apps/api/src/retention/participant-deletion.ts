@@ -2,15 +2,21 @@ import { sameVoterName } from '@qando/domain';
 import { and, eq } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
-import { cancelledEvents, events, participations } from '../db/schema.js';
+import { cancelledEvents, emailProofs, events, participations } from '../db/schema.js';
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
- * their edit link (the event's ID and the token), or the event's link and their name.
+ * their edit link (the event's ID and the token), or the event's link and their name, or their
+ * email in an event that asks for it, whose fingerprint is all that is stored.
  */
 export type VoterRequest =
   | { readonly publicId: string; readonly token: string }
-  | { readonly publicId: string; readonly name: string };
+  | { readonly publicId: string; readonly name: string }
+  | {
+      readonly publicId: string;
+      readonly email: string;
+      readonly fingerprintOf: (eventId: string, email: string) => string;
+    };
 
 export interface IdentifiedVote {
   /** Null on an anonymous event. */
@@ -20,16 +26,20 @@ export interface IdentifiedVote {
 
 export type ParticipantDeletion =
   | { readonly outcome: 'no event' }
-  | { readonly outcome: 'cancelled' | 'anonymous' | 'no vote'; readonly title: string }
+  | {
+      readonly outcome: 'cancelled' | 'anonymous' | 'no email' | 'no vote';
+      readonly title: string;
+    }
   | { readonly outcome: 'several'; readonly title: string; readonly count: number }
   | {
       readonly outcome: 'found' | 'deleted';
       readonly title: string;
-      readonly vote: IdentifiedVote;
+      /** Null for an email that is confirmed in the event and has not voted. */
+      readonly vote: IdentifiedVote | null;
     };
 
 /**
- * Deletes only when `confirmed`; without it, it answers the vote it would delete (`found`). A name
+ * Deletes the vote, and what its email confirmed, only when `confirmed`; without it, it answers the vote it would delete (`found`). A name
  * identifies a vote only when it is the event's one vote with that name.
  */
 export function deleteParticipant(
@@ -42,7 +52,12 @@ export function deleteParticipant(
     // once it is stored, and none is cast or renamed until this one is deleted: a second vote of
     // the name, or a new name, is always seen before deleting.
     const [event] = await tx
-      .select({ id: events.id, title: events.title, anonymous: events.anonymous })
+      .select({
+        id: events.id,
+        title: events.title,
+        anonymous: events.anonymous,
+        voterIdentity: events.voterIdentity,
+      })
       .from(events)
       .where(eq(events.publicId, request.publicId))
       .for('update');
@@ -55,11 +70,17 @@ export function deleteParticipant(
     }
     const { title } = event;
     if ('name' in request && event.anonymous) return { outcome: 'anonymous', title };
+    if ('email' in request && event.voterIdentity !== 'verified') {
+      return { outcome: 'no email', title };
+    }
+    const requested =
+      'email' in request ? request.fingerprintOf(event.id, request.email) : undefined;
 
     const votes = tx
       .select({
         id: participations.id,
         name: participations.name,
+        emailFingerprint: participations.emailFingerprint,
         castAt: participations.createdAt,
       })
       .from(participations);
@@ -72,16 +93,26 @@ export function deleteParticipant(
             ),
           )
         : (await votes.where(eq(participations.eventId, event.id))).filter(
-            ({ name }) => name !== null && sameVoterName(name, request.name),
+            ({ name, emailFingerprint }) =>
+              'name' in request
+                ? name !== null && sameVoterName(name, request.name)
+                : emailFingerprint === requested,
           );
     const [match] = matches;
-    if (!match) return { outcome: 'no vote', title };
+    const fingerprint = match ? match.emailFingerprint : requested;
+    const proofs =
+      fingerprint != null &&
+      and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
+    if (!match && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
+      return { outcome: 'no vote', title };
+    }
     if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
 
-    const vote = { name: match.name, castAt: match.castAt };
+    const vote = match ? { name: match.name, castAt: match.castAt } : null;
     if (!confirmed) return { outcome: 'found', title, vote };
     // Its answers go with it (their key cascades).
-    await tx.delete(participations).where(eq(participations.id, match.id));
+    if (match) await tx.delete(participations).where(eq(participations.id, match.id));
+    if (proofs) await tx.delete(emailProofs).where(proofs);
     return { outcome: 'deleted', title, vote };
   });
 }

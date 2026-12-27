@@ -1,13 +1,19 @@
-import type { IdentifiedVote, ParticipantDeletion, VoterRequest } from './participant-deletion.js';
+import type { IdentifiedVote, ParticipantDeletion } from './participant-deletion.js';
+
+export type ScriptRequest = { readonly publicId: string } & (
+  { readonly token: string } | { readonly name: string } | { readonly email: string }
+);
 
 export type ScriptArguments =
-  { readonly request: VoterRequest; readonly confirmed: boolean } | { readonly problem: string };
+  { readonly request: ScriptRequest; readonly confirmed: boolean } | { readonly problem: string };
 
 export const usage = [
-  'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--yes]',
-  "  <link>  the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
-  "          or the event's link (…/vote/<id>) followed by the voter's name",
-  '  --yes   deletes the vote; without it, only says what would be deleted',
+  'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
+  "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
+  "           or the event's link (…/vote/<id>) followed by the voter's name or email",
+  "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
+  '           the API runs with',
+  '  --yes    deletes the vote; without it, only says what would be deleted',
 ].join('\n');
 
 /**
@@ -16,9 +22,9 @@ export const usage = [
  */
 export function readScriptArguments(args: readonly string[]): ScriptArguments {
   const options = args.filter((arg) => arg.startsWith('--'));
-  const unknown = options.find((option) => option !== '--yes');
+  const unknown = options.find((option) => option !== '--yes' && !option.startsWith(emailOption));
   if (unknown !== undefined)
-    return { problem: `Unknown option "${unknown}": the only one is --yes.` };
+    return { problem: `Unknown option "${unknown}": there are --email=<address> and --yes.` };
   const [link, ...words] = args.filter((arg) => !arg.startsWith('--'));
   if (link === undefined) {
     return { problem: "Give the voter's edit link, or the event's link and the voter's name." };
@@ -31,7 +37,20 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
         "nor a voter's edit link (…/vote/<id>/my-vote#t=<token>).",
     };
   }
-  const confirmed = options.length > 0;
+  const confirmed = options.includes('--yes');
+  const email = options
+    .find((option) => option.startsWith(emailOption))
+    ?.slice(emailOption.length)
+    .trim()
+    .toLowerCase();
+  if (email !== undefined) {
+    if (!email.includes('@')) {
+      return { problem: 'Give the email after "--email=", e.g. --email=eva@example.com.' };
+    }
+    return read.token === undefined && words.length === 0
+      ? { request: { publicId: read.publicId, email }, confirmed }
+      : { problem: "Give one of the voter's edit link, their name or their email." };
+  }
   if (read.token !== undefined) {
     return read.token === ''
       ? {
@@ -47,6 +66,8 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
   return { request: { publicId: read.publicId, name }, confirmed };
 }
 
+const emailOption = '--email=';
+
 function readLink(link: string): { publicId: string; token?: string } | null {
   const url = URL.parse(link) ?? URL.parse(`https://${link}`);
   if (url === null) return null;
@@ -57,7 +78,7 @@ function readLink(link: string): { publicId: string; token?: string } | null {
   return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') ?? '' };
 }
 
-export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
+export function describeDeletion(request: ScriptRequest, deletion: ParticipantDeletion): string {
   switch (deletion.outcome) {
     case 'no event':
       return (
@@ -71,7 +92,18 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         `"${deletion.title}" is anonymous: its votes have no name, and only the voter's edit ` +
         'link identifies theirs. Nothing deleted.'
       );
+    case 'no email':
+      return (
+        `"${deletion.title}" asks its voters for no email: ask the voter for their edit link or ` +
+        'their name. Nothing deleted.'
+      );
     case 'no vote':
+      if ('email' in request) {
+        return (
+          `No vote of "${deletion.title}" was cast with this email, if BETTER_AUTH_SECRET is the ` +
+          'one the API runs with. Nothing deleted.'
+        );
+      }
       return 'name' in request
         ? `No vote of "${deletion.title}" is named "${request.name}". Nothing deleted.`
         : `The edit link holds no vote of "${deletion.title}": it was deleted already, ` +
@@ -82,11 +114,20 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         'nothing deleted. Ask the voter for their edit link.'
       );
     case 'found':
+      if (deletion.vote === null) {
+        return (
+          `The email is confirmed in "${deletion.title}" and has not voted. ` +
+          'Nothing deleted yet: run again with --yes to delete its confirmation.'
+        );
+      }
       return (
         `The vote of ${voterOf(deletion.vote)} in "${deletion.title}", cast on ` +
         `${moment(deletion.vote.castAt)}. Nothing deleted yet: run again with --yes to delete it.`
       );
     case 'deleted':
+      if (deletion.vote === null) {
+        return `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`;
+      }
       return `Deleted the vote of ${voterOf(deletion.vote)} in "${deletion.title}", with its answers.`;
   }
 }

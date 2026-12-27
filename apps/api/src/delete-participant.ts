@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { createDatabase } from './db/database.js';
+import { voterFingerprints } from './modules/participations/voter-fingerprints.js';
 import { deleteParticipant } from './retention/participant-deletion.js';
 import {
   describeDeletion,
@@ -18,9 +19,19 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
+const secret = process.env.BETTER_AUTH_SECRET;
+if ('email' in read.request && !secret) {
+  console.error('BETTER_AUTH_SECRET is not set: an email is only known by it');
+  process.exit(1);
+}
+const request =
+  'email' in read.request
+    ? { ...read.request, fingerprintOf: voterFingerprints(secret ?? '') }
+    : read.request;
+
 const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
 try {
-  const deletion = await deleteParticipant(createDatabase(pool), read.request, read.confirmed);
+  const deletion = await deleteParticipant(createDatabase(pool), request, read.confirmed);
   console.log(describeDeletion(read.request, deletion));
 } finally {
   await pool.end();

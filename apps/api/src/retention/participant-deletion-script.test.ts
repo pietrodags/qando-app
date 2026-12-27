@@ -107,10 +107,39 @@ describe('readScriptArguments', () => {
     expect(readScriptArguments([eventLink, ' ', '--yes'])).toEqual(problem);
   });
 
-  it('refuses an option other than --yes', () => {
-    expect(readScriptArguments([editLink, '--force'])).toEqual({
-      problem: 'Unknown option "--force": the only one is --yes.',
+  it('reads an event link and an email as the voter of that email, as it is stored', () => {
+    expect(readScriptArguments([eventLink, '--email= Eva@Example.com ', '--yes'])).toEqual({
+      request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', email: 'eva@example.com' },
+      confirmed: true,
     });
+    expect(readScriptArguments(['--email=eva@example.com', eventLink])).toEqual({
+      request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', email: 'eva@example.com' },
+      confirmed: false,
+    });
+  });
+
+  it('refuses an email that is none', () => {
+    for (const option of ['--email=', '--email=eva']) {
+      expect(readScriptArguments([eventLink, option])).toEqual({
+        problem: 'Give the email after "--email=", e.g. --email=eva@example.com.',
+      });
+    }
+  });
+
+  it('refuses an email given with what names the vote already', () => {
+    for (const args of [[editLink], [eventLink, 'Marta']]) {
+      expect(readScriptArguments([...args, '--email=eva@example.com'])).toEqual({
+        problem: "Give one of the voter's edit link, their name or their email.",
+      });
+    }
+  });
+
+  it('refuses any other option', () => {
+    for (const option of ['--force', '--email', '--yes=1']) {
+      expect(readScriptArguments([editLink, option])).toEqual({
+        problem: `Unknown option "${option}": there are --email=<address> and --yes.`,
+      });
+    }
   });
 });
 
@@ -118,10 +147,12 @@ describe('usage', () => {
   it('names the command, its arguments and what --yes does', () => {
     expect(usage).toBe(
       [
-        'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--yes]',
-        "  <link>  the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
-        "          or the event's link (…/vote/<id>) followed by the voter's name",
-        '  --yes   deletes the vote; without it, only says what would be deleted',
+        'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
+        "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
+        "           or the event's link (…/vote/<id>) followed by the voter's name or email",
+        "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
+        '           the API runs with',
+        '  --yes    deletes the vote; without it, only says what would be deleted',
       ].join('\n'),
     );
   });
@@ -131,8 +162,11 @@ describe('describeDeletion', () => {
   const byLink = { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', token: 'Hy4mQ7vZ2xT9bLm4Np0RsA' };
   const byName = { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' };
   const marta = { name: 'Marta', castAt: new Date('2026-07-01T10:22:51.123Z') };
-  const said = (request: typeof byLink | typeof byName, deletion: ParticipantDeletion) =>
-    describeDeletion(request, deletion);
+  const byEmail = { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', email: 'eva@example.com' };
+  const said = (
+    request: typeof byLink | typeof byName | typeof byEmail,
+    deletion: ParticipantDeletion,
+  ) => describeDeletion(request, deletion);
 
   it('says the vote it found, cast when, and how to delete it', () => {
     expect(said(byName, { outcome: 'found', title: 'Cena de verano', vote: marta })).toBe(
@@ -156,6 +190,30 @@ describe('describeDeletion', () => {
     );
     expect(said(byLink, { outcome: 'deleted', title: 'Café', vote: anonymous })).toBe(
       'Deleted the vote of an anonymous voter in "Café", with its answers.',
+    );
+  });
+
+  it('says the email is confirmed where it has not voted', () => {
+    expect(said(byEmail, { outcome: 'found', title: 'Cena de verano', vote: null })).toBe(
+      'The email is confirmed in "Cena de verano" and has not voted. ' +
+        'Nothing deleted yet: run again with --yes to delete its confirmation.',
+    );
+    expect(said(byEmail, { outcome: 'deleted', title: 'Cena de verano', vote: null })).toBe(
+      'Deleted the confirmation of the email in "Cena de verano", where it had not voted.',
+    );
+  });
+
+  it('says no vote has the email, as this secret reads it', () => {
+    expect(said(byEmail, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
+      'No vote of "Cena de verano" was cast with this email, if BETTER_AUTH_SECRET is the one ' +
+        'the API runs with. Nothing deleted.',
+    );
+  });
+
+  it('says the event asks for no email', () => {
+    expect(said(byEmail, { outcome: 'no email', title: 'Cena de verano' })).toBe(
+      '"Cena de verano" asks its voters for no email: ask the voter for their edit link or their ' +
+        'name. Nothing deleted.',
     );
   });
 
