@@ -143,6 +143,15 @@ describe('PrivacyPage', () => {
     ]);
   });
 
+  it('says what is kept of a voter’s email, and how who voted with it has the vote deleted', async () => {
+    const shown = text(await render());
+
+    expect(shown).toContain('guardamos solo una huella');
+    expect(shown).toContain(
+      'Si votaste con tu email, qando no te da enlace privado: escríbenos desde ese email y envía el enlace para votar.',
+    );
+  });
+
   it('tells a voter how to have their vote deleted, and where to complain', async () => {
     const element = await render();
 

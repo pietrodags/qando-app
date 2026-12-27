@@ -20,7 +20,7 @@ const linkKey = (eventId: string) => `qando.voteToken.${eventId}.fromLink`;
 export interface CastVote {
   /** `/vote/:id/my-vote#t=<token>`. */
   readonly link: string;
-  /** It replaced a vote stored before this page sent any. */
+  /** It replaced a vote the voter knew of. */
   readonly updated: boolean;
 }
 
