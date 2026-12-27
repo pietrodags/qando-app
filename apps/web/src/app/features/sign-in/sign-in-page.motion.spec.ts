@@ -41,7 +41,6 @@ describe('The motion of the sign-in page', () => {
     resizes = installResizeObserver();
     await TestBed.inject(Motion).load();
     TestBed.inject(Motion).curve.set('smooth');
-    // The app asked for the session when it started: there was none.
     TestBed.inject(Session);
     httpTesting.expectOne('/api/auth/session').flush(null);
     fixture = TestBed.createComponent(SignInPage);

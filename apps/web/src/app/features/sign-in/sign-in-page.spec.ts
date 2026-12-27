@@ -74,7 +74,6 @@ describe('SignInPage', () => {
   }
 
   async function renderAt(query: string): Promise<void> {
-    // The app asked for the session when it started: there was none.
     TestBed.inject(Session);
     httpTesting.expectOne(session).flush(null);
     const harness = await RouterTestingHarness.create('/somewhere');

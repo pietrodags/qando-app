@@ -62,7 +62,6 @@ describe('SignInCode', () => {
       connectionRequest,
     }: { purpose?: 'sign-in' | 'create'; connectionRequest?: string } = {},
   ): Promise<void> {
-    // The app asked for the session when it started: there was none.
     TestBed.inject(Session);
     httpTesting.expectOne(session).flush(null);
     fixture = TestBed.createComponent(SignInCode);
