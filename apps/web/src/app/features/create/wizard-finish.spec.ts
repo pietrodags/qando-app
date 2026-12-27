@@ -775,6 +775,7 @@ describe('WizardFinish', () => {
 
       const request = httpTesting.expectOne(createRequest);
       expect(request.request.body).toMatchObject({ voterIdentity: identity });
+      expect(request.request.body).not.toHaveProperty('anonymous');
       request.flush(created, { status: 201, statusText: 'Created' });
       await settle();
     });
