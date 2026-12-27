@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
+  DestroyRef,
   type ElementRef,
   Injector,
   type Signal,
@@ -80,6 +81,7 @@ export class CodeStep {
   readonly look = input<'page' | 'dialog'>('page');
 
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   protected readonly code = signal('');
@@ -209,6 +211,7 @@ export class CodeStep {
   }
 
   private focusOnceRendered(target: () => ElementRef<HTMLElement> | undefined): void {
+    if (this.destroyRef.destroyed) return;
     afterNextRender(
       () => {
         target()?.nativeElement.focus();
