@@ -79,8 +79,7 @@ export interface SeededEvent {
 
 /**
  * In one transaction: a seed that breaks a rule of the database (two preferred options, a
- * degenerate range) stores nothing. A cancelled event is stored as what is left of one: its title
- * behind its links.
+ * degenerate range) stores nothing.
  */
 export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEvent> {
   const links = {
