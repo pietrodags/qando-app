@@ -8,7 +8,7 @@ import { currentState, type StoredEventState } from '@qando/domain';
 import { Router, type Response } from 'express';
 import { routePath } from '../../http/route-path.js';
 
-export type StoredPublicEvent = Omit<PublicEvent, 'state' | 'anonymous'> & StoredEventState;
+export type StoredPublicEvent = Omit<PublicEvent, 'state'> & StoredEventState;
 
 export type PublicEventLookup =
   | { readonly status: 'found'; readonly event: StoredPublicEvent }
@@ -36,7 +36,6 @@ export function publicEventsRouter(publicEvents: PublicEvents, now: () => Date):
         // Parsing keeps only what the contract shows, whatever the lookup carried.
         const event = publicEventSchema.parse({
           ...shown,
-          anonymous: shown.voterIdentity === 'anonymous',
           state: currentState({ state, closesAt }, now()),
         });
         response.status(200).json(event);

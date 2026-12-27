@@ -7,10 +7,8 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedEvent } from '../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
 import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
-import { createDatabase } from './database.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
 
 describe('runMigrations', () => {
@@ -54,19 +52,16 @@ describe('runMigrations', () => {
 describe('the migration that gives every event an owner', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0003_users_sessions_verifications');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0003_users_sessions_verifications');
   });
 
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   async function eventBeforeAccounts(organizerName: string, organizerEmail: string) {
@@ -114,13 +109,11 @@ describe('the migration that gives every event an owner', () => {
 describe('the migration that queues "voting closed" for the events still open', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0005_voting_closed_for_open_events');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0005_voting_closed_for_open_events');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
@@ -129,7 +122,6 @@ describe('the migration that queues "voting closed" for the events still open', 
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   async function eventBefore(state: string, closing: string) {
@@ -176,13 +168,11 @@ describe('the migration that queues "voting closed" for the events still open', 
 describe('the migration that leaves the organizer name to the account', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0012_organizer_name_of_the_account');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0012_organizer_name_of_the_account');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES
          ('ana', 'Anita', 'ana@example.com', true), ('bea', 'Bea', 'bea@example.com', true),
@@ -193,7 +183,6 @@ describe('the migration that leaves the organizer name to the account', () => {
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   it('names each account after its most recently created event, and keeps the name of one without events', async () => {
@@ -214,13 +203,11 @@ describe('the migration that leaves the organizer name to the account', () => {
 describe('the migration that lets an event be stored without the organizer name', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0013_organizer_name_not_required');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0013_organizer_name_not_required');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified, updated_at) VALUES
          ('ana', 'Ana', 'ana@example.com', true, '2026-12-27T10:00:00Z'),
@@ -238,7 +225,6 @@ describe('the migration that lets an event be stored without the organizer name'
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   const accountOf = async (id: string): Promise<unknown> =>
@@ -263,13 +249,11 @@ describe('the migration that lets an event be stored without the organizer name'
 describe('the migration that takes the organizer name out of the events', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0014_organizer_name_dropped');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0014_organizer_name_dropped');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
@@ -278,7 +262,6 @@ describe('the migration that takes the organizer name out of the events', () => 
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   it('keeps the events and the name of their account', async () => {
@@ -297,13 +280,11 @@ describe('the migration that takes the organizer name out of the events', () => 
 describe('the migration that adds the tables of the applications allowed to act for an account', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0009_signing_keys_oauth_tables');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0009_signing_keys_oauth_tables');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
@@ -316,7 +297,6 @@ describe('the migration that adds the tables of the applications allowed to act 
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   async function applicationTables(): Promise<string[]> {
@@ -368,13 +348,11 @@ describe('the migration that adds the tables of the applications allowed to act 
 describe('the migration that keeps one consent per account and application', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeAll(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0010_one_consent_per_account_and_application');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0010_one_consent_per_account_and_application');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified)
        VALUES ('ana', 'Ana', 'ana@example.com', true), ('bea', 'Bea', 'bea@example.com', true)`,
@@ -389,7 +367,6 @@ describe('the migration that keeps one consent per account and application', () 
   afterAll(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   const consent = (
@@ -431,13 +408,11 @@ describe('the migration that keeps one consent per account and application', () 
 describe('the migration that has every event say what it asks of its voters', () => {
   let database: FreshDatabase;
   let pool: pg.Pool;
-  let earlier: string;
 
   beforeEach(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    earlier = await migrationsBefore('0017_voter_identity_of_every_event');
-    await migrate(drizzle({ client: pool }), { migrationsFolder: earlier });
+    await migrateBefore(pool, '0017_voter_identity_of_every_event');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
@@ -446,7 +421,6 @@ describe('the migration that has every event say what it asks of its voters', ()
   afterEach(async () => {
     await pool.end();
     await database.drop();
-    await rm(earlier, { recursive: true, force: true });
   });
 
   const eventAsking = (title: string, anonymous: boolean | null, voterIdentity: string | null) =>
@@ -484,7 +458,7 @@ describe('the migration that has every event say what it asks of its voters', ()
   });
 
   it('takes after it an event without `anonymous`, one with both from the version of the API before, and none that does not say it', async () => {
-    await runMigrations(pool);
+    await migrateBefore(pool, '0018_voter_identity_alone');
 
     await eventAsking('Boda', null, 'verified');
     await eventAsking('Regalo', true, 'anonymous');
@@ -525,7 +499,7 @@ describe('the migration that leaves `anonymous` to the version of the API before
   beforeEach(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    await runMigrations(pool);
+    await migrateBefore(pool, '0019_anonymous_dropped');
     await pool.query(
       `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
     );
@@ -550,21 +524,47 @@ describe('the migration that leaves `anonymous` to the version of the API before
     );
     expect(checks.rows).toEqual([]);
   });
+});
 
-  it('has this version create and read events in a database without the column', async () => {
-    await pool.query('ALTER TABLE events DROP COLUMN anonymous');
-    const db = createDatabase(pool);
+describe('the migration that takes `anonymous` out of the events', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
 
-    const { eventId } = await seedEvent(db, {
-      title: 'Cena',
-      options: ['2026-07-06', '2026-07-10'],
-      deadline: '2026-07-01',
-      voterIdentity: 'verified',
-    });
+  beforeAll(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    await migrateBefore(pool, '0019_anonymous_dropped');
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
+    );
+  });
 
-    expect(await db.query.events.findMany()).toMatchObject([
-      { id: eventId, voterIdentity: 'verified' },
+  afterAll(async () => {
+    await pool.end();
+    await database.drop();
+  });
+
+  it('keeps the events and what each asks of its voters', async () => {
+    await pool.query(
+      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_email,
+         title, time_zone, deadline, closes_at, anonymous, voter_identity)
+       SELECT 'ana', title, title, title, 'ana@example.com', title, 'Europe/Madrid', '2026-12-01',
+         '2026-12-01T22:59:59.999Z', anonymous, voter_identity::voter_identity
+       FROM (VALUES ('Boda', true, 'anonymous'), ('Cena', false, 'named'),
+         ('Regalo', NULL, 'anonymous'), ('Viaje', NULL, 'verified'))
+         AS stored (title, anonymous, voter_identity)`,
+    );
+
+    await runMigrations(pool);
+
+    const stored = await pool.query<Record<string, unknown>>('SELECT * FROM events ORDER BY title');
+    expect(stored.rows).toMatchObject([
+      { title: 'Boda', voter_identity: 'anonymous' },
+      { title: 'Cena', voter_identity: 'named' },
+      { title: 'Regalo', voter_identity: 'anonymous' },
+      { title: 'Viaje', voter_identity: 'verified' },
     ]);
+    expect(stored.rows[0]).not.toHaveProperty('anonymous');
   });
 });
 
@@ -577,7 +577,7 @@ const eventNamed = (pool: pg.Pool, ownerId: string, organizerName: string, creat
     [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
   );
 
-async function migrationsBefore(tag: string): Promise<string> {
+async function migrateBefore(pool: pg.Pool, tag: string): Promise<void> {
   const copy = await mkdtemp(join(tmpdir(), 'qando-migrations-'));
   await cp(migrationsFolder, copy, { recursive: true });
   const journalPath = join(copy, 'meta', '_journal.json');
@@ -588,5 +588,6 @@ async function migrationsBefore(tag: string): Promise<string> {
   if (cut < 0) throw new Error(`No migration ${tag}`);
   journal.entries = journal.entries.slice(0, cut);
   await writeFile(journalPath, JSON.stringify(journal));
-  return copy;
+  await migrate(drizzle({ client: pool }), { migrationsFolder: copy });
+  await rm(copy, { recursive: true, force: true });
 }

@@ -49,11 +49,6 @@ export const publicEventSchema = z
     note: z.string().nullable(),
     deadline: calendarDate.meta({ description: 'Last day of voting, in `timeZone`.' }),
     timeZone: z.string().meta({ description: 'IANA name, e.g. `Europe/Madrid`.' }),
-    anonymous: z.boolean().optional().meta({
-      deprecated: true,
-      description:
-        'Whether `voterIdentity` is `anonymous`: a page already open refuses an event without it.',
-    }),
     voterIdentity: voterIdentitySchema,
     state: z.enum(['open', 'closed', 'confirmed']).meta({
       description: 'Closed once the deadline has passed, even before anything else changes it.',
