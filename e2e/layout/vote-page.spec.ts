@@ -258,6 +258,22 @@ test('a chip’s times sit on it in a modal scrolled down to it', async ({ page 
   expect(gap).toBeLessThanOrEqual(10);
 });
 
+test('the focus stays on "Me adapto…" when the vote cannot be sent', async ({ page }) => {
+  await open(page);
+  await page.route(`**/api/public/events/${participationId}/participations`, async (route) => {
+    // Time for the browser to take the focus off a button that is off.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
+  const quick = page.getByRole('button', { name: 'Me adapto a lo que elija la mayoría…' });
+
+  await quick.press('Enter');
+
+  await expect(page.getByText('No se ha podido enviar tu voto.', { exact: false })).toBeVisible();
+  await expect(quick).toBeFocused();
+});
+
 /** How a notice is drawn, and how the app's amber box is. */
 async function noticeAndAmber(notice: Locator): Promise<[object, object]> {
   return notice.evaluate((element) => {

@@ -39,6 +39,11 @@ interface HeldToken {
   readonly token: string;
   /** A send may have carried it (on this page, in another tab or before a reload). */
   readonly sentBefore: boolean;
+  /**
+   * The email it has confirmed had no vote then: an edit would replace, unseen, the one another
+   * device has sent since, which a cast is refused for.
+   */
+  readonly castFirst?: boolean;
 }
 
 /**
@@ -126,7 +131,11 @@ export class MyVotes {
     });
     this.confirming.delete(eventId);
     store(eventId, held.token);
-    this.used.set(eventId, { ...held, sentBefore: held.sentBefore || vote !== null });
+    this.used.set(eventId, {
+      token: held.token,
+      sentBefore: held.sentBefore || vote !== null,
+      castFirst: vote === null,
+    });
     if (vote === null) this.existing.delete(eventId);
     else this.existing.add(eventId);
     return vote;
@@ -143,20 +152,20 @@ export class MyVotes {
       this.links.set(eventId, null);
       await this.readUnshown(eventId);
     }
-    const { token, sentBefore } =
+    const held =
       this.links.get(eventId) === null
         ? await this.afterUnknownLink(eventId, vote.name ?? '')
         : await this.tokenOf(eventId);
-    this.used.set(eventId, { token, sentBefore: true });
+    const { token, sentBefore, castFirst } = held;
+    this.used.set(eventId, { ...held, sentBefore: true });
     const sending = request(eventId, token, vote);
-    if (!sentBefore) {
+    if (castFirst || !sentBefore || !(await this.edited(sending))) {
       await this.api.send(castVoteEndpoint, sending);
-    } else if (!(await this.edited(sending))) {
-      // An earlier send with this token may still be on its way: if it is stored before this
-      // cast, the cast answers with it and keeps its answers, so they are replaced once more.
-      await this.api.send(castVoteEndpoint, sending);
-      await this.api.send(editVoteEndpoint, sending);
+      // An earlier send with this token may be stored by then, or still on its way: the cast
+      // answers with it and keeps its answers, so they are replaced once more.
+      if (sentBefore) await this.api.send(editVoteEndpoint, sending);
     }
+    this.used.set(eventId, { token, sentBefore: true });
     return { link: privateLink(eventId, token), updated: this.existing.has(eventId) };
   }
 

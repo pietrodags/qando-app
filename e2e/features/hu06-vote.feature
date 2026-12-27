@@ -90,6 +90,17 @@ Feature: Vote and edit my vote
     Then I see the thank-you screen without a private link
     And the results count 1 voter
 
+  Scenario: The page still asks for the code after it is loaded again
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    When I open the participation link and type the name "Eva" and the email "eva@example.com"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I am asked for the voting code emailed to "eva@example.com"
+    When I reload the page
+    Then I am asked for the voting code emailed to "eva@example.com"
+    When I type the code emailed to "eva@example.com"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+
   Scenario: The same email from another browser opens the vote it has
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     And I have voted as "Eva" with the email "eva@example.com" and "2026-07-06" available

@@ -56,11 +56,19 @@ export class VoterEmail {
   private readonly given: WritableSignal<Given>;
   private readonly failed: WritableSignal<Failed | null>;
 
-  constructor(eventId: Signal<string>, browserVote: Signal<MyVote | null>) {
+  /** `asked`: the email in the field from the start; null to start with the one known, if any. */
+  constructor(
+    eventId: Signal<string>,
+    browserVote: Signal<MyVote | null>,
+    asked: Signal<string | null>,
+  ) {
     this.eventId = eventId;
     this.given = linkedSignal<string, Given>({
       source: eventId,
-      computation: () => ({ kind: 'nothing' }),
+      computation: () => {
+        const email = asked();
+        return email === null ? { kind: 'nothing' } : { kind: 'asked', email };
+      },
     });
     this.failed = linkedSignal<Given, Failed | null>({
       source: this.given,
@@ -99,9 +107,11 @@ export class VoterEmail {
 
   /**
    * Confirms the email shown, which must be an address. Without a session of its account it sends a
-   * code to it, for `confirm`. Rejects with the API's error, which `failure` then tells.
+   * code to it, for `confirm`. Null once the page has gone to another event. Rejects with the API's
+   * error, which `failure` then tells.
    */
-  async give(): Promise<{ readonly kind: Confirmed } | CodeSent> {
+  async give(): Promise<{ readonly kind: Confirmed } | CodeSent | null> {
+    const eventId = this.eventId();
     const shown = this.shown();
     if (shown.kind === 'kept' || (shown.kind === 'read' && shown.confirmed)) {
       return { kind: 'ready' };
@@ -111,10 +121,11 @@ export class VoterEmail {
     // Nobody else tries without a code: each refusal counts in a limit the whole network shares.
     if (email === this.session.account()?.email) {
       const kind = await this.telling('confirmation', this.confirmBySession(email));
+      if (eventId !== this.eventId()) return null;
       if (kind !== null) return { kind };
     }
     const resendAfterSeconds = await this.telling('code', this.sendCode(email));
-    return { kind: 'codeSent', email, resendAfterSeconds };
+    return eventId === this.eventId() ? { kind: 'codeSent', email, resendAfterSeconds } : null;
   }
 
   /** Sends a code, replacing the last one: answers the seconds until another may be asked. */

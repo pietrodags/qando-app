@@ -97,6 +97,49 @@ test('a vote is cast with its email by the keyboard alone, every stop showing it
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
 });
 
+for (const [what, known, status] of [
+  ['the account’s email has a vote', { account: ANA, found: EVAS }, 200],
+  ['the account’s email cannot be confirmed', { account: ANA }, 500],
+] as const) {
+  test(`the focus stays on the choice pressed when ${what}`, async ({ page }) => {
+    await open(page, known);
+    if (status !== 200) {
+      await page.route(`${eventApi}/voter-email`, (route) => route.fulfill({ status, json: {} }));
+    }
+    const choice = page.getByRole('button', { name: CHOOSE });
+
+    await choice.press('Enter');
+
+    await expect(page.getByRole('alert').first()).toBeVisible();
+    await expect(choice).toBeFocused();
+  });
+}
+
+test('the focus goes to step 1 when the choice pressed is off, its email to be typed again', async ({
+  page,
+}) => {
+  await open(page, { kept: EVAS });
+  for (const path of ['participations', 'participations/mine']) {
+    await page.route(`${eventApi}/${path}`, (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          error: {
+            code: path === 'participations' ? 'EMAIL_NOT_CONFIRMED' : 'FORBIDDEN',
+            message: 'No.',
+            details: [],
+          },
+        },
+      }),
+    );
+  }
+
+  await page.getByRole('button', { name: QUICK }).press('Enter');
+
+  await expect(page.getByText('Tu voto no se ha enviado.')).toBeVisible();
+  await expect(currentStep(page)).toBeFocused();
+});
+
 test('the example in the email’s field is lighter than what is typed in it', async ({ page }) => {
   await open(page);
 

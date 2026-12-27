@@ -98,7 +98,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
   });
 
-  it('edits the vote when it is sent again, as its first answer may have been lost', async () => {
+  it('edits the vote when it is sent again', async () => {
     const votes = myVotes();
     const token = await confirmed(votes);
     await castAlone(votes);
@@ -110,6 +110,55 @@ describe('MyVotes, in an event that asks for the email', () => {
     expect(tokenOf(edit)).toBe(token);
     edit.flush(vote);
     await sent;
+  });
+
+  describe('when a send before may have stored a vote', () => {
+    async function castRefused(votes: MyVotes, status: number, code: string): Promise<void> {
+      const sent = votes.cast('k3Jd9', vote);
+      await settle();
+      const cast = httpTesting.expectOne(`${event}/participations`);
+      expect(cast.request.method).toBe('POST');
+      cast.flush({ error: { code, message: 'No.', details: [] } }, { status, statusText: 'No' });
+      await expect(sent).rejects.toMatchObject({ status });
+    }
+
+    it('replaces no vote that another device sent meanwhile', async () => {
+      const votes = myVotes();
+      await confirmed(votes);
+      await castRefused(votes, 500, 'INTERNAL');
+
+      await castRefused(votes, 409, 'ALREADY_VOTED');
+    });
+
+    it('nor after a reload, with the same token confirmed again', async () => {
+      await confirmed(myVotes());
+      const reloaded = myVotes();
+      const stored = reloaded.stored('k3Jd9');
+      httpTesting
+        .expectOne(`${event}/participations/mine`)
+        .flush({}, { status: 403, statusText: 'Forbidden' });
+      await expect(stored).resolves.toEqual({ kind: 'none' });
+      await confirmed(reloaded);
+
+      await castRefused(reloaded, 409, 'ALREADY_VOTED');
+    });
+
+    it('edits its own, whose answer was lost', async () => {
+      const votes = myVotes();
+      const token = await confirmed(votes);
+      await castRefused(votes, 500, 'INTERNAL');
+
+      const sent = votes.cast('k3Jd9', vote);
+      await settle();
+      httpTesting.expectOne(`${event}/participations`).flush({ participationId });
+      await settle();
+      const edit = httpTesting.expectOne(`${event}/participations/mine`);
+      expect(edit.request.method).toBe('PUT');
+      expect(tokenOf(edit)).toBe(token);
+      edit.flush(vote);
+
+      await expect(sent).resolves.toMatchObject({ updated: false });
+    });
   });
 
   it('answers the vote the email has, which the next send replaces', async () => {

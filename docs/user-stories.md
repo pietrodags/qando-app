@@ -256,6 +256,7 @@ Nothing else is kept; the title is already public through the participation link
 - A vote sent after the deadline from a page opened before it: rejected, and the page shows "Votación cerrada".
 - An email that is not an address: refused as a way to vote is pressed, and no code is sent. One email gets a new code only after 30 seconds and at most 5 in any hour.
 - An email that voted from another device while the page was open: the vote is rejected (`409`), and the page shows the one stored before anything replaces it.
+- The page loaded again while the code is waited for (a phone may do so while the email is read in another app): it asks for the same code, the name and the way to vote kept in the tab. Not after a sign-out in that browser.
 - A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 
