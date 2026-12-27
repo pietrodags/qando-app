@@ -929,7 +929,9 @@ export function googleSignInOf(
  */
 const storedCodeOf = ({ type, email }: CodeHolder) => `${type}-otp-${email}`;
 
-/** How the holder's code stands: `wrong-code`, with the tries left, is one that can still be tried. */
+/**
+ * How the holder's code stands: `wrong-code`, with the tries left, is one that can still be tried.
+ */
 async function triesLeft(auth: Auth, holder: CodeHolder): Promise<CodeRefusal> {
   const { internalAdapter } = await auth.$context;
   const stored = await internalAdapter.findVerificationValue(storedCodeOf(holder));
