@@ -755,7 +755,6 @@ describe('WizardFinish', () => {
         deadline: '2026-11-27',
         note: 'Cenamos en casa de Marta.',
         voterIdentity: 'anonymous',
-        anonymous: true,
         options: [
           { dates: { kind: 'single', date: '2026-11-28' }, time: null },
           { dates: { kind: 'range', start: '2026-12-01', end: '2026-12-03' }, time: null },
@@ -768,14 +767,15 @@ describe('WizardFinish', () => {
     it.each<[string, VoterIdentity]>([
       ['Con nombre', 'named'],
       ['Con nombre y email', 'verified'],
-    ])('sends an event whose voters give a name as not anonymous: %s', async (way, identity) => {
+    ])('sends the way of voting chosen: %s', async (way, identity) => {
       await render();
       await click(wayOfVoting(way));
 
       await create();
 
       const request = httpTesting.expectOne(createRequest);
-      expect(request.request.body).toMatchObject({ voterIdentity: identity, anonymous: false });
+      expect(request.request.body).toMatchObject({ voterIdentity: identity });
+      expect(request.request.body).not.toHaveProperty('anonymous');
       request.flush(created, { status: 201, statusText: 'Created' });
       await settle();
     });

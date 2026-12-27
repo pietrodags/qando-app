@@ -508,7 +508,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 
 **Purpose:** Each schema change in `apps/api/src/db/schema.ts` becomes a numbered SQL file here (`npm run db:generate --workspace @qando/api`), reviewed in its pull request and applied in order before every deploy.
 
-**Contents:** `0000_baseline.sql` to `0017_voter_identity_of_every_event.sql`, one numbered file per schema change; `meta/` (drizzle-kit's journal, generated).
+**Contents:** `0000_baseline.sql` to `0018_voter_identity_alone.sql`, one numbered file per schema change; `meta/` (drizzle-kit's journal, generated).
 
 **Depends on:** `apps/api/src/db`.
 
@@ -541,7 +541,7 @@ Entry points (no exports): `main.ts` starts the API on `PORT` with `DATABASE_URL
 
 **Summary:** Database connection, schema, migrations and health probe.
 
-**Purpose:** Everything that touches PostgreSQL directly besides the repositories. The schema guards what must never be stored whatever the code does: links that collide, a vote for another event's option, two preferred options, two votes of one email in an event, an event that does not say what it asks of its voters, or whose `anonymous`, kept for the version of the API before, contradicts it, degenerate date or time ranges, an event without an owner (an account that owns events cannot be deleted), a second email of the same type for an event, an email recorded sent without the time it was sent (or with one while not sent), a second consent of one account for the same application. The account tables are Better Auth's core tables, with its columns and one of qando's (`users.last_seen_at`, when the account was last used), read and written only through `apps/api/src/modules/auth`. So are the tables of its token signing and of its OAuth provider, with which an account allows an application (an AI assistant) to act for it: every column is the library's, and what an account allowed (its consents, the tokens given for it, the applications registered under it) is deleted with the account by its foreign keys, as an application's consents, tokens and links to resources are with the application; a token outlives the session it was issued in.
+**Purpose:** Everything that touches PostgreSQL directly besides the repositories. The schema guards what must never be stored whatever the code does: links that collide, a vote for another event's option, two preferred options, two votes of one email in an event, an event that does not say what it asks of its voters, degenerate date or time ranges, an event without an owner (an account that owns events cannot be deleted), a second email of the same type for an event, an email recorded sent without the time it was sent (or with one while not sent), a second consent of one account for the same application. The account tables are Better Auth's core tables, with its columns and one of qando's (`users.last_seen_at`, when the account was last used), read and written only through `apps/api/src/modules/auth`. So are the tables of its token signing and of its OAuth provider, with which an account allows an application (an AI assistant) to act for it: every column is the library's, and what an account allowed (its consents, the tokens given for it, the applications registered under it) is deleted with the account by its foreign keys, as an application's consents, tokens and links to resources are with the application; a token outlives the session it was issued in.
 
 **Exports:**
 

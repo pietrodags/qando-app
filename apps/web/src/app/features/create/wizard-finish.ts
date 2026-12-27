@@ -456,7 +456,6 @@ export class WizardFinish {
         headers: { 'x-management-token': token, 'idempotency-key': idempotencyKey },
         body: {
           ...event,
-          anonymous: event.voterIdentity === 'anonymous',
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
       });
