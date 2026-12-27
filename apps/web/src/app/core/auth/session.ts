@@ -11,7 +11,7 @@ import {
 import { ApiClient } from '../api/api-client';
 import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
-import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
+import { changeSignedInMark, markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
 /**
  * `signing-out`: the person has asked to sign out or to delete the account, and it is not answered
@@ -139,7 +139,7 @@ export class Session {
 
   async signOut(): Promise<void> {
     this.signingOut();
-    await this.api.send(signOutEndpoint, { params: {} });
+    await this.api.send(signOutEndpoint, { params: {}, within: CHANGE_TIME_LIMIT_MS });
     this.ended('signed-out');
   }
 
@@ -247,8 +247,8 @@ export class Session {
   }
 
   /**
-   * Null when the server knew no session any more (`401`), which this browser then forgets as when
-   * signing out. A `401` that arrives once the session was asked again, found again or forgotten
+   * Null when the server knew no session any more (`401`), which this browser then forgets as
+   * expired. A `401` that arrives once the session was asked again, found again or forgotten
    * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
    */
   private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
@@ -269,6 +269,7 @@ export class Session {
    */
   private signingOut(): void {
     rememberSignOut();
+    changeSignedInMark();
     this.managementTokens.forgetStored();
     this.personIsLeaving();
     this.otherTabs?.postMessage('signing-out' satisfies SessionChange);

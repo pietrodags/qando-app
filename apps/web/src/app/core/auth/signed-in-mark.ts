@@ -1,6 +1,9 @@
 import { inject } from '@angular/core';
 import { type CanMatchFn, Router } from '@angular/router';
 import { signedInMark } from '@qando/contracts';
+import { newCapabilityToken } from '../api/capability-token';
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * A route for browsers that are not signed in, as far as the mark the server leaves beside the
@@ -16,8 +19,8 @@ export function markedSignedIn(): boolean {
 }
 
 /**
- * The mark of the sign-in this browser is in, another one each time somebody signs in; null
- * without one. Known in every tab at once, before `Session` hears that another tab signed out.
+ * The mark of the sign-in this browser is in, another one each time somebody signs in or asks to
+ * sign out; null without one. Known in every tab at once, before `Session` hears of either.
  */
 export function currentSignIn(): string | null {
   const name = `${signedInMark}=`;
@@ -28,4 +31,13 @@ export function currentSignIn(): string | null {
 /** For a browser that knows its session ended by other means than the server's sign-out. */
 export function removeSignedInMark(): void {
   document.cookie = `${signedInMark}=; path=/; max-age=0`;
+}
+
+/**
+ * As if somebody else had signed in, for what was sent before: the browser stays marked, as it may
+ * still be signed in, and the server's next answer about the session renews the new mark.
+ */
+export function changeSignedInMark(): void {
+  if (!markedSignedIn()) return;
+  document.cookie = `${signedInMark}=${newCapabilityToken()}; path=/; max-age=${WEEK_SECONDS}`;
 }

@@ -8,6 +8,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
+import { markedSignedIn } from './signed-in-mark';
 import { Session } from './session';
 
 const ana = { name: 'Ana', email: 'ana@example.com' };
@@ -344,19 +345,57 @@ describe('Session', () => {
       },
     ];
 
+    beforeEach(() => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
+    });
+
+    afterEach(() => {
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+    });
+
     it.each(asks)('$what, nothing of them is left before the answer', async ({ url, ask }) => {
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
       tokens.claim('k3Jd9', 'token-of-cena-de-verano');
-      const token = tokens.toSend('key-of-cena');
 
       ask(session).catch(() => undefined);
       httpTesting.expectOne(url);
 
       expect(tokens.of('k3Jd9')).toBeNull();
-      tokens.keepSent('r7Qx2', token);
-      expect(tokens.of('r7Qx2')).toBeNull();
       expect(lastSignOut()).not.toBeNull();
+    });
+
+    it.each(asks)(
+      '$what, an event answered before its tab hears of it keeps no management link',
+      async ({ url, ask }) => {
+        const session = await sessionAnswered(ana);
+        const inOtherTab = TestBed.runInInjectionContext(() => new ManagementTokens());
+        const token = inOtherTab.toSend('key-of-cena');
+
+        ask(session).catch(() => undefined);
+        httpTesting.expectOne(url);
+        inOtherTab.keepSent('k3Jd9', token);
+
+        expect(inOtherTab.of('k3Jd9')).toBeNull();
+        expect(markedSignedIn()).toBe(true);
+      },
+    );
+
+    it('rejects, the account kept, when signing out takes over 20 seconds', async () => {
+      const session = await sessionAnswered(ana);
+      vi.useFakeTimers();
+      try {
+        const asked = session.signOut();
+        const late = expect(asked).rejects.toBeDefined();
+        const request = httpTesting.expectOne(signOutUrl);
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        await late;
+        expect(request.cancelled).toBe(true);
+        expect(session.account()).toEqual(ana);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it.each(asks)('$what, only the account stays when it is not answered', async (end) => {
@@ -1244,6 +1283,7 @@ describe('Session', () => {
     });
 
     it('keeps no management link of an event answered once another tab asked to sign out', async () => {
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
       const token = tokens.toSend('key-of-cena');
@@ -1255,6 +1295,7 @@ describe('Session', () => {
       tokens.keepSent('k3Jd9', token);
 
       expect(tokens.of('k3Jd9')).toBeNull();
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
     });
 
     it('keeps no management link of an event answered once another tab signed out', async () => {

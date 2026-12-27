@@ -28,7 +28,7 @@ describe('PrivacyPage', () => {
 
     expect(text(element.querySelector('h1'))).toBe('Privacidad y condiciones');
     expect(text(element.querySelector('.updated'))).toBe(
-      'Última actualización: 24 de diciembre de 2026',
+      'Última actualización: 27 de diciembre de 2026',
     );
     const intro = element.querySelector('.intro');
     expect(text(intro)).toBe(
@@ -122,7 +122,7 @@ describe('PrivacyPage', () => {
     const element = await render();
 
     expect(text(element.querySelector('.cookies'))).toBe(
-      'qando usa dos cookies cuando entras en tu cuenta: la de tu sesión, para no pedirte que entres cada vez, y otra que solo dice que has entrado, para abrirte qando sin pasar por la página de presentación. Las dos se borran al cerrar sesión. Si entras con Google, hay una tercera mientras vas a Google y vuelves, de 5 minutos como mucho. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos.',
+      'qando usa dos cookies cuando entras en tu cuenta: la de tu sesión, para no pedirte que entres cada vez, y otra que dice que has entrado, con un código al azar distinto cada vez, para abrirte qando sin pasar por la página de presentación y para que, al cerrar sesión, no se queden en el navegador los enlaces de los eventos que gestionas. Las dos se borran al cerrar sesión. Si entras con Google, hay una tercera mientras vas a Google y vuelves, de 5 minutos como mucho. No hay cookies de publicidad ni de analítica, y nada te sigue por otras webs. Tu navegador también recuerda los enlaces de los eventos que gestionas y de tus votos, para que puedas volver a ellos.',
     );
   });
 
