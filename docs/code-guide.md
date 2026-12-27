@@ -508,7 +508,7 @@ Both sides are built: the smart calendar's box of the dates step (`PhraseBox`, `
 
 **Purpose:** Each schema change in `apps/api/src/db/schema.ts` becomes a numbered SQL file here (`npm run db:generate --workspace @qando/api`), reviewed in its pull request and applied in order before every deploy.
 
-**Contents:** `0000_baseline.sql` to `0018_voter_identity_alone.sql`, one numbered file per schema change; `meta/` (drizzle-kit's journal, generated).
+**Contents:** `0000_baseline.sql` to `0019_anonymous_dropped.sql`, one numbered file per schema change; `meta/` (drizzle-kit's journal, generated).
 
 **Depends on:** `apps/api/src/db`.
 
