@@ -137,9 +137,8 @@ Then('what the way of voting means is folded', async ({ page }) => {
 
 Then('I read {string} of the way of voting', async ({ page }, meaning: string) => {
   await expect(meaningToggle(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(currentStep(page).getByText('Para ti:').filter({ visible: true })).toHaveText(
-    `Para ti: ${meaning}`,
-  );
+  const shown = currentStep(page).locator('p', { hasText: 'Para ti:' }).filter({ visible: true });
+  await expect(shown).toHaveText(`Para ti: ${meaning}`);
 });
 
 const asks = {
