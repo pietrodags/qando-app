@@ -69,18 +69,11 @@ describe('MyVotes, in an event that asks for the email', () => {
     return tokenOf(request);
   }
 
-  /** The `PUT` is for the vote another tab may have sent with the token, which the cast keeps. */
-  async function castThenEdited(votes: MyVotes): Promise<{ token: string; updated: boolean }> {
+  async function castAlone(votes: MyVotes): Promise<{ token: string; updated: boolean }> {
     const sent = votes.cast('k3Jd9', vote);
     await settle();
     const cast = httpTesting.expectOne(`${event}/participations`);
-    cast.flush({ participationId }, { status: 201, statusText: 'Created' });
-    await settle();
-    const edit = httpTesting.expectOne(`${event}/participations/mine`);
-    expect(edit.request.method).toBe('PUT');
-    expect(edit.request.body).toEqual(vote);
-    expect(tokenOf(edit)).toBe(tokenOf(cast));
-    edit.flush(vote);
+    cast.flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
     const { updated } = await sent;
     return { token: tokenOf(cast), updated };
   }
@@ -98,17 +91,17 @@ describe('MyVotes, in an event that asks for the email', () => {
     expect(localStorage.getItem(storageKey)).toBe(tokenOf(request));
   });
 
-  it('casts the first vote of the email with the token confirmed, whose answers stand', async () => {
+  it('casts the first vote of the email in one request, with the token confirmed', async () => {
     const votes = myVotes();
     const token = await confirmed(votes);
 
-    await expect(castThenEdited(votes)).resolves.toEqual({ token, updated: false });
+    await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
   });
 
   it('edits the vote when it is sent again', async () => {
     const votes = myVotes();
     const token = await confirmed(votes);
-    await castThenEdited(votes);
+    await castAlone(votes);
 
     const sent = votes.cast('k3Jd9', vote);
     await settle();
@@ -150,17 +143,17 @@ describe('MyVotes, in an event that asks for the email', () => {
       await castRefused(reloaded, 409, 'ALREADY_VOTED');
     });
 
-    it('edits its own, whose answer was lost', async () => {
+    it('edits the one of its own token, sent from another tab or whose answer was lost', async () => {
       const votes = myVotes();
       const token = await confirmed(votes);
-      await castRefused(votes, 500, 'INTERNAL');
 
       const sent = votes.cast('k3Jd9', vote);
       await settle();
-      httpTesting.expectOne(`${event}/participations`).flush({ participationId });
+      httpTesting.expectOne(`${event}/participations`).flush({ participationId, repeated: true });
       await settle();
       const edit = httpTesting.expectOne(`${event}/participations/mine`);
       expect(edit.request.method).toBe('PUT');
+      expect(edit.request.body).toEqual(vote);
       expect(tokenOf(edit)).toBe(token);
       edit.flush(vote);
 
@@ -213,7 +206,7 @@ describe('MyVotes, in an event that asks for the email', () => {
 
       await expect(confirming).resolves.toBeNull();
       expect(localStorage.getItem(storageKey)).toBe(tokenOf(second));
-      await expect(castThenEdited(votes)).resolves.toEqual({
+      await expect(castAlone(votes)).resolves.toEqual({
         token: tokenOf(second),
         updated: false,
       });
@@ -250,7 +243,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       (await confirmation()).flush({ vote: null });
       await confirming;
 
-      await expect(castThenEdited(votes)).resolves.toMatchObject({ updated: false });
+      await expect(castAlone(votes)).resolves.toMatchObject({ updated: false });
     });
   });
 
@@ -265,6 +258,6 @@ describe('MyVotes, in an event that asks for the email', () => {
 
     const token = await confirmed(votes);
 
-    await expect(castThenEdited(votes)).resolves.toEqual({ token, updated: false });
+    await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
   });
 });

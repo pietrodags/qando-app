@@ -5,7 +5,6 @@ import {
   type WritableSignal,
   afterNextRender,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
@@ -16,7 +15,6 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
-import { isValidVoterName } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
@@ -199,23 +197,23 @@ export class VotePage {
     },
   });
   /**
-   * Without a vote, it goes with the account's in step 1, unless the voter changed it; past step 1,
-   * a sign-out in another tab must not empty it.
+   * Without a vote, it goes with the account's, unless the voter changed it, until a choice is
+   * pressed: the vote is sent with the name step 1 showed then, whoever signs in or out meanwhile.
    */
   protected readonly name: WritableSignal<string> = linkedSignal<
-    { eventId: string; step: number; vote: string | undefined; account: string },
+    { eventId: string; chosen: boolean; vote: string | undefined; account: string },
     string
   >({
     source: () => ({
       eventId: this.eventId(),
-      step: this.step(),
+      chosen: this.sending() || this.code() !== null || this.step() !== 1,
       vote: this.voterEmail.vote()?.name,
       account: this.asksEmail() ? this.session.settledName() : '',
     }),
-    computation: ({ eventId, step, vote, account }, previous) => {
-      if (previous?.source.eventId !== eventId) return this.kept()?.name ?? vote ?? account;
+    computation: ({ eventId, chosen, vote, account }, previous) => {
+      if (previous?.source.eventId !== eventId) return vote ?? this.kept()?.name ?? account;
       const typed = previous.value !== (previous.source.vote ?? previous.source.account);
-      const stays = previous.source.vote === vote && (typed || step !== 1);
+      const stays = previous.source.vote === vote && (typed || chosen);
       return stays ? previous.value : (vote ?? account);
     },
   });
@@ -259,14 +257,6 @@ export class VotePage {
     const [failure, failed] = [this.failure(), this.failed()];
     const here = failed?.way === way && failed.eventId === this.eventId();
     return here || waiting(failure) ? failure : null;
-  }
-
-  constructor() {
-    // What the name goes with is told from its first read, which a page loaded again on its code
-    // step would leave for after the code: too late to see the vote found or the account gone.
-    effect(() => {
-      if (this.ready()) this.name();
-    });
   }
 
   protected async choose(choice: Choice): Promise<void> {
@@ -360,9 +350,8 @@ export class VotePage {
     return seconds;
   }
 
-  /** Stays in step 1 with a vote the voter has not seen, or a name that went with its account. */
   private async confirmed(confirmed: Confirmed, choice: Choice): Promise<void> {
-    if (confirmed === 'ready' && isValidVoterName(this.name())) await this.goOn(choice);
+    if (confirmed === 'ready') await this.goOn(choice);
   }
 
   private async goOn(choice: Choice): Promise<void> {
@@ -409,7 +398,7 @@ export class VotePage {
    */
   private async refuse(eventId: string, error: unknown, late: LateNotice | null): Promise<boolean> {
     const refused = refusalOf(error, late);
-    // A closed event is read again before its card shows, for the card not to change once seen.
+    // Read again first, for the closed card not to turn into the confirmed one once seen.
     const refusal = refused?.kind === 'closed' ? await this.whyClosed(eventId, refused) : refused;
     if (refusal === null) return false;
     this.refusal.set({ eventId, refusal });

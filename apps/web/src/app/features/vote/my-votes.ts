@@ -35,32 +35,20 @@ export type StoredVote =
    */
   | { readonly kind: 'unknownLink' };
 
-interface HeldToken {
-  readonly token: string;
-  /**
-   * There may be a vote to edit: a send may have carried the token (on this page, in another tab or
-   * before a reload), or its email had a vote.
-   */
-  readonly sentBefore: boolean;
-  /**
-   * The email it has confirmed had no vote then: an edit would replace, unseen, the one another
-   * device has sent since, which a cast is refused for.
-   */
-  readonly castFirst?: boolean;
-}
-
 /**
  * A vote is guarded by a token this browser creates and keeps per event before the first send, so a
  * retry, a double click or a reload after a lost answer sends the same token and the API stores one
- * vote. A token sent before may already hold a vote whose answer was lost: the vote is then edited,
- * so answers changed since are not dropped.
+ * vote. The API says when it had one already (its answer was lost, or another tab sent it), which
+ * is then edited: the answers sent last stand. A vote is edited at once only when the voter has
+ * seen it.
  */
 @Service()
 export class MyVotes {
   private readonly api = inject(ApiClient);
-  private readonly used = new Map<string, HeldToken>();
+  private readonly used = new Map<string, string>();
   /** New tokens that a voter's email is being confirmed for: the browser holds another's. */
   private readonly confirming = new Map<string, string>();
+  /** The events whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
@@ -89,7 +77,7 @@ export class MyVotes {
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
     if (link === null) return this.unknownLink(eventId);
-    const token = link ?? this.used.get(eventId)?.token ?? readStored(eventId);
+    const token = link ?? this.used.get(eventId) ?? readStored(eventId);
     if (token === null) return { kind: 'none' };
     try {
       const vote = await this.api.send(myVoteEndpoint, {
@@ -119,7 +107,7 @@ export class MyVotes {
    */
   async confirmEmail(eventId: string, email: string, code?: string): Promise<MyVote | null> {
     this.links.delete(eventId);
-    let token = this.confirming.get(eventId) ?? (await this.tokenOf(eventId)).token;
+    let token = this.confirming.get(eventId) ?? (await this.tokenOf(eventId));
     const confirm = () =>
       this.api.send(confirmEmailEndpoint, {
         params: { id: eventId },
@@ -134,8 +122,7 @@ export class MyVotes {
     });
     this.confirming.delete(eventId);
     store(eventId, token);
-    // From here on another tab may send it.
-    this.used.set(eventId, { token, sentBefore: true, castFirst: vote === null });
+    this.used.set(eventId, token);
     if (vote === null) this.existing.delete(eventId);
     else this.existing.add(eventId);
     return vote;
@@ -152,21 +139,18 @@ export class MyVotes {
       this.links.set(eventId, null);
       await this.readUnshown(eventId);
     }
-    const held =
+    const token =
       this.links.get(eventId) === null
         ? await this.afterUnknownLink(eventId, vote.name ?? '')
         : await this.tokenOf(eventId);
-    const { token, sentBefore, castFirst } = held;
-    this.used.set(eventId, { ...held, sentBefore: true });
     const sending = request(eventId, token, vote);
-    if (castFirst || !sentBefore || !(await this.edited(sending))) {
-      await this.api.send(castVoteEndpoint, sending);
-      // An earlier send with this token may be stored by then, or still on its way: the cast
-      // answers with it and keeps its answers, so they are replaced once more.
-      if (sentBefore) await this.api.send(editVoteEndpoint, sending);
+    const updated = this.existing.has(eventId);
+    if (!updated || !(await this.edited(sending))) {
+      const { repeated } = await this.api.send(castVoteEndpoint, sending);
+      if (repeated) await this.api.send(editVoteEndpoint, sending);
     }
-    this.used.set(eventId, { token, sentBefore: true });
-    return { link: privateLink(eventId, token), updated: this.existing.has(eventId) };
+    this.existing.add(eventId);
+    return { link: privateLink(eventId, token), updated };
   }
 
   /**
@@ -178,7 +162,7 @@ export class MyVotes {
       store(eventId, token, this.links.get(eventId) === token);
       this.links.delete(eventId);
     }
-    this.used.set(eventId, { token, sentBefore: true });
+    this.used.set(eventId, token);
   }
 
   private async unknownLink(eventId: string): Promise<StoredVote> {
@@ -187,7 +171,7 @@ export class MyVotes {
   }
 
   private async readUnshown(eventId: string): Promise<void> {
-    const token = this.used.get(eventId)?.token ?? readStored(eventId);
+    const token = this.used.get(eventId) ?? readStored(eventId);
     this.unshown.set(eventId, { token, name: undefined });
     if (token === null) return;
     try {
@@ -208,17 +192,17 @@ export class MyVotes {
    * tabs voting at once behind the same link may then cast two votes (accepted: never an
    * overwrite of a vote the voter did not see).
    */
-  private async afterUnknownLink(eventId: string, name: string): Promise<HeldToken> {
+  private async afterUnknownLink(eventId: string, name: string): Promise<string> {
     if (!this.unshown.has(eventId)) await this.readUnshown(eventId);
     const own = this.unshown.get(eventId);
     if (own?.token != null && own.name !== undefined && sameVoterName(own.name, name)) {
       this.links.delete(eventId);
       this.existing.add(eventId);
-      return { token: own.token, sentBefore: true };
+      return own.token;
     }
     const token = newCapabilityToken();
     this.take(eventId, token);
-    return { token, sentBefore: false };
+    return token;
   }
 
   /** False when the token holds no vote (403): it must be cast. */
@@ -232,17 +216,17 @@ export class MyVotes {
     }
   }
 
-  private async tokenOf(eventId: string): Promise<HeldToken> {
+  private async tokenOf(eventId: string): Promise<string> {
     const used = this.used.get(eventId);
     if (used !== undefined) return used;
     const chosen = await oneTabAtATime(storageKey(eventId), () => {
       // Another tab's token is shared, so two tabs voting at once store one vote; never one taken
       // from a private link, whose vote this page did not show.
       const stored = readStored(eventId);
-      if (stored !== null && !fromLink(eventId, stored)) return { token: stored, sentBefore: true };
+      if (stored !== null && !fromLink(eventId, stored)) return stored;
       const token = newCapabilityToken();
       store(eventId, token);
-      return { token, sentBefore: false };
+      return token;
     });
     this.used.set(eventId, chosen);
     return chosen;

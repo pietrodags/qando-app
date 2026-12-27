@@ -38,8 +38,14 @@ export const castVoteBodySchema = z
 export type CastVoteBody = z.infer<typeof castVoteBodySchema>;
 
 export const voteCastSchema = z
-  .object({ participationId: z.uuid() })
-  .meta({ id: 'VoteCast', description: 'The stored vote; the same answer for a repeated send.' });
+  .object({
+    participationId: z.uuid(),
+    repeated: z.boolean().meta({
+      description:
+        'Whether a send with this token had stored the vote before: it stays as it was, and an edit replaces it.',
+    }),
+  })
+  .meta({ id: 'VoteCast', description: 'The vote stored with this token.' });
 
 export type VoteCast = z.infer<typeof voteCastSchema>;
 

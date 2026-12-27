@@ -202,8 +202,7 @@ function inMemoryParticipations(
       return Promise.resolve(stored && asStored(stored));
     },
     add: (eventId, tokenHash, vote, emailFingerprint) => {
-      const earlier = byHash(tokenHash);
-      if (earlier) return Promise.resolve(asStored(earlier));
+      if (byHash(tokenHash)) return Promise.resolve(undefined);
       const participation = {
         id: randomUUID(),
         eventId,
@@ -212,7 +211,7 @@ function inMemoryParticipations(
         ...(emailFingerprint !== undefined && { emailFingerprint }),
       };
       list.push(participation);
-      return Promise.resolve(asStored(participation));
+      return Promise.resolve(participation.id);
     },
     replace: (eventId, participationId, vote) => {
       const at = list.findIndex(

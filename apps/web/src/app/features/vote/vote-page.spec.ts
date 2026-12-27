@@ -212,7 +212,6 @@ describe('VotePage', () => {
     describe('sending the vote', () => {
       const optionId = cenaDeVerano.options[0]?.id ?? '';
       const castUrl = '/api/public/events/k3Jd9/participations';
-      const forbidden = { status: 403, statusText: 'Forbidden' };
 
       beforeEach(() => {
         localStorage.clear();
@@ -241,7 +240,7 @@ describe('VotePage', () => {
         };
         if (status === 201) {
           request.flush(
-            { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
+            { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
             { status, statusText: 'Created' },
           );
         } else if (status === 429) {
@@ -391,15 +390,7 @@ describe('VotePage', () => {
         button(fixture, /Confirmar mi voto/).click();
         await fixture.whenStable();
         expect(bubble(fixture)).not.toContain('No se ha podido enviar');
-        // The token was sent before: the page tries to edit a stored vote, and casts when none is.
-        httpTesting
-          .expectOne(`${castUrl}/mine`)
-          .flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-        await new Promise((resolve) => setTimeout(resolve));
         const second = await answer(fixture);
-        httpTesting.expectOne(`${castUrl}/mine`).flush(second.body as object);
-        await new Promise((resolve) => setTimeout(resolve));
-        await fixture.whenStable();
 
         expect(second.token).toBe(first.token);
         expect(element(fixture).querySelector('h2')?.textContent.trim()).toBe('¡Hecho!');
@@ -521,11 +512,6 @@ describe('VotePage', () => {
         expect(bubble(fixture)).not.toContain('No se ha podido enviar');
 
         button(fixture, /Confirmar mi voto/).click();
-        await new Promise((resolve) => setTimeout(resolve));
-        httpTesting
-          .expectOne(`${castUrl}/mine`)
-          .flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-        await new Promise((resolve) => setTimeout(resolve));
         await answer(fixture, 500);
         button(fixture, /^\s*paso 1\s*$/).click();
         await fixture.whenStable();
@@ -652,7 +638,7 @@ describe('VotePage', () => {
           },
         });
         request.flush(
-          { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
+          { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
           { status: 201, statusText: 'Created' },
         );
       });
@@ -1217,7 +1203,6 @@ describe('VotePage', () => {
   describe('when the organizer replaced the options while the page was open', () => {
     const eventUrl = '/api/public/events/k3Jd9';
     const castUrl = `${eventUrl}/participations`;
-    const mine = `${castUrl}/mine`;
     const replaced: PublicEvent = {
       ...cenaDeVerano,
       options: [
@@ -1292,21 +1277,6 @@ describe('VotePage', () => {
       return fixture;
     }
 
-    /**
-     * A vote sent again carries the refused send's token: the page first asks to edit the vote it
-     * may have stored, which finds none, and then casts it.
-     */
-    async function castAgain(fixture: ComponentFixture<VotePage>): Promise<TestRequest> {
-      httpTesting
-        .expectOne(mine)
-        .flush(
-          { error: { code: 'FORBIDDEN', message: 'no vote', details: [] } },
-          { status: 403, statusText: 'Forbidden' },
-        );
-      await settled(fixture);
-      return httpTesting.expectOne(castUrl);
-    }
-
     async function refused(
       fixture: ComponentFixture<VotePage>,
       readAgain: (request: TestRequest) => void = (request) => {
@@ -1356,19 +1326,16 @@ describe('VotePage', () => {
       await settled(fixture);
 
       expect(shownNotice(fixture)).toBeUndefined();
-      const send = await castAgain(fixture);
+      const send = httpTesting.expectOne(castUrl);
       const votes = {
         '6f1c2a0e-0000-4000-8000-000000000021': 'available',
         '6f1c2a0e-0000-4000-8000-000000000022': 'unavailable',
       };
       expect(send.request.body).toEqual({ name: 'Luis', votes });
       send.flush(
-        { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' },
+        { participationId: '6f1c2a0e-0000-4000-8000-0000000000aa', repeated: false },
         { status: 201, statusText: 'Created' },
       );
-      await settled(fixture);
-      // An earlier send with the token may have been stored first: its answers are replaced.
-      httpTesting.expectOne(mine).flush({ name: 'Luis', votes });
       await settled(fixture);
       expect(element(fixture).textContent).toContain('¡Hecho!');
     });
@@ -1387,7 +1354,7 @@ describe('VotePage', () => {
       expect(shownNotice(fixture)).toBe(notice);
       button(fixture, /Me adapto/).click();
       await settled(fixture);
-      const send = await castAgain(fixture);
+      const send = httpTesting.expectOne(castUrl);
       expect(send.request.body).toEqual({
         name: 'Luis',
         votes: {

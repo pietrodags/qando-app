@@ -3734,13 +3734,18 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "repeated": {
+            "type": "boolean",
+            "description": "Whether a send with this token had stored the vote before: it stays as it was, and an edit replaces it."
           }
         },
         "required": [
-          "participationId"
+          "participationId",
+          "repeated"
         ],
         "additionalProperties": false,
-        "description": "The stored vote; the same answer for a repeated send."
+        "description": "The vote stored with this token."
       },
       "VoteRejected": {
         "type": "object",

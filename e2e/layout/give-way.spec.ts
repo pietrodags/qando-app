@@ -213,7 +213,7 @@ async function toVoteSent(page: Page): Promise<void> {
     }),
   );
   await page.route(`**/api/public/events/${participationId}/participations`, (route) =>
-    route.fulfill({ status: 201, json: { participationId: randomUUID() } }),
+    route.fulfill({ status: 201, json: { participationId: randomUUID(), repeated: false } }),
   );
   await page.goto(`/vote/${participationId}`);
   await page.getByLabel('Escribe tu nombre para votar').fill('Luis');

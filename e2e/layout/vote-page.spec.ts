@@ -74,7 +74,7 @@ async function open(page: Page, shown: object = event): Promise<unknown[]> {
   );
   await page.route(`**/api/public/events/${participationId}/participations`, async (route) => {
     sent.push(route.request().postDataJSON());
-    await route.fulfill({ status: 201, json: { participationId: randomUUID() } });
+    await route.fulfill({ status: 201, json: { participationId: randomUUID(), repeated: false } });
   });
   await page.goto(`/vote/${participationId}`);
   await expect(page.getByRole('heading', { name: 'Cena de verano' })).toBeVisible();

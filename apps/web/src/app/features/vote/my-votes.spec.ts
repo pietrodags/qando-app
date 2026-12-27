@@ -36,11 +36,12 @@ describe('MyVotes', () => {
     return TestBed.runInInjectionContext(() => new MyVotes());
   }
 
-  async function answer(eventId: string, status = 201): Promise<string> {
+  async function answer(eventId: string, status = 201, repeated = false): Promise<string> {
     await settle();
     const request = httpTesting.expectOne(`/api/public/events/${eventId}/participations`);
     const token = request.request.headers.get('x-vote-token') ?? '';
-    if (status === 201) request.flush({ participationId }, { status, statusText: 'Created' });
+    if (status === 201)
+      request.flush({ participationId, repeated }, { status, statusText: 'Created' });
     else request.flush(null, { status, statusText: 'Error' });
     return token;
   }
@@ -54,7 +55,7 @@ describe('MyVotes', () => {
     expect(request.request.body).toEqual(vote);
     const token = request.request.headers.get('x-vote-token') ?? '';
     expect(token).toMatch(TOKEN);
-    request.flush({ participationId }, { status: 201, statusText: 'Created' });
+    request.flush({ participationId, repeated: false }, { status: 201, statusText: 'Created' });
 
     await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${token}`);
   });
@@ -65,22 +66,9 @@ describe('MyVotes', () => {
     const first = await answer('k3Jd9', 500);
     await expect(failed).rejects.toBeDefined();
 
-    const changed: CastVoteBody = { name: 'Luis', votes: { a: 'unavailable', b: 'preferred' } };
-    const retried = votes.cast('k3Jd9', changed);
-    await settle();
-    const edit = httpTesting.expectOne(mine);
-    expect(edit.request.method).toBe('PUT');
-    expect(edit.request.headers.get('x-vote-token')).toBe(first);
-    edit.flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-    await settle();
-    const second = await answer('k3Jd9');
-    await settle();
-    const replace = httpTesting.expectOne(mine);
-    expect(replace.request.method).toBe('PUT');
-    expect(replace.request.body).toEqual(changed);
-    replace.flush(changed);
+    const retried = votes.cast('k3Jd9', vote);
 
-    expect(second).toBe(first);
+    expect(await answer('k3Jd9')).toBe(first);
     await expect(retried).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${first}`);
   });
 
@@ -92,13 +80,7 @@ describe('MyVotes', () => {
     void myVotes().cast('k3Jd9', vote);
     await settle();
 
-    const edit = httpTesting.expectOne(mine);
-    expect(edit.request.headers.get('x-vote-token')).toBe(first);
-    edit.flush({ error: { code: 'FORBIDDEN', message: 'no vote' } }, forbidden);
-    await settle();
     expect(await answer('k3Jd9')).toBe(first);
-    await settle();
-    httpTesting.expectOne(mine).flush(vote);
   });
 
   it('replaces the stored vote with the new answers when an earlier send was stored but its answer lost', async () => {
@@ -109,21 +91,22 @@ describe('MyVotes', () => {
 
     const changed: CastVoteBody = { name: 'Luis', votes: { a: 'unavailable', b: 'preferred' } };
     const retried = votes.cast('k3Jd9', changed);
+    expect(await answer('k3Jd9', 201, true)).toBe(first);
     await settle();
     const edit = httpTesting.expectOne(mine);
     expect(edit.request.method).toBe('PUT');
+    expect(edit.request.headers.get('x-vote-token')).toBe(first);
     expect(edit.request.body).toEqual(changed);
     edit.flush(changed);
 
     await expect(retried).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${first}`);
-    httpTesting.expectNone(`/api/public/events/k3Jd9/participations`);
   });
 
   it('fails without casting when the edit fails for another reason', async () => {
     const votes = myVotes();
-    const lost = votes.cast('k3Jd9', vote);
-    await answer('k3Jd9', 0);
-    await expect(lost).rejects.toBeDefined();
+    const sent = votes.cast('k3Jd9', vote);
+    await answer('k3Jd9');
+    await sent;
 
     const retried = votes.cast('k3Jd9', vote);
     await settle();
@@ -185,25 +168,25 @@ describe('MyVotes', () => {
       const first = await answer('k3Jd9', 500);
       await expect(failed).rejects.toBeDefined();
       void votes.cast('k3Jd9', vote);
-      await settle();
-      httpTesting.expectOne(mine).flush(null, forbidden);
 
       expect(first).toMatch(TOKEN);
       expect(await answer('k3Jd9')).toBe(first);
-      await settle();
-      httpTesting.expectOne(mine).flush(vote);
     });
 
-    it('sends the token another tab created, editing the vote it may hold', async () => {
+    it('sends the token another tab created, editing the vote it holds by then', async () => {
       const first = myVotes().cast('k3Jd9', vote);
       const second = myVotes().cast('k3Jd9', vote);
       await settle();
 
-      const cast = httpTesting.expectOne(`/api/public/events/k3Jd9/participations`);
+      const casts = httpTesting.match(`/api/public/events/k3Jd9/participations`);
+      const [token, ...others] = casts.map(({ request }) => request.headers.get('x-vote-token'));
+      expect(others).toEqual([token]);
+      casts.forEach((cast, at) => {
+        cast.flush({ participationId, repeated: at > 0 }, { status: 201, statusText: 'Created' });
+      });
+      await settle();
       const edit = httpTesting.expectOne(mine);
-      const token = cast.request.headers.get('x-vote-token') ?? '';
       expect(edit.request.headers.get('x-vote-token')).toBe(token);
-      cast.flush({ participationId }, { status: 201, statusText: 'Created' });
       edit.flush(vote);
 
       await expect(first).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${token}`);
@@ -253,15 +236,11 @@ describe('MyVotes', () => {
     const first = await answer('k3Jd9', 500);
     await expect(failed).rejects.toBeDefined();
     void votes.cast('k3Jd9', vote);
-    await settle();
-    httpTesting.expectOne(mine).flush(null, forbidden);
-    await settle();
 
     expect(first).toMatch(TOKEN);
     expect(await answer('k3Jd9')).toBe(first);
-    await settle();
-    httpTesting.expectOne(mine).flush(vote);
   });
+
   describe('the stored vote', () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
     const stored = { name: 'Luis', votes: { a: 'available', b: 'preferred' } } as const;
@@ -313,7 +292,7 @@ describe('MyVotes', () => {
       await expect(read).resolves.toEqual({ kind: 'none' });
     });
 
-    it('is unread when the API cannot answer; voting then edits the vote the token may hold', async () => {
+    it('is unread when the API cannot answer', async () => {
       localStorage.setItem('qando.voteToken.k3Jd9', LINK_TOKEN);
 
       const read = myVotes().stored('k3Jd9');
@@ -453,11 +432,8 @@ describe('MyVotes', () => {
       await expect(failed).rejects.toBeDefined();
 
       void votes.cast('k3Jd9', vote);
-      await settle();
 
-      const edit = httpTesting.expectOne(mine);
-      expect(edit.request.headers.get('x-vote-token')).toBe(first);
-      edit.flush(vote);
+      expect(await answer('k3Jd9')).toBe(first);
     });
 
     describe('from a link copied in part, in a browser that holds a vote', () => {
@@ -549,11 +525,8 @@ describe('MyVotes', () => {
         await expect(failed).rejects.toBeDefined();
 
         void votes.cast('k3Jd9', vote);
-        await settle();
 
-        const edit = httpTesting.expectOne(mine);
-        expect(edit.request.headers.get('x-vote-token')).toBe(first);
-        edit.flush(vote);
+        expect(await answer('k3Jd9')).toBe(first);
       });
     });
 
@@ -661,6 +634,7 @@ describe('MyVotes', () => {
       await expect(lost).rejects.toBeDefined();
 
       const retried = votes.cast('k3Jd9', vote);
+      await answer('k3Jd9', 201, true);
       await settle();
       httpTesting.expectOne(mine).flush(vote);
 

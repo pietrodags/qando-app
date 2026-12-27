@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Option } from '@qando/contracts';
+import type { Option, VoteCast } from '@qando/contracts';
 import type { VoteState } from '@qando/domain';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -64,7 +64,7 @@ describe('POST /api/public/events/:id/participations', () => {
     const response = await vote(luisVote);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ participationId: participations[0]?.id });
+    expect(response.body).toEqual({ participationId: participations[0]?.id, repeated: false });
     expect(participations).toEqual([
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
@@ -103,7 +103,7 @@ describe('POST /api/public/events/:id/participations', () => {
     const again = await vote(luisVote);
 
     expect(again.status).toBe(201);
-    expect(again.body).toEqual(first.body);
+    expect(again.body).toEqual({ ...(first.body as VoteCast), repeated: true });
     expect(participations).toHaveLength(1);
   });
 
@@ -133,7 +133,7 @@ describe('POST /api/public/events/:id/participations', () => {
     const again = await send('2026-07-02T08:00:00Z');
 
     expect(again.status).toBe(201);
-    expect(again.body).toEqual(first.body);
+    expect(again.body).toEqual({ ...(first.body as VoteCast), repeated: true });
   });
 
   it('stores a vote per token', async () => {

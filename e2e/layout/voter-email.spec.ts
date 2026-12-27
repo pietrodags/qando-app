@@ -56,7 +56,7 @@ async function open(page: Page, { account, kept, found }: Known = {}): Promise<v
     route.fulfill({ json: { vote: found ?? null } }),
   );
   await page.route(`${eventApi}/participations`, (route) =>
-    route.fulfill({ status: 201, json: { participationId: randomUUID() } }),
+    route.fulfill({ status: 201, json: { participationId: randomUUID(), repeated: false } }),
   );
   await page.route(`${eventApi}/participations/mine`, (route) =>
     route.fulfill({ json: kept ?? EVAS }),
@@ -254,7 +254,6 @@ test.describe('with motion', () => {
     );
   });
 
-  /** What is over the choices changes as one, so they go one way. */
   function expectOneWay(frames: Awaited<ReturnType<typeof framesWhile>>): void {
     expectSmooth(
       frames.map(({ under }) => under),

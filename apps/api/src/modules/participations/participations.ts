@@ -62,15 +62,15 @@ export interface Ballot {
     emailFingerprint: string,
   ): Promise<StoredParticipation | undefined>;
   /**
-   * Stores the vote under the token's hash and answers it. If another send stored one meanwhile,
-   * stores nothing and answers that one when it has this hash, or undefined when it has this email.
+   * Stores the vote under the token's hash and answers its ID. Undefined, with nothing stored, when
+   * another send has stored one meanwhile with this hash or this email.
    */
   add(
     eventId: string,
     tokenHash: string,
     vote: ValidVote,
     emailFingerprint?: string,
-  ): Promise<StoredParticipation | undefined>;
+  ): Promise<string | undefined>;
   /**
    * Edits of the same participation running at the same time are applied one after the other:
    * the last one wins.
@@ -108,7 +108,7 @@ function accept(
 }
 
 /**
- * A repeated send (double click, retry after a lost answer) gets the first vote's answer,
+ * A repeated send (double click, retry after a lost answer, another tab) gets the first vote's ID,
  * whatever its body or the event's state now: the voter already holds the token, so the vote is
  * theirs to edit, not to cast again.
  */
@@ -118,7 +118,7 @@ async function castVote(
   publicId: string,
   token: string,
   input: VoteInput,
-): Promise<Refusal | { readonly status: 'cast'; readonly participationId: string }> {
+): Promise<Refusal | ({ readonly status: 'cast' } & VoteCast)> {
   const tokenHash = hashCapabilityToken(token);
   return participations.transaction(async (ballot) => {
     const lookup = await ballot.event(publicId);
@@ -126,7 +126,7 @@ async function castVote(
     const { event } = lookup;
 
     const earlier = await ballot.participation(tokenHash);
-    if (earlier) return answerFor(earlier, event);
+    if (earlier) return repeatedCast(earlier, event);
 
     let email: string | undefined;
     if (event.voterIdentity === 'verified') {
@@ -137,14 +137,16 @@ async function castVote(
 
     const accepted = accept(event, now(), input);
     if (accepted.status !== 'valid') return accepted;
-    const stored = await ballot.add(event.id, tokenHash, accepted.vote, email);
-    return stored ? answerFor(stored, event) : { status: 'already-voted' };
+    const participationId = await ballot.add(event.id, tokenHash, accepted.vote, email);
+    if (participationId !== undefined) return { status: 'cast', participationId, repeated: false };
+    const meanwhile = await ballot.participation(tokenHash);
+    return meanwhile ? repeatedCast(meanwhile, event) : { status: 'already-voted' };
   });
 }
 
-function answerFor(participation: StoredParticipation, event: StoredVotingEvent) {
+function repeatedCast(participation: StoredParticipation, event: StoredVotingEvent) {
   return participation.eventId === event.id
-    ? ({ status: 'cast', participationId: participation.id } as const)
+    ? ({ status: 'cast', participationId: participation.id, repeated: true } as const)
     : ({ status: 'rejected', problems: [{ code: 'VOTE_TOKEN_TAKEN' }] } as const);
 }
 
@@ -332,7 +334,8 @@ export function participationsRouter(participations: Participations, now: () => 
         read.body,
       );
       if (outcome.status === 'cast') {
-        response.status(201).json({ participationId: outcome.participationId });
+        const { participationId, repeated } = outcome;
+        response.status(201).json({ participationId, repeated });
         return;
       }
       const refused = refusalAnswer(outcome);
