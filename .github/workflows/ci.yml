@@ -96,10 +96,8 @@ jobs:
       # Starts the API and the web dev server too.
       - name: Acceptance tests
         run: npm run e2e -- --project "${{ matrix.project }}" --shard ${{ matrix.shard }}
-      # Every check must pass for a deploy, and GitHub sometimes fails to store a report.
       - name: Attach the report to the run
         if: failure()
-        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: e2e-report-${{ strategy.job-index }}
@@ -156,6 +154,7 @@ jobs:
         with:
           path: ${{ matrix.workspace }}/reports/stryker-incremental*.json
           key: ${{ steps.report.outputs.prefix }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # A failed upload must not fail a job that passed: the deploy waits for every check.
       - name: Attach the report to the run
         if: always()
         continue-on-error: true
