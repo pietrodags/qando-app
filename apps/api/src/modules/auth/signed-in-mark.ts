@@ -24,10 +24,10 @@ function setMark(response: Response, mark: string): void {
   });
 }
 
-function markIn(cookies = ''): string | undefined {
+function markIn(cookies: string | undefined): string | undefined {
   const name = `${signedInMark}=`;
   const mark = cookies
-    .split('; ')
+    ?.split('; ')
     .find((cookie) => cookie.startsWith(name))
     ?.slice(name.length);
   return mark !== undefined && /^[\w-]+$/.test(mark) ? mark : undefined;

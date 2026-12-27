@@ -6,7 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { lastSignOut } from './last-sign-out';
+import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { Session } from './session';
 
@@ -333,6 +333,18 @@ describe('Session', () => {
       expect(lastSignOut()).not.toBeNull();
     });
 
+    it('goes up too when the account to delete had no session any more, as after a lost answer', async () => {
+      const session = await sessionAnswered(ana);
+
+      const deleted = session.deleteAccount('482913');
+      signedOut(httpTesting.expectOne(deletionUrl));
+      await deleted;
+
+      expect(session.signOuts()).toBe(2);
+      expect(session.signOutsDone()).toBe(1);
+      expect(lastSignOut()).not.toBeNull();
+    });
+
     it('stays as it is when the session expired', async () => {
       const session = await sessionAnswered(ana);
 
@@ -343,6 +355,67 @@ describe('Session', () => {
       expect(session.signOuts()).toBe(0);
       expect(session.signOutsDone()).toBe(0);
       expect(lastSignOut()).toBeNull();
+    });
+  });
+
+  describe('on a page the browser gives back as it was left', () => {
+    function goAndComeBack(meanwhile: () => void, persisted = true): void {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
+      meanwhile();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+    }
+
+    afterEach(() => {
+      document.cookie = `${signedInMark}=; path=/; max-age=0`;
+    });
+
+    it('forgets the account when somebody signed out meanwhile', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(rememberSignOut);
+
+      expect(session.account()).toBeNull();
+      expect(session.signOutsDone()).toBe(1);
+    });
+
+    it('asks who is signed in when somebody else has signed in since', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(() => {
+        rememberSignOut();
+        document.cookie = `${signedInMark}=luis-signed-in; path=/`;
+      });
+      httpTesting.expectOne(sessionUrl).flush(luis);
+      await settle();
+
+      expect(session.account()).toEqual(luis);
+    });
+
+    it('keeps the account when nobody signed out meanwhile, whoever did before', async () => {
+      const session = await sessionAnswered(ana);
+      rememberSignOut();
+
+      goAndComeBack(() => undefined);
+
+      expect(session.account()).toEqual(ana);
+      expect(session.signOutsDone()).toBe(0);
+    });
+
+    it('leaves a page that is only opening to its own question', async () => {
+      const session = await sessionAnswered(ana);
+
+      goAndComeBack(rememberSignOut, false);
+
+      expect(session.account()).toEqual(ana);
+    });
+
+    it('hears no more of it once the app is gone', async () => {
+      const session = await sessionAnswered(ana);
+      TestBed.resetTestingModule();
+
+      goAndComeBack(rememberSignOut);
+
+      expect(session.account()).toEqual(ana);
     });
   });
 
@@ -1165,12 +1238,12 @@ describe('Session', () => {
     });
 
     it('keeps no management link of an event answered once another tab signed out', async () => {
-      // Somebody has signed in there since.
-      document.cookie = `${signedInMark}=1; path=/`;
+      document.cookie = `${signedInMark}=ana-signed-in; path=/`;
       const session = await sessionAnswered(ana);
       const tokens = TestBed.inject(ManagementTokens);
       const token = tokens.toSend('key-of-cena');
 
+      document.cookie = `${signedInMark}=luis-signed-in; path=/`;
       otherTab.postMessage('signed-out');
       await vi.waitFor(() => {
         expect(session.account()).toBeNull();

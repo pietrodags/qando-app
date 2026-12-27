@@ -16,7 +16,6 @@ class Page {}
 describe('openManagementLink', () => {
   let meanwhile: () => void;
 
-  /** Runs `meanwhile` while the link is still opening. */
   const opening: CanActivateFn = (route, state) => {
     const opened = openManagementLink(route, state);
     meanwhile();
@@ -46,6 +45,7 @@ describe('openManagementLink', () => {
 
     expect(TestBed.inject(ManagementTokens).of('k3Jd9')).toBe(token);
     expect(TestBed.inject(Router).url).toBe('/manage/k3Jd9');
+    expect(TestBed.inject(Router).lastSuccessfulNavigation()?.extras.replaceUrl).toBe(true);
   });
 
   it('keeps its token before anything else is downloaded, for a sign-out in any tab to find it', async () => {

@@ -20,7 +20,6 @@ interface SentEvent {
 export class ManagementTokens {
   private readonly unstored = new Map<string, string>();
   private sent: SentEvent | null = null;
-  /** By the token of each event sent, the sign-in it was sent from. */
   private readonly awaited = new Map<string, string | null>();
   private readonly claimCount = signal(0);
   /**

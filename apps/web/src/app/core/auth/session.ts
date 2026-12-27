@@ -9,7 +9,7 @@ import {
   type SignedInAccount,
 } from '@qando/contracts';
 import { ApiClient } from '../api/api-client';
-import { rememberSignOut } from './last-sign-out';
+import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { markedSignedIn, removeSignedInMark } from './signed-in-mark';
 
@@ -91,7 +91,22 @@ export class Session {
     page.addEventListener('visibilitychange', look);
     window.addEventListener('focus', look);
     window.addEventListener('online', look);
+    // A page the browser gives back as it was left, on going back to it, may have missed what the
+    // other tabs said meanwhile.
+    let lastSeen: string | null = null;
+    const leave = () => {
+      lastSeen = lastSignOut();
+    };
+    const comeBack = ({ persisted }: PageTransitionEvent) => {
+      if (!persisted || lastSignOut() === lastSeen) return;
+      this.forget('signed-out');
+      look();
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', comeBack);
     destroyRef.onDestroy(() => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', comeBack);
       page.removeEventListener('visibilitychange', look);
       window.removeEventListener('focus', look);
       window.removeEventListener('online', look);
@@ -174,6 +189,7 @@ export class Session {
         body: { code },
         within: CHANGE_TIME_LIMIT_MS,
       }),
+      'signed-out',
     );
     if (deleted === null) return null;
     this.ended('signed-out');
@@ -234,18 +250,21 @@ export class Session {
   }
 
   /**
-   * Null when the server knew no session any more (`401`), which this browser then forgets as when
-   * signing out. A `401` that arrives once the session was asked again, found again or forgotten
+   * Null when the server knew no session any more (`401`), which this browser then forgets as `how`
+   * says. A `401` that arrives once the session was asked again, found again or forgotten
    * meanwhile rejects instead: it may be about a session already replaced (another tab signed in).
    */
-  private async unlessEnded<T>(request: Promise<T>): Promise<T | null> {
+  private async unlessEnded<T>(
+    request: Promise<T>,
+    how: SessionEnd = 'expired',
+  ): Promise<T | null> {
     const turn = this.turn;
     try {
       return await request;
     } catch (error) {
       const ended = error instanceof HttpErrorResponse && error.status === 401;
       if (!ended || turn !== this.turn) throw error;
-      this.ended('expired');
+      this.ended(how);
       return null;
     }
   }

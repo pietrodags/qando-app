@@ -254,7 +254,6 @@ describe('ManagementTokens', () => {
         const page = tokens();
         const token = page.toSend(cena);
 
-        // The server's answers change the mark in every tab at once.
         removeSignedInMark();
         then();
         page.keepSent('k3Jd9', token);
