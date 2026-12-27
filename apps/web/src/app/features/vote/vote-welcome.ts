@@ -34,10 +34,10 @@ export type VoteNotice =
   /** A vote was refused: its email is confirmed no more. */
   | 'emailLost';
 
-const ALERTS: Partial<Record<VoteNotice, { readonly key: string; readonly warns: boolean }>> = {
-  optionsChanged: { key: 'vote.optionsChanged', warns: true },
-  emailVoted: { key: 'vote.byEmail.found', warns: false },
-  emailLost: { key: 'vote.byEmail.lost', warns: true },
+const ALERT_KEYS: Partial<Record<VoteNotice, string>> = {
+  optionsChanged: 'vote.optionsChanged',
+  emailVoted: 'vote.byEmail.found',
+  emailLost: 'vote.byEmail.lost',
 };
 
 const EMAIL_FAILURE_KEYS = {
@@ -99,7 +99,7 @@ export class VoteWelcome {
 
   protected readonly nameLimit = VOTER_NAME_MAX_LENGTH;
 
-  protected readonly ALERTS = ALERTS;
+  protected readonly ALERT_KEYS = ALERT_KEYS;
   protected readonly emailState = computed<string>(() => {
     const email = this.email();
     if (email === null) return 'unasked';

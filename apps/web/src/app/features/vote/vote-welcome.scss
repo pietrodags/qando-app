@@ -1,5 +1,6 @@
 @use 'controls';
 @use 'breakpoints' as bp;
+@use 'vote-notice';
 
 :host {
   // As wide as the two choices side by side with their gap.
@@ -57,20 +58,9 @@
 }
 
 .notice {
-  max-width: var(--q-vote-notice-max);
   margin: 0 auto;
-  padding: var(--q-space-7) var(--q-space-8);
-  border-radius: var(--q-radius-lg);
-  background: var(--q-surface-translucent);
-  box-shadow: var(--q-shadow-well);
-  color: var(--q-text);
-  font-size: var(--q-fs-md);
-  line-height: var(--q-lh-relaxed);
 
-  &.warn {
-    background: var(--q-notice-info-bg);
-    color: var(--q-on-notice-info);
-  }
+  @include vote-notice.box;
 }
 
 .name-label {

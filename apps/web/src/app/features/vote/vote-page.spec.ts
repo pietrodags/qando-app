@@ -788,7 +788,7 @@ describe('VotePage', () => {
         request.flush(null, { status: 403, statusText: 'Forbidden' });
       });
 
-      expect(element(fixture).querySelector('.notice.warn')?.textContent).toContain(
+      expect(element(fixture).querySelector('.notice')?.textContent).toContain(
         'No encontramos ningún voto con este enlace.',
       );
       expect(element(fixture).querySelector('input')?.value).toBe('');

@@ -49,7 +49,7 @@ const successSurfaces = ['--q-success-bg', '--q-button-bg'];
 
 const cancelledSurfaces = ['--q-ended-cancelled-bg'];
 
-/** A field, a bubble or a notice: translucent white on a card. */
+/** A field or a bubble: translucent white on a card. */
 const well = '--q-surface-translucent over --q-card-bg';
 
 const shadedRow = '--q-list-row-hover-bg over --q-card-bg';

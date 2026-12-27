@@ -1,0 +1,9 @@
+@mixin box {
+  max-width: var(--q-vote-notice-max);
+  padding: var(--q-space-7) var(--q-space-8);
+  border-radius: var(--q-radius-lg);
+  background: var(--q-notice-info-bg);
+  color: var(--q-on-notice-info);
+  font-size: var(--q-fs-md);
+  line-height: var(--q-lh-relaxed);
+}

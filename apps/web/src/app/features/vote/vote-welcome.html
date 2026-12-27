@@ -24,25 +24,14 @@ would take the choices down and back up.
     <div appSwap>
       <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
       <div class="notices" *appUnfold="notice() as notice">
-        @if (ALERTS[notice]; as alert) {
+        @if (ALERT_KEYS[notice]; as key) {
           <!--
           It comes in answer to what the voter sent: an alert of its own, heard at once over any
           notice before.
           -->
-          <p
-            class="notice"
-            role="alert"
-            appSwap="cut"
-            [class.warn]="alert.warns"
-            [innerHTML]="alert.key | transloco"
-          ></p>
+          <p class="notice" role="alert" appSwap="cut" [innerHTML]="key | transloco"></p>
         } @else {
-          <p
-            class="notice"
-            appSwap="cut"
-            [class.warn]="notice === 'unknownLink'"
-            [innerHTML]="'vote.welcome.' + notice | transloco"
-          ></p>
+          <p class="notice" appSwap="cut" [innerHTML]="'vote.welcome.' + notice | transloco"></p>
         }
       </div>
 

@@ -1,6 +1,6 @@
 // The API is answered here, so nothing is stored.
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../accessibility.js';
 import { currentStep } from '../steps/step-card.js';
 import { expectEveryStopShowsFocus, tabTo } from './focus.js';
@@ -257,3 +257,44 @@ test('a chip’s times sit on it in a modal scrolled down to it', async ({ page 
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThanOrEqual(10);
 });
+
+/** How a notice is drawn, and how the app's amber box is. */
+async function noticeAndAmber(notice: Locator): Promise<[object, object]> {
+  return notice.evaluate((element) => {
+    const looks = (drawn: Element): object => {
+      const { backgroundImage, backgroundColor, color, boxShadow } = getComputedStyle(drawn);
+      return { backgroundImage, backgroundColor, color, boxShadow };
+    };
+    const probe = document.createElement('p');
+    probe.style.background = 'var(--q-notice-info-bg)';
+    probe.style.color = 'var(--q-on-notice-info)';
+    element.after(probe);
+    const both: [object, object] = [looks(element), looks(probe)];
+    probe.remove();
+    return both;
+  });
+}
+
+for (const [what, state, words] of [
+  ['step 1', 'open', 'Ya has votado.'],
+  ['the closed card', 'closed', 'Tu voto quedó registrado.'],
+] as const) {
+  test(`the notice of ${what} is the app’s amber box, not sunken`, async ({ page }) => {
+    await page.addInitScript(
+      ([key, token]) => {
+        localStorage.setItem(key, token);
+      },
+      [`qando.voteToken.${participationId}`, 'v'.repeat(22)] as const,
+    );
+    await page.route(`**/api/public/events/${participationId}/participations/mine`, (route) =>
+      route.fulfill({ json: { name: 'Luis', votes: { [july6.id]: 'available' } } }),
+    );
+    await open(page, { ...event, state });
+
+    const notice = page.locator('.notice').filter({ hasText: words });
+    await expect(notice).toBeVisible();
+    const [drawn, amber] = await noticeAndAmber(notice);
+
+    expect(drawn).toEqual(amber);
+  });
+}

@@ -1,6 +1,7 @@
 @use 'arrival';
 @use 'breakpoints' as bp;
 @use 'room-for-back' as back;
+@use 'vote-notice';
 
 :host {
   --icon-bg: var(--q-ended-closed-icon);
@@ -106,16 +107,11 @@
   line-height: var(--q-lh-relaxed);
 }
 
-// As `.notice` of `vote-welcome.scss`, but for its margin and padding.
 .notice {
-  max-width: var(--q-vote-notice-max);
+  @include vote-notice.box;
+
   margin: var(--q-space-9) 0 0;
-  padding: var(--q-space-6) var(--q-space-8);
-  border-radius: var(--q-radius-lg);
-  background: var(--q-surface-translucent);
-  box-shadow: var(--q-shadow-well);
-  font-size: var(--q-fs-md);
-  line-height: var(--q-lh-relaxed);
+  padding-block: var(--q-space-6);
 }
 
 .added {

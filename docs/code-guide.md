@@ -1565,7 +1565,7 @@ Entry points (no exports): `main.ts` starts the API on `PORT` with `DATABASE_URL
 
 **Summary:** The voting page.
 
-**Purpose:** The page a participant opens with the participation link, from the welcome card to the thank-you screen, including editing an earlier vote from the same browser or from the private link. Each browser guards its votes with its own vote-edit tokens. The boxes of times of a column of step 3 are drawn by the Sass mixin `rules` of `_time-blocks.scss` (their heights are the units `foldOf` counts), which the wizard's summary (`apps/web/src/app/features/create`) draws its boxes with too.
+**Purpose:** The page a participant opens with the participation link, from the welcome card to the thank-you screen, including editing an earlier vote from the same browser or from the private link. Each browser guards its votes with its own vote-edit tokens. The boxes of times of a column of step 3 are drawn by the Sass mixin `rules` of `_time-blocks.scss` (their heights are the units `foldOf` counts), which the wizard's summary (`apps/web/src/app/features/create`) draws its boxes with too. Every notice of the page (step 1, the days, the closed and confirmed cards) is the app's amber box, the mixin `box` of `_vote-notice.scss`.
 
 **Components:**
 
