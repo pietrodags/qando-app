@@ -26,7 +26,7 @@ const cena: NewEvent = {
   timeZone: 'Europe/Madrid',
   deadline: '2026-07-01',
   closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
-  anonymous: false,
+  voterIdentity: 'named',
   options: [
     { dates: { kind: 'single', date: '2026-07-06' }, time: { kind: 'single', at: '21:00' } },
     {

@@ -130,7 +130,7 @@ describe('"Crear un evento" (create_event)', () => {
               timeZone: 'Europe/Madrid',
               deadline: '2026-06-18',
               closesAt: closingInstant('2026-06-18', 'Europe/Madrid'),
-              anonymous: true,
+              voterIdentity: 'anonymous',
               options: cena.options,
             },
             rules: { sameWithinMs: 10 * 60_000, atMost: { count: 10, withinMs: 60 * 60_000 } },
@@ -153,7 +153,7 @@ describe('"Crear un evento" (create_event)', () => {
 
       expect(answer.content[0]?.text).toMatch(/ para gestionarlo\.$/);
       expect(stored).toHaveLength(1);
-      expect(stored[0]).toMatchObject({ name: 'Ana', event: { anonymous: false } });
+      expect(stored[0]).toMatchObject({ name: 'Ana', event: { voterIdentity: 'named' } });
     });
 
     it('gives its name to an account without one', async () => {

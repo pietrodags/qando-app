@@ -8,7 +8,7 @@ import {
   internalErrorSchema,
   unauthenticatedSchema,
 } from '../error.js';
-import { optionSchema } from '../public-events/public-event.js';
+import { optionSchema, voterIdentitySchema } from '../public-events/public-event.js';
 import { managementTokenSchema } from './managed-event.js';
 
 export const proposedOptionSchema = z
@@ -39,11 +39,20 @@ export const createEventBodySchema = z
         'At most 150 characters as people see them, once trimmed; empty or only spaces is no note.',
     }),
     anonymous: z.boolean().meta({ description: 'Whether participants vote without a name.' }),
+    voterIdentity: voterIdentitySchema.optional().meta({
+      description:
+        'What the event asks of its voters. Left out, it is what `anonymous` says: `anonymous` or `named`. It must agree with it: `anonymous` exactly when that is true.',
+    }),
     options: z.array(proposedOptionSchema).meta({
       description:
         '1 to 60, from today to the same day twelve months later in `timeZone`, in any order: the API stores them in chronological order.',
     }),
   })
+  .refine(
+    ({ anonymous, voterIdentity }) =>
+      voterIdentity === undefined || (voterIdentity === 'anonymous') === anonymous,
+    { path: ['voterIdentity'] },
+  )
   .meta({
     id: 'CreateEvent',
     description:

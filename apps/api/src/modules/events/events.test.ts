@@ -82,7 +82,7 @@ describe('POST /api/events', () => {
           timeZone: 'Europe/Madrid',
           deadline: '2026-07-01',
           closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
-          anonymous: false,
+          voterIdentity: 'named',
           options: [wholeDay('2026-07-06'), wholeDay('2026-07-10')],
         },
       },
@@ -269,6 +269,37 @@ describe('POST /api/events', () => {
     });
     expect(created).toEqual([]);
   });
+
+  it('stores an event that asks its voters for a confirmed email', async () => {
+    const { created, newEvents } = recordingNewEvents();
+
+    const response = await create(newEvents, { ...cena, voterIdentity: 'verified' });
+
+    expect(response.status).toBe(201);
+    expect(created.map(({ event }) => event.voterIdentity)).toEqual(['verified']);
+  });
+
+  it.each([
+    [true, 'verified'],
+    [false, 'anonymous'],
+  ])(
+    'refuses `anonymous` %s with voters who are %s, naming `voterIdentity`',
+    async (anonymous, voterIdentity) => {
+      const { created, newEvents } = recordingNewEvents();
+
+      const response = await create(newEvents, { ...cena, anonymous, voterIdentity });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'The request breaks the contract',
+          details: [{ code: 'INVALID_FIELD', in: 'body', path: ['voterIdentity'] }],
+        },
+      });
+      expect(created).toEqual([]);
+    },
+  );
 
   it('refuses a body that is not JSON', async () => {
     const { created, newEvents } = recordingNewEvents();

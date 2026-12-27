@@ -539,6 +539,13 @@ describe('the tools of the connector (/api/mcp)', () => {
       expect(announced).not.toContain('"additionalProperties":false');
     });
 
+    it('takes no email of the voters into an event it creates or reads', async () => {
+      const response = await ask(connector(), '2026-07-28', 'tools/list', {}, as('ana'));
+
+      expect(response.text).toContain('"anonymous"');
+      expect(response.text).not.toContain('voterIdentity');
+    });
+
     it('says to every revision that its tools stay the same: no assistant needs to listen for changes', async () => {
       const app = connector();
 

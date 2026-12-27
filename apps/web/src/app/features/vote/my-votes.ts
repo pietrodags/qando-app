@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import {
   castVoteEndpoint,
+  confirmEmailEndpoint,
   editVoteEndpoint,
   myVoteEndpoint,
   voteTokenSchema,
@@ -10,6 +11,7 @@ import {
 } from '@qando/contracts';
 import { sameVoterName } from '@qando/domain';
 import { ApiClient, type ApiRequest } from '../../core/api/api-client';
+import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
@@ -33,6 +35,12 @@ export type StoredVote =
    */
   | { readonly kind: 'unknownLink' };
 
+interface HeldToken {
+  readonly token: string;
+  /** A send may have carried it (on this page, in another tab or before a reload). */
+  readonly sentBefore: boolean;
+}
+
 /**
  * A vote is guarded by a token this browser creates and keeps per event before the first send, so a
  * retry, a double click or a reload after a lost answer sends the same token and the API stores one
@@ -42,7 +50,9 @@ export type StoredVote =
 @Service()
 export class MyVotes {
   private readonly api = inject(ApiClient);
-  private readonly used = new Map<string, string>();
+  private readonly used = new Map<string, HeldToken>();
+  /** New tokens that a voter's email is being confirmed for: the browser holds another's. */
+  private readonly confirming = new Map<string, HeldToken>();
   private readonly existing = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
@@ -71,7 +81,7 @@ export class MyVotes {
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
     if (link === null) return this.unknownLink(eventId);
-    const token = link ?? this.used.get(eventId) ?? readStored(eventId);
+    const token = link ?? this.used.get(eventId)?.token ?? readStored(eventId);
     if (token === null) return { kind: 'none' };
     try {
       const vote = await this.api.send(myVoteEndpoint, {
@@ -94,6 +104,34 @@ export class MyVotes {
     }
   }
 
+  /**
+   * Confirms the email of a voter with the code sent to it, or without one with the session of its
+   * account, and answers the vote the email has in the event (null: none). From then on the vote
+   * sent is the email's. Until then the browser holds the vote it held.
+   */
+  async confirmEmail(eventId: string, email: string, code?: string): Promise<MyVote | null> {
+    this.links.delete(eventId);
+    let held = this.confirming.get(eventId) ?? (await this.tokenOf(eventId));
+    const confirm = () =>
+      this.api.send(confirmEmailEndpoint, {
+        params: { id: eventId },
+        headers: { 'x-vote-token': held.token },
+        body: { email, code },
+      });
+    const { vote } = await confirm().catch((error: unknown) => {
+      if (!tokenTaken(error)) throw error;
+      held = { token: newCapabilityToken(), sentBefore: false };
+      this.confirming.set(eventId, held);
+      return confirm();
+    });
+    this.confirming.delete(eventId);
+    store(eventId, held.token);
+    this.used.set(eventId, { ...held, sentBefore: held.sentBefore || vote !== null });
+    if (vote === null) this.existing.delete(eventId);
+    else this.existing.add(eventId);
+    return vote;
+  }
+
   async cast(eventId: string, vote: CastVoteBody): Promise<CastVote> {
     const link = this.links.get(eventId);
     if (typeof link === 'string') {
@@ -109,6 +147,7 @@ export class MyVotes {
       this.links.get(eventId) === null
         ? await this.afterUnknownLink(eventId, vote.name ?? '')
         : await this.tokenOf(eventId);
+    this.used.set(eventId, { token, sentBefore: true });
     const sending = request(eventId, token, vote);
     if (!sentBefore) {
       await this.api.send(castVoteEndpoint, sending);
@@ -130,7 +169,7 @@ export class MyVotes {
       store(eventId, token, this.links.get(eventId) === token);
       this.links.delete(eventId);
     }
-    this.used.set(eventId, token);
+    this.used.set(eventId, { token, sentBefore: true });
   }
 
   private async unknownLink(eventId: string): Promise<StoredVote> {
@@ -139,7 +178,7 @@ export class MyVotes {
   }
 
   private async readUnshown(eventId: string): Promise<void> {
-    const token = this.used.get(eventId) ?? readStored(eventId);
+    const token = this.used.get(eventId)?.token ?? readStored(eventId);
     this.unshown.set(eventId, { token, name: undefined });
     if (token === null) return;
     try {
@@ -160,15 +199,11 @@ export class MyVotes {
    * tabs voting at once behind the same link may then cast two votes (accepted: never an
    * overwrite of a vote the voter did not see).
    */
-  private async afterUnknownLink(
-    eventId: string,
-    name: string,
-  ): Promise<{ token: string; sentBefore: boolean }> {
+  private async afterUnknownLink(eventId: string, name: string): Promise<HeldToken> {
     if (!this.unshown.has(eventId)) await this.readUnshown(eventId);
     const own = this.unshown.get(eventId);
     if (own?.token != null && own.name !== undefined && sameVoterName(own.name, name)) {
       this.links.delete(eventId);
-      this.used.set(eventId, own.token);
       this.existing.add(eventId);
       return { token: own.token, sentBefore: true };
     }
@@ -188,13 +223,9 @@ export class MyVotes {
     }
   }
 
-  /**
-   * The event's token, and whether a send may have carried it before (on this page, in another
-   * tab or before a reload).
-   */
-  private async tokenOf(eventId: string): Promise<{ token: string; sentBefore: boolean }> {
+  private async tokenOf(eventId: string): Promise<HeldToken> {
     const used = this.used.get(eventId);
-    if (used !== undefined) return { token: used, sentBefore: true };
+    if (used !== undefined) return used;
     const chosen = await oneTabAtATime(storageKey(eventId), () => {
       // Another tab's token is shared, so two tabs voting at once store one vote; never one taken
       // from a private link, whose vote this page did not show.
@@ -204,13 +235,19 @@ export class MyVotes {
       store(eventId, token);
       return { token, sentBefore: false };
     });
-    this.used.set(eventId, chosen.token);
+    this.used.set(eventId, chosen);
     return chosen;
   }
 }
 
 function request(eventId: string, token: string, vote: CastVoteBody) {
   return { params: { id: eventId }, headers: { 'x-vote-token': token }, body: vote };
+}
+
+function tokenTaken(error: unknown): boolean {
+  const refused = apiError(confirmEmailEndpoint, error);
+  if (refused?.status !== 400 || refused.body.error.code !== 'VALIDATION_FAILED') return false;
+  return refused.body.error.details.some(({ code }) => code === 'VOTE_TOKEN_TAKEN');
 }
 
 function privateLink(eventId: string, token: string): string {

@@ -22,6 +22,7 @@ const cenaDeVerano: PublicEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   options: [
     {
@@ -432,7 +433,11 @@ describe('VotePage', () => {
       });
 
       it('says under the step 1 choices when the quick vote could not be sent', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         await answer(fixture, 0);
@@ -444,7 +449,11 @@ describe('VotePage', () => {
       });
 
       it('tells another event the route opens next nothing of a send that failed for this one', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
         button(fixture, /Me adapto/).click();
         await answer(fixture, 0);
 
@@ -452,7 +461,7 @@ describe('VotePage', () => {
         TestBed.tick();
         httpTesting
           .expectOne('/api/public/events/m8Qz2')
-          .flush({ ...cenaDeVerano, anonymous: true, title: 'Pádel' });
+          .flush({ ...cenaDeVerano, anonymous: true, voterIdentity: 'anonymous', title: 'Pádel' });
         await new Promise((resolve) => setTimeout(resolve));
         await fixture.whenStable();
 
@@ -461,7 +470,11 @@ describe('VotePage', () => {
       });
 
       it('holds the step 1 choices while the API limits the requests, saying for how long', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         await answer(fixture, 429);
@@ -493,7 +506,11 @@ describe('VotePage', () => {
       });
 
       it('tells a failed send only where the vote was sent from', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
         button(fixture, /Me adapto/).click();
         await answer(fixture, 500);
 
@@ -525,7 +542,11 @@ describe('VotePage', () => {
       });
 
       it('sends no name on an anonymous event', async () => {
-        const fixture = await opened({ ...cenaDeVerano, anonymous: true });
+        const fixture = await opened({
+          ...cenaDeVerano,
+          anonymous: true,
+          voterIdentity: 'anonymous',
+        });
 
         button(fixture, /Me adapto/).click();
         const { body } = await answer(fixture);

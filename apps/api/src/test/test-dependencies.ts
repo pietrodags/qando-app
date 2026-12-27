@@ -172,7 +172,7 @@ function inMemoryParticipations(
     event: (publicId) => {
       const lookup = events.get(publicId) ?? { status: 'missing' };
       if (lookup.status !== 'found') return Promise.resolve(lookup);
-      const { anonymous, voterIdentity = 'named', state, closesAt, options } = lookup.event;
+      const { anonymous, voterIdentity, state, closesAt, options } = lookup.event;
       return Promise.resolve({
         status: 'found',
         event: {

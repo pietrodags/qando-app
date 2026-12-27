@@ -37,7 +37,7 @@
   }
 </div>
 
-@if (event().anonymous) {
+@if (event().voterIdentity === 'anonymous') {
   <p class="anonymous">{{ 'vote.welcome.anonymous' | transloco }}</p>
 } @else {
   <label class="name-label" for="voter-name">{{ 'vote.welcome.nameLabel' | transloco }}</label>

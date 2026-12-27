@@ -57,19 +57,23 @@ Given(
   },
 );
 
-Then('I am asked for the code emailed to {string}', async ({ page, mailbox }, email: string) => {
-  await expect(codeHeading(page)).toBeVisible();
-  await expect(
-    currentStep(page).getByText(mailbox.addressOf(email), { exact: true }),
-  ).toBeVisible();
-  expect(await mailbox.codesSentTo(email)).not.toHaveLength(0);
-});
+Then(
+  /^I am asked for the (?:voting )?code emailed to "([^"]+)"$/,
+  async ({ page, mailbox }, email: string) => {
+    await expect(codeHeading(page)).toBeVisible();
+    await expect(
+      currentStep(page).getByText(mailbox.addressOf(email), { exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => mailbox.codesSentTo(email)).not.toHaveLength(0);
+  },
+);
 
 When('I type the code emailed to {string}', async ({ page, mailbox }, email: string) => {
-  // The newest code: the wizard's, to sign in, or the one that deletes the account, typed in the
-  // dialog that asks for it.
-  const code = (await mailbox.codesSentTo(email, ['sign-in', 'deletion'])).at(-1);
-  if (code === undefined) throw new Error(`No code was emailed to ${email}`);
+  // The newest code: the wizard's, to sign in, the one that confirms a voter's email, or the one
+  // that deletes the account, typed in the dialog that asks for it.
+  const codes = () => mailbox.codesSentTo(email, ['sign-in', 'deletion']);
+  await expect.poll(codes).not.toHaveLength(0);
+  const code = (await codes()).at(-1) ?? '';
   await currentStep(page)
     .or(page.getByRole('dialog'))
     .getByLabel('Código', { exact: true })

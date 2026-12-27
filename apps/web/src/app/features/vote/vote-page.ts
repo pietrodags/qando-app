@@ -192,7 +192,7 @@ export class VotePage {
 
   private async send(votes: Answers, way: Way): Promise<void> {
     if (!this.event.hasValue()) return;
-    const named = !this.event.value().anonymous;
+    const named = this.event.value().voterIdentity !== 'anonymous';
     const eventId = this.eventId();
     // Read before sending: a refused edit then still knows the page showed a stored vote.
     const showedVote = this.storedVote() !== null;

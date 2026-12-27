@@ -1,7 +1,6 @@
-import type { ValidVote } from '@qando/domain';
+import { voterIdentityOf, type ValidVote } from '@qando/domain';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
-import { voterIdentityOf } from '../../db/voter-identity.js';
 import {
   cancelledEvents,
   emailProofs,

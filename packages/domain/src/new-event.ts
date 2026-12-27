@@ -4,6 +4,7 @@ import { deadlineProblem, type DeadlineProblem } from './deadline.js';
 import { closingInstant } from './event-state.js';
 import { localDate } from './local-date.js';
 import { validateOptions, type OptionProblem, type ProposedOption } from './options.js';
+import { voterIdentityOf, type VoterIdentity } from './voter-identity.js';
 
 /** The longest note, in characters as people see them, once trimmed. */
 export const NOTE_MAX_LENGTH = 150;
@@ -17,6 +18,8 @@ export interface NewEventInput {
   /** Calendar date, `YYYY-MM-DD`: voting closes at its end in `timeZone`. */
   readonly deadline: string;
   readonly anonymous: boolean;
+  /** Left out, it is what `anonymous` says; given, it decides alone. */
+  readonly voterIdentity?: VoterIdentity | undefined;
   readonly options: readonly ProposedOption[];
 }
 
@@ -27,7 +30,7 @@ export interface NewEvent {
   readonly timeZone: string;
   readonly deadline: string;
   readonly closesAt: Date;
-  readonly anonymous: boolean;
+  readonly voterIdentity: VoterIdentity;
   /** In the order every page and email shows them (`validateOptions`). */
   readonly options: readonly ProposedOption[];
 }
@@ -64,7 +67,7 @@ export function validateNewEvent(input: NewEventInput, now: Date): NewEventValid
       timeZone: input.timeZone,
       deadline: input.deadline,
       closesAt: closingInstant(input.deadline, input.timeZone),
-      anonymous: input.anonymous,
+      voterIdentity: voterIdentityOf(input),
       options: options.options,
     },
   };

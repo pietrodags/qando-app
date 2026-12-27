@@ -25,6 +25,7 @@ function event(changes: Partial<PublicEvent> = {}): PublicEvent {
     deadline: '2026-12-15',
     timeZone: 'Europe/Madrid',
     anonymous: false,
+    voterIdentity: 'named',
     state: 'open',
     options: ids.map((id, day) => ({
       id,
@@ -201,7 +202,7 @@ describe('demoVotes', () => {
   });
 
   it('sends no names to an anonymous event, and counts the names given', async () => {
-    api.event = event({ anonymous: true });
+    api.event = event({ anonymous: true, voterIdentity: 'anonymous' });
     await run(LINK, '--names', 'Lucía, Marcos, Carmen');
 
     expect(votesSent().map(({ body }) => Object.keys(body as object))).toEqual([

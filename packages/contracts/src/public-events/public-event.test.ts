@@ -20,6 +20,7 @@ const cena: PublicEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   options: [july10],
   confirmedOption: null,
@@ -118,7 +119,7 @@ describe('how the voters of an event say who they are', () => {
     expect(publicEventSchema.safeParse({ ...cena, voterIdentity: 'secret' }).success).toBe(false);
   });
 
-  it('may be missing, in the answer of an API deployed before it told', () => {
-    expect(publicEventSchema.safeParse(cena).success).toBe(true);
+  it('is never missing', () => {
+    expect(publicEventSchema.safeParse({ ...cena, voterIdentity: undefined }).success).toBe(false);
   });
 });

@@ -50,9 +50,20 @@ describe('validateNewEvent', () => {
         timeZone: 'Europe/Madrid',
         deadline: '2026-07-01',
         closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
-        anonymous: true,
+        voterIdentity: 'anonymous',
         options: [wholeDay('2026-07-06'), wholeDay('2026-07-10')],
       },
+    });
+  });
+
+  it.each([
+    ['anonymous', { anonymous: true }],
+    ['named', { anonymous: false }],
+    ['verified', { anonymous: false, voterIdentity: 'verified' }],
+  ] as const)('answers what the event asks of its voters: %s', (voterIdentity, asked) => {
+    expect(validateNewEvent({ ...cena, ...asked }, morning)).toMatchObject({
+      ok: true,
+      event: { voterIdentity },
     });
   });
 

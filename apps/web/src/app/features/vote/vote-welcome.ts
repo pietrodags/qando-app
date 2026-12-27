@@ -65,7 +65,7 @@ export class VoteWelcome {
     () =>
       !this.sending() &&
       !waiting(this.quickVoteFailure()) &&
-      (this.event().anonymous || this.voterName().valid()),
+      (this.event().voterIdentity === 'anonymous' || this.voterName().valid()),
   );
 
   constructor() {

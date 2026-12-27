@@ -24,11 +24,14 @@ const cena: StoredPublicEvent = {
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
   anonymous: false,
+  voterIdentity: 'named',
   state: 'open',
   closesAt,
   options: [option(july6Id, '2026-07-06'), option(july10Id, '2026-07-10')],
   confirmedOption: null,
 };
+
+const unnamedCena: StoredPublicEvent = { ...cena, anonymous: true, voterIdentity: 'anonymous' };
 
 const luisToken = 'kQ7vZ2xT9bLm4Np0Rs8wYA';
 const evaToken = 'Zx81pQ0aLm3Nv7Rt5Ws2Yb';
@@ -84,7 +87,7 @@ describe('POST /api/public/events/:id/participations', () => {
 
   it('stores no name on an anonymous event', async () => {
     const { participations, vote } = setUp({
-      k3P9x: { status: 'found', event: { ...cena, anonymous: true } },
+      k3P9x: { status: 'found', event: unnamedCena },
     });
 
     const response = await vote({ votes: luisVote.votes });
@@ -198,7 +201,7 @@ describe('POST /api/public/events/:id/participations', () => {
   });
 
   it('refuses a name on an anonymous event', async () => {
-    const { vote } = setUp({ k3P9x: { status: 'found', event: { ...cena, anonymous: true } } });
+    const { vote } = setUp({ k3P9x: { status: 'found', event: unnamedCena } });
 
     const response = await vote(luisVote);
 
@@ -424,7 +427,7 @@ describe('GET /api/public/events/:id/participations/mine', () => {
   });
 
   it('answers no name on an anonymous event', async () => {
-    const { participations, mine } = withLuisVote({ ...cena, anonymous: true });
+    const { participations, mine } = withLuisVote(unnamedCena);
     participations[0] = { ...participations[0]!, name: null };
 
     const response = await mine();
@@ -525,7 +528,7 @@ describe('PUT /api/public/events/:id/participations/mine', () => {
   });
 
   it('keeps no name on an anonymous event', async () => {
-    const { participations, edit } = withLuisVote({ ...cena, anonymous: true });
+    const { participations, edit } = withLuisVote(unnamedCena);
     participations[0] = { ...participations[0]!, name: null };
 
     const response = await edit({ votes: edited.votes });

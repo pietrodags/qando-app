@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EventCreated } from '@qando/contracts';
-import { closingInstant, validateNewEvent, type NewEvent } from '@qando/domain';
+import { closingInstant, validateNewEvent, type NewEvent, type NewEventInput } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';
@@ -159,6 +159,7 @@ describe('POST /api/events against PostgreSQL', () => {
       deadline: '2026-07-01',
       closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
       anonymous: false,
+      voterIdentity: 'named',
       state: 'open',
     });
     const offered = await db
@@ -189,6 +190,21 @@ describe('POST /api/events against PostgreSQL', () => {
         endTime: null,
       },
     ]);
+  });
+
+  it.each([
+    ['anonymous', { anonymous: true }],
+    ['named', { anonymous: false, voterIdentity: 'named' }],
+    ['verified', { anonymous: false, voterIdentity: 'verified' }],
+  ])('stores what it asks of its voters: %s', async (voterIdentity, asked) => {
+    const ana = await storeAccount();
+
+    const { participationId } = (await createAs(ana, { ...cena, ...asked })).body as EventCreated;
+
+    const { anonymous } = asked;
+    expect(await eventsOf(ana)).toMatchObject([{ anonymous, voterIdentity }]);
+    const voting = await request(app()).get(`/api/public/events/${participationId}`);
+    expect(voting.body).toMatchObject({ anonymous, voterIdentity });
   });
 
   it('queues the summary to the account, due at once, and "voting closed" for the closing', async () => {
@@ -494,7 +510,7 @@ describe('POST /api/events against PostgreSQL', () => {
     const rules = { sameWithinMs: 10 * 60_000, atMost: { count: 10, withinMs: 60 * 60_000 } };
     const minute = 60_000;
 
-    const checked = (changes: Partial<typeof cena> = {}): NewEvent => {
+    const checked = (changes: Partial<NewEventInput> = {}): NewEvent => {
       const validation = validateNewEvent({ ...cena, ...changes }, morning);
       if (!validation.ok) throw new Error('The event of the test breaks a rule');
       return validation.event;
@@ -580,9 +596,10 @@ describe('POST /api/events against PostgreSQL', () => {
       ],
       ['another time zone', { timeZone: 'America/New_York' }],
       ['voting without names', { anonymous: true }],
+      ['voters who confirm an email', { voterIdentity: 'verified' }],
       ['another note', { note: 'Otra nota.' }],
       ['no note', { note: '' }],
-    ])('stores an event with %s as a new one', async (_case, changes) => {
+    ] as const)('stores an event with %s as a new one', async (_case, changes) => {
       const ana = await storeAccount('Ana');
       const { newEvents } = onAClock();
       const first = await newEvents.createOnce(ana, checked(), 'Ana', rules);
@@ -591,6 +608,41 @@ describe('POST /api/events against PostgreSQL', () => {
 
       expect(other).not.toEqual(first);
       expect(await eventsOf(ana)).toHaveLength(2);
+    });
+
+    describe('of an event stored with `anonymous` alone', () => {
+      const storedAlone = async (anonymous: boolean) => {
+        const ana = await storeAccount('Ana');
+        const { newEvents } = onAClock();
+        const first = await newEvents.createOnce(ana, checked({ anonymous }), 'Ana', rules);
+        await db.update(events).set({ voterIdentity: null }).where(eq(events.ownerId, ana));
+        return { ana, first, newEvents };
+      };
+
+      it.each([
+        ['anonymous', true],
+        ['named', false],
+      ] as const)(
+        'answers it again when the same is asked: %s',
+        async (voterIdentity, anonymous) => {
+          const { ana, first, newEvents } = await storedAlone(anonymous);
+          const same = checked({ anonymous, voterIdentity });
+
+          expect(await newEvents.createOnce(ana, same, 'Ana', rules)).toEqual(first);
+          expect(await eventsOf(ana)).toHaveLength(1);
+        },
+      );
+
+      it.each(['anonymous', 'verified'] as const)(
+        'stores another when a named one asks to be %s',
+        async (voterIdentity) => {
+          const { ana, first, newEvents } = await storedAlone(false);
+          const other = checked({ anonymous: voterIdentity === 'anonymous', voterIdentity });
+
+          expect(await newEvents.createOnce(ana, other, 'Ana', rules)).not.toEqual(first);
+          expect(await eventsOf(ana)).toHaveLength(2);
+        },
+      );
     });
 
     it('answers the same event created in the web with its links', async () => {
@@ -742,7 +794,7 @@ describe('POST /api/events against PostgreSQL', () => {
       timeZone: 'Europe/Madrid',
       deadline: '2026-07-01',
       closesAt: closingInstant('2026-07-01', 'Europe/Madrid'),
-      anonymous: false,
+      voterIdentity: 'named',
       options: [{ dates: { kind: 'single', date: '2026-07-06' }, time: null }],
     };
 

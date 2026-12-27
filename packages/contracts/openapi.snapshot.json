@@ -2936,6 +2936,10 @@
             "type": "boolean",
             "description": "Whether participants vote without a name."
           },
+          "voterIdentity": {
+            "description": "What the event asks of its voters. Left out, it is what `anonymous` says: `anonymous` or `named`. It must agree with it: `anonymous` exactly when that is true.",
+            "$ref": "#/components/schemas/VoterIdentity"
+          },
           "options": {
             "type": "array",
             "items": {
@@ -2953,6 +2957,15 @@
         ],
         "additionalProperties": false,
         "description": "A new event, owned by the account of the session; the email of its summary is the account’s."
+      },
+      "VoterIdentity": {
+        "type": "string",
+        "enum": [
+          "anonymous",
+          "named",
+          "verified"
+        ],
+        "description": "What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once."
       },
       "ProposedOption": {
         "type": "object",
@@ -3388,21 +3401,13 @@
           "deadline",
           "timeZone",
           "anonymous",
+          "voterIdentity",
           "state",
           "options",
           "confirmedOption"
         ],
         "additionalProperties": false,
         "description": "What a participant may see of an event: never the organizer email, tokens, counts or votes."
-      },
-      "VoterIdentity": {
-        "type": "string",
-        "enum": [
-          "anonymous",
-          "named",
-          "verified"
-        ],
-        "description": "What a voter gives: nothing, a name, or a name and an email confirmed with a code, which then votes once."
       },
       "Option": {
         "type": "object",

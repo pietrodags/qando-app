@@ -3,7 +3,6 @@ import {
   publicEventSchema,
   resultsOptionSchema,
   resultsSchema,
-  type PublicEvent,
   type Results,
   type ResultsOption,
 } from '@qando/contracts';
@@ -80,7 +79,11 @@ export function readEventTool(
   };
 }
 
-function eventSaid(event: PublicEvent, results: Results, votingLink: string): string {
+function eventSaid(
+  event: z.infer<typeof readSchema>['event'],
+  results: Results,
+  votingLink: string,
+): string {
   const say = texts.event;
   const { confirmedOption: confirmed } = event;
   const timed = event.options.some(({ time }) => time !== null);
