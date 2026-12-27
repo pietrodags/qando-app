@@ -2891,7 +2891,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Empty until a sign-in or the account's first event gives it one."
+            "description": "Empty until the account has one."
           },
           "email": {
             "type": "string"
@@ -4938,7 +4938,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Empty until a sign-in or the account's first event gives it one."
+            "description": "Empty until the account has one."
           },
           "email": {
             "type": "string"
