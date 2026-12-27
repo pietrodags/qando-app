@@ -64,7 +64,7 @@ describe('seedEvent against PostgreSQL', () => {
     });
 
     const stored = await db.query.events.findFirst({ where: eq(events.id, eventId!) });
-    expect(stored).toMatchObject({ voterIdentity: 'verified', anonymous: false });
+    expect(stored).toMatchObject({ voterIdentity: 'verified' });
   });
 
   it('stores an open event that the participation link opens', async () => {

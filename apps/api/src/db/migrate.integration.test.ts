@@ -7,8 +7,10 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedEvent } from '../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
 import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
+import { createDatabase } from './database.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
 
 describe('runMigrations', () => {
@@ -513,6 +515,56 @@ describe('the migration that has every event say what it asks of its voters', ()
       await holder.query('ROLLBACK');
       holder.release();
     }
+  });
+});
+
+describe('the migration that leaves `anonymous` to the version of the API before', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+
+  beforeEach(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    await runMigrations(pool);
+    await pool.query(
+      `INSERT INTO users (id, name, email, email_verified) VALUES ('ana', 'Ana', 'ana@example.com', true)`,
+    );
+  });
+
+  afterEach(async () => {
+    await pool.end();
+    await database.drop();
+  });
+
+  it('keeps the column that version writes, and compares it with nothing', async () => {
+    await pool.query(
+      `INSERT INTO events (owner_id, public_id, results_id, management_token_hash, organizer_email,
+         title, time_zone, deadline, closes_at, anonymous, voter_identity)
+       VALUES ('ana', $1, $2, $3, 'ana@example.com', 'Cena', 'Europe/Madrid', '2026-12-01',
+         '2026-12-01T22:59:59.999Z', true, 'anonymous')`,
+      [randomUUID(), randomUUID(), randomUUID()],
+    );
+
+    const checks = await pool.query(
+      `SELECT conname FROM pg_constraint WHERE conrelid = 'events'::regclass AND contype = 'c'`,
+    );
+    expect(checks.rows).toEqual([]);
+  });
+
+  it('has this version create and read events in a database without the column', async () => {
+    await pool.query('ALTER TABLE events DROP COLUMN anonymous');
+    const db = createDatabase(pool);
+
+    const { eventId } = await seedEvent(db, {
+      title: 'Cena',
+      options: ['2026-07-06', '2026-07-10'],
+      deadline: '2026-07-01',
+      voterIdentity: 'verified',
+    });
+
+    expect(await db.query.events.findMany()).toMatchObject([
+      { id: eventId, voterIdentity: 'verified' },
+    ]);
   });
 });
 

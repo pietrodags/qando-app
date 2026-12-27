@@ -127,6 +127,13 @@
       "when": 1798389936450,
       "tag": "0017_voter_identity_of_every_event",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798395310623,
+      "tag": "0018_voter_identity_alone",
+      "breakpoints": true
     }
   ]
 }

@@ -191,19 +191,15 @@ describe('POST /api/events against PostgreSQL', () => {
     ]);
   });
 
-  it.each([
-    ['anonymous', true],
-    ['named', false],
-    ['verified', false],
-  ])(
-    'stores what it asks of its voters, %s, and the `anonymous` that the API before reads',
-    async (voterIdentity, anonymous) => {
+  it.each(['anonymous', 'named', 'verified'] as const)(
+    'stores what it asks of its voters, %s',
+    async (voterIdentity) => {
       const ana = await storeAccount();
 
       const { participationId } = (await createAs(ana, { ...cena, voterIdentity }))
         .body as EventCreated;
 
-      expect(await eventsOf(ana)).toMatchObject([{ voterIdentity, anonymous }]);
+      expect(await eventsOf(ana)).toMatchObject([{ voterIdentity }]);
       const voting = await request(app()).get(`/api/public/events/${participationId}`);
       expect(voting.body).toMatchObject({ voterIdentity });
     },
