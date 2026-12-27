@@ -1,0 +1,776 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  type TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import {
+  type MyVote,
+  type PublicEvent,
+  type SignedInAccount,
+  signedInMark,
+} from '@qando/contracts';
+import { Session } from '../../core/auth/session';
+import { provideI18n } from '../../core/i18n/provide-i18n';
+import { installTestScreen } from '../../../test/media-queries';
+import { VotePage } from './vote-page';
+
+const optionId = '6f1c2a0e-0000-4000-8000-000000000001';
+const newOptionId = '6f1c2a0e-0000-4000-8000-000000000002';
+const participationId = '6f1c2a0e-0000-4000-8000-0000000000aa';
+const TOKEN = 'gnBC8IUdhskzM84pbChyLw';
+
+const cenaConEmail: PublicEvent = {
+  title: 'Cena de verano',
+  organizerName: 'Pietro',
+  note: null,
+  deadline: '2026-07-01',
+  timeZone: 'Europe/Madrid',
+  anonymous: false,
+  voterIdentity: 'verified',
+  state: 'open',
+  options: [{ id: optionId, dates: { kind: 'single', date: '2026-07-06' }, time: null }],
+  confirmedOption: null,
+};
+
+const ana: SignedInAccount = { email: 'ana@example.com', name: 'Ana' };
+const evasVote: MyVote = { name: 'Eva', votes: { [optionId]: 'unavailable' } };
+
+const refusals = {
+  wrongCode: { code: 'WRONG_CODE', attemptsLeft: 4 },
+  closed: { code: 'VOTING_CLOSED' },
+  cancelled: { code: 'EVENT_CANCELLED', title: 'Cena de verano' },
+  notFound: { code: 'NOT_FOUND' },
+  forbidden: { code: 'FORBIDDEN' },
+  notConfirmed: { code: 'EMAIL_NOT_CONFIRMED' },
+  alreadyVoted: { code: 'ALREADY_VOTED' },
+  optionsChanged: { code: 'OPTIONS_CHANGED' },
+  rateLimited: { code: 'RATE_LIMITED' },
+};
+
+describe('VotePage, in an event that asks for the email', () => {
+  let httpTesting: HttpTestingController;
+  let fixture: ComponentFixture<VotePage>;
+
+  beforeEach(() => {
+    installTestScreen();
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [VotePage],
+      providers: [
+        provideI18n(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+    localStorage.clear();
+    document.cookie = `${signedInMark}=; path=/; max-age=0`;
+  });
+
+  async function settle(): Promise<void> {
+    // The answers settle promise chains that the fixture does not wait for; nor is it stable while
+    // the page reads the event or the vote.
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  async function request(path: string, eventId = 'k3Jd9'): Promise<TestRequest> {
+    await settle();
+    return httpTesting.expectOne(`/api/public/events/${eventId}${path}`);
+  }
+
+  async function answer(
+    path: '/voter-code' | '/voter-email' | '/participations' | '/participations/mine',
+    body: object,
+    status = 200,
+  ): Promise<TestRequest['request']> {
+    const asked = await request(path);
+    asked.flush(body, { status, statusText: 'Answered' });
+    await settle();
+    return asked.request;
+  }
+
+  async function refuse(
+    path: Parameters<typeof answer>[0] | '',
+    status: number,
+    error: { readonly code: string } = { code: 'INTERNAL' },
+  ): Promise<void> {
+    const headers = status === 429 ? { 'Retry-After': '42' } : {};
+    (await request(path)).flush(
+      { error: { message: 'refused', details: [], ...error } },
+      { status, statusText: 'Refused', headers },
+    );
+    await settle();
+  }
+
+  /** The page opened, its session answered: nobody signed in, unless `account`. */
+  async function open({
+    account = null,
+    vote,
+    event = cenaConEmail,
+  }: {
+    account?: SignedInAccount | null;
+    vote?: MyVote;
+    event?: PublicEvent;
+  } = {}): Promise<void> {
+    if (vote) localStorage.setItem('qando.voteToken.k3Jd9', TOKEN);
+    fixture = TestBed.createComponent(VotePage);
+    fixture.componentRef.setInput('eventId', 'k3Jd9');
+    TestBed.tick();
+    httpTesting.expectOne('/api/auth/session').flush(account);
+    (await request('')).flush(event);
+    if (vote) await answer('/participations/mine', vote);
+    await settle();
+  }
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function text(): string {
+    return element().textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function button(name: RegExp): HTMLButtonElement {
+    const found = Array.from(element().querySelectorAll('button')).find((candidate) =>
+      name.test(candidate.getAttribute('aria-label') ?? candidate.textContent),
+    );
+    if (found === undefined) throw new Error(`No button named ${String(name)}`);
+    return found;
+  }
+
+  async function press(name: RegExp): Promise<void> {
+    button(name).click();
+    await fixture.whenStable();
+  }
+
+  function field(id: 'voter-name' | 'voter-email' | 'sign-in-code'): HTMLInputElement | null {
+    return element().querySelector(`#${id}`);
+  }
+
+  async function type(id: Parameters<typeof field>[0], value: string): Promise<void> {
+    const input = field(id);
+    if (!input) throw new Error(`No field ${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  function step(): string | undefined {
+    return element().querySelector('.card')?.getAttribute('aria-label') ?? undefined;
+  }
+
+  function dayAnswer(): string | null {
+    return button(/6 de julio/).getAttribute('aria-label');
+  }
+
+  function notice(): string | undefined {
+    return element().querySelector('.notice')?.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function card(): string | undefined {
+    return element().querySelector('h1, h2')?.textContent.trim();
+  }
+
+  async function askCode(way: RegExp): Promise<void> {
+    await type('voter-name', 'Eva');
+    await type('voter-email', 'eva@example.com');
+    await press(way);
+    await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+  }
+
+  async function sendConfirmed(): Promise<void> {
+    await press(/Confirmar mis días/);
+    await press(/Confirmar mi voto/);
+  }
+
+  const quick = /Me adapto/;
+  const choose = /Quiero elegir/;
+
+  it('sends a code once the way is chosen, and asks for it before any vote', async () => {
+    await open();
+
+    await type('voter-name', 'Eva');
+    await type('voter-email', 'Eva@example.com');
+    await press(quick);
+    expect(button(quick).disabled).toBe(true);
+    const code = await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+    expect(code.body).toEqual({ email: 'eva@example.com' });
+    expect(step()).toBe('paso 1');
+    expect(element().querySelector('h1')?.textContent.trim()).toBe('Escribe el código');
+    expect(text()).toContain('Te hemos enviado un código de 6 cifras a eva@example.com.');
+    expect(button(/Reenviar código en/).disabled).toBe(true);
+    expect(field('voter-email')).toBeNull();
+  });
+
+  it('sends the quick vote once the code is right, and gives no private link', async () => {
+    await open();
+    await askCode(quick);
+
+    await type('sign-in-code', '482915');
+    const confirmation = await answer('/voter-email', { vote: null });
+    expect(confirmation.body).toEqual({ email: 'eva@example.com', code: '482915' });
+    expect(text()).toContain('Comprobando…');
+    const vote = await answer('/participations', { participationId }, 201);
+
+    expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
+    expect(vote.headers.get('x-vote-token')).toBe(confirmation.headers.get('x-vote-token'));
+    expect(text()).toContain('¡Hecho!');
+    expect(text()).toContain('escribe este mismo email y verás tu voto.');
+    expect(element().querySelector('a[href*="my-vote"]')).toBeNull();
+  });
+
+  it('opens the calendar once the code is right, with nothing sent yet', async () => {
+    await open();
+    await askCode(choose);
+
+    await type('sign-in-code', '482915');
+    await answer('/voter-email', { vote: null });
+
+    expect(step()).toBe('paso 2');
+    expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
+
+    await sendConfirmed();
+    const vote = await answer('/participations', { participationId }, 201);
+    expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
+    expect(text()).toContain('¡Hecho!');
+  });
+
+  it('shows the email confirmed, not the code, on going back to step 1', async () => {
+    await open();
+    await askCode(choose);
+    await type('sign-in-code', '482915');
+    await answer('/voter-email', { vote: null });
+    await press(/6 de julio/);
+
+    await press(/Volver al paso 1/);
+
+    expect(field('sign-in-code')).toBeNull();
+    expect(field('voter-email')).toBeNull();
+    expect(field('voter-name')?.value).toBe('Eva');
+    expect(text()).toContain('eva@example.com ¿No es tu email? Cambiar email');
+    await press(choose);
+    expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+  });
+
+  it('says that the code is wrong where it is typed', async () => {
+    await open();
+    await askCode(quick);
+
+    await type('sign-in-code', '111111');
+    await refuse('/voter-email', 400, refusals.wrongCode);
+
+    expect(text()).toContain('Código incorrecto. Te quedan 4 intentos.');
+  });
+
+  it('says that the code could not be checked, to try again', async () => {
+    await open();
+    await askCode(quick);
+
+    await type('sign-in-code', '482915');
+    await refuse('/voter-email', 500);
+
+    expect(text()).toContain('No se ha podido comprobar el código.');
+    await press(/Reintentar/);
+    await answer('/voter-email', { vote: null });
+    await answer('/participations', { participationId }, 201);
+    expect(text()).toContain('¡Hecho!');
+  });
+
+  it('goes back to the email to correct it, the cursor in it', async () => {
+    await open();
+    await askCode(quick);
+
+    await press(/Cambiar email/);
+
+    expect(field('sign-in-code')).toBeNull();
+    expect(field('voter-email')?.value).toBe('eva@example.com');
+    expect(field('voter-name')?.value).toBe('Eva');
+    expect(document.activeElement).toBe(field('voter-email'));
+  });
+
+  it('sends another code from the code step', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      await open();
+      await askCode(quick);
+      vi.advanceTimersByTime(31_000);
+      await fixture.whenStable();
+
+      await press(/Reenviar código/);
+      const code = await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+      expect(code.body).toEqual({ email: 'eva@example.com' });
+      expect(button(/Reenviar código en/).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says in step 1 that the code could not be sent, holding the choices for that email', async () => {
+    await open();
+    await type('voter-name', 'Eva');
+    await type('voter-email', 'eva@example.com');
+
+    await press(quick);
+    await refuse('/voter-code', 429, refusals.rateLimited);
+
+    expect(text()).toContain('Has pedido demasiados códigos. Podrás pedir otro en 42 s.');
+    expect(button(quick).disabled).toBe(true);
+    await type('voter-email', 'eva@example.org');
+    expect(button(quick).disabled).toBe(false);
+  });
+
+  describe('when the email has a vote', () => {
+    async function find(way: RegExp): Promise<void> {
+      await open();
+      await type('voter-name', 'Eva María');
+      await type('voter-email', 'eva@example.com');
+      await press(way);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: evasVote });
+    }
+
+    it.each([quick, choose])('shows it in step 1 before anything is replaced (%s)', async (way) => {
+      await find(way);
+
+      expect(step()).toBe('paso 1');
+      expect(notice()).toContain('Ya has votado con este email.');
+      expect(field('voter-name')?.value).toBe('Eva');
+      expect(field('sign-in-code')).toBeNull();
+      expect(text()).toContain('eva@example.com ¿No es tu email?');
+    });
+
+    it('moves the focus to step 1, as the code’s field has gone', async () => {
+      await find(quick);
+
+      expect(document.activeElement).toBe(element().querySelector('.card'));
+    });
+
+    it('starts the calendar from its answers, and replaces it', async () => {
+      await find(quick);
+
+      await press(choose);
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+      await press(/6 de julio/);
+      await sendConfirmed();
+      const vote = await answer('/participations/mine', evasVote);
+
+      expect(vote.method).toBe('PUT');
+      expect(vote.body).toEqual({ name: 'Eva', votes: { [optionId]: 'available' } });
+      expect(text()).toContain('Tu voto ha sido actualizado correctamente.');
+    });
+
+    it('replaces it by the quick vote once it has been seen', async () => {
+      await find(quick);
+
+      await press(quick);
+      const vote = await answer('/participations/mine', evasVote);
+
+      expect(vote.method).toBe('PUT');
+      expect(text()).toContain('¡Hecho!');
+    });
+  });
+
+  describe('for whoever is signed in', () => {
+    it('starts from the name and the email of the account, and sends the vote with no code', async () => {
+      await open({ account: ana });
+      expect(field('voter-name')?.value).toBe('Ana');
+      expect(field('voter-email')).toBeNull();
+      expect(text()).toContain('ana@example.com ¿No es tu email? Cambiar email');
+
+      await press(quick);
+      const confirmation = await answer('/voter-email', { vote: null });
+      expect(confirmation.body).toEqual({ email: 'ana@example.com' });
+      const vote = await answer('/participations', { participationId }, 201);
+
+      expect(vote.body).toEqual({ name: 'Ana', votes: { [optionId]: 'available' } });
+      expect(text()).toContain('¡Hecho!');
+    });
+
+    it('opens the calendar at once too', async () => {
+      await open({ account: ana });
+
+      await press(choose);
+      await answer('/voter-email', { vote: null });
+
+      expect(step()).toBe('paso 2');
+    });
+
+    it('shows the vote the email has before it is replaced', async () => {
+      await open({ account: ana });
+
+      await press(quick);
+      await answer('/voter-email', { vote: evasVote });
+
+      expect(notice()).toContain('Ya has votado con este email.');
+      expect(field('voter-name')?.value).toBe('Eva');
+      expect(button(quick).disabled).toBe(false);
+    });
+
+    it('sends a code when the session had ended', async () => {
+      await open({ account: ana });
+
+      await press(quick);
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+      expect(text()).toContain('Te hemos enviado un código de 6 cifras a ana@example.com.');
+    });
+
+    it('says that the email could not be confirmed', async () => {
+      await open({ account: ana });
+
+      await press(quick);
+      await refuse('/voter-email', 500);
+
+      expect(text()).toContain('No hemos podido confirmar tu email. Inténtalo de nuevo.');
+      expect(button(quick).disabled).toBe(false);
+    });
+
+    it('asks for another email, keeping the name', async () => {
+      await open({ account: ana });
+
+      await press(/Cambiar email/);
+
+      expect(field('voter-email')?.value).toBe('');
+      expect(field('voter-name')?.value).toBe('Ana');
+    });
+
+    async function signOutElsewhere(): Promise<void> {
+      const signingOut = TestBed.inject(Session).signOut();
+      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+      await signingOut;
+      await settle();
+    }
+
+    it('keeps nothing of the account once it is signed out', async () => {
+      await open({ account: ana });
+
+      await signOutElsewhere();
+
+      expect(field('voter-name')?.value).toBe('');
+      expect(field('voter-email')?.value).toBe('');
+    });
+
+    it('keeps the name typed over the account’s', async () => {
+      await open({ account: ana });
+      await type('voter-name', 'Ana María');
+
+      await signOutElsewhere();
+
+      expect(field('voter-name')?.value).toBe('Ana María');
+    });
+
+    it('stays in step 1 when the name went with the account while its code was typed', async () => {
+      await open({ account: ana });
+      await press(/Cambiar email/);
+      await type('voter-email', 'eva@example.com');
+      await press(quick);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+
+      await signOutElsewhere();
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('');
+      expect(text()).toContain('eva@example.com ¿No es tu email?');
+    });
+  });
+
+  describe('while it is not known who is signed in', () => {
+    async function openUnanswered(event: PublicEvent): Promise<TestRequest> {
+      fixture = TestBed.createComponent(VotePage);
+      fixture.componentRef.setInput('eventId', 'k3Jd9');
+      TestBed.tick();
+      const session = httpTesting.expectOne('/api/auth/session');
+      (await request('')).flush(event);
+      await settle();
+      return session;
+    }
+
+    it('waits for the account where the browser is marked as signed in', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      const session = await openUnanswered(cenaConEmail);
+      expect(text()).toBe('Cargando…');
+
+      session.flush(ana);
+      await settle();
+
+      expect(field('voter-name')?.value).toBe('Ana');
+    });
+
+    it('waits for nothing without the mark', async () => {
+      const session = await openUnanswered(cenaConEmail);
+
+      expect(field('voter-email')).not.toBeNull();
+      session.flush(null);
+    });
+
+    it('waits for nothing in an event that does not ask for the email', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      const session = await openUnanswered({ ...cenaConEmail, voterIdentity: 'named' });
+
+      expect(field('voter-name')).not.toBeNull();
+      session.flush(ana);
+      await settle();
+      expect(field('voter-name')?.value).toBe('');
+      expect(text()).not.toContain('ana@example.com');
+    });
+  });
+
+  describe('when this browser holds a vote', () => {
+    it('shows it, and edits it with no email', async () => {
+      await open({ vote: evasVote, account: ana });
+
+      expect(notice()).toContain('Ya has votado.');
+      expect(field('voter-name')?.value).toBe('Eva');
+      expect(field('voter-email')).toBeNull();
+      expect(text()).not.toContain('ana@example.com');
+
+      await press(quick);
+      const vote = await answer('/participations/mine', evasVote);
+      expect(vote.method).toBe('PUT');
+      expect(text()).toContain('¡Hecho!');
+    });
+
+    it('starts anew to vote with another email', async () => {
+      await open({ vote: evasVote });
+      await type('voter-name', 'Eva María');
+
+      await press(/Votar con otro email/);
+
+      expect(notice()).toBeUndefined();
+      expect(field('voter-name')?.value).toBe('');
+      expect(field('voter-email')?.value).toBe('');
+      await askCode(choose);
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+      expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
+    });
+
+    it('asks for the email again, all else kept, when its vote was deleted meanwhile', async () => {
+      await open({ vote: evasVote });
+      await type('voter-name', 'Eva María');
+      await press(choose);
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+      await sendConfirmed();
+      await refuse('/participations/mine', 403, refusals.forbidden);
+      await refuse('/participations', 403, refusals.notConfirmed);
+
+      expect(step()).toBe('paso 1');
+      expect(notice()).toBe('Tu voto no se ha enviado. Vuelve a confirmar tu email para votar.');
+      expect(field('voter-name')?.value).toBe('Eva María');
+      expect(field('voter-email')?.value).toBe('');
+
+      await type('voter-email', 'eva@example.com');
+      await press(choose);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+      await press(/Volver al paso 1/);
+      expect(notice()).toBeUndefined();
+    });
+  });
+
+  describe('once the email is confirmed', () => {
+    async function confirm(way: RegExp): Promise<void> {
+      await open();
+      await askCode(way);
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+    }
+
+    it('says in step 1 that the vote could not be sent, and sends it again with no code', async () => {
+      await confirm(quick);
+      await refuse('/participations', 500);
+
+      expect(field('sign-in-code')).toBeNull();
+      expect(text()).toContain('No se ha podido enviar tu voto. Inténtalo de nuevo.');
+      await press(quick);
+      await answer('/participations/mine', evasVote);
+      expect(text()).toContain('¡Hecho!');
+    });
+
+    it('shows the new options in step 1 when they were replaced', async () => {
+      await confirm(quick);
+      await refuse('/participations', 409, refusals.optionsChanged);
+      const option = { id: newOptionId, dates: { kind: 'single', date: '2026-07-07' }, time: null };
+      (await request('')).flush({ ...cenaConEmail, options: [option] });
+      await settle();
+      await fixture.whenStable();
+
+      expect(notice()).toContain('Las opciones han cambiado');
+      expect(field('sign-in-code')).toBeNull();
+    });
+
+    it('keeps the email read, to confirm it again, when it is confirmed no more', async () => {
+      await confirm(quick);
+      await refuse('/participations', 403, refusals.notConfirmed);
+
+      expect(notice()).toContain('Tu voto no se ha enviado.');
+      expect(field('voter-email')?.value).toBe('eva@example.com');
+    });
+
+    it('shows the vote sent from another device since, before it is replaced', async () => {
+      await confirm(choose);
+      await sendConfirmed();
+      await refuse('/participations', 409, refusals.alreadyVoted);
+      await answer('/participations/mine', evasVote);
+
+      expect(step()).toBe('paso 1');
+      expect(notice()).toContain('Ya has votado con este email.');
+      expect(field('voter-name')?.value).toBe('Eva');
+      await press(choose);
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+    });
+
+    it('asks for the email again when that vote cannot be read', async () => {
+      await confirm(choose);
+      await sendConfirmed();
+      await refuse('/participations', 409, refusals.alreadyVoted);
+      await refuse('/participations/mine', 500);
+
+      expect(step()).toBe('paso 1');
+      expect(field('voter-email')?.value).toBe('eva@example.com');
+      expect(text()).toContain('No se ha podido enviar tu voto. Inténtalo de nuevo.');
+    });
+  });
+
+  describe('when the event has changed since the page was opened', () => {
+    async function pressed(): Promise<void> {
+      await open();
+      await type('voter-name', 'Eva');
+      await type('voter-email', 'eva@example.com');
+      await press(quick);
+    }
+
+    it('says that voting is closed as the code is asked for', async () => {
+      await pressed();
+      await refuse('/voter-code', 409, refusals.closed);
+      (await request('')).flush({ ...cenaConEmail, state: 'closed' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(text()).toContain('Tu voto no ha llegado a tiempo:');
+      expect(field('voter-email')).toBeNull();
+    });
+
+    it('says that it was cancelled as the code is asked for', async () => {
+      await pressed();
+      await refuse('/voter-code', 410, refusals.cancelled);
+
+      expect(text()).toContain('Este evento ha sido cancelado.');
+    });
+
+    it('says that it does not exist as the code is asked for', async () => {
+      await pressed();
+      await refuse('/voter-code', 404, refusals.notFound);
+
+      expect(card()).toBe('Página no encontrada');
+    });
+
+    it('says that it was cancelled as the code is checked', async () => {
+      await open();
+      await askCode(quick);
+      await type('sign-in-code', '482915');
+      await refuse('/voter-email', 410, refusals.cancelled);
+
+      expect(text()).toContain('Este evento ha sido cancelado.');
+    });
+  });
+
+  describe('when the route goes to another event', () => {
+    async function goToPadel(): Promise<void> {
+      fixture.componentRef.setInput('eventId', 'm8Qz2');
+      TestBed.tick();
+      (await request('', 'm8Qz2')).flush({ ...cenaConEmail, title: 'Pádel' });
+      await settle();
+    }
+
+    it('shows its first step, not the code of this one', async () => {
+      await open();
+      await askCode(quick);
+
+      await goToPadel();
+
+      expect(card()).toBe('Pádel');
+      expect(field('sign-in-code')).toBeNull();
+      expect(field('voter-email')?.value).toBe('');
+    });
+
+    it('asks for no code sent late for this one', async () => {
+      await open();
+      await type('voter-name', 'Eva');
+      await type('voter-email', 'eva@example.com');
+      await press(quick);
+      const code = await request('/voter-code');
+
+      await goToPadel();
+      code.flush({ sent: true, resendAfterSeconds: 30 });
+      await settle();
+
+      expect(card()).toBe('Pádel');
+      expect(field('sign-in-code')).toBeNull();
+    });
+
+    it('sends no vote for an email of this one confirmed late', async () => {
+      await open();
+      await askCode(quick);
+      await type('sign-in-code', '482915');
+      const confirmation = await request('/voter-email');
+
+      await goToPadel();
+      confirmation.flush({ vote: null });
+      await settle();
+
+      expect(card()).toBe('Pádel');
+    });
+
+    it('leaves it alone when a vote of this one is refused late', async () => {
+      await open({ vote: evasVote });
+      await press(quick);
+      await refuse('/participations/mine', 403, refusals.forbidden);
+      const vote = await request('/participations');
+
+      await goToPadel();
+      vote.flush(
+        { error: { message: 'refused', details: [], ...refusals.notConfirmed } },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      await settle();
+
+      expect(notice()).toBeUndefined();
+    });
+
+    it('reads no vote for it when a vote of this one had been sent from another device', async () => {
+      await open();
+      await askCode(quick);
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+      const vote = await request('/participations');
+
+      await goToPadel();
+      vote.flush(
+        { error: { message: 'refused', details: [], ...refusals.alreadyVoted } },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await settle();
+
+      expect(card()).toBe('Pádel');
+      expect(text()).not.toContain('No se ha podido enviar tu voto.');
+    });
+  });
+});

@@ -229,6 +229,8 @@ Nothing else is kept; the title is already public through the participation link
 - Named events ask for the voter's name (2 to 30 characters after trimming; the field takes no more than 30); anonymous events never ask for or store a name.
 - The vote is saved in one transaction (all answers or none), and a repeated submission does not create a second vote.
 - The voter's browser keeps an edit token. Reopening the participation link in the same browser opens the vote for editing. The thank-you screen offers a private "Editar mi voto" link for other devices.
+- An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in with it, and votes once in the event. The voter gets no account, and the organizer never sees the email.
+- In such an event the thank-you screen gives no private link: the participation link and the same email open the vote on any device.
 - Votes and edits are rejected when the event is closed, confirmed or cancelled.
 - Two voters with the same name stay distinct.
 
@@ -240,6 +242,11 @@ Nothing else is kept; the title is already public through the participation link
 5. A confirmed event shows "Fecha confirmada: …" without counts.
 6. A participant who asks `privacidad@qando.app` to delete their vote, sending their "Editar mi voto" link (or the event's link and their name), has it deleted by hand with a script: the vote leaves the results, the same browser opens the voting page with no vote, and the private link shows "No encontramos ningún voto con este enlace." A name alone deletes a vote only when no other vote of the event has it, and never on an anonymous event.
 
+7. In an event that asks for the email, a participant types a name and an email, chooses a way to vote and types the code received: "Me adapto…" sends the vote, "Quiero elegir…" opens the calendar.
+8. The same email on another device comes back to the first step with "Ya has votado con este email.", its name and, in the next step, its answers. Nothing is replaced before the participant has seen it.
+9. The same browser says "Ya has votado." without asking for the email, and "Votar con otro email" starts a new vote.
+10. Whoever is signed in finds the name and the email of the account already there and gets no code.
+
 **Validations, errors and edge cases**
 - Marking a second preferred moves the preference (only one).
 - Name shorter than 2 characters after trimming (e.g. "A" or "  A  "): the voting buttons stay disabled; "Li" enables them.
@@ -247,6 +254,9 @@ Nothing else is kept; the title is already public through the participation link
 - A vote with an unknown state: rejected by the API (`400`).
 - A vote with an option that is not one of the event's now (the options were replaced since the page loaded): rejected (`409`); the voting page goes back to where the vote was sent from (the days, or step 1 after "Me adapto…") with the new options, the name kept and every answer available again, and the notice "Las opciones han cambiado: vuelve a marcar tus preferencias." An option of another event is answered the same: only a request made by hand sends one.
 - A vote sent after the deadline from a page opened before it: rejected, and the page shows "Votación cerrada".
+- An email that is not an address: refused as a way to vote is pressed, and no code is sent. One email gets a new code only after 30 seconds and at most 5 in any hour.
+- An email that voted from another device while the page was open: the vote is rejected (`409`), and the page shows the one stored before anything replaces it.
+- A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 
 **Done when:** the shared definition of done is met, and the vote validation has unit tests in the domain package.

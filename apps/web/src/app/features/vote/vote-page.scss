@@ -1,3 +1,4 @@
+@use 'controls';
 @use 'give-way';
 
 .page {
@@ -6,4 +7,17 @@
   max-width: var(--q-container-max);
   margin: 0 auto;
   padding: var(--q-space-8) var(--q-page-gutter);
+}
+
+.code {
+  display: block;
+  margin-top: var(--q-space-8);
+}
+
+.wrong-email {
+  margin: 0;
+}
+
+.link {
+  @include controls.link-button;
 }

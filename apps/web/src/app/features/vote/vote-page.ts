@@ -1,21 +1,29 @@
 import {
   Component,
+  Injector,
   type WritableSignal,
+  afterNextRender,
   computed,
   inject,
   input,
   linkedSignal,
   resource,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
+import { isValidVoterName } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
+import { Session } from '../../core/auth/session';
+import { markedSignedIn } from '../../core/auth/signed-in-mark';
+import { type CodeActions, CodeStep } from '../../shared/ui/code-step';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
+import { Swap } from '../../shared/ui/motion';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
@@ -27,8 +35,16 @@ import { type Ended, type LateNotice, VoteEnded } from './vote-ended';
 import { VoteThanks } from './vote-thanks';
 import { VoteTimes } from './vote-times';
 import { type VoteNotice, VoteWelcome } from './vote-welcome';
+import { type CodeSent, type Confirmed, VoterEmail } from './voter-email';
 
 type Way = 'quick' | 'confirmed';
+
+/** What the voter chose in step 1, where an email to confirm holds it back. */
+type Choice = 'quick' | 'days';
+
+interface CodeWait extends CodeSent {
+  readonly actions: CodeActions;
+}
 
 interface ClosedRefusal {
   readonly kind: 'closed';
@@ -53,6 +69,7 @@ type Refusal =
 @Component({
   selector: 'app-vote-page',
   imports: [
+    CodeStep,
     ErrorState,
     GiveWay,
     NgTemplateOutlet,
@@ -60,6 +77,7 @@ type Refusal =
     NotFoundCard,
     Step,
     StepStack,
+    Swap,
     TranslocoPipe,
     VoteConfirm,
     VoteDays,
@@ -77,6 +95,8 @@ export class VotePage {
 
   private readonly myVotes = inject(MyVotes);
   private readonly api = inject(ApiClient);
+  private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
 
   protected readonly event = apiResource(publicEventEndpoint, () => ({ id: this.eventId() }));
   /** Never fails: `MyVotes` answers `unread` when the API cannot. */
@@ -84,18 +104,34 @@ export class VotePage {
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
-  protected readonly ready = computed(() => this.event.hasValue() && this.stored.hasValue());
+  protected readonly asksEmail = computed<boolean>(
+    () => this.event.hasValue() && this.event.value().voterIdentity === 'verified',
+  );
+  private readonly waitsForAccount = computed<boolean>(
+    () => this.asksEmail() && this.session.account() === undefined && markedSignedIn(),
+  );
+  protected readonly ready = computed(
+    () => this.event.hasValue() && this.stored.hasValue() && !this.waitsForAccount(),
+  );
   private readonly storedVote = computed(() => {
     const stored = this.stored.hasValue() ? this.stored.value() : null;
     return stored?.kind === 'voted' ? stored.vote : null;
   });
-  private readonly replacedOf = signal<string | null>(null);
+  protected readonly voterEmail = new VoterEmail(this.eventId, this.storedVote);
+  /** What the last vote sent was refused for, to send it again. */
+  private readonly refusedFor = linkedSignal<string, 'optionsChanged' | 'emailLost' | null>({
+    source: this.eventId,
+    computation: () => null,
+  });
   protected readonly optionsReplaced = computed<boolean>(
-    () => this.replacedOf() === this.eventId(),
+    () => this.refusedFor() === 'optionsChanged',
   );
   protected readonly notice = computed<VoteNotice | null>(() => {
-    if (this.optionsReplaced()) return 'optionsChanged';
-    if (this.storedVote() !== null) return 'alreadyVoted';
+    const refusedFor = this.refusedFor();
+    if (refusedFor !== null) return refusedFor;
+    if (this.voterEmail.vote() !== null) {
+      return this.voterEmail.shown().kind === 'kept' ? 'alreadyVoted' : 'emailVoted';
+    }
     return this.stored.hasValue() && this.stored.value().kind === 'unknownLink'
       ? 'unknownLink'
       : null;
@@ -134,17 +170,37 @@ export class VotePage {
       return { kind: 'closed', title, organizerName, notice: refused.notice };
     // The closed card waits for this browser's vote: it says whether it was registered.
     if (!this.stored.hasValue()) return null;
-    const notice = this.storedVote() === null ? null : 'voted';
+    const notice = this.voterEmail.vote() === null ? null : 'voted';
     return { kind: 'closed', title, organizerName, notice };
   });
   protected readonly step: WritableSignal<number> = linkedSignal({
     source: this.eventId,
     computation: () => 1,
   });
-  protected readonly name = linkedSignal(() => this.storedVote()?.name ?? '');
+  /**
+   * Null: step 1 asks no code. It stays while step 1 leaves the screen, and is over on coming back
+   * to it.
+   */
+  protected readonly code = linkedSignal<{ eventId: string; step: number }, CodeWait | null>({
+    source: () => ({ eventId: this.eventId(), step: this.step() }),
+    computation: ({ eventId, step }, previous) =>
+      previous?.source.eventId === eventId && step !== 1 ? previous.value : null,
+  });
+  /** The vote's or, without one, the account's, which goes with it unless the voter changed it. */
+  protected readonly name = linkedSignal<{ vote: string | undefined; account: string }, string>({
+    source: () => ({
+      vote: this.voterEmail.vote()?.name,
+      account: this.asksEmail() ? this.session.settledName() : '',
+    }),
+    computation: ({ vote, account }, previous) => {
+      const typed =
+        previous && previous.value !== (previous.source.vote ?? previous.source.account);
+      return typed && previous.source.vote === vote ? previous.value : (vote ?? account);
+    },
+  });
   protected readonly answers = linkedSignal<Answers>(() => {
     const ids = this.event.hasValue() ? this.event.value().options.map(({ id }) => id) : [];
-    return resumed(ids, this.storedVote()?.votes ?? {});
+    return resumed(ids, this.voterEmail.vote()?.votes ?? {});
   });
   /** Leaving the step by its tab closes the confirmation. */
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
@@ -171,6 +227,9 @@ export class VotePage {
     () => this.event.hasValue() && this.event.value().options.some(({ time }) => time !== null),
   );
 
+  private readonly steps = viewChild(StepStack);
+  private readonly welcome = viewChild(VoteWelcome);
+
   /**
    * A rate limit is told wherever a vote can be sent, in any event: the API counts every request
    * from the address.
@@ -181,13 +240,72 @@ export class VotePage {
     return here || waiting(failure) ? failure : null;
   }
 
-  protected sendQuickVote(): void {
-    const optionIds = this.event.hasValue() ? this.event.value().options.map(({ id }) => id) : [];
-    void this.send(allAvailable(optionIds), 'quick');
+  protected async choose(choice: Choice): Promise<void> {
+    if (!this.asksEmail()) return this.goOn(choice);
+    const eventId = this.eventId();
+    this.sending.set(true);
+    this.refusedFor.set(null);
+    try {
+      const given = await this.voterEmail.give();
+      if (eventId !== this.eventId()) return;
+      if (given.kind === 'codeSent') this.askCode(given, choice);
+      else await this.confirmed(given.kind, choice);
+    } catch (error) {
+      // Any other failure is the email's, which step 1 tells.
+      await this.refuse(eventId, error);
+    } finally {
+      this.sending.set(false);
+    }
+  }
+
+  protected correctEmail(email: string): void {
+    this.voterEmail.ask(email);
+    this.code.set(null);
+    this.onceRendered(() => this.welcome()?.focusEmail());
   }
 
   protected sendAnswers(): void {
     void this.send(this.answers(), 'confirmed');
+  }
+
+  private askCode(sent: CodeSent, choice: Choice): void {
+    const eventId = this.eventId();
+    const orCard = <T>(request: Promise<T>): Promise<T> =>
+      request.catch(async (error: unknown) => {
+        await this.refuse(eventId, error);
+        throw error;
+      });
+    this.code.set({
+      ...sent,
+      actions: {
+        use: (code) => orCard(this.useCode(sent.email, code, choice)),
+        send: () => orCard(this.voterEmail.sendCode(sent.email)),
+      },
+    });
+  }
+
+  private async useCode(email: string, code: string, choice: Choice): Promise<void> {
+    const eventId = this.eventId();
+    const confirmed = await this.voterEmail.confirm(email, code);
+    if (eventId !== this.eventId()) return;
+    await this.confirmed(confirmed, choice);
+    if (this.step() !== 1 || this.thanks() || this.ended() || this.notFound()) return;
+    this.code.set(null);
+    this.onceRendered(() => this.steps()?.focusCard());
+  }
+
+  /** Stays in step 1 with a vote the voter has not seen, or a name that went with its account. */
+  private async confirmed(confirmed: Confirmed, choice: Choice): Promise<void> {
+    if (confirmed === 'ready' && isValidVoterName(this.name())) await this.goOn(choice);
+  }
+
+  private async goOn(choice: Choice): Promise<void> {
+    if (choice === 'days') {
+      this.step.set(2);
+      return;
+    }
+    const optionIds = this.event.hasValue() ? this.event.value().options.map(({ id }) => id) : [];
+    await this.send(allAvailable(optionIds), 'quick');
   }
 
   private async send(votes: Answers, way: Way): Promise<void> {
@@ -195,10 +313,10 @@ export class VotePage {
     const named = this.event.value().voterIdentity !== 'anonymous';
     const eventId = this.eventId();
     // Read before sending: a refused edit then still knows the page showed a stored vote.
-    const showedVote = this.storedVote() !== null;
+    const showedVote = this.voterEmail.vote() !== null;
     this.sending.set(true);
     this.failed.set(null);
-    this.replacedOf.set(null);
+    this.refusedFor.set(null);
     try {
       const { link, updated } = await this.myVotes.cast(eventId, {
         ...(named && { name: this.name().trim() }),
@@ -206,24 +324,56 @@ export class VotePage {
       });
       this.sent.set({ eventId, link, updated });
     } catch (error) {
-      if (optionsChanged(error)) {
-        await this.showNewOptions(eventId, way);
-        return;
-      }
-      const refused = refusalOf(error, showedVote);
-      // The steps stay, locked, while a closed event is read again: its card then shows once.
-      const refusal = refused?.kind === 'closed' ? await this.whyClosed(eventId, refused) : refused;
-      if (refusal === null) {
+      const code = refusalCode(error);
+      if (code === 'OPTIONS_CHANGED') await this.showNewOptions(eventId, way);
+      else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(eventId);
+      else if (code === 'ALREADY_VOTED') await this.showVoteFound(eventId, error);
+      else if (!(await this.refuse(eventId, error, showedVote))) {
         this.failed.set({ eventId, way, error });
-      } else {
-        this.refusal.set({ eventId, refusal });
-        if ('notice' in refusal && refusal.notice === null && !showedVote) {
-          void this.readKeptVote(eventId, refusal);
-        }
       }
     } finally {
       this.sending.set(false);
     }
+  }
+
+  /**
+   * Shows the card of what the event has become when that is what `error` says. False otherwise:
+   * the caller tells the error.
+   */
+  private async refuse(eventId: string, error: unknown, showedVote = false): Promise<boolean> {
+    const refused = refusalOf(error, showedVote);
+    // The steps stay, locked, while a closed event is read again: its card then shows once.
+    const refusal = refused?.kind === 'closed' ? await this.whyClosed(eventId, refused) : refused;
+    if (refusal === null) return false;
+    this.refusal.set({ eventId, refusal });
+    if ('notice' in refusal && refusal.notice === null && !showedVote) {
+      void this.readKeptVote(eventId, refusal);
+    }
+    return true;
+  }
+
+  /** The vote and its email were deleted on request while the page was open. */
+  private askEmailAgain(eventId: string): void {
+    if (eventId !== this.eventId()) return;
+    const [name, answers, shown] = [this.name(), this.answers(), this.voterEmail.shown()];
+    this.voterEmail.ask(shown.kind === 'read' ? shown.email : '');
+    // They started from the vote that has gone.
+    this.name.set(name);
+    this.answers.set(answers);
+    this.refusedFor.set('emailLost');
+    this.step.set(1);
+  }
+
+  private async showVoteFound(eventId: string, error: unknown): Promise<void> {
+    if (eventId !== this.eventId()) return;
+    const found = await this.voterEmail.findVote();
+    if (eventId !== this.eventId()) return;
+    if (!found) this.failed.set({ eventId, way: 'quick', error });
+    this.step.set(1);
+  }
+
+  private onceRendered(act: () => void): void {
+    afterNextRender(act, { injector: this.injector });
   }
 
   /** Sets no answers: they follow the event (`answers`), and each of its options is new. */
@@ -232,7 +382,7 @@ export class VotePage {
       const event = await this.api.send(publicEventEndpoint, { params: { id: eventId } });
       if (eventId !== this.eventId()) return;
       this.event.set(event);
-      this.replacedOf.set(eventId);
+      this.refusedFor.set('optionsChanged');
       this.confirming.set(false);
       this.step.set(way === 'quick' ? 1 : 2);
     } catch (error) {
@@ -269,9 +419,9 @@ export class VotePage {
   }
 }
 
-function optionsChanged(error: unknown): boolean {
-  const refused = apiError(castVoteEndpoint, error);
-  return refused?.status === 409 && refused.body.error.code === 'OPTIONS_CHANGED';
+function refusalCode(error: unknown): string | undefined {
+  // The edit endpoint answers the same bodies as the cast, save a 403 that `MyVotes` handles.
+  return apiError(castVoteEndpoint, error)?.body.error.code;
 }
 
 function refusalOf(error: unknown, showedVote: boolean): Refusal | null {

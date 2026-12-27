@@ -172,6 +172,19 @@
     "cancelled": {
       "title": "Evento cancelado",
       "message": "Este evento ha sido cancelado. Ya no se puede votar."
+    },
+    "byEmail": {
+      "emailLabel": "Escribe tu email",
+      "codeHint": "Te enviaremos un código para confirmarlo.",
+      "unseen": "{organizer} no verá tu email.",
+      "notYours": "¿No es tu email?",
+      "change": "Cambiar email",
+      "notYou": "¿No eres tú?",
+      "other": "Votar con otro email",
+      "found": "<strong>Ya has votado con este email.</strong> Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.",
+      "lost": "<strong>Tu voto no se ha enviado.</strong> Vuelve a confirmar tu email para votar.",
+      "notConfirmed": "No hemos podido confirmar tu email. Inténtalo de nuevo.",
+      "changeHelp": "Abre de nuevo el enlace de la votación. Desde otro dispositivo, escribe este mismo email y verás tu voto."
     }
   },
   "results": {

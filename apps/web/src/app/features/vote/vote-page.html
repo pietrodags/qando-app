@@ -8,7 +8,7 @@
       <app-vote-thanks
         [organizerName]="event.value().organizerName"
         [deadline]="event.value().deadline"
-        [editLink]="thanks.link"
+        [editLink]="asksEmail() ? null : thanks.link"
         [updated]="thanks.updated"
       />
     } @else {
@@ -17,15 +17,46 @@
       -->
       <app-step-stack appGiveWay [(current)]="step" [locked]="sending()">
         <ng-template [appStep]="'vote.step' | transloco: { step: 1 }">
-          <app-vote-welcome
-            [event]="event.value()"
-            [(name)]="name"
-            [sending]="sending()"
-            [quickVoteFailure]="quickVoteFailure()"
-            [notice]="notice()"
-            (choose)="step.set(2)"
-            (quickVote)="sendQuickVote()"
-          />
+          @if (code(); as wait) {
+            <app-code-step
+              #codeStep
+              class="code"
+              appSwap="brief"
+              checkingKey="signIn.code.checking"
+              [email]="wait.email"
+              [resendAfterSeconds]="wait.resendAfterSeconds"
+              [actions]="wait.actions"
+              [headingLevel]="1"
+            >
+              <p class="wrong-email">
+                {{ 'signIn.code.wrongEmail' | transloco }}
+                <!-- Not while a code is checked: its answer may send the vote. -->
+                <button
+                  class="link"
+                  type="button"
+                  [disabled]="codeStep.checking()"
+                  (click)="correctEmail(wait.email)"
+                >
+                  {{ 'signIn.code.changeEmail' | transloco }}
+                </button>
+              </p>
+            </app-code-step>
+          } @else {
+            <app-vote-welcome
+              appSwap="brief"
+              [event]="event.value()"
+              [(name)]="name"
+              [email]="asksEmail() ? voterEmail.shown() : null"
+              [emailFailure]="voterEmail.failure()"
+              [sending]="sending()"
+              [quickVoteFailure]="quickVoteFailure()"
+              [notice]="notice()"
+              (emailTyped)="voterEmail.type($event)"
+              (otherEmail)="voterEmail.ask()"
+              (choose)="choose('days')"
+              (quickVote)="choose('quick')"
+            />
+          }
         </ng-template>
         <ng-template [appStep]="'vote.step' | transloco: { step: 2 }">
           <app-vote-days
