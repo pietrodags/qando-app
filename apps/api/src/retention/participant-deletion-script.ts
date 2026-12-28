@@ -99,8 +99,7 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
       if ('email' in request) {
         return (
           `No vote of "${deletion.title}" was cast with this email, if BETTER_AUTH_SECRET is the ` +
-          'one the API runs with. Nothing deleted. A vote cast before 29 December 2026 with a "+", ' +
-          "a dot or a hyphen in its email may not be found by it: give the voter's name."
+          'one the API runs with. Nothing deleted.'
         );
       }
       return 'name' in request

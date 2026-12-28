@@ -206,8 +206,7 @@ describe('describeDeletion', () => {
   it('says no vote has the email, as this secret reads it', () => {
     expect(said(byEmail, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'No vote of "Cena de verano" was cast with this email, if BETTER_AUTH_SECRET is the one ' +
-        'the API runs with. Nothing deleted. A vote cast before 29 December 2026 with a "+", a ' +
-        "dot or a hyphen in its email may not be found by it: give the voter's name.",
+        'the API runs with. Nothing deleted.',
     );
   });
 
