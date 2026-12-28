@@ -123,3 +123,36 @@ export const confirmEmailEndpoint = defineEndpoint({
     500: { description: 'The request failed unexpectedly', schema: internalErrorSchema },
   },
 });
+
+export const accountVoteSchema = z
+  .object({
+    email: z.string().meta({
+      description:
+        'The account’s: a page that shows another one was opened before somebody else signed in.',
+    }),
+    vote: myVoteSchema.nullable().meta({
+      description:
+        'The vote of its email in the event, from whichever device. Null when it has not voted.',
+    }),
+  })
+  .meta({ id: 'AccountVote', description: 'The vote of the account signed in.' });
+
+export type AccountVote = z.infer<typeof accountVoteSchema>;
+
+export const accountVoteEndpoint = defineEndpoint({
+  method: 'get',
+  path: '/api/public/events/{id}/account-vote',
+  summary:
+    'Reads the vote of the account signed in, in an event that asks its voters for an email; it confirms no email',
+  tags: ['voting'],
+  params: castVoteEndpoint.params,
+  responses: {
+    200: { description: 'The account and its vote', schema: accountVoteSchema },
+    400: { description: 'The request breaks the contract', schema: validationFailedSchema },
+    401: { description: 'No session', schema: unauthenticatedSchema },
+    404: notAsked,
+    410: { description: 'The event was cancelled', schema: eventCancelledSchema },
+    429: rateLimitedResponse,
+    500: { description: 'The request failed unexpectedly', schema: internalErrorSchema },
+  },
+});

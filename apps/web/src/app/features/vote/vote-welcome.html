@@ -24,14 +24,16 @@ would take the choices down and back up.
     <div appSwap>
       <!-- The catalogue's own markup (bold lead-in), never the voter's or the organizer's text. -->
       <div class="notices" *appUnfold="notice() as notice">
-        @if (ALERT_KEYS[notice]; as key) {
-          <!--
-          It comes in answer to what the voter sent: an alert of its own, heard at once over any
-          notice before.
-          -->
-          <p class="notice" role="alert" appSwap="cut" [innerHTML]="key | transloco"></p>
+        @if (ALERTS.has(notice)) {
+          <!-- An element of its own, for it to be heard at once over any notice before. -->
+          <p
+            class="notice"
+            role="alert"
+            appSwap="cut"
+            [innerHTML]="NOTICE_KEYS[notice] | transloco"
+          ></p>
         } @else {
-          <p class="notice" appSwap="cut" [innerHTML]="'vote.welcome.' + notice | transloco"></p>
+          <p class="notice" appSwap="cut" [innerHTML]="NOTICE_KEYS[notice] | transloco"></p>
         }
       </div>
 
@@ -93,6 +95,20 @@ would take the choices down and back up.
                 }
               </div>
             }
+            @case ('account') {
+              <p class="email-read">{{ email.email }}</p>
+              <p class="other">
+                {{ 'vote.byEmail.notYou' | transloco }}
+                <button class="link" type="button" [disabled]="sending()" (click)="signOut.emit()">
+                  {{ 'shell.signOut' | transloco }}
+                </button>
+              </p>
+              @if (!email.voted) {
+                <p class="hint">
+                  {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
+                </p>
+              }
+            }
             @case ('read') {
               <p class="email-read">{{ email.email }}</p>
               <p class="other">
@@ -101,11 +117,6 @@ would take the choices down and back up.
                   {{ 'vote.byEmail.change' | transloco }}
                 </button>
               </p>
-              @if (!email.confirmed) {
-                <p class="hint">
-                  {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
-                </p>
-              }
             }
             @case ('kept') {
               <p class="other">

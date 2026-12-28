@@ -1,8 +1,11 @@
 import {
+  accountVoteEndpoint,
   confirmEmailEndpoint,
   sendVoterCodeEndpoint,
+  type AccountVote,
   type EmailConfirmed,
   type ErrorResponse,
+  type MyVote,
   type SignInCodeSent,
 } from '@qando/contracts';
 import { currentState } from '@qando/domain';
@@ -12,7 +15,14 @@ import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
-import { ownPagesOnly, sessionReader, signedInEmail, type Sessions } from '../../http/session.js';
+import {
+  ownPagesOnly,
+  sessionReader,
+  signedInAccountEmail,
+  signedInEmail,
+  signedInOnly,
+  type Sessions,
+} from '../../http/session.js';
 import { codeSending, type CodeDelivery } from '../auth/code-sending.js';
 import { codeRefusalBody, type CodeRefusal } from '../auth/sign-in.js';
 import {
@@ -68,9 +78,13 @@ async function eventAskingForEmail(
     : lookup;
 }
 
-async function confirmed(ballot: Ballot, eventId: string, voter: string): Promise<Confirmation> {
+async function voteOf(ballot: Ballot, eventId: string, voter: string): Promise<MyVote | null> {
   const cast = await ballot.participationOf(eventId, voter);
-  return { status: 'confirmed', answer: { vote: cast ? myVote(cast.vote) : null } };
+  return cast ? myVote(cast.vote) : null;
+}
+
+async function confirmed(ballot: Ballot, eventId: string, voter: string): Promise<Confirmation> {
+  return { status: 'confirmed', answer: { vote: await voteOf(ballot, eventId, voter) } };
 }
 
 /** Thrown and not answered, as only a failure gives back the code used up. */
@@ -216,6 +230,38 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
         default:
           response.status(400).json(codeRefusalBody(outcome));
       }
+    },
+  );
+
+  router.get(
+    routePath(accountVoteEndpoint),
+    noStore,
+    ...signedInOnly(sessions),
+    async (
+      request,
+      response: Response<AccountVote | ErrorResponse<typeof accountVoteEndpoint>['body']>,
+    ) => {
+      const read = readRequest(accountVoteEndpoint, request);
+      if (!read.ok) {
+        response.status(400).json(contractBroken(read.problems));
+        return;
+      }
+      const email = signedInAccountEmail(request);
+      const outcome = await participations.transaction(async (ballot) => {
+        const lookup = await eventAskingForEmail(ballot, read.params.id);
+        if (lookup.status !== 'found') return lookup;
+        const { id } = lookup.event;
+        return {
+          status: 'read',
+          vote: await voteOf(ballot, id, fingerprintOf(id, email)),
+        } as const;
+      });
+      if (outcome.status === 'read') {
+        response.status(200).json({ email, vote: outcome.vote });
+        return;
+      }
+      const { status, body } = noEventAnswer(outcome);
+      response.status(status).json(body);
     },
   );
 

@@ -4,6 +4,7 @@ import { type KeptCode, forgetCode, keepCode, keptCode } from './kept-code';
 const evas: KeptCode = {
   name: 'Eva',
   email: 'eva@example.com',
+  token: 'gnBC8IUdhskzM84pbChyLw',
   choice: 'days',
   resendAt: 1_781_510_430_000,
 };

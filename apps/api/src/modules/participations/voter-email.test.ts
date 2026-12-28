@@ -111,7 +111,23 @@ function setUp({
       .put(`/api/public/events/${event}/participations/mine`)
       .set('X-Vote-Token', voteToken)
       .send(body);
-  return { app, participations, emailProofs, sent, tried, sendCode, confirm, cast, mine, edit };
+  const accountVote = (account?: string, event = 'cena') => {
+    const asked = request(app).get(`/api/public/events/${event}/account-vote`);
+    return account === undefined ? asked : asked.set('Cookie', `${testSessionCookie}=${account}`);
+  };
+  return {
+    app,
+    participations,
+    emailProofs,
+    sent,
+    tried,
+    sendCode,
+    confirm,
+    cast,
+    mine,
+    edit,
+    accountVote,
+  };
 }
 
 /** An address may send 60 requests a minute to the pages of an event, whatever they ask. */
@@ -644,5 +660,67 @@ describe('a vote in an event that asks for the email', () => {
 
     expect((await cast(token(), evasVote, 'nombres')).status).toBe(201);
     expect(participations[0]).not.toHaveProperty('emailFingerprint');
+  });
+});
+
+describe('GET /api/public/events/:id/account-vote', () => {
+  it('reads the vote the account signed in has, whichever device it was cast from', async () => {
+    const { confirm, cast, accountVote } = setUp();
+    const phone = token();
+    await confirm(phone);
+    await cast(phone);
+
+    const response = await accountVote('eva');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ email: eva, vote: evasVote });
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('says that it has none, and stores nothing', async () => {
+    const { confirm, cast, accountVote, emailProofs, participations } = setUp();
+    const phone = token();
+    await confirm(phone);
+    await cast(phone);
+    const before = [emailProofs.length, participations.length];
+
+    const response = await accountVote('luis');
+
+    expect(response.body).toEqual({ email: 'luis@example.com', vote: null });
+    expect([emailProofs.length, participations.length]).toEqual(before);
+  });
+
+  it('reads it once voting has closed', async () => {
+    const { accountVote } = setUp({ events: { cena: found({ ...cena(), state: 'closed' }) } });
+
+    expect((await accountVote('eva')).status).toBe(200);
+  });
+
+  it.each([
+    ['nobody', undefined],
+    ['a session that has ended', 'ended'],
+  ])('refuses %s', async (_who, account) => {
+    const { accountVote } = setUp();
+
+    const response = await accountVote(account);
+
+    expect(response.status).toBe(401);
+    expect(errorOf(response).code).toBe('UNAUTHENTICATED');
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('answers of an event that asks for no email as of none, and of a cancelled one its title', async () => {
+    const { accountVote } = setUp({
+      events: { nombres: found(cena('named')), viaje: { status: 'cancelled', title: 'Viaje' } },
+    });
+
+    for (const event of ['nombres', 'none']) {
+      const response = await accountVote('eva', event);
+      expect(response.status).toBe(404);
+      expect(errorOf(response).code).toBe('NOT_FOUND');
+    }
+    const cancelled = await accountVote('eva', 'viaje');
+    expect(cancelled.status).toBe(410);
+    expect(errorOf(cancelled)).toMatchObject({ title: 'Viaje' });
   });
 });

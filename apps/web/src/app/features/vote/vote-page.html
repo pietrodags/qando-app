@@ -53,6 +53,7 @@
               [notice]="notice()"
               (emailTyped)="voterEmail.type($event)"
               (otherEmail)="voterEmail.ask()"
+              (signOut)="signOut()"
               (choose)="choose('days')"
               (quickVote)="choose('quick')"
             />

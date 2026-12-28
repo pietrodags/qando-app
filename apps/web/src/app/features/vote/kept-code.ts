@@ -5,6 +5,7 @@ export type Choice = 'quick' | 'days';
 export interface KeptCode {
   readonly name: string;
   readonly email: string;
+  readonly token: string;
   readonly choice: Choice;
   /** When another code may be asked, in milliseconds since the epoch. */
   readonly resendAt: number;
@@ -16,7 +17,7 @@ interface Kept {
   readonly code: KeptCode;
 }
 
-const KEY = 'qando.voterCode';
+const KEY = 'qando.voterCodeAsked';
 
 /**
  * The code this tab waits for in the event: a phone may load the page again while the voter reads

@@ -230,7 +230,8 @@ Nothing else is kept; the title is already public through the participation link
 - Named events ask for the voter's name (2 to 30 characters after trimming; the field takes no more than 30); anonymous events never ask for or store a name.
 - The vote is saved in one transaction (all answers or none), and a repeated submission does not create a second vote.
 - The voter's browser keeps an edit token. Reopening the participation link in the same browser opens the vote for editing. The thank-you screen offers a private "Editar mi voto" link for other devices.
-- An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in with it, and votes once in the event. The voter gets no account, and the organizer never sees the email.
+- An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in, and votes once in the event. The voter gets no account, and the organizer never sees the email.
+- In such an event whoever is signed in is who votes: the voting page and the account menu are never of two people. To vote as somebody else, the session is ended.
 - In such an event the thank-you screen gives no private link: the participation link and the same email open the vote on any device.
 - Votes and edits are rejected when the event is closed, confirmed or cancelled.
 - Two voters with the same name stay distinct.
@@ -246,7 +247,10 @@ Nothing else is kept; the title is already public through the participation link
 7. In an event that asks for the email, a participant types a name and an email, chooses a way to vote and types the code received: "Me adapto…" sends the vote, "Quiero elegir…" opens the calendar.
 8. The same email on another device comes back to the first step with "Ya has votado con este email.", its name and, in the next step, its answers. Nothing is replaced before the participant has seen it.
 9. The same browser says "Ya has votado." without asking for the email, and "Votar con otro email" starts a new vote.
-10. Whoever is signed in finds the name and the email of the account already there and gets no code.
+10. Whoever is signed in finds the name and the email of the account already there and gets no code. A vote the account has in the event shows at once, on any device, with "Ya has votado con este email."
+11. "¿No eres tú? Cerrar sesión", under that email, ends the session without leaving the page: "Has cerrado sesión." shows, the header offers "Entrar", and the name and the email are asked for in empty fields (a name typed over the account's stays). The vote of the account still counts.
+12. Once the session has ended, there or from the account menu, the browser no longer shows a vote sent while it lasted, nor one sent before with a code and changed then: the email finds it.
+13. Whoever signs in where somebody else has voted sees their own vote, or none; the other one is left as it is.
 
 **Validations, errors and edge cases**
 - Marking a second preferred moves the preference (only one).
@@ -258,7 +262,8 @@ Nothing else is kept; the title is already public through the participation link
 - An email that is not an address: refused as a way to vote is pressed, and no code is sent. One email gets a new code only after 30 seconds and at most 5 in any hour.
 - An email written another way is the same email: "eva+cena@gmail.com", "e.va@gmail.com" and "eva@googlemail.com" find the vote of "eva@gmail.com". What follows a "+" never counts; dots do, except in Gmail and Proton (nor do hyphens and underscores in Proton). Two accounts of one person are two emails.
 - An email that voted from another device while the page was open: the vote is rejected (`409`), and the page shows the one stored before anything replaces it.
-- The page loaded again while the code is waited for (a phone may do so while the email is read in another app): it asks for the same code, the name and the way to vote kept in the tab. Not after a sign-out in that browser.
+- The page loaded again while the code is waited for (a phone may do so while the email is read in another app): it asks for the same code, the name and the way to vote kept in the tab. Not after a sign-out in that browser, nor once somebody has signed in.
+- Somebody signs in or out in another tab while the page is open: it goes back to the first step, for whoever is signed in now or, with nobody, asking for the email.
 - A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 

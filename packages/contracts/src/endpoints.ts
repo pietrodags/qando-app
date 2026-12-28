@@ -23,7 +23,11 @@ import { retryEmailEndpoint } from './management/retry-email.js';
 import { castVoteEndpoint } from './public-events/cast-vote.js';
 import { editVoteEndpoint, myVoteEndpoint } from './public-events/my-vote.js';
 import { publicEventEndpoint } from './public-events/public-event.js';
-import { confirmEmailEndpoint, sendVoterCodeEndpoint } from './public-events/voter-email.js';
+import {
+  accountVoteEndpoint,
+  confirmEmailEndpoint,
+  sendVoterCodeEndpoint,
+} from './public-events/voter-email.js';
 import { resultsEndpoint } from './results/results.js';
 
 /**
@@ -39,6 +43,7 @@ export const endpoints: readonly Endpoint[] = [
   editVoteEndpoint,
   sendVoterCodeEndpoint,
   confirmEmailEndpoint,
+  accountVoteEndpoint,
   resultsEndpoint,
   createEventEndpoint,
   managedEventEndpoint,

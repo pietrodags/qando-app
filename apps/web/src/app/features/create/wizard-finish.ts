@@ -39,13 +39,13 @@ import { type RequestFailure, requestFailure, told, waiting } from '../../core/a
 import { googleOffered } from '../../core/auth/google-offered';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { markedSignedIn } from '../../core/auth/signed-in-mark';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
-import { Toaster } from '../../shared/ui/toast';
 import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
 import { type DateSelection, proposedOptions } from './date-selection';
@@ -108,7 +108,7 @@ export class WizardFinish {
   private readonly tokens = inject(ManagementTokens);
   private readonly drafts = inject(WizardDrafts);
   private readonly session = inject(Session);
-  private readonly toaster = inject(Toaster);
+  private readonly signingOut = inject(SignOut);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -302,15 +302,9 @@ export class WizardFinish {
   }
 
   protected async signOut(): Promise<void> {
-    try {
-      await this.session.signOut();
-    } catch {
-      this.toaster.show(this.transloco.translate('shell.signOutFailed'));
-      return;
-    }
+    if (!(await this.signingOut.ask())) return;
     this.failed.set(false);
     this.codeError.set(null);
-    this.toaster.show(this.transloco.translate('shell.signedOut'));
     this.focusEmail();
   }
 

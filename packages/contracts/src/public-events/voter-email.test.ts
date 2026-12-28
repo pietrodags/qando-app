@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountVoteEndpoint,
+  accountVoteSchema,
   confirmEmailBodySchema,
   confirmEmailEndpoint,
   emailConfirmedSchema,
@@ -97,5 +99,30 @@ describe('the endpoints of the voter’s email', () => {
 
   it('confirms for the token of the vote', () => {
     expect(confirmEmailEndpoint.headers.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('account vote', () => {
+  const evas = { name: 'Eva', votes: { [july6]: 'preferred' } };
+
+  it.each([
+    ['the vote it has', evas],
+    ['no vote', null],
+  ])('says whose the session is, with %s', (_case, vote) => {
+    const answer = { email: 'eva@example.com', vote };
+    expect(accountVoteSchema.parse(answer)).toEqual(answer);
+  });
+
+  it.each([
+    ['email', { vote: null }],
+    ['vote', { email: 'eva@example.com' }],
+  ])('is never without its %s', (_field, answer) => {
+    expect(accountVoteSchema.safeParse(answer).success).toBe(false);
+  });
+
+  it('is read under the event, with no body and no token', () => {
+    expect(accountVoteEndpoint.method).toBe('get');
+    expect(accountVoteEndpoint.path).toBe('/api/public/events/{id}/account-vote');
+    expect(accountVoteEndpoint).not.toHaveProperty('headers');
   });
 });

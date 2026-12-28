@@ -7,6 +7,7 @@ import {
   ownPagesOnly,
   sessionReader,
   signedInAccount,
+  signedInAccountEmail,
   signedInAccountId,
   signedInOnly,
   type SessionRead,
@@ -258,7 +259,7 @@ describe('signedInOnly', () => {
   function appOnlySignedIn(sessions: Sessions) {
     const app = express();
     app.get('/mine', ...signedInOnly(sessions), (req, res) => {
-      res.json({ account: signedInAccountId(req) });
+      res.json({ account: signedInAccountId(req), email: signedInAccountEmail(req) });
     });
     return app;
   }
@@ -269,7 +270,7 @@ describe('signedInOnly', () => {
       .set('Cookie', 'session=ana');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ account: 'ana' });
+    expect(response.body).toEqual({ account: 'ana', email: 'ana@example.com' });
   });
 
   it('answers 401 to a request without a session cookie, reading nothing', async () => {
@@ -302,12 +303,15 @@ describe('signedInOnly', () => {
   });
 });
 
-describe('signedInAccountId', () => {
+describe.each([
+  ['signedInAccountId', signedInAccountId],
+  ['signedInAccountEmail', signedInAccountEmail],
+])('%s', (_name, read) => {
   it('fails loudly on a route that does not mount signedInOnly, instead of acting as nobody', async () => {
     const failures: unknown[] = [];
     const app = express()
       .get('/mine', (req, res) => {
-        res.json({ account: signedInAccountId(req) });
+        res.json({ account: read(req) });
       })
       .use(errorBoundary((entry) => failures.push(entry)));
 

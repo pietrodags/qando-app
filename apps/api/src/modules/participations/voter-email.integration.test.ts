@@ -296,9 +296,7 @@ describe('the voter’s email against PostgreSQL', () => {
     expect([first, other].sort()).toEqual([201, 409]);
   });
 
-  it('confirms with the session of the email, and with no other', async () => {
-    const { publicId, vote } = await storeEvent();
-    const email = newEmail();
+  async function signIn(email: string): Promise<string> {
     await post('/api/auth/sign-in-code', { email });
     const signedIn = await post('/api/auth/sign-in', { email, code: lastCode() });
     const cookie = signedIn
@@ -306,6 +304,13 @@ describe('the voter’s email against PostgreSQL', () => {
       ?.map((set) => set.split(';')[0])
       .join('; ');
     if (cookie === undefined) throw new Error('Nobody is signed in');
+    return cookie;
+  }
+
+  it('confirms with the session of the email, and with no other', async () => {
+    const { publicId, vote } = await storeEvent();
+    const email = newEmail();
+    const cookie = await signIn(email);
     const phone = token();
 
     const other = await confirm(publicId, token(), newEmail()).set('Cookie', cookie);
@@ -314,6 +319,22 @@ describe('the voter’s email against PostgreSQL', () => {
     expect(other.status).toBe(401);
     expect([own.status, own.body]).toEqual([200, { vote: null }]);
     expect((await cast(publicId, phone, vote)).status).toBe(201);
+  });
+
+  it('tells the account signed in of the vote it cast with a code, storing no proof', async () => {
+    const { id, publicId, vote } = await storeEvent();
+    const email = newEmail();
+    await cast(publicId, await confirmedToken(publicId, email), vote);
+    const accountVote = (cookie: string) =>
+      request(app).get(`/api/public/events/${publicId}/account-vote`).set('Cookie', cookie);
+
+    const own = await accountVote(await signIn(email));
+    const another = newEmail();
+    const other = await accountVote(await signIn(another));
+
+    expect(own.body).toEqual({ email, vote });
+    expect(other.body).toEqual({ email: another, vote: null });
+    expect(await db.$count(emailProofs, eq(emailProofs.eventId, id))).toBe(1);
   });
 
   it('answers the same to one confirmation sent twice at once', async () => {
