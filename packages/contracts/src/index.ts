@@ -168,9 +168,11 @@ export {
   type MyVote,
 } from './public-events/my-vote.js';
 export {
+  accountVoteEndpoint,
   confirmEmailEndpoint,
   emailConfirmedSchema,
   sendVoterCodeEndpoint,
+  type AccountVote,
   type EmailConfirmed,
 } from './public-events/voter-email.js';
 export {

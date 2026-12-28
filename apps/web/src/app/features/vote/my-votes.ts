@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import {
+  accountVoteEndpoint,
   castVoteEndpoint,
   confirmEmailEndpoint,
   editVoteEndpoint,
@@ -48,7 +49,12 @@ export class MyVotes {
   private readonly used = new Map<string, string>();
   /** New tokens that a voter's email is being confirmed for: the browser holds another's. */
   private readonly confirming = new Map<string, string>();
-  /** The events whose vote the voter knows of: read, named or sent on this page. */
+  /**
+   * The tokens the sessions of accounts have confirmed an email for, by event and email. Never
+   * stored: with the session ended, nothing in the browser leads to the account's vote.
+   */
+  private readonly ofAccounts = new Map<string, string>();
+  /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
@@ -85,7 +91,7 @@ export class MyVotes {
         headers: { 'x-vote-token': token },
       });
       this.take(eventId, token);
-      this.existing.add(eventId);
+      this.existing.add(token);
       return { kind: 'voted', vote };
     } catch (error) {
       if (link === undefined) {
@@ -101,11 +107,40 @@ export class MyVotes {
   }
 
   /**
-   * Confirms the email of a voter with the code sent to it, or without one with the session of its
-   * account, and answers the vote the email has in the event (null: none). From then on the vote
-   * sent is the email's. Until then the browser holds the vote it held.
+   * The vote of the account signed in. `unread` also when the session is of another account by now,
+   * which another tab has signed in.
    */
-  async confirmEmail(eventId: string, email: string, code?: string): Promise<MyVote | null> {
+  async ofAccount(eventId: string, email: string): Promise<StoredVote> {
+    try {
+      const read = await this.api.send(accountVoteEndpoint, { params: { id: eventId } });
+      if (read.email !== email) return { kind: 'unread' };
+      return read.vote === null ? { kind: 'none' } : { kind: 'voted', vote: read.vote };
+    } catch {
+      return { kind: 'unread' };
+    }
+  }
+
+  /**
+   * Confirms the email of the account signed in with its session, and answers the vote it has in
+   * the event (null: none). The browser goes on holding the vote it held.
+   */
+  async confirmBySession(eventId: string, email: string): Promise<MyVote | null> {
+    const token = this.tokenOfAccount(eventId, email);
+    const { vote } = await this.api.send(confirmEmailEndpoint, {
+      params: { id: eventId },
+      headers: { 'x-vote-token': token },
+      body: { email },
+    });
+    this.knows(token, vote);
+    return vote;
+  }
+
+  /**
+   * Confirms the email of a voter with the code sent to it, and answers the vote the email has in
+   * the event (null: none). From then on the vote sent is the email's. Until then the browser holds
+   * the vote it held.
+   */
+  async confirmEmail(eventId: string, email: string, code: string): Promise<MyVote | null> {
     this.links.delete(eventId);
     let token = this.confirming.get(eventId) ?? (await this.tokenOf(eventId));
     const confirm = () =>
@@ -123,17 +158,20 @@ export class MyVotes {
     this.confirming.delete(eventId);
     store(eventId, token);
     this.used.set(eventId, token);
-    if (vote === null) this.existing.delete(eventId);
-    else this.existing.add(eventId);
+    this.knows(token, vote);
     return vote;
   }
 
-  async cast(eventId: string, vote: CastVoteBody): Promise<CastVote> {
+  /** `account`: the email the session confirmed; without it, the vote is the browser's. */
+  async cast(eventId: string, vote: CastVoteBody, account?: string): Promise<CastVote> {
+    if (account !== undefined) {
+      return this.send(eventId, this.tokenOfAccount(eventId, account), vote);
+    }
     const link = this.links.get(eventId);
     if (typeof link === 'string') {
       if (await this.edited(request(eventId, link, vote))) {
         this.take(eventId, link);
-        this.existing.add(eventId);
+        this.existing.add(link);
         return { link: privateLink(eventId, link), updated: true };
       }
       this.links.set(eventId, null);
@@ -143,14 +181,30 @@ export class MyVotes {
       this.links.get(eventId) === null
         ? await this.afterUnknownLink(eventId, vote.name ?? '')
         : await this.tokenOf(eventId);
+    return this.send(eventId, token, vote);
+  }
+
+  private async send(eventId: string, token: string, vote: CastVoteBody): Promise<CastVote> {
     const sending = request(eventId, token, vote);
-    const updated = this.existing.has(eventId);
+    const updated = this.existing.has(token);
     if (!updated || !(await this.edited(sending))) {
       const { repeated } = await this.api.send(castVoteEndpoint, sending);
       if (repeated) await this.api.send(editVoteEndpoint, sending);
     }
-    this.existing.add(eventId);
+    this.existing.add(token);
     return { link: privateLink(eventId, token), updated };
+  }
+
+  private knows(token: string, vote: MyVote | null): void {
+    if (vote === null) this.existing.delete(token);
+    else this.existing.add(token);
+  }
+
+  private tokenOfAccount(eventId: string, email: string): string {
+    const key = `${eventId} ${email}`;
+    const token = this.ofAccounts.get(key) ?? newCapabilityToken();
+    this.ofAccounts.set(key, token);
+    return token;
   }
 
   /**
@@ -198,7 +252,7 @@ export class MyVotes {
     if (own?.token != null && own.name !== undefined && sameVoterName(own.name, name)) {
       this.links.delete(eventId);
       this.used.set(eventId, own.token);
-      this.existing.add(eventId);
+      this.existing.add(own.token);
       return own.token;
     }
     const token = newCapabilityToken();

@@ -19,11 +19,13 @@ interface Known {
   readonly account?: typeof ANA;
   /** The vote this browser holds. */
   readonly kept?: typeof EVAS;
-  /** The vote the email has. */
+  /** The vote the account shows as the page opens. */
+  readonly voted?: typeof EVAS;
+  /** The vote the email has as it is confirmed. */
   readonly found?: typeof EVAS;
 }
 
-async function open(page: Page, { account, kept, found }: Known = {}): Promise<void> {
+async function open(page: Page, { account, kept, voted, found }: Known = {}): Promise<void> {
   if (kept) {
     await page.addInitScript(
       ([key, token]) => {
@@ -33,6 +35,10 @@ async function open(page: Page, { account, kept, found }: Known = {}): Promise<v
     );
   }
   await page.route('**/api/auth/session', (route) => route.fulfill({ json: account ?? null }));
+  await page.route('**/api/auth/sign-out', (route) => route.fulfill({ json: { signedOut: true } }));
+  await page.route(`${eventApi}/account-vote`, (route) =>
+    route.fulfill({ json: { email: account?.email, vote: voted ?? null } }),
+  );
   await page.route(eventApi, (route) =>
     route.fulfill({
       json: {
@@ -96,6 +102,20 @@ test('a vote is cast with its email by the keyboard alone, every stop showing it
   await codeField(page).focus();
   await page.keyboard.type('482915');
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
+});
+
+test('whoever is signed in ends the session by the keyboard, to the first empty field', async ({
+  page,
+}) => {
+  await open(page, { account: ANA, voted: EVAS });
+  expect(await expectEveryStopShowsFocus(page)).toEqual(
+    expect.arrayContaining(['Cerrar sesión', QUICK, CHOOSE]),
+  );
+
+  await currentStep(page).getByRole('button', { name: 'Cerrar sesión' }).press('Enter');
+  await expect(nameField(page)).toBeFocused();
+  await expect(nameField(page)).toHaveValue('');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
 });
 
 for (const [what, known, status] of [
@@ -261,7 +281,8 @@ test.describe('with motion', () => {
   }
 
   for (const [what, known, button] of [
-    ['the account’s email', { account: ANA }, 'Cambiar email'],
+    ['the account’s email', { account: ANA }, 'Cerrar sesión'],
+    ['the vote the account has', { account: ANA, voted: EVAS }, 'Cerrar sesión'],
     ['the vote this browser holds', { kept: EVAS }, 'Votar con otro email'],
   ] as const) {
     test(`step 1 goes one way from ${what} to the field of another email`, async ({ page }) => {
@@ -294,7 +315,7 @@ test.describe('with motion', () => {
     await still(page);
 
     const asked = await framesWhile(page, '.choices', async () => {
-      await page.getByRole('button', { name: 'Cambiar email', exact: true }).click();
+      await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
       await expect(page.locator('#voter-email')).toHaveCount(1);
     });
     expectOneWay(asked);

@@ -14,6 +14,7 @@ import {
   scenarioHeaders,
   test,
 } from './fixtures.js';
+import { signInIn, signOutIn } from './sign-in.steps.js';
 import { currentStep } from './step-card.js';
 
 const run = promisify(execFile);
@@ -202,6 +203,18 @@ When('I type the name {string}', async ({ page }, name: string) => {
   await typeName(page, name);
 });
 
+When(
+  'I type the name {string} and the email {string}',
+  async ({ page, mailbox }, name: string, email: string) => {
+    await typeName(page, name);
+    await emailField(page).fill(mailbox.addressOf(email));
+  },
+);
+
+When('I press "Cerrar sesión" under the email I would vote with', async ({ page }) => {
+  await currentStep(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+});
+
 Then('the voting choices are disabled', async ({ page }) => {
   for (const choice of votingChoices(page)) await expect(choice).toBeDisabled();
 });
@@ -384,6 +397,30 @@ Given(
   },
 );
 
+Given(
+  'I have voted signed in with {string} available',
+  async ({ page, events, myVote }, date: string) => {
+    await page.goto(`/vote/${events.latest.publicId}`);
+    await sendAnswers(page, myVote, 'Ana', onlyAvailable(events, date));
+  },
+);
+
+When(
+  'I sign in as {string} in another browser and open the participation link there',
+  async ({ otherBrowsers, events, clock, mailbox, myVote }, email: string) => {
+    // An email is sent a new code only 30 seconds after its last one, whatever the browser.
+    await clock.advance(30_000);
+    const page = await otherBrowsers.page();
+    await signInIn(page, mailbox, email);
+    await page.goto(`/vote/${events.latest.publicId}`);
+    myVote.page = page;
+  },
+);
+
+When(/^I sign out from the account menu(?: of the first browser)?$/, async ({ page }) => {
+  await signOutIn(page);
+});
+
 Given('I have voted as {string}', async ({ page, events, myVote }, name: string) => {
   // The answers of the first scenario: one of each, none the answer a new vote starts from alone.
   const answers: Answer[] = ['available', 'preferred', 'unavailable'];
@@ -482,10 +519,22 @@ Then(
     const step = currentStep(page);
     await expect(nameField(page)).toHaveValue(name);
     await expect(step.getByText(mailbox.addressOf(email), { exact: true })).toBeVisible();
-    await expect(step.getByRole('button', { name: 'Cambiar email', exact: true })).toBeVisible();
+    await expect(step.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
     await expect(emailField(page)).toHaveCount(0);
   },
 );
+
+Then('I am asked for a name and an email to vote', async ({ page }) => {
+  await expect(emailField(page)).toHaveValue('');
+  await expect(nameField(page)).toHaveValue('');
+  await expect(currentStep(page).getByText('Ya has votado')).toHaveCount(0);
+});
+
+Then('the header shows that nobody is signed in', async ({ page }) => {
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(header.getByRole('button', { name: /^Cuenta de / })).toHaveCount(0);
+});
 
 When('I go on to choose my preferences', async ({ myVote }) => {
   await openCalendar(myVote.page);

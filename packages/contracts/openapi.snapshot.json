@@ -801,6 +801,111 @@
         }
       }
     },
+    "/api/public/events/{id}/account-vote": {
+      "get": {
+        "summary": "Reads the vote of the account signed in, in an event that asks its voters for an email; it confirms no email",
+        "tags": [
+          "voting"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account and its vote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountVote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No event that asks its voters for an email has this participation link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFound"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/results/{resultsId}": {
       "get": {
         "summary": "Reads the results of an event through its results link",
@@ -4495,6 +4600,32 @@
         ],
         "additionalProperties": false,
         "description": "The request carries no credential that could grant it."
+      },
+      "AccountVote": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The account’s: a page that shows another one was opened before somebody else signed in."
+          },
+          "vote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyVote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vote of its email in the event, from whichever device. Null when it has not voted."
+          }
+        },
+        "required": [
+          "email",
+          "vote"
+        ],
+        "additionalProperties": false,
+        "description": "The vote of the account signed in."
       },
       "Results": {
         "type": "object",

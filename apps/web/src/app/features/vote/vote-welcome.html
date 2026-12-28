@@ -93,6 +93,20 @@ would take the choices down and back up.
                 }
               </div>
             }
+            @case ('account') {
+              <p class="email-read">{{ email.email }}</p>
+              <p class="other">
+                {{ 'vote.byEmail.notYou' | transloco }}
+                <button class="link" type="button" [disabled]="sending()" (click)="signOut.emit()">
+                  {{ 'shell.signOut' | transloco }}
+                </button>
+              </p>
+              @if (!email.voted) {
+                <p class="hint">
+                  {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
+                </p>
+              }
+            }
             @case ('read') {
               <p class="email-read">{{ email.email }}</p>
               <p class="other">
@@ -101,11 +115,6 @@ would take the choices down and back up.
                   {{ 'vote.byEmail.change' | transloco }}
                 </button>
               </p>
-              @if (!email.confirmed) {
-                <p class="hint">
-                  {{ 'vote.byEmail.unseen' | transloco: { organizer: organizer() } }}
-                </p>
-              }
             }
             @case ('kept') {
               <p class="other">

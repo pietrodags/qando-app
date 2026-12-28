@@ -70,6 +70,7 @@ export class VoteWelcome {
   readonly emailFailure = input<EmailFailure | null>(null);
   readonly emailTyped = output<string>();
   readonly otherEmail = output();
+  readonly signOut = output();
   readonly choose = output();
   readonly quickVote = output();
   readonly sending = input(false);
@@ -112,7 +113,7 @@ export class VoteWelcome {
   protected readonly emailState = computed<string>(() => {
     const email = this.email();
     if (email === null) return 'unasked';
-    return email.kind === 'read' && email.confirmed ? 'confirmed' : email.kind;
+    return email.kind === 'account' && email.voted ? 'account-voted' : email.kind;
   });
   protected readonly emailFailureKeys = computed(
     () => EMAIL_FAILURE_KEYS[this.emailFailure()?.of ?? 'code'],
@@ -138,6 +139,11 @@ export class VoteWelcome {
 
   focusEmail(): void {
     this.emailField()?.nativeElement.focus();
+  }
+
+  focusFirstEmpty(): void {
+    const field = this.name() === '' ? this.nameField() : this.emailField();
+    field?.nativeElement.focus();
   }
 
   protected emailChanged(): void {

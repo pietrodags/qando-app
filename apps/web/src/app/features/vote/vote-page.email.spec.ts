@@ -15,6 +15,7 @@ import {
 import { rememberSignOut } from '../../core/auth/last-sign-out';
 import { Session } from '../../core/auth/session';
 import { provideI18n } from '../../core/i18n/provide-i18n';
+import { Toaster } from '../../shared/ui/toast';
 import { installTestScreen } from '../../../test/media-queries';
 import { VotePage } from './vote-page';
 
@@ -36,6 +37,7 @@ const cenaConEmail: PublicEvent = {
 };
 
 const ana: SignedInAccount = { email: 'ana@example.com', name: 'Ana' };
+const luis: SignedInAccount = { email: 'luis@example.com', name: 'Luis' };
 const evasVote: MyVote = { name: 'Eva', votes: { [optionId]: 'unavailable' } };
 
 const refusals = {
@@ -93,7 +95,8 @@ describe('VotePage, in an event that asks for the email', () => {
   }
 
   async function answer(
-    path: '/voter-code' | '/voter-email' | '/participations' | '/participations/mine',
+    path:
+      '/voter-code' | '/voter-email' | '/account-vote' | '/participations' | '/participations/mine',
     body: object,
     status = 200,
   ): Promise<TestRequest['request']> {
@@ -117,24 +120,29 @@ describe('VotePage, in an event that asks for the email', () => {
   }
 
   async function signOutElsewhere(now: SignedInAccount | null = null): Promise<void> {
-    const session = TestBed.inject(Session);
-    const signingOut = session.signOut();
+    const signingOut = TestBed.inject(Session).signOut();
     httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
     await signingOut;
-    if (now) {
-      void session.refresh();
-      httpTesting.expectOne('/api/auth/session').flush(now);
-    }
+    if (now) await signInElsewhere(now);
     await settle();
   }
 
+  async function signInElsewhere(account: SignedInAccount, vote: MyVote | null = null) {
+    void TestBed.inject(Session).refresh();
+    httpTesting.expectOne('/api/auth/session').flush(account);
+    await answer('/account-vote', { email: account.email, vote });
+  }
+
+  /** `vote`: what the browser holds; `accountVote`: what the account signed in has. */
   async function open({
     account = null,
     vote,
+    accountVote = null,
     event = cenaConEmail,
   }: {
     account?: SignedInAccount | null;
     vote?: MyVote;
+    accountVote?: MyVote | null;
     event?: PublicEvent;
   } = {}): Promise<void> {
     if (vote) localStorage.setItem('qando.voteToken.k3Jd9', TOKEN);
@@ -144,6 +152,9 @@ describe('VotePage, in an event that asks for the email', () => {
     httpTesting.expectOne('/api/auth/session').flush(account);
     (await request('')).flush(event);
     if (vote) await answer('/participations/mine', vote);
+    if (account && event.voterIdentity === 'verified') {
+      await answer('/account-vote', { email: account.email, vote: accountVote });
+    }
     await settle();
   }
 
@@ -403,7 +414,7 @@ describe('VotePage, in an event that asks for the email', () => {
       await open({ account: ana });
       expect(field('voter-name')?.value).toBe('Ana');
       expect(field('voter-email')).toBeNull();
-      expect(text()).toContain('ana@example.com ¿No es tu email? Cambiar email');
+      expect(text()).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
 
       await press(quick);
       const confirmation = await answer('/voter-email', { vote: null });
@@ -423,7 +434,22 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(step()).toBe('paso 2');
     });
 
-    it('shows the vote the email has before it is replaced', async () => {
+    it('shows the vote it has, which the choice then replaces', async () => {
+      await open({ account: ana, accountVote: { ...evasVote, name: 'Ana R.' } });
+      expect(notice()).toContain('Ya has votado con este email.');
+      expect(field('voter-name')?.value).toBe('Ana R.');
+
+      await press(choose);
+      await answer('/voter-email', { vote: { ...evasVote, name: 'Ana R.' } });
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+      await sendConfirmed();
+
+      const vote = await answer('/participations/mine', evasVote);
+      expect(vote.method).toBe('PUT');
+      expect(text()).toContain('¡Hecho!');
+    });
+
+    it('shows the vote found only as the email is confirmed, before it is replaced', async () => {
       await open({ account: ana });
 
       await press(quick);
@@ -434,14 +460,34 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(button(quick).disabled).toBe(false);
     });
 
+    it('is who votes where the browser holds the vote of somebody else', async () => {
+      await open({ account: ana, vote: evasVote });
+
+      expect(notice()).toBeUndefined();
+      expect(field('voter-name')?.value).toBe('Ana');
+      expect(text()).toContain('ana@example.com');
+      expect(text()).not.toContain('Votar con otro email');
+
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      const sent = await answer('/participations', { participationId }, 201);
+      expect(sent.headers.get('x-vote-token')).not.toBe(TOKEN);
+      expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(TOKEN);
+    });
+
     it('sends a code when the session had ended', async () => {
       await open({ account: ana });
 
       await press(quick);
       await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
       await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
-
       expect(text()).toContain('Te hemos enviado un código de 6 cifras a ana@example.com.');
+
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+      const sent = await answer('/participations', { participationId }, 201);
+      expect(sent.body).toMatchObject({ name: 'Ana' });
     });
 
     it('says that the email could not be confirmed', async () => {
@@ -454,16 +500,98 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(button(quick).disabled).toBe(false);
     });
 
-    it('asks for another email, keeping the name', async () => {
-      await open({ account: ana });
+    it('says once voting has closed that the vote it has is registered', async () => {
+      await open({
+        account: ana,
+        accountVote: evasVote,
+        event: { ...cenaConEmail, state: 'closed' },
+      });
 
-      await press(/Cambiar email/);
-
-      expect(field('voter-email')?.value).toBe('');
-      expect(field('voter-name')?.value).toBe('Ana');
+      expect(text()).toContain('Tu voto quedó registrado.');
     });
 
-    it('keeps nothing of the account once it is signed out', async () => {
+    it('says that its vote came too late when voting closes as it is sent', async () => {
+      await open({ account: ana, vote: evasVote });
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      await refuse('/participations', 409, refusals.closed);
+      (await request('')).flush({ ...cenaConEmail, state: 'closed' });
+
+      await answer('/account-vote', { email: ana.email, vote: null });
+
+      expect(text()).toContain('Tu voto no ha llegado a tiempo');
+    });
+
+    it('is to confirm the email again when its vote was deleted meanwhile', async () => {
+      await open({ account: ana, accountVote: evasVote });
+      await press(quick);
+      await answer('/voter-email', { vote: evasVote });
+      await refuse('/participations/mine', 403, refusals.forbidden);
+      await refuse('/participations', 403, refusals.notConfirmed);
+
+      expect(notice()).toBe('Tu voto no se ha enviado. Vuelve a confirmar tu email para votar.');
+      expect(text()).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      await answer('/participations', { participationId }, 201);
+      expect(text()).toContain('¡Hecho!');
+    });
+  });
+
+  describe('when whoever is signed in is not who votes', () => {
+    async function signOutHere(answered = 200): Promise<void> {
+      button(/Cerrar sesión/).click();
+      const signingOut = httpTesting.expectOne('/api/auth/sign-out');
+      signingOut.flush({ signedOut: true }, { status: answered, statusText: 'Answered' });
+      await settle();
+      await fixture.whenStable();
+    }
+
+    function toast(): string | null {
+      return TestBed.inject(Toaster).message();
+    }
+
+    it('ends the session, and asks for the name and the email of who does', async () => {
+      await open({ account: ana, accountVote: evasVote });
+
+      await signOutHere();
+
+      expect(TestBed.inject(Session).account()).toBeNull();
+      expect(toast()).toBe('Has cerrado sesión.');
+      expect(notice()).toBeUndefined();
+      expect(field('voter-name')?.value).toBe('');
+      expect(field('voter-email')?.value).toBe('');
+      expect(document.activeElement).toBe(field('voter-name'));
+
+      await askCode(choose);
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote: null });
+      expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
+    });
+
+    it('keeps the name typed over the account’s, and puts the cursor in the email', async () => {
+      await open({ account: ana, accountVote: evasVote });
+      await type('voter-name', 'Marcos');
+
+      await signOutHere();
+
+      expect(field('voter-name')?.value).toBe('Marcos');
+      expect(document.activeElement).toBe(field('voter-email'));
+    });
+
+    it('says that the session could not be ended, and stays as it was', async () => {
+      await open({ account: ana });
+
+      await signOutHere(500);
+
+      expect(toast()).toBe('No se ha podido cerrar sesión. Inténtalo de nuevo.');
+      expect(field('voter-name')?.value).toBe('Ana');
+      expect(text()).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
+    });
+  });
+
+  describe('when somebody signs in or out in another tab', () => {
+    it('keeps nothing of the account signed out', async () => {
       await open({ account: ana });
 
       await signOutElsewhere();
@@ -472,7 +600,7 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-email')?.value).toBe('');
     });
 
-    it('keeps the name typed over the account’s', async () => {
+    it('keeps the name typed over the account’s as it signs out', async () => {
       await open({ account: ana });
       await type('voter-name', 'Ana María');
 
@@ -481,49 +609,88 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-name')?.value).toBe('Ana María');
     });
 
-    it.each([
-      ['nobody', null],
-      ['somebody else', { email: 'luis@example.com', name: 'Luis' }],
-    ])('votes with the name of step 1 when %s is signed in by then', async (_who, now) => {
+    it('goes back from the calendar to step 1, the answers with it, as the account signs out', async () => {
       await open({ account: ana });
       await press(choose);
       await answer('/voter-email', { vote: null });
+      button(/6 de julio/).click();
+      await fixture.whenStable();
+      expect(dayAnswer()).not.toBe('lunes, 6 de julio: Disponible');
 
-      await signOutElsewhere(now);
-      await sendConfirmed();
+      await signOutElsewhere();
 
-      const sent = await answer('/participations', { participationId }, 201);
-      expect(sent.body).toMatchObject({ name: 'Ana' });
-    });
-
-    it.each([
-      ['nobody', null],
-      ['somebody else', { email: 'luis@example.com', name: 'Luis' }],
-    ])('votes with it too when %s is as the code is typed', async (_who, now) => {
-      await open({ account: ana });
-      await press(/Cambiar email/);
-      await type('voter-email', 'eva@example.com');
-      await press(quick);
-      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
-
-      await signOutElsewhere(now);
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('');
+      await askCode(choose);
       await type('sign-in-code', '482915');
       await answer('/voter-email', { vote: null });
-
-      const sent = await answer('/participations', { participationId }, 201);
-      expect(sent.body).toMatchObject({ name: 'Ana' });
+      expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
     });
 
-    it('votes with it too when nobody is as the email is confirmed', async () => {
+    it('goes back to step 1 for the account signed in instead', async () => {
+      await open({ account: ana });
+      await type('voter-name', 'Ana María');
+      await press(choose);
+      await answer('/voter-email', { vote: null });
+
+      await signOutElsewhere(luis);
+
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('Luis');
+      expect(text()).toContain('luis@example.com');
+    });
+
+    it('asks no more for the code of whoever was voting, and starts from the account', async () => {
+      await open();
+      await askCode(quick);
+
+      await signInElsewhere(ana, { ...evasVote, name: 'Ana R.' });
+
+      expect(field('sign-in-code')).toBeNull();
+      expect(field('voter-name')?.value).toBe('Ana R.');
+      expect(notice()).toContain('Ya has votado con este email.');
+    });
+
+    it('sends no vote for a code confirmed as an account signs in', async () => {
+      await open();
+      await askCode(quick);
+      await type('sign-in-code', '482915');
+      const confirmation = await request('/voter-email');
+
+      await signInElsewhere(ana);
+      confirmation.flush({ vote: null });
+      await settle();
+
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('Ana');
+    });
+
+    it('sends no vote for an email confirmed as the account signs out, and forgets its name', async () => {
       await open({ account: ana });
       await press(quick);
       const confirmation = await request('/voter-email');
 
       await signOutElsewhere();
       confirmation.flush({ vote: null });
+      await settle();
 
-      const sent = await answer('/participations', { participationId }, 201);
-      expect(sent.body).toMatchObject({ name: 'Ana' });
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('');
+      expect(field('voter-email')?.value).toBe('');
+    });
+
+    it('tells nobody else that the vote of the account signed out could not be sent', async () => {
+      await open({ account: ana });
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      const sending = await request('/participations');
+
+      await signOutElsewhere();
+      sending.flush({}, { status: 500, statusText: 'Failed' });
+      await settle();
+
+      expect(text()).not.toContain('No se ha podido enviar tu voto.');
+      expect(field('voter-name')?.value).toBe('');
     });
   });
 
@@ -544,7 +711,7 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(text()).toBe('Cargando…');
 
       session.flush(ana);
-      await settle();
+      await answer('/account-vote', { email: ana.email, vote: null });
 
       expect(field('voter-name')?.value).toBe('Ana');
     });
@@ -570,12 +737,11 @@ describe('VotePage, in an event that asks for the email', () => {
 
   describe('when this browser holds a vote', () => {
     it('shows it, and edits it with no email', async () => {
-      await open({ vote: evasVote, account: ana });
+      await open({ vote: evasVote });
 
       expect(notice()).toContain('Ya has votado.');
       expect(field('voter-name')?.value).toBe('Eva');
       expect(field('voter-email')).toBeNull();
-      expect(text()).not.toContain('ana@example.com');
 
       await press(quick);
       const vote = await answer('/participations/mine', evasVote);
@@ -802,19 +968,15 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-name')?.value).toBe('Eva');
     });
 
-    it('votes with the name it was asked for with, whoever is signed in by then', async () => {
-      await open({ account: ana });
-      await press(/Cambiar email/);
-      await type('voter-email', 'eva@example.com');
-      await press(quick);
-      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+    it('asks for it no more once an account has signed in', async () => {
+      await open();
+      await askCode(quick);
 
-      await reload({ account: { email: 'luis@example.com', name: 'Luis' } });
-      await type('sign-in-code', '482915');
-      await answer('/voter-email', { vote: null });
+      await reload({ account: ana });
 
-      const sent = await answer('/participations', { participationId }, 201);
-      expect(sent.body).toMatchObject({ name: 'Ana' });
+      expect(field('sign-in-code')).toBeNull();
+      expect(field('voter-name')?.value).toBe('Ana');
+      expect(text()).toContain('ana@example.com');
     });
 
     it('goes back to the name and the email to correct it', async () => {
@@ -973,6 +1135,7 @@ describe('VotePage, in an event that asks for the email', () => {
 
       await goToPadel();
       confirmation.flush({}, { status: 401, statusText: 'Unauthorized' });
+      (await request('/account-vote', 'm8Qz2')).flush({ email: ana.email, vote: null });
       await settle();
 
       httpTesting.expectNone('/api/public/events/m8Qz2/voter-code');

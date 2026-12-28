@@ -6,13 +6,14 @@ import {
 } from '@angular/common/http/testing';
 import { type WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { MyVote, SignedInAccount } from '@qando/contracts';
+import { type MyVote, type SignedInAccount, signedInMark } from '@qando/contracts';
 import { Session } from '../../core/auth/session';
 import { VoterEmail } from './voter-email';
 
 const event = '/api/public/events/k3Jd9';
 const evasVote: MyVote = { name: 'Eva', votes: { a: 'unavailable', b: 'available' } };
 const ana: SignedInAccount = { email: 'ana@example.com', name: 'Ana' };
+const luis: SignedInAccount = { email: 'luis@example.com', name: 'Luis' };
 const sent = { sent: true, resendAfterSeconds: 30 };
 
 const taken = {
@@ -35,6 +36,7 @@ describe('VoterEmail', () => {
   let httpTesting: HttpTestingController;
   let eventId: WritableSignal<string>;
   let browserVote: WritableSignal<MyVote | null>;
+  let asksEmail: WritableSignal<boolean>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -44,28 +46,60 @@ describe('VoterEmail', () => {
     httpTesting = TestBed.inject(HttpTestingController);
     eventId = signal('k3Jd9');
     browserVote = signal<MyVote | null>(null);
+    asksEmail = signal(true);
   });
 
   afterEach(() => {
     httpTesting.verify();
     localStorage.clear();
+    document.cookie = `${signedInMark}=; path=/; max-age=0`;
   });
 
-  async function voterEmail(
-    account: SignedInAccount | null = null,
-    asked: string | null = null,
-  ): Promise<VoterEmail> {
-    const email = TestBed.runInInjectionContext(
+  function unanswered(asked: string | null = null): VoterEmail {
+    return TestBed.runInInjectionContext(
       () =>
         new VoterEmail(
           eventId,
           browserVote,
           computed(() => (eventId() === 'k3Jd9' ? asked : null)),
+          asksEmail,
         ),
     );
+  }
+
+  /** `vote`: what the account has in the event; null for none, 'unread' when it cannot be read. */
+  async function voterEmail(
+    account: SignedInAccount | null = null,
+    asked: string | null = null,
+    vote: MyVote | null | 'unread' = null,
+  ): Promise<VoterEmail> {
+    const email = unanswered(asked);
     httpTesting.expectOne('/api/auth/session').flush(account);
-    await settle();
+    if (account) await readVoteOf(account, vote);
     return email;
+  }
+
+  async function readVoteOf(account: SignedInAccount, vote: MyVote | null | 'unread' = null) {
+    await settle();
+    TestBed.tick();
+    await settle();
+    const reading = httpTesting.expectOne(`/api/public/events/${eventId()}/account-vote`);
+    if (vote === 'unread') refuse(reading, 500, {});
+    else reading.flush({ email: account.email, vote });
+    await settle();
+  }
+
+  async function signIn(account: SignedInAccount | null): Promise<void> {
+    const signingIn = TestBed.inject(Session).refresh();
+    httpTesting.expectOne('/api/auth/session').flush(account);
+    await signingIn;
+    if (account) await readVoteOf(account);
+  }
+
+  async function signOut(email?: VoterEmail): Promise<void> {
+    const signingOut = (email ?? TestBed.inject(Session)).signOut();
+    httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+    await signingOut;
   }
 
   async function request(path: 'voter-code' | 'voter-email'): Promise<TestRequest> {
@@ -100,15 +134,13 @@ describe('VoterEmail', () => {
       expect(email.shown()).toEqual({ kind: 'field', email: 'eva@exa' });
     });
 
-    it('keeps the field, and what is typed in it, when somebody signs in in another tab', async () => {
+    it('gives way to whoever signs in in another tab', async () => {
       const email = await voterEmail();
       email.type('eva@exa');
 
-      const signingIn = TestBed.inject(Session).refresh();
-      httpTesting.expectOne('/api/auth/session').flush(ana);
-      await signingIn;
+      await signIn(ana);
 
-      expect(email.shown()).toEqual({ kind: 'field', email: 'eva@exa' });
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
     });
 
     it('is sent a code as it is given, trimmed and in lower case', async () => {
@@ -150,7 +182,7 @@ describe('VoterEmail', () => {
       confirmation.flush({ vote: null });
 
       await expect(confirming).resolves.toBe('ready');
-      expect(email.shown()).toEqual({ kind: 'read', email: 'eva@example.com', confirmed: true });
+      expect(email.shown()).toEqual({ kind: 'read', email: 'eva@example.com' });
       expect(email.vote()).toBeNull();
       await expect(email.give()).resolves.toEqual({ kind: 'ready' });
     });
@@ -230,10 +262,10 @@ describe('VoterEmail', () => {
   });
 
   describe('of whoever is signed in', () => {
-    it('is read, not confirmed yet', async () => {
+    it('is the account’s, with no vote', async () => {
       const email = await voterEmail(ana);
 
-      expect(email.shown()).toEqual({ kind: 'read', email: 'ana@example.com', confirmed: false });
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
       expect(email.vote()).toBeNull();
     });
 
@@ -246,11 +278,23 @@ describe('VoterEmail', () => {
       confirmation.flush({ vote: null });
 
       await expect(giving).resolves.toEqual({ kind: 'ready' });
-      expect(email.shown()).toEqual({ kind: 'read', email: 'ana@example.com', confirmed: true });
+      await expect(email.give()).resolves.toEqual({ kind: 'ready' });
     });
 
-    it('finds the vote sent from another device', async () => {
-      const email = await voterEmail(ana);
+    it('comes with the vote it has, which goes on once seen', async () => {
+      const email = await voterEmail(ana, null, evasVote);
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: true });
+      expect(email.vote()).toEqual(evasVote);
+
+      const giving = email.give();
+      (await request('voter-email')).flush({ vote: evasVote });
+
+      await expect(giving).resolves.toEqual({ kind: 'ready' });
+    });
+
+    it('finds the vote that could not be read, before it is replaced', async () => {
+      const email = await voterEmail(ana, null, 'unread');
+      expect(email.vote()).toBeNull();
 
       const giving = email.give();
       (await request('voter-email')).flush({ vote: evasVote });
@@ -259,23 +303,39 @@ describe('VoterEmail', () => {
       expect(email.vote()).toEqual(evasVote);
     });
 
-    it('is confirmed by the session too when it is typed', async () => {
-      const email = await voterEmail(ana);
-      email.type('Ana@example.com');
+    it('is the account’s where somebody else has voted, or waited for a code', async () => {
+      browserVote.set(evasVote);
+      const email = await voterEmail(ana, 'eva@example.com');
 
-      const giving = email.give();
-      const confirmation = await request('voter-email');
-      expect(confirmation.request.body).toEqual({ email: 'ana@example.com' });
-      confirmation.flush({ vote: null });
-
-      await expect(giving).resolves.toEqual({ kind: 'ready' });
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
+      expect(email.vote()).toBeNull();
     });
 
-    it('is sent a code when the session has ended', async () => {
+    it('casts the vote of the account, whatever vote the browser holds', async () => {
+      localStorage.setItem('qando.voteToken.k3Jd9', 'heldheldheldheldheldhe');
+      const email = await voterEmail(ana);
+      const giving = email.give();
+      const confirmation = await request('voter-email');
+      confirmation.flush({ vote: null });
+      await giving;
+
+      const casting = email.cast({ name: 'Ana', votes: {} });
+      await settle();
+      const cast = httpTesting.expectOne(`${event}/participations`);
+      expect(cast.request.headers.get('x-vote-token')).toBe(
+        confirmation.request.headers.get('x-vote-token'),
+      );
+      cast.flush({ participationId: '6f1c2a0e-0000-4000-8000-0000000000aa' });
+      await casting;
+    });
+
+    it('is sent a code when the session has ended, and is the account’s no more', async () => {
       const email = await voterEmail(ana);
 
       const giving = email.give();
       refuse(await request('voter-email'), 401, unauthenticated);
+      await settle();
+      httpTesting.expectOne('/api/auth/session').flush(null);
       (await request('voter-code')).flush(sent);
 
       await expect(giving).resolves.toEqual({
@@ -283,6 +343,32 @@ describe('VoterEmail', () => {
         email: 'ana@example.com',
         resendAfterSeconds: 30,
       });
+      expect(email.shown()).toEqual({ kind: 'field', email: 'ana@example.com' });
+    });
+
+    it('is sent no code when the session is of somebody else by now', async () => {
+      const email = await voterEmail(ana);
+
+      const giving = email.give();
+      refuse(await request('voter-email'), 401, unauthenticated);
+      await settle();
+      httpTesting.expectOne('/api/auth/session').flush(luis);
+
+      await expect(giving).resolves.toBeNull();
+      await readVoteOf(luis);
+      expect(email.shown()).toMatchObject({ kind: 'account', email: 'luis@example.com' });
+    });
+
+    it('is not confirmed when its session is refused and stands, and says so', async () => {
+      const email = await voterEmail(ana);
+
+      const giving = email.give();
+      refuse(await request('voter-email'), 401, unauthenticated);
+      await settle();
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+
+      await expect(giving).rejects.toMatchObject({ status: 401 });
+      expect(email.failure()).toEqual({ of: 'confirmation', failure: { kind: 'failed' } });
     });
 
     it('is sent no code when the session could not be asked, and says so', async () => {
@@ -295,33 +381,130 @@ describe('VoterEmail', () => {
       expect(email.failure()).toEqual({ of: 'confirmation', failure: { kind: 'failed' } });
     });
 
-    it('is asked in a field for another one, confirmed with a code', async () => {
-      const email = await voterEmail(ana);
+    it('is to be confirmed anew once asked again, its vote gone', async () => {
+      const email = await voterEmail(ana, null, evasVote);
 
-      email.ask();
-      expect(email.shown()).toEqual({ kind: 'field', email: '' });
+      email.ask('ana@example.com');
 
-      email.type('eva@example.com');
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
       const giving = email.give();
-      (await request('voter-code')).flush(sent);
-      await expect(giving).resolves.toMatchObject({ kind: 'codeSent' });
+      (await request('voter-email')).flush({ vote: null });
+      await expect(giving).resolves.toEqual({ kind: 'ready' });
     });
 
     it('goes with the session, ended in another tab', async () => {
-      const email = await voterEmail(ana);
+      const email = await voterEmail(ana, null, evasVote);
 
-      const signingOut = TestBed.inject(Session).signOut();
-      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
-      await signingOut;
+      await signOut();
 
       expect(email.shown()).toEqual({ kind: 'field', email: '' });
+      expect(email.vote()).toBeNull();
+    });
+
+    it('gives way to the vote the browser holds, once its session ends in another tab', async () => {
+      browserVote.set(evasVote);
+      const email = await voterEmail(ana);
+
+      await signOut();
+
+      expect(email.shown()).toEqual({ kind: 'kept' });
+      expect(email.vote()).toEqual(evasVote);
+    });
+
+    it('is asked in an empty field once it signs out here, whatever vote the browser holds', async () => {
+      browserVote.set(evasVote);
+      const email = await voterEmail(ana);
+
+      await signOut(email);
+
+      expect(email.shown()).toEqual({ kind: 'field', email: '' });
+      expect(email.vote()).toBeNull();
+    });
+
+    it('stays when signing out fails', async () => {
+      const email = await voterEmail(ana);
+
+      const signingOut = email.signOut();
+      refuse(httpTesting.expectOne('/api/auth/sign-out'), 500, {});
+
+      await expect(signingOut).rejects.toMatchObject({ status: 500 });
+      expect(email.shown().kind).toBe('account');
+    });
+
+    it.each([
+      ['is confirmed', { vote: null }, 200],
+      ['cannot be confirmed', {}, 500],
+      ['is refused', unauthenticated, 401],
+    ])('goes on with nothing when its session ends as it %s', async (_how, body, status) => {
+      const email = await voterEmail(ana);
+      const giving = email.give().catch(() => null);
+      const confirmation = await request('voter-email');
+
+      await signOut();
+      confirmation.flush(body, { status, statusText: 'Late' });
+
+      await expect(giving).resolves.toBeNull();
+      expect(email.shown()).toEqual({ kind: 'field', email: '' });
+      expect(email.failure()).toBeNull();
+    });
+  });
+
+  describe('of the code confirmed as somebody signs in in another tab', () => {
+    it('is not whose vote goes on', async () => {
+      const email = await voterEmail();
+      email.type('eva@example.com');
+      const confirming = email.confirm('eva@example.com', '482915');
+      const confirmation = await request('voter-email');
+
+      await signIn(ana);
+      confirmation.flush({ vote: null });
+
+      await expect(confirming).resolves.toBeNull();
+      expect(email.shown()).toMatchObject({ kind: 'account', email: 'ana@example.com' });
+    });
+  });
+
+  describe('until it is known who votes', () => {
+    it('waits for the account where the browser is marked as signed in, and for its vote', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      const email = unanswered();
+      expect(email.ready()).toBe(false);
+
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      TestBed.tick();
+      expect(email.ready()).toBe(false);
+
+      await readVoteOf(ana);
+      expect(email.ready()).toBe(true);
+    });
+
+    it('waits for nothing without the mark', () => {
+      const email = unanswered();
+
+      expect(email.ready()).toBe(true);
+      httpTesting.expectOne('/api/auth/session').flush(null);
+    });
+
+    it('waits for nothing, nor reads any vote, in an event that asks for no email', async () => {
+      document.cookie = `${signedInMark}=1; path=/`;
+      asksEmail.set(false);
+      browserVote.set(evasVote);
+      const email = unanswered();
+      expect(email.ready()).toBe(true);
+
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      TestBed.tick();
+      await settle();
+
+      expect(email.ready()).toBe(true);
+      expect(email.vote()).toEqual(evasVote);
     });
   });
 
   describe('when this browser holds a vote', () => {
     it('is not asked: the vote stands', async () => {
       browserVote.set(evasVote);
-      const email = await voterEmail(ana);
+      const email = await voterEmail();
 
       expect(email.shown()).toEqual({ kind: 'kept' });
       expect(email.vote()).toEqual(evasVote);
@@ -340,19 +523,28 @@ describe('VoterEmail', () => {
   });
 
   it('is asked again with the email a code went to', async () => {
-    const email = await voterEmail(ana);
+    const email = await voterEmail();
 
-    email.ask('ana@example.com');
+    email.ask('eva@example.com');
 
-    expect(email.shown()).toEqual({ kind: 'field', email: 'ana@example.com' });
+    expect(email.shown()).toEqual({ kind: 'field', email: 'eva@example.com' });
   });
 
-  it('is in its field from the start when it was asked already, whatever is known here', async () => {
+  it('is in its field from the start when it was asked already, whatever vote is known here', async () => {
     browserVote.set(evasVote);
-    const email = await voterEmail(ana, 'luis@example.com');
+    const email = await voterEmail(null, 'luis@example.com');
 
     expect(email.shown()).toEqual({ kind: 'field', email: 'luis@example.com' });
     expect(email.vote()).toBeNull();
+  });
+
+  it('is not asked from the start again once an account has signed in and out', async () => {
+    const email = await voterEmail(null, 'luis@example.com');
+    await signIn(ana);
+
+    await signOut();
+
+    expect(email.shown()).toEqual({ kind: 'field', email: '' });
   });
 
   describe('that voted from another device since it was confirmed', () => {
@@ -366,7 +558,7 @@ describe('VoterEmail', () => {
 
       await expect(reading).resolves.toBe(true);
       expect(email.vote()).toEqual(evasVote);
-      expect(email.shown()).toEqual({ kind: 'read', email: 'eva@example.com', confirmed: true });
+      expect(email.shown()).toEqual({ kind: 'read', email: 'eva@example.com' });
     });
 
     it('is asked again when the vote cannot be read, for it to be seen before it is replaced', async () => {
@@ -379,6 +571,57 @@ describe('VoterEmail', () => {
 
       await expect(reading).resolves.toBe(false);
       expect(email.shown()).toEqual({ kind: 'field', email: 'eva@example.com' });
+    });
+  });
+
+  describe('of an account that voted from another device since it was confirmed', () => {
+    async function givenBySession(): Promise<VoterEmail> {
+      const email = await voterEmail(ana);
+      const giving = email.give();
+      (await request('voter-email')).flush({ vote: null });
+      await giving;
+      return email;
+    }
+
+    it('finds that vote with the session', async () => {
+      const email = await givenBySession();
+
+      const reading = email.findVote();
+      (await request('voter-email')).flush({ vote: evasVote });
+
+      await expect(reading).resolves.toBe(true);
+      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: true });
+    });
+
+    it('is to be confirmed anew when the vote cannot be read', async () => {
+      const email = await givenBySession();
+
+      const reading = email.findVote();
+      refuse(await request('voter-email'), 500, {});
+      await expect(reading).resolves.toBe(false);
+
+      const giving = email.give();
+      (await request('voter-email')).flush({ vote: evasVote });
+      await expect(giving).resolves.toEqual({ kind: 'found' });
+    });
+  });
+
+  describe('read again, once voting has closed', () => {
+    it('is the vote of the account signed in', async () => {
+      const email = await voterEmail(ana);
+
+      const reading = email.read();
+      httpTesting
+        .expectOne(`${event}/account-vote`)
+        .flush({ email: 'ana@example.com', vote: evasVote });
+
+      await expect(reading).resolves.toEqual({ kind: 'voted', vote: evasVote });
+    });
+
+    it('is the vote the browser holds, with no session', async () => {
+      const email = await voterEmail();
+
+      await expect(email.read()).resolves.toEqual({ kind: 'none' });
     });
   });
 
@@ -405,6 +648,7 @@ describe('VoterEmail', () => {
       confirming.flush(body, { status, statusText: 'Answered' });
 
       await expect(giving).resolves.toBeNull();
+      await readVoteOf(ana);
     });
 
     it('goes on with nothing for a code of the event before sent late', async () => {
@@ -462,12 +706,12 @@ describe('VoterEmail', () => {
 
   it('confirms the email for a new token when the browser’s has confirmed another', async () => {
     localStorage.setItem('qando.voteToken.k3Jd9', 'heldheldheldheldheldhe');
-    const email = await voterEmail(ana);
+    const email = await voterEmail();
 
-    const giving = email.give();
+    const confirming = email.confirm('eva@example.com', '482915');
     refuse(await request('voter-email'), 400, taken);
     (await request('voter-email')).flush({ vote: null });
 
-    await expect(giving).resolves.toEqual({ kind: 'ready' });
+    await expect(confirming).resolves.toBe('ready');
   });
 });

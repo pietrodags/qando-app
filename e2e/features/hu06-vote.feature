@@ -142,6 +142,50 @@ Feature: Vote and edit my vote
     Then I see the thank-you screen without a private link
     And the results count 1 voter
 
+  Scenario: "¿No eres tú?" ends the session, and somebody else votes
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    And I press "Cerrar sesión" under the email I would vote with
+    Then I see "Has cerrado sesión."
+    And I am asked for a name and an email to vote
+    And the header shows that nobody is signed in
+    When I type the name "Marcos" and the email "marcos@example.com"
+    And I press "Me adapto a lo que elija la mayoría…"
+    And I type the code emailed to "marcos@example.com"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+    When I open the participation link
+    Then I see "Ya has votado." with the name "Marcos"
+    And the header shows that nobody is signed in
+
+  Scenario: The vote sent signed in shows while the session lasts, in any browser
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I am signed in as "ana@example.com" with the name "Ana"
+    And I have voted signed in with "2026-07-06" available
+    When I open the participation link
+    Then I see "Ya has votado con este email." with the name "Ana"
+    And I see "¿No eres tú? Cerrar sesión"
+    When I sign in as "ana@example.com" in another browser and open the participation link there
+    Then I see "Ya has votado con este email." with the name "Ana"
+    When I sign out from the account menu of the first browser
+    And I open the participation link
+    Then I am asked for a name and an email to vote
+    And the results count 1 voter
+
+  Scenario: Whoever signs in where somebody else has voted sees their own vote
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I have voted as "Marcos" with the email "marcos@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    Then the name "Ana" and the email "ana@example.com" are already there
+    When I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen without a private link
+    And the results count 2 voters
+    When I sign out from the account menu
+    And I open the participation link
+    Then I see "Ya has votado." with the name "Marcos"
+
   Scenario: Submitting twice stores one vote
     When I confirm my vote twice in a row
     Then the results count 1 voter

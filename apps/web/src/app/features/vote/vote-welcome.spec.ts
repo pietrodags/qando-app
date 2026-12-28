@@ -426,8 +426,8 @@ describe('VoteWelcome', () => {
   describe('on an event that asks for the email', () => {
     const cenaConEmail: PublicEvent = { ...cenaDeVerano, voterIdentity: 'verified' };
     const empty: EmailShown = { kind: 'field', email: '' };
-    const anas: EmailShown = { kind: 'read', email: 'ana@example.com', confirmed: false };
-    const confirmed: EmailShown = { kind: 'read', email: 'ana@example.com', confirmed: true };
+    const anas: EmailShown = { kind: 'account', email: 'ana@example.com', voted: false };
+    const confirmed: EmailShown = { kind: 'read', email: 'ana@example.com' };
 
     async function renderAsking(email: EmailShown): Promise<ComponentFixture<VoteWelcome>> {
       const fixture = TestBed.createComponent(VoteWelcome);
@@ -570,11 +570,43 @@ describe('VoteWelcome', () => {
 
       expect(emailField(fixture)).toBeNull();
       expect(text(fixture)).toContain(
-        'ana@example.com ¿No es tu email? Cambiar email Pietro no verá tu email.',
+        'ana@example.com ¿No eres tú? Cerrar sesión Pietro no verá tu email.',
       );
       expect(text(fixture)).not.toContain('código');
       choice(fixture, /Me adapto/).click();
       expect(heard).toEqual(['quickVote']);
+    });
+
+    it('says who will not see it no more once the account has voted', async () => {
+      const fixture = await renderAsking({ ...anas, voted: true });
+
+      expect(text(fixture)).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
+      expect(text(fixture)).not.toContain('Pietro no verá tu email.');
+    });
+
+    it('asks for the session to be ended, and changes nothing itself', async () => {
+      const fixture = await renderAsking(anas);
+      let asked = 0;
+      fixture.componentInstance.signOut.subscribe(() => (asked += 1));
+
+      choice(fixture, /Cerrar sesión/).click();
+      await fixture.whenStable();
+
+      expect(asked).toBe(1);
+      expect(text(fixture)).toContain('ana@example.com');
+    });
+
+    it.each([
+      ['name, when there is none', '', nameField],
+      ['email, when there is one', 'Marcos', emailField],
+    ])('puts the cursor in the %s', async (_field, name, field) => {
+      const fixture = await renderAsking(empty);
+      fixture.componentRef.setInput('name', name);
+      await fixture.whenStable();
+
+      fixture.componentInstance.focusFirstEmpty();
+
+      expect(document.activeElement).toBe(field(fixture));
     });
 
     it('reads the email confirmed', async () => {
@@ -587,7 +619,7 @@ describe('VoteWelcome', () => {
     });
 
     it('asks for another email on request, the cursor in its field', async () => {
-      const fixture = await renderAsking(anas);
+      const fixture = await renderAsking(confirmed);
       let asked = 0;
       fixture.componentInstance.otherEmail.subscribe(() => {
         asked += 1;
@@ -622,7 +654,7 @@ describe('VoteWelcome', () => {
       expect(document.activeElement).toBe(nameField(fixture));
     });
 
-    it.each([anas, { kind: 'kept' } satisfies EmailShown])(
+    it.each([anas, confirmed, { kind: 'kept' } satisfies EmailShown])(
       'does not change the email while the vote is on its way ($kind)',
       async (email) => {
         const fixture = await renderAsking(email);
@@ -630,7 +662,7 @@ describe('VoteWelcome', () => {
         fixture.componentRef.setInput('sending', true);
         await fixture.whenStable();
 
-        expect(choice(fixture, /email\s*$/).disabled).toBe(true);
+        expect(choice(fixture, /(email|Cerrar sesión)\s*$/).disabled).toBe(true);
       },
     );
 

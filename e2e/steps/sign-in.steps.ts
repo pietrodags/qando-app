@@ -462,13 +462,13 @@ When('I choose {string} in the header menu', async ({ page }, name: string) => {
     .click();
 });
 
-async function signOutIn(tab: Page): Promise<void> {
+export async function signOutIn(tab: Page): Promise<void> {
   const menu = await openAccountMenu(tab);
   await menu.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
   await expect(tab.getByText('Has cerrado sesión.', { exact: true })).toBeVisible();
 }
 
-async function signInIn(tab: Page, mailbox: Mailbox, email: string): Promise<void> {
+export async function signInIn(tab: Page, mailbox: Mailbox, email: string): Promise<void> {
   await tab.goto('/sign-in');
   await askForCode(tab, mailbox, email);
   await typeCode(tab, (await mailbox.codesSentTo(email)).at(-1) ?? '');
