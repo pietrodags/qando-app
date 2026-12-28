@@ -17,7 +17,7 @@ import {
 import type { CodeDelivery } from '../auth/code-sending.js';
 import type { CodeRefusal } from '../auth/sign-in.js';
 import type { PublicEventLookup, StoredPublicEvent } from '../public-events/public-events.js';
-import type { Ballot } from './participations.js';
+import type { Ballot, StoredParticipation } from './participations.js';
 import type { VoterCodes } from './voter-email.js';
 
 const july6Id = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
@@ -573,7 +573,11 @@ describe('a vote in an event that asks for the email', () => {
 
   it('gets the first answer when the first send is stored just after it was looked for', async () => {
     const dependencies = testDependencies({ publicEvents: { cena: found(cena()) } });
-    const stored = { id: 'the first', eventId: 'cena', vote: evasVote };
+    const stored: StoredParticipation = {
+      id: 'the first',
+      eventId: 'cena',
+      vote: { name: 'Eva', votes: { [july6Id]: 'available', [july10Id]: 'preferred' } },
+    };
     let looks = 0;
     const app = createApp({
       ...dependencies,
