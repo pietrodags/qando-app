@@ -571,6 +571,34 @@ describe('a vote in an event that asks for the email', () => {
     expect(participations).toHaveLength(1);
   });
 
+  it('gets the first answer when the first send is stored just after it was looked for', async () => {
+    const dependencies = testDependencies({ publicEvents: { cena: found(cena()) } });
+    const stored = { id: 'the first', eventId: 'cena', vote: evasVote };
+    let looks = 0;
+    const app = createApp({
+      ...dependencies,
+      participations: {
+        transaction: (work) =>
+          dependencies.participations.transaction((ballot) =>
+            work({
+              ...ballot,
+              proof: () => Promise.resolve({ eventId: 'cena', emailFingerprint: 'eva' }),
+              participation: () => Promise.resolve((looks += 1) === 1 ? undefined : stored),
+              participationOf: () => Promise.resolve(stored),
+            }),
+          ),
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/public/events/cena/participations')
+      .set('X-Vote-Token', token())
+      .send(evasVote);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ participationId: 'the first', repeated: true });
+  });
+
   it('needs a name', async () => {
     const { confirm, cast } = setUp();
     const phone = token();
