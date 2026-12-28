@@ -17,12 +17,20 @@ import { ApiClient } from '../../core/api/api-client';
 import { type RequestFailure, requestFailure } from '../../core/api/request-failure';
 import { Session } from '../../core/auth/session';
 import { markedSignedIn } from '../../core/auth/signed-in-mark';
-import { type CastVote, MyVotes, type StoredVote } from './my-votes';
+import { type CastVote, type EmailVote, MyVotes, type StoredVote } from './my-votes';
 
 export type EmailShown =
   | { readonly kind: 'field'; readonly email: string }
-  /** Of the account signed in; `voted`: its vote shows. It may have one that could not be read. */
-  | { readonly kind: 'account'; readonly email: string; readonly voted: boolean }
+  /**
+   * Of the account signed in. `voted`: its vote shows (it may have one that could not be read);
+   * `found`: only since a choice was pressed.
+   */
+  | {
+      readonly kind: 'account';
+      readonly email: string;
+      readonly voted: boolean;
+      readonly found: boolean;
+    }
   /** Confirmed with its code. */
   | { readonly kind: 'read'; readonly email: string }
   /** The vote this browser holds stands; its email is not known. */
@@ -53,7 +61,13 @@ export interface EmailFailure {
 type Given =
   | { readonly kind: 'nothing' }
   | { readonly kind: 'asked'; readonly email: string }
-  | { readonly kind: 'confirmed'; readonly email: string; readonly vote: MyVote | null };
+  | {
+      readonly kind: 'confirmed';
+      readonly email: string;
+      readonly vote: MyVote | null;
+      readonly found: boolean;
+      readonly emailVote: EmailVote;
+    };
 
 interface Failed {
   readonly of: EmailFailure['of'];
@@ -89,8 +103,13 @@ export class VoterEmail {
   });
   private readonly given: WritableSignal<Given>;
   private readonly failed: WritableSignal<Failed | null>;
+  /**
+   * Of the email asked for, its code not confirmed yet: tried again after a lost answer, which may
+   * have used up the code, the same token is answered all the same.
+   */
+  private readonly confirming: WritableSignal<EmailVote | null>;
 
-  /** `asked`: the email in the field from the start; null to start with the one known, if any. */
+  /** `asked`: the email in the field from the start, unless an account is signed in; null: none. */
   constructor(
     eventId: Signal<string>,
     browserVote: Signal<MyVote | null>,
@@ -121,6 +140,10 @@ export class VoterEmail {
       source: this.given,
       computation: () => null,
     });
+    this.confirming = linkedSignal<Given, EmailVote | null>({
+      source: this.given,
+      computation: () => null,
+    });
     this.vote = computed(() => {
       const given = this.given();
       if (given.kind === 'confirmed') return given.vote;
@@ -133,7 +156,10 @@ export class VoterEmail {
     this.shown = computed<EmailShown>(() => {
       const given = this.given();
       const { account } = this.voter();
-      if (account !== null) return { kind: 'account', email: account, voted: this.vote() !== null };
+      if (account !== null) {
+        const found = given.kind === 'confirmed' && given.found;
+        return { kind: 'account', email: account, voted: this.vote() !== null, found };
+      }
       if (given.kind === 'asked') return { kind: 'field', email: given.email };
       if (given.kind === 'confirmed') return { kind: 'read', email: given.email };
       return browserVote() === null ? { kind: 'field', email: '' } : { kind: 'kept' };
@@ -200,22 +226,21 @@ export class VoterEmail {
   /** Null once somebody else votes, or the page has gone to another event. */
   async confirm(email: string, code: string): Promise<Confirmed | null> {
     const voter = this.voter();
-    const vote = await this.myVotes.confirmEmail(voter.eventId, email, code);
+    const emailVote = this.confirming() ?? this.myVotes.byCode(voter.eventId, email);
+    this.confirming.set(emailVote);
+    const vote = await emailVote.confirm(code);
     if (voter !== this.voter()) return null;
-    this.given.set({ kind: 'confirmed', email, vote });
-    return vote === null ? 'ready' : 'found';
+    const found = vote !== null;
+    this.given.set({ kind: 'confirmed', email, vote, found, emailVote });
+    return found ? 'found' : 'ready';
   }
 
   /** Once `give` or `confirm` has let the vote go on, where the email is asked for. */
   cast(vote: CastVoteBody): Promise<CastVote> {
-    const { eventId, account } = this.voter();
     const given = this.given();
-    if (account !== null) {
-      return this.myVotes.cast(eventId, vote, { email: account, by: 'session' });
-    }
     return given.kind === 'confirmed'
-      ? this.myVotes.cast(eventId, vote, { email: given.email, by: 'code' })
-      : this.myVotes.cast(eventId, vote);
+      ? given.emailVote.cast(vote)
+      : this.myVotes.cast(this.voter().eventId, vote);
   }
 
   read(): Promise<StoredVote> {
@@ -227,25 +252,26 @@ export class VoterEmail {
 
   /**
    * Reads the vote that `cast` found sent from another device already. False when it cannot be
-   * read: the email is then to be confirmed again, as a vote sent now would replace one the voter
-   * has not seen.
+   * read: the email is then to be confirmed again, which reads the vote anew.
    */
   async findVote(): Promise<boolean> {
     const voter = this.voter();
     const given = this.given();
-    const vote = await this.voteFound(voter);
-    if (voter === this.voter() && given.kind === 'confirmed') {
-      if (vote) this.given.set({ ...given, vote });
+    if (given.kind !== 'confirmed') return false;
+    const vote = await this.voteFound(voter, given.emailVote);
+    if (voter === this.voter()) {
+      if (vote) this.given.set({ ...given, vote, found: true });
       else this.ask(given.email);
     }
     return vote !== null;
   }
 
   /** The account's is confirmed again, for the next send to replace it. */
-  private async voteFound({ eventId, account }: Voter): Promise<MyVote | null> {
-    if (account !== null) {
-      return this.myVotes.confirmBySession(eventId, account).catch(() => null);
-    }
+  private async voteFound(
+    { eventId, account }: Voter,
+    emailVote: EmailVote,
+  ): Promise<MyVote | null> {
+    if (account !== null) return emailVote.confirm().catch(() => null);
     const stored = await this.myVotes.stored(eventId);
     return stored.kind === 'voted' ? stored.vote : null;
   }
@@ -259,11 +285,13 @@ export class VoterEmail {
     voted,
   }: Extract<EmailShown, { kind: 'account' }>): Promise<Confirmed | 'ended' | null> {
     const voter = this.voter();
+    const emailVote = this.myVotes.bySession(voter.eventId, email);
     try {
-      const vote = await this.myVotes.confirmBySession(voter.eventId, email);
+      const vote = await emailVote.confirm();
       if (voter !== this.voter()) return null;
-      this.given.set({ kind: 'confirmed', email, vote });
-      return vote === null || voted ? 'ready' : 'found';
+      const found = vote !== null && !voted;
+      this.given.set({ kind: 'confirmed', email, vote, found, emailVote });
+      return found ? 'found' : 'ready';
     } catch (error) {
       if (voter !== this.voter()) return null;
       if (error instanceof HttpErrorResponse && error.status === 401) await this.session.refresh();

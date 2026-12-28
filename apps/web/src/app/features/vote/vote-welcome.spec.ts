@@ -426,7 +426,7 @@ describe('VoteWelcome', () => {
   describe('on an event that asks for the email', () => {
     const cenaConEmail: PublicEvent = { ...cenaDeVerano, voterIdentity: 'verified' };
     const empty: EmailShown = { kind: 'field', email: '' };
-    const anas: EmailShown = { kind: 'account', email: 'ana@example.com', voted: false };
+    const anas = { kind: 'account', email: 'ana@example.com', voted: false, found: false } as const;
     const confirmed: EmailShown = { kind: 'read', email: 'ana@example.com' };
 
     async function renderAsking(email: EmailShown): Promise<ComponentFixture<VoteWelcome>> {
@@ -717,6 +717,17 @@ describe('VoteWelcome', () => {
       );
       expect(notice?.querySelector('strong')?.textContent).toBe('Ya has votado con este email.');
       expect(notice?.getAttribute('role')).toBe('alert');
+    });
+
+    it('says the same of the vote known as the page opens, interrupting nobody', async () => {
+      const fixture = await renderAsking({ ...anas, voted: true });
+
+      fixture.componentRef.setInput('notice', 'accountVoted');
+      await fixture.whenStable();
+
+      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      expect(notice?.textContent).toContain('Ya has votado con este email.');
+      expect(notice?.hasAttribute('role')).toBe(false);
     });
 
     it('warns at once that the vote was not sent when its email has to be confirmed again', async () => {

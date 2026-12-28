@@ -12,6 +12,7 @@ import {
 } from '@qando/contracts';
 import { sameVoterName } from '@qando/domain';
 import { ApiClient, type ApiRequest } from '../../core/api/api-client';
+import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
@@ -24,10 +25,15 @@ export interface CastVote {
   readonly updated: boolean;
 }
 
-/** How an email was confirmed: a vote sent with the session of its account leaves no trace here. */
-export interface ConfirmedEmail {
-  readonly email: string;
-  readonly by: 'code' | 'session';
+/**
+ * The vote of one email in an event, under a token of its own. Once confirmed, whoever has this
+ * object votes as that email with no other proof: it must go as somebody else is to vote, or
+ * another email is asked for.
+ */
+export interface EmailVote {
+  /** The vote the email has in the event; null: none. Without `code`, by the session. */
+  confirm(code?: string): Promise<MyVote | null>;
+  cast(vote: CastVoteBody): Promise<CastVote>;
 }
 
 export type StoredVote =
@@ -46,20 +52,12 @@ export type StoredVote =
  * retry, a double click or a reload after a lost answer sends the same token and the API stores one
  * vote. The API says when it had one already (its answer was lost, or another tab sent it), which
  * is then edited: the answers sent last stand. Only a private link's vote and one the voter knows
- * of are edited at once. An email is confirmed for a token of its own, which the browser keeps as
- * its vote is found or first sent, and never for an account signed in; after a reload, the API's
- * one vote for each email is then what keeps the vote single.
+ * of are edited at once.
  */
 @Service()
 export class MyVotes {
   private readonly api = inject(ApiClient);
   private readonly used = new Map<string, string>();
-  /**
-   * The tokens emails are confirmed for, by event, email and way. A code's is not the browser's
-   * before its email has a vote: its account may sign in next, and the vote sent then would show
-   * once the session has ended.
-   */
-  private readonly ofEmails = new Map<string, string>();
   /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
   /**
@@ -127,32 +125,54 @@ export class MyVotes {
   }
 
   /**
-   * Confirms the email of the account signed in with its session, and answers the vote it has in
-   * the event (null: none). The browser goes on holding the vote it held.
+   * Of an email confirmed by its code. The browser holds its token only once the email has a vote,
+   * found or as it is sent: its account may sign in before, and the vote sent then would show once
+   * the session has ended.
    */
-  confirmBySession(eventId: string, email: string): Promise<MyVote | null> {
-    return this.confirm(eventId, this.tokenOfEmail(eventId, { email, by: 'session' }), { email });
+  byCode(eventId: string, email: string): EmailVote {
+    const token = newCapabilityToken();
+    return {
+      confirm: async (code) => {
+        this.links.delete(eventId);
+        const vote = await this.confirm(eventId, token, email, code);
+        if (vote !== null) this.hold(eventId, token);
+        return vote;
+      },
+      cast: (vote) => {
+        this.hold(eventId, token);
+        return this.send(eventId, token, vote);
+      },
+    };
   }
 
   /**
-   * Confirms the email of a voter with the code sent to it, and answers the vote the email has in
-   * the event (null: none), which the browser holds from then on.
+   * Of the account signed in, confirmed by its session. The browser goes on holding the vote of
+   * somebody else, but not a token this very email may have confirmed: the vote sent now would show
+   * once the session has ended.
    */
-  async confirmEmail(eventId: string, email: string, code: string): Promise<MyVote | null> {
-    this.links.delete(eventId);
-    const token = this.tokenOfEmail(eventId, { email, by: 'code' });
-    const vote = await this.confirm(eventId, token, { email, code });
-    if (vote !== null) this.hold(eventId, token);
-    return vote;
+  bySession(eventId: string, email: string): EmailVote {
+    const held = this.used.get(eventId) ?? readStored(eventId);
+    let token = newCapabilityToken();
+    // Whose the token is, the API says as it is asked to confirm this email; but it would confirm
+    // it for one that is nobody's.
+    if (held !== null && this.existing.has(held)) token = held;
+    else if (held !== null) this.release(eventId, held);
+    return {
+      confirm: () =>
+        this.confirm(eventId, token, email).catch((error: unknown) => {
+          if (!tokenTaken(error)) throw error;
+          token = newCapabilityToken();
+          return this.confirm(eventId, token, email);
+        }),
+      cast: (vote) => {
+        this.release(eventId, token);
+        return this.send(eventId, token, vote);
+      },
+    };
   }
 
-  /** The vote is of the email confirmed or, without one, the browser's. */
-  async cast(eventId: string, vote: CastVoteBody, confirmed?: ConfirmedEmail): Promise<CastVote> {
-    if (confirmed !== undefined) {
-      const token = this.tokenOfEmail(eventId, confirmed);
-      if (confirmed.by === 'code') this.hold(eventId, token);
-      return this.send(eventId, token, vote);
-    }
+  /** The browser's vote. */
+  async cast(eventId: string, vote: CastVoteBody): Promise<CastVote> {
     const link = this.links.get(eventId);
     if (typeof link === 'string') {
       if (await this.edited(request(eventId, link, vote))) {
@@ -184,28 +204,27 @@ export class MyVotes {
   private async confirm(
     eventId: string,
     token: string,
-    body: { email: string; code?: string },
+    email: string,
+    code?: string,
   ): Promise<MyVote | null> {
     const { vote } = await this.api.send(confirmEmailEndpoint, {
       params: { id: eventId },
       headers: { 'x-vote-token': token },
-      body,
+      body: code === undefined ? { email } : { email, code },
     });
     if (vote === null) this.existing.delete(token);
     else this.existing.add(token);
     return vote;
   }
 
-  private tokenOfEmail(eventId: string, { email, by }: ConfirmedEmail): string {
-    const key = `${eventId} ${by} ${email}`;
-    const token = this.ofEmails.get(key) ?? newCapabilityToken();
-    this.ofEmails.set(key, token);
-    return token;
-  }
-
   private hold(eventId: string, token: string): void {
     store(eventId, token);
     this.used.set(eventId, token);
+  }
+
+  private release(eventId: string, token: string): void {
+    if (this.used.get(eventId) === token) this.used.delete(eventId);
+    if (readStored(eventId) === token) removeStored(eventId);
   }
 
   /**
@@ -293,6 +312,13 @@ function request(eventId: string, token: string, vote: CastVoteBody) {
   return { params: { id: eventId }, headers: { 'x-vote-token': token }, body: vote };
 }
 
+/** By another email: the token is then somebody else's. */
+function tokenTaken(error: unknown): boolean {
+  const refused = apiError(confirmEmailEndpoint, error);
+  if (refused?.status !== 400 || refused.body.error.code !== 'VALIDATION_FAILED') return false;
+  return refused.body.error.details.some(({ code }) => code === 'VOTE_TOKEN_TAKEN');
+}
+
 function privateLink(eventId: string, token: string): string {
   return `/vote/${eventId}/my-vote#t=${token}`;
 }
@@ -326,6 +352,15 @@ function store(eventId: string, token: string, linked = false): void {
     localStorage.setItem(storageKey(eventId), token);
   } catch {
     // Private windows and blocked site data refuse it: `used` keeps it.
+  }
+}
+
+function removeStored(eventId: string): void {
+  try {
+    localStorage.removeItem(linkKey(eventId));
+    localStorage.removeItem(storageKey(eventId));
+  } catch {
+    // Refused as in `store`, which then stored nothing either.
   }
 }
 

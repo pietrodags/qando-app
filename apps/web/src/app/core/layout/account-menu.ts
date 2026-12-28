@@ -12,13 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { SignedInAccount } from '@qando/contracts';
-import { Toaster } from '../../shared/ui/toast';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { Tooltip } from '../../shared/ui/tooltip';
-import { Session } from '../auth/session';
+import { SignOut } from '../auth/sign-out';
 import { AccountDeletion } from './account-deletion';
 import { AccountNameField } from './account-name-field';
 
@@ -35,10 +34,8 @@ import { AccountNameField } from './account-name-field';
 })
 export class AccountMenu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly session = inject(Session);
+  private readonly signingOut = inject(SignOut);
   private readonly router = inject(Router);
-  private readonly toaster = inject(Toaster);
-  private readonly transloco = inject(TranslocoService);
   private readonly pageFocus = inject(PageFocus);
   private readonly injector = inject(Injector);
 
@@ -106,13 +103,6 @@ export class AccountMenu {
 
   protected async signOut(): Promise<void> {
     this.closeFromInside();
-    try {
-      await this.session.signOut();
-    } catch {
-      this.toaster.show(this.transloco.translate('shell.signOutFailed'));
-      return;
-    }
-    await this.router.navigateByUrl('/');
-    this.toaster.show(this.transloco.translate('shell.signedOut'));
+    if (await this.signingOut.ask()) await this.router.navigateByUrl('/');
   }
 }

@@ -31,14 +31,22 @@ export type VoteNotice =
   | 'unknownLink'
   | 'optionsChanged'
   | 'emailVoted'
+  /** The vote of the account signed in, known as the page opens. */
+  | 'accountVoted'
   /** A vote was refused: its email is confirmed no more. */
   | 'emailLost';
 
-const ALERT_KEYS: Partial<Record<VoteNotice, string>> = {
+const NOTICE_KEYS: Record<VoteNotice, string> = {
+  alreadyVoted: 'vote.welcome.alreadyVoted',
+  unknownLink: 'vote.welcome.unknownLink',
   optionsChanged: 'vote.optionsChanged',
   emailVoted: 'vote.byEmail.found',
+  accountVoted: 'vote.byEmail.found',
   emailLost: 'vote.byEmail.lost',
 };
+
+/** In answer to what the voter sent; the rest are there as the page opens. */
+const ALERTS: ReadonlySet<VoteNotice> = new Set(['optionsChanged', 'emailVoted', 'emailLost']);
 
 const EMAIL_FAILURE_KEYS = {
   code: {
@@ -109,7 +117,8 @@ export class VoteWelcome {
 
   protected readonly nameLimit = VOTER_NAME_MAX_LENGTH;
 
-  protected readonly ALERT_KEYS = ALERT_KEYS;
+  protected readonly NOTICE_KEYS = NOTICE_KEYS;
+  protected readonly ALERTS = ALERTS;
   protected readonly emailState = computed<string>(() => {
     const email = this.email();
     if (email === null) return 'unasked';

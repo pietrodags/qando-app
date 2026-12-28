@@ -115,7 +115,6 @@ describe('VoterEmail', () => {
     await confirming;
   }
 
-  /** Confirmed, and its vote then refused: another device has sent one. */
   async function refusedAsVoted(): Promise<VoterEmail> {
     const email = await voterEmail();
     await confirmed(email);
@@ -148,7 +147,12 @@ describe('VoterEmail', () => {
 
       await signIn(ana);
 
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: false,
+        found: false,
+      });
     });
 
     it('is sent a code as it is given, trimmed and in lower case', async () => {
@@ -273,7 +277,12 @@ describe('VoterEmail', () => {
     it('is the account’s, with no vote', async () => {
       const email = await voterEmail(ana);
 
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: false,
+        found: false,
+      });
       expect(email.vote()).toBeNull();
     });
 
@@ -291,7 +300,12 @@ describe('VoterEmail', () => {
 
     it('comes with the vote it has, which goes on once seen', async () => {
       const email = await voterEmail(ana, null, evasVote);
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: true });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: true,
+        found: false,
+      });
       expect(email.vote()).toEqual(evasVote);
 
       const giving = email.give();
@@ -315,7 +329,12 @@ describe('VoterEmail', () => {
       browserVote.set(evasVote);
       const email = await voterEmail(ana, 'eva@example.com');
 
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: false,
+        found: false,
+      });
       expect(email.vote()).toBeNull();
     });
 
@@ -394,7 +413,12 @@ describe('VoterEmail', () => {
 
       email.ask('ana@example.com');
 
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: false });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: false,
+        found: false,
+      });
       const giving = email.give();
       (await request('voter-email')).flush({ vote: null });
       await expect(giving).resolves.toEqual({ kind: 'ready' });
@@ -597,7 +621,12 @@ describe('VoterEmail', () => {
       (await request('voter-email')).flush({ vote: evasVote });
 
       await expect(reading).resolves.toBe(true);
-      expect(email.shown()).toEqual({ kind: 'account', email: 'ana@example.com', voted: true });
+      expect(email.shown()).toEqual({
+        kind: 'account',
+        email: 'ana@example.com',
+        voted: true,
+        found: true,
+      });
     });
 
     it('is to be confirmed anew when the vote cannot be read', async () => {

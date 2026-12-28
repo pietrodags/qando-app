@@ -184,6 +184,19 @@ Feature: Vote and edit my vote
     And I open the participation link
     Then I am asked for a name and an email to vote
 
+  Scenario: A vote sent with a code and changed signed in goes with the session too
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    Then I see "Ya has votado con este email." with the name "Ana"
+    When I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen without a private link
+    And the results count 1 voter
+    When I sign out from the account menu
+    And I open the participation link
+    Then I am asked for a name and an email to vote
+
   Scenario: Whoever signs in where somebody else has voted sees their own vote
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     And I have voted as "Marcos" with the email "marcos@example.com" and "2026-07-06" available

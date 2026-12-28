@@ -13,12 +13,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { type CodeActions, CodeStep } from '../../shared/ui/code-step';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
@@ -26,7 +27,6 @@ import { Swap } from '../../shared/ui/motion';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
-import { Toaster } from '../../shared/ui/toast';
 import { type Answers, allAvailable, resumed } from './answers';
 import { type Choice, type KeptCode, forgetCode, keepCode, keptCode } from './kept-code';
 import { MyVotes } from './my-votes';
@@ -61,8 +61,8 @@ type Refusal =
   | { readonly kind: 'notFound' };
 
 /**
- * The router keeps the page when the route goes to another event, so what a send leaves is kept
- * with its event's participation ID.
+ * The router keeps the page when the route goes to another event, and somebody else may sign in or
+ * out on it: what a request leaves is kept with its `Voter`, and dropped once another one votes.
  */
 @Component({
   selector: 'app-vote-page',
@@ -96,8 +96,7 @@ export class VotePage {
   private readonly session = inject(Session);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly toaster = inject(Toaster);
-  private readonly transloco = inject(TranslocoService);
+  private readonly signingOut = inject(SignOut);
 
   protected readonly event = apiResource(publicEventEndpoint, () => ({ id: this.eventId() }));
   /** Never fails: `MyVotes` answers `unread` when the API cannot. */
@@ -137,7 +136,9 @@ export class VotePage {
     const refusedFor = this.refusedFor();
     if (refusedFor !== null) return refusedFor;
     if (this.voterEmail.vote() !== null) {
-      return this.voterEmail.shown().kind === 'kept' ? 'alreadyVoted' : 'emailVoted';
+      const shown = this.voterEmail.shown();
+      if (shown.kind === 'kept') return 'alreadyVoted';
+      return shown.kind === 'account' && !shown.found ? 'accountVoted' : 'emailVoted';
     }
     return this.stored.hasValue() && this.stored.value().kind === 'unknownLink'
       ? 'unknownLink'
@@ -208,8 +209,7 @@ export class VotePage {
   /**
    * Without a vote, it goes with the account's until another is typed or a choice is pressed. The
    * one typed stays as the account signs out, as it may be of who asked for it, and goes as another
-   * account signs in. With the session found ended by a choice, which goes on with a code to the
-   * account's email, the voter is still the same person.
+   * account signs in.
    */
   protected readonly name: WritableSignal<string> = linkedSignal<
     {
@@ -234,11 +234,10 @@ export class VotePage {
       }
       const before = previous.source;
       const typed = previous.value !== (before.vote ?? before.account);
-      const samePerson = 'email' in shown && shown.email === before.voter.account;
       const stays =
         voter === before.voter
           ? (typed || chosen) && vote === before.vote
-          : samePerson || (typed && voter.account === null);
+          : isEmailOf(before.voter, shown) || (typed && voter.account === null);
       return stays ? previous.value : (vote ?? account);
     },
   });
@@ -268,10 +267,10 @@ export class VotePage {
   protected readonly confirmedFailure = computed<RequestFailure | null>(() =>
     this.failureFor('confirmed'),
   );
-  private readonly sent = signal<{ eventId: string; link: string; updated: boolean } | null>(null);
+  private readonly sent = signal<{ voter: Voter; link: string; updated: boolean } | null>(null);
   protected readonly thanks = computed<{ link: string; updated: boolean } | null>(() => {
     const sent = this.sent();
-    return sent?.eventId === this.eventId() ? sent : null;
+    return sent?.voter === this.voterEmail.voter() ? sent : null;
   });
 
   protected readonly hasTimes = computed(
@@ -322,7 +321,8 @@ export class VotePage {
       }
     } catch (error) {
       // Any other failure is the email's, which step 1 tells.
-      await this.refuse(voter, error, 'lateVote');
+      const still = isEmailOf(voter, this.voterEmail.shown());
+      await this.refuse(still ? this.voterEmail.voter() : voter, error, 'lateVote');
     } finally {
       this.sending.set(false);
     }
@@ -338,14 +338,11 @@ export class VotePage {
   }
 
   protected async signOut(): Promise<void> {
-    try {
-      await this.session.signOut();
-    } catch {
-      this.toaster.show(this.transloco.translate('shell.signOutFailed'));
-      return;
-    }
-    this.toaster.show(this.transloco.translate('shell.signedOut'));
-    this.onceRendered(() => this.welcome()?.focusFirstEmpty());
+    // Meanwhile the session stands: a choice would send the vote as the account's.
+    this.sending.set(true);
+    const signedOut = await this.signingOut.ask();
+    this.sending.set(false);
+    if (signedOut) this.onceRendered(() => this.welcome()?.focusFirstEmpty());
   }
 
   protected correctEmail(email: string): void {
@@ -415,9 +412,6 @@ export class VotePage {
   private async send(votes: Answers, way: Way): Promise<void> {
     if (!this.event.hasValue()) return;
     const named = this.event.value().voterIdentity !== 'anonymous';
-    const eventId = this.eventId();
-    // Read before sending: a refused edit then still knows the page showed a stored vote.
-    const showedVote = this.voterEmail.vote() !== null;
     const voter = this.voterEmail.voter();
     this.sending.set(true);
     this.failed.set(null);
@@ -427,13 +421,13 @@ export class VotePage {
         ...(named && { name: this.name().trim() }),
         votes,
       });
-      this.sent.set({ eventId, link, updated });
+      this.sent.set({ voter, link, updated });
     } catch (error) {
       const code = refusalCode(error);
       if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
       else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
       else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
-      else if (!(await this.refuse(voter, error, showedVote ? 'lateEdit' : null))) {
+      else if (!(await this.refuse(voter, error, this.voterEmail.vote() ? 'lateEdit' : null))) {
         this.failed.set({ voter, way, error });
       }
     } finally {
@@ -525,6 +519,14 @@ export class VotePage {
     const notice = kind === 'voted' ? 'lateEdit' : 'lateVote';
     this.refusal.set({ voter, refusal: { ...refusal, notice } });
   }
+}
+
+/**
+ * The voter is still the same person once their session was found ended by a choice, which goes on
+ * with a code to the account's email.
+ */
+function isEmailOf({ account }: Voter, shown: EmailShown): boolean {
+  return 'email' in shown && shown.email === account;
 }
 
 function refusalCode(error: unknown): string | undefined {
