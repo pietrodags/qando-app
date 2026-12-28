@@ -113,6 +113,14 @@ Feature: Vote and edit my vote
     When I mark "2026-07-06" as unavailable and confirm
     Then the results count 1 voter and "Eva" is unavailable on 6 July
 
+  Scenario: Another way of writing the same email opens the vote it has
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I have voted as "Eva" with the email "eva@example.com" and "2026-07-06" available
+    When I open the participation link in another browser with the name "Luis" and the email "eva+luis@example.com"
+    And I press "Me adapto a lo que elija la mayoría…" there and type the code emailed to "eva+luis@example.com"
+    Then I see "Ya has votado con este email." with the name "Eva"
+    And my vote is still the one I sent
+
   Scenario: The same browser reopens the vote of its email, or votes with another
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     And I have voted as "Eva" with the email "eva@example.com" and "2026-07-06" available
