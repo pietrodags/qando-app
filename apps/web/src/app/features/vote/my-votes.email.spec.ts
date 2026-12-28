@@ -344,7 +344,6 @@ describe('MyVotes, in an event that asks for the email', () => {
       await leftAlone(votes, anas, confirming);
     });
 
-    /** The browser's token turns out to be of the account's email. */
     async function confirmOwn(anas: EmailVote): Promise<string> {
       const confirming = anas.confirm();
       const own = await confirmation();
@@ -445,11 +444,24 @@ describe('MyVotes, in an event that asks for the email', () => {
     ])('goes on with its vote when another tab %s', async (_case, elsewhere) => {
       const votes = myVotes();
       await open(votes, earlier);
-      localStorage.clear();
 
       elsewhere();
 
-      await expectStored(votes, HELD);
+      const sent = votes.cast('k3Jd9', vote);
+      await settle();
+      const request = httpTesting.expectOne(`${event}/participations/mine`);
+      expect(tokenOf(request)).toBe(HELD);
+      request.flush(vote);
+      await sent;
+    });
+
+    it('is, as the event is opened again, the vote that another tab has stored since', async () => {
+      const votes = myVotes();
+      await open(votes, earlier);
+
+      localStorage.setItem(storageKey, EVAS);
+
+      await expectStored(votes, EVAS);
     });
 
     it('is not confirmed when the API fails', async () => {

@@ -103,7 +103,7 @@ export class MyVotes {
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
     if (link === null) return this.unknownLink(eventId);
-    const token = link ?? this.used.get(eventId) ?? readStored(eventId);
+    const token = link ?? readStored(eventId) ?? this.used.get(eventId) ?? null;
     if (token === null) return { kind: 'none' };
     let vote: MyVote | null;
     try {

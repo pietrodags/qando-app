@@ -209,9 +209,8 @@ export class VotePage {
     },
   });
   /**
-   * The name that the page puts in the field, another object each time it puts one: the vote's or,
-   * without a vote, the account's. A choice goes on with the one shown, though its vote is found
-   * with another name since.
+   * The name that the page puts in the field, another object each time it puts one. A choice goes
+   * on with the one shown, though its vote is found with another since.
    */
   private readonly offered: Signal<{ readonly name: string }> = linkedSignal<
     {
@@ -242,10 +241,7 @@ export class VotePage {
       return stays ? previous.value : { name: vote ?? account };
     },
   });
-  /**
-   * One typed over the page's stays until the vote is found to have another, also as the account
-   * signs out, as it may be of who asked for it; it goes as another account signs in.
-   */
+  /** One typed stays as the account signs out: it may be of whoever asked for it. */
   protected readonly name: WritableSignal<string> = linkedSignal<
     { voter: Voter; vote: string | undefined; offered: { readonly name: string } },
     string
