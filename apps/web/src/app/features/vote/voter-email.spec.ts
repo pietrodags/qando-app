@@ -11,10 +11,13 @@ import { Session } from '../../core/auth/session';
 import { VoterEmail } from './voter-email';
 
 const event = '/api/public/events/k3Jd9';
+const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const evasVote: MyVote = { name: 'Eva', votes: { a: 'unavailable', b: 'available' } };
 const ana: SignedInAccount = { email: 'ana@example.com', name: 'Ana' };
 const luis: SignedInAccount = { email: 'luis@example.com', name: 'Luis' };
 const sent = { sent: true, resendAfterSeconds: 30 };
+const evas = { email: 'eva@example.com', token: 'evasevasevasevasevasev' };
+const luiss = { email: 'luis@example.com', token: 'luisluisluisluisluislu' };
 
 const alreadyVoted = { error: { code: 'ALREADY_VOTED', message: 'voted', details: [] } };
 const wrongCode = {
@@ -24,6 +27,9 @@ const unauthenticated = {
   error: { code: 'UNAUTHENTICATED', message: 'no session', details: [] },
 };
 const rateLimited = { error: { code: 'RATE_LIMITED', message: 'Too many', details: [] } };
+const tokenTaken = {
+  error: { code: 'VALIDATION_FAILED', message: 'taken', details: [{ code: 'VOTE_TOKEN_TAKEN' }] },
+};
 const votingClosed = { error: { code: 'VOTING_CLOSED', message: 'closed', details: [] } };
 
 function settle(): Promise<void> {
@@ -99,7 +105,9 @@ describe('VoterEmail', () => {
     await signingOut;
   }
 
-  async function request(path: 'voter-code' | 'voter-email'): Promise<TestRequest> {
+  async function request(
+    path: 'voter-code' | 'voter-email' | 'participations/mine',
+  ): Promise<TestRequest> {
     await settle();
     return httpTesting.expectOne(`${event}/${path}`);
   }
@@ -110,7 +118,7 @@ describe('VoterEmail', () => {
 
   async function confirmed(email: VoterEmail, vote: MyVote | null = null): Promise<void> {
     email.type('eva@example.com');
-    const confirming = email.confirm('eva@example.com', '482915');
+    const confirming = email.confirm(evas, '482915');
     (await request('voter-email')).flush({ vote });
     await confirming;
   }
@@ -168,6 +176,7 @@ describe('VoterEmail', () => {
       await expect(giving).resolves.toEqual({
         kind: 'codeSent',
         email: 'eva@example.com',
+        token: expect.stringMatching(TOKEN) as string,
         resendAfterSeconds: 30,
       });
       expect(email.shown().kind).toBe('field');
@@ -188,7 +197,7 @@ describe('VoterEmail', () => {
       const email = await voterEmail();
       email.type('eva@example.com');
 
-      const confirming = email.confirm('eva@example.com', '482915');
+      const confirming = email.confirm(evas, '482915');
       const confirmation = await request('voter-email');
       expect(confirmation.request.body).toEqual({ email: 'eva@example.com', code: '482915' });
       confirmation.flush({ vote: null });
@@ -203,7 +212,7 @@ describe('VoterEmail', () => {
       const email = await voterEmail();
       email.type('eva@example.com');
 
-      const confirming = email.confirm('eva@example.com', '482915');
+      const confirming = email.confirm(evas, '482915');
       (await request('voter-email')).flush({ vote: evasVote });
 
       await expect(confirming).resolves.toBe('found');
@@ -215,7 +224,7 @@ describe('VoterEmail', () => {
       const email = await voterEmail();
       email.type('eva@example.com');
 
-      const confirming = email.confirm('eva@example.com', '111111');
+      const confirming = email.confirm(evas, '111111');
       refuse(await request('voter-email'), 400, wrongCode);
 
       await expect(confirming).rejects.toMatchObject({ error: wrongCode });
@@ -342,6 +351,8 @@ describe('VoterEmail', () => {
       localStorage.setItem('qando.voteToken.k3Jd9', 'heldheldheldheldheldhe');
       const email = await voterEmail(ana);
       const giving = email.give();
+      (await request('participations/mine')).flush(evasVote);
+      refuse(await request('voter-email'), 400, tokenTaken);
       const confirmation = await request('voter-email');
       confirmation.flush({ vote: null });
       await giving;
@@ -368,6 +379,7 @@ describe('VoterEmail', () => {
       await expect(giving).resolves.toEqual({
         kind: 'codeSent',
         email: 'ana@example.com',
+        token: expect.stringMatching(TOKEN) as string,
         resendAfterSeconds: 30,
       });
       expect(email.shown()).toEqual({ kind: 'field', email: 'ana@example.com' });
@@ -465,7 +477,7 @@ describe('VoterEmail', () => {
     it('is not whose vote goes on', async () => {
       const email = await voterEmail();
       email.type('eva@example.com');
-      const confirming = email.confirm('eva@example.com', '482915');
+      const confirming = email.confirm(evas, '482915');
       const confirmation = await request('voter-email');
 
       await signIn(ana);
@@ -565,7 +577,7 @@ describe('VoterEmail', () => {
     const email = await voterEmail();
     email.ask();
     email.type('luis@example.com');
-    const confirming = email.confirm('luis@example.com', '482915');
+    const confirming = email.confirm(luiss, '482915');
     const confirmation = await request('voter-email');
     confirmation.flush({ vote: null });
     await confirming;
@@ -614,11 +626,11 @@ describe('VoterEmail', () => {
       return email;
     }
 
-    it('finds that vote with the session', async () => {
+    it('finds that vote', async () => {
       const email = await givenBySession();
 
       const reading = email.findVote();
-      (await request('voter-email')).flush({ vote: evasVote });
+      (await request('participations/mine')).flush(evasVote);
 
       await expect(reading).resolves.toBe(true);
       expect(email.shown()).toEqual({
@@ -633,7 +645,7 @@ describe('VoterEmail', () => {
       const email = await givenBySession();
 
       const reading = email.findVote();
-      refuse(await request('voter-email'), 500, {});
+      refuse(await request('participations/mine'), 500, {});
       await expect(reading).resolves.toBe(false);
 
       const giving = email.give();
@@ -701,7 +713,7 @@ describe('VoterEmail', () => {
 
     it('takes nothing of an email of the event before confirmed late', async () => {
       const email = await voterEmail();
-      const confirming = email.confirm('eva@example.com', '482915');
+      const confirming = email.confirm(evas, '482915');
       const confirmation = await request('voter-email');
 
       eventId.set('m8Qz2');

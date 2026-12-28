@@ -14,6 +14,7 @@ import {
   sendVoterCodeEndpoint,
 } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
+import { newCapabilityToken } from '../../core/api/capability-token';
 import { type RequestFailure, requestFailure } from '../../core/api/request-failure';
 import { Session } from '../../core/auth/session';
 import { markedSignedIn } from '../../core/auth/signed-in-mark';
@@ -47,6 +48,11 @@ export interface CodeSent {
   readonly kind: 'codeSent';
   /** As the API took it. */
   readonly email: string;
+  /**
+   * What the code confirms the email for: from then on the API takes it with any other code, as for
+   * an answer that was lost. It must go when the email is asked for again.
+   */
+  readonly token: string;
   readonly resendAfterSeconds: number;
 }
 
@@ -103,11 +109,6 @@ export class VoterEmail {
   });
   private readonly given: WritableSignal<Given>;
   private readonly failed: WritableSignal<Failed | null>;
-  /**
-   * Of the email asked for, its code not confirmed yet: tried again after a lost answer, which may
-   * have used up the code, the same token is answered all the same.
-   */
-  private readonly confirming: WritableSignal<EmailVote | null>;
 
   /** `asked`: the email in the field from the start, unless an account is signed in; null: none. */
   constructor(
@@ -137,10 +138,6 @@ export class VoterEmail {
       },
     });
     this.failed = linkedSignal<Given, Failed | null>({
-      source: this.given,
-      computation: () => null,
-    });
-    this.confirming = linkedSignal<Given, EmailVote | null>({
       source: this.given,
       computation: () => null,
     });
@@ -207,7 +204,8 @@ export class VoterEmail {
     const email = codeEmailSchema.parse(shown.email);
     try {
       const resendAfterSeconds = await this.sendCode(email);
-      return voter === this.voter() ? { kind: 'codeSent', email, resendAfterSeconds } : null;
+      if (voter !== this.voter()) return null;
+      return { kind: 'codeSent', email, token: newCapabilityToken(), resendAfterSeconds };
     } catch (error) {
       if (voter === this.voter()) this.failed.set({ of: 'code', error });
       throw error;
@@ -224,10 +222,12 @@ export class VoterEmail {
   }
 
   /** Null once somebody else votes, or the page has gone to another event. */
-  async confirm(email: string, code: string): Promise<Confirmed | null> {
+  async confirm(
+    { email, token }: Pick<CodeSent, 'email' | 'token'>,
+    code: string,
+  ): Promise<Confirmed | null> {
     const voter = this.voter();
-    const emailVote = this.confirming() ?? this.myVotes.byCode(voter.eventId, email);
-    this.confirming.set(emailVote);
+    const emailVote = this.myVotes.byCode(voter.eventId, email, token);
     const vote = await emailVote.confirm(code);
     if (voter !== this.voter()) return null;
     const found = vote !== null;
@@ -258,22 +258,12 @@ export class VoterEmail {
     const voter = this.voter();
     const given = this.given();
     if (given.kind !== 'confirmed') return false;
-    const vote = await this.voteFound(voter, given.emailVote);
+    const vote = await given.emailVote.read().catch(() => null);
     if (voter === this.voter()) {
       if (vote) this.given.set({ ...given, vote, found: true });
       else this.ask(given.email);
     }
     return vote !== null;
-  }
-
-  /** The account's is confirmed again, for the next send to replace it. */
-  private async voteFound(
-    { eventId, account }: Voter,
-    emailVote: EmailVote,
-  ): Promise<MyVote | null> {
-    if (account !== null) return emailVote.confirm().catch(() => null);
-    const stored = await this.myVotes.stored(eventId);
-    return stored.kind === 'voted' ? stored.vote : null;
   }
 
   /**

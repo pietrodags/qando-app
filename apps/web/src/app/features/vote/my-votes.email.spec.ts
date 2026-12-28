@@ -13,6 +13,7 @@ const earlier: MyVote = { name: 'Eva', votes: { a: 'unavailable', b: 'available'
 const participationId = '6f1c2a0e-0000-4000-8000-0000000000aa';
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const HELD = 'heldheldheldheldheldhe';
+const EVAS = 'evasevasevasevasevasev';
 const event = '/api/public/events/k3Jd9';
 const storageKey = 'qando.voteToken.k3Jd9';
 
@@ -54,7 +55,6 @@ describe('MyVotes, in an event that asks for the email', () => {
     return request.headers.get('x-vote-token') ?? '';
   }
 
-  /** Answers the token confirmed. */
   async function confirm(of: EmailVote, found: MyVote | null = null, code?: string) {
     const confirming = of.confirm(code);
     const request = await confirmation();
@@ -82,56 +82,72 @@ describe('MyVotes, in an event that asks for the email', () => {
     return { token: tokenOf(request), updated };
   }
 
-  /** The browser holds a token, whose vote the page reads as it opens. */
   async function open(votes: MyVotes, found: MyVote | null): Promise<void> {
     localStorage.setItem(storageKey, HELD);
     const reading = votes.stored('k3Jd9');
-    const read = httpTesting.expectOne(`${event}/participations/mine`);
-    if (found) read.flush(found);
-    else read.flush(forbidden, { status: 403, statusText: 'Forbidden' });
+    await answerRead(HELD, found);
     await reading;
   }
+
+  async function answerRead(token: string, found: MyVote | null | 'failed'): Promise<void> {
+    await settle();
+    const read = httpTesting.expectOne(`${event}/participations/mine`);
+    expect([read.request.method, tokenOf(read)]).toEqual(['GET', token]);
+    if (found === 'failed') read.flush({}, { status: 500, statusText: 'Failed' });
+    else if (found) read.flush(found);
+    else read.flush(forbidden, { status: 403, statusText: 'Forbidden' });
+  }
+
+  async function expectStored(votes: MyVotes, token: string): Promise<void> {
+    const reading = votes.stored('k3Jd9');
+    await answerRead(token, earlier);
+    await expect(reading).resolves.toEqual({ kind: 'voted', vote: earlier });
+  }
+
+  function takenOutElsewhere(token: string, eventId = 'k3Jd9'): void {
+    localStorage.clear();
+    const key = `qando.voteToken.${eventId}`;
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue: token, newValue: null }));
+  }
+
+  it.each<[string, (votes: MyVotes) => EmailVote, string | undefined]>([
+    ['by its code', (votes) => votes.byCode('k3Jd9', 'eva@example.com', EVAS), '482915'],
+    ['by the session', (votes) => votes.bySession('k3Jd9', 'ana@example.com'), undefined],
+  ])('reads the vote another device has sent since, confirmed %s', async (_case, of, code) => {
+    const emails = of(myVotes());
+    const token = await confirm(emails, null, code);
+
+    for (const found of [null, earlier]) {
+      const reading = emails.read();
+      await answerRead(token, found);
+      await expect(reading).resolves.toEqual(found);
+    }
+
+    await expect(edit(emails)).resolves.toEqual({ token, updated: true });
+  });
 
   describe('confirmed by its code', () => {
     const eva = 'eva@example.com';
 
-    it('is confirmed for a new token, whatever the browser holds', async () => {
+    it('is confirmed for the token it is given, whatever the browser holds', async () => {
       const votes = myVotes();
       await open(votes, earlier);
 
-      const confirming = votes.byCode('k3Jd9', eva).confirm('482915');
+      const confirming = votes.byCode('k3Jd9', eva, EVAS).confirm('482915');
       const request = await confirmation();
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ email: eva, code: '482915' });
-      expect(tokenOf(request)).toMatch(TOKEN);
-      expect(tokenOf(request)).not.toBe(HELD);
+      expect(tokenOf(request)).toBe(EVAS);
       request.flush({ vote: null });
 
       await expect(confirming).resolves.toBeNull();
-    });
-
-    it('has another token each time it is asked for: a code right once opens nothing later', async () => {
-      const votes = myVotes();
-      const first = await confirm(votes.byCode('k3Jd9', eva), null, '482915');
-
-      await expect(confirm(votes.byCode('k3Jd9', eva), null, '000000')).resolves.not.toBe(first);
-    });
-
-    it('keeps its token when it is tried again after a lost answer', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
-      const lost = evas.confirm('482915');
-      const first = await confirmation();
-      first.error(new ProgressEvent('error'));
-      await expect(lost).rejects.toBeDefined();
-
-      await expect(confirm(evas, null, '482915')).resolves.toBe(tokenOf(first));
     });
 
     it('leaves the browser what it holds until it has a vote', async () => {
       const votes = myVotes();
       await open(votes, earlier);
 
-      await confirm(votes.byCode('k3Jd9', eva), null, '482915');
+      await confirm(votes.byCode('k3Jd9', eva, EVAS), null, '482915');
 
       expect(localStorage.getItem(storageKey)).toBe(HELD);
       const reading = votes.stored('k3Jd9');
@@ -142,7 +158,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     });
 
     it('gives the browser its token as its vote is found, which the next send replaces', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
+      const evas = myVotes().byCode('k3Jd9', eva, EVAS);
 
       const token = await confirm(evas, earlier, '482915');
 
@@ -151,7 +167,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     });
 
     it('gives the browser its token as its vote is sent, before the answer that may be lost', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
+      const evas = myVotes().byCode('k3Jd9', eva, EVAS);
       const token = await confirm(evas, null, '482915');
 
       const sent = evas.cast(vote);
@@ -164,7 +180,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     });
 
     it('casts its first vote in one request, and edits it from then on', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
+      const evas = myVotes().byCode('k3Jd9', eva, EVAS);
       const token = await confirm(evas, null, '482915');
 
       await expect(cast(evas)).resolves.toEqual({ token, updated: false });
@@ -172,7 +188,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     });
 
     it('replaces no vote that another device sent meanwhile', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
+      const evas = myVotes().byCode('k3Jd9', eva, EVAS);
       await confirm(evas, null, '482915');
 
       for (const status of [500, 409]) {
@@ -186,7 +202,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     });
 
     it('edits the vote of its own token, whose answer was lost', async () => {
-      const evas = myVotes().byCode('k3Jd9', eva);
+      const evas = myVotes().byCode('k3Jd9', eva, EVAS);
       const token = await confirm(evas, null, '482915');
 
       const sent = evas.cast(vote);
@@ -210,7 +226,7 @@ describe('MyVotes, in an event that asks for the email', () => {
         .flush(forbidden, { status: 403, statusText: 'Forbidden' });
       await expect(reading).resolves.toEqual({ kind: 'unknownLink' });
 
-      const evas = votes.byCode('k3Jd9', eva);
+      const evas = votes.byCode('k3Jd9', eva, EVAS);
       const token = await confirm(evas, null, '482915');
       await cast(evas);
 
@@ -274,29 +290,58 @@ describe('MyVotes, in an event that asks for the email', () => {
       await expect(edit(anas)).resolves.toEqual({ token, updated: true });
     });
 
-    it('leaves alone the vote that the browser holds of somebody else', async () => {
-      const votes = myVotes();
-      await open(votes, earlier);
-
-      const anas = votes.bySession('k3Jd9', ana);
-      const confirming = anas.confirm();
+    async function leftAlone(votes: MyVotes, anas: EmailVote, confirming: Promise<MyVote | null>) {
       const first = await confirmation();
       expect(tokenOf(first)).toBe(HELD);
       first.flush(taken, { status: 400, statusText: 'Bad Request' });
       const second = await confirmation();
       expect(second.request.body).toEqual({ email: ana });
       second.flush({ vote: null });
-      await confirming;
+      await expect(confirming).resolves.toBeNull();
       expect(tokenOf(second)).toMatch(TOKEN);
       expect(tokenOf(second)).not.toBe(HELD);
       await expect(cast(anas)).resolves.toEqual({ token: tokenOf(second), updated: false });
 
       expect(localStorage.getItem(storageKey)).toBe(HELD);
+      await expectStored(votes, HELD);
+    }
+
+    it('leaves alone the vote that the browser holds of somebody else', async () => {
+      const votes = myVotes();
+      await open(votes, earlier);
+      const anas = votes.bySession('k3Jd9', ana);
+
+      await leftAlone(votes, anas, anas.confirm());
+    });
+
+    it('leaves alone the one that another tab has stored since', async () => {
+      const votes = myVotes();
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+      localStorage.setItem(storageKey, HELD);
+      const anas = votes.bySession('k3Jd9', ana);
+
+      const confirming = anas.confirm();
+      await answerRead(HELD, earlier);
+
+      await leftAlone(votes, anas, confirming);
+    });
+
+    it('is not confirmed while the vote that the browser holds cannot be read', async () => {
+      const votes = myVotes();
+      localStorage.setItem(storageKey, HELD);
       const reading = votes.stored('k3Jd9');
-      const read = httpTesting.expectOne(`${event}/participations/mine`);
-      expect(tokenOf(read)).toBe(HELD);
-      read.flush(earlier);
-      await reading;
+      await answerRead(HELD, 'failed');
+      await expect(reading).resolves.toEqual({ kind: 'unread' });
+      const anas = votes.bySession('k3Jd9', ana);
+
+      const refused = anas.confirm();
+      await answerRead(HELD, 'failed');
+      await expect(refused).rejects.toMatchObject({ status: 500 });
+      expect(localStorage.getItem(storageKey)).toBe(HELD);
+
+      const confirming = anas.confirm();
+      await answerRead(HELD, earlier);
+      await leftAlone(votes, anas, confirming);
     });
 
     it('takes from the browser the vote it had sent with a code, as it sends it again', async () => {
@@ -316,7 +361,12 @@ describe('MyVotes, in an event that asks for the email', () => {
       const votes = myVotes();
       await open(votes, null);
 
-      await expect(confirm(votes.bySession('k3Jd9', ana))).resolves.not.toBe(HELD);
+      const confirming = votes.bySession('k3Jd9', ana).confirm();
+      await answerRead(HELD, null);
+      const request = await confirmation();
+      expect(tokenOf(request)).not.toBe(HELD);
+      request.flush({ vote: null });
+      await confirming;
 
       expect(localStorage).toHaveLength(0);
       await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
@@ -332,6 +382,45 @@ describe('MyVotes, in an event that asks for the email', () => {
       await edit(anas);
 
       expect(localStorage.getItem(storageKey)).toBe('other-tab-token-000000');
+    });
+
+    it('forgets the vote that another tab has taken from the browser', async () => {
+      const votes = myVotes();
+      await open(votes, earlier);
+
+      takenOutElsewhere(HELD);
+
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+    });
+
+    it.each<[string, () => void]>([
+      [
+        'takes out another vote',
+        () => {
+          takenOutElsewhere(EVAS);
+        },
+      ],
+      [
+        'takes out the vote of another event',
+        () => {
+          takenOutElsewhere(HELD, 'm8Qz2');
+        },
+      ],
+      [
+        'stores another vote',
+        () => {
+          const [key, newValue] = [storageKey, EVAS];
+          window.dispatchEvent(new StorageEvent('storage', { key, oldValue: HELD, newValue }));
+        },
+      ],
+    ])('goes on with its vote when another tab %s', async (_case, elsewhere) => {
+      const votes = myVotes();
+      await open(votes, earlier);
+      localStorage.clear();
+
+      elsewhere();
+
+      await expectStored(votes, HELD);
     });
 
     it('is not confirmed when the API fails', async () => {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Service, inject } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import {
   accountVoteEndpoint,
   castVoteEndpoint,
@@ -33,6 +33,8 @@ export interface CastVote {
 export interface EmailVote {
   /** The vote the email has in the event; null: none. Without `code`, by the session. */
   confirm(code?: string): Promise<MyVote | null>;
+  /** Once confirmed: another device may have sent one since. */
+  read(): Promise<MyVote | null>;
   cast(vote: CastVoteBody): Promise<CastVote>;
 }
 
@@ -52,7 +54,8 @@ export type StoredVote =
  * retry, a double click or a reload after a lost answer sends the same token and the API stores one
  * vote. The API says when it had one already (its answer was lost, or another tab sent it), which
  * is then edited: the answers sent last stand. Only a private link's vote and one the voter knows
- * of are edited at once.
+ * of are edited at once. An account's token is kept nowhere (`bySession`): after a reload, only
+ * the API's one vote for each email keeps its vote single.
  */
 @Service()
 export class MyVotes {
@@ -70,6 +73,20 @@ export class MyVotes {
    * not shown (undefined when unread or anonymous).
    */
   private readonly unshown = new Map<string, { token: string | null; name: string | undefined }>();
+
+  constructor() {
+    // Another tab takes the vote out of the browser as its account sends it again.
+    const takenOut = ({ key, oldValue, newValue }: StorageEvent): void => {
+      for (const [eventId, token] of this.used) {
+        const removed = key === storageKey(eventId) && newValue === null;
+        if (removed && oldValue === token) this.used.delete(eventId);
+      }
+    };
+    window.addEventListener('storage', takenOut);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('storage', takenOut);
+    });
+  }
 
   /**
    * The token of a private link opened on this page. Once it is found to hold a vote of the event
@@ -89,25 +106,21 @@ export class MyVotes {
     if (link === null) return this.unknownLink(eventId);
     const token = link ?? this.used.get(eventId) ?? readStored(eventId);
     if (token === null) return { kind: 'none' };
+    let vote: MyVote | null;
     try {
-      const vote = await this.api.send(myVoteEndpoint, {
-        params: { id: eventId },
-        headers: { 'x-vote-token': token },
-      });
-      this.take(eventId, token);
-      this.existing.add(token);
-      return { kind: 'voted', vote };
-    } catch (error) {
-      if (link === undefined) {
-        this.take(eventId, token);
-      } else if (error instanceof HttpErrorResponse && error.status === 403) {
-        this.links.set(eventId, null);
-        return this.unknownLink(eventId);
-      }
-      return error instanceof HttpErrorResponse && error.status === 403
-        ? { kind: 'none' }
-        : { kind: 'unread' };
+      vote = await this.voteOf(eventId, token);
+    } catch {
+      if (link === undefined) this.take(eventId, token);
+      return { kind: 'unread' };
     }
+    if (vote === null && link !== undefined) {
+      this.links.set(eventId, null);
+      return this.unknownLink(eventId);
+    }
+    this.take(eventId, token);
+    if (vote === null) return { kind: 'none' };
+    this.existing.add(token);
+    return { kind: 'voted', vote };
   }
 
   /**
@@ -125,12 +138,11 @@ export class MyVotes {
   }
 
   /**
-   * Of an email confirmed by its code. The browser holds its token only once the email has a vote,
-   * found or as it is sent: its account may sign in before, and the vote sent then would show once
-   * the session has ended.
+   * Of an email confirmed by its code, for the token of the time it was asked for. The browser
+   * holds the token only once the email has a vote, found or as it is sent: until then it goes on
+   * holding the vote of whoever voted here before.
    */
-  byCode(eventId: string, email: string): EmailVote {
-    const token = newCapabilityToken();
+  byCode(eventId: string, email: string, token: string): EmailVote {
     return {
       confirm: async (code) => {
         this.links.delete(eventId);
@@ -138,6 +150,7 @@ export class MyVotes {
         if (vote !== null) this.hold(eventId, token);
         return vote;
       },
+      read: () => this.read(eventId, token),
       cast: (vote) => {
         this.hold(eventId, token);
         return this.send(eventId, token, vote);
@@ -147,23 +160,26 @@ export class MyVotes {
 
   /**
    * Of the account signed in, confirmed by its session. The browser goes on holding the vote of
-   * somebody else, but not a token this very email may have confirmed: the vote sent now would show
-   * once the session has ended.
+   * somebody else, but one that this very email had sent with a code goes from it as it is sent
+   * again: it would show once the session has ended.
    */
   bySession(eventId: string, email: string): EmailVote {
-    const held = this.used.get(eventId) ?? readStored(eventId);
     let token = newCapabilityToken();
-    // Whose the token is, the API says as it is asked to confirm this email; but it would confirm
-    // it for one that is nobody's.
-    if (held !== null && this.existing.has(held)) token = held;
-    else if (held !== null) this.release(eventId, held);
     return {
-      confirm: () =>
-        this.confirm(eventId, token, email).catch((error: unknown) => {
-          if (!tokenTaken(error)) throw error;
-          token = newCapabilityToken();
-          return this.confirm(eventId, token, email);
-        }),
+      confirm: async () => {
+        const held = await this.heldWithVote(eventId);
+        if (held !== null) {
+          try {
+            const vote = await this.confirm(eventId, held, email);
+            token = held;
+            return vote;
+          } catch (error) {
+            if (!tokenTaken(error)) throw error;
+          }
+        }
+        return this.confirm(eventId, token, email);
+      },
+      read: () => this.read(eventId, token),
       cast: (vote) => {
         this.release(eventId, token);
         return this.send(eventId, token, vote);
@@ -171,7 +187,6 @@ export class MyVotes {
     };
   }
 
-  /** The browser's vote. */
   async cast(eventId: string, vote: CastVoteBody): Promise<CastVote> {
     const link = this.links.get(eventId);
     if (typeof link === 'string') {
@@ -217,6 +232,37 @@ export class MyVotes {
     return vote;
   }
 
+  /** Null: it holds none. Rejects when it cannot be read. */
+  private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
+    try {
+      return await this.api.send(myVoteEndpoint, {
+        params: { id: eventId },
+        headers: { 'x-vote-token': token },
+      });
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 403) return null;
+      throw error;
+    }
+  }
+
+  private async read(eventId: string, token: string): Promise<MyVote | null> {
+    const vote = await this.voteOf(eventId, token);
+    if (vote !== null) this.existing.add(token);
+    return vote;
+  }
+
+  /**
+   * The token the browser holds, when it holds a vote. One without is dropped: a code may have
+   * confirmed it for the account's email, whose vote it would then show.
+   */
+  private async heldWithVote(eventId: string): Promise<string | null> {
+    const held = this.used.get(eventId) ?? readStored(eventId);
+    if (held === null || this.existing.has(held)) return held;
+    if ((await this.voteOf(eventId, held)) !== null) return held;
+    this.release(eventId, held);
+    return null;
+  }
+
   private hold(eventId: string, token: string): void {
     store(eventId, token);
     this.used.set(eventId, token);
@@ -249,11 +295,8 @@ export class MyVotes {
     this.unshown.set(eventId, { token, name: undefined });
     if (token === null) return;
     try {
-      const { name } = await this.api.send(myVoteEndpoint, {
-        params: { id: eventId },
-        headers: { 'x-vote-token': token },
-      });
-      this.unshown.set(eventId, { token, name });
+      const vote = await this.voteOf(eventId, token);
+      this.unshown.set(eventId, { token, name: vote?.name });
     } catch {
       // Unread, it is never edited: the vote is cast anew.
     }
@@ -312,7 +355,6 @@ function request(eventId: string, token: string, vote: CastVoteBody) {
   return { params: { id: eventId }, headers: { 'x-vote-token': token }, body: vote };
 }
 
-/** By another email: the token is then somebody else's. */
 function tokenTaken(error: unknown): boolean {
   const refused = apiError(confirmEmailEndpoint, error);
   if (refused?.status !== 400 || refused.body.error.code !== 'VALIDATION_FAILED') return false;

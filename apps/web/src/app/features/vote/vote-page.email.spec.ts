@@ -520,6 +520,40 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(text()).toContain('Tu voto no ha llegado a tiempo:');
     });
 
+    it.each<[string, () => Promise<void>]>([
+      ['as the code is asked for', () => refuse('/voter-code', 409, refusals.closed)],
+      [
+        'as the code is checked',
+        async () => {
+          await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+          await type('sign-in-code', '482915');
+          await refuse('/voter-email', 409, refusals.closed);
+        },
+      ],
+    ])('says that the vote it had shown stands when voting has closed %s', async (_case, close) => {
+      await open({ account: ana, accountVote: evasVote });
+      await press(quick);
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+
+      await close();
+      (await request('')).flush({ ...cenaConEmail, state: 'closed' });
+      await settle();
+
+      expect(text()).toContain('se mantiene el voto que enviaste antes');
+    });
+
+    it('is sent with the name corrected while its email was being confirmed', async () => {
+      await open({ account: ana });
+      await press(quick);
+
+      await type('voter-name', 'Ana García');
+      await answer('/voter-email', { vote: null });
+
+      const sent = await answer('/participations', { participationId }, 201);
+      expect(sent.body).toMatchObject({ name: 'Ana García' });
+    });
+
     it('says that the email could not be confirmed', async () => {
       await open({ account: ana });
 
@@ -631,6 +665,24 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(toast()).toBe('No se ha podido cerrar sesión. Inténtalo de nuevo.');
       expect(field('voter-name')?.value).toBe('Ana');
       expect(text()).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
+    });
+
+    it('goes back to the button when the session could not be ended', async () => {
+      await open({ account: ana });
+      const pressed = button(/Cerrar sesión/);
+      pressed.focus();
+      pressed.click();
+      await settle();
+      expect(pressed.disabled).toBe(true);
+      // The browser takes the focus off a button that is off; here only another element can.
+      field('voter-name')?.focus();
+      field('voter-name')?.blur();
+
+      httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(pressed);
     });
   });
 
@@ -797,10 +849,10 @@ describe('VotePage, in an event that asks for the email', () => {
       await press(quick);
       await answer('/voter-email', { vote: null });
       await refuse('/participations', 409, refusals.alreadyVoted);
-      const reading = await request('/voter-email');
+      const reading = await request('/participations/mine');
 
       await signOutElsewhere();
-      reading.flush({}, { status: 401, statusText: 'Unauthorized' });
+      reading.flush({}, { status: 403, statusText: 'Forbidden' });
       await settle();
 
       expect(text()).not.toContain('No se ha podido enviar tu voto.');
@@ -1089,6 +1141,22 @@ describe('VotePage, in an event that asks for the email', () => {
       await answer('/voter-email', { vote: null });
       const sent = await answer('/participations', { participationId }, 201);
       expect(sent.body).toMatchObject({ name: 'Eva', votes: { [optionId]: 'available' } });
+    });
+
+    it('takes the right code again after its answer was lost', async () => {
+      await open();
+      await askCode(quick);
+      await type('sign-in-code', '482915');
+      const lost = await request('/voter-email');
+      lost.error(new ProgressEvent('error'));
+      await settle();
+
+      await reload();
+      await type('sign-in-code', '482915');
+      const again = await answer('/voter-email', { vote: null });
+
+      expect(again.headers.get('x-vote-token')).toBe(lost.request.headers.get('x-vote-token'));
+      await answer('/participations', { participationId }, 201);
     });
 
     it('is of the voter who asked for it, not of the vote the browser holds', async () => {

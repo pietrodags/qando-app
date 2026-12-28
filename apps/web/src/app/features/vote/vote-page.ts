@@ -40,7 +40,7 @@ import { type CodeSent, type EmailShown, type Voter, VoterEmail } from './voter-
 
 type Way = 'quick' | 'confirmed';
 
-interface CodeWait extends Omit<CodeSent, 'kind'> {
+interface CodeWait extends Omit<CodeSent, 'kind' | 'token'> {
   readonly actions: CodeActions;
 }
 
@@ -62,7 +62,8 @@ type Refusal =
 
 /**
  * The router keeps the page when the route goes to another event, and somebody else may sign in or
- * out on it: what a request leaves is kept with its `Voter`, and dropped once another one votes.
+ * out on it: what a request leaves is kept with its `Voter`, for the next one not to be told what
+ * became of another's vote.
  */
 @Component({
   selector: 'app-vote-page',
@@ -207,9 +208,10 @@ export class VotePage {
     },
   });
   /**
-   * Without a vote, it goes with the account's until another is typed or a choice is pressed. The
-   * one typed stays as the account signs out, as it may be of who asked for it, and goes as another
-   * account signs in.
+   * Without a vote, it goes with the account's until another is typed or a choice is pressed. A
+   * vote found with another name since it was shown, as a choice goes on to replace it, changes
+   * nothing. The one typed stays as the account signs out, as it may be of who asked for it, and
+   * goes as another account signs in.
    */
   protected readonly name: WritableSignal<string> = linkedSignal<
     {
@@ -234,9 +236,10 @@ export class VotePage {
       }
       const before = previous.source;
       const typed = previous.value !== (before.vote ?? before.account);
+      const seen = vote === before.vote || (shown.kind === 'account' && !shown.found);
       const stays =
         voter === before.voter
-          ? (typed || chosen) && vote === before.vote
+          ? (chosen && seen) || (typed && vote === before.vote)
           : isEmailOf(before.voter, shown) || (typed && voter.account === null);
       return stays ? previous.value : (vote ?? account);
     },
@@ -295,8 +298,14 @@ export class VotePage {
     const pressed = document.activeElement;
     if (this.asksEmail()) await this.giveEmail(eventId, choice);
     else await this.goOn(choice);
-    // The browser takes the focus off a button that is off, but only as it draws it: a quick answer
-    // finds it still there.
+    this.focusAgain(pressed, eventId);
+  }
+
+  /**
+   * The browser takes the focus off a button that is off, but only as it draws it: a quick answer
+   * finds it still there.
+   */
+  private focusAgain(pressed: Element | null, eventId: string): void {
     this.onceRendered(() => {
       const focused = document.activeElement;
       if (!this.staysInStep1(eventId)) return;
@@ -307,22 +316,20 @@ export class VotePage {
   }
 
   private async giveEmail(eventId: string, choice: Choice): Promise<void> {
-    const [voter, name] = [this.voterEmail.voter(), this.name()];
+    const voter = this.voterEmail.voter();
+    // Read before the session may be found ended, which leaves the account's vote behind.
+    const late = this.voterEmail.vote() ? 'lateEdit' : 'lateVote';
     this.sending.set(true);
     this.refusedFor.set(null);
     this.failed.set(null);
     try {
       const given = await this.voterEmail.give();
-      if (given?.kind === 'codeSent') this.askCode(eventId, given, choice);
-      else if (given?.kind === 'ready') {
-        // The vote it replaces may have got another name since it was shown.
-        this.name.set(name);
-        await this.goOn(choice);
-      }
+      if (given?.kind === 'codeSent') this.askCode(eventId, given, choice, late);
+      else if (given?.kind === 'ready') await this.goOn(choice);
     } catch (error) {
       // Any other failure is the email's, which step 1 tells.
       const still = isEmailOf(voter, this.voterEmail.shown());
-      await this.refuse(still ? this.voterEmail.voter() : voter, error, 'lateVote');
+      await this.refuse(still ? this.voterEmail.voter() : voter, error, late);
     } finally {
       this.sending.set(false);
     }
@@ -338,11 +345,13 @@ export class VotePage {
   }
 
   protected async signOut(): Promise<void> {
+    const [pressed, eventId] = [document.activeElement, this.eventId()];
     // Meanwhile the session stands: a choice would send the vote as the account's.
     this.sending.set(true);
     const signedOut = await this.signingOut.ask();
     this.sending.set(false);
     if (signedOut) this.onceRendered(() => this.welcome()?.focusFirstEmpty());
+    else this.focusAgain(pressed, eventId);
   }
 
   protected correctEmail(email: string): void {
@@ -356,18 +365,23 @@ export class VotePage {
     void this.send(this.answers(), 'confirmed');
   }
 
-  private askCode(eventId: string, { email, resendAfterSeconds }: CodeSent, choice: Choice): void {
+  private askCode(
+    eventId: string,
+    { email, token, resendAfterSeconds }: CodeSent,
+    choice: Choice,
+    late: LateNotice,
+  ): void {
     const resendAt = Date.now() + resendAfterSeconds * 1000;
-    const kept = { name: this.name(), email, choice, resendAt };
+    const kept = { name: this.name(), email, token, choice, resendAt };
     keepCode(eventId, kept);
-    this.code.set(this.waitFor(this.voterEmail.voter(), kept));
+    this.code.set(this.waitFor(this.voterEmail.voter(), kept, late));
   }
 
-  private waitFor(voter: Voter, kept: KeptCode): CodeWait {
+  private waitFor(voter: Voter, kept: KeptCode, late: LateNotice = 'lateVote'): CodeWait {
     const { eventId } = voter;
     const orCard = <T>(request: Promise<T>): Promise<T> =>
       request.catch(async (error: unknown) => {
-        if (await this.refuse(voter, error, 'lateVote')) forgetCode(eventId);
+        if (await this.refuse(voter, error, late)) forgetCode(eventId);
         throw error;
       });
     return {
@@ -381,7 +395,7 @@ export class VotePage {
   }
 
   private async useCode(eventId: string, code: string, kept: KeptCode): Promise<void> {
-    const confirmed = await this.voterEmail.confirm(kept.email, code);
+    const confirmed = await this.voterEmail.confirm(kept, code);
     forgetCode(eventId);
     if (confirmed === null) return;
     if (confirmed === 'ready') await this.goOn(kept.choice);
