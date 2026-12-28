@@ -24,6 +24,7 @@ import {
   type Participations,
   type StoredVotingEvent,
 } from './participations.js';
+import { mailboxOf } from './voter-fingerprints.js';
 
 /**
  * Port to the codes that confirm a voter's email. They follow the rules of signing in's (10
@@ -159,7 +160,8 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
         response.status(409).json(votingClosedBody);
         return;
       }
-      await sendCode(response, email, () => codes.send(fingerprintOf(event.id, email), email));
+      const voter = fingerprintOf(event.id, email);
+      await sendCode(response, mailboxOf(email), () => codes.send(voter, email));
     },
   );
 

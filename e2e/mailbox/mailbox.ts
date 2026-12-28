@@ -30,10 +30,19 @@ export class Mailbox {
   addressOf(named: string): string {
     const known = this.#own.get(named);
     if (known) return known;
-    const at = named.lastIndexOf('@');
-    const own = `${named.slice(0, at)}.${randomBytes(4).toString('hex')}${named.slice(at)}`;
+    const own = this.#newAddressOf(named);
     this.#own.set(named, own);
     return own;
+  }
+
+  #newAddressOf(named: string): string {
+    const at = named.lastIndexOf('@');
+    const plus = named.indexOf('+');
+    if (plus === -1) {
+      return `${named.slice(0, at)}.${randomBytes(4).toString('hex')}${named.slice(at)}`;
+    }
+    const withoutTag = this.addressOf(named.slice(0, plus) + named.slice(at));
+    return withoutTag.replace('@', `${named.slice(plus, at)}@`);
   }
 
   get addresses(): string[] {

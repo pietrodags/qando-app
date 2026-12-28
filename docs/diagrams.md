@@ -156,7 +156,7 @@ erDiagram
 
 `VERIFICATION` (sign-in codes and voters' codes) has no relation: a sign-in code belongs to an email that may have no account yet, a voter's code to an email in one event, named by its fingerprint. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner, or gives them to the account it is joined to. The ones cancelled before owners were kept have none.
 
-`EMAIL_PROOF` says which email a vote-edit token has confirmed in an event; it has no key to `PARTICIPATION`, as an email is confirmed before it votes, by as many tokens as devices it is used from, and each of them reads and edits the one vote with that `email_fingerprint`. The fingerprint is a keyed hash of the event and the email; the voter's email itself is not stored.
+`EMAIL_PROOF` says which email a vote-edit token has confirmed in an event; it has no key to `PARTICIPATION`, as an email is confirmed before it votes, by as many tokens as devices it is used from, and each of them reads and edits the one vote with that `email_fingerprint`. The fingerprint is a keyed hash of the event and the email, the same for the ways of writing one mailbox (`eva+cena@…`); the voter's email itself is not stored.
 
 **Constraints**
 

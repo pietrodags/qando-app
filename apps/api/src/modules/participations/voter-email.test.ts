@@ -17,7 +17,7 @@ import {
 import type { CodeDelivery } from '../auth/code-sending.js';
 import type { CodeRefusal } from '../auth/sign-in.js';
 import type { PublicEventLookup, StoredPublicEvent } from '../public-events/public-events.js';
-import type { Ballot } from './participations.js';
+import type { Ballot, StoredParticipation } from './participations.js';
 import type { VoterCodes } from './voter-email.js';
 
 const july6Id = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
@@ -246,6 +246,24 @@ describe('POST /api/public/events/:id/voter-code', () => {
 
     expect((await sendCode({ email: eva }, 'cena')).status).toBe(429);
     expect(sent).toHaveLength(5);
+  });
+
+  it('counts the codes of one mailbox together, however its email is written', async () => {
+    const { sendCode, sent } = setUp();
+    await sendCode({ email: eva });
+
+    const another = await sendCode({ email: 'eva+cena@example.com' });
+
+    expect(another.status).toBe(429);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('sends the code to the email as it was written', async () => {
+    const { sendCode, sent } = setUp();
+
+    await sendCode({ email: 'eva+cena@example.com' });
+
+    expect(sent.map(({ email }) => email)).toEqual(['eva+cena@example.com']);
   });
 
   it('answers 100 requests an hour from one address, whatever the email', async () => {
@@ -569,6 +587,38 @@ describe('a vote in an event that asks for the email', () => {
     expect(again.status).toBe(201);
     expect(again.body).toEqual({ ...(first.body as object), repeated: true });
     expect(participations).toHaveLength(1);
+  });
+
+  it('gets the first answer when the first send is stored just after it was looked for', async () => {
+    const dependencies = testDependencies({ publicEvents: { cena: found(cena()) } });
+    const stored: StoredParticipation = {
+      id: 'the first',
+      eventId: 'cena',
+      vote: { name: 'Eva', votes: { [july6Id]: 'available', [july10Id]: 'preferred' } },
+    };
+    let looks = 0;
+    const app = createApp({
+      ...dependencies,
+      participations: {
+        transaction: (work) =>
+          dependencies.participations.transaction((ballot) =>
+            work({
+              ...ballot,
+              proof: () => Promise.resolve({ eventId: 'cena', emailFingerprint: 'eva' }),
+              participation: () => Promise.resolve((looks += 1) === 1 ? undefined : stored),
+              participationOf: () => Promise.resolve(stored),
+            }),
+          ),
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/public/events/cena/participations')
+      .set('X-Vote-Token', token())
+      .send(evasVote);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ participationId: 'the first', repeated: true });
   });
 
   it('needs a name', async () => {

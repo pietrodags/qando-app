@@ -127,20 +127,26 @@ async function castVote(
 
     const earlier = await ballot.participation(tokenHash);
     if (earlier) return repeatedCast(earlier, event);
+    // The vote that stands in the way may be of this very token, sent twice at once and stored
+    // since the look above.
+    const castMeanwhile = async () => {
+      const meanwhile = await ballot.participation(tokenHash);
+      return meanwhile ? repeatedCast(meanwhile, event) : ({ status: 'already-voted' } as const);
+    };
 
     let email: string | undefined;
     if (event.voterIdentity === 'verified') {
       email = await emailConfirmedIn(ballot, event, tokenHash);
       if (email === undefined) return { status: 'email-not-confirmed' };
-      if (await ballot.participationOf(event.id, email)) return { status: 'already-voted' };
+      if (await ballot.participationOf(event.id, email)) return castMeanwhile();
     }
 
     const accepted = accept(event, now(), input);
     if (accepted.status !== 'valid') return accepted;
     const participationId = await ballot.add(event.id, tokenHash, accepted.vote, email);
-    if (participationId !== undefined) return { status: 'cast', answer: { participationId } };
-    const meanwhile = await ballot.participation(tokenHash);
-    return meanwhile ? repeatedCast(meanwhile, event) : { status: 'already-voted' };
+    return participationId === undefined
+      ? castMeanwhile()
+      : { status: 'cast', answer: { participationId } };
   });
 }
 
