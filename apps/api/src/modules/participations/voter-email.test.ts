@@ -248,6 +248,24 @@ describe('POST /api/public/events/:id/voter-code', () => {
     expect(sent).toHaveLength(5);
   });
 
+  it('counts the codes of one mailbox together, however its email is written', async () => {
+    const { sendCode, sent } = setUp();
+    await sendCode({ email: eva });
+
+    const another = await sendCode({ email: 'eva+cena@example.com' });
+
+    expect(another.status).toBe(429);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('sends the code to the email as it was written', async () => {
+    const { sendCode, sent } = setUp();
+
+    await sendCode({ email: 'eva+cena@example.com' });
+
+    expect(sent.map(({ email }) => email)).toEqual(['eva+cena@example.com']);
+  });
+
   it('answers 100 requests an hour from one address, whatever the email', async () => {
     const { sendCode } = setUp();
     let asked = 0;
