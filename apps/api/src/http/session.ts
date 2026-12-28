@@ -140,7 +140,7 @@ export function signedInEmail(request: Request): string | undefined {
 
 type UnauthenticatedBody = z.infer<typeof unauthenticatedSchema>;
 
-/** The route then reads its account with `signedInAccountId`. */
+/** The route then reads its account with `signedInAccountId` or `signedInAccountEmail`. */
 export function signedInOnly(sessions: Sessions): RequestHandler[] {
   const refuseWithoutSession: RequestHandler = (
     request,
@@ -163,7 +163,16 @@ export function signedInOnly(sessions: Sessions): RequestHandler[] {
  * nobody.
  */
 export function signedInAccountId(request: Request): string {
-  const account = signedInAccount(request);
+  return accountOf(request).id;
+}
+
+/** Throws as `signedInAccountId` does. */
+export function signedInAccountEmail(request: Request): string {
+  return accountOf(request).email;
+}
+
+function accountOf(request: Request): SessionAccount {
+  const account = accounts.get(request);
   if (account === undefined) throw new Error('The route reads an account without signedInOnly');
   return account;
 }

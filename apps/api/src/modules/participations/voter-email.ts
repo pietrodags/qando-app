@@ -15,7 +15,14 @@ import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
-import { ownPagesOnly, sessionReader, signedInEmail, type Sessions } from '../../http/session.js';
+import {
+  ownPagesOnly,
+  sessionReader,
+  signedInAccountEmail,
+  signedInEmail,
+  signedInOnly,
+  type Sessions,
+} from '../../http/session.js';
 import { codeSending, type CodeDelivery } from '../auth/code-sending.js';
 import { codeRefusalBody, type CodeRefusal } from '../auth/sign-in.js';
 import {
@@ -229,7 +236,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
   router.get(
     routePath(accountVoteEndpoint),
     noStore,
-    ...sessionReader(sessions),
+    ...signedInOnly(sessions),
     async (
       request,
       response: Response<AccountVote | ErrorResponse<typeof accountVoteEndpoint>['body']>,
@@ -239,13 +246,7 @@ export function voterEmailRouter(dependencies: VoterEmailDependencies): Router {
         response.status(400).json(contractBroken(read.problems));
         return;
       }
-      const email = signedInEmail(request);
-      if (email === undefined) {
-        response.status(401).json({
-          error: { code: 'UNAUTHENTICATED', message: 'This request needs a session', details: [] },
-        });
-        return;
-      }
+      const email = signedInAccountEmail(request);
       const outcome = await participations.transaction(async (ballot) => {
         const lookup = await eventAskingForEmail(ballot, read.params.id);
         if (lookup.status !== 'found') return lookup;

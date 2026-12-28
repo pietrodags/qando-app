@@ -449,6 +449,20 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(text()).toContain('¡Hecho!');
     });
 
+    it.each([
+      ['has another name', { ...evasVote, name: 'Ana' }, '/participations/mine'],
+      ['was deleted', null, '/participations'],
+    ] as const)('sends the name typed though its vote %s since', async (_how, now, path) => {
+      await open({ account: ana, accountVote: { ...evasVote, name: 'Ana R.' } });
+      await type('voter-name', 'Ana García');
+
+      await press(quick);
+      await answer('/voter-email', { vote: now });
+      const vote = await answer(path, now ?? { participationId }, now ? 200 : 201);
+
+      expect(vote.body).toMatchObject({ name: 'Ana García' });
+    });
+
     it('shows the vote found only as the email is confirmed, before it is replaced', async () => {
       await open({ account: ana });
 
@@ -609,6 +623,17 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-name')?.value).toBe('Ana María');
     });
 
+    it('asks for the email of whoever comes next, not for the vote the browser holds', async () => {
+      await open({ account: ana, vote: evasVote });
+      await type('voter-name', 'Ana María');
+
+      await signOutElsewhere();
+
+      expect(notice()).toBeUndefined();
+      expect(field('voter-name')?.value).toBe('Ana María');
+      expect(field('voter-email')?.value).toBe('');
+    });
+
     it('goes back from the calendar to step 1, the answers with it, as the account signs out', async () => {
       await open({ account: ana });
       await press(choose);
@@ -677,6 +702,78 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(step()).toBe('paso 1');
       expect(field('voter-name')?.value).toBe('');
       expect(field('voter-email')?.value).toBe('');
+    });
+
+    it('keeps the name typed over the account’s as it signs out with a choice on its way', async () => {
+      await open({ account: ana });
+      await type('voter-name', 'Marcos');
+      await press(quick);
+      const confirmation = await request('/voter-email');
+
+      await signOutElsewhere();
+      confirmation.flush({ vote: null });
+      await settle();
+
+      expect(field('voter-name')?.value).toBe('Marcos');
+    });
+
+    it('goes back to no calendar as the options are found replaced', async () => {
+      await open({ account: ana });
+      await press(choose);
+      await answer('/voter-email', { vote: null });
+      await sendConfirmed();
+      await refuse('/participations', 409, refusals.optionsChanged);
+      const reading = await request('');
+
+      await signOutElsewhere();
+      reading.flush(cenaConEmail);
+      await settle();
+
+      expect(step()).toBe('paso 1');
+      expect(notice()).toBeUndefined();
+      expect(field('voter-name')?.value).toBe('');
+    });
+
+    it('tells nobody else that a vote was sent from another device', async () => {
+      await open({ account: ana });
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      await refuse('/participations', 409, refusals.alreadyVoted);
+      const reading = await request('/voter-email');
+
+      await signOutElsewhere();
+      reading.flush({}, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+
+      expect(text()).not.toContain('No se ha podido enviar tu voto.');
+      expect(field('voter-name')?.value).toBe('');
+    });
+
+    it('tells nobody else, on the closed card, that the changes came too late', async () => {
+      await open({ account: ana, accountVote: evasVote });
+      await press(quick);
+      await answer('/voter-email', { vote: evasVote });
+      await refuse('/participations/mine', 409, refusals.closed);
+      (await request('')).flush({ ...cenaConEmail, state: 'closed' });
+      await settle();
+      expect(text()).toContain('Tus cambios no han llegado a tiempo:');
+
+      await signOutElsewhere();
+
+      expect(text()).toContain('Votación cerrada');
+      expect(text()).not.toContain('Tus cambios');
+    });
+
+    it('tells nobody else that a vote could not be sent, once it had said so', async () => {
+      await open({ account: ana });
+      await press(quick);
+      await answer('/voter-email', { vote: null });
+      await refuse('/participations', 500);
+      expect(text()).toContain('No se ha podido enviar tu voto.');
+
+      await signOutElsewhere(luis);
+
+      expect(text()).not.toContain('No se ha podido enviar tu voto.');
     });
 
     it('tells nobody else that the vote of the account signed out could not be sent', async () => {

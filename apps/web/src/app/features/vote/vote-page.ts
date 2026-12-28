@@ -36,7 +36,7 @@ import { type Ended, type LateNotice, VoteEnded } from './vote-ended';
 import { VoteThanks } from './vote-thanks';
 import { VoteTimes } from './vote-times';
 import { type VoteNotice, VoteWelcome } from './vote-welcome';
-import { type CodeSent, type Confirmed, type Voter, VoterEmail } from './voter-email';
+import { type CodeSent, type EmailShown, type Voter, VoterEmail } from './voter-email';
 
 type Way = 'quick' | 'confirmed';
 
@@ -115,10 +115,7 @@ export class VotePage {
     const stored = this.stored.hasValue() ? this.stored.value() : null;
     return stored?.kind === 'voted' ? stored.vote : null;
   });
-  /**
-   * Of no account signed in. Read once for each voter: it is forgotten while the page still goes on
-   * from it.
-   */
+  /** Read once for each voter: it is forgotten while the page still goes on from it. */
   private readonly kept = computed<KeptCode | null>(() => {
     const { eventId, account } = this.voterEmail.voter();
     return account === null ? keptCode(eventId) : null;
@@ -146,10 +143,14 @@ export class VotePage {
       ? 'unknownLink'
       : null;
   });
-  private readonly refusal = signal<{ eventId: string; refusal: Refusal } | null>(null);
+  private readonly refusal = signal<{ voter: Voter; refusal: Refusal } | null>(null);
+  /** What the event has become is for everybody; the notice, only for whose vote it is of. */
   private readonly refused = computed<Refusal | null>(() => {
     const refused = this.refusal();
-    return refused?.eventId === this.eventId() ? refused.refusal : null;
+    if (refused?.voter.eventId !== this.eventId()) return null;
+    const { voter, refusal } = refused;
+    if (voter === this.voterEmail.voter() || !('notice' in refusal)) return refusal;
+    return { ...refusal, notice: null };
   });
   protected readonly notFound = computed(() => {
     if (this.refused()?.kind === 'notFound') return true;
@@ -176,9 +177,9 @@ export class VotePage {
       };
     }
     if (state === 'open' && refused === null) return null;
-    if (refused?.kind === 'closed')
+    if (refused?.kind === 'closed' && refused.notice !== null)
       return { kind: 'closed', title, organizerName, notice: refused.notice };
-    // The closed card waits for this browser's vote: it says whether it was registered.
+    // The closed card waits for the vote: it says whether it was registered.
     if (!this.stored.hasValue() || !this.voterEmail.ready()) return null;
     const notice = this.voterEmail.vote() === null ? null : 'voted';
     return { kind: 'closed', title, organizerName, notice };
@@ -196,38 +197,52 @@ export class VotePage {
     CodeWait | null
   >({
     source: () => ({ voter: this.voterEmail.voter(), step: this.step() }),
-    computation: ({ voter: { eventId }, step }, previous) => {
-      if (previous?.source.voter.eventId === eventId) return step === 1 ? null : previous.value;
+    computation: ({ voter, step }, previous) => {
+      if (previous?.source.voter.eventId === voter.eventId) {
+        return step === 1 ? null : previous.value;
+      }
       const kept = this.kept();
-      return kept && this.waitFor(eventId, kept);
+      return kept && this.waitFor(voter, kept);
     },
   });
   /**
-   * Without a vote, it goes with the account's until a choice is pressed. The one the voter typed
-   * stays as the account signs out: it may be of who asked for it.
+   * Without a vote, it goes with the account's until another is typed or a choice is pressed. The
+   * one typed stays as the account signs out, as it may be of who asked for it, and goes as another
+   * account signs in. With the session found ended by a choice, which goes on with a code to the
+   * account's email, the voter is still the same person.
    */
   protected readonly name: WritableSignal<string> = linkedSignal<
-    { voter: Voter; chosen: boolean; vote: string | undefined; account: string },
+    {
+      voter: Voter;
+      shown: EmailShown;
+      chosen: boolean;
+      vote: string | undefined;
+      account: string;
+    },
     string
   >({
     source: () => ({
       voter: this.voterEmail.voter(),
+      shown: this.voterEmail.shown(),
       chosen: this.sending() || this.code() !== null || this.step() !== 1,
       vote: this.voterEmail.vote()?.name,
       account: this.accountName(),
     }),
-    computation: ({ voter, chosen, vote, account }, previous) => {
+    computation: ({ voter, shown, chosen, vote, account }, previous) => {
       if (previous?.source.voter.eventId !== voter.eventId) {
         return vote ?? this.kept()?.name ?? account;
       }
-      const another = voter !== previous.source.voter;
-      if (another && voter.account !== null) return vote ?? account;
-      const typed = previous.value !== (previous.source.vote ?? previous.source.account);
-      const stays = (typed || chosen) && (another || previous.source.vote === vote);
+      const before = previous.source;
+      const typed = previous.value !== (before.vote ?? before.account);
+      const samePerson = 'email' in shown && shown.email === before.voter.account;
+      const stays =
+        voter === before.voter
+          ? (typed || chosen) && vote === before.vote
+          : samePerson || (typed && voter.account === null);
       return stays ? previous.value : (vote ?? account);
     },
   });
-  protected readonly answers = linkedSignal<
+  protected readonly answers: WritableSignal<Answers> = linkedSignal<
     { voter: Voter; ids: string[]; votes: Answers },
     Answers
   >({
@@ -242,7 +257,7 @@ export class VotePage {
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
   protected readonly sending = signal(false);
   private readonly failed = signal<{
-    readonly eventId: string;
+    readonly voter: Voter;
     readonly way: Way;
     readonly error: unknown;
   } | null>(null);
@@ -272,7 +287,7 @@ export class VotePage {
    */
   private failureFor(way: Way): RequestFailure | null {
     const [failure, failed] = [this.failure(), this.failed()];
-    const here = failed?.way === way && failed.eventId === this.eventId();
+    const here = failed?.way === way && failed.voter === this.voterEmail.voter();
     return here || waiting(failure) ? failure : null;
   }
 
@@ -293,17 +308,21 @@ export class VotePage {
   }
 
   private async giveEmail(eventId: string, choice: Choice): Promise<void> {
+    const [voter, name] = [this.voterEmail.voter(), this.name()];
     this.sending.set(true);
     this.refusedFor.set(null);
     this.failed.set(null);
     try {
       const given = await this.voterEmail.give();
       if (given?.kind === 'codeSent') this.askCode(eventId, given, choice);
-      else if (given) await this.confirmed(given.kind, choice);
-      else this.forgetName(eventId);
+      else if (given?.kind === 'ready') {
+        // The vote it replaces may have got another name since it was shown.
+        this.name.set(name);
+        await this.goOn(choice);
+      }
     } catch (error) {
       // Any other failure is the email's, which step 1 tells.
-      await this.refuse(eventId, error, 'lateVote');
+      await this.refuse(voter, error, 'lateVote');
     } finally {
       this.sending.set(false);
     }
@@ -314,19 +333,13 @@ export class VotePage {
     return eventId === this.eventId() && this.step() === 1 && !gone && !this.notFound();
   }
 
-  /** A choice was on its way, which kept the name, as its voter signed out or somebody else in. */
-  private forgetName(eventId: string): void {
-    if (eventId !== this.eventId()) return;
-    this.name.set(this.voterEmail.vote()?.name ?? this.accountName());
-  }
-
   private accountName(): string {
     return this.voterEmail.voter().account === null ? '' : this.session.settledName();
   }
 
   protected async signOut(): Promise<void> {
     try {
-      await this.voterEmail.signOut();
+      await this.session.signOut();
     } catch {
       this.toaster.show(this.transloco.translate('shell.signOutFailed'));
       return;
@@ -350,13 +363,14 @@ export class VotePage {
     const resendAt = Date.now() + resendAfterSeconds * 1000;
     const kept = { name: this.name(), email, choice, resendAt };
     keepCode(eventId, kept);
-    this.code.set(this.waitFor(eventId, kept));
+    this.code.set(this.waitFor(this.voterEmail.voter(), kept));
   }
 
-  private waitFor(eventId: string, kept: KeptCode): CodeWait {
+  private waitFor(voter: Voter, kept: KeptCode): CodeWait {
+    const { eventId } = voter;
     const orCard = <T>(request: Promise<T>): Promise<T> =>
       request.catch(async (error: unknown) => {
-        if (await this.refuse(eventId, error, 'lateVote')) forgetCode(eventId);
+        if (await this.refuse(voter, error, 'lateVote')) forgetCode(eventId);
         throw error;
       });
     return {
@@ -373,7 +387,7 @@ export class VotePage {
     const confirmed = await this.voterEmail.confirm(kept.email, code);
     forgetCode(eventId);
     if (confirmed === null) return;
-    await this.confirmed(confirmed, kept.choice);
+    if (confirmed === 'ready') await this.goOn(kept.choice);
     if (eventId !== this.eventId() || this.step() !== 1) return;
     if (this.thanks() || this.ended() || this.notFound()) return;
     this.code.set(null);
@@ -387,10 +401,6 @@ export class VotePage {
       keepCode(eventId, { ...kept, resendAt: Date.now() + seconds * 1000 });
     }
     return seconds;
-  }
-
-  private async confirmed(confirmed: Confirmed, choice: Choice): Promise<void> {
-    if (confirmed === 'ready') await this.goOn(choice);
   }
 
   private async goOn(choice: Choice): Promise<void> {
@@ -420,13 +430,11 @@ export class VotePage {
       this.sent.set({ eventId, link, updated });
     } catch (error) {
       const code = refusalCode(error);
-      const left = eventId === this.eventId() && voter !== this.voterEmail.voter();
-      if (left) this.forgetName(eventId);
-      else if (code === 'OPTIONS_CHANGED') await this.showNewOptions(eventId, way);
-      else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(eventId);
-      else if (code === 'ALREADY_VOTED') await this.showVoteFound(eventId, error);
-      else if (!(await this.refuse(eventId, error, showedVote ? 'lateEdit' : null))) {
-        this.failed.set({ eventId, way, error });
+      if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
+      else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
+      else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
+      else if (!(await this.refuse(voter, error, showedVote ? 'lateEdit' : null))) {
+        this.failed.set({ voter, way, error });
       }
     } finally {
       this.sending.set(false);
@@ -438,21 +446,22 @@ export class VotePage {
    * the caller tells the error. `late` is what the card of a closed event says of the vote; null
    * when it may be stored or not.
    */
-  private async refuse(eventId: string, error: unknown, late: LateNotice | null): Promise<boolean> {
+  private async refuse(voter: Voter, error: unknown, late: LateNotice | null): Promise<boolean> {
     const refused = refusalOf(error, late);
     // Read again first, for the closed card not to turn into the confirmed one once seen.
-    const refusal = refused?.kind === 'closed' ? await this.whyClosed(eventId, refused) : refused;
+    const refusal =
+      refused?.kind === 'closed' ? await this.whyClosed(voter.eventId, refused) : refused;
     if (refusal === null) return false;
-    this.refusal.set({ eventId, refusal });
-    if ('notice' in refusal && refusal.notice === null && eventId === this.eventId()) {
-      void this.readKeptVote(eventId, refusal);
+    this.refusal.set({ voter, refusal });
+    if ('notice' in refusal && refusal.notice === null && voter === this.voterEmail.voter()) {
+      void this.readKeptVote(voter, refusal);
     }
     return true;
   }
 
   /** The vote and its email were deleted on request while the page was open. */
-  private askEmailAgain(eventId: string): void {
-    if (eventId !== this.eventId()) return;
+  private askEmailAgain(voter: Voter): void {
+    if (voter !== this.voterEmail.voter()) return;
     const [name, answers, shown] = [this.name(), this.answers(), this.voterEmail.shown()];
     this.voterEmail.ask('email' in shown ? shown.email : '');
     // They started from the vote that has gone.
@@ -462,11 +471,11 @@ export class VotePage {
     this.step.set(1);
   }
 
-  private async showVoteFound(eventId: string, error: unknown): Promise<void> {
-    if (eventId !== this.eventId()) return;
+  private async showVoteFound(voter: Voter, error: unknown): Promise<void> {
+    if (voter !== this.voterEmail.voter()) return;
     const found = await this.voterEmail.findVote();
-    if (eventId !== this.eventId()) return;
-    if (!found) this.failed.set({ eventId, way: 'quick', error });
+    if (voter !== this.voterEmail.voter()) return;
+    if (!found) this.failed.set({ voter, way: 'quick', error });
     this.step.set(1);
   }
 
@@ -476,16 +485,16 @@ export class VotePage {
   }
 
   /** Sets no answers: they follow the event (`answers`), and each of its options is new. */
-  private async showNewOptions(eventId: string, way: Way): Promise<void> {
+  private async showNewOptions(voter: Voter, way: Way): Promise<void> {
     try {
-      const event = await this.api.send(publicEventEndpoint, { params: { id: eventId } });
-      if (eventId !== this.eventId()) return;
+      const event = await this.api.send(publicEventEndpoint, { params: { id: voter.eventId } });
+      if (voter !== this.voterEmail.voter()) return;
       this.event.set(event);
       this.refusedFor.set('optionsChanged');
       this.confirming.set(false);
       this.step.set(way === 'quick' ? 1 : 2);
     } catch (error) {
-      this.failed.set({ eventId, way, error });
+      this.failed.set({ voter, way, error });
     }
   }
 
@@ -508,13 +517,13 @@ export class VotePage {
    * vote or not.
    */
   private async readKeptVote(
-    eventId: string,
+    voter: Voter,
     refusal: Extract<Refusal, { notice: unknown }>,
   ): Promise<void> {
     const { kind } = await this.voterEmail.read();
     if (kind === 'unread' || this.refusal()?.refusal !== refusal) return;
     const notice = kind === 'voted' ? 'lateEdit' : 'lateVote';
-    this.refusal.set({ eventId, refusal: { ...refusal, notice } });
+    this.refusal.set({ voter, refusal: { ...refusal, notice } });
   }
 }
 

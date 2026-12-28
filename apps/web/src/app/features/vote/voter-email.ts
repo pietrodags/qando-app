@@ -21,7 +21,7 @@ import { type CastVote, MyVotes, type StoredVote } from './my-votes';
 
 export type EmailShown =
   | { readonly kind: 'field'; readonly email: string }
-  /** Of the account signed in, which is who votes; `voted`: it has a vote in the event. */
+  /** Of the account signed in; `voted`: its vote shows. It may have one that could not be read. */
   | { readonly kind: 'account'; readonly email: string; readonly voted: boolean }
   /** Confirmed with its code. */
   | { readonly kind: 'read'; readonly email: string }
@@ -63,12 +63,16 @@ interface Failed {
 /**
  * Who votes, the email they give and the vote it has. In an event that asks for the email, whoever
  * is signed in is who votes, so that the page and the account menu are never of two people: all
- * starts anew as an account signs in or out, in whatever tab. In an event that asks for none,
+ * starts anew as an account signs in or out, in whatever tab, and with nobody signed in any more
+ * the email is asked for, whatever vote this browser holds. In an event that asks for none,
  * `vote` is this browser's and nothing is to be given. Must be created in an injection context.
  */
 export class VoterEmail {
   readonly voter: Signal<Voter>;
-  /** False until it is known who votes and which vote they have. */
+  /**
+   * False until it is known which account votes, if any, and its vote. It waits neither for the
+   * event nor for this browser's vote.
+   */
   readonly ready: Signal<boolean>;
   readonly shown: Signal<EmailShown>;
   /** What going on would replace: the email's or, until another is asked for, this browser's. */
@@ -107,8 +111,9 @@ export class VoterEmail {
     });
     this.given = linkedSignal<Voter, Given>({
       source: this.voter,
-      computation: (voter, previous) => {
-        const email = previous?.source.eventId === voter.eventId ? null : asked();
+      computation: ({ eventId, account }, previous) => {
+        const signedOut = previous?.source.eventId === eventId && account === null;
+        const email = signedOut ? '' : account === null ? asked() : null;
         return email === null ? { kind: 'nothing' } : { kind: 'asked', email };
       },
     });
@@ -146,7 +151,8 @@ export class VoterEmail {
 
   /**
    * Asks for an email in the field, whatever was shown: another one, or `email` to correct it. The
-   * account signed in is asked for none: its own is to be confirmed anew, and its vote is gone.
+   * account signed in is asked for none: its own is to be confirmed anew, and its vote no longer
+   * shows.
    */
   ask(email = ''): void {
     if (this.voter().account === null) {
@@ -157,16 +163,11 @@ export class VoterEmail {
     this.given.set({ kind: 'nothing' });
   }
 
-  /** Then asks for the email of whoever comes next, even where this browser holds a vote. */
-  async signOut(): Promise<void> {
-    await this.session.signOut();
-    this.ask();
-  }
-
   /**
    * Confirms the email shown, which must be an address. Without a session of its account it sends a
    * code to it, for `confirm`. Null once somebody else votes, or the page has gone to another
-   * event. Rejects with the API's error, which `failure` then tells.
+   * event. Rejects with the API's error, which `failure` tells while the same voter votes: a code
+   * that could not be sent rejects even after they have changed.
    */
   async give(): Promise<{ readonly kind: Confirmed } | CodeSent | null> {
     const shown = this.shown();
@@ -205,13 +206,18 @@ export class VoterEmail {
     return vote === null ? 'ready' : 'found';
   }
 
-  /** Once `give` or `confirm` has let the vote go on, in an event that asks for the email. */
+  /** Once `give` or `confirm` has let the vote go on, where the email is asked for. */
   cast(vote: CastVoteBody): Promise<CastVote> {
     const { eventId, account } = this.voter();
-    return this.myVotes.cast(eventId, vote, account ?? undefined);
+    const given = this.given();
+    if (account !== null) {
+      return this.myVotes.cast(eventId, vote, { email: account, by: 'session' });
+    }
+    return given.kind === 'confirmed'
+      ? this.myVotes.cast(eventId, vote, { email: given.email, by: 'code' })
+      : this.myVotes.cast(eventId, vote);
   }
 
-  /** The vote stored now of whoever votes. */
   read(): Promise<StoredVote> {
     const { eventId, account } = this.voter();
     return account === null
@@ -220,9 +226,9 @@ export class VoterEmail {
   }
 
   /**
-   * Reads the vote sent from another device since the email was confirmed. False when it cannot be
-   * read: the email is then asked again, as a vote sent now would replace one the voter has not
-   * seen.
+   * Reads the vote that `cast` found sent from another device already. False when it cannot be
+   * read: the email is then to be confirmed again, as a vote sent now would replace one the voter
+   * has not seen.
    */
   async findVote(): Promise<boolean> {
     const voter = this.voter();

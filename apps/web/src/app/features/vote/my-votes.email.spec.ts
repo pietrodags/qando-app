@@ -16,12 +16,6 @@ const HELD = 'heldheldheldheldheldhe';
 const event = '/api/public/events/k3Jd9';
 const storageKey = 'qando.voteToken.k3Jd9';
 
-const taken = {
-  error: { code: 'VALIDATION_FAILED', message: 'taken', details: [{ code: 'VOTE_TOKEN_TAKEN' }] },
-};
-const wrongCode = {
-  error: { code: 'WRONG_CODE', message: 'wrong', details: [], attemptsLeft: 4 },
-};
 const forbidden = { error: { code: 'FORBIDDEN', message: 'no vote', details: [] } };
 
 function settle(): Promise<void> {
@@ -57,10 +51,6 @@ describe('MyVotes, in an event that asks for the email', () => {
     return request.headers.get('x-vote-token') ?? '';
   }
 
-  function refuse(request: TestRequest, body: object): void {
-    request.flush(body, { status: 400, statusText: 'Bad Request' });
-  }
-
   async function confirmed(votes: MyVotes, found: MyVote | null = null): Promise<string> {
     const confirming = votes.confirmEmail('k3Jd9', 'eva@example.com', '482915');
     const request = await confirmation();
@@ -69,8 +59,11 @@ describe('MyVotes, in an event that asks for the email', () => {
     return tokenOf(request);
   }
 
-  async function castAlone(votes: MyVotes): Promise<{ token: string; updated: boolean }> {
-    const sent = votes.cast('k3Jd9', vote);
+  async function castAlone(
+    votes: MyVotes,
+    email = 'eva@example.com',
+  ): Promise<{ token: string; updated: boolean }> {
+    const sent = votes.cast('k3Jd9', vote, { email, by: 'code' });
     await settle();
     const cast = httpTesting.expectOne(`${event}/participations`);
     cast.flush({ participationId }, { status: 201, statusText: 'Created' });
@@ -78,7 +71,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     return { token: tokenOf(cast), updated };
   }
 
-  it('confirms the email with its code for a new token, which the browser then holds', async () => {
+  it('confirms the email with its code for a new token', async () => {
     const confirming = myVotes().confirmEmail('k3Jd9', 'eva@example.com', '482915');
 
     const request = await confirmation();
@@ -88,7 +81,43 @@ describe('MyVotes, in an event that asks for the email', () => {
     request.flush({ vote: null });
 
     await expect(confirming).resolves.toBeNull();
-    expect(localStorage.getItem(storageKey)).toBe(tokenOf(request));
+  });
+
+  describe('until the email has a vote', () => {
+    beforeEach(() => {
+      localStorage.setItem(storageKey, HELD);
+    });
+
+    it('leaves the browser what it holds, as its account may vote signed in next', async () => {
+      const votes = myVotes();
+      await confirmed(votes);
+
+      expect(localStorage.getItem(storageKey)).toBe(HELD);
+      const reading = votes.stored('k3Jd9');
+      const read = httpTesting.expectOne(`${event}/participations/mine`);
+      expect(tokenOf(read)).toBe(HELD);
+      read.flush(earlier);
+      await reading;
+    });
+
+    it('takes the token as the vote is sent, before the answer that may be lost', async () => {
+      const votes = myVotes();
+      const token = await confirmed(votes);
+
+      const sent = votes.cast('k3Jd9', vote, { email: 'eva@example.com', by: 'code' });
+      await settle();
+      const cast = httpTesting.expectOne(`${event}/participations`);
+      expect(localStorage.getItem(storageKey)).toBe(token);
+      cast.error(new ProgressEvent('error'));
+
+      await expect(sent).rejects.toBeDefined();
+    });
+
+    it('takes the token as the vote is found', async () => {
+      const token = await confirmed(myVotes(), earlier);
+
+      expect(localStorage.getItem(storageKey)).toBe(token);
+    });
   });
 
   it('casts the first vote of the email in one request, with the token confirmed', async () => {
@@ -103,7 +132,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     const token = await confirmed(votes);
     await castAlone(votes);
 
-    const sent = votes.cast('k3Jd9', vote);
+    const sent = votes.cast('k3Jd9', vote, { email: 'eva@example.com', by: 'code' });
     await settle();
     const edit = httpTesting.expectOne(`${event}/participations/mine`);
     expect(edit.request.method).toBe('PUT');
@@ -114,7 +143,7 @@ describe('MyVotes, in an event that asks for the email', () => {
 
   describe('when a send before may have stored a vote', () => {
     async function castRefused(votes: MyVotes, status: number, code: string): Promise<void> {
-      const sent = votes.cast('k3Jd9', vote);
+      const sent = votes.cast('k3Jd9', vote, { email: 'eva@example.com', by: 'code' });
       await settle();
       const cast = httpTesting.expectOne(`${event}/participations`);
       expect(cast.request.method).toBe('POST');
@@ -130,24 +159,11 @@ describe('MyVotes, in an event that asks for the email', () => {
       await castRefused(votes, 409, 'ALREADY_VOTED');
     });
 
-    it('nor after a reload, with the same token confirmed again', async () => {
-      await confirmed(myVotes());
-      const reloaded = myVotes();
-      const stored = reloaded.stored('k3Jd9');
-      httpTesting
-        .expectOne(`${event}/participations/mine`)
-        .flush({}, { status: 403, statusText: 'Forbidden' });
-      await expect(stored).resolves.toEqual({ kind: 'none' });
-      await confirmed(reloaded);
-
-      await castRefused(reloaded, 409, 'ALREADY_VOTED');
-    });
-
-    it('edits the one of its own token, sent from another tab or whose answer was lost', async () => {
+    it('edits the one of its own token, whose answer was lost', async () => {
       const votes = myVotes();
       const token = await confirmed(votes);
 
-      const sent = votes.cast('k3Jd9', vote);
+      const sent = votes.cast('k3Jd9', vote, { email: 'eva@example.com', by: 'code' });
       await settle();
       httpTesting.expectOne(`${event}/participations`).flush({ participationId, repeated: true });
       await settle();
@@ -167,7 +183,7 @@ describe('MyVotes, in an event that asks for the email', () => {
     (await confirmation()).flush({ vote: earlier });
     await expect(confirming).resolves.toEqual(earlier);
 
-    const sent = votes.cast('k3Jd9', vote);
+    const sent = votes.cast('k3Jd9', vote, { email: 'eva@example.com', by: 'code' });
     await settle();
     const edit = httpTesting.expectOne(`${event}/participations/mine`);
     expect(edit.request.method).toBe('PUT');
@@ -186,64 +202,19 @@ describe('MyVotes, in an event that asks for the email', () => {
     await expect(confirmed(votes)).resolves.toBe(tokenOf(first));
   });
 
-  describe('when the browser’s token has confirmed another email', () => {
-    beforeEach(() => {
-      localStorage.setItem(storageKey, HELD);
-    });
+  it('has another token for each email, with no vote known of it', async () => {
+    const votes = myVotes();
+    const evas = await confirmed(votes, earlier);
 
-    it('confirms this one for a new token, which takes its place', async () => {
-      const votes = myVotes();
-      const confirming = votes.confirmEmail('k3Jd9', 'luis@example.com', '482915');
-      const first = await confirmation();
-      expect(tokenOf(first)).toBe(HELD);
-      refuse(first, taken);
+    const confirming = votes.confirmEmail('k3Jd9', 'luis@example.com', '482915');
+    const luis = await confirmation();
+    luis.flush({ vote: null });
+    await confirming;
 
-      const second = await confirmation();
-      expect(second.request.body).toEqual({ email: 'luis@example.com', code: '482915' });
-      expect(tokenOf(second)).toMatch(TOKEN);
-      expect(tokenOf(second)).not.toBe(HELD);
-      second.flush({ vote: null });
-
-      await expect(confirming).resolves.toBeNull();
-      expect(localStorage.getItem(storageKey)).toBe(tokenOf(second));
-      await expect(castAlone(votes)).resolves.toEqual({
-        token: tokenOf(second),
-        updated: false,
-      });
-    });
-
-    it('keeps the browser’s until then, and tries the next code with the same new one', async () => {
-      const votes = myVotes();
-      const wrong = votes.confirmEmail('k3Jd9', 'luis@example.com', '111111');
-      refuse(await confirmation(), taken);
-      const second = await confirmation();
-      refuse(second, wrongCode);
-      await expect(wrong).rejects.toMatchObject({ error: wrongCode });
-      expect(localStorage.getItem(storageKey)).toBe(HELD);
-
-      await expect(confirmed(votes)).resolves.toBe(tokenOf(second));
-    });
-
-    it('fails when the new token is refused too', async () => {
-      const refused = myVotes().confirmEmail('k3Jd9', 'luis@example.com', '482915');
-      refuse(await confirmation(), taken);
-      refuse(await confirmation(), taken);
-
-      await expect(refused).rejects.toMatchObject({ error: taken });
-    });
-
-    it('tells the vote of the new email as its first, whatever vote the page showed', async () => {
-      const votes = myVotes();
-      const reading = votes.stored('k3Jd9');
-      httpTesting.expectOne(`${event}/participations/mine`).flush(earlier);
-      await reading;
-
-      const confirming = votes.confirmEmail('k3Jd9', 'luis@example.com', '482915');
-      refuse(await confirmation(), taken);
-      (await confirmation()).flush({ vote: null });
-      await confirming;
-
-      await expect(castAlone(votes)).resolves.toMatchObject({ updated: false });
+    expect(tokenOf(luis)).not.toBe(evas);
+    await expect(castAlone(votes, 'luis@example.com')).resolves.toEqual({
+      token: tokenOf(luis),
+      updated: false,
     });
   });
 
@@ -259,8 +230,8 @@ describe('MyVotes, in an event that asks for the email', () => {
       return tokenOf(request);
     }
 
-    async function castAs(votes: MyVotes, account?: string): Promise<TestRequest> {
-      const sent = votes.cast('k3Jd9', vote, account);
+    async function castAs(votes: MyVotes, email: string): Promise<TestRequest> {
+      const sent = votes.cast('k3Jd9', vote, { email, by: 'session' });
       await settle();
       const cast = httpTesting.expectOne(`${event}/participations`);
       cast.flush({ participationId }, { status: 201, statusText: 'Created' });
@@ -336,7 +307,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       const votes = myVotes();
       const token = await bySession(votes, earlier);
 
-      const sent = votes.cast('k3Jd9', vote, ana);
+      const sent = votes.cast('k3Jd9', vote, { email: ana, by: 'session' });
       await settle();
       const edit = httpTesting.expectOne(`${event}/participations/mine`);
       expect([edit.request.method, tokenOf(edit)]).toEqual(['PUT', token]);
@@ -345,14 +316,16 @@ describe('MyVotes, in an event that asks for the email', () => {
       await expect(sent).resolves.toMatchObject({ updated: true });
     });
 
-    it('knows no vote of whoever votes with a code after it', async () => {
+    it('has a token apart from the one its code confirms, which the browser keeps', async () => {
       const votes = myVotes();
-      const anas = await bySession(votes, earlier);
+      const bySessions = await bySession(votes);
 
-      const token = await confirmed(votes);
+      const confirming = votes.confirmEmail('k3Jd9', ana, '482915');
+      const byCode = await confirmation();
+      byCode.flush({ vote: null });
+      await confirming;
 
-      expect(token).not.toBe(anas);
-      await expect(castAlone(votes)).resolves.toEqual({ token, updated: false });
+      expect(tokenOf(byCode)).not.toBe(bySessions);
     });
 
     it('has another token for each account', async () => {

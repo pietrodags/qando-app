@@ -173,6 +173,17 @@ Feature: Vote and edit my vote
     Then I am asked for a name and an email to vote
     And the results count 1 voter
 
+  Scenario: An email confirmed with no vote sent shows nothing of the vote its account sends
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    When I open the participation link and type the name "Ana" and the email "ana@example.com"
+    And I press "Quiero elegir mis preferencias…"
+    And I type the code emailed to "ana@example.com"
+    And I am signed in as "ana@example.com" with the name "Ana"
+    And I have voted signed in with "2026-07-06" available
+    And I sign out from the account menu
+    And I open the participation link
+    Then I am asked for a name and an email to vote
+
   Scenario: Whoever signs in where somebody else has voted sees their own vote
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     And I have voted as "Marcos" with the email "marcos@example.com" and "2026-07-06" available
