@@ -76,10 +76,9 @@ export class MyVotes {
 
   constructor() {
     // Another tab takes the vote out of the browser as its account sends it again.
-    const takenOut = ({ key, oldValue, newValue }: StorageEvent): void => {
-      for (const [eventId, token] of this.used) {
-        const removed = key === storageKey(eventId) && newValue === null;
-        if (removed && oldValue === token) this.used.delete(eventId);
+    const takenOut = ({ key, newValue }: StorageEvent): void => {
+      for (const eventId of this.used.keys()) {
+        if (key === storageKey(eventId) && newValue === null) this.used.delete(eventId);
       }
     };
     window.addEventListener('storage', takenOut);
@@ -164,24 +163,16 @@ export class MyVotes {
    * again: it would show once the session has ended.
    */
   bySession(eventId: string, email: string): EmailVote {
-    let token = newCapabilityToken();
+    const token = newCapabilityToken();
+    let own: string[] = [];
     return {
       confirm: async () => {
-        const held = await this.heldWithVote(eventId);
-        if (held !== null) {
-          try {
-            const vote = await this.confirm(eventId, held, email);
-            token = held;
-            return vote;
-          } catch (error) {
-            if (!tokenTaken(error)) throw error;
-          }
-        }
+        own = await this.heldOf(eventId, email);
         return this.confirm(eventId, token, email);
       },
       read: () => this.read(eventId, token),
       cast: (vote) => {
-        this.release(eventId, token);
+        for (const held of own) this.release(eventId, held);
         return this.send(eventId, token, vote);
       },
     };
@@ -232,7 +223,6 @@ export class MyVotes {
     return vote;
   }
 
-  /** Null: it holds none. Rejects when it cannot be read. */
   private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
     try {
       return await this.api.send(myVoteEndpoint, {
@@ -252,15 +242,29 @@ export class MyVotes {
   }
 
   /**
-   * The token the browser holds, when it holds a vote. One without is dropped: a code may have
-   * confirmed it for the account's email, whose vote it would then show.
+   * The tokens of the email's vote that the browser holds: the page's, and the one another tab may
+   * have stored since. One with no vote is dropped: a code may have confirmed it for this email,
+   * whose vote it would then show.
    */
-  private async heldWithVote(eventId: string): Promise<string | null> {
-    const held = this.used.get(eventId) ?? readStored(eventId);
-    if (held === null || this.existing.has(held)) return held;
-    if ((await this.voteOf(eventId, held)) !== null) return held;
-    this.release(eventId, held);
-    return null;
+  private async heldOf(eventId: string, email: string): Promise<string[]> {
+    const own: string[] = [];
+    for (const token of new Set([this.used.get(eventId), readStored(eventId)])) {
+      if (!token) continue;
+      if (!this.existing.has(token) && (await this.voteOf(eventId, token)) === null) {
+        this.release(eventId, token);
+      } else if (await this.isOf(eventId, token, email)) own.push(token);
+    }
+    return own;
+  }
+
+  private async isOf(eventId: string, token: string, email: string): Promise<boolean> {
+    try {
+      await this.confirm(eventId, token, email);
+      return true;
+    } catch (error) {
+      if (tokenTaken(error)) return false;
+      throw error;
+    }
   }
 
   private hold(eventId: string, token: string): void {

@@ -104,10 +104,10 @@ describe('MyVotes, in an event that asks for the email', () => {
     await expect(reading).resolves.toEqual({ kind: 'voted', vote: earlier });
   }
 
-  function takenOutElsewhere(token: string, eventId = 'k3Jd9'): void {
+  function takenOutElsewhere(eventId = 'k3Jd9'): void {
     localStorage.clear();
     const key = `qando.voteToken.${eventId}`;
-    window.dispatchEvent(new StorageEvent('storage', { key, oldValue: token, newValue: null }));
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
   }
 
   it.each<[string, (votes: MyVotes) => EmailVote, string | undefined]>([
@@ -344,17 +344,52 @@ describe('MyVotes, in an event that asks for the email', () => {
       await leftAlone(votes, anas, confirming);
     });
 
+    /** The browser's token turns out to be of the account's email. */
+    async function confirmOwn(anas: EmailVote): Promise<string> {
+      const confirming = anas.confirm();
+      const own = await confirmation();
+      expect(tokenOf(own)).toBe(HELD);
+      own.flush({ vote: earlier });
+      const request = await confirmation();
+      request.flush({ vote: earlier });
+      await expect(confirming).resolves.toEqual(earlier);
+      return tokenOf(request);
+    }
+
     it('takes from the browser the vote it had sent with a code, as it sends it again', async () => {
       const votes = myVotes();
       await open(votes, earlier);
       const anas = votes.bySession('k3Jd9', ana);
-      await expect(confirm(anas, earlier)).resolves.toBe(HELD);
+      const token = await confirmOwn(anas);
+      expect(token).not.toBe(HELD);
       expect(localStorage.getItem(storageKey)).toBe(HELD);
 
-      await expect(edit(anas)).resolves.toEqual({ token: HELD, updated: true });
+      await expect(edit(anas)).resolves.toEqual({ token, updated: true });
 
       expect(localStorage).toHaveLength(0);
       await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+    });
+
+    it('takes from the browser the one that another tab has stored since, over that of somebody else', async () => {
+      const votes = myVotes();
+      await open(votes, earlier);
+      localStorage.setItem(storageKey, EVAS);
+      const anas = votes.bySession('k3Jd9', ana);
+
+      const confirming = anas.confirm();
+      const others = await confirmation();
+      expect(tokenOf(others)).toBe(HELD);
+      others.flush(taken, { status: 400, statusText: 'Bad Request' });
+      await answerRead(EVAS, earlier);
+      const own = await confirmation();
+      expect(tokenOf(own)).toBe(EVAS);
+      own.flush({ vote: earlier });
+      (await confirmation()).flush({ vote: earlier });
+      await confirming;
+      await edit(anas);
+
+      expect(localStorage).toHaveLength(0);
+      await expectStored(votes, HELD);
     });
 
     it('takes from the browser a token with no vote, which its email may have confirmed', async () => {
@@ -376,7 +411,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       const votes = myVotes();
       await open(votes, earlier);
       const anas = votes.bySession('k3Jd9', ana);
-      await confirm(anas, earlier);
+      await confirmOwn(anas);
       localStorage.setItem(storageKey, 'other-tab-token-000000');
 
       await edit(anas);
@@ -388,22 +423,16 @@ describe('MyVotes, in an event that asks for the email', () => {
       const votes = myVotes();
       await open(votes, earlier);
 
-      takenOutElsewhere(HELD);
+      takenOutElsewhere();
 
       await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
     });
 
     it.each<[string, () => void]>([
       [
-        'takes out another vote',
-        () => {
-          takenOutElsewhere(EVAS);
-        },
-      ],
-      [
         'takes out the vote of another event',
         () => {
-          takenOutElsewhere(HELD, 'm8Qz2');
+          takenOutElsewhere('m8Qz2');
         },
       ],
       [

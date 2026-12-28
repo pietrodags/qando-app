@@ -577,6 +577,7 @@ describe('VotePage, in an event that asks for the email', () => {
     it('says that its vote came too late when voting closes as it is sent', async () => {
       await open({ account: ana, vote: evasVote });
       await press(quick);
+      await refuse('/voter-email', 400, refusals.tokenTaken);
       await answer('/voter-email', { vote: null });
       await refuse('/participations', 409, refusals.closed);
       (await request('')).flush({ ...cenaConEmail, state: 'closed' });
@@ -665,6 +666,21 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(toast()).toBe('No se ha podido cerrar sesión. Inténtalo de nuevo.');
       expect(field('voter-name')?.value).toBe('Ana');
       expect(text()).toContain('ana@example.com ¿No eres tú? Cerrar sesión');
+    });
+
+    it.each<[string, MyVote | null]>([
+      ['given another name', { ...evasVote, name: 'Ana Ruiz' }],
+      ['deleted', null],
+    ])('keeps no name of a vote that was %s on another device', async (_case, now) => {
+      await open({ account: ana, accountVote: { ...evasVote, name: 'Ana R.' } });
+      await press(choose);
+      await answer('/voter-email', { vote: now });
+      await press(/Volver al paso 1/);
+      expect(field('voter-name')?.value).toBe('Ana R.');
+
+      await signOutHere();
+
+      expect(field('voter-name')?.value).toBe('');
     });
 
     it('goes back to the button when the session could not be ended', async () => {

@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   Injector,
+  type Signal,
   type WritableSignal,
   afterNextRender,
   computed,
@@ -208,12 +209,11 @@ export class VotePage {
     },
   });
   /**
-   * Without a vote, it goes with the account's until another is typed or a choice is pressed. A
-   * vote found with another name since it was shown, as a choice goes on to replace it, changes
-   * nothing. The one typed stays as the account signs out, as it may be of who asked for it, and
-   * goes as another account signs in.
+   * The name that the page puts in the field, another object each time it puts one: the vote's or,
+   * without a vote, the account's. A choice goes on with the one shown, though its vote is found
+   * with another name since.
    */
-  protected readonly name: WritableSignal<string> = linkedSignal<
+  private readonly offered: Signal<{ readonly name: string }> = linkedSignal<
     {
       voter: Voter;
       shown: EmailShown;
@@ -221,7 +221,7 @@ export class VotePage {
       vote: string | undefined;
       account: string;
     },
-    string
+    { readonly name: string }
   >({
     source: () => ({
       voter: this.voterEmail.voter(),
@@ -232,16 +232,37 @@ export class VotePage {
     }),
     computation: ({ voter, shown, chosen, vote, account }, previous) => {
       if (previous?.source.voter.eventId !== voter.eventId) {
-        return vote ?? this.kept()?.name ?? account;
+        return { name: vote ?? this.kept()?.name ?? account };
       }
       const before = previous.source;
-      const typed = previous.value !== (before.vote ?? before.account);
+      const same = vote === before.vote && (vote !== undefined || account === before.account);
       const seen = vote === before.vote || (shown.kind === 'account' && !shown.found);
       const stays =
-        voter === before.voter
-          ? (chosen && seen) || (typed && vote === before.vote)
-          : isEmailOf(before.voter, shown) || (typed && voter.account === null);
-      return stays ? previous.value : (vote ?? account);
+        voter === before.voter ? same || (chosen && seen) : isEmailOf(before.voter, shown);
+      return stays ? previous.value : { name: vote ?? account };
+    },
+  });
+  /**
+   * One typed over the page's stays until the vote is found to have another, also as the account
+   * signs out, as it may be of who asked for it; it goes as another account signs in.
+   */
+  protected readonly name: WritableSignal<string> = linkedSignal<
+    { voter: Voter; vote: string | undefined; offered: { readonly name: string } },
+    string
+  >({
+    source: () => ({
+      voter: this.voterEmail.voter(),
+      vote: this.voterEmail.vote()?.name,
+      offered: this.offered(),
+    }),
+    computation: ({ voter, vote, offered }, previous) => {
+      if (previous?.source.voter.eventId !== voter.eventId) return offered.name;
+      const before = previous.source;
+      if (offered === before.offered) return previous.value;
+      const typed = previous.value !== before.offered.name;
+      const stays =
+        typed && (voter === before.voter ? vote === before.vote : voter.account === null);
+      return stays ? previous.value : offered.name;
     },
   });
   protected readonly answers: WritableSignal<Answers> = linkedSignal<
