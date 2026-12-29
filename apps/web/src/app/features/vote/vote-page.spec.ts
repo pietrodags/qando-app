@@ -830,6 +830,38 @@ describe('VotePage', () => {
         expect(element(fixture).querySelector('.notice')?.textContent).toContain('Ya has votado.');
       });
 
+      it('opens no steps before the event is read again too, which would undo what is marked', async () => {
+        const fixture = await unread();
+        button(fixture, /Reintentar/).click();
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectOne(mine).flush(luis);
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.tick();
+
+        expect(element(fixture).querySelector('app-step-stack')).toBeNull();
+
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(cenaDeVerano);
+        await fixture.whenStable();
+        expect(element(fixture).querySelector('app-step-stack')).not.toBeNull();
+      });
+
+      it('waits for the vote to tell that voting has ended meanwhile', async () => {
+        const fixture = await unread();
+        button(fixture, /Reintentar/).click();
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting
+          .expectOne('/api/public/events/k3Jd9')
+          .flush({ ...cenaDeVerano, state: 'closed' });
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.tick();
+
+        expect(text(fixture)).toBe('Cargando…');
+
+        httpTesting.expectOne(mine).flush(luis);
+        await fixture.whenStable();
+        expect(text(fixture)).toContain('Tu voto quedó registrado');
+      });
+
       it('says that the event was cancelled meanwhile', async () => {
         const fixture = await unread();
 

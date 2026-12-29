@@ -123,14 +123,20 @@ export class VotePage {
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
-  protected readonly unreadable = computed<Error | undefined>(() =>
-    this.event.hasValue() ? this.stored.error() : this.event.error(),
-  );
+  protected readonly unreadable = computed<Error | undefined>(() => {
+    if (!this.event.hasValue()) return this.event.error();
+    return this.event.value().state === 'open' ? this.stored.error() : undefined;
+  });
   protected readonly asksEmail = computed<boolean>(
     () => this.event.hasValue() && this.event.value().voterIdentity === 'verified',
   );
+  /** Not while the event is read again: its answer would undo what is marked by then. */
   protected readonly ready = computed<boolean>(
-    () => this.event.hasValue() && this.stored.hasValue() && this.voterEmail.ready(),
+    () =>
+      this.event.hasValue() &&
+      !this.event.isLoading() &&
+      this.stored.hasValue() &&
+      this.voterEmail.ready(),
   );
   private readonly storedVote = computed(() => {
     const stored = this.stored.hasValue() ? this.stored.value() : null;
@@ -203,8 +209,9 @@ export class VotePage {
     if (state === 'open' && refused === null) return null;
     if (refused?.kind === 'closed' && refused.notice !== null)
       return { kind: 'closed', title, organizerName, notice: refused.notice };
-    // The closed card waits for the vote: it says whether it was registered.
-    const asked = this.stored.hasValue() || this.stored.error() !== undefined;
+    // The closed card says that the vote was registered: it waits for its read, but shows without
+    // it when that fails. `error()` would go on telling of the last read during the next.
+    const asked = this.stored.hasValue() || this.stored.status() === 'error';
     if (!asked || !this.voterEmail.ready()) return null;
     const voted = this.organizerVoted() || this.voterEmail.vote() !== null;
     const notice = voted ? 'voted' : null;
@@ -380,7 +387,7 @@ export class VotePage {
     return here || waiting(failure) ? failure : null;
   }
 
-  /** The event too: it may have been cancelled since, which the vote's error does not tell. */
+  /** The event too: `ended` takes from its error alone that it has been cancelled since. */
   protected readAgain(): void {
     this.event.reload();
     if (this.stored.error()) this.stored.reload();
