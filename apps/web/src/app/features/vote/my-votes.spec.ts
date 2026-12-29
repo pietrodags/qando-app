@@ -441,6 +441,9 @@ describe('MyVotes', () => {
 
       it('comes back to every tab with its private link', async () => {
         const votes = myVotes();
+        const shown = votes.stored('k3Jd9');
+        await read(theirs);
+        await shown;
         votes.leaveToSession('k3Jd9');
         const another = myVotes();
         another.claim('k3Jd9', theirs);
@@ -451,6 +454,40 @@ describe('MyVotes', () => {
         const stored = votes.stored('k3Jd9');
         await read(theirs);
         await expect(stored).resolves.toMatchObject({ kind: 'voted' });
+      });
+
+      it('is not edited from a tab that could not read it, once another opens its private link', async () => {
+        const [votes, another] = [myVotes(), myVotes()];
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await unread();
+        await stored;
+        another.claim('k3Jd9', theirs);
+        const opened = another.stored('k3Jd9');
+        await read(theirs);
+        await opened;
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        expect(await answer('k3Jd9')).not.toBe(theirs);
+        await sent;
+      });
+
+      it('leaves its token to nobody else once it has gone with its options', async () => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const gone = async () => {
+          await settle();
+          httpTesting.expectOne(mine).flush(null, forbidden);
+        };
+        const stored = votes.stored('k3Jd9');
+        await gone();
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await gone();
+        expect(await answer('k3Jd9')).not.toBe(theirs);
+        await sent;
       });
 
       it('leaves any other as it was', async () => {

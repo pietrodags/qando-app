@@ -108,8 +108,8 @@ export class VotePage {
   readonly signedOut = input(false);
   /** The organizer is signed in and has voted, on any device: the closed card says so. */
   readonly organizerVoted = input(false);
-  /** The private link opened holds no vote of the event. */
-  readonly unknownLink = output();
+  /** The private link opened shows no vote: it holds none, or could not be read. */
+  readonly noVoteByLink = output();
 
   private readonly myVotes = inject(MyVotes);
   private readonly api = inject(ApiClient);
@@ -353,7 +353,9 @@ export class VotePage {
 
   constructor() {
     effect(() => {
-      if (this.linkUnknown()) this.unknownLink.emit();
+      const unread = this.stored.hasValue() && this.stored.value().kind === 'unread';
+      const byLink = unread && this.myVotes.openedByLink(this.eventId());
+      if (this.linkUnknown() || byLink) this.noVoteByLink.emit();
     });
     this.signingOut.stayOn({
       // A vote on its way may be stored: there is nothing left to go on with.

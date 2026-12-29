@@ -69,7 +69,10 @@ export class MyVotes {
   private readonly used = new Map<string, string>();
   /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
-  /** The tokens left to a session, for when the storage does not hold them (`isLeft`). */
+  /**
+   * The tokens left to a session that this page knows of: the storage says so no more once another
+   * tab replaces the token, and never where the browser refuses it.
+   */
   private readonly left = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
@@ -146,6 +149,9 @@ export class MyVotes {
     if (link === null) return this.unknownLink(eventId);
     const token = link ?? readStored(eventId) ?? this.used.get(eventId) ?? null;
     if (token === null) return { kind: 'none' };
+    // Opened again by its private link, in whatever tab, it is the browser's.
+    if (readStored(eventId) === token && !marked(sessionKey(eventId), token))
+      this.left.delete(token);
     const left = link === undefined && this.isLeft(eventId, token);
     // Whoever knew of its vote on this page may have gone with the session.
     if (left) this.existing.delete(token);
@@ -160,7 +166,7 @@ export class MyVotes {
       this.links.set(eventId, null);
       return this.unknownLink(eventId);
     }
-    if (left && vote?.byOrganizer) {
+    if (left && opensTheirs(vote)) {
       this.used.delete(eventId);
       return { kind: 'none' };
     }
@@ -387,13 +393,8 @@ export class MyVotes {
     }
   }
 
-  /**
-   * As the storage says of the token it holds: opened by its private link in another tab, it is the
-   * browser's again. Of another one, replaced there by another tab or refused, as this page knew.
-   */
   private isLeft(eventId: string, token: string): boolean {
     if (marked(sessionKey(eventId), token)) this.left.add(token);
-    else if (this.left.has(token) && readStored(eventId) === token) this.left.delete(token);
     return this.left.has(token);
   }
 
@@ -404,8 +405,7 @@ export class MyVotes {
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
     if (!this.isLeft(eventId, token) || this.existing.has(token)) return token;
-    const vote = await this.voteOf(eventId, token);
-    if (!vote?.byOrganizer) return token;
+    if (!opensTheirs(await this.voteOf(eventId, token))) return token;
     this.used.delete(eventId);
     return this.tokenOf(eventId, token);
   }
@@ -430,6 +430,14 @@ export class MyVotes {
 
 function request(eventId: string, token: string, vote: CastVoteBody) {
   return { params: { id: eventId }, headers: { 'x-vote-token': token }, body: vote };
+}
+
+/**
+ * Whether the vote of a token left to a session is the organizer's. One that has gone counts as
+ * theirs: the private link of whoever voted next with its token would be the organizer's old one.
+ */
+function opensTheirs(vote: MyVote | null): boolean {
+  return vote === null || vote.byOrganizer === true;
 }
 
 function tokenTaken(error: unknown): boolean {

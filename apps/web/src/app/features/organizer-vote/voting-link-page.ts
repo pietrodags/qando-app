@@ -25,6 +25,7 @@ import { OrganizerVote } from './organizer-vote';
 
 interface Asked {
   readonly eventId: string;
+  readonly byPrivateLink: boolean;
   readonly organizers: boolean | undefined;
   readonly signedIn: boolean;
 }
@@ -36,9 +37,9 @@ interface Shown {
 
 /**
  * The page of the voting link: the organizer's own vote for the account that owns the event, while
- * voting is open and no private link was opened, and the voting page otherwise. Only the session
- * tells the organizer: a helper may hold the event's management token in this browser, and votes
- * as themself.
+ * voting is open and no private link shows another vote, and the voting page otherwise. Only the
+ * session tells the organizer: a helper may hold the event's management token in this browser, and
+ * votes as themself.
  */
 @Component({
   selector: 'app-voting-link-page',
@@ -52,7 +53,7 @@ interface Shown {
         [eventId]="eventId()"
         [signedOut]="shown().signedOut"
         [organizerVoted]="organizerVoted()"
-        (unknownLink)="withoutVote.set(eventId())"
+        (noVoteByLink)="withoutVote.set(eventId())"
       />
     } @else {
       <main class="page">
@@ -80,11 +81,11 @@ export class VotingLinkPage {
 
   /** By itself, not read in `own`: a change of the account's name alone asks nothing again. */
   private readonly email = computed(() => this.session.account()?.email);
-  /** The event whose private link was found to hold no vote. */
+  /** The event whose private link showed no vote. */
   protected readonly withoutVote = signal<string | null>(null);
   /**
-   * Its vote is the one meant, whoever is signed in; with none, it is as the voting link. Not read
-   * again as the voting page takes the link's vote away from `MyVotes`.
+   * Its vote is the one meant, whoever is signed in; showing none, it is as the voting link. Not
+   * read again as the voting page takes the link's vote away from `MyVotes`.
    */
   private readonly byPrivateLink = computed(
     () => this.withoutVote() !== this.eventId() && this.myVotes.openedByLink(this.eventId()),
@@ -103,7 +104,7 @@ export class VotingLinkPage {
       return event;
     },
   });
-  protected readonly organizerVoted = computed(
+  protected readonly organizerVoted = computed<boolean>(
     () => this.own.hasValue() && (this.own.value()?.organizerVote ?? null) !== null,
   );
   private readonly organizers = computed<boolean | undefined>(() => {
@@ -116,13 +117,15 @@ export class VotingLinkPage {
   protected readonly shown: Signal<Shown> = linkedSignal<Asked, Shown>({
     source: () => ({
       eventId: this.eventId(),
+      byPrivateLink: this.byPrivateLink(),
       organizers: this.organizers(),
       signedIn: this.email() !== undefined,
     }),
-    computation: ({ eventId, organizers, signedIn }, previous) => {
+    computation: ({ eventId, byPrivateLink, organizers, signedIn }, previous) => {
       const before = previous?.source.eventId === eventId ? previous : null;
+      const stays = before?.source.byPrivateLink === byPrivateLink && before.value.voters;
       return {
-        voters: organizers === undefined ? !!before?.value.voters : !organizers,
+        voters: organizers === undefined ? stays : !organizers,
         signedOut:
           !signedIn && before !== null && (before.source.signedIn || before.value.signedOut),
       };
