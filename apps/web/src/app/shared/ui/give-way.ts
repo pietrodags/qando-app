@@ -45,8 +45,9 @@ export class GiveWay {
       return;
     }
     host.inert = true;
-    // `inert` reaches the focus only once the page is next drawn: kept, it would keep the focus
-    // from what comes (`PageFocus`). A dialog that was open in it closed as it was taken away.
+    // `inert` reaches the focus only once the page is next drawn: kept, it would pass for the
+    // person's where what comes looks at it. A dialog that was open in it closed as it was taken
+    // away.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {

@@ -62,6 +62,12 @@ type Refusal =
   | { readonly kind: 'cancelled'; readonly title: string }
   | { readonly kind: 'notFound' };
 
+interface Sending {
+  readonly what: 'email' | 'vote';
+  readonly voter: Voter;
+  readonly signOuts: number;
+}
+
 /**
  * The router keeps the page when the route goes to another event, and somebody else may sign in or
  * out on it: what a request leaves is kept with its `Voter`, for the next one not to be told what
@@ -289,7 +295,19 @@ export class VotePage {
   });
   /** Leaving the step by its tab closes the confirmation. */
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
-  private readonly sending = signal<'email' | 'vote' | null>(null);
+  private readonly nowSending = signal<Sending | null>(null);
+  /**
+   * An email that its voter has left by signing out holds nobody else back. With the session only
+   * found ended, the choice goes on.
+   */
+  private readonly sending = computed<Sending['what'] | null>(() => {
+    const now = this.nowSending();
+    const left =
+      now?.what === 'email' &&
+      now.voter !== this.voterEmail.voter() &&
+      now.signOuts !== this.session.signOuts();
+    return now === null || left ? null : now.what;
+  });
   protected readonly locked = computed<boolean>(
     () => this.sending() !== null || this.signingOut.onItsWay(),
   );
@@ -365,7 +383,12 @@ export class VotePage {
     const voter = this.voterEmail.voter();
     // Read before the session may be found ended, which leaves the account's vote behind.
     const late = this.voterEmail.vote() ? 'lateEdit' : 'lateVote';
-    this.sending.set(choice === 'quick' ? 'vote' : 'email');
+    const sending = {
+      what: choice === 'quick' ? ('vote' as const) : ('email' as const),
+      voter,
+      signOuts: this.session.signOuts(),
+    };
+    this.nowSending.set(sending);
     this.refusedFor.set(null);
     this.failed.set(null);
     try {
@@ -377,7 +400,7 @@ export class VotePage {
       const still = isEmailOf(voter, this.voterEmail.shown());
       await this.refuse(still ? this.voterEmail.voter() : voter, error, late);
     } finally {
-      this.sending.set(null);
+      this.nowSending.update((now) => (now === sending ? null : now));
     }
   }
 
@@ -478,7 +501,8 @@ export class VotePage {
     const named = this.event.value().voterIdentity !== 'anonymous';
     const voter = this.voterEmail.voter();
     const mayBeStored = this.senders.has(voter);
-    this.sending.set('vote');
+    const sending = { what: 'vote' as const, voter, signOuts: this.session.signOuts() };
+    this.nowSending.set(sending);
     this.senders.add(voter);
     this.failed.set(null);
     this.refusedFor.set(null);
@@ -490,7 +514,7 @@ export class VotePage {
       this.sent.set({ voter, link, updated });
     } catch (error) {
       const code = refusalCode(error);
-      if (code === 'RATE_LIMITED' && !mayBeStored) this.senders.delete(voter);
+      if (code !== undefined && !mayBeStored) this.senders.delete(voter);
       if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
       else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
       else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
@@ -498,7 +522,7 @@ export class VotePage {
         this.failed.set({ voter, way, error });
       }
     } finally {
-      this.sending.set(null);
+      this.nowSending.update((now) => (now === sending ? null : now));
     }
   }
 

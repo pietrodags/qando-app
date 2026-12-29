@@ -862,6 +862,24 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(step()).toBe('paso 1');
     });
 
+    it('asks for the email at once, the choice of the account left still unanswered', async () => {
+      await open({ account: luis });
+      await press(choose);
+      const left = httpTesting.expectOne('/api/public/events/k3Jd9/voter-email');
+
+      await signOutFromMenu();
+      await type('voter-name', 'Ana');
+      await type('voter-email', 'ana@example.com');
+      expect(field('voter-email')?.readOnly).toBe(false);
+      await press(choose);
+      left.flush({ vote: null });
+      await settle();
+
+      expect(button(choose).disabled).toBe(true);
+      await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+      expect(text()).toContain('Te hemos enviado un código de 6 cifras a ana@example.com.');
+    });
+
     it('sends no code to the account left, refused before the sign-out is answered', async () => {
       await open({ account: luis });
       await press(choose);
@@ -1030,6 +1048,18 @@ describe('VotePage, in an event that asks for the email', () => {
 
         expect(await daysOfNext()).toBe(left);
       });
+    });
+
+    it('stay when the vote was refused, its email deleted on request meanwhile', async () => {
+      await open({ account: ana });
+      await toCalendar();
+      await press(/Confirmar mis días/);
+      await press(/Confirmar mi voto/);
+      await refuse('/participations', 403, refusals.notConfirmed);
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(marked);
     });
 
     it('stay when they are marked on the options that replaced those sent', async () => {
