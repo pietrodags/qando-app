@@ -7,7 +7,7 @@ import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { seedEvent, type EventSeed } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { newCapabilityToken } from '../../capability-token.js';
 import { createParticipations } from '../participations/participations-repository.js';
 import { createPublicEvents } from '../public-events/public-events-repository.js';
@@ -15,7 +15,7 @@ import { createEventResults } from './results-repository.js';
 
 const realVoting = (db: Database) => ({
   publicEvents: createPublicEvents(db),
-  participations: createParticipations(db),
+  participations: createParticipations(db, testFingerprintOf),
   now: () => beforeDeadline,
 });
 

@@ -369,6 +369,34 @@ describe('MyVotes', () => {
         await expect(sent).resolves.toHaveProperty('updated', false);
       });
 
+      it.each([
+        ['in the tab that had cast it', false],
+        ['once another tab has stored a vote', true],
+      ])('is not edited though it could not be read, %s', async (_where, another) => {
+        const votes = myVotes();
+        const shown = votes.stored('k3Jd9');
+        await read(theirs);
+        await shown;
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await unread();
+        await expect(stored).resolves.toEqual({ kind: 'unread' });
+        if (another) {
+          const tab = myVotes();
+          const first = tab.cast('k3Jd9', vote);
+          await read(theirs);
+          await answer('k3Jd9');
+          await first;
+        }
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        const token = await answer('k3Jd9');
+        expect(token).not.toBe(theirs);
+        expect(localStorage.getItem(key)).toBe(token);
+        await sent;
+      });
+
       it('leaves any other as it was', async () => {
         const votes = myVotes();
         votes.leaveToSession('k3Jd9');

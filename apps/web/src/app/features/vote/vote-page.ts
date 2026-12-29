@@ -70,8 +70,8 @@ interface Sending {
 }
 
 /**
- * The router keeps the page when the route goes to another event, and somebody else may sign in or
- * out on it: what a request leaves is kept with its `Voter`, for the next one not to be told what
+ * It may stay as the route goes to another event, and somebody else may sign in or out on it: what
+ * a request leaves is kept with its `Voter`, for the next one not to be told what
  * became of another's vote.
  */
 @Component({

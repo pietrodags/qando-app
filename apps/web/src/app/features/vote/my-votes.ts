@@ -70,6 +70,11 @@ export class MyVotes {
   /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
   /**
+   * The tokens left to a session whose vote could not be read: the storage says so no more once
+   * another tab stores a token of its own.
+   */
+  private readonly unreadLeft = new Set<string>();
+  /**
    * The private link this page was opened from, per event: its token until the page takes it,
    * `null` once it is found to hold no vote of the event.
    */
@@ -143,10 +148,14 @@ export class MyVotes {
     if (link === null) return this.unknownLink(eventId);
     const token = link ?? readStored(eventId) ?? this.used.get(eventId) ?? null;
     if (token === null) return { kind: 'none' };
+    const left = link === undefined && marked(sessionKey(eventId), token);
+    // Whoever knew of its vote on this page may have gone with the session.
+    if (left) this.existing.delete(token);
     let vote: MyVote | null;
     try {
       vote = await this.voteOf(eventId, token);
     } catch {
+      if (left) this.unreadLeft.add(token);
       if (link === undefined) this.take(eventId, token);
       return { kind: 'unread' };
     }
@@ -154,9 +163,8 @@ export class MyVotes {
       this.links.set(eventId, null);
       return this.unknownLink(eventId);
     }
-    if (link === undefined && vote?.byOrganizer && marked(sessionKey(eventId), token)) {
+    if (left && vote?.byOrganizer) {
       this.used.delete(eventId);
-      this.existing.delete(token);
       return { kind: 'none' };
     }
     this.take(eventId, token);
@@ -381,10 +389,14 @@ export class MyVotes {
     }
   }
 
-  /** `tokenOf`, or another than the one of the organizer's vote left to their session. */
+  /**
+   * `tokenOf`, or a token of whoever votes here when that one is of the organizer's vote, left to
+   * their session, and this page does not show it.
+   */
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
-    if (this.existing.has(token) || !marked(sessionKey(eventId), token)) return token;
+    const left = this.unreadLeft.has(token) || marked(sessionKey(eventId), token);
+    if (!left || this.existing.has(token)) return token;
     const vote = await this.voteOf(eventId, token);
     if (!vote?.byOrganizer) return token;
     this.used.delete(eventId);

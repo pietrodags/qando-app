@@ -277,7 +277,7 @@ describe('POST /api/events/:id/confirmation against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       now: () => now,
     });
 
@@ -597,7 +597,7 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       results: createEventResults(db),
       now: () => beforeDeadline,
     });
@@ -827,7 +827,7 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       now: () => now,
     });
 
@@ -1045,7 +1045,7 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       now: () => now,
     });
 

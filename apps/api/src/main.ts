@@ -122,7 +122,7 @@ const codes = emailCodesOf(auth, { sendEmail, log });
 const app = createApp({
   checkDatabase,
   publicEvents: createPublicEvents(db),
-  participations: createParticipations(db),
+  participations: createParticipations(db, fingerprintOf),
   results: createEventResults(db),
   managedEvents: createManagedEvents(db, fingerprintOf),
   newEvents: createNewEvents(db, now),

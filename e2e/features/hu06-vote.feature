@@ -284,6 +284,8 @@ Feature: Vote and edit my vote
     Then I see my own vote's days
     When I sign out from the account menu
     Then I am asked for a name and an email to vote
+    When I open the participation link
+    Then I am asked for a name and an email to vote
 
   Scenario: A vote the organizer had sent with a code is theirs once signed in, and goes with the session
     Given "ana@example.com" owns the event "Excursión" that asks for the email

@@ -34,7 +34,7 @@ export const myVoteSchema = z
       .meta({ description: 'One state per option ID of the event.' }),
     byOrganizer: z.literal(true).optional().meta({
       description:
-        'The organizer has it as their own, sent with their session or management token, which open it too. Absent on any other. An edit does not send it.',
+        'It is the organizer’s own vote, which their session opens too, also one they cast with their email’s code; absent on any other. An edit does not send it.',
     }),
   })
   .meta({ id: 'MyVote', description: 'The vote a vote-edit token holds.' });
