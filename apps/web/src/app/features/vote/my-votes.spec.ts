@@ -19,6 +19,7 @@ describe('MyVotes', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -29,6 +30,7 @@ describe('MyVotes', () => {
     httpTesting.verify();
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   /** A new instance, as after reloading the page. */
@@ -250,6 +252,12 @@ describe('MyVotes', () => {
   describe('the stored vote', () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
     const stored = { name: 'Luis', votes: { a: 'available', b: 'preferred' } } as const;
+
+    async function answered<T>(reading: Promise<T>, body: object): Promise<T> {
+      await settle();
+      httpTesting.expectOne(mine).flush(body);
+      return reading;
+    }
 
     it('is none, without asking the API, when this browser holds no token for the event', async () => {
       await expect(myVotes().stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
@@ -636,6 +644,7 @@ describe('MyVotes', () => {
     it("edits the private link's vote when the voter confirms", async () => {
       const votes = myVotes();
       votes.claim('k3Jd9', LINK_TOKEN);
+      await answered(votes.stored('k3Jd9'), stored);
 
       const sent = votes.cast('k3Jd9', vote);
       await settle();
@@ -644,7 +653,10 @@ describe('MyVotes', () => {
       expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
       edit.flush(vote);
 
-      await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${LINK_TOKEN}`);
+      await expect(sent).resolves.toEqual({
+        link: `/vote/k3Jd9/my-vote#t=${LINK_TOKEN}`,
+        updated: true,
+      });
     });
 
     it('keeps the private link’s token on the page when storage is blocked', async () => {
@@ -674,66 +686,65 @@ describe('MyVotes', () => {
       await expect(read).resolves.toEqual({ kind: 'unknownLink' });
     });
 
-    it('is unread, not an unknown link, when the API cannot read the private link’s vote', async () => {
-      localStorage.setItem('qando.voteToken.k3Jd9', 'BBBBBBBBBBBBBBBBBBBBBB');
-      const votes = myVotes();
-      votes.claim('k3Jd9', LINK_TOKEN);
+    describe('of a private link that could not be read', () => {
+      const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
-      const read = votes.stored('k3Jd9');
-      await settle();
-      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+      async function unreadLink(): Promise<MyVotes> {
+        localStorage.setItem('qando.voteToken.k3Jd9', BROWSER_TOKEN);
+        const votes = myVotes();
+        votes.claim('k3Jd9', LINK_TOKEN);
+        const read = votes.stored('k3Jd9');
+        await settle();
+        httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+        await expect(read).rejects.toMatchObject({ status: 500 });
+        return votes;
+      }
 
-      await expect(read).resolves.toEqual({ kind: 'unread' });
-      expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe('BBBBBBBBBBBBBBBBBBBBBB');
-      const sent = votes.cast('k3Jd9', vote);
-      await settle();
-      const edit = httpTesting.expectOne(mine);
-      expect(edit.request.method).toBe('PUT');
-      expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
-      edit.flush(vote);
+      it.each([
+        ['on the same page', (votes: MyVotes) => votes],
+        ['once the page is loaded again', () => myVotes()],
+      ])('fails, and is read when asked again %s', async (_where, asked) => {
+        const votes = asked(await unreadLink());
+        expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(BROWSER_TOKEN);
+        expect(votes.openedByLink('k3Jd9')).toBe(true);
 
-      await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${LINK_TOKEN}`);
-      expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(LINK_TOKEN);
-    });
+        const read = votes.stored('k3Jd9');
+        await settle();
+        const request = httpTesting.expectOne(mine);
+        expect(request.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
+        request.flush(stored);
 
-    it('casts anew when an unread private link turns out to hold no vote of the event', async () => {
-      localStorage.setItem('qando.voteToken.k3Jd9', 'BBBBBBBBBBBBBBBBBBBBBB');
-      const votes = myVotes();
-      votes.claim('k3Jd9', LINK_TOKEN);
-      const read = votes.stored('k3Jd9');
-      await settle();
-      httpTesting.expectOne(mine).flush(null, { status: 0, statusText: 'Unknown Error' });
-      await read;
+        await expect(read).resolves.toEqual({ kind: 'voted', vote: stored });
+        expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(LINK_TOKEN);
+        expect(votes.openedByLink('k3Jd9')).toBe(false);
+        expect(myVotes().openedByLink('k3Jd9')).toBe(false);
+      });
 
-      const sent = votes.cast('k3Jd9', vote);
-      await settle();
-      httpTesting.expectOne(mine).flush(null, forbidden);
-      await settle();
-      const own = httpTesting.expectOne(mine);
-      expect(own.request.method).toBe('GET');
-      expect(own.request.headers.get('x-vote-token')).toBe('BBBBBBBBBBBBBBBBBBBBBB');
-      own.flush({ name: 'María', votes: {} });
-      const token = await answer('k3Jd9');
+      it('is an unknown link once found to hold none, and the voting link after a reload', async () => {
+        const votes = await unreadLink();
+        const read = votes.stored('k3Jd9');
+        await settle();
+        httpTesting.expectOne(mine).flush(null, forbidden);
+        await settle();
+        httpTesting.expectOne(mine).flush(stored);
 
-      expect([LINK_TOKEN, 'BBBBBBBBBBBBBBBBBBBBBB']).not.toContain(token);
-      await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${token}`);
-      expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBe(token);
-    });
+        await expect(read).resolves.toEqual({ kind: 'unknownLink' });
+        expect(myVotes().openedByLink('k3Jd9')).toBe(false);
+      });
 
-    it('keeps an unread private link pending when the edit fails for another reason', async () => {
-      const votes = myVotes();
-      votes.claim('k3Jd9', LINK_TOKEN);
-      const failed = votes.cast('k3Jd9', vote);
-      await settle();
-      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
-      await expect(failed).rejects.toBeDefined();
-      expect(localStorage.getItem('qando.voteToken.k3Jd9')).toBeNull();
+      it('gives way to a link copied in part opened next, also after a reload', async () => {
+        const votes = await unreadLink();
 
-      void votes.cast('k3Jd9', vote);
-      await settle();
-      const edit = httpTesting.expectOne(mine);
-      expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
-      edit.flush(vote);
+        votes.claim('k3Jd9', 'gnBC8IU');
+
+        expect(myVotes().openedByLink('k3Jd9')).toBe(false);
+      });
+
+      it('is kept for its own event alone', async () => {
+        await unreadLink();
+
+        expect(myVotes().openedByLink('other')).toBe(false);
+      });
     });
 
     it('retries a new vote behind an unknown link with its own token when storage is blocked', async () => {
@@ -783,18 +794,6 @@ describe('MyVotes', () => {
           'link',
           `/vote/k3Jd9/my-vote#t=${BROWSER_TOKEN}`,
         );
-      });
-
-      it('reads the browser’s vote before choosing, when the page voted without reading it', async () => {
-        localStorage.setItem('qando.voteToken.k3Jd9', BROWSER_TOKEN);
-        const votes = myVotes();
-        votes.claim('k3Jd9', 'gnBC8IU');
-
-        void votes.cast('k3Jd9', vote);
-        await settle();
-        httpTesting.expectOne(mine).flush({ name: 'María', votes: {} });
-
-        expect(await answer('k3Jd9')).not.toBe(BROWSER_TOKEN);
       });
 
       it('never takes a token another tab stored meanwhile, whose vote it never showed', async () => {
@@ -933,6 +932,20 @@ describe('MyVotes', () => {
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
   });
 
+  it('shares with a tab opened empty the token of a vote cast behind an unknown link', async () => {
+    const alice = myVotes();
+    await alice.stored('k3Jd9');
+    const bob = myVotes();
+    bob.claim('k3Jd9', 'gnBC8IU');
+    await bob.stored('k3Jd9');
+    void bob.cast('k3Jd9', vote);
+    const token = await answer('k3Jd9');
+
+    void alice.cast('k3Jd9', vote);
+
+    expect(await answer('k3Jd9')).toBe(token);
+  });
+
   it("never shares a private link's token whose mark could not be stored", async () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
     const alice = myVotes();
@@ -956,7 +969,6 @@ describe('MyVotes', () => {
   });
 
   describe('whether a cast replaced a vote the voter knew of', () => {
-    const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
     const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
     it('is not for a first vote, even when a lost answer makes it edit', async () => {
@@ -980,17 +992,6 @@ describe('MyVotes', () => {
       await settle();
       httpTesting.expectOne(mine).flush(vote);
       await read;
-
-      const sent = votes.cast('k3Jd9', vote);
-      await settle();
-      httpTesting.expectOne(mine).flush(vote);
-
-      await expect(sent).resolves.toHaveProperty('updated', true);
-    });
-
-    it('is when an unread private link edits its vote', async () => {
-      const votes = myVotes();
-      votes.claim('k3Jd9', LINK_TOKEN);
 
       const sent = votes.cast('k3Jd9', vote);
       await settle();

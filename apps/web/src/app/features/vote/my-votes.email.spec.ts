@@ -31,6 +31,7 @@ describe('MyVotes, in an event that asks for the email', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -40,6 +41,7 @@ describe('MyVotes, in an event that asks for the email', () => {
   afterEach(() => {
     httpTesting.verify();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   function myVotes(): MyVotes {
@@ -106,6 +108,7 @@ describe('MyVotes, in an event that asks for the email', () => {
 
   function takenOutElsewhere(eventId = 'k3Jd9'): void {
     localStorage.clear();
+    sessionStorage.clear();
     const key = `qando.voteToken.${eventId}`;
     window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
   }

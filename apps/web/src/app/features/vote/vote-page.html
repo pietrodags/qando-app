@@ -100,8 +100,8 @@
         />
       </ng-template>
     }
-  } @else if (event.error()) {
-    <app-error-state [error]="event.error()" (retry)="event.reload()" />
+  } @else if (unreadable(); as error) {
+    <app-error-state [error]="error" (retry)="readAgain()" />
   } @else {
     <app-loading-state />
   }

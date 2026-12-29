@@ -456,6 +456,32 @@ When(
   },
 );
 
+const MY_VOTE = '**/participations/mine';
+
+When(
+  'I open my "Editar mi voto" link in another browser that cannot read my vote',
+  async ({ otherBrowsers, myVote }) => {
+    const page = await otherBrowsers.page();
+    await page.route(MY_VOTE, (route) =>
+      route.fulfill({
+        status: 500,
+        json: { error: { code: 'INTERNAL_ERROR', message: 'Failed for the scenario' } },
+      }),
+    );
+    await page.goto(myVote.link);
+    myVote.page = page;
+  },
+);
+
+When('I load that page again', async ({ myVote }) => {
+  await myVote.page.reload();
+});
+
+When('my vote can be read there and I press "Reintentar"', async ({ myVote }) => {
+  await myVote.page.unroute(MY_VOTE);
+  await myVote.page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+});
+
 When(
   'I open the participation link in another browser with the name {string} and the email {string}',
   async ({ otherBrowsers, events, mailbox, myVote }, name: string, email: string) => {
@@ -509,6 +535,13 @@ Then('I see no previous vote', async ({ myVote }) => {
 
 Then('that browser says {string}', async ({ myVote }, text: string) => {
   await expect(myVote.page.getByText(text, { exact: true })).toBeVisible();
+});
+
+Then('that browser offers only to try again', async ({ myVote }) => {
+  const main = myVote.page.getByRole('main');
+  await expect(main.getByRole('alert')).toHaveText('No se ha podido cargar');
+  await expect(main.getByRole('button')).toHaveText(['Reintentar']);
+  await expect(main.getByRole('textbox')).toHaveCount(0);
 });
 
 Then('I see {string} with the name {string}', async ({ myVote }, notice: string, name: string) => {

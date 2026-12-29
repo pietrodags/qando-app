@@ -119,16 +119,24 @@ export class VotePage {
   private readonly pageFocus = inject(PageFocus);
 
   protected readonly event = apiResource(publicEventEndpoint, () => ({ id: this.eventId() }));
-  /** Never fails: `MyVotes` answers `unread` when the API cannot. */
   private readonly stored = resource({
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
+  protected readonly unreadable = computed<Error | undefined>(() => {
+    if (!this.event.hasValue()) return this.event.error();
+    return this.event.value().state === 'open' ? this.stored.error() : undefined;
+  });
   protected readonly asksEmail = computed<boolean>(
     () => this.event.hasValue() && this.event.value().voterIdentity === 'verified',
   );
+  /** Not while the event is read again: its answer would undo what is marked by then. */
   protected readonly ready = computed<boolean>(
-    () => this.event.hasValue() && this.stored.hasValue() && this.voterEmail.ready(),
+    () =>
+      this.event.hasValue() &&
+      !this.event.isLoading() &&
+      this.stored.hasValue() &&
+      this.voterEmail.ready(),
   );
   private readonly storedVote = computed(() => {
     const stored = this.stored.hasValue() ? this.stored.value() : null;
@@ -201,8 +209,10 @@ export class VotePage {
     if (state === 'open' && refused === null) return null;
     if (refused?.kind === 'closed' && refused.notice !== null)
       return { kind: 'closed', title, organizerName, notice: refused.notice };
-    // The closed card waits for the vote: it says whether it was registered.
-    if (!this.stored.hasValue() || !this.voterEmail.ready()) return null;
+    // The closed card says that the vote was registered: it waits for its read, but shows without
+    // it when that fails. `error()` would go on telling of the last read during the next.
+    const asked = this.stored.hasValue() || this.stored.status() === 'error';
+    if (!asked || !this.voterEmail.ready()) return null;
     const voted = this.organizerVoted() || this.voterEmail.vote() !== null;
     const notice = voted ? 'voted' : null;
     return { kind: 'closed', title, organizerName, notice };
@@ -375,6 +385,12 @@ export class VotePage {
     const [failure, failed] = [this.failure(), this.failed()];
     const here = failed?.way === way && failed.voter === this.voterEmail.voter();
     return here || waiting(failure) ? failure : null;
+  }
+
+  /** The event too: the vote's error may say that it was cancelled, but `ended` ignores it. */
+  protected readAgain(): void {
+    this.event.reload();
+    if (this.stored.error()) this.stored.reload();
   }
 
   protected async choose(choice: Choice): Promise<void> {

@@ -19,6 +19,7 @@ import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { installTestScreen } from '../../../test/media-queries';
+import { MyVotes } from './my-votes';
 import { VotePage } from './vote-page';
 
 const optionId = '6f1c2a0e-0000-4000-8000-000000000001';
@@ -85,6 +86,7 @@ describe('VotePage, in an event that asks for the email', () => {
   afterEach(() => {
     httpTesting.verify();
     localStorage.clear();
+    sessionStorage.clear();
     document.cookie = `${signedInMark}=; path=/; max-age=0`;
   });
 
@@ -1533,6 +1535,21 @@ describe('VotePage, in an event that asks for the email', () => {
       await refuse('/voter-code', 500);
       expect(text()).not.toContain('No se ha podido enviar tu voto.');
     });
+  });
+
+  it('shows no error of a private link while it asks who votes, once voting has ended', async () => {
+    TestBed.inject(MyVotes).claim('k3Jd9', TOKEN);
+    fixture = TestBed.createComponent(VotePage);
+    fixture.componentRef.setInput('eventId', 'k3Jd9');
+    TestBed.tick();
+    httpTesting.expectOne('/api/auth/session').flush(ana);
+    (await request('')).flush({ ...cenaConEmail, state: 'closed' });
+    await refuse('/participations/mine', 500);
+
+    expect(element().querySelector('app-error-state')).toBeNull();
+
+    await answer('/account-vote', { email: ana.email, vote: evasVote });
+    expect(element().textContent).toContain('Tu voto quedó registrado');
   });
 
   describe('when the event has changed since the page was opened', () => {
