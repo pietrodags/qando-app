@@ -16,6 +16,17 @@ Feature: Create an event with date and time options
       | vie 10 jul     |
     And the event has a management link and a results link, both different from the participation link
 
+  Scenario: The organizer votes from the "¡Hecho!" card
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    When I create the event "Cena de verano" with the dates "2026-07-06" and "2026-07-10"
+    And I go to my own vote with "Votar"
+    Then I see the days at once, every one available
+    When I mark "2026-07-10" as preferred
+    And I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    When I go back to the management of the event
+    Then I see "Ha votado 1 persona"
+
   Scenario: Each time is one option and a date without times is a whole day
     Given I am signed in as "ana@example.com" with the name "Ana"
     When I create the event "Cena de verano" with the options:

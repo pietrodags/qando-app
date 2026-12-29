@@ -66,11 +66,11 @@ function choiceName(dates: string): string {
 
 /**
  * Leaves the first step for the calendar, unless the calendar is open, or about to be: a voter's
- * code just typed opens it once the API answers.
+ * code just typed opens it once the API answers. The organizer's own vote has no first step.
  */
 async function openCalendar(page: Page): Promise<void> {
   const choose = currentStep(page).getByRole('button', { name: 'Quiero elegir mis preferencias…' });
-  const laterStep = page.getByRole('region', { name: /^paso [23]$/ });
+  const laterStep = page.getByRole('region', { name: /^(paso [23]|fechas|horarios)$/ });
   await expect(choose.or(laterStep)).toBeVisible();
   if (await choose.isVisible()) await choose.click();
 }
@@ -127,7 +127,7 @@ async function openOverlaps(page: Page, dates: string, chip: Locator): Promise<L
   return modal;
 }
 
-function votingChoices(page: Page) {
+export function votingChoices(page: Page) {
   return [
     page.getByRole('button', { name: 'Me adapto a lo que elija la mayoría…' }),
     page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }),

@@ -38,6 +38,8 @@ const managed = {
   options: [july6, july10],
   confirmedOption: null,
   voters: 2,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [july10.id],
   participationId: manageId,
   resultsId,

@@ -16,6 +16,8 @@ const managed = {
   options: [july6],
   confirmedOption: null,
   voters: 0,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [],
   participationId,
   resultsId: 'r'.repeat(22),
@@ -210,6 +212,10 @@ async function toVoteSent(page: Page): Promise<void> {
         confirmedOption: null,
       },
     }),
+  );
+  // Not an event of the account signed in, whose own vote would open instead.
+  await page.route(`**/api/events/${participationId}`, (route) =>
+    route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: '' } } }),
   );
   await page.route(`**/api/public/events/${participationId}/participations`, (route) =>
     route.fulfill({ status: 201, json: { participationId: randomUUID() } }),

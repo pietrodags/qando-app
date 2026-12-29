@@ -291,7 +291,7 @@ export class MyVotes {
     this.used.set(eventId, token);
   }
 
-  /** The vote stays in the event, but is no longer this browser's: whoever votes here casts another. */
+  /** The vote stays in the event, no longer this browser's: whoever votes here casts another. */
   release(eventId: string, token: string): void {
     if (this.used.get(eventId) === token) this.used.delete(eventId);
     if (readStored(eventId) === token) removeStored(eventId);

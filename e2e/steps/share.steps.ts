@@ -13,7 +13,11 @@ async function participationLink(page: Page, baseURL: string | undefined): Promi
   return `${new URL(baseURL ?? '').origin}/vote/${id}`;
 }
 
-async function expectShared(scope: Page | Locator, link: string, text: string): Promise<void> {
+export async function expectShared(
+  scope: Page | Locator,
+  link: string,
+  text: string,
+): Promise<void> {
   await expectShareSheet(scope);
   for (const channel of ['WhatsApp', 'Telegram', 'Email']) {
     const href = await scope.getByRole('link', { name: channel, exact: true }).getAttribute('href');

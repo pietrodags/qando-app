@@ -74,6 +74,8 @@ async function answerTheApi(page: Page, title: string): Promise<void> {
               options: [july10],
               confirmedOption: null,
               voters: 2,
+              voterIdentity: 'named',
+              organizerVote: null,
               recommendedOptionIds: [july10.id],
               participationId: eventId,
               resultsId,

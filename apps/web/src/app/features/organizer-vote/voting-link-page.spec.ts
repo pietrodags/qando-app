@@ -210,6 +210,28 @@ describe('VotingLinkPage', () => {
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
   });
 
+  it.each([
+    ['takes the focus the menu loses', false, 'app-voting-link-page'],
+    ['leaves the focus where the person put it', true, 'button.elsewhere'],
+  ])('as the organizer signs out, %s', async (_what, moved, focused) => {
+    await opened();
+    await session(pietro);
+    await managed(cena);
+    const elsewhere = document.createElement('button');
+    elsewhere.className = 'elsewhere';
+    document.body.append(elsewhere);
+
+    const asked = TestBed.inject(SignOut).askFromMenu();
+    if (moved) elsewhere.focus();
+    httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+    await asked;
+    await stable();
+
+    const [active, expected] = [document.activeElement, document.querySelector(focused)];
+    elsewhere.remove();
+    expect(active).toBe(expected);
+  });
+
   it('keeps the voting page while it asks about another account', async () => {
     await opened();
     await session(null);

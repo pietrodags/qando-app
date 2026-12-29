@@ -7,3 +7,7 @@
   margin: 0 auto;
   padding: var(--q-space-8) var(--q-page-gutter);
 }
+
+:host:focus {
+  outline: none;
+}

@@ -346,14 +346,6 @@ describe('OrganizerVote', () => {
       expect(localStorage.getItem(HELD_KEY)).toBeNull();
     });
 
-    it('starts from the one of an anonymous event', async () => {
-      await shown({ ...cena, voterIdentity: 'anonymous' });
-      await heldVote({ votes: held.votes });
-      await ownerAsked(true);
-
-      expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
-    });
-
     it.each([
       ['of another name', { ...held, name: 'Laura' }, 'Pietro'],
       ['with no name of the account to compare', { ...held, name: undefined }, 'Pietro'],
@@ -388,6 +380,7 @@ describe('OrganizerVote', () => {
     it.each([
       ['once the organizer has voted', { voters: 2, organizerVote: { [july10.id]: 'available' } }],
       ['where the email finds the vote', { voterIdentity: 'verified' }],
+      ['in an anonymous event, where it may be anybody’s', { voterIdentity: 'anonymous' }],
     ] as const)('does not look for it %s', async (_when, changes) => {
       await shown({ ...cena, ...changes });
 

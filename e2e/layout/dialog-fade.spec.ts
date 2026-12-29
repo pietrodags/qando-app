@@ -12,6 +12,8 @@ const managed = {
   options: [{ id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null }],
   confirmedOption: null,
   voters: 0,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [],
   participationId,
   resultsId: 'r'.repeat(22),

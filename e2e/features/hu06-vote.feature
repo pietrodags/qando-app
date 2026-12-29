@@ -248,6 +248,21 @@ Feature: Vote and edit my vote
     And I open the participation link
     Then I see "Ya has votado." with the name "Marcos"
 
+  Scenario: The organizer votes from the participation link while signed in, and signed out somebody else does
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I own the event "Excursión"
+    When I open the participation link
+    Then I see the days at once, every one available
+    When I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    When I sign out from the account menu
+    Then I am on step 1
+    And the voting choices are disabled
+    When I type the name "Luis"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen with a private "Editar mi voto" link
+    And the results count 2 voters
+
   Scenario: Submitting twice stores one vote
     When I confirm my vote twice in a row
     Then the results count 1 voter

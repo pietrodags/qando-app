@@ -142,7 +142,7 @@ Then(
   },
 );
 
-function managementHeaders(address: string, clock: ScenarioClock, token?: string) {
+export function managementHeaders(address: string, clock: ScenarioClock, token?: string) {
   return {
     ...scenarioHeaders(clock, address),
     ...(token !== undefined && { 'x-management-token': token }),
@@ -684,6 +684,15 @@ async function addDate(page: Page, date: string): Promise<void> {
   await expect(day(page, date)).toHaveAttribute('aria-pressed', 'true');
 }
 
+/** From the editor of the latest event, open. */
+async function addDateAndSave(page: Page, events: StoredEvents, date: string): Promise<void> {
+  await addDate(page, date);
+  await saveOptions(page).click();
+  // The toast's words: the live region that holds them takes no room of its own.
+  await expect(page.getByRole('status').getByText(SAVED, { exact: true })).toBeVisible();
+  await expectManagementPage(page, events, events.latest.title);
+}
+
 function openedHere(events: StoredEvents, title: string): void {
   events.opened = title;
   events.openedOn = undefined;
@@ -713,15 +722,18 @@ When(
 When(
   'I press "Editar opciones", add the date {string} and save',
   async ({ page, events }, date: string) => {
-    const event = events.latest;
-    await openEditor(page, event);
-    await addDate(page, date);
-    await saveOptions(page).click();
-    // The toast's words: the live region that holds them takes no room of its own.
-    await expect(page.getByRole('status').getByText(SAVED, { exact: true })).toBeVisible();
-    await expectManagementPage(page, events, event.title);
+    await openEditor(page, events.latest);
+    await addDateAndSave(page, events, date);
   },
 );
+
+When('I add the date {string} and save', async ({ page, events }, date: string) => {
+  await addDateAndSave(page, events, date);
+});
+
+Then('the editor says {string}', async ({ page }, notice: string) => {
+  await expect(currentStep(page).getByText(notice, { exact: true })).toBeVisible();
+});
 
 When('I save the options', async ({ page }) => {
   await saveOptions(page).click();

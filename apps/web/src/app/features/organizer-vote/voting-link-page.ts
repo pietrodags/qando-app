@@ -6,6 +6,9 @@ import {
   input,
   linkedSignal,
   resource,
+  ElementRef,
+  Injector,
+  afterNextRender,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type { ManagedEvent } from '@qando/contracts';
@@ -34,6 +37,8 @@ interface Asked {
   selector: 'app-voting-link-page',
   imports: [ErrorState, LoadingState, OrganizerVote, VotePage],
   styleUrl: './organizer-vote-page.scss',
+  // It stays as one page takes the place of the other, for the focus to have where to go.
+  host: { tabindex: '-1' },
   template: `
     @if (voters()) {
       <app-vote-page [eventId]="eventId()" />
@@ -64,8 +69,8 @@ export class VotingLinkPage {
   /** By itself, not read in `own`: a change of the account's name alone asks nothing again. */
   private readonly email = computed(() => this.session.account()?.email);
   /**
-   * Its vote is the one meant, whoever is signed in. Read once for each event: the voting page takes
-   * the link's vote away from `MyVotes`.
+   * Its vote is the one meant, whoever is signed in. Read once for each event: the voting page
+   * takes the link's vote away from `MyVotes`.
    */
   private readonly byPrivateLink = computed(() => this.myVotes.openedByLink(this.eventId()));
   protected readonly own = resource({
@@ -94,10 +99,19 @@ export class VotingLinkPage {
   });
 
   constructor() {
+    const injector = inject(Injector);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     // Whoever else wants to vote here signs the organizer out: the voting page comes in its place.
     inject(SignOut).stayOn({
       halfDone: () => !this.voters(),
-      signedOut: () => undefined,
+      signedOut: () => {
+        afterNextRender(
+          () => {
+            if (document.activeElement === document.body) host.focus({ preventScroll: true });
+          },
+          { injector },
+        );
+      },
     });
   }
 

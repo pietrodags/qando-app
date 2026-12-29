@@ -26,6 +26,8 @@ const event = {
   confirmedOption: null,
   // Without votes: the options can be edited.
   voters: 0,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [],
   participationId: 'k'.repeat(22),
   resultsId: 'r'.repeat(22),

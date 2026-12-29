@@ -34,7 +34,7 @@
               <span [innerHTML]="line.voting"></span> · <span [innerHTML]="line.voters"></span>
             </p>
           </div>
-          @if (shown.event.state === 'open') {
+          <div class="own-vote" *appUnfold="shown.event.state === 'open'">
             <a
               class="to-vote"
               [routerLink]="['/manage', eventId(), 'vote']"
@@ -74,7 +74,7 @@
                 {{ 'manage.vote.cast' | transloco }}
               }
             </a>
-          }
+          </div>
           <app-final-date
             [event]="shown.event"
             [sending]="sending()"
