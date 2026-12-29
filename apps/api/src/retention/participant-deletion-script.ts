@@ -12,8 +12,8 @@ export const usage = [
   'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
   "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
   "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
-  "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
-  '           the API runs with',
+  "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
+  '           in any event; needs the BETTER_AUTH_SECRET the API runs with',
   '  --yes    deletes the vote; without it, only says what would be deleted',
 ].join('\n');
 
@@ -87,13 +87,19 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
       return `"${deletion.title}" was cancelled: its votes were deleted with it. Nothing to delete.`;
     case 'anonymous':
       return (
-        `"${deletion.title}" is anonymous: its votes have no name, and only the voter's edit ` +
-        'link identifies theirs. Nothing deleted.'
+        `"${deletion.title}" is anonymous: its votes have no name. Ask the voter for their edit ` +
+        'link, or the organizer for the email of their account. Nothing deleted.'
       );
     case 'no email':
       return (
-        `"${deletion.title}" asks its voters for no email: ask the voter for their edit link or ` +
-        'their name. Nothing deleted.'
+        `"${deletion.title}" asks its voters for no email, and this one is not its organizer's: ` +
+        'ask the voter for their edit link or, if the vote has one, their name. Nothing deleted.'
+      );
+    case 'organizer without vote':
+      return (
+        `This email organizes "${deletion.title}" and has no vote there as its organizer. One ` +
+        "they sent signed out is any voter's: ask them for its edit link or, if the vote has " +
+        'one, its name. Nothing deleted.'
       );
     case 'no vote':
       if ('email' in request) {
@@ -109,7 +115,8 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
     case 'several':
       return (
         `${deletion.count} votes of "${deletion.title}" have that name: ` +
-        'nothing deleted. Ask the voter for their edit link, or their email if the event asks for it.'
+        'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
+        'it or is theirs.'
       );
     case 'found':
       if (deletion.vote === null) {
@@ -119,19 +126,21 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
         );
       }
       return (
-        `The vote of ${voterOf(deletion.vote)} in "${deletion.title}", cast on ` +
+        `The vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", cast on ` +
         `${moment(deletion.vote.castAt)}. Nothing deleted yet: run again with --yes to delete it.`
       );
     case 'deleted':
       if (deletion.vote === null) {
         return `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`;
       }
-      return `Deleted the vote of ${voterOf(deletion.vote)} in "${deletion.title}", with its answers.`;
+      return `Deleted the vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", with its answers.`;
   }
 }
 
-function voterOf(vote: IdentifiedVote): string {
-  return vote.name === null ? 'an anonymous voter' : `"${vote.name}"`;
+function voterOf(request: ScriptRequest, vote: IdentifiedVote): string {
+  if (vote.name !== null) return `"${vote.name}"`;
+  // An event that asks for the email asks for the name too: no other email finds such a vote.
+  return 'email' in request ? 'its organizer' : 'an anonymous voter';
 }
 
 function moment(instant: Date): string {

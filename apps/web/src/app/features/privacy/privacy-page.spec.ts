@@ -152,6 +152,16 @@ describe('PrivacyPage', () => {
     );
   });
 
+  it('tells an organizer how to have only their own vote deleted', async () => {
+    const element = await render();
+
+    const organizer = element.querySelector('.rights li');
+    expect(text(organizer)).toContain(
+      'Si solo quieres borrar tu voto en un evento tuyo, escribe a privacidad@qando.app desde el email de tu cuenta y envía el enlace para votar.',
+    );
+    expect(organizer?.querySelector('a')?.getAttribute('href')).toBe('mailto:privacidad@qando.app');
+  });
+
   it('tells a voter how to have their vote deleted, and where to complain', async () => {
     const element = await render();
 

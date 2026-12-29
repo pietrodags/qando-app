@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 import { expectAccessible } from '../accessibility.js';
+import { apiEnvironment } from '../api-process.js';
 import { databaseUrl } from '../database-url.js';
 import type { Mailbox } from '../mailbox/mailbox.js';
 import { localInstant } from './clock.steps.js';
@@ -515,17 +516,38 @@ When(
   },
 );
 
+async function deletedOnRequest(...named: string[]): Promise<string> {
+  const { stdout } = await run(
+    'npm',
+    ['run', '-s', 'db:delete-participant', '--workspace', '@qando/api', '--', ...named, '--yes'],
+    {
+      cwd: REPOSITORY,
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl(),
+        BETTER_AUTH_SECRET: apiEnvironment.BETTER_AUTH_SECRET,
+      },
+    },
+  );
+  return stdout;
+}
+
 When('my vote is deleted on request with my {string} link', async ({ myVote }, name: string) => {
   expect(name).toBe('Editar mi voto');
   // The whole link, as the participant would paste it into their email.
   const link = new URL(myVote.link, myVote.page.url()).href;
-  const { stdout } = await run(
-    'npm',
-    ['run', '-s', 'db:delete-participant', '--workspace', '@qando/api', '--', link, '--yes'],
-    { cwd: REPOSITORY, env: { ...process.env, DATABASE_URL: databaseUrl() } },
-  );
-  expect(stdout).toContain(`Deleted the vote of "${myVote.name}"`);
+  expect(await deletedOnRequest(link)).toContain(`Deleted the vote of "${myVote.name}"`);
 });
+
+When(
+  'the vote of {string}, its organizer, is deleted on request with the participation link',
+  async ({ events }, email: string) => {
+    const link = `https://qando.app/vote/${events.latest.publicId}`;
+    expect(await deletedOnRequest(link, `--email=${email}`)).toContain(
+      'Deleted the vote of its organizer',
+    );
+  },
+);
 
 Then('I see no previous vote', async ({ myVote }) => {
   const page = myVote.page;

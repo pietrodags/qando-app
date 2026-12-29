@@ -150,8 +150,8 @@ describe('usage', () => {
         'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
         "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
         "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
-        "  --email  the voter's, in an event that asks for it; needs the BETTER_AUTH_SECRET",
-        '           the API runs with',
+        "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
+        '           in any event; needs the BETTER_AUTH_SECRET the API runs with',
         '  --yes    deletes the vote; without it, only says what would be deleted',
       ].join('\n'),
     );
@@ -193,6 +193,26 @@ describe('describeDeletion', () => {
     );
   });
 
+  it("names a vote without a name, found by an email, as the organizer's", () => {
+    const own = { name: null, castAt: new Date('2026-07-02T08:05:00Z') };
+
+    expect(said(byEmail, { outcome: 'found', title: 'Café', vote: own })).toBe(
+      'The vote of its organizer in "Café", cast on 2026-07-02 at 08:05 UTC. ' +
+        'Nothing deleted yet: run again with --yes to delete it.',
+    );
+    expect(said(byEmail, { outcome: 'deleted', title: 'Café', vote: own })).toBe(
+      'Deleted the vote of its organizer in "Café", with its answers.',
+    );
+  });
+
+  it('says the organizer has no vote of their own, and what names one sent by the link', () => {
+    expect(said(byEmail, { outcome: 'organizer without vote', title: 'Café' })).toBe(
+      'This email organizes "Café" and has no vote there as its organizer. One they sent signed ' +
+        "out is any voter's: ask them for its edit link or, if the vote has one, its name. " +
+        'Nothing deleted.',
+    );
+  });
+
   it('says the email is confirmed where it has not voted', () => {
     expect(said(byEmail, { outcome: 'found', title: 'Cena de verano', vote: null })).toBe(
       'The email is confirmed in "Cena de verano" and has not voted. ' +
@@ -212,8 +232,8 @@ describe('describeDeletion', () => {
 
   it('says the event asks for no email', () => {
     expect(said(byEmail, { outcome: 'no email', title: 'Cena de verano' })).toBe(
-      '"Cena de verano" asks its voters for no email: ask the voter for their edit link or their ' +
-        'name. Nothing deleted.',
+      '"Cena de verano" asks its voters for no email, and this one is not its organizer\'s: ask ' +
+        'the voter for their edit link or, if the vote has one, their name. Nothing deleted.',
     );
   });
 
@@ -230,10 +250,10 @@ describe('describeDeletion', () => {
     );
   });
 
-  it('says only the edit link identifies a vote of an anonymous event', () => {
+  it('says what identifies a vote of an anonymous event', () => {
     expect(said(byName, { outcome: 'anonymous', title: 'Café' })).toBe(
-      '"Café" is anonymous: its votes have no name, and only the voter\'s edit link ' +
-        'identifies theirs. Nothing deleted.',
+      '"Café" is anonymous: its votes have no name. Ask the voter for their edit link, or the ' +
+        'organizer for the email of their account. Nothing deleted.',
     );
   });
 
@@ -250,7 +270,7 @@ describe('describeDeletion', () => {
   it('says how many votes share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
       '2 votes of "Cena de verano" have that name: nothing deleted. ' +
-        'Ask the voter for their edit link, or their email if the event asks for it.',
+        'Ask the voter for their edit link, or their email if the event asks for it or is theirs.',
     );
   });
 });
