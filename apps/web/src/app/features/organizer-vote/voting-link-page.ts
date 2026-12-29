@@ -2,6 +2,7 @@ import {
   Component,
   type Signal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -30,7 +31,7 @@ interface Asked {
 
 interface Shown {
   readonly voters: boolean;
-  /** An account was signed in on this page, and none is now. */
+  /** An account was signed in as the page showed this event, and none is now. */
   readonly signedOut: boolean;
 }
 
@@ -99,7 +100,7 @@ export class VotingLinkPage {
     const account = this.session.account();
     return account === null || (account === undefined && !markedSignedIn()) ? false : undefined;
   });
-  /** What somebody has half done there stays while another account is asked about. */
+  /** The voting page stays, with what is half done on it, while another account is asked about. */
   protected readonly shown: Signal<Shown> = linkedSignal<Asked, Shown>({
     source: () => ({
       eventId: this.eventId(),
@@ -117,6 +118,9 @@ export class VotingLinkPage {
   });
 
   constructor() {
+    effect(() => {
+      if (this.email() !== undefined) this.myVotes.leaveToSession(this.eventId());
+    });
     const injector = inject(Injector);
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     // Whoever else wants to vote here signs the organizer out: the voting page comes in its place.

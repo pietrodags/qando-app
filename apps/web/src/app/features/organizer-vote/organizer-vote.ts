@@ -3,6 +3,7 @@ import {
   Component,
   type WritableSignal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -87,6 +88,12 @@ export class OrganizerVote {
   private readonly failed = signal<unknown>(null);
   protected readonly failure = requestFailure(() => this.failed());
   protected readonly sent = signal<{ readonly updated: boolean } | null>(null);
+
+  constructor() {
+    effect(() => {
+      if (this.session.account()) this.myVotes.leaveToSession(this.event().participationId);
+    });
+  }
 
   protected async send(): Promise<void> {
     const { participationId } = this.current();

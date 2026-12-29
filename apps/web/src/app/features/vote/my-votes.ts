@@ -17,6 +17,7 @@ import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
 const linkKey = (eventId: string) => `qando.voteToken.${eventId}.fromLink`;
+const sessionKey = (eventId: string) => `qando.voteToken.${eventId}.toSession`;
 
 export interface CastVote {
   /** `/vote/:id/my-vote#t=<token>`. */
@@ -68,8 +69,6 @@ export class MyVotes {
   private readonly used = new Map<string, string>();
   /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
-  /** The tokens this browser held whose vote could not be read. */
-  private readonly unread = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
    * `null` once it is found to hold no vote of the event.
@@ -119,10 +118,19 @@ export class MyVotes {
   }
 
   /**
-   * The vote this browser holds for the event, save the organizer's, or the private link's. The
-   * page sends the token of the vote it shows from then on, even if another tab stores another
-   * one. Unread, voting edits the vote the token may hold, as after a lost answer, unless it is
-   * the organizer's.
+   * An account is signed in where this browser may hold the organizer's vote, which their session
+   * opens from now on: `stored` finds it no more, and any other as ever. Its private link, opened
+   * again, gives it back to the browser.
+   */
+  leaveToSession(eventId: string): void {
+    const token = readStored(eventId);
+    if (token !== null) mark(sessionKey(eventId), token);
+  }
+
+  /**
+   * The vote this browser holds for the event, or the private link's. The page sends the token of
+   * the vote it shows from then on, even if another tab stores another one. Unread, voting edits
+   * the vote the token may hold, as after a lost answer.
    */
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
@@ -133,21 +141,15 @@ export class MyVotes {
     try {
       vote = await this.voteOf(eventId, token);
     } catch {
-      if (link === undefined) {
-        this.unread.add(token);
-        this.take(eventId, token);
-      }
+      if (link === undefined) this.take(eventId, token);
       return { kind: 'unread' };
     }
     if (vote === null && link !== undefined) {
       this.links.set(eventId, null);
       return this.unknownLink(eventId);
     }
-    // Whoever votes here may be somebody else: the organizer's opens with their session or its
-    // private link. Its token is replaced, as `takenOut` would take a removed one from a tab that
-    // shows the vote.
-    if (link === undefined && vote?.byOrganizer) {
-      this.hold(eventId, newCapabilityToken());
+    if (link === undefined && vote?.byOrganizer && marked(sessionKey(eventId), token)) {
+      this.used.delete(eventId);
       return { kind: 'none' };
     }
     this.take(eventId, token);
@@ -226,7 +228,7 @@ export class MyVotes {
     const token =
       this.links.get(eventId) === null
         ? await this.afterUnknownLink(eventId, vote.name ?? '')
-        : await this.tokenOf(eventId);
+        : await this.ownToken(eventId);
     return this.send(eventId, token, vote);
   }
 
@@ -235,11 +237,6 @@ export class MyVotes {
     const updated = this.existing.has(token);
     if (!updated || !(await this.edited(sending))) {
       const { repeated } = await this.api.send(castVoteEndpoint, sending);
-      if (repeated && this.unread.has(token) && (await this.isOrganizers(eventId, token))) {
-        const another = newCapabilityToken();
-        this.hold(eventId, another);
-        return this.send(eventId, another, vote);
-      }
       if (repeated) await this.api.send(editVoteEndpoint, sending);
     }
     this.existing.add(token);
@@ -272,10 +269,6 @@ export class MyVotes {
       if (error instanceof HttpErrorResponse && error.status === 403) return null;
       throw error;
     }
-  }
-
-  private async isOrganizers(eventId: string, token: string): Promise<boolean> {
-    return (await this.voteOf(eventId, token))?.byOrganizer ?? false;
   }
 
   private async read(eventId: string, token: string): Promise<MyVote | null> {
@@ -315,7 +308,6 @@ export class MyVotes {
     this.used.set(eventId, token);
   }
 
-  /** The vote stays in the event, no longer this browser's: whoever votes here casts another. */
   private release(eventId: string, token: string): void {
     if (this.used.get(eventId) === token) this.used.delete(eventId);
     if (readStored(eventId) === token) removeStored(eventId);
@@ -382,14 +374,25 @@ export class MyVotes {
     }
   }
 
+  /** `tokenOf`, save that of an unread vote which is the organizer's, left to their session. */
+  private async ownToken(eventId: string): Promise<string> {
+    const used = this.used.get(eventId);
+    if (used && !this.existing.has(used) && marked(sessionKey(eventId), used)) {
+      const vote = await this.voteOf(eventId, used);
+      if (vote?.byOrganizer) this.used.delete(eventId);
+    }
+    return this.tokenOf(eventId);
+  }
+
   private async tokenOf(eventId: string): Promise<string> {
     const used = this.used.get(eventId);
     if (used !== undefined) return used;
     const chosen = await oneTabAtATime(storageKey(eventId), () => {
       // Another tab's token is shared, so two tabs voting at once store one vote; never one taken
-      // from a private link, whose vote this page did not show.
+      // from a private link or left to a session, whose vote this page did not show.
       const stored = readStored(eventId);
-      if (stored !== null && !fromLink(eventId, stored)) return stored;
+      const keys = [linkKey(eventId), sessionKey(eventId)];
+      if (stored !== null && !keys.some((key) => marked(key, stored))) return stored;
       const token = newCapabilityToken();
       store(eventId, token);
       return token;
@@ -439,6 +442,7 @@ function store(eventId: string, token: string, linked = false): void {
     // The mark first: a token from a link is never stored without it.
     if (linked) localStorage.setItem(linkKey(eventId), token);
     else localStorage.removeItem(linkKey(eventId));
+    localStorage.removeItem(sessionKey(eventId));
     localStorage.setItem(storageKey(eventId), token);
   } catch {
     // Private windows and blocked site data refuse it: `used` keeps it.
@@ -448,15 +452,24 @@ function store(eventId: string, token: string, linked = false): void {
 function removeStored(eventId: string): void {
   try {
     localStorage.removeItem(linkKey(eventId));
+    localStorage.removeItem(sessionKey(eventId));
     localStorage.removeItem(storageKey(eventId));
   } catch {
     // Refused as in `store`, which then stored nothing either.
   }
 }
 
-function fromLink(eventId: string, token: string): boolean {
+function mark(key: string, token: string): void {
   try {
-    return localStorage.getItem(linkKey(eventId)) === token;
+    localStorage.setItem(key, token);
+  } catch {
+    // Refused as in `store`.
+  }
+}
+
+function marked(key: string, token: string): boolean {
+  try {
+    return localStorage.getItem(key) === token;
   } catch {
     return false;
   }

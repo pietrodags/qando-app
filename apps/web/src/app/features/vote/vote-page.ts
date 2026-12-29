@@ -98,9 +98,11 @@ interface Sending {
   templateUrl: './vote-page.html',
 })
 export class VotePage {
-  /** The route's parameter of this name. */
   readonly eventId = input.required<string>();
-  /** The account that was here has signed out: whoever votes now is asked for their email. */
+  /**
+   * An account was signed in here and none is now: an event that asks for the email asks for one,
+   * whatever vote this browser holds.
+   */
   readonly signedOut = input(false);
 
   private readonly myVotes = inject(MyVotes);

@@ -217,6 +217,17 @@ describe('VotingLinkPage', () => {
     expect(votePage().signedOut()).toBe(true);
   });
 
+  it('leaves the organizer’s vote to their session as an account is found signed in', async () => {
+    const leave = vi.spyOn(TestBed.inject(MyVotes), 'leaveToSession');
+    await opened();
+    expect(leave).not.toHaveBeenCalled();
+
+    await session(pietro);
+
+    expect(leave).toHaveBeenCalledExactlyOnceWith('k3Jd9');
+    await managed(cena, 500);
+  });
+
   it('tells the voting page of no account signed out where there was none', async () => {
     mark(false);
     await opened();

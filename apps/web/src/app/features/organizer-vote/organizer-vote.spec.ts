@@ -397,6 +397,15 @@ describe('OrganizerVote', () => {
       expect(answers()[0]).toBe(`viernes, 10 de julio: ${answer}`);
     });
 
+    it.each([
+      ['leaves the vote held to the session', undefined, HELD],
+      ['leaves the browser as it was with nobody signed in', null, null],
+    ])('%s', async (_what, account, left) => {
+      await shown({ ...cena, organizerVote: own }, account);
+
+      expect(localStorage.getItem(`${HELD_KEY}.toSession`)).toBe(left);
+    });
+
     it('does not take it with nobody signed in', async () => {
       await shown(cena, null);
 
