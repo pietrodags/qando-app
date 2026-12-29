@@ -409,7 +409,10 @@ export const participations = pgTable(
     name: text('name'),
     /** Null only for a vote its organizer cast, which their credentials reach instead. */
     editTokenHash: text('edit_token_hash').unique(),
-    /** The organizer's own vote, one at most in each event. */
+    /**
+     * False too for a vote its organizer cast through the participation link: in an event that asks
+     * for the email, the fingerprint tells that it is theirs.
+     */
     byOrganizer: boolean('by_organizer').notNull().default(false),
     /** Null unless the event asks for the email (`voterFingerprints`), which is stored nowhere. */
     emailFingerprint: text('email_fingerprint'),

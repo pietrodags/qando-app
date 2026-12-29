@@ -17,7 +17,6 @@ export type OrganizerVoteCast =
   | { readonly status: 'options-changed' }
   | { readonly status: 'vote-refused'; readonly problems: readonly VoteProblem[] };
 
-/** The same vote whatever it is sent from: sent again, it replaces the one before. */
 export async function castOrganizerVote(
   managedEvents: ManagedEvents,
   participationId: string,

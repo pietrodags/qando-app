@@ -204,14 +204,19 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
           closesAt: events.closesAt,
           voterIdentity: events.voterIdentity,
           organizerEmail: events.organizerEmail,
-          organizerName: users.name,
+          ownerId: events.ownerId,
         })
         .from(events)
-        .innerJoin(users, eq(users.id, events.ownerId))
         .where(eq(events.id, eventId))
-        // The event alone: the account's row may be held by its deletion.
-        .for('update', { of: events });
+        .for('update');
       if (!event) return undefined;
+      // Not joined to the event above: one given to another account while it waited would not be
+      // found.
+      const [owner] = await tx
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, event.ownerId));
+      if (!owner) throw new Error('The event has no owner');
       const offered = await tx
         .select({ id: options.id })
         .from(options)
@@ -221,10 +226,14 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
         .select({ optionId: confirmations.optionId })
         .from(confirmations)
         .where(eq(confirmations.eventId, eventId));
-      const { organizerEmail, ...locked } = event;
-      const { cast, own } = await castIn(eventId, organizerEmail);
+      const { timeZone, state, closesAt, voterIdentity } = event;
+      const { cast, own } = await castIn(eventId, event.organizerEmail);
       return {
-        ...locked,
+        timeZone,
+        state,
+        closesAt,
+        voterIdentity,
+        organizerName: owner.name,
         optionIds: offered.map(({ id }) => id),
         confirmedOptionId: confirmed?.optionId ?? null,
         organizerVoted: own !== undefined,

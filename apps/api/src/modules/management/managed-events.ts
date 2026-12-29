@@ -77,7 +77,6 @@ export type LockedEvent = {
   readonly optionIds: readonly string[];
   readonly confirmedOptionId: string | null;
   readonly voterIdentity: VoterIdentity;
-  /** The account's, which its vote carries. */
   readonly organizerName: string;
   readonly organizerVoted: boolean;
   readonly othersVoted: boolean;

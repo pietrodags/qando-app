@@ -98,6 +98,17 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
         .orderBy(participations.createdAt)
     ).map(({ name }) => name);
 
+  async function untilARequestWaitsForTheLock() {
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const { rows } = await pool.query<{ waiting: number }>(
+        "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      if ((rows[0]?.waiting ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('No request waited for the lock');
+  }
+
   it('stores one vote under the account’s name, which the results show with the others', async () => {
     const seeded = await seedEvent(db, cena);
 
@@ -157,6 +168,29 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
 
     expect(both.map(({ status }) => status)).toEqual([200, 200]);
     expect(await votersOf(seeded)).toEqual(['Luis', 'Ana']);
+  });
+
+  it('is stored, with the new name, when the event goes to another account meanwhile', async () => {
+    const seeded = await seedEvent(db, cena);
+    const [joined] = await db
+      .insert(users)
+      .values({ id: newCapabilityToken(), name: 'Ana Ruiz', email: 'ana.ruiz@example.com' })
+      .returning();
+    const joining = await pool.connect();
+    await joining.query('BEGIN');
+    await joining.query('UPDATE events SET owner_id = $1, organizer_email = $2 WHERE id = $3', [
+      joined!.id,
+      joined!.email,
+      seeded.eventId,
+    ]);
+
+    const sent = vote(seeded, ['preferred', 'available']).then((response) => response);
+    await untilARequestWaitsForTheLock();
+    await joining.query('COMMIT');
+    joining.release();
+
+    expect((await sent).status).toBe(200);
+    expect(await votersOf(seeded)).toEqual(['Luis', 'Ana Ruiz']);
   });
 
   it('takes the vote the organizer had cast from the link, which its token goes on reading', async () => {
