@@ -336,15 +336,18 @@ describe('OrganizerVote', () => {
     const held = { name: ' pietro ', votes: { [july10.id]: 'unavailable' } };
     const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
 
+    const leftToSession = () => localStorage.getItem(`${HELD_KEY}.toSession`);
+
     beforeEach(() => {
       localStorage.setItem(HELD_KEY, HELD);
     });
 
     it('starts from the one with the organizer’s name, which becomes theirs', async () => {
       await shown();
-      await heldVote(held);
       await ownerAsked(true);
+      await heldVote(held);
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
+      expect(leftToSession()).toBe(HELD);
 
       const request = await sent();
       expect(request.request.headers.get('x-vote-token')).toBe(HELD);
@@ -359,8 +362,8 @@ describe('OrganizerVote', () => {
       ['with no name', { ...held, name: undefined }],
     ])('leaves alone one %s', async (_which, vote) => {
       await shown();
-      await heldVote(vote);
       await ownerAsked(true);
+      await heldVote(vote);
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
 
       const request = await sent();
@@ -369,14 +372,15 @@ describe('OrganizerVote', () => {
 
     it('leaves alone the one of a helper, whose session is not the owner’s', async () => {
       await shown();
-      await heldVote(held);
       await ownerAsked(false);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
+      expect(leftToSession()).toBeNull();
     });
 
     it('leaves alone a token that holds no vote', async () => {
       await shown();
+      await ownerAsked(true);
       await heldVote(null, 403);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
@@ -386,40 +390,37 @@ describe('OrganizerVote', () => {
       await shown({ ...cena, voterIdentity: 'anonymous' });
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
+      expect(leftToSession()).toBeNull();
     });
 
     it.each([
       ['once the organizer has voted', { voters: 1, organizerVote: own }, 'No puedo'],
       ['where the email finds the vote', { voterIdentity: 'verified' }, 'Disponible'],
-    ] as const)('does not look for it %s', async (_when, changes, answer) => {
+    ] as const)('does not start from it %s, but leaves it to the session', async (...row) => {
+      const [, changes, answer] = row;
       await shown({ ...cena, ...changes });
+      await ownerAsked(true);
 
       expect(answers()[0]).toBe(`viernes, 10 de julio: ${answer}`);
-    });
-
-    it.each([
-      ['leaves the vote held to the session', undefined, HELD],
-      ['leaves the browser as it was with nobody signed in', null, null],
-    ])('%s', async (_what, account, left) => {
-      await shown({ ...cena, organizerVote: own }, account);
-
-      expect(localStorage.getItem(`${HELD_KEY}.toSession`)).toBe(left);
+      expect(leftToSession()).toBe(HELD);
     });
 
     it('does not take it with nobody signed in', async () => {
       await shown(cena, null);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
+      expect(leftToSession()).toBeNull();
     });
 
     it('waits for it, and offers to try again when it cannot be read', async () => {
       await shown();
       expect(page().querySelector('app-loading-state')).not.toBeNull();
+      await ownerAsked(true);
       await heldVote(null, 500);
 
       await press('Reintentar');
-      await heldVote(held);
       await ownerAsked(true);
+      await heldVote(held);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
     });

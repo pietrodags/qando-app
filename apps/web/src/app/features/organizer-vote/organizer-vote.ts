@@ -3,7 +3,6 @@ import {
   Component,
   type WritableSignal,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
@@ -89,12 +88,6 @@ export class OrganizerVote {
   protected readonly failure = requestFailure(() => this.failed());
   protected readonly sent = signal<{ readonly updated: boolean } | null>(null);
 
-  constructor() {
-    effect(() => {
-      if (this.session.account()) this.myVotes.leaveToSession(this.event().participationId);
-    });
-  }
-
   protected async send(): Promise<void> {
     const { participationId } = this.current();
     const held = this.held.hasValue() ? this.held.value() : null;
@@ -127,12 +120,13 @@ export class OrganizerVote {
    */
   private async heldVote(event: ManagedEvent): Promise<HeldVote | null> {
     const { participationId, voterIdentity, organizerVote } = event;
-    if (organizerVote !== null || voterIdentity !== 'named') return null;
+    if (voterIdentity === 'anonymous' || !this.myVotes.holds(participationId)) return null;
     await this.session.signedIn();
     const account = this.session.account();
-    if (!account) return null;
+    if (!account || !(await this.management.ofSession(participationId))) return null;
+    this.myVotes.leaveToSession(participationId);
+    if (organizerVote !== null || voterIdentity !== 'named') return null;
     const held = await this.myVotes.held(participationId);
-    if (held === null || !(await this.management.ofSession(participationId))) return null;
-    return sameVoterName(held.vote.name ?? '', account.name) ? held : null;
+    return held && sameVoterName(held.vote.name ?? '', account.name) ? held : null;
   }
 }

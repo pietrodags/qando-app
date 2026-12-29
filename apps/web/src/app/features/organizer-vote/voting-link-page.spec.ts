@@ -217,15 +217,18 @@ describe('VotingLinkPage', () => {
     expect(votePage().signedOut()).toBe(true);
   });
 
-  it('leaves the organizer’s vote to their session as an account is found signed in', async () => {
+  it.each([
+    ['leaves the vote held to the session of the event’s owner', true],
+    ['leaves the browser as it was with another account', false],
+  ])('%s', async (_what, owner) => {
     const leave = vi.spyOn(TestBed.inject(MyVotes), 'leaveToSession');
     await opened();
+    await session(owner ? pietro : laura);
     expect(leave).not.toHaveBeenCalled();
 
-    await session(pietro);
+    await (owner ? managed({ ...cena, state: 'closed' }) : notTheirs());
 
-    expect(leave).toHaveBeenCalledExactlyOnceWith('k3Jd9');
-    await managed(cena, 500);
+    expect(leave.mock.calls).toEqual(owner ? [['k3Jd9']] : []);
   });
 
   it('tells the voting page of no account signed out where there was none', async () => {

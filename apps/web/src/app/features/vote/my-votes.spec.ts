@@ -146,8 +146,8 @@ describe('MyVotes', () => {
 
     it("reads or creates the token while holding the event's lock, so tabs never race", async () => {
       const heldWhileReading: string[][] = [];
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        heldWhileReading.push([...held]);
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
+        if (key === 'qando.voteToken.k3Jd9') heldWhileReading.push([...held]);
         return null;
       });
 
@@ -342,6 +342,7 @@ describe('MyVotes', () => {
         await expect(stored).resolves.toEqual({ kind: 'none' });
 
         const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
         const token = await answer('k3Jd9');
         await expect(sent).resolves.toHaveProperty('updated', false);
         expect(token).not.toBe(theirs);
@@ -349,6 +350,23 @@ describe('MyVotes', () => {
         const again = myVotes().stored('k3Jd9');
         await read(token, vote);
         await expect(again).resolves.toEqual({ kind: 'voted', vote });
+      });
+
+      it('is not edited either from the tab that had cast it', async () => {
+        localStorage.clear();
+        const votes = myVotes();
+        const first = votes.cast('k3Jd9', vote);
+        const own = await answer('k3Jd9');
+        await first;
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await read(own);
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(own);
+        expect(await answer('k3Jd9')).not.toBe(own);
+        await expect(sent).resolves.toHaveProperty('updated', false);
       });
 
       it('leaves any other as it was', async () => {
@@ -360,8 +378,11 @@ describe('MyVotes', () => {
         await expect(stored).resolves.toEqual({ kind: 'voted', vote });
       });
 
-      it('leaves nothing where this browser holds no vote', () => {
+      it('leaves nothing where this browser holds no token', () => {
+        expect(myVotes().holds('k3Jd9')).toBe(true);
         localStorage.clear();
+        expect(myVotes().holds('k3Jd9')).toBe(false);
+
         myVotes().leaveToSession('k3Jd9');
 
         expect(localStorage).toHaveLength(0);
@@ -392,7 +413,10 @@ describe('MyVotes', () => {
         await expect(sent).resolves.toHaveProperty('updated', true);
       });
 
-      it('is not edited from a tab that never showed it', async () => {
+      it.each([
+        ['the organizer’s is not edited', { ...vote, byOrganizer: true }, false],
+        ['any other is, as two tabs store one vote', vote, true],
+      ])('from a tab opened before this browser held it, %s', async (_what, body, same) => {
         localStorage.clear();
         const votes = myVotes();
         await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
@@ -400,26 +424,36 @@ describe('MyVotes', () => {
         myVotes().leaveToSession('k3Jd9');
 
         const sent = votes.cast('k3Jd9', vote);
-        expect(await answer('k3Jd9')).not.toBe(theirs);
+        await read(theirs, body);
+        expect((await answer('k3Jd9', 201, same || undefined)) === theirs).toBe(same);
+        if (same) expect(await edited()).toBe(theirs);
         await sent;
       });
 
       it('gives two tabs that find none the same new token', async () => {
         myVotes().leaveToSession('k3Jd9');
         const tabs = [myVotes(), myVotes()];
-        const tokens: string[] = [];
         for (const tab of tabs) {
           const stored = tab.stored('k3Jd9');
           await read(theirs);
           await stored;
         }
-        for (const tab of tabs) {
-          const sent = tab.cast('k3Jd9', vote);
-          tokens.push(await answer('k3Jd9'));
-          await sent;
-        }
+        const [first, second] = tabs.map((tab) => tab.cast('k3Jd9', vote));
+        await settle();
+        httpTesting.match(mine).forEach((asked) => {
+          asked.flush({ ...vote, byOrganizer: true });
+        });
+        await settle();
+        const sent = httpTesting.match('/api/public/events/k3Jd9/participations');
+        sent.forEach((request) => {
+          request.flush({ participationId }, { status: 201, statusText: 'Created' });
+        });
+        await Promise.all([first, second]);
 
+        const tokens = sent.map(({ request }) => request.headers.get('x-vote-token'));
+        expect(tokens).toHaveLength(2);
         expect(tokens[1]).toBe(tokens[0]);
+        expect(tokens[0]).not.toBe(theirs);
       });
 
       it.each([

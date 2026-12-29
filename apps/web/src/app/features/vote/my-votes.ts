@@ -117,10 +117,15 @@ export class MyVotes {
     return vote && { token, vote };
   }
 
+  /** Whether this browser holds a token for the event, with a vote or not. */
+  holds(eventId: string): boolean {
+    return this.used.has(eventId) || readStored(eventId) !== null;
+  }
+
   /**
-   * An account is signed in where this browser may hold the organizer's vote, which their session
-   * opens from now on: `stored` finds it no more, and any other as ever. Its private link, opened
-   * again, gives it back to the browser.
+   * The event's owner is signed in here: if the vote this browser holds is the organizer's, their
+   * session opens it from now on, and `stored` finds it no more until its private link is opened
+   * again. Any other vote stays as it was.
    */
   leaveToSession(eventId: string): void {
     const token = readStored(eventId);
@@ -130,7 +135,8 @@ export class MyVotes {
   /**
    * The vote this browser holds for the event, or the private link's. The page sends the token of
    * the vote it shows from then on, even if another tab stores another one. Unread, voting edits
-   * the vote the token may hold, as after a lost answer.
+   * the vote the token may hold, as after a lost answer, or fails while nothing tells whether it is
+   * one left to a session.
    */
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
@@ -150,6 +156,7 @@ export class MyVotes {
     }
     if (link === undefined && vote?.byOrganizer && marked(sessionKey(eventId), token)) {
       this.used.delete(eventId);
+      this.existing.delete(token);
       return { kind: 'none' };
     }
     this.take(eventId, token);
@@ -374,25 +381,25 @@ export class MyVotes {
     }
   }
 
-  /** `tokenOf`, save that of an unread vote which is the organizer's, left to their session. */
+  /** `tokenOf`, or another than the one of the organizer's vote left to their session. */
   private async ownToken(eventId: string): Promise<string> {
-    const used = this.used.get(eventId);
-    if (used && !this.existing.has(used) && marked(sessionKey(eventId), used)) {
-      const vote = await this.voteOf(eventId, used);
-      if (vote?.byOrganizer) this.used.delete(eventId);
-    }
-    return this.tokenOf(eventId);
+    const token = await this.tokenOf(eventId);
+    if (this.existing.has(token) || !marked(sessionKey(eventId), token)) return token;
+    const vote = await this.voteOf(eventId, token);
+    if (!vote?.byOrganizer) return token;
+    this.used.delete(eventId);
+    return this.tokenOf(eventId, token);
   }
 
-  private async tokenOf(eventId: string): Promise<string> {
+  private async tokenOf(eventId: string, theirs?: string): Promise<string> {
     const used = this.used.get(eventId);
     if (used !== undefined) return used;
     const chosen = await oneTabAtATime(storageKey(eventId), () => {
       // Another tab's token is shared, so two tabs voting at once store one vote; never one taken
-      // from a private link or left to a session, whose vote this page did not show.
+      // from a private link, whose vote this page did not show.
       const stored = readStored(eventId);
-      const keys = [linkKey(eventId), sessionKey(eventId)];
-      if (stored !== null && !keys.some((key) => marked(key, stored))) return stored;
+      const shared = stored !== theirs && stored !== null && !marked(linkKey(eventId), stored);
+      if (shared) return stored;
       const token = newCapabilityToken();
       store(eventId, token);
       return token;
@@ -463,7 +470,7 @@ function mark(key: string, token: string): void {
   try {
     localStorage.setItem(key, token);
   } catch {
-    // Refused as in `store`.
+    // Storage that is full: the token stays unmarked.
   }
 }
 
