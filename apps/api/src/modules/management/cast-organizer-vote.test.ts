@@ -9,7 +9,7 @@ import {
   testTrustedOrigin,
   type TestManagedEvent,
 } from '../../test/test-dependencies.js';
-import type { StoredManagedEvent } from './managed-events.js';
+import type { ManagedEvents, StoredManagedEvent } from './managed-events.js';
 
 const beforeDeadline = '2026-06-15T08:00:00Z';
 const afterDeadline = '2026-07-02T08:00:00Z';
@@ -117,6 +117,32 @@ describe('PUT /api/events/:id/vote', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ organizerVote: both });
+  });
+
+  it('passes on the hash of the vote token the browser holds, and nothing without one', async () => {
+    const dependencies = testDependencies({ managedEvents: { k3Jd9: managed() } });
+    const { managedEvents } = dependencies;
+    const held: (string | undefined)[] = [];
+    const recording: ManagedEvents = {
+      ...managedEvents,
+      change: (work) =>
+        managedEvents.change((change) =>
+          work({
+            ...change,
+            vote: (organizer, cast, tokenHash) => {
+              held.push(tokenHash);
+              return change.vote(organizer, cast, tokenHash);
+            },
+          }),
+        ),
+    };
+    const app = createApp({ ...dependencies, managedEvents: recording });
+    const voteToken = 'Hd77aB2cD4eF6gH8iJ0kLm';
+
+    await vote(app, both).set('X-Vote-Token', voteToken);
+    await vote(app, both);
+
+    expect(held).toEqual([hashCapabilityToken(voteToken), undefined]);
   });
 
   it('refuses a token of another event with 403 and no credential with 401, storing nothing', async () => {
