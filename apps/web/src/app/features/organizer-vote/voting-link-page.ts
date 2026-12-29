@@ -37,9 +37,9 @@ interface Shown {
 
 /**
  * The page of the voting link: the organizer's own vote for the account that owns the event, while
- * voting is open and no private link shows a vote, and the voting page otherwise. Only the
- * session tells the organizer: a helper may hold the event's management token in this browser, and
- * votes as themself.
+ * voting is open and no private link was opened, save one found to hold no vote; the voting page
+ * otherwise. Only the session tells the organizer: a helper may hold the event's management token
+ * in this browser, and votes as themself.
  */
 @Component({
   selector: 'app-voting-link-page',

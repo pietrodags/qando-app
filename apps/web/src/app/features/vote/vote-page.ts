@@ -536,7 +536,6 @@ export class VotePage {
     this.failed.set(null);
     this.refusedFor.set(null);
     try {
-      if (await this.foundUnknown(voter.eventId)) return;
       const { link, updated } = await this.voterEmail.cast({
         ...(named && { name: this.name().trim() }),
         votes,
@@ -554,21 +553,6 @@ export class VotePage {
     } finally {
       this.endSending(sending);
     }
-  }
-
-  /**
-   * A private link that was unread is read again for an account signed in, before `cast` finds that
-   * it holds no vote and sends another one: the account may be the organizer's, who has their own.
-   */
-  private async foundUnknown(eventId: string): Promise<boolean> {
-    const unread = this.stored.hasValue() && this.stored.value().kind === 'unread';
-    const byLink = unread && !this.asksEmail() && this.myVotes.openedByLink(eventId);
-    if (!byLink || !this.session.account()) return false;
-    const stored = await this.myVotes.stored(eventId);
-    if (stored.kind === 'unread') throw new Error('The vote of the private link is unread');
-    if (stored.kind !== 'unknownLink') return false;
-    if (eventId === this.eventId()) this.stored.set(stored);
-    return true;
   }
 
   /**
