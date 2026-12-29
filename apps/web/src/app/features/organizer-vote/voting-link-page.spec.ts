@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { type ManagedEvent, signedInMark } from '@qando/contracts';
+import { type ManagedEvent, type PublicEvent, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { SignOut } from '../../core/auth/sign-out';
@@ -46,6 +46,18 @@ const cena: ManagedEvent = {
   emails: [],
 };
 
+const cenaPublic: PublicEvent = {
+  title: cena.title,
+  organizerName: 'Pietro',
+  note: null,
+  deadline: cena.deadline,
+  timeZone: cena.timeZone,
+  voterIdentity: 'named',
+  state: 'open',
+  options: cena.options,
+  confirmedOption: null,
+};
+
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
@@ -60,6 +72,7 @@ describe('VotingLinkPage', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     mark(true);
     installTestScreen();
     TestBed.configureTestingModule({
@@ -82,6 +95,7 @@ describe('VotingLinkPage', () => {
   afterEach(() => {
     mark(false);
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   async function opened(): Promise<void> {
@@ -257,11 +271,20 @@ describe('VotingLinkPage', () => {
       expect(shows()).toContain('app-vote-page');
     });
 
-    it('that could not be read, stays on the voting page', async () => {
+    it('that could not be read, lets nobody vote, not even the organizer, until it is', async () => {
       await openedLink(pietro, 500);
-
       httpTesting.expectNone(MANAGED);
-      expect(shows()).toContain('app-vote-page');
+      httpTesting.expectOne('/api/public/events/k3Jd9').flush(cenaPublic);
+      await stable();
+      expect(shown('app-vote-page app-error-state')).not.toBeNull();
+      expect(shown('app-step-stack')).toBeNull();
+
+      shown('app-vote-page app-error-state button')?.dispatchEvent(new Event('click'));
+      await stable();
+      await mine(403);
+      await managed(cena);
+
+      expect(shown('app-organizer-vote')?.textContent).toContain(NO_VOTE);
     });
   });
 

@@ -49,6 +49,15 @@ Feature: Vote and edit my vote
     When I open my "Editar mi voto" link in another browser
     Then I see my previous answers
 
+  Scenario: Nobody votes behind a private link whose vote could not be read
+    Given I have voted as "Luis"
+    When I open my "Editar mi voto" link in another browser that cannot read my vote
+    Then that browser offers only to try again
+    When I load that page again
+    Then that browser offers only to try again
+    When my vote can be read there and I press "Reintentar"
+    Then I see my previous answers
+
   Scenario: A vote deleted on request leaves the event
     Given I have voted as "Luis"
     When my vote is deleted on request with my "Editar mi voto" link

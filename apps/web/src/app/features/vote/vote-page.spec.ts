@@ -36,12 +36,22 @@ const cenaDeVerano: PublicEvent = {
 
 const rateLimited = { error: { code: 'RATE_LIMITED', message: 'Too many requests', details: [] } };
 
+const cancelled = {
+  error: {
+    code: 'EVENT_CANCELLED',
+    message: 'The event was cancelled',
+    details: [],
+    title: 'Cena de verano',
+  },
+};
+
 describe('VotePage', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(() => {
     installTestScreen();
     localStorage.clear();
+    sessionStorage.clear();
     configure();
   });
 
@@ -64,6 +74,7 @@ describe('VotePage', () => {
   afterEach(() => {
     httpTesting.verify();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   function render(eventId = 'k3Jd9'): ComponentFixture<VotePage> {
@@ -774,6 +785,114 @@ describe('VotePage', () => {
       expect(element(fixture).querySelector('input')?.value).toBe('');
     });
 
+    describe('from a private link whose vote could not be read', () => {
+      const failed = { status: 500, statusText: 'Error' };
+
+      async function unread(
+        event: PublicEvent = cenaDeVerano,
+      ): Promise<ComponentFixture<VotePage>> {
+        TestBed.inject(MyVotes).claim('k3Jd9', token);
+        const fixture = render();
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(event);
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectOne(mine).flush(null, failed);
+        await fixture.whenStable();
+        return fixture;
+      }
+
+      async function retried(
+        fixture: ComponentFixture<VotePage>,
+        answer: (event: TestRequest, vote: TestRequest) => void,
+      ): Promise<void> {
+        button(fixture, /Reintentar/).click();
+        await new Promise((resolve) => setTimeout(resolve));
+        answer(httpTesting.expectOne('/api/public/events/k3Jd9'), httpTesting.expectOne(mine));
+        await fixture.whenStable();
+      }
+
+      it('shows no steps, only the error', async () => {
+        const fixture = await unread();
+
+        expect(element(fixture).querySelector('app-step-stack')).toBeNull();
+        expect(text(fixture)).toMatch(/^No se ha podido cargar\s*Reintentar$/);
+      });
+
+      it('shows its vote once it is read by trying again', async () => {
+        const fixture = await unread();
+
+        await retried(fixture, (event, vote) => {
+          expect(vote.request.headers.get('x-vote-token')).toBe(token);
+          event.flush(cenaDeVerano);
+          vote.flush(luis);
+        });
+
+        expect(element(fixture).querySelector('input')?.value).toBe('Luis');
+        expect(element(fixture).querySelector('.notice')?.textContent).toContain('Ya has votado.');
+      });
+
+      it('says that the event was cancelled meanwhile', async () => {
+        const fixture = await unread();
+
+        await retried(fixture, (event, vote) => {
+          event.flush(cancelled, { status: 410, statusText: 'Gone' });
+          vote.flush(null, failed);
+        });
+
+        expect(element(fixture).querySelector('app-vote-ended')).not.toBeNull();
+      });
+
+      it('counts the seconds to wait when the API limits the requests', async () => {
+        TestBed.inject(MyVotes).claim('k3Jd9', token);
+        const fixture = render();
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(cenaDeVerano);
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectOne(mine).flush(rateLimited, {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: { 'Retry-After': '42' },
+        });
+        await fixture.whenStable();
+
+        expect(button(fixture, /Reintentar/).textContent.trim()).toBe('Reintentar en 42 s');
+      });
+
+      it('asks for the vote no more once read, when only the event could not be', async () => {
+        TestBed.inject(MyVotes).claim('k3Jd9', token);
+        const fixture = render();
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(null, failed);
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectOne(mine).flush(luis);
+        await fixture.whenStable();
+
+        button(fixture, /Reintentar/).click();
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectNone(mine);
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(cenaDeVerano);
+        await fixture.whenStable();
+
+        expect(element(fixture).querySelector('input')?.value).toBe('Luis');
+      });
+
+      it('goes on loading until the event is read too', async () => {
+        TestBed.inject(MyVotes).claim('k3Jd9', token);
+        const fixture = render();
+        await new Promise((resolve) => setTimeout(resolve));
+        httpTesting.expectOne(mine).flush(null, failed);
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.tick();
+
+        expect(text(fixture)).toBe('Cargando…');
+
+        httpTesting.expectOne('/api/public/events/k3Jd9').flush(cenaDeVerano);
+      });
+
+      it('still tells that voting has ended', async () => {
+        const fixture = await unread({ ...cenaDeVerano, state: 'closed' });
+
+        expect(element(fixture).querySelector('app-vote-ended')).not.toBeNull();
+      });
+    });
+
     it("says the vote was updated when, behind a link copied in part, the voter types the browser's vote name", async () => {
       localStorage.setItem('qando.voteToken.k3Jd9', token);
       TestBed.inject(MyVotes).claim('k3Jd9', 'gnBC8IU');
@@ -809,15 +928,6 @@ describe('VotePage', () => {
     const optionId = cenaDeVerano.options[0]?.id ?? '';
     const luis = { name: 'Luis', votes: { [optionId]: 'unavailable' } } as const;
     const closed = { error: { code: 'VOTING_CLOSED', message: 'Voting is closed', details: [] } };
-    const cancelled = {
-      error: {
-        code: 'EVENT_CANCELLED',
-        message: 'The event was cancelled',
-        details: [],
-        title: 'Cena de verano',
-      },
-    };
-
     function element(fixture: ComponentFixture<VotePage>): HTMLElement {
       return fixture.nativeElement as HTMLElement;
     }
