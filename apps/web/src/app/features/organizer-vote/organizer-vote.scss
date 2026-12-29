@@ -1,4 +1,9 @@
 @use 'breakpoints' as bp;
+@use 'give-way';
+
+:host {
+  @include give-way.box;
+}
 
 .title {
   margin: var(--q-space-8) 0 0;

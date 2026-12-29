@@ -18,6 +18,11 @@ export function resumed(
   return Object.fromEntries(optionIds.map((id) => [id, stored[id] ?? 'available']));
 }
 
+/** For two votes of one event: each answers every option. */
+export function sameAnswers(one: Answers, other: Answers): boolean {
+  return Object.entries(one).every(([id, state]) => other[id] === state);
+}
+
 /** Available ↔ unavailable; a preferred option goes back to available. */
 export function toggled(answers: Answers, optionId: string): Answers {
   return {

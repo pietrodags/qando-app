@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { type VotingLink, votingLink } from '../../core/api/voting-link';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { ShareLinks } from '../../shared/ui/share-links';
@@ -28,9 +29,7 @@ export class CreateDone {
 
   private readonly words: CalendarWords = calendarWords(inject(TranslocoService).getActiveLang());
   protected readonly host = location.host;
-  protected readonly voteUrl = computed<string>(
-    () => `${location.origin}/vote/${this.event().participationId}`,
-  );
+  protected readonly link = computed<VotingLink>(() => votingLink(this.event().participationId));
   protected readonly resultsDay = computed<string>(() =>
     this.words.dayName(this.event().deadline, today()),
   );

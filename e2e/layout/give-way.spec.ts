@@ -228,6 +228,18 @@ async function toVoteSent(page: Page): Promise<void> {
   await stepsSettled(page);
 }
 
+async function toOwnVoteSent(page: Page): Promise<void> {
+  for (const [address, json] of [
+    [`**/api/events/${participationId}`, managed],
+    [`**/api/events/${participationId}/vote`, { ...managed, voters: 1 }],
+  ] as const) {
+    await page.route(address, (route) => route.fulfill({ json }));
+  }
+  await page.goto(`/manage/${participationId}/vote`);
+  await page.getByRole('button', { name: 'Confirmar mis días' }).click();
+  await stepsSettled(page);
+}
+
 async function toConsent(page: Page): Promise<void> {
   await page.route('**/api/auth/connecting-application', (route) =>
     route.fulfill({ json: { name: 'Claude', host: 'claude.example' } }),
@@ -276,6 +288,16 @@ test('the vote sent, the thanks take the place of the steps', async ({ page }) =
   await scrolledDown(page);
 
   await expectRelay(page, { going: 'app-step-stack', coming: 'app-vote-thanks', words: 'h2' }, () =>
+    page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
+  );
+  await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
+});
+
+test('the organizer’s vote sent, their thanks take the place of the steps', async ({ page }) => {
+  await toOwnVoteSent(page);
+  await scrolledDown(page);
+
+  await expectRelay(page, { going: steps, coming: 'app-organizer-thanks', words: 'h1' }, () =>
     page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
   );
   await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeFocused();
@@ -381,6 +403,16 @@ test.describe('as one card, from the top of the page', () => {
 
     await expectOneCard(page, { going: stepCard, coming: 'app-vote-thanks', held: '.bubble' }, () =>
       page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
+    );
+  });
+
+  test('the organizer’s vote and the thanks', async ({ page }) => {
+    await toOwnVoteSent(page);
+
+    await expectOneCard(
+      page,
+      { going: stepCard, coming: 'app-organizer-thanks', held: '.bubble' },
+      () => page.getByRole('button', { name: 'Confirmar mi voto' }).click(),
     );
   });
 

@@ -684,7 +684,6 @@ async function addDate(page: Page, date: string): Promise<void> {
   await expect(day(page, date)).toHaveAttribute('aria-pressed', 'true');
 }
 
-/** From the editor of the latest event, open. */
 async function addDateAndSave(page: Page, events: StoredEvents, date: string): Promise<void> {
   await addDate(page, date);
   await saveOptions(page).click();

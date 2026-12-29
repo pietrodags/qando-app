@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { ManagedEvent } from '@qando/contracts';
+import { type VotingLink, votingLink } from '../../core/api/voting-link';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { ShareLinks } from '../../shared/ui/share-links';
 
@@ -26,9 +27,7 @@ export class OrganizerThanks {
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly pageFocus = inject(PageFocus);
-  protected readonly voteUrl = computed<string>(
-    () => `${location.origin}/vote/${this.event().participationId}`,
-  );
+  protected readonly link = computed<VotingLink>(() => votingLink(this.event().participationId));
 
   constructor() {
     afterNextRender(() => {

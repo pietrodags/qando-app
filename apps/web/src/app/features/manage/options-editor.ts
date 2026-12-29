@@ -120,7 +120,6 @@ export class OptionsEditor {
     source: this.draft,
     computation: (draft) => draft?.notices ?? [],
   });
-  /** The organizer's own vote goes with the options, and they are told before they save. */
   protected readonly deletesVote: WritableSignal<boolean> = linkedSignal<Draft | null, boolean>({
     source: this.draft,
     computation: (draft) => draft?.voted ?? false,

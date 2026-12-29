@@ -24,14 +24,14 @@ import { OrganizerVote } from './organizer-vote';
 
 interface Asked {
   readonly eventId: string;
-  /** Undefined until it is known. */
   readonly organizers: boolean | undefined;
 }
 
 /**
- * The page of the voting link: the organizer's own vote for the account that owns the event, and
- * the voting page for everybody else. Only the session tells the organizer: a helper may hold the
- * event's management token in this browser, and votes as themself.
+ * The page of the voting link: the organizer's own vote for the account that owns the event, while
+ * voting is open and no private link was opened, and the voting page otherwise. Only the session
+ * tells the organizer: a helper may hold the event's management token in this browser, and votes
+ * as themself.
  */
 @Component({
   selector: 'app-voting-link-page',
@@ -73,12 +73,15 @@ export class VotingLinkPage {
    * takes the link's vote away from `MyVotes`.
    */
   private readonly byPrivateLink = computed(() => this.myVotes.openedByLink(this.eventId()));
-  protected readonly own = resource({
+  protected readonly own = resource<
+    ManagedEvent | null,
+    { readonly eventId: string; readonly email: string } | undefined
+  >({
     params: () => {
       const [eventId, email] = [this.eventId(), this.email()];
       return email === undefined || this.byPrivateLink() ? undefined : { eventId, email };
     },
-    loader: async ({ params }): Promise<ManagedEvent | null> => {
+    loader: async ({ params }) => {
       const event = await this.management.ofSession(params.eventId);
       return event?.state === 'open' ? event : null;
     },

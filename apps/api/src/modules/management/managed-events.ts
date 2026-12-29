@@ -109,8 +109,8 @@ export interface EventChange {
   replaceOptions(organizer: ActingOrganizer, options: readonly ProposedOption[]): Promise<void>;
   /**
    * Stores the organizer's own vote, in place of the one they have. Without one, the vote cast
-   * with the token of this hash becomes theirs, unless it is of another event or of an email
-   * somebody confirmed.
+   * with the token of this hash becomes theirs, in a `named` event and under the vote's name alone:
+   * any other may be of somebody else who used the browser.
    */
   vote(organizer: ActingOrganizer, vote: ValidVote, heldTokenHash?: string): Promise<void>;
 }

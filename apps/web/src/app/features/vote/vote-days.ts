@@ -82,7 +82,6 @@ export class VoteDays {
   readonly options = input.required<readonly Option[]>();
   readonly answers = model.required<Answers>();
   readonly optionsChanged = input(false);
-  /** The catalogue's key of what the arrow back says to a screen reader. */
   readonly backLabel = input('vote.days.back');
   readonly back = output();
   readonly done = output();

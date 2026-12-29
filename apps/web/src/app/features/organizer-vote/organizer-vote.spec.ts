@@ -19,6 +19,7 @@ const EVENT = 'k3Jd9aB2cD4eF6gH8iJ0kL';
 const VOTE = `/api/events/${EVENT}/vote`;
 const MANAGED = `/api/events/${EVENT}`;
 const MINE = `/api/public/events/${EVENT}/participations/mine`;
+const VOTER_EMAIL = `/api/public/events/${EVENT}/voter-email`;
 const HELD_KEY = `qando.voteToken.${EVENT}`;
 const HELD = 'heldheldheldheldheldhe';
 
@@ -312,17 +313,6 @@ describe('OrganizerVote', () => {
     expect(left).toBe(1);
   });
 
-  it('tells nobody of an answer that comes once the page has gone', async () => {
-    await shown();
-    const request = await sent();
-    fixture.destroy();
-
-    request.flush(errorBody('VOTING_CLOSED'), { status: 409, statusText: 'Conflict' });
-    await settle();
-
-    expect(left).toBe(0);
-  });
-
   describe('with a vote this browser holds', () => {
     const held = { name: ' pietro ', votes: { [july10.id]: 'unavailable' } };
 
@@ -332,8 +322,8 @@ describe('OrganizerVote', () => {
 
     it('starts from the one with the organizer’s name, which becomes theirs', async () => {
       await shown();
-      await heldVote(held);
       await ownerAsked(true);
+      await heldVote(held);
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
 
       const request = await sent();
@@ -351,8 +341,8 @@ describe('OrganizerVote', () => {
       ['with no name of the account to compare', { ...held, name: undefined }, 'Pietro'],
     ])('leaves alone one %s', async (_which, vote, name) => {
       await shown(cena, name);
-      await heldVote(vote);
       await ownerAsked(true);
+      await heldVote(vote);
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
 
       const request = await sent();
@@ -364,27 +354,78 @@ describe('OrganizerVote', () => {
 
     it('leaves alone the one of a helper, whose session is not the owner’s', async () => {
       await shown();
-      await heldVote(held);
       await ownerAsked(false);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
+      expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
     });
 
     it('leaves alone a token that holds no vote', async () => {
       await shown();
+      await ownerAsked(true);
       await heldVote(null, 403);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
     });
 
-    it.each([
-      ['once the organizer has voted', { voters: 2, organizerVote: { [july10.id]: 'available' } }],
-      ['where the email finds the vote', { voterIdentity: 'verified' }],
-      ['in an anonymous event, where it may be anybody’s', { voterIdentity: 'anonymous' }],
-    ] as const)('does not look for it %s', async (_when, changes) => {
-      await shown({ ...cena, ...changes });
+    it('does not look for it in an anonymous event, where it may be anybody’s', async () => {
+      await shown({ ...cena, voterIdentity: 'anonymous' });
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
+    });
+
+    describe('once the organizer has voted', () => {
+      const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
+      const voted: ManagedEvent = { ...cena, voters: 1, organizerVote: own };
+
+      it('lets go of the one that became theirs, though the answer to it was lost', async () => {
+        await shown(voted);
+        await ownerAsked(true);
+        await heldVote({ name: 'Pietro', votes: own });
+
+        expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
+        expect(localStorage.getItem(HELD_KEY)).toBeNull();
+      });
+
+      it.each([
+        ['with other answers', { name: 'Pietro', votes: { ...own, [july11.id]: 'preferred' } }],
+        ['of another name', { name: 'Laura', votes: own }],
+      ])('leaves alone one %s, which counts beside it', async (_which, vote) => {
+        await shown(voted);
+        await ownerAsked(true);
+        await heldVote(vote);
+
+        expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
+        const request = await sent();
+        expect(request.request.headers.has('x-vote-token')).toBe(false);
+        request.flush(voted);
+        await stable();
+      });
+    });
+
+    describe('in an event that asks for the email', () => {
+      const verified: ManagedEvent = { ...cena, voterIdentity: 'verified' };
+
+      it('lets go of the one of the account’s email, which finds it anywhere', async () => {
+        await shown(verified);
+        await ownerAsked(true);
+        await heldVote(held);
+        const confirmed = httpTesting.expectOne(VOTER_EMAIL);
+        expect(confirmed.request.body).toEqual({ email: 'pietro@example.com' });
+        confirmed.flush({ vote: held });
+        await stable();
+
+        expect(answers()).toHaveLength(2);
+        expect(localStorage.getItem(HELD_KEY)).toBeNull();
+      });
+
+      it('leaves alone the one of a helper', async () => {
+        await shown(verified);
+        await ownerAsked(false);
+
+        expect(answers()).toHaveLength(2);
+        expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
+      });
     });
 
     it('does not look for it with nobody signed in', async () => {
@@ -396,11 +437,12 @@ describe('OrganizerVote', () => {
     it('waits for it, and offers to try again when it cannot be read', async () => {
       await shown();
       expect(page().querySelector('app-loading-state')).not.toBeNull();
+      await ownerAsked(true);
       await heldVote(null, 500);
 
       await press('Reintentar');
-      await heldVote(held);
       await ownerAsked(true);
+      await heldVote(held);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
     });

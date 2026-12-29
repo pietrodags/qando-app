@@ -10,7 +10,6 @@ const july6 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' },
 const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 const participationId = 'k'.repeat(22);
 
-/** An event its organizer manages, whose summary email could not be sent. */
 const managed = {
   title: 'Cena de verano',
   timeZone: 'Europe/Madrid',

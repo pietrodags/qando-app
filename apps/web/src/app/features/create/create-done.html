@@ -4,12 +4,12 @@
 </svg>
 <h2 #heading class="title" tabindex="-1">{{ 'create.done.title' | transloco }}</h2>
 <p class="lead">{{ 'create.done.share' | transloco }}</p>
-<p class="link">{{ host }}/vote/{{ event().participationId }}</p>
+<p class="link">{{ host }}{{ link().path }}</p>
 <app-share-links
   class="share"
   [title]="event().title"
   [text]="'common.share.voteText' | transloco: { title: event().title }"
-  [url]="voteUrl()"
+  [url]="link().url"
 />
 <p class="results">
   {{ 'create.done.results' | transloco }}

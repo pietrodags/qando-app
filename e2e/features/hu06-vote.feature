@@ -263,6 +263,17 @@ Feature: Vote and edit my vote
     Then I see the thank-you screen with a private "Editar mi voto" link
     And the results count 2 voters
 
+  Scenario: A vote the organizer had sent with a code is theirs once signed in, and goes with the session
+    Given "ana@example.com" owns the event "Excursión" that asks for the email
+    And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    And I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    And the results count 1 voter
+    When I sign out from the account menu
+    Then I am asked for a name and an email to vote
+
   Scenario: Submitting twice stores one vote
     When I confirm my vote twice in a row
     Then the results count 1 voter

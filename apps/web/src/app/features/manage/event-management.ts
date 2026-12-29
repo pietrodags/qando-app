@@ -71,7 +71,7 @@ interface ManagementHeaders {
 /**
  * An `eventId` is the participation ID of the event's link. A request the API turns down because
  * the event changed meanwhile (another tab, another device) is not a failure: its method answers
- * the event as it now is (`replaceOptions`, a word of `OptionsSave`).
+ * the event as it now is (`replaceOptions` and `vote`, what `OptionsSave` and `VoteAnswer` say).
  */
 @Service()
 export class EventManagement {

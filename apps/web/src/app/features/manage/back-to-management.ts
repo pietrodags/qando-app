@@ -5,7 +5,7 @@ import type { OptionsSave } from './event-management';
 
 export type OptionsNotSaved = Extract<OptionsSave, 'votedMeanwhile' | 'optionsOutdated'>;
 
-/** `carried` is what the editor's way back holds, for the page to keep its own arrow. */
+/** `carried` is what the way back holds, for the management page to keep its own arrow. */
 export function backToManagement(
   router: Router,
   eventId: string,

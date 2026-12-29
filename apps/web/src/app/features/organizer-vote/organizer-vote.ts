@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
-  DestroyRef,
   type WritableSignal,
   computed,
   inject,
@@ -22,7 +21,7 @@ import { GiveWay } from '../../shared/ui/give-way';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { EventManagement } from '../manage/event-management';
-import { type Answers, resumed } from '../vote/answers';
+import { type Answers, resumed, sameAnswers } from '../vote/answers';
 import { type HeldVote, MyVotes } from '../vote/my-votes';
 import { VoteConfirm } from '../vote/vote-confirm';
 import { VoteDays } from '../vote/vote-days';
@@ -57,7 +56,6 @@ export class OrganizerVote {
   private readonly myVotes = inject(MyVotes);
   private readonly session = inject(Session);
   private readonly signingOut = inject(SignOut);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** With the options that replaced its own while the organizer chose. */
   protected readonly current: WritableSignal<ManagedEvent> = linkedSignal(() => this.event());
@@ -101,7 +99,7 @@ export class OrganizerVote {
         if (held) this.myVotes.release(participationId, held.token);
         this.sent.set({ updated: this.before() != null });
       } else if (answer === 'refused') {
-        if (!this.destroyRef.destroyed) this.leave.emit();
+        this.leave.emit();
       } else {
         this.current.set(answer);
         this.held.set(null);
@@ -118,17 +116,28 @@ export class OrganizerVote {
 
   /**
    * A vote the organizer had cast from this browser as anybody else, for it to become theirs and
-   * not count beside. Only a name tells it from the vote of somebody else who used the browser: an
-   * anonymous one is left alone, and where the email is asked for the API finds it by itself.
+   * not count beside. One that is theirs already goes from the browser: it would show, and could be
+   * changed, once they sign out for somebody else to vote. Only a name tells it from the vote of
+   * somebody else who used the browser: an anonymous one is left alone, and where the email is
+   * asked for the API finds it by itself.
    */
   private async heldVote(event: ManagedEvent): Promise<HeldVote | null> {
     const { participationId, voterIdentity, organizerVote } = event;
-    if (organizerVote !== null || voterIdentity !== 'named') return null;
-    if (!(await this.session.signedIn())) return null;
+    if (voterIdentity === 'anonymous' || !this.myVotes.holds(participationId)) return null;
+    await this.session.signedIn();
+    const account = this.session.account();
+    if (!account || !(await this.management.ofSession(participationId))) return null;
+    if (voterIdentity === 'verified') {
+      await this.myVotes.releaseOf(participationId, account.email);
+      return null;
+    }
     const held = await this.myVotes.held(participationId);
-    // A helper signed in with an account of their own manages the event too, by its link.
-    if (held === null || !(await this.management.ofSession(participationId))) return null;
-    const names = [held.vote.name ?? '', this.session.account()?.name ?? ''] as const;
-    return sameVoterName(...names) ? held : null;
+    if (held === null || !sameVoterName(held.vote.name ?? '', account.name)) return null;
+    if (organizerVote === null) return held;
+    // It became theirs, and the answer that said so was lost.
+    if (sameAnswers(held.vote.votes, organizerVote)) {
+      this.myVotes.release(participationId, held.token);
+    }
+    return null;
   }
 }
