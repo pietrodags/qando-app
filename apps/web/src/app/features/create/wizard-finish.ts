@@ -321,7 +321,6 @@ export class WizardFinish {
   }
 
   private async send(): Promise<undefined> {
-    // It would be created in the account being left.
     if (this.signingOut.onItsWay()) return undefined;
     const inCodeStep = this.codeRight() !== null;
     // Enter in the name's field sends too, and the field goes off with the cursor in it.

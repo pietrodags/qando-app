@@ -263,11 +263,11 @@ export class VotePage {
       return stays ? previous.value : offered.name;
     },
   });
-  /** Who has sent a vote: also when its answer was lost, as it may be stored. */
+  /** Who has sent a vote that may be stored: also one whose answer was lost. */
   private readonly senders = new WeakSet<Voter>();
   /**
    * Those marked stay as the account signs out, as they may be of whoever asked for it; not those
-   * of a vote it has or has sent, which nobody else is to see.
+   * of a vote it has or that `senders` tells of, which nobody else is to see.
    */
   protected readonly answers: WritableSignal<Answers> = linkedSignal<
     { voter: Voter; ids: string[]; vote: MyVote | null },

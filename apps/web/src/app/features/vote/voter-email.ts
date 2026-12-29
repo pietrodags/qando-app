@@ -268,7 +268,7 @@ export class VoterEmail {
 
   /**
    * `ended`: the server knew no session any more, and the email shown is now in the field. Null as
-   * `give`'s.
+   * `give`'s, also when the person was ending the session.
    */
   private async confirmBySession({
     email,
@@ -276,6 +276,7 @@ export class VoterEmail {
   }: Extract<EmailShown, { kind: 'account' }>): Promise<Confirmed | 'ended' | null> {
     const voter = this.voter();
     const emailVote = this.myVotes.bySession(voter.eventId, email);
+    const signOuts = this.session.signOuts();
     try {
       const vote = await emailVote.confirm();
       if (voter !== this.voter()) return null;
@@ -291,6 +292,7 @@ export class VoterEmail {
         throw error;
       }
       if (eventId !== voter.eventId || account !== null) return null;
+      if (signOuts !== this.session.signOuts()) return null;
       this.type(email);
       return 'ended';
     }

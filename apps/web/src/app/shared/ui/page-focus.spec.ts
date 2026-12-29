@@ -174,6 +174,15 @@ describe('PageFocus', () => {
     expect(document.activeElement).toBe(logo);
   });
 
+  it('moves the focus from what is on its way out, which still holds it', () => {
+    menu.focus();
+    header.setAttribute('inert', '');
+
+    moveToField();
+
+    expect(document.activeElement).toBe(field);
+  });
+
   it('stops listening to the focus when the app is destroyed', async () => {
     logo.focus();
     await navigate();

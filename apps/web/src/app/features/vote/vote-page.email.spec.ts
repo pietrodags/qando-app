@@ -862,6 +862,23 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(step()).toBe('paso 1');
     });
 
+    it('sends no code to the account left, refused before the sign-out is answered', async () => {
+      await open({ account: luis });
+      await press(choose);
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await settle();
+
+      httpTesting.expectNone('/api/public/events/k3Jd9/voter-code');
+      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+      await signingOut;
+      await settle();
+      expect(step()).toBe('paso 1');
+      expect(field('voter-email')?.value).toBe('');
+      expect(button(choose).disabled).toBe(true);
+    });
+
     it.each<[string, PublicEvent['voterIdentity']]>([
       ['with the email', 'verified'],
       ['without it', 'named'],
