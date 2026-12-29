@@ -96,7 +96,6 @@ export class OrganizerVote {
     try {
       const answer = await this.management.vote(participationId, this.answers(), held?.token);
       if (answer === 'voted') {
-        if (held) await this.letGo(held);
         this.sent.set({ updated: this.before() != null });
       } else if (answer === 'refused') {
         this.leave.emit();
@@ -121,19 +120,12 @@ export class OrganizerVote {
    */
   private async heldVote(event: ManagedEvent): Promise<HeldVote | null> {
     const { participationId, voterIdentity, organizerVote } = event;
-    if (voterIdentity === 'anonymous') return null;
-    const held = await this.myVotes.notOrganizers(participationId, voterIdentity);
-    if (held === null || organizerVote !== null || voterIdentity === 'verified') return null;
+    if (organizerVote !== null || voterIdentity !== 'named') return null;
     await this.session.signedIn();
     const account = this.session.account();
-    if (!account || !(await this.management.ofSession(participationId))) return null;
+    if (!account) return null;
+    const held = await this.myVotes.held(participationId);
+    if (held === null || !(await this.management.ofSession(participationId))) return null;
     return sameVoterName(held.vote.name ?? '', account.name) ? held : null;
-  }
-
-  /** Of a vote sent to become the organizer's, unless they had voted elsewhere meanwhile. */
-  private async letGo({ token }: HeldVote): Promise<void> {
-    const { participationId } = this.current();
-    const beside = await this.myVotes.notOrganizers(participationId, 'named').catch(() => null);
-    if (beside === null) this.myVotes.release(participationId, token);
   }
 }

@@ -100,6 +100,8 @@ interface Sending {
 export class VotePage {
   /** The route's parameter of this name. */
   readonly eventId = input.required<string>();
+  /** The account that was here has signed out: whoever votes now is asked for their email. */
+  readonly signedOut = input(false);
 
   private readonly myVotes = inject(MyVotes);
   private readonly api = inject(ApiClient);
@@ -133,7 +135,7 @@ export class VotePage {
   protected readonly voterEmail: VoterEmail = new VoterEmail(
     this.eventId,
     this.storedVote,
-    computed(() => this.kept()?.email ?? null),
+    computed(() => this.kept()?.email ?? (this.asksEmail() && this.signedOut() ? '' : null)),
     this.asksEmail,
   );
   private readonly refusedFor = linkedSignal<Voter, 'optionsChanged' | 'emailLost' | null>({

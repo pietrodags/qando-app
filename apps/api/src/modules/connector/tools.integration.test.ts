@@ -98,7 +98,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     app = createApp({
       ...dependencies,
       managedEvents: createManagedEvents(db, testFingerprintOf),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db),
       results: createEventResults(db),
       newEvents: createNewEvents(db, dependencies.now),
       sessions: sessionsOf(auth),

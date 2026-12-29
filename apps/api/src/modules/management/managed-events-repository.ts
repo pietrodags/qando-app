@@ -300,7 +300,7 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
             .values({ eventId, byOrganizer: true, emailFingerprint })
             .returning({ id: participations.id });
       if (!stored) throw new Error('The vote was not stored');
-      await ballotIn(tx, fingerprintOf).replace(eventId, stored.id, vote);
+      await ballotIn(tx).replace(eventId, stored.id, vote);
     },
   };
 }

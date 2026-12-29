@@ -171,7 +171,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
 
   describe('in an event that asks its voters for the email', () => {
     const votes = (publicId: string, tokens: Record<string, string>) =>
-      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
+      createParticipations(db).transaction(async (ballot) => {
         const lookup = await ballot.event(publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         const { id, optionIds } = lookup.event;
@@ -196,19 +196,14 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
         .body as ManagedEvent;
 
     const voteOf = (publicId: string, email: string) =>
-      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
+      createParticipations(db).transaction(async (ballot) => {
         const lookup = await ballot.event(publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         return ballot.participationOf(lookup.event.id, testFingerprintOf(lookup.event.id, email));
       });
 
     const readWith = (publicId: string, token: string) =>
-      request(
-        createApp({
-          ...testDependencies(),
-          participations: createParticipations(db, testFingerprintOf),
-        }),
-      )
+      request(createApp({ ...testDependencies(), participations: createParticipations(db) }))
         .get(`/api/public/events/${publicId}/participations/mine`)
         .set('X-Vote-Token', token);
 

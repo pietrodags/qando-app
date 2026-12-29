@@ -9,7 +9,7 @@ import { events, notifications, users } from '../db/schema.js';
 import { createParticipations } from '../modules/participations/participations-repository.js';
 import { createPublicEvents } from '../modules/public-events/public-events-repository.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
-import { testDependencies, testFingerprintOf } from '../test/test-dependencies.js';
+import { testDependencies } from '../test/test-dependencies.js';
 import { demoEvents } from './demo-events.js';
 import { seedEvent, type EventSeed } from './seed-event.js';
 import { storedRows } from './stored-rows.js';
@@ -50,7 +50,7 @@ describe('seedEvent against PostgreSQL', () => {
       createApp({
         ...testDependencies(),
         publicEvents: createPublicEvents(db),
-        participations: createParticipations(db, testFingerprintOf),
+        participations: createParticipations(db),
         now: () => now,
       }),
     );

@@ -56,7 +56,7 @@ describe('the voter’s email against PostgreSQL', () => {
       sessions: sessionsOf(auth),
       signInCodes: codes.signInCodes,
       voterCodes: codes.voterCodes,
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db),
       now: () => new Date(),
       logError: (entry) => {
         if (!failureExpected) throw new Error(`Unexpected failure: ${JSON.stringify(entry)}`);

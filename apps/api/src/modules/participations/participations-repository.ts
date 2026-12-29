@@ -10,36 +10,26 @@ import {
   votes,
 } from '../../db/schema.js';
 import type { Queries } from '../auth/whole-requests.js';
-import { organizersAmong, type FingerprintOf } from '../management/organizers-vote-repository.js';
 import type { Ballot, EmailProof, Participations, VotingEventLookup } from './participations.js';
 
-export function createParticipations(db: Database, fingerprintOf: FingerprintOf): Participations {
+export function createParticipations(db: Database): Participations {
   return {
-    transaction: (work) => db.transaction((tx) => work(ballotIn(tx, fingerprintOf))),
+    transaction: (work) => db.transaction((tx) => work(ballotIn(tx))),
   };
 }
 
 /** `tx` is a transaction: the locks the ballot takes last until it ends. */
-export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
+export function ballotIn(tx: Queries): Ballot {
   const participationWhere = async (which: SQL | undefined) => {
     const stored = await tx.query.participations.findFirst({
       where: which,
-      columns: { id: true, eventId: true, name: true, byOrganizer: true, emailFingerprint: true },
-      with: {
-        event: { columns: { organizerEmail: true } },
-        votes: { columns: { optionId: true, state: true } },
-      },
+      columns: { id: true, eventId: true, name: true, byOrganizer: true },
+      with: { votes: { columns: { optionId: true, state: true } } },
     });
     if (!stored) return undefined;
-    const { id, eventId, name, event, votes: states } = stored;
+    const { id, eventId, name, byOrganizer, votes: states } = stored;
     const answered = Object.fromEntries(states.map(({ optionId, state }) => [optionId, state]));
-    const organizers = organizersAmong([stored], fingerprintOf(eventId, event.organizerEmail));
-    return {
-      id,
-      eventId,
-      vote: { name, votes: answered },
-      byOrganizer: organizers !== undefined,
-    };
+    return { id, eventId, vote: { name, votes: answered }, byOrganizer };
   };
   const participationWith = (tokenHash: string) =>
     participationWhere(eq(participations.editTokenHash, tokenHash));

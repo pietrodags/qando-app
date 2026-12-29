@@ -441,7 +441,6 @@ export function createAuth({
       if (stored.length === 0) throw new Error('What tokens are issued for is not stored');
     },
     inTurn: whole.inTurn,
-    fingerprintOf,
   };
 }
 
@@ -820,7 +819,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         deliver(voting(voter), email, voterCodeEmail, 'Voter’s code not delivered'),
       redeem: (voter, work) =>
         inTurn(voting(voter), (queries) =>
-          work(ballotIn(queries, auth.fingerprintOf), (code) => useUp(auth, voting(voter), code)),
+          work(ballotIn(queries), (code) => useUp(auth, voting(voter), code)),
         ),
     },
   };

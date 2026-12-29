@@ -11,7 +11,7 @@ import { runMigrations } from '../../db/migrate.js';
 import { cancelledEvents, events, options, participations, votes } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { storeUser } from '../../test/stored-user.js';
-import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
+import { testDependencies } from '../../test/test-dependencies.js';
 import { createParticipations } from './participations-repository.js';
 
 // "Cena de verano": deadline 1 July in Madrid, so voting closes at 21:59:59.999 UTC that day.
@@ -41,7 +41,7 @@ describe('participations against PostgreSQL', () => {
   const app = (now = beforeDeadline) =>
     createApp({
       ...testDependencies(),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db),
       now: () => now,
     });
 
@@ -242,7 +242,7 @@ describe('participations against PostgreSQL', () => {
   it('stores the participation and its states together, or neither', async () => {
     const { event, july6, july10 } = await storeCena();
     // A vote row the database refuses (a second preferred state) must undo its participation.
-    const ballots = createParticipations(db, testFingerprintOf);
+    const ballots = createParticipations(db);
 
     await expect(
       ballots.transaction((ballot) =>
@@ -402,7 +402,7 @@ describe('participations against PostgreSQL', () => {
 
       // A vote row the database refuses (a second preferred state) must undo the whole edit.
       await expect(
-        createParticipations(db, testFingerprintOf).transaction((ballot) =>
+        createParticipations(db).transaction((ballot) =>
           ballot.replace(event.id, participationId, {
             name: 'Luisa',
             votes: { [july6.id]: 'preferred', [july10.id]: 'preferred' },

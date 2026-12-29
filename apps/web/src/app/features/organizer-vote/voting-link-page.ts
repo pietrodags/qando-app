@@ -25,6 +25,13 @@ import { OrganizerVote } from './organizer-vote';
 interface Asked {
   readonly eventId: string;
   readonly organizers: boolean | undefined;
+  readonly signedIn: boolean;
+}
+
+interface Shown {
+  readonly voters: boolean;
+  /** An account was signed in on this page, and none is now. */
+  readonly signedOut: boolean;
 }
 
 /**
@@ -40,8 +47,8 @@ interface Asked {
   // It stays as one page takes the place of the other, for the focus to have where to go.
   host: { tabindex: '-1' },
   template: `
-    @if (voters()) {
-      <app-vote-page [eventId]="eventId()" />
+    @if (shown().voters) {
+      <app-vote-page [eventId]="eventId()" [signedOut]="shown().signedOut" />
     } @else {
       <main class="page">
         @if (own.hasValue()) {
@@ -93,12 +100,20 @@ export class VotingLinkPage {
     return account === null || (account === undefined && !markedSignedIn()) ? false : undefined;
   });
   /** What somebody has half done there stays while another account is asked about. */
-  protected readonly voters: Signal<boolean> = linkedSignal<Asked, boolean>({
-    source: () => ({ eventId: this.eventId(), organizers: this.organizers() }),
-    computation: ({ eventId, organizers }, previous) =>
-      organizers === undefined
-        ? previous?.source.eventId === eventId && previous.value
-        : !organizers,
+  protected readonly shown: Signal<Shown> = linkedSignal<Asked, Shown>({
+    source: () => ({
+      eventId: this.eventId(),
+      organizers: this.organizers(),
+      signedIn: this.email() !== undefined,
+    }),
+    computation: ({ eventId, organizers, signedIn }, previous) => {
+      const before = previous?.source.eventId === eventId ? previous : null;
+      return {
+        voters: organizers === undefined ? !!before?.value.voters : !organizers,
+        signedOut:
+          !signedIn && before !== null && (before.source.signedIn || before.value.signedOut),
+      };
+    },
   });
 
   constructor() {
@@ -106,7 +121,7 @@ export class VotingLinkPage {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     // Whoever else wants to vote here signs the organizer out: the voting page comes in its place.
     inject(SignOut).stayOn({
-      halfDone: () => !this.voters(),
+      halfDone: () => !this.shown().voters,
       signedOut: () => {
         afterNextRender(
           () => {

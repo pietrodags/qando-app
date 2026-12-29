@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { type ManagedEvent, signedInMark } from '@qando/contracts';
@@ -11,6 +12,7 @@ import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestScreen } from '../../../test/media-queries';
 import { MyVotes } from '../vote/my-votes';
+import { VotePage } from '../vote/vote-page';
 import { VotingLinkPage } from './voting-link-page';
 
 const SESSION = '/api/auth/session';
@@ -108,6 +110,10 @@ describe('VotingLinkPage', () => {
 
   function shown(selector: string): Element | null {
     return (harness.fixture.nativeElement as HTMLElement).querySelector(selector);
+  }
+
+  function votePage(): VotePage {
+    return harness.fixture.debugElement.query(By.directive(VotePage)).componentInstance as VotePage;
   }
 
   function shows(): string[] {
@@ -208,6 +214,15 @@ describe('VotingLinkPage', () => {
 
     expect(shows()).toContain('app-vote-page');
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
+    expect(votePage().signedOut()).toBe(true);
+  });
+
+  it('tells the voting page of no account signed out where there was none', async () => {
+    mark(false);
+    await opened();
+    await session(null);
+
+    expect(votePage().signedOut()).toBe(false);
   });
 
   it.each([
