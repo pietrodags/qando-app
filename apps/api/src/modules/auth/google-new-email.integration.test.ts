@@ -1,10 +1,11 @@
+import type { ManagedEvent } from '@qando/contracts';
 import { closingInstant, type NewEvent } from '@qando/domain';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { newCapabilityToken } from '../../capability-token.js';
+import { hashCapabilityToken, newCapabilityToken } from '../../capability-token.js';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import {
@@ -29,6 +30,7 @@ import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-databa
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
+import { createParticipations } from '../participations/participations-repository.js';
 import { createNewEvents } from '../events/new-events-repository.js';
 import { actingOrganizer } from '../management/managed-events.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
@@ -72,6 +74,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     google = await startFakeGoogle();
     const log = (entry: AuthLogEntry) => logged.push(entry);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret: 'test-secret-for-the-integration-tests-only-0123456789',
       baseURL: origin,
@@ -138,12 +141,16 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     return user.id;
   };
 
-  const organize = async (email: string, title: string) => {
+  const organize = async (
+    email: string,
+    title: string,
+    voterIdentity: NewEvent['voterIdentity'] = 'named',
+  ) => {
     const managementToken = newCapabilityToken();
     const created = await createNewEvents(db, () => new Date()).create(
       await idOf(email),
       { managementToken },
-      event(title),
+      { ...event(title), voterIdentity },
       'Ana',
     );
     if (created === 'taken') throw new Error('The event of the test was not created');
@@ -159,6 +166,95 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
         .where(eq(events.title, title))
         .orderBy(notifications.type)
     ).map(({ type, to }) => `${type}: ${to}`);
+
+  describe('in an event that asks its voters for the email', () => {
+    const votes = (publicId: string, tokens: Record<string, string>) =>
+      createParticipations(db).transaction(async (ballot) => {
+        const lookup = await ballot.event(publicId);
+        if (lookup.status !== 'found') throw new Error('No such event');
+        const { id, optionIds } = lookup.event;
+        const states = Object.fromEntries(
+          optionIds.map((option) => [option, 'available' as const]),
+        );
+        for (const [email, token] of Object.entries(tokens)) {
+          const [hash, voter] = [hashCapabilityToken(token), testFingerprintOf(id, email)];
+          await ballot.confirmEmail(id, hash, voter);
+          await ballot.add(id, hash, { name: email, votes: states }, voter);
+        }
+      });
+
+    const organizersVote = async ({
+      publicId,
+      managementToken,
+    }: {
+      publicId: string;
+      managementToken: string;
+    }) =>
+      (await request(app).get(`/api/events/${publicId}`).set('X-Management-Token', managementToken))
+        .body as ManagedEvent;
+
+    const voteOf = (publicId: string, email: string) =>
+      createParticipations(db).transaction(async (ballot) => {
+        const lookup = await ballot.event(publicId);
+        if (lookup.status !== 'found') throw new Error('No such event');
+        return ballot.participationOf(lookup.event.id, testFingerprintOf(lookup.event.id, email));
+      });
+
+    const readWith = (publicId: string, token: string) =>
+      request(createApp({ ...testDependencies(), participations: createParticipations(db) }))
+        .get(`/api/public/events/${publicId}/participations/mine`)
+        .set('X-Vote-Token', token);
+
+    it('the vote the organizer cast with the old email stays theirs, and is of the new one', async () => {
+      const cena = await organize(before, 'Cena', 'verified');
+      const token = newCapabilityToken();
+      await votes(cena.publicId, { [before]: token });
+
+      await signIn(renamed);
+
+      expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
+      expect((await organizersVote(cena)).organizerVote).not.toBeNull();
+      expect((await voteOf(cena.publicId, today))?.vote.name).toBe(before);
+    });
+
+    it('whoever has the old email now finds no vote, nor does a browser that had confirmed it', async () => {
+      const cena = await organize(before, 'Cena', 'verified');
+      const token = newCapabilityToken();
+      await votes(cena.publicId, { [before]: token });
+      expect((await readWith(cena.publicId, token)).status).toBe(200);
+
+      await signIn(renamed);
+
+      expect(await voteOf(cena.publicId, before)).toBeUndefined();
+      expect((await readWith(cena.publicId, token)).status).toBe(403);
+    });
+
+    it('a vote the new email had already cast is left as it is', async () => {
+      const cena = await organize(before, 'Cena', 'verified');
+      const [old, kept] = [newCapabilityToken(), newCapabilityToken()];
+      await votes(cena.publicId, { [before]: old, [today]: kept });
+
+      await signIn(renamed);
+
+      expect(await organizersVote(cena)).toMatchObject({ voters: 2 });
+      expect((await organizersVote(cena)).organizerVote).not.toBeNull();
+      expect(await voteOf(cena.publicId, before)).toBeUndefined();
+      expect((await readWith(cena.publicId, kept)).body).toMatchObject({ name: today });
+    });
+
+    it('the votes of others are left as they were', async () => {
+      const cena = await organize(before, 'Cena', 'verified');
+      const token = newCapabilityToken();
+      await votes(cena.publicId, { 'luis@example.com': token });
+
+      await signIn(renamed);
+
+      expect((await organizersVote(cena)).organizerVote).toBeNull();
+      expect((await readWith(cena.publicId, token)).body).toMatchObject({
+        name: 'luis@example.com',
+      });
+    });
+  });
 
   it('takes the new email, and the emails of its events go to it', async () => {
     await organize(before, 'Cine');

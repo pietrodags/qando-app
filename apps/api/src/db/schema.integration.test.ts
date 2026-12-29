@@ -237,6 +237,28 @@ describe('database schema', () => {
     });
   });
 
+  describe('the organizer’s own vote', () => {
+    const organizersOf = (eventId: string) =>
+      db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
+
+    it('participations_one_by_organizer: one in each event, beside those of the others', async () => {
+      const event = await insertEvent();
+      await organizersOf(event.id);
+
+      await insertParticipation(event.id);
+      await organizersOf((await insertEvent()).id);
+      await expectRefusedBy('participations_one_by_organizer', () => organizersOf(event.id));
+    });
+
+    it('participations_reachable: only the organizer’s has no token', async () => {
+      const event = await insertEvent();
+
+      await expectRefusedBy('participations_reachable', () =>
+        db.insert(participations).values({ eventId: event.id, name: 'Eva' }),
+      );
+    });
+  });
+
   describe('capability links and tokens are unique', () => {
     it.each([
       ['events_public_id_unique', 'publicId'],

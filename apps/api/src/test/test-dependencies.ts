@@ -139,6 +139,7 @@ export function testDependencies({
       redeem: () => Promise.reject(new Error('No voter tries a code in this test')),
     },
     derivationSecret: 'the secret of the unit tests',
+    fingerprintOf: testFingerprintOf,
     connectedApplications: {
       of: () => Promise.reject(new Error('No connected application is read in this test')),
       disconnect: () => Promise.reject(new Error('No application is disconnected in this test')),

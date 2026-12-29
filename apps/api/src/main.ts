@@ -91,7 +91,9 @@ if (!googleId || !googleSecret) {
   );
 }
 
+const fingerprintOf = voterFingerprints(authSecret);
 const auth = createAuth({
+  fingerprintOf,
   db,
   secret: authSecret,
   baseURL: publicUrl,
@@ -122,7 +124,7 @@ const app = createApp({
   publicEvents: createPublicEvents(db),
   participations: createParticipations(db),
   results: createEventResults(db),
-  managedEvents: createManagedEvents(db, voterFingerprints(authSecret)),
+  managedEvents: createManagedEvents(db, fingerprintOf),
   newEvents: createNewEvents(db, now),
   sessions: sessionsOf(auth),
   signInCodes: codes.signInCodes,
@@ -134,6 +136,7 @@ const app = createApp({
   connectionRequests: connectionRequestsOf(auth, db),
   connectorAccess: connectorAccessOf(auth, db),
   derivationSecret: authSecret,
+  fingerprintOf,
   connectedApplications: connectedApplicationsOf(db),
   editPhrase: phraseEditor(geminiKey ? geminiEditor({ apiKey: geminiKey }) : undefined, log),
   now,

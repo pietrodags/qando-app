@@ -6,7 +6,7 @@ import { createDatabase } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { answerConsent, askToConnect, exchangeCode } from '../../test/published-application.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { authorizationServerOf, connectionRequestsOf, createAuth, sessionsOf } from './auth.js';
 import { exampleApplications } from './example-applications.js';
 
@@ -24,6 +24,7 @@ describe('an example application, against PostgreSQL', () => {
     await runMigrations(pool);
     const db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret: 'test-secret-for-the-integration-tests-only-0123456789',
       baseURL: origin,

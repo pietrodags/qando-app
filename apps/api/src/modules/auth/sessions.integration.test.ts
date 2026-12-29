@@ -24,6 +24,7 @@ describe('sessions against PostgreSQL', () => {
   let db: Database;
   const authOn = (baseURL: string, on = db, logged: AuthLogEntry[] = []) =>
     createAuth({
+      fingerprintOf: testFingerprintOf,
       db: on,
       secret,
       baseURL,

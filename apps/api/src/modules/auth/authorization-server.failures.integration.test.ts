@@ -17,7 +17,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { authorizationServerOf, createAuth, sessionsOf, type Auth } from './auth.js';
 
 const origin = 'http://localhost:4200';
@@ -43,6 +43,7 @@ describe('the authorization server when an application’s request fails midway,
     pool = new pg.Pool({ connectionString: database.url, max: 1 });
     await runMigrations(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db: createDatabase(pool),
       secret,
       baseURL: origin,
@@ -579,7 +580,13 @@ describe('the authorization server as it starts, against PostgreSQL', () => {
   });
 
   const starting = (baseURL: string) =>
-    createAuth({ db: createDatabase(pool), secret, baseURL, log: () => undefined });
+    createAuth({
+      fingerprintOf: testFingerprintOf,
+      db: createDatabase(pool),
+      secret,
+      baseURL,
+      log: () => undefined,
+    });
 
   const issuedFor = async () =>
     (await pool.query('SELECT identifier FROM oauth_resources')).rows as unknown[];

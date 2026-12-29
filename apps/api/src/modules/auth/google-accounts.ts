@@ -4,6 +4,7 @@ import { genericOAuth } from 'better-auth/plugins';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import { accounts, users } from '../../db/schema.js';
+import type { FingerprintOf } from '../management/organizers-vote.js';
 import { moveAccountTo } from './move-account.js';
 import type { Queries } from './whole-requests.js';
 
@@ -44,6 +45,7 @@ type GoogleClaims = z.infer<typeof googleClaims>;
 export function googleAccounts(
   inEmailsTurn: InEmailsTurn,
   credentials: GoogleCredentials | undefined,
+  fingerprintOf: FingerprintOf,
 ) {
   if (!credentials) return genericOAuth({ config: [] });
   const { clientId, clientSecret } = credentials;
@@ -66,7 +68,7 @@ export function googleAccounts(
         getToken: async (exchange) => ({ raw: await claimsFor(credentials, exchange) }),
         getUserInfo: async ({ raw }) => {
           const claims = googleClaims.parse(raw);
-          return (await linkGoogleAccount(inEmailsTurn, claims))
+          return (await linkGoogleAccount(inEmailsTurn, claims, fingerprintOf))
             ? { id: claims.sub, email: claims.email, emailVerified: false }
             : null;
         },
@@ -115,6 +117,7 @@ async function claimsFor(
 async function linkGoogleAccount(
   inEmailsTurn: InEmailsTurn,
   claims: GoogleClaims,
+  fingerprintOf: FingerprintOf,
 ): Promise<boolean> {
   const { email } = claims;
   const name = organizerNameIn(claims);
@@ -145,7 +148,7 @@ async function linkGoogleAccount(
         })
         .onConflictDoNothing({ target: [accounts.providerId, accounts.accountId] });
     } else if (account.email !== email && vouchesFor(claims)) {
-      await moveAccountTo(tx, account.id, email);
+      await moveAccountTo(tx, account.id, email, fingerprintOf);
     }
     await tx
       .update(users)

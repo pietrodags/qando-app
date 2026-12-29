@@ -20,6 +20,7 @@ import {
 } from '../../email/outbox.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.js';
+import { organizersAmong, type FingerprintOf } from './organizers-vote.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -43,24 +44,6 @@ function storedEmailOf(row: {
   // The table's check keeps `sent_at` set on every sent email, and only on those.
   if (sentAt === null) throw new Error('A sent email is stored without when it was sent');
   return { type, status, sentAt };
-}
-
-type FingerprintOf = (eventId: string, email: string) => string;
-
-interface Cast {
-  readonly byOrganizer: boolean;
-  readonly emailFingerprint: string | null;
-}
-
-/**
- * The mark comes first: it holds once the account has another email. The email finds the vote cast
- * with it through the participation link, which has no mark.
- */
-function organizersAmong<T extends Cast>(cast: readonly T[], fingerprint: string): T | undefined {
-  return (
-    cast.find(({ byOrganizer }) => byOrganizer) ??
-    cast.find(({ emailFingerprint }) => emailFingerprint === fingerprint)
-  );
 }
 
 export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf): ManagedEvents {

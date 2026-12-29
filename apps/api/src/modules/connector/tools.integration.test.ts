@@ -63,6 +63,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,

@@ -39,6 +39,7 @@ import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { VoterCodes } from '../participations/voter-email.js';
+import type { FingerprintOf } from '../management/organizers-vote.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
 import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';
@@ -60,6 +61,7 @@ export interface AuthDependencies {
    * tokens: at least 32 random characters, the same on every instance.
    */
   readonly secret: string;
+  readonly fingerprintOf: FingerprintOf;
   /**
    * The public address of qando's pages and API (`https://qando.app`): Better Auth builds its
    * URLs from it, trusts only pages of its origin, and marks the cookies `Secure` over HTTPS.
@@ -204,6 +206,7 @@ const ofTheRequest = new Set([
 export function createAuth({
   db,
   secret,
+  fingerprintOf,
   baseURL,
   log,
   fetchApplicationDocument,
@@ -334,7 +337,11 @@ export function createAuth({
         sendVerificationOTP: () =>
           Promise.reject(new Error('Sign-in codes are delivered by qando’s own route')),
       }),
-      googleAccounts((email, work) => whole.inTurn(storedCodeOf(signingIn(email)), work), google),
+      googleAccounts(
+        (email, work) => whole.inTurn(storedCodeOf(signingIn(email)), work),
+        google,
+        fingerprintOf,
+      ),
       // Reading a session signs no token for the browser: only applications get tokens.
       jwt({ disableSettingJwtHeader: true }),
       mcp({

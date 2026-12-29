@@ -34,7 +34,7 @@ import {
   type Participations,
 } from './modules/participations/participations.js';
 import { voterEmailRouter, type VoterCodes } from './modules/participations/voter-email.js';
-import { voterFingerprints } from './modules/participations/voter-fingerprints.js';
+import type { FingerprintOf } from './modules/management/organizers-vote.js';
 import type { EditPhrase } from './phrase-editor/phrase-editor.js';
 import { publicEventsRouter, type PublicEvents } from './modules/public-events/public-events.js';
 import type { EventResults } from './modules/results/read-results.js';
@@ -61,6 +61,7 @@ export interface AppDependencies {
    * fingerprints of the voters' emails.
    */
   derivationSecret: string;
+  fingerprintOf: FingerprintOf;
   connectedApplications: ConnectedApplications;
   editPhrase: EditPhrase;
   now: () => Date;
@@ -85,6 +86,7 @@ export function createApp({
   connectionRequests,
   connectorAccess,
   derivationSecret,
+  fingerprintOf,
   connectedApplications,
   editPhrase,
   now,
@@ -127,7 +129,7 @@ export function createApp({
     voterEmailRouter({
       participations,
       codes: voterCodes,
-      fingerprintOf: voterFingerprints(derivationSecret),
+      fingerprintOf,
       sessions,
       now,
     }),

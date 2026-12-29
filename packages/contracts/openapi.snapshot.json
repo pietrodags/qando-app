@@ -5225,6 +5225,7 @@
             "description": "How many have voted, the organizer included."
           },
           "organizerVote": {
+            "description": "The organizer’s own vote, one state per option ID; null when there is none.",
             "anyOf": [
               {
                 "type": "object",
@@ -5244,8 +5245,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "The organizer’s own vote, one state per option ID; null when there is none."
+            ]
           },
           "recommendedOptionIds": {
             "type": "array",
@@ -5279,9 +5279,7 @@
           "state",
           "options",
           "confirmedOption",
-          "voterIdentity",
           "voters",
-          "organizerVote",
           "recommendedOptionIds",
           "participationId",
           "resultsId",

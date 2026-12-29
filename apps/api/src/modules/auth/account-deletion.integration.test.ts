@@ -87,7 +87,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     await db.delete(verifications);
     const { port } = smtp.server.address() as AddressInfo;
     const log = () => undefined;
-    const auth = createAuth({ db, secret, baseURL: origin, log });
+    const auth = createAuth({ fingerprintOf: testFingerprintOf, db, secret, baseURL: origin, log });
     const codes = emailCodesOf(auth, {
       sendEmail: smtpEmail({
         host: '127.0.0.1',
@@ -296,7 +296,13 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
 
   it('does not say it deleted an account that is not there', async () => {
     const { accountDeletion } = emailCodesOf(
-      createAuth({ db, secret, baseURL: origin, log: () => undefined }),
+      createAuth({
+        fingerprintOf: testFingerprintOf,
+        db,
+        secret,
+        baseURL: origin,
+        log: () => undefined,
+      }),
       { sendEmail: () => Promise.resolve(), log: () => undefined },
     );
 

@@ -4,7 +4,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import { newCapabilityToken } from '../../capability-token.js';
+import { hashCapabilityToken, newCapabilityToken } from '../../capability-token.js';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { events, participations, users } from '../../db/schema.js';
@@ -16,6 +16,7 @@ import {
   testSessionCookie,
   testTrustedOrigin,
 } from '../../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createParticipations } from '../participations/participations-repository.js';
 import { createEventResults } from '../results/results-repository.js';
 import { createManagedEvents } from './managed-events-repository.js';
@@ -98,17 +99,6 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
         .orderBy(participations.createdAt)
     ).map(({ name }) => name);
 
-  async function untilARequestWaitsForTheLock() {
-    for (let attempt = 0; attempt < 500; attempt++) {
-      const { rows } = await pool.query<{ waiting: number }>(
-        "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-      );
-      if ((rows[0]?.waiting ?? 0) > 0) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('No request waited for the lock');
-  }
-
   it('stores one vote under the account’s name, which the results show with the others', async () => {
     const seeded = await seedEvent(db, cena);
 
@@ -185,7 +175,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     ]);
 
     const sent = vote(seeded, ['preferred', 'available']).then((response) => response);
-    await untilARequestWaitsForTheLock();
+    await waitingInTheDatabase(pool, 1);
     await joining.query('COMMIT');
     joining.release();
 
@@ -240,7 +230,9 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
         if (lookup.status !== 'found') throw new Error('No such event');
         const { id } = lookup.event;
         const cast = { name, votes: answers(seeded, ['unavailable', 'available']) };
-        return ballot.add(id, newCapabilityToken(), cast, testFingerprintOf(id, email));
+        const token = newCapabilityToken();
+        await ballot.add(id, hashCapabilityToken(token), cast, testFingerprintOf(id, email));
+        return token;
       });
 
     it('is the vote the account’s email had, shown before it is changed', async () => {
@@ -256,6 +248,16 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
         answers(seeded, ['unavailable', 'available']),
       );
       expect(await votersOf(seeded)).toEqual(['Ana']);
+    });
+
+    it('leaves alone the vote of an email somebody else confirmed, though its token is sent', async () => {
+      const seeded = await seedEvent(db, verified);
+      const held = await castWithEmail(seeded, 'eva@example.com', 'Eva');
+
+      const response = await vote(seeded, ['preferred', 'available'], held);
+
+      expect(managedIn(response).voters).toBe(2);
+      expect(await votersOf(seeded)).toEqual(['Eva', 'Ana']);
     });
 
     it('is found by the account’s email afterwards, as any voter’s', async () => {

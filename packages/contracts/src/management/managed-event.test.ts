@@ -45,6 +45,12 @@ describe('managed event contract', () => {
     expect(managedEventSchema.parse(confirmed)).toEqual(confirmed);
   });
 
+  it('accepts the answer of an API that does not tell the organizer’s vote yet', () => {
+    const { voterIdentity, organizerVote, ...before } = cena;
+    expect([voterIdentity, organizerVote]).not.toContain(undefined);
+    expect(managedEventSchema.parse(before)).toEqual(before);
+  });
+
   it('accepts an event its organizer has not voted in', () => {
     expect(managedEventSchema.parse({ ...cena, organizerVote: null }).organizerVote).toBeNull();
   });

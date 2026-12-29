@@ -16,7 +16,7 @@ import {
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
 import { markSet } from '../../test/signed-in-mark.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import {
   authorizationServerOf,
   createAuth,
@@ -57,6 +57,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
     db = createDatabase(pool);
     google = await startFakeGoogle();
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,
@@ -283,6 +284,7 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   it('comes back failed, and logs it, when the database cannot be reached', async () => {
     const closed = new pg.Pool({ connectionString: database.url });
     const unreachable = createAuth({
+      fingerprintOf: testFingerprintOf,
       db: createDatabase(closed),
       secret,
       baseURL: origin,
@@ -324,7 +326,13 @@ describe('sign-in with Google against PostgreSQL and a server in Google’s plac
   });
 
   it('starts nothing without the credentials of Google', async () => {
-    const without = createAuth({ db, secret, baseURL: origin, log: () => undefined });
+    const without = createAuth({
+      fingerprintOf: testFingerprintOf,
+      db,
+      secret,
+      baseURL: origin,
+      log: () => undefined,
+    });
 
     await expect(
       googleSignInOf(without, { log: () => undefined }).start(fromWizard),

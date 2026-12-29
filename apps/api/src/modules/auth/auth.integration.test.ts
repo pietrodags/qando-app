@@ -14,6 +14,7 @@ import {
 } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { createAuth, type Auth } from './auth.js';
+import { testFingerprintOf } from '../../test/test-dependencies.js';
 
 describe('createAuth against PostgreSQL', () => {
   let database: FreshDatabase;
@@ -27,6 +28,7 @@ describe('createAuth against PostgreSQL', () => {
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret: 'test-secret-for-the-integration-tests-only-0123456789',
       baseURL: 'http://localhost:3000',
@@ -203,6 +205,7 @@ describe('createAuth against PostgreSQL', () => {
     it('stores, once, the address assistants will call as what tokens are issued for', async () => {
       await auth.$context;
       await createAuth({
+        fingerprintOf: testFingerprintOf,
         db,
         secret: 'test-secret-for-the-integration-tests-only-0123456789',
         baseURL: 'http://localhost:3000',
@@ -218,6 +221,7 @@ describe('createAuth against PostgreSQL', () => {
     it('refuses a public address that is neither HTTPS nor of this computer: tokens are issued for an address under it', () => {
       expect(() =>
         createAuth({
+          fingerprintOf: testFingerprintOf,
           db,
           secret: 'test-secret-for-the-integration-tests-only-0123456789',
           baseURL: 'http://192.168.1.20:4200',
