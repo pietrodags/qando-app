@@ -10,7 +10,8 @@ import {
   votes,
 } from '../../db/schema.js';
 import type { Queries } from '../auth/whole-requests.js';
-import { organizersAmong, type FingerprintOf } from '../management/organizers-vote-repository.js';
+import { organizersAmong } from './organizers-vote-repository.js';
+import type { FingerprintOf } from './voter-fingerprints.js';
 import type { Ballot, EmailProof, Participations, VotingEventLookup } from './participations.js';
 
 export function createParticipations(db: Database, fingerprintOf: FingerprintOf): Participations {

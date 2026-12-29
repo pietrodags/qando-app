@@ -12,6 +12,7 @@ import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
+import { MyVotes } from '../vote/my-votes';
 import { OrganizerVote } from './organizer-vote';
 import voteStyles from './organizer-vote.scss' with { loader: 'text' };
 
@@ -336,7 +337,11 @@ describe('OrganizerVote', () => {
     const held = { name: ' pietro ', votes: { [july10.id]: 'unavailable' } };
     const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
 
-    const leftToSession = () => localStorage.getItem(`${HELD_KEY}.toSession`);
+    async function foundOnceSignedOut(): Promise<string> {
+      const stored = TestBed.inject(MyVotes).stored(EVENT);
+      httpTesting.expectOne(MINE).flush({ ...held, byOrganizer: true });
+      return (await stored).kind;
+    }
 
     beforeEach(() => {
       localStorage.setItem(HELD_KEY, HELD);
@@ -347,7 +352,7 @@ describe('OrganizerVote', () => {
       await ownerAsked(true);
       await heldVote(held);
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
-      expect(leftToSession()).toBe(HELD);
+      expect(await foundOnceSignedOut()).toBe('none');
 
       const request = await sent();
       expect(request.request.headers.get('x-vote-token')).toBe(HELD);
@@ -375,7 +380,7 @@ describe('OrganizerVote', () => {
       await ownerAsked(false);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
-      expect(leftToSession()).toBeNull();
+      expect(await foundOnceSignedOut()).toBe('voted');
     });
 
     it('leaves alone a token that holds no vote', async () => {
@@ -390,7 +395,7 @@ describe('OrganizerVote', () => {
       await shown({ ...cena, voterIdentity: 'anonymous' });
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
-      expect(leftToSession()).toBeNull();
+      expect(await foundOnceSignedOut()).toBe('voted');
     });
 
     it.each([
@@ -402,14 +407,14 @@ describe('OrganizerVote', () => {
       await ownerAsked(true);
 
       expect(answers()[0]).toBe(`viernes, 10 de julio: ${answer}`);
-      expect(leftToSession()).toBe(HELD);
+      expect(await foundOnceSignedOut()).toBe('none');
     });
 
     it('does not take it with nobody signed in', async () => {
       await shown(cena, null);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
-      expect(leftToSession()).toBeNull();
+      expect(await foundOnceSignedOut()).toBe('voted');
     });
 
     it('waits for it, and offers to try again when it cannot be read', async () => {

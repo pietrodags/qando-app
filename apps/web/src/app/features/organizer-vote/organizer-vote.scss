@@ -1,5 +1,6 @@
 @use 'breakpoints' as bp;
 @use 'give-way';
+@use '../vote/vote-notice';
 
 :host {
   @include give-way.box;
@@ -17,6 +18,13 @@
   @include bp.from-tablet {
     font-size: var(--q-fs-2xl);
   }
+}
+
+.notice {
+  margin: var(--q-space-8) auto 0;
+  text-align: center;
+
+  @include vote-notice.box;
 }
 
 .anonymous {

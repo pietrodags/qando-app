@@ -39,7 +39,7 @@ import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { VoterCodes } from '../participations/voter-email.js';
-import type { FingerprintOf } from '../management/organizers-vote-repository.js';
+import type { FingerprintOf } from '../participations/voter-fingerprints.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
 import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';

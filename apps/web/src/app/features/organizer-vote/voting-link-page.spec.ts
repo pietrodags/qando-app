@@ -18,6 +18,7 @@ import { VotingLinkPage } from './voting-link-page';
 const SESSION = '/api/auth/session';
 const MANAGED = '/api/events/k3Jd9';
 const pietro = { name: 'Pietro', email: 'pietro@example.com' };
+const NO_VOTE = 'No encontramos ningún voto con este enlace.';
 const laura = { name: 'Laura', email: 'laura@example.com' };
 
 @Component({ template: '' })
@@ -218,13 +219,28 @@ describe('VotingLinkPage', () => {
       await stable();
     }
 
-    it('that holds no vote, gives the organizer their own', async () => {
+    it('that holds no vote, gives the organizer their own and says so', async () => {
       await openedLink(pietro, 403);
       expect(shows()).toEqual(['app-loading-state']);
 
       await managed(cena);
 
       expect(shows()).toContain('app-organizer-vote');
+      expect(shown('app-organizer-vote')?.textContent).toContain(NO_VOTE);
+    });
+
+    it('that holds no vote, says nothing of it once the voting link of another event opens', async () => {
+      await openedLink(pietro, 403);
+      await managed(cena);
+
+      await harness.navigateByUrl('/vote/other');
+      httpTesting
+        .expectOne('/api/events/other')
+        .flush({ ...cena, participationId: 'other', title: 'Comida' });
+      await stable();
+
+      expect(shown('app-organizer-vote')?.textContent).toContain('Comida');
+      expect(shown('app-organizer-vote')?.textContent).not.toContain(NO_VOTE);
     });
 
     it('that holds no vote, offers to try again when the organizer cannot be told', async () => {
@@ -277,17 +293,36 @@ describe('VotingLinkPage', () => {
   });
 
   it.each([
-    ['leaves the vote held to the session of the event’s owner', true],
-    ['leaves the browser as it was with another account', false],
+    ['leaves the organizer’s vote to the session of the event’s owner', true],
+    ['leaves it in the browser with another account signed in', false],
   ])('%s', async (_what, owner) => {
-    const leave = vi.spyOn(TestBed.inject(MyVotes), 'leaveToSession');
+    localStorage.setItem('qando.voteToken.k3Jd9', 'heldheldheldheldheldhe');
+    const mine = '/api/public/events/k3Jd9/participations/mine';
+    const vote = { name: 'Pietro', votes: {}, byOrganizer: true };
     await opened();
     await session(owner ? pietro : laura);
-    expect(leave).not.toHaveBeenCalled();
-
     await (owner ? managed({ ...cena, state: 'closed' }) : notTheirs());
+    httpTesting.expectOne(mine).flush(vote);
+    await stable();
 
-    expect(leave.mock.calls).toEqual(owner ? [['k3Jd9']] : []);
+    const stored = TestBed.inject(MyVotes).stored('k3Jd9');
+    httpTesting.expectOne(mine).flush(vote);
+
+    await expect(stored).resolves.toMatchObject({ kind: owner ? 'none' : 'voted' });
+  });
+
+  it('asks once for the event of the organizer who had voted from this browser', async () => {
+    localStorage.setItem('qando.voteToken.k3Jd9', 'heldheldheldheldheldhe');
+    await opened();
+    await session(pietro);
+    await managed({ ...cena, voterIdentity: 'named' });
+
+    httpTesting.expectNone(MANAGED);
+    httpTesting
+      .expectOne('/api/public/events/k3Jd9/participations/mine')
+      .flush({ name: 'Pietro', votes: {} });
+    await stable();
+    expect(shows()).toContain('app-organizer-vote');
   });
 
   it('tells the voting page of no account signed out where there was none', async () => {

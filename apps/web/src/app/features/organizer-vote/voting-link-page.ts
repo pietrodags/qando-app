@@ -18,10 +18,10 @@ import { markedSignedIn } from '../../core/auth/signed-in-mark';
 import { SignOut } from '../../core/auth/sign-out';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
-import { EventManagement } from '../manage/event-management';
 import { MyVotes } from '../vote/my-votes';
 import { VotePage } from '../vote/vote-page';
 import { OrganizerVote } from './organizer-vote';
+import { ownedBySession } from './owned-by-session';
 
 interface Asked {
   readonly eventId: string;
@@ -59,7 +59,12 @@ interface Shown {
       <main class="page">
         @if (own.hasValue()) {
           @if (own.value(); as event) {
-            <app-organizer-vote [event]="event" (leave)="toManagement()" />
+            <app-organizer-vote
+              [event]="event"
+              [ownersSession]="true"
+              [linkUnknown]="withoutVote() === eventId()"
+              (leave)="toManagement()"
+            />
           }
         } @else if (own.error()) {
           <app-error-state [error]="own.error()" (retry)="own.reload()" />
@@ -75,7 +80,7 @@ export class VotingLinkPage {
   readonly eventId = input.required<string>();
 
   private readonly session = inject(Session);
-  private readonly management = inject(EventManagement);
+  private readonly ownedBySession = ownedBySession();
   private readonly myVotes = inject(MyVotes);
   private readonly router = inject(Router);
 
@@ -98,11 +103,7 @@ export class VotingLinkPage {
       const [eventId, email] = [this.eventId(), this.email()];
       return email === undefined || this.byPrivateLink() ? undefined : { eventId, email };
     },
-    loader: async ({ params }) => {
-      const event = await this.management.ofSession(params.eventId);
-      if (event) this.myVotes.leaveToSession(params.eventId);
-      return event;
-    },
+    loader: ({ params }) => this.ownedBySession(params.eventId),
   });
   protected readonly organizerVoted = computed<boolean>(
     () => this.own.hasValue() && (this.own.value()?.organizerVote ?? null) !== null,

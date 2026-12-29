@@ -4,6 +4,9 @@
   <app-step-stack appGiveWay [(current)]="step" [locked]="locked()">
     <ng-template [appStep]="'vote.organizer.dates' | transloco">
       <h1 class="title">{{ current().title }}</h1>
+      @if (linkUnknown()) {
+        <p class="notice" [innerHTML]="'vote.welcome.unknownLink' | transloco"></p>
+      }
       @if (current().voterIdentity === 'anonymous') {
         <p class="anonymous">{{ 'vote.organizer.anonymous' | transloco }}</p>
       }

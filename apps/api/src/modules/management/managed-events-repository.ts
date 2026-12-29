@@ -20,7 +20,8 @@ import {
 } from '../../email/outbox.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.js';
-import { organizersAmong, type FingerprintOf } from './organizers-vote-repository.js';
+import { organizersAmong } from '../participations/organizers-vote-repository.js';
+import type { FingerprintOf } from '../participations/voter-fingerprints.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 

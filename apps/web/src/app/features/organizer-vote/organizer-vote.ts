@@ -27,6 +27,7 @@ import { VoteConfirm } from '../vote/vote-confirm';
 import { VoteDays } from '../vote/vote-days';
 import { VoteTimes } from '../vote/vote-times';
 import { OrganizerThanks } from './organizer-thanks';
+import { ownedBySession } from './owned-by-session';
 
 /** The organizer's own vote in an event whose voting is open: they give no name and no email. */
 @Component({
@@ -49,10 +50,15 @@ import { OrganizerThanks } from './organizer-thanks';
 })
 export class OrganizerVote {
   readonly event = input.required<ManagedEvent>();
+  /** Whether `ownedBySession` found `event`: otherwise whoever is signed in may be a helper. */
+  readonly ownersSession = input(false);
+  /** Whether it was opened by a private link that holds no vote. */
+  readonly linkUnknown = input(false);
   /** To the event's management: asked for, or as the event no longer takes the vote. */
   readonly leave = output();
 
   private readonly management = inject(EventManagement);
+  private readonly ownedBySession = ownedBySession();
   private readonly myVotes = inject(MyVotes);
   private readonly session = inject(Session);
   private readonly signingOut = inject(SignOut);
@@ -123,8 +129,8 @@ export class OrganizerVote {
     if (voterIdentity === 'anonymous' || !this.myVotes.holds(participationId)) return null;
     await this.session.signedIn();
     const account = this.session.account();
-    if (!account || !(await this.management.ofSession(participationId))) return null;
-    this.myVotes.leaveToSession(participationId);
+    if (!account) return null;
+    if (!this.ownersSession() && !(await this.ownedBySession(participationId))) return null;
     if (organizerVote !== null || voterIdentity !== 'named') return null;
     const held = await this.myVotes.held(participationId);
     return held && sameVoterName(held.vote.name ?? '', account.name) ? held : null;

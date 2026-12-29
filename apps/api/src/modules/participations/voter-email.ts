@@ -34,7 +34,7 @@ import {
   type Participations,
   type StoredVotingEvent,
 } from './participations.js';
-import { mailboxOf } from './voter-fingerprints.js';
+import { type FingerprintOf, mailboxOf } from './voter-fingerprints.js';
 
 /**
  * Port to the codes that confirm a voter's email. They follow the rules of signing in's (10
@@ -58,7 +58,7 @@ export interface VoterCodes {
 export interface VoterEmailDependencies {
   readonly participations: Participations;
   readonly codes: VoterCodes;
-  readonly fingerprintOf: (eventId: string, email: string) => string;
+  readonly fingerprintOf: FingerprintOf;
   readonly sessions: Sessions;
   readonly now: () => Date;
 }

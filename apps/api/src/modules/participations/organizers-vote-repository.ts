@@ -1,8 +1,7 @@
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { emailProofs, participations } from '../../db/schema.js';
 import type { Queries } from '../auth/whole-requests.js';
-
-export type FingerprintOf = (eventId: string, email: string) => string;
+import type { FingerprintOf } from './voter-fingerprints.js';
 
 interface Cast {
   readonly byOrganizer: boolean;
