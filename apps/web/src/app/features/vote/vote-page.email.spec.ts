@@ -908,6 +908,23 @@ describe('VotePage, in an event that asks for the email', () => {
       });
     });
 
+    it('keeps the focus on the page when the answer to the sign-out is lost', async () => {
+      await open({ account: luis });
+      button(choose).focus();
+      await press(choose);
+      loseFocus();
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await settle();
+      httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
+      await signingOut;
+      await settle();
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
     it('sends no code to the account left, refused before the sign-out is answered', async () => {
       await open({ account: luis });
       await press(choose);
