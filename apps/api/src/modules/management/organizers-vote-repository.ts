@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { emailProofs, participations } from '../../db/schema.js';
 import type { Queries } from '../auth/whole-requests.js';
 
@@ -20,9 +20,9 @@ export function organizersAmong<T extends Cast>(
 }
 
 /**
- * For an event that asks for the email, once its organizer has another one: their vote goes with
- * them, and nothing that had confirmed the email they leave, which may be somebody else's by now,
- * reaches it. Of two votes, one of each email, the last one sent stays. `tx` holds the event.
+ * For an event that asks for the email, once its organizer's is `to` and no longer `from`: of the
+ * votes they cast with the two, the last one sent stays, as theirs, and nothing that had confirmed
+ * the email they leave, which may be somebody else's by now, reaches it. `tx` holds the event.
  */
 export async function moveOrganizersVote(
   tx: Queries,
@@ -31,28 +31,24 @@ export async function moveOrganizersVote(
   fingerprintOf: FingerprintOf,
 ): Promise<void> {
   const [left, taken] = [fingerprintOf(eventId, from), fingerprintOf(eventId, to)];
-  if (left === taken) return;
-  const cast = await tx
-    .select({
-      id: participations.id,
-      byOrganizer: participations.byOrganizer,
-      emailFingerprint: participations.emailFingerprint,
-      sentAt: participations.updatedAt,
-    })
+  const [stays, ...others] = await tx
+    .select({ id: participations.id, emailFingerprint: participations.emailFingerprint })
     .from(participations)
-    .where(eq(participations.eventId, eventId));
-  const own = organizersAmong(cast, left);
-  if (own) {
-    const another = cast.find((one) => one !== own && one.emailFingerprint === taken);
-    const stays = another && another.sentAt > own.sentAt ? another : own;
-    const goes = stays === own ? another : own;
-    if (goes) await tx.delete(participations).where(eq(participations.id, goes.id));
+    .where(
+      and(
+        eq(participations.eventId, eventId),
+        or(participations.byOrganizer, inArray(participations.emailFingerprint, [left, taken])),
+      ),
+    )
+    .orderBy(desc(participations.updatedAt));
+  if (stays) {
+    for (const { id } of others) await tx.delete(participations).where(eq(participations.id, id));
     await tx
       .update(participations)
       .set({
         byOrganizer: true,
         emailFingerprint: taken,
-        ...(stays === own && { editTokenHash: null }),
+        ...(stays.emailFingerprint !== taken && { editTokenHash: null }),
       })
       .where(eq(participations.id, stays.id));
   }

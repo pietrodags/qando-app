@@ -32,7 +32,12 @@ export async function moveAccountTo(
     // Held first, as by whoever creates an event for them, and in one order, as two moves at once
     // may hold the same two.
     const held = await tx
-      .select({ id: users.id, name: users.name, createdAt: users.createdAt })
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        createdAt: users.createdAt,
+      })
       .from(users)
       .where(or(eq(users.id, accountId), eq(users.email, email)))
       .orderBy(users.id)
@@ -47,24 +52,19 @@ export async function moveAccountTo(
     // Its ID stands in for the email while the account that has it is there.
     await tx.insert(users).values({ ...account, name, id, email: id, emailVerified: true });
     await tx.update(accounts).set({ userId: id }).where(eq(accounts.userId, accountId));
-    const left = await tx
-      .select({ id: events.id, from: events.organizerEmail, voterIdentity: events.voterIdentity })
-      .from(events)
-      .where(inArray(events.ownerId, replaced))
-      .for('update');
     const moved = await tx
       .update(events)
       .set({ ownerId: id, organizerEmail: email })
       .where(inArray(events.ownerId, replaced))
-      .returning({ id: events.id });
+      .returning({ id: events.id, voterIdentity: events.voterIdentity });
     await readdressUnsent(
       tx,
       moved.map((event) => event.id),
       email,
     );
-    for (const { id: eventId, from, voterIdentity } of left) {
+    for (const { id: eventId, voterIdentity } of moved) {
       if (voterIdentity !== 'verified') continue;
-      await moveOrganizersVote(tx, eventId, { from, to: email }, fingerprintOf);
+      await moveOrganizersVote(tx, eventId, { from: account.email, to: email }, fingerprintOf);
     }
     // After the events: a cancellation their change waited for has written its tombstone.
     await tx

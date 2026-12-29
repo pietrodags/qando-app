@@ -221,9 +221,9 @@ export function createAuth({
   };
   // The scheduled deletion (`deleteNoLongerKept`) deletes the expired codes, never a request:
   // once a minute Better Auth would delete every expired code of every sign-in in whichever
-  // request reads a code, and hold them there until it is over, whoever deletes one of them
-  // waiting. A request still deletes its own code, and every reader of a code refuses it once
-  // expired, deleted or not.
+  // request reads a code, and hold them there until it is over, any other request that deletes one
+  // of them waiting. A request still deletes its own code, and every reader of a code refuses it
+  // once expired, deleted or not.
   // Typed as Better Auth's own setting: a plugin declares only the part of it that it reads.
   const verification: BetterAuthOptions['verification'] = { disableCleanup: true };
   const auth = betterAuth({

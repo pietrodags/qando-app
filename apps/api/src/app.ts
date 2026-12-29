@@ -56,7 +56,6 @@ export interface AppDependencies {
   authorizationServer: RequestHandler;
   connectionRequests: ConnectionRequests;
   connectorAccess: ConnectorAccess;
-  /** The key of the connector's confirmation codes is derived from it. */
   derivationSecret: string;
   /**
    * The one `managedEvents` is made with: a vote cast with the account's email through the

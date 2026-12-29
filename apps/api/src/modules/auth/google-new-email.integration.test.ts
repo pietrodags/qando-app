@@ -64,7 +64,9 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
   let google: FakeGoogle;
   let auth: Auth;
   let app: ReturnType<typeof createApp>;
+  let codes: ReturnType<typeof emailCodesOf>;
   const logged: AuthLogEntry[] = [];
+  const log = (entry: AuthLogEntry) => logged.push(entry);
 
   beforeAll(async () => {
     database = await createFreshDatabase();
@@ -72,7 +74,6 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     await runMigrations(pool);
     db = createDatabase(pool);
     google = await startFakeGoogle();
-    const log = (entry: AuthLogEntry) => logged.push(entry);
     auth = createAuth({
       fingerprintOf: testFingerprintOf,
       db,
@@ -81,10 +82,16 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       log,
       google: google.credentials,
     });
-    const codes = emailCodesOf(auth, {
+    codes = emailCodesOf(auth, {
       sendEmail: () => Promise.reject(new Error('No email is sent in this test')),
       log,
     });
+  });
+
+  let earlier: string;
+
+  beforeEach(async () => {
+    // One for each test: it counts the sign-ins an address starts in an hour.
     app = createApp({
       ...testDependencies(),
       sessions: sessionsOf(auth),
@@ -94,11 +101,6 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       managedEvents: createManagedEvents(db, testFingerprintOf),
       now: () => new Date(),
     });
-  });
-
-  let earlier: string;
-
-  beforeEach(async () => {
     earlier = cookiesOf(await signIn(ana));
   });
 
@@ -230,21 +232,41 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     });
 
     it.each([
-      ['the new email', [before, today] as const],
-      ['the old email', [today, before] as const],
-    ])('of a vote of each email, the last one sent stays: %s', async (_case, inOrder) => {
-      const cena = await organize(before, 'Cena', 'verified');
-      const tokens = { [before]: newCapabilityToken(), [today]: newCapabilityToken() };
-      for (const email of inOrder) await votes(cena.publicId, { [email]: tokens[email] });
+      ['the new email, in an event of the old one', before, [before, today] as const],
+      ['the old email, in an event of the old one', before, [today, before] as const],
+      ['the new email, in an event of the new one', today, [before, today] as const],
+      ['the old email, in an event of the new one', today, [today, before] as const],
+    ])(
+      'of a vote of each email, the last one sent stays: %s',
+      async (_case, organizer, inOrder) => {
+        if (organizer === today) await signedInCookie(auth, today);
+        const cena = await organize(organizer, 'Cena', 'verified');
+        const tokens = { [before]: newCapabilityToken(), [today]: newCapabilityToken() };
+        for (const email of inOrder) await votes(cena.publicId, { [email]: tokens[email] });
+
+        await signIn(renamed);
+
+        expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
+        expect((await organizersVote(cena)).organizerVote).not.toBeNull();
+        expect((await readWith(cena.publicId, tokens[today])).body).toMatchObject({
+          name: inOrder[1],
+        });
+        expect((await readWith(cena.publicId, tokens[before])).status).toBe(403);
+      },
+    );
+
+    it('the vote cast with the old email in an event of the account that had the new one is theirs too', async () => {
+      await signedInCookie(auth, today);
+      const cena = await organize(today, 'Cena', 'verified');
+      const token = newCapabilityToken();
+      await votes(cena.publicId, { [before]: token });
 
       await signIn(renamed);
 
       expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
       expect((await organizersVote(cena)).organizerVote).not.toBeNull();
-      expect((await readWith(cena.publicId, tokens[today])).body).toMatchObject({
-        name: inOrder[1],
-      });
-      expect((await readWith(cena.publicId, tokens[before])).status).toBe(403);
+      expect((await voteOf(cena.publicId, today))?.vote.name).toBe(before);
+      expect((await readWith(cena.publicId, token)).status).toBe(403);
     });
 
     it('the votes of others are left as they were', async () => {
