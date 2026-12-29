@@ -9,7 +9,6 @@ interface Cast {
   readonly emailFingerprint: string | null;
 }
 
-/** The email finds the vote cast with it through the participation link, which has no mark. */
 export function organizersAmong<T extends Cast>(
   cast: readonly T[],
   fingerprint: string,
@@ -23,7 +22,7 @@ export function organizersAmong<T extends Cast>(
 /**
  * For an event that asks for the email, once its organizer has another one: their vote goes with
  * them, and nothing that had confirmed the email they leave, which may be somebody else's by now,
- * reaches it. `tx` holds the event.
+ * reaches it. Of two votes, one of each email, the last one sent stays. `tx` holds the event.
  */
 export async function moveOrganizersVote(
   tx: Queries,
@@ -38,16 +37,24 @@ export async function moveOrganizersVote(
       id: participations.id,
       byOrganizer: participations.byOrganizer,
       emailFingerprint: participations.emailFingerprint,
+      sentAt: participations.updatedAt,
     })
     .from(participations)
     .where(eq(participations.eventId, eventId));
   const own = organizersAmong(cast, left);
   if (own) {
-    const another = cast.some((one) => one !== own && one.emailFingerprint === taken);
+    const another = cast.find((one) => one !== own && one.emailFingerprint === taken);
+    const stays = another && another.sentAt > own.sentAt ? another : own;
+    const goes = stays === own ? another : own;
+    if (goes) await tx.delete(participations).where(eq(participations.id, goes.id));
     await tx
       .update(participations)
-      .set({ byOrganizer: true, editTokenHash: null, emailFingerprint: another ? null : taken })
-      .where(eq(participations.id, own.id));
+      .set({
+        byOrganizer: true,
+        emailFingerprint: taken,
+        ...(stays === own && { editTokenHash: null }),
+      })
+      .where(eq(participations.id, stays.id));
   }
   await tx
     .delete(emailProofs)

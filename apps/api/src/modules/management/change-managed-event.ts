@@ -7,7 +7,7 @@ import {
   type ManagedEvents,
   type ManagementCredentials,
 } from './managed-events.js';
-import { readManagedEvent, type ManagedEventReading } from './read-managed-event.js';
+import { readAsOrganizer, type ManagedEventReading } from './read-managed-event.js';
 
 const gone: unique symbol = Symbol();
 
@@ -19,7 +19,7 @@ type ManagedEventDecision<Refusal> = (
 ) => Promise<Refusal | undefined>;
 
 /**
- * A change answered with the event read again (`readManagedEvent`) goes through here, so it keeps
+ * A change answered with the event read again (`readAsOrganizer`) goes through here, so it keeps
  * only its own rules (`decide`), checked with the event locked.
  */
 export async function changeManagedEvent<Refusal>(
@@ -38,5 +38,5 @@ export async function changeManagedEvent<Refusal>(
     return event ? decide(event, change, organizer) : gone;
   });
   if (refusal === gone) return refusalSinceTheCheck(managedEvents, participationId, credentials);
-  return refusal ?? readManagedEvent(managedEvents, participationId, credentials, now);
+  return refusal ?? readAsOrganizer(managedEvents, organizer, participationId, credentials, now);
 }

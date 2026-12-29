@@ -229,17 +229,22 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       expect((await readWith(cena.publicId, token)).status).toBe(403);
     });
 
-    it('a vote the new email had already cast is left as it is', async () => {
+    it.each([
+      ['the new email', [before, today] as const],
+      ['the old email', [today, before] as const],
+    ])('of a vote of each email, the last one sent stays: %s', async (_case, inOrder) => {
       const cena = await organize(before, 'Cena', 'verified');
-      const [old, kept] = [newCapabilityToken(), newCapabilityToken()];
-      await votes(cena.publicId, { [before]: old, [today]: kept });
+      const tokens = { [before]: newCapabilityToken(), [today]: newCapabilityToken() };
+      for (const email of inOrder) await votes(cena.publicId, { [email]: tokens[email] });
 
       await signIn(renamed);
 
-      expect(await organizersVote(cena)).toMatchObject({ voters: 2 });
+      expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
       expect((await organizersVote(cena)).organizerVote).not.toBeNull();
-      expect(await voteOf(cena.publicId, before)).toBeUndefined();
-      expect((await readWith(cena.publicId, kept)).body).toMatchObject({ name: today });
+      expect((await readWith(cena.publicId, tokens[today])).body).toMatchObject({
+        name: inOrder[1],
+      });
+      expect((await readWith(cena.publicId, tokens[before])).status).toBe(403);
     });
 
     it('the votes of others are left as they were', async () => {

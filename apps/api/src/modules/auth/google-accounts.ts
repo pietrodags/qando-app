@@ -4,7 +4,7 @@ import { genericOAuth } from 'better-auth/plugins';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as z from 'zod';
 import { accounts, users } from '../../db/schema.js';
-import type { FingerprintOf } from '../management/organizers-vote.js';
+import type { FingerprintOf } from '../management/organizers-vote-repository.js';
 import { moveAccountTo } from './move-account.js';
 import type { Queries } from './whole-requests.js';
 

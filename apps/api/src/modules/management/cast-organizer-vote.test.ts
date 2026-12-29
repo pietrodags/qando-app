@@ -145,6 +145,27 @@ describe('PUT /api/events/:id/vote', () => {
     expect(held).toEqual([hashCapabilityToken(voteToken), undefined]);
   });
 
+  it('answers the event it has stored the vote in, though the credential is no longer good', async () => {
+    const dependencies = testDependencies({ managedEvents: { k3Jd9: managed() } });
+    const { managedEvents } = dependencies;
+    let good = true;
+    const losing: ManagedEvents = {
+      ...managedEvents,
+      access: (id, match) =>
+        good ? managedEvents.access(id, match) : Promise.resolve({ status: 'not-managed' }),
+      change: async (work) => {
+        const done = await managedEvents.change(work);
+        good = false;
+        return done;
+      },
+    };
+
+    const response = await vote(createApp({ ...dependencies, managedEvents: losing }), both);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ organizerVote: both });
+  });
+
   it('refuses a token of another event with 403 and no credential with 401, storing nothing', async () => {
     const app = appWith();
 

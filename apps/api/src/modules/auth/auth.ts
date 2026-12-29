@@ -39,7 +39,7 @@ import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { VoterCodes } from '../participations/voter-email.js';
-import type { FingerprintOf } from '../management/organizers-vote.js';
+import type { FingerprintOf } from '../management/organizers-vote-repository.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
 import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';
@@ -221,10 +221,9 @@ export function createAuth({
   };
   // The scheduled deletion (`deleteNoLongerKept`) deletes the expired codes, never a request:
   // once a minute Better Auth would delete every expired code of every sign-in in whichever
-  // request reads a code, and hold them there until it is over, after the account's row in a code
-  // exchange and before it in a sign-in, so two such requests could each wait for the other. A
-  // request still deletes its own code, and every reader of a code refuses it once expired,
-  // deleted or not.
+  // request reads a code, and hold them there until it is over, whoever deletes one of them
+  // waiting. A request still deletes its own code, and every reader of a code refuses it once
+  // expired, deleted or not.
   // Typed as Better Auth's own setting: a plugin declares only the part of it that it reads.
   const verification: BetterAuthOptions['verification'] = { disableCleanup: true };
   const auth = betterAuth({

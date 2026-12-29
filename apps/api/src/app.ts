@@ -34,7 +34,7 @@ import {
   type Participations,
 } from './modules/participations/participations.js';
 import { voterEmailRouter, type VoterCodes } from './modules/participations/voter-email.js';
-import type { FingerprintOf } from './modules/management/organizers-vote.js';
+import type { FingerprintOf } from './modules/management/organizers-vote-repository.js';
 import type { EditPhrase } from './phrase-editor/phrase-editor.js';
 import { publicEventsRouter, type PublicEvents } from './modules/public-events/public-events.js';
 import type { EventResults } from './modules/results/read-results.js';
@@ -56,11 +56,12 @@ export interface AppDependencies {
   authorizationServer: RequestHandler;
   connectionRequests: ConnectionRequests;
   connectorAccess: ConnectorAccess;
-  /**
-   * Keys are derived from it, one for each use: the connector's confirmation codes and the
-   * fingerprints of the voters' emails.
-   */
+  /** The key of the connector's confirmation codes is derived from it. */
   derivationSecret: string;
+  /**
+   * The one `managedEvents` is made with: a vote cast with the account's email through the
+   * participation link is otherwise not found as the organizer's.
+   */
   fingerprintOf: FingerprintOf;
   connectedApplications: ConnectedApplications;
   editPhrase: EditPhrase;
