@@ -387,7 +387,7 @@ export class VotePage {
     return here || waiting(failure) ? failure : null;
   }
 
-  /** The event too: `ended` takes from its error alone that it has been cancelled since. */
+  /** The event too: the vote's error may say that it was cancelled, but `ended` ignores it. */
   protected readAgain(): void {
     this.event.reload();
     if (this.stored.error()) this.stored.reload();
