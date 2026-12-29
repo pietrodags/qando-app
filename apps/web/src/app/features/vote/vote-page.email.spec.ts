@@ -125,6 +125,12 @@ describe('VotePage, in an event that asks for the email', () => {
     await settle();
   }
 
+  /** The browser takes the focus off a button that is off; here only another element can. */
+  function loseFocus(): void {
+    field('voter-name')?.focus();
+    field('voter-name')?.blur();
+  }
+
   async function signOutElsewhere(now: SignedInAccount | null = null): Promise<void> {
     const signingOut = TestBed.inject(Session).signOut();
     httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
@@ -702,9 +708,7 @@ describe('VotePage, in an event that asks for the email', () => {
       pressed.click();
       await settle();
       expect(pressed.disabled).toBe(true);
-      // The browser takes the focus off a button that is off; here only another element can.
-      field('voter-name')?.focus();
-      field('voter-name')?.blur();
+      loseFocus();
 
       httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
       await settle();
@@ -889,18 +893,17 @@ describe('VotePage, in an event that asks for the email', () => {
         expect(text()).toContain('Te hemos enviado un código de 6 cifras a ana@example.com.');
       });
 
-      it('leaves the focus on the choice of the next one as it is answered', async () => {
+      it('gives the focus back to the choice of the next one, once its own request fails', async () => {
         const left = await leave(choose, signOutFromMenu);
         button(choose).focus();
         await press(choose);
-        const focused = document.activeElement;
+        loseFocus();
         left.flush({ vote: null });
         await settle();
         await fixture.whenStable();
-
-        expect(document.activeElement).toBe(focused);
         await refuse('/voter-code', 500);
         await fixture.whenStable();
+
         expect(document.activeElement).toBe(button(choose));
       });
     });
