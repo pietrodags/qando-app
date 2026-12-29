@@ -136,6 +136,8 @@ export class MyVotes {
     const [used, stored] = [this.used.get(eventId), readStored(eventId)];
     if (used !== undefined) this.left.add(used);
     if (stored !== null) mark(sessionKey(eventId), stored);
+    // Their own vote took the place of the page that told of a link with none.
+    if (this.links.get(eventId) === null) this.links.delete(eventId);
   }
 
   /**

@@ -202,8 +202,8 @@ describe('VotingLinkPage', () => {
     expect(shows()).toContain('app-vote-page');
   });
 
-  describe('from a private link that shows no vote', () => {
-    async function openedWithout(account: object, status: number): Promise<void> {
+  describe('from a private link', () => {
+    async function openedLink(account: object, status: number): Promise<void> {
       TestBed.inject(MyVotes).claim('k3Jd9', 'ownownownownownownowno');
       await opened();
       await session(account);
@@ -218,11 +218,8 @@ describe('VotingLinkPage', () => {
       await stable();
     }
 
-    it.each([
-      ['it holds none', 403],
-      ['it could not be read', 500],
-    ])('gives the organizer their own vote: %s', async (_why, status) => {
-      await openedWithout(pietro, status);
+    it('that holds no vote, gives the organizer their own', async () => {
+      await openedLink(pietro, 403);
       expect(shows()).toEqual(['app-loading-state']);
 
       await managed(cena);
@@ -230,19 +227,23 @@ describe('VotingLinkPage', () => {
       expect(shows()).toContain('app-organizer-vote');
     });
 
-    it('offers to try again when the organizer cannot be told', async () => {
-      await openedWithout(pietro, 403);
+    it('that holds no vote, offers to try again when the organizer cannot be told', async () => {
+      await openedLink(pietro, 403);
       await managed({}, 500);
 
       expect(shows()).toEqual(['app-error-state']);
     });
 
-    it('gives another account the voting page', async () => {
-      await openedWithout(laura, 500);
+    it('that holds no vote, gives another account the voting page', async () => {
+      await openedLink(laura, 403);
       await notTheirs();
-      expect(shows()).toContain('app-vote-page');
 
-      await mine(500);
+      expect(shows()).toContain('app-vote-page');
+    });
+
+    it('that could not be read, stays on the voting page', async () => {
+      await openedLink(pietro, 500);
+
       httpTesting.expectNone(MANAGED);
       expect(shows()).toContain('app-vote-page');
     });

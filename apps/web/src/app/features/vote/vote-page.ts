@@ -73,8 +73,8 @@ interface Sending {
 
 /**
  * It may stay as the route goes to another event, and somebody else may sign in or out on it: what
- * a request leaves is kept with its `Voter`, for the next one not to be told what
- * became of another's vote.
+ * a request leaves is kept with its `Voter`, for the next one not to be told what became of
+ * another's vote.
  */
 @Component({
   selector: 'app-vote-page',
@@ -108,8 +108,7 @@ export class VotePage {
   readonly signedOut = input(false);
   /** The organizer is signed in and has voted, on any device: the closed card says so. */
   readonly organizerVoted = input(false);
-  /** The private link opened shows no vote: it holds none, or could not be read. */
-  readonly noVoteByLink = output();
+  readonly unknownLink = output();
 
   private readonly myVotes = inject(MyVotes);
   private readonly api = inject(ApiClient);
@@ -353,9 +352,7 @@ export class VotePage {
 
   constructor() {
     effect(() => {
-      const unread = this.stored.hasValue() && this.stored.value().kind === 'unread';
-      const byLink = unread && this.myVotes.openedByLink(this.eventId());
-      if (this.linkUnknown() || byLink) this.noVoteByLink.emit();
+      if (this.linkUnknown()) this.unknownLink.emit();
     });
     this.signingOut.stayOn({
       // A vote on its way may be stored: there is nothing left to go on with.
@@ -539,6 +536,7 @@ export class VotePage {
     this.failed.set(null);
     this.refusedFor.set(null);
     try {
+      if (await this.foundUnknown(voter.eventId)) return;
       const { link, updated } = await this.voterEmail.cast({
         ...(named && { name: this.name().trim() }),
         votes,
@@ -556,6 +554,21 @@ export class VotePage {
     } finally {
       this.endSending(sending);
     }
+  }
+
+  /**
+   * A private link that was unread is read again for an account signed in, before `cast` finds that
+   * it holds no vote and sends another one: the account may be the organizer's, who has their own.
+   */
+  private async foundUnknown(eventId: string): Promise<boolean> {
+    const unread = this.stored.hasValue() && this.stored.value().kind === 'unread';
+    const byLink = unread && !this.asksEmail() && this.myVotes.openedByLink(eventId);
+    if (!byLink || !this.session.account()) return false;
+    const stored = await this.myVotes.stored(eventId);
+    if (stored.kind === 'unread') throw new Error('The vote of the private link is unread');
+    if (stored.kind !== 'unknownLink') return false;
+    if (eventId === this.eventId()) this.stored.set(stored);
+    return true;
   }
 
   /**

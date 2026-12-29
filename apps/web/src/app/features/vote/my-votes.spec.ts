@@ -473,6 +473,17 @@ describe('MyVotes', () => {
         await sent;
       });
 
+      it('goes with the private link that held no vote, for whoever votes here not to be told of it', async () => {
+        localStorage.clear();
+        const votes = myVotes();
+        votes.claim('k3Jd9', 'copied in part');
+        await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'unknownLink' });
+
+        votes.leaveToSession('k3Jd9');
+
+        await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+      });
+
       it('leaves its token to nobody else once it has gone with its options', async () => {
         const votes = myVotes();
         votes.leaveToSession('k3Jd9');

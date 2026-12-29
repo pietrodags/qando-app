@@ -19,6 +19,7 @@ import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { installTestScreen } from '../../../test/media-queries';
+import { MyVotes } from './my-votes';
 import { VotePage } from './vote-page';
 
 const optionId = '6f1c2a0e-0000-4000-8000-000000000001';
@@ -970,6 +971,44 @@ describe('VotePage, in an event that asks for the email', () => {
 
     expect(field('voter-email')?.value).toBe('');
     expect(notice()).toBeUndefined();
+  });
+
+  describe('from a private link that was unread, with an account signed in', () => {
+    beforeEach(async () => {
+      TestBed.inject(MyVotes).claim('k3Jd9', TOKEN);
+      fixture = TestBed.createComponent(VotePage);
+      fixture.componentRef.setInput('eventId', 'k3Jd9');
+      TestBed.tick();
+      httpTesting.expectOne('/api/auth/session').flush(ana);
+      (await request('')).flush({ ...cenaConEmail, voterIdentity: 'named' });
+      await refuse('/participations/mine', 500);
+      await type('voter-name', 'Eva');
+      await press(quick);
+    });
+
+    it('sends nothing once it is found to hold no vote, and tells so', async () => {
+      const told = vi.fn();
+      fixture.componentInstance.unknownLink.subscribe(told);
+
+      await refuse('/participations/mine', 403, { code: 'FORBIDDEN' });
+
+      expect(notice()).toContain('No encontramos ningún voto con este enlace.');
+      expect(told).toHaveBeenCalledOnce();
+    });
+
+    it('edits the vote it holds', async () => {
+      await answer('/participations/mine', evasVote);
+      const edit = await answer('/participations/mine', evasVote);
+
+      expect(edit.method).toBe('PUT');
+      expect(card()).toContain('¡Hecho!');
+    });
+
+    it('says that the vote could not be sent while it is still unread', async () => {
+      await refuse('/participations/mine', 500);
+
+      expect(text()).toContain('No se ha podido enviar tu voto');
+    });
   });
 
   describe('the days marked, once the account signs out', () => {
