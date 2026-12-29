@@ -69,11 +69,8 @@ export class MyVotes {
   private readonly used = new Map<string, string>();
   /** The tokens whose vote the voter knows of: read, named or sent on this page. */
   private readonly existing = new Set<string>();
-  /**
-   * The tokens left to a session whose vote could not be read: the storage says so no more once
-   * another tab stores a token of its own.
-   */
-  private readonly unreadLeft = new Set<string>();
+  /** The tokens left to a session, for when the storage does not hold them (`isLeft`). */
+  private readonly left = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
    * `null` once it is found to hold no vote of the event.
@@ -133,29 +130,29 @@ export class MyVotes {
    * again. Any other vote stays as it was.
    */
   leaveToSession(eventId: string): void {
-    const token = readStored(eventId);
-    if (token !== null) mark(sessionKey(eventId), token);
+    const [used, stored] = [this.used.get(eventId), readStored(eventId)];
+    if (used !== undefined) this.left.add(used);
+    if (stored !== null) mark(sessionKey(eventId), stored);
   }
 
   /**
    * The vote this browser holds for the event, or the private link's. The page sends the token of
    * the vote it shows from then on, even if another tab stores another one. Unread, voting edits
-   * the vote the token may hold, as after a lost answer, or fails while nothing tells whether it is
-   * one left to a session.
+   * the vote the token may hold, as after a lost answer; one left to a session is asked for again,
+   * and voting fails while nothing tells whose it is.
    */
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.links.get(eventId);
     if (link === null) return this.unknownLink(eventId);
     const token = link ?? readStored(eventId) ?? this.used.get(eventId) ?? null;
     if (token === null) return { kind: 'none' };
-    const left = link === undefined && marked(sessionKey(eventId), token);
+    const left = link === undefined && this.isLeft(eventId, token);
     // Whoever knew of its vote on this page may have gone with the session.
     if (left) this.existing.delete(token);
     let vote: MyVote | null;
     try {
       vote = await this.voteOf(eventId, token);
     } catch {
-      if (left) this.unreadLeft.add(token);
       if (link === undefined) this.take(eventId, token);
       return { kind: 'unread' };
     }
@@ -335,6 +332,7 @@ export class MyVotes {
   private take(eventId: string, token: string): void {
     if (this.links.has(eventId)) {
       store(eventId, token, this.links.get(eventId) === token);
+      this.left.delete(token);
       this.links.delete(eventId);
     }
     this.used.set(eventId, token);
@@ -390,13 +388,22 @@ export class MyVotes {
   }
 
   /**
+   * As the storage says of the token it holds: opened by its private link in another tab, it is the
+   * browser's again. Of another one, replaced there by another tab or refused, as this page knew.
+   */
+  private isLeft(eventId: string, token: string): boolean {
+    if (marked(sessionKey(eventId), token)) this.left.add(token);
+    else if (this.left.has(token) && readStored(eventId) === token) this.left.delete(token);
+    return this.left.has(token);
+  }
+
+  /**
    * `tokenOf`, or a token of whoever votes here when that one is of the organizer's vote, left to
    * their session, and this page does not show it.
    */
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
-    const left = this.unreadLeft.has(token) || marked(sessionKey(eventId), token);
-    if (!left || this.existing.has(token)) return token;
+    if (!this.isLeft(eventId, token) || this.existing.has(token)) return token;
     const vote = await this.voteOf(eventId, token);
     if (!vote?.byOrganizer) return token;
     this.used.delete(eventId);

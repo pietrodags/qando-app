@@ -202,6 +202,36 @@ describe('VotingLinkPage', () => {
     expect(shows()).toContain('app-vote-page');
   });
 
+  it.each([
+    ['gives the organizer their own vote', true, 'app-organizer-vote'],
+    ['keeps the voting page for another account', false, 'app-vote-page'],
+  ])('%s as the private link holds no vote', async (_what, owner, page) => {
+    TestBed.inject(MyVotes).claim('k3Jd9', 'ownownownownownownowno');
+    await opened();
+    await session(owner ? pietro : laura);
+    httpTesting.expectNone(MANAGED);
+
+    httpTesting
+      .expectOne('/api/public/events/k3Jd9/participations/mine')
+      .flush(null, { status: 403, statusText: 'Forbidden' });
+    await stable();
+    await (owner ? managed(cena) : notTheirs());
+
+    expect(shows()).toContain(page);
+  });
+
+  it.each([
+    ['with their vote', { july10: 'available' }, true],
+    ['with none', null, false],
+  ])('tells the voting page whether the organizer had voted once closed, %s', async (...row) => {
+    const [, organizerVote, voted] = row;
+    await opened();
+    await session(pietro);
+    await managed({ ...cena, state: 'closed', organizerVote });
+
+    expect(votePage().organizerVoted()).toBe(voted);
+  });
+
   it('gives the voting page back as the organizer signs out from the menu', async () => {
     await opened();
     await session(pietro);

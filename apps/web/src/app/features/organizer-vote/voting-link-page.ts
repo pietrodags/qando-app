@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   resource,
+  signal,
   ElementRef,
   Injector,
   afterNextRender,
@@ -47,7 +48,12 @@ interface Shown {
   host: { tabindex: '-1' },
   template: `
     @if (shown().voters) {
-      <app-vote-page [eventId]="eventId()" [signedOut]="shown().signedOut" />
+      <app-vote-page
+        [eventId]="eventId()"
+        [signedOut]="shown().signedOut"
+        [organizerVoted]="organizerVoted()"
+        (unknownLink)="withoutVote.set(eventId())"
+      />
     } @else {
       <main class="page">
         @if (own.hasValue()) {
@@ -74,11 +80,15 @@ export class VotingLinkPage {
 
   /** By itself, not read in `own`: a change of the account's name alone asks nothing again. */
   private readonly email = computed(() => this.session.account()?.email);
+  /** The event whose private link was found to hold no vote. */
+  protected readonly withoutVote = signal<string | null>(null);
   /**
-   * Its vote is the one meant, whoever is signed in. Read once for each event: the voting page
-   * takes the link's vote away from `MyVotes`.
+   * Its vote is the one meant, whoever is signed in; with none, it is as the voting link. Not read
+   * again as the voting page takes the link's vote away from `MyVotes`.
    */
-  private readonly byPrivateLink = computed(() => this.myVotes.openedByLink(this.eventId()));
+  private readonly byPrivateLink = computed(
+    () => this.withoutVote() !== this.eventId() && this.myVotes.openedByLink(this.eventId()),
+  );
   protected readonly own = resource<
     ManagedEvent | null,
     { readonly eventId: string; readonly email: string } | undefined
@@ -90,12 +100,15 @@ export class VotingLinkPage {
     loader: async ({ params }) => {
       const event = await this.management.ofSession(params.eventId);
       if (event) this.myVotes.leaveToSession(params.eventId);
-      return event?.state === 'open' ? event : null;
+      return event;
     },
   });
+  protected readonly organizerVoted = computed(
+    () => this.own.hasValue() && (this.own.value()?.organizerVote ?? null) !== null,
+  );
   private readonly organizers = computed<boolean | undefined>(() => {
     if (this.byPrivateLink()) return false;
-    if (this.own.hasValue()) return this.own.value() !== null;
+    if (this.own.hasValue()) return this.own.value()?.state === 'open';
     const account = this.session.account();
     return account === null || (account === undefined && !markedSignedIn()) ? false : undefined;
   });

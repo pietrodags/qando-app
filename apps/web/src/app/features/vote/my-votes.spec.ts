@@ -397,6 +397,62 @@ describe('MyVotes', () => {
         await sent;
       });
 
+      it('is not edited when whose it is could not be asked, once another tab has stored a vote', async () => {
+        myVotes().leaveToSession('k3Jd9');
+        const [votes, tab] = [myVotes(), myVotes()];
+        const stored = votes.stored('k3Jd9');
+        await read(theirs);
+        await stored;
+        const failed = votes.cast('k3Jd9', vote);
+        await unread();
+        await expect(failed).rejects.toMatchObject({ status: 500 });
+        const first = tab.cast('k3Jd9', vote);
+        await read(theirs);
+        const another = await answer('k3Jd9');
+        await first;
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        expect(await answer('k3Jd9')).toBe(another);
+        await sent;
+      });
+
+      it('is none where the browser refuses its storage', async () => {
+        localStorage.clear();
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('refused');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new Error('refused');
+        });
+        const votes = myVotes();
+        const first = votes.cast('k3Jd9', vote);
+        const own = await answer('k3Jd9');
+        await first;
+        votes.leaveToSession('k3Jd9');
+
+        const stored = votes.stored('k3Jd9');
+        await read(own);
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+        const sent = votes.cast('k3Jd9', vote);
+        expect(await answer('k3Jd9')).not.toBe(own);
+        await sent;
+      });
+
+      it('comes back to every tab with its private link', async () => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const another = myVotes();
+        another.claim('k3Jd9', theirs);
+        const opened = another.stored('k3Jd9');
+        await read(theirs);
+        await opened;
+
+        const stored = votes.stored('k3Jd9');
+        await read(theirs);
+        await expect(stored).resolves.toMatchObject({ kind: 'voted' });
+      });
+
       it('leaves any other as it was', async () => {
         const votes = myVotes();
         votes.leaveToSession('k3Jd9');

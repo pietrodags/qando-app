@@ -887,6 +887,18 @@ describe('VotePage', () => {
       expect(element(fixture).querySelector('.notice')).toBeNull();
     });
 
+    it('says the organizer’s vote was registered though this browser holds none', async () => {
+      const fixture = await answered((request) => {
+        request.flush({ ...cenaDeVerano, state: 'closed' });
+      });
+      expect(text(fixture)).not.toContain('Tu voto quedó registrado.');
+
+      fixture.componentRef.setInput('organizerVoted', true);
+      await fixture.whenStable();
+
+      expect(text(fixture)).toContain('Tu voto quedó registrado.');
+    });
+
     it('says the vote this browser holds was registered when voting is closed', async () => {
       localStorage.setItem('qando.voteToken.k3Jd9', token);
       const fixture = render();
