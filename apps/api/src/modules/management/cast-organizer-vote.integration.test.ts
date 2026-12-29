@@ -56,7 +56,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       participations: createParticipations(db, testFingerprintOf),
-      results: createEventResults(db),
+      results: createEventResults(db, testFingerprintOf),
       now: () => beforeDeadline,
     });
 

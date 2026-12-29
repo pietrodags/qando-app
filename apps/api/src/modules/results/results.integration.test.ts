@@ -59,7 +59,7 @@ describe('GET /api/results/:resultsId against PostgreSQL', () => {
     request(
       createApp({
         ...testDependencies(),
-        results: createEventResults(db),
+        results: createEventResults(db, testFingerprintOf),
         now: () => beforeDeadline,
       }),
     ).get(`/api/results/${encodeURIComponent(resultsId)}`);

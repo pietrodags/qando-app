@@ -123,7 +123,7 @@ const app = createApp({
   checkDatabase,
   publicEvents: createPublicEvents(db),
   participations: createParticipations(db, fingerprintOf),
-  results: createEventResults(db),
+  results: createEventResults(db, fingerprintOf),
   managedEvents: createManagedEvents(db, fingerprintOf),
   newEvents: createNewEvents(db, now),
   sessions: sessionsOf(auth),

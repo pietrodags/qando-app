@@ -99,7 +99,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
       ...dependencies,
       managedEvents: createManagedEvents(db, testFingerprintOf),
       participations: createParticipations(db, testFingerprintOf),
-      results: createEventResults(db),
+      results: createEventResults(db, testFingerprintOf),
       newEvents: createNewEvents(db, dependencies.now),
       sessions: sessionsOf(auth),
       authorizationServer: authorizationServerOf(auth),
@@ -234,6 +234,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
             'Opciones:',
             '- lunes 6 de julio, sin horario',
             '- viernes 10 de julio, sin horario',
+            'Aún no has votado.',
             'Este es el cómputo provisional de la votación: Votantes: 2. Asisten: 1. No asisten: 1.',
             'La fecha elegida es:',
             '- viernes 10 de julio, sin horario: Preferida 1 («Leo»). Disponible 0. No puede 1 («Marta»).',
@@ -435,6 +436,72 @@ describe('the connector’s tools for a connected application, against PostgreSQ
         },
       ],
       structuredContent: { id: cena.publicId, state: 'open', deadline: '2026-06-20' },
+    });
+  });
+
+  describe('the organizer’s own vote', () => {
+    const answers = (july6: string, july10: string) => [
+      { option: { dates: { kind: 'single', date: '2026-07-06' }, time: null }, state: july6 },
+      { option: { dates: { kind: 'single', date: '2026-07-10' }, time: null }, state: july10 },
+    ];
+    const wordsIn = (answer: unknown) =>
+      (answer as { content: { text: string }[] }).content[0]?.text.split('\n') ?? [];
+
+    it('is stored and changed in an anonymous event as one vote, and read back with the results that count it', async () => {
+      const brunch = await seedEvent(
+        db,
+        event('Brunch', '2026-07-01', {
+          voterIdentity: 'anonymous',
+          votes: [{ states: ['available', 'available'] }],
+        }),
+      );
+      const access = await connected(applications.publish('Claude'), ana.email);
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        resultOf(await callTool(app, '2026-07-28', name, access, { id: brunch.publicId, ...args }));
+
+      expect(await call('read_event')).toMatchObject({
+        structuredContent: { organizerVote: null },
+      });
+      const cast = await call('cast_vote', { votes: answers('preferred', 'available') });
+      const changed = await call('cast_vote', { votes: answers('unavailable', 'preferred') });
+
+      expect(wordsIn(cast)[0]).toBe('Tu voto en «Brunch» queda registrado:');
+      expect(wordsIn(changed)[0]).toBe('Tu voto en «Brunch» queda cambiado:');
+      expect(await call('read_event')).toMatchObject({
+        structuredContent: {
+          organizerVote: answers('unavailable', 'preferred'),
+          results: { voters: 2, winners: [{ preferred: 1, available: 1, unavailable: 0 }] },
+        },
+      });
+    });
+
+    it('is the one the account’s email had cast from the link, when the event asks for the email', async () => {
+      const paella = await seedEvent(
+        db,
+        event('Paella', '2026-07-01', { voterIdentity: 'verified' }),
+      );
+      const [july6 = '', july10 = ''] = paella.optionIds;
+      await createParticipations(db, testFingerprintOf).transaction((ballot) =>
+        ballot.add(
+          paella.eventId ?? '',
+          'hash of the token of the link',
+          { name: 'Anita', votes: { [july6]: 'unavailable', [july10]: 'available' } },
+          testFingerprintOf(paella.eventId ?? '', ana.email),
+        ),
+      );
+      const access = await connected(applications.publish('Claude'), ana.email);
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        resultOf(await callTool(app, '2026-07-28', name, access, { id: paella.publicId, ...args }));
+
+      expect(await call('read_event')).toMatchObject({
+        structuredContent: { organizerVote: answers('unavailable', 'available') },
+      });
+      const changed = await call('cast_vote', { votes: answers('available', 'available') });
+
+      expect(wordsIn(changed)[0]).toBe('Tu voto en «Paella» queda cambiado:');
+      expect(await call('read_event')).toMatchObject({
+        structuredContent: { results: { voters: 1 } },
+      });
     });
   });
 

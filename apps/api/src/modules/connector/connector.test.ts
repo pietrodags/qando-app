@@ -15,9 +15,10 @@ const first = [
 
 const presentation = [
   first,
-  'Con este conector el organizador crea eventos, sigue la votación, confirma la fecha, cambia el plazo, cierra la votación y cancela eventos.',
+  'Cuando el evento esté creado, pregunta al organizador si quiere votar ya.',
+  'Con este conector el organizador crea eventos, vota en ellos, sigue la votación, confirma la fecha, cambia el plazo, cierra la votación y cancela eventos.',
   'Confirmar la fecha y cancelar un evento llevan dos llamadas: la primera no cambia nada y devuelve un aviso con un código; enséñale el aviso al organizador y vuelve a llamar con el código solo si dice que sí.',
-  'Votar se hace siempre desde el enlace, no desde aquí.',
+  'El organizador puede votar desde aquí en sus eventos; los demás votan siempre desde el enlace.',
   'Cambiar las fechas propuestas se hace en la web de qando.',
 ].join(' ');
 

@@ -120,6 +120,7 @@ describe('AssistantsPage', () => {
   it('gives examples of what to ask for, each with what comes of it', () => {
     expect(items('Qué le puedes pedir')).toEqual([
       '«Organiza una cena con los del equipo la semana que viene, de martes a jueves por la noche.» Te enseña las fechas que ha leído, crea el evento y te da el enlace para compartir.',
+      '«Vota por mí en la cena del equipo: el miércoles no puedo y prefiero el jueves.» Envía tu voto, que cuenta como uno más. Puedes cambiarlo mientras la votación esté abierta.',
       '«¿Cómo va la votación de la cena del equipo?» Te dice cuántas personas han votado y qué fecha va ganando.',
       '«Da tres días más para votar la cena del equipo.» Cambia el plazo y, si la votación estaba cerrada, la reabre.',
       '«Confirma el jueves para la cena del equipo.» Te explica qué pasará y la confirma cuando dices que sí.',
@@ -128,9 +129,9 @@ describe('AssistantsPage', () => {
 
   it('says what it can do, what it asks before and what it cannot do', () => {
     expect(items('Qué puede hacer y qué no')).toEqual([
-      'Puede ver tus eventos con sus votos, crear eventos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento.',
+      'Puede ver tus eventos con sus votos, crear eventos, votar en ellos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento.',
       'Confirmar una fecha y cancelar un evento son definitivos, así que qando le pide al asistente que te pregunte antes.',
-      'No puede votar, cambiar las fechas propuestas ni eliminar tu cuenta. Eso se hace en qando.',
+      'No puede votar en los eventos de otras personas, cambiar las fechas propuestas ni eliminar tu cuenta. Eso se hace en qando.',
     ]);
   });
 

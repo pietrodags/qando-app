@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { ManagedEvents } from '../management/managed-events.js';
 import { readOrganizerEvent, type EventResults } from '../results/read-results.js';
 import { refusalOf } from './account-event.js';
+import { answersOf, answersSaid, answersSchema, type Answers } from './organizer-vote.js';
 import { texts } from './texts.js';
 import { votingLinkOf, type Tool } from './tool.js';
 
@@ -48,6 +49,7 @@ const readSchema = z.object({
     }),
     publicEventSchema,
   ),
+  organizerVote: answersSchema.nullable(),
   results: describedAs(
     z.object({
       ...resultsSchema.shape,
@@ -76,13 +78,16 @@ export function readEventTool(
       const reading = await readOrganizerEvent(managedEvents, eventResults, id, accountId, now);
       if (reading.status !== 'found') return refusalOf(reading);
       const { event, results } = reading;
+      const organizerVote =
+        reading.organizerVote && answersOf(event.options, reading.organizerVote);
       const votingLink = votingLinkOf(website, id);
       return {
-        text: eventSaid(event, results, votingLink),
+        text: eventSaid(event, organizerVote, results, votingLink),
         data: {
           id,
           votingLink,
           event: { ...event, anonymous: event.voterIdentity === 'anonymous' },
+          organizerVote,
           results,
         },
       };
@@ -90,7 +95,12 @@ export function readEventTool(
   };
 }
 
-function eventSaid(event: PublicEvent, results: Results, votingLink: string): string {
+function eventSaid(
+  event: PublicEvent,
+  organizerVote: Answers | null,
+  results: Results,
+  votingLink: string,
+): string {
   const say = texts.event;
   const { confirmedOption: confirmed } = event;
   const timed = event.options.some(({ time }) => time !== null);
@@ -106,6 +116,8 @@ function eventSaid(event: PublicEvent, results: Results, votingLink: string): st
     say.options(timed ? event.timeZone : null),
     ...event.options.map(({ dates, time }) => say.option(dates, time)),
     ...(confirmed === null ? [] : [say.confirmed(confirmed.dates, confirmed.time)]),
+    ...(organizerVote === null ? [] : [say.yourVote, ...answersSaid(organizerVote)]),
+    ...(organizerVote === null && event.state === 'open' ? [say.notVoted] : []),
     ...resultsSaid(results),
     say.peoplesTexts,
   ].join('\n');

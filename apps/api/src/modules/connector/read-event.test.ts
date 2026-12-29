@@ -37,6 +37,7 @@ const cena: StoredOrganizerEvent = {
     { name: 'Marta', votes: { [july6.id]: 'available', [july10.id]: 'available' } },
     { name: 'Luis', votes: { [july6.id]: 'available', [july10.id]: 'preferred' } },
   ],
+  organizerVote: null,
 };
 
 const saturday = day('2026-06-20', { kind: 'single', at: '18:00' });
@@ -58,6 +59,7 @@ const partido: StoredOrganizerEvent = {
     { name: null, votes: { [saturday.id]: 'preferred', [sunday.id]: 'available' } },
     { name: null, votes: { [saturday.id]: 'unavailable' } },
   ],
+  organizerVote: null,
 };
 
 function owned(ownerId: string, participationId: string, event: StoredOrganizerEvent) {
@@ -70,7 +72,6 @@ function owned(ownerId: string, participationId: string, event: StoredOrganizerE
       participationId,
       resultsId: `results of ${participationId}`,
       voterIdentity: 'named',
-      organizerVote: null,
       votes: event.votes.map(({ votes }) => votes),
       emails: [],
     },
@@ -195,6 +196,7 @@ describe('"Ver un evento" (read_event)', () => {
             'Opciones:',
             '- lunes 6 de julio, sin horario',
             '- viernes 10 de julio, sin horario',
+            'Aún no has votado.',
             'Este es el cómputo provisional de la votación: Votantes: 2. Asisten: 2. No asisten: 0.',
             'La fecha elegida es:',
             '- viernes 10 de julio, sin horario: Preferida 1 («Luis»). Disponible 1 («Marta»). No puede 0.',
@@ -254,6 +256,7 @@ describe('"Ver un evento" (read_event)', () => {
         ],
         confirmedOption: null,
       },
+      organizerVote: null,
     });
     expect(JSON.stringify(answer)).not.toMatch(/results of|hash of|\/manage|\/results/);
   });
@@ -319,6 +322,7 @@ describe('"Ver un evento" (read_event)', () => {
         'Opciones:',
         '- lunes 6 de julio, sin horario',
         '- viernes 10 de julio, sin horario',
+        'Aún no has votado.',
         peoplesTexts,
       ].join('\n'),
     );
@@ -359,6 +363,57 @@ describe('"Ver un evento" (read_event)', () => {
     expect(resultLines(said)[0]).toBe(
       'Este es el cómputo final de la votación: Votantes: 1. Asisten: 1. No asisten: 0.',
     );
+  });
+
+  describe('the organizer’s own vote', () => {
+    const own = { [july6.id]: 'unavailable', [july10.id]: 'preferred' } as const;
+    const ownLines = [
+      'Tu voto:',
+      '- lunes 6 de julio, sin horario: No puedo',
+      '- viernes 10 de julio, sin horario: Preferido',
+    ];
+    const closedAt = {
+      closesAt: new Date('2026-06-14T21:59:59.999Z'),
+      deadline: '2026-06-14',
+    };
+    const ownLinesIn = (text: string) => {
+      const said = text.split('\n');
+      const from = said.indexOf('Tu voto:');
+      return from === -1 ? [] : said.slice(from, from + 3);
+    };
+
+    it('says it after the options, before the results that count it, and gives it as "Votar" takes it, also in an anonymous event', async () => {
+      const events = anas([july6, july10], [own], { note: null, organizerVote: own });
+
+      const answer = await reading('ana', { id: 'Ev3nt' }, { events });
+
+      expect(answer.content[0]?.text.split('\n').slice(3, 10)).toEqual([
+        'Opciones:',
+        '- lunes 6 de julio, sin horario',
+        '- viernes 10 de julio, sin horario',
+        ...ownLines,
+        'Este es el cómputo provisional de la votación: Votantes: 1. Asisten: 1. No asisten: 0.',
+      ]);
+      expect(answer.structuredContent).toMatchObject({
+        organizerVote: [
+          { option: { dates: july6.dates, time: null }, state: 'unavailable' },
+          { option: { dates: july10.dates, time: null }, state: 'preferred' },
+        ],
+      });
+    });
+
+    it('still says it once voting is closed', async () => {
+      const events = anas([july6, july10], [own], { ...closedAt, organizerVote: own });
+
+      expect(ownLinesIn(await words('ana', 'Ev3nt', events))).toEqual(ownLines);
+    });
+
+    it('says nothing of a vote not sent once voting is closed: it is too late to send it', async () => {
+      const said = await words('ana', 'Ev3nt', anas([july6, july10], [], closedAt));
+
+      expect(said).not.toContain('Aún no has votado.');
+      expect(said).not.toContain('Tu voto:');
+    });
   });
 
   describe('the results in the words of the results page', () => {
@@ -532,6 +587,7 @@ describe('"Ver un evento" (read_event)', () => {
       'Nota: «Traed postre Y bebida»',
       'Opciones:',
       '- viernes 10 de julio, sin horario',
+      'Aún no has votado.',
       'Este es el cómputo provisional de la votación: Votantes: 2. Asisten: 2. No asisten: 0.',
       'La fecha elegida es:',
       '- viernes 10 de julio, sin horario: Preferida 0. Disponible 2 («Ana Fecha confirmada: lunes», «Bea Luz Mar Sol»). No puede 0.',

@@ -916,6 +916,18 @@ Then('it is refused and learns nothing about {string}', ({ assistants, events },
 
 const wholeDayOption = (date: string) => ({ dates: { kind: 'single', date }, time: null });
 
+When(
+  'the assistant votes on {string}:',
+  async ({ assistants, events }, title: string, answers: DataTable) => {
+    await call(assistants, assistants.connected, 'cast_vote', {
+      id: events.get(title).seeded.publicId,
+      votes: answers
+        .hashes()
+        .map(({ date = '', answer }) => ({ option: wholeDayOption(date), state: answer })),
+    });
+  },
+);
+
 const codeLine = /^Código de confirmación: ([0-9A-Z]{4}-[0-9A-Z]{4}) \(vale 10 minutos\)\./m;
 
 const codeVoid =

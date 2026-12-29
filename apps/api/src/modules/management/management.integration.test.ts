@@ -598,7 +598,7 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
       participations: createParticipations(db, testFingerprintOf),
-      results: createEventResults(db),
+      results: createEventResults(db, testFingerprintOf),
       now: () => beforeDeadline,
     });
 
