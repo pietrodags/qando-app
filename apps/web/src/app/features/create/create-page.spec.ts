@@ -10,6 +10,7 @@ import { Router, provideRouter } from '@angular/router';
 import { type EventCreated, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
@@ -1043,6 +1044,81 @@ describe('CreatePage', () => {
           organizerName: '',
           nameFor: '',
           title: 'Cena de verano',
+        });
+      });
+
+      describe('from the account menu', () => {
+        beforeEach(async () => {
+          await TestBed.inject(Router).navigateByUrl('/new');
+        });
+
+        async function signOutFromMenu(fixture: ComponentFixture<CreatePage>): Promise<string> {
+          const signingOut = TestBed.inject(SignOut).askFromMenu();
+          TestBed.inject(HttpTestingController)
+            .expectOne('/api/auth/sign-out')
+            .flush({ signedOut: true });
+          await signingOut;
+          await fixture.whenStable();
+          return TestBed.inject(Router).url;
+        }
+
+        it('stays on the last step, the cursor in the email it asks for', async () => {
+          const fixture = await toLastStep();
+          await writeNote(fixture, 'Cenamos en casa de Marta.');
+
+          expect(await signOutFromMenu(fixture)).toBe('/new');
+
+          expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
+          expect(note(fixture).value).toBe('Cenamos en casa de Marta.');
+          expect(document.activeElement).toBe(card(fixture)?.querySelector('#event-email'));
+        });
+
+        it('says no more that the event could not be created', async () => {
+          const fixture = await toLastStep();
+          await failToCreate(fixture);
+          expect(card(fixture)?.textContent).toContain('Reintentar');
+
+          await signOutFromMenu(fixture);
+
+          expect(card(fixture)?.textContent).not.toContain('Reintentar');
+        });
+
+        it('stays on the dates, the focus on their card', async () => {
+          const fixture = await toLastStep();
+          await press(fixture, /^Volver al paso 2$/);
+
+          expect(await signOutFromMenu(fixture)).toBe('/new');
+
+          expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
+          expect(markedDays(fixture)).toEqual(['sábado, 20 de junio']);
+          expect(document.activeElement).toBe(card(fixture));
+        });
+
+        it('goes to the home page from a wizard with nothing written', async () => {
+          const fixture = await render();
+          TestBed.inject(HttpTestingController).expectOne('/api/auth/session').flush(ana);
+          await settle();
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+        });
+
+        it('goes to the home page once the event is created', async () => {
+          const fixture = await toLastStep();
+          await createEvent(fixture);
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+        });
+
+        it('goes to the home page while the event is on its way, as it may be stored', async () => {
+          const fixture = await toLastStep();
+          await press(fixture, /^Crear$/);
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+
+          TestBed.inject(HttpTestingController)
+            .expectOne({ method: 'POST', url: '/api/events' })
+            .flush(created, { status: 201, statusText: 'Created' });
+          await settle();
         });
       });
 

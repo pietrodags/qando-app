@@ -118,6 +118,29 @@ test('whoever is signed in ends the session by the keyboard, to the first empty 
   await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
 });
 
+/** From the calendar, where the account signed in has gone. */
+async function signOutFromMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: CHOOSE }).press('Enter');
+  await expect(page.getByRole('region', { name: 'paso 2' })).toBeFocused();
+  await page.getByRole('button', { name: 'Cuenta de Ana' }).press('Enter');
+  await page.locator('#account-menu').getByRole('button', { name: 'Cerrar sesión' }).press('Enter');
+  await expect(page.getByRole('region', { name: 'paso 1' })).toBeVisible();
+}
+
+test('the account menu ends the session from the calendar by the keyboard, to the name to give', async ({
+  page,
+}) => {
+  await open(page, { account: ANA });
+
+  await signOutFromMenu(page);
+
+  await expect(nameField(page)).toBeFocused();
+  await expect(emailField(page)).toHaveValue('');
+  expect(await expectEveryStopShowsFocus(page)).toEqual(
+    expect.arrayContaining(['Entrar', 'Escribe tu nombre para votar', 'Escribe tu email']),
+  );
+});
+
 for (const [what, known, status] of [
   ['the account’s email has a vote', { account: ANA, found: EVAS }, 200],
   ['the account’s email cannot be confirmed', { account: ANA }, 500],
@@ -271,6 +294,25 @@ test.describe('with motion', () => {
       said.map(({ under }) => under),
       0,
     );
+  });
+
+  test('step 1 comes back whole, the cursor in its name, as the account menu ends the session', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 375, height: 560 });
+    await open(page, { account: ANA });
+    await still(page);
+
+    await signOutFromMenu(page);
+    await stepsSettled(page);
+
+    await expect(nameField(page)).toBeFocused();
+    await expect(nameField(page)).toBeInViewport({ ratio: 1 });
+    const scrolledInside = await currentStep(page).evaluate(
+      (card) =>
+        [card, ...card.querySelectorAll('*')].filter(({ scrollTop }) => scrollTop !== 0).length,
+    );
+    expect(scrolledInside).toBe(0);
   });
 
   function expectOneWay(frames: Awaited<ReturnType<typeof framesWhile>>): void {

@@ -302,7 +302,10 @@ export class WizardFinish {
   }
 
   protected async signOut(): Promise<void> {
-    if (!(await this.signingOut.ask())) return;
+    if (await this.signingOut.ask()) this.signedOut();
+  }
+
+  signedOut(): void {
     this.failed.set(false);
     this.codeError.set(null);
     this.focusEmail();

@@ -37,6 +37,23 @@ Feature: Sign in with an email code
     And the last step asks for my email
     And the wizard still holds everything I entered
 
+  Scenario: Signed out from the account menu, the dates of the wizard stay on screen
+    Given I am signed in as "ana@example.com"
+    And I have reached the last step of the creation wizard
+    When I go back to step 2
+    And I choose "Cerrar sesión" in the header menu
+    Then I see "Has cerrado sesión."
+    And I am on step 2
+    When I go on to the last step
+    Then the wizard still holds everything I entered
+
+  Scenario: Signed out from the account menu with nothing written in the wizard, I am on the home page
+    Given I am signed in as "ana@example.com"
+    When I open the home page
+    Then I am on step 1
+    When I choose "Cerrar sesión" in the header menu
+    Then I see "Has cerrado sesión." on the home page
+
   Scenario: An expired session asks for a code at "Crear"
     Given I am signed in as "ana@example.com"
     And I have reached the last step of the creation wizard
@@ -100,9 +117,8 @@ Feature: Sign in with an email code
     And I type the code emailed to "ana@example.com"
     Then I see an error with "Reintentar"
     When I choose "Cerrar sesión" in the header menu
-    Then I see "Has cerrado sesión." on the home page
-    When I open the creation wizard
-    Then the email field is empty
+    Then I see "Has cerrado sesión."
+    And the last step asks for my email
     And the wizard still holds everything I entered
 
   Scenario: The email typed in the wizard goes with a sign-out whose answer was lost

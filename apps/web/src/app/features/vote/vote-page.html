@@ -15,7 +15,7 @@
       <!--
       While the vote is on its way the steps stay put: answers changed then would not be sent.
       -->
-      <app-step-stack appGiveWay [(current)]="step" [locked]="sending()">
+      <app-step-stack appGiveWay [(current)]="step" [locked]="locked()">
         <ng-template [appStep]="'vote.step' | transloco: { step: 1 }">
           @if (code(); as wait) {
             <app-code-step
@@ -48,7 +48,7 @@
               [(name)]="name"
               [email]="asksEmail() ? voterEmail.shown() : null"
               [emailFailure]="voterEmail.failure()"
-              [sending]="sending()"
+              [sending]="locked()"
               [quickVoteFailure]="quickVoteFailure()"
               [notice]="notice()"
               (emailTyped)="voterEmail.type($event)"
@@ -93,7 +93,7 @@
         <app-vote-confirm
           [answers]="answers()"
           [deadline]="event.value().deadline"
-          [sending]="sending()"
+          [sending]="locked()"
           [failure]="confirmedFailure()"
           (back)="confirming.set(false)"
           (send)="sendAnswers()"

@@ -159,6 +159,44 @@ Feature: Vote and edit my vote
     Then I see "Ya has votado." with the name "Marcos"
     And the header shows that nobody is signed in
 
+  Scenario: Signed out from the account menu on the calendar, somebody else votes with the days marked
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I am signed in as "marcos@example.com" with the name "Marcos"
+    When I open the participation link
+    And I press "Quiero elegir mis preferencias…"
+    And I mark "2026-07-10" as preferred and "2026-07-11" as unavailable
+    And I sign out from the account menu
+    Then I am on step 1
+    And I am asked for a name and an email to vote
+    And the cursor is in the name to vote with
+    And the header shows that nobody is signed in
+    When I type the name "Ana" and the email "ana@example.com"
+    And I press "Quiero elegir mis preferencias…"
+    And I type the code emailed to "ana@example.com"
+    Then I am on step 2
+    And "2026-07-10" is still preferred and "2026-07-11" unavailable
+    When I confirm my vote
+    Then the results of "Cena con email" show "Ana" available on 6 and 10 July, preferring 10 July
+
+  Scenario: Signed out from the account menu, a named event keeps the step and the days marked
+    Given I am signed in as "marcos@example.com" with the name "Marcos"
+    When I open the participation link and type the name "Ana"
+    And I press "Quiero elegir mis preferencias…"
+    And I mark "2026-07-10" as preferred and "2026-07-11" as unavailable
+    And I sign out from the account menu
+    Then I am on step 2
+    And "2026-07-10" is still preferred and "2026-07-11" unavailable
+    And the header shows that nobody is signed in
+    When I confirm my vote
+    Then the results of "Cena de verano" show "Ana" available on 6 and 10 July, preferring 10 July
+
+  Scenario: Signed out from the account menu once the vote is sent, I am on the home page
+    Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
+    And I am signed in as "marcos@example.com" with the name "Marcos"
+    And I have voted signed in with "2026-07-06" available
+    When I choose "Cerrar sesión" in the header menu
+    Then I see "Has cerrado sesión." on the home page
+
   Scenario: The vote sent signed in shows while the session lasts, in any browser
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     And I am signed in as "ana@example.com" with the name "Ana"

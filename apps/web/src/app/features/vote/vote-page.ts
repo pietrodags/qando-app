@@ -11,11 +11,12 @@ import {
   linkedSignal,
   resource,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
+import { type MyVote, type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
@@ -261,20 +262,35 @@ export class VotePage {
       return stays ? previous.value : offered.name;
     },
   });
+  /** Whose vote was last sent: also when its answer was lost, as it may be stored. */
+  private readonly sentBy = signal<Voter | null>(null);
+  /**
+   * Those marked stay as the account signs out, as they may be of whoever asked for it; not those
+   * of a vote it has or has sent, which nobody else is to see.
+   */
   protected readonly answers: WritableSignal<Answers> = linkedSignal<
-    { voter: Voter; ids: string[]; votes: Answers },
+    { voter: Voter; ids: string[]; vote: MyVote | null },
     Answers
   >({
     source: () => ({
       voter: this.voterEmail.voter(),
       ids: this.event.hasValue() ? this.event.value().options.map(({ id }) => id) : [],
-      votes: this.voterEmail.vote()?.votes ?? {},
+      vote: this.voterEmail.vote(),
     }),
-    computation: ({ ids, votes }) => resumed(ids, votes),
+    computation: ({ voter, ids, vote }, previous) => {
+      if (vote || !previous) return resumed(ids, vote?.votes ?? {});
+      const before = previous.source;
+      const signedOut =
+        voter !== before.voter && voter.eventId === before.voter.eventId && voter.account === null;
+      const unsent = before.vote === null && untracked(this.sentBy) !== before.voter;
+      return resumed(ids, signedOut && unsent ? previous.value : {});
+    },
   });
   /** Leaving the step by its tab closes the confirmation. */
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
-  protected readonly sending = signal(false);
+  private readonly sending = signal(false);
+  /** While the session is being ended a choice would send the vote as the account's. */
+  protected readonly locked = computed<boolean>(() => this.sending() || this.signingOut.onItsWay());
   private readonly failed = signal<{
     readonly voter: Voter;
     readonly way: Way;
@@ -299,6 +315,16 @@ export class VotePage {
 
   private readonly steps = viewChild(StepStack);
   private readonly welcome = viewChild(VoteWelcome);
+
+  constructor() {
+    this.signingOut.stayOn({
+      // A vote on its way may be stored: there is nothing left to go on with.
+      halfDone: () => !this.sending() && !this.thanks() && !this.ended() && !this.notFound(),
+      signedOut: () => {
+        this.focusSignedOut();
+      },
+    });
+  }
 
   /**
    * A rate limit is told wherever a vote can be sent, in any event: the API counts every request
@@ -363,12 +389,15 @@ export class VotePage {
 
   protected async signOut(): Promise<void> {
     const [pressed, eventId] = [document.activeElement, this.eventId()];
-    // Meanwhile the session stands: a choice would send the vote as the account's.
-    this.sending.set(true);
-    const signedOut = await this.signingOut.ask();
-    this.sending.set(false);
-    if (signedOut) this.onceRendered(() => this.welcome()?.focusFirstEmpty());
+    if (await this.signingOut.ask()) this.focusSignedOut();
     else this.focusAgain(pressed, eventId);
+  }
+
+  private focusSignedOut(): void {
+    this.onceRendered(() => {
+      if (this.asksEmail()) this.welcome()?.focusFirstEmpty();
+      else this.steps()?.focusCard();
+    });
   }
 
   protected correctEmail(email: string): void {
@@ -445,6 +474,7 @@ export class VotePage {
     const named = this.event.value().voterIdentity !== 'anonymous';
     const voter = this.voterEmail.voter();
     this.sending.set(true);
+    this.sentBy.set(voter);
     this.failed.set(null);
     this.refusedFor.set(null);
     try {

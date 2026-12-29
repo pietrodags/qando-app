@@ -338,6 +338,14 @@ Then(
   },
 );
 
+Then(
+  '{string} is still preferred and {string} unavailable',
+  async ({ page }, preferred: string, unavailable: string) => {
+    await expect(day(page, preferred)).toHaveAccessibleName(`${dayName(preferred)}: Preferido`);
+    await expect(day(page, unavailable)).toHaveAccessibleName(`${dayName(unavailable)}: No puedo`);
+  },
+);
+
 function optionDates(events: StoredEvents, title = events.latest.title): string[] {
   const { seed } = events.get(title);
   return seed.options.map((option) => (typeof option === 'string' ? option : option.date));
@@ -528,6 +536,10 @@ Then('I am asked for a name and an email to vote', async ({ page }) => {
   await expect(emailField(page)).toHaveValue('');
   await expect(nameField(page)).toHaveValue('');
   await expect(currentStep(page).getByText('Ya has votado')).toHaveCount(0);
+});
+
+Then('the cursor is in the name to vote with', async ({ page }) => {
+  await expect(nameField(page)).toBeFocused();
 });
 
 Then('the header shows that nobody is signed in', async ({ page }) => {

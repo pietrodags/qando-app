@@ -442,6 +442,16 @@ When('I go back to step 1 and on to the dates again', async ({ page }) => {
   await onStep(page, 2);
 });
 
+When('I go back to step 2', async ({ page }) => {
+  await currentStep(page).getByRole('button', { name: 'Volver al paso 2', exact: true }).click();
+  await onStep(page, 2);
+});
+
+When('I go on to the last step', async ({ page }) => {
+  await next(page).click();
+  await onLastStep(page);
+});
+
 When('I go back from the last step to step 1 and erase the title', async ({ page }) => {
   // Step 3 is the last with dates of no times; back one step at a time, as the arrows go.
   for (const step of [2, 1]) {

@@ -452,7 +452,7 @@ Given(
   },
 );
 
-When('I choose {string} in the header menu', async ({ page }, name: string) => {
+When('I choose {string} in the header menu', async ({ page, myEvent }, name: string) => {
   const menu = await openAccountMenu(page);
   // The open menu is a state this step leaves, so it is checked here.
   await expectAccessible(page);
@@ -460,6 +460,8 @@ When('I choose {string} in the header menu', async ({ page }, name: string) => {
     .getByRole('button', { name, exact: true })
     .or(menu.getByRole('link', { name, exact: true }))
     .click();
+  // The name typed was the account's: the wizard forgets it.
+  if (name === 'Cerrar sesión') myEvent.name = '';
 });
 
 export async function signOutIn(tab: Page): Promise<void> {
