@@ -715,7 +715,7 @@
     },
     "rights": {
       "title": "Ver o borrar tus datos",
-      "organizer": "<strong>Si organizas:</strong> elimina tu cuenta cuando quieras desde el menú de tu cuenta, arriba a la derecha, con «Eliminar mi cuenta». Se borran al momento tu cuenta, tus eventos y sus votos.",
+      "organizer": "<strong>Si organizas:</strong> elimina tu cuenta cuando quieras desde el menú de tu cuenta, arriba a la derecha, con «Eliminar mi cuenta». Se borran al momento tu cuenta, tus eventos y sus votos. Si solo quieres borrar tu voto en un evento tuyo, escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> desde el email de tu cuenta y envía el enlace para votar.",
       "voter": "<strong>Si has votado:</strong> escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a> con tu enlace privado (el que te da qando al votar, para cambiar tu voto desde otro dispositivo), o bien con el enlace para votar y tu nombre tal como lo escribiste. Si en el evento hay otro voto con tu nombre, o el evento es anónimo, hace falta el enlace privado. Si votaste con tu email, qando no te da enlace privado: escríbenos desde ese email y envía el enlace para votar.",
       "other": "Para ver o corregir tus datos, o para cualquier otra petición, escribe también a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>. Tendrás respuesta en un mes como mucho.",
       "complaint": "Si crees que qando no trata bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (<a href=\"https://www.aepd.es\">aepd.es</a>)."

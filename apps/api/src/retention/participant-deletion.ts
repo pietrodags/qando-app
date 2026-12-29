@@ -4,11 +4,14 @@ import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, emailProofs, events, participations } from '../db/schema.js';
 import type { Queries } from '../modules/auth/whole-requests.js';
+import { organizersAmong } from '../modules/participations/organizers-vote-repository.js';
+import { type FingerprintOf, mailboxOf } from '../modules/participations/voter-fingerprints.js';
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
  * their edit link (the event's ID and the token), or the event's link and their name, or their
- * email in an event that asks for it, whose fingerprint is all that is stored.
+ * email in an event that asks for it, whose fingerprint is all that is stored. The email of the
+ * organizer's account names the organizer's own vote in any event: it may have no edit link.
  */
 export type VoterRequest =
   | { readonly publicId: string; readonly token: string }
@@ -16,7 +19,7 @@ export type VoterRequest =
   | {
       readonly publicId: string;
       readonly email: string;
-      readonly fingerprintOf: (eventId: string, email: string) => string;
+      readonly fingerprintOf: FingerprintOf;
     };
 
 export interface IdentifiedVote {
@@ -28,7 +31,8 @@ export interface IdentifiedVote {
 export type ParticipantDeletion =
   | { readonly outcome: 'no event' }
   | {
-      readonly outcome: 'cancelled' | 'anonymous' | 'no email' | 'no vote';
+      readonly outcome:
+        'cancelled' | 'anonymous' | 'no email' | 'organizer without vote' | 'no vote';
       readonly title: string;
     }
   | { readonly outcome: 'several'; readonly title: string; readonly count: number }
@@ -58,6 +62,7 @@ export function deleteParticipant(
         id: events.id,
         title: events.title,
         voterIdentity: events.voterIdentity,
+        organizerEmail: events.organizerEmail,
       })
       .from(events)
       .where(eq(events.publicId, request.publicId))
@@ -73,7 +78,10 @@ export function deleteParticipant(
     if ('name' in request && event.voterIdentity === 'anonymous') {
       return { outcome: 'anonymous', title };
     }
-    if ('email' in request && event.voterIdentity !== 'verified') {
+    const asksForEmail = event.voterIdentity === 'verified';
+    const fromOrganizer =
+      'email' in request && mailboxOf(request.email) === mailboxOf(event.organizerEmail);
+    if ('email' in request && !asksForEmail && !fromOrganizer) {
       return { outcome: 'no email', title };
     }
     const requested =
@@ -83,27 +91,32 @@ export function deleteParticipant(
           ? await emailConfirmedBy(tx, event.id, request.token)
           : undefined;
 
-    const votes = tx
+    const votes = await tx
       .select({
         id: participations.id,
         name: participations.name,
         tokenHash: participations.editTokenHash,
+        byOrganizer: participations.byOrganizer,
         emailFingerprint: participations.emailFingerprint,
         castAt: participations.createdAt,
       })
-      .from(participations);
-    const matches = (await votes.where(eq(participations.eventId, event.id))).filter((cast) => {
+      .from(participations)
+      .where(eq(participations.eventId, event.id));
+    const own = fromOrganizer && requested ? organizersAmong(votes, requested) : undefined;
+    const named = (cast: (typeof votes)[number]) => {
       if (requested !== undefined && cast.emailFingerprint === requested) return true;
       if ('token' in request) return cast.tokenHash === hashCapabilityToken(request.token);
       return 'name' in request && cast.name !== null && sameVoterName(cast.name, request.name);
-    });
+    };
+    const matches = own ? [own] : votes.filter(named);
     const [match] = matches;
     const fingerprint = match ? match.emailFingerprint : requested;
     const proofs =
       fingerprint != null &&
       and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
     if (!match && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
-      return { outcome: 'no vote', title };
+      const withoutVote = fromOrganizer && !asksForEmail;
+      return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
     }
     if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
 

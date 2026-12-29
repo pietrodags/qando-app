@@ -67,6 +67,14 @@ Feature: Vote and edit my vote
     When I open my "Editar mi voto" link in another browser
     Then that browser says "No encontramos ningún voto con este enlace."
 
+  Scenario: The organizer's own vote in an anonymous event is deleted on request
+    Given an anonymous event "Cena anónima" with 2 votes
+    And the organizer has voted on "Cena anónima"
+    When the vote of "ana@example.com", its organizer, is deleted on request with the participation link
+    Then the results count 2 voters
+    When I open the management page of "Cena anónima"
+    Then the management page offers "Votar"
+
   Scenario: A name needs at least two characters
     When I open the participation link and type the name "A"
     Then the voting choices are disabled
