@@ -66,7 +66,7 @@ describe('PrivacyPage', () => {
     const element = await render();
 
     expect([...element.querySelectorAll('.assistants li')].map(text)).toEqual([
-      'Si conectas un asistente de IA a tu cuenta, por ejemplo Claude o ChatGPT, puede hacer por ti casi todo lo que haces en qando: ver tus eventos con sus votos, crear eventos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento. No puede votar, cambiar las fechas propuestas ni eliminar tu cuenta.',
+      'Si conectas un asistente de IA a tu cuenta, por ejemplo Claude o ChatGPT, puede hacer por ti casi todo lo que haces en qando: ver tus eventos con sus votos, crear eventos, votar en ellos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento. No puede votar en los eventos de otras personas, cambiar las fechas propuestas ni eliminar tu cuenta.',
       'Lo que lee de tus eventos, también los nombres y las respuestas de quienes votan, lo trata la empresa del asistente (Anthropic en Claude, OpenAI en ChatGPT) según sus propias condiciones.',
       'qando guarda qué asistente conectaste y cuándo, y los accesos que le da. Caducan: si pasa 30 días sin usar qando, tendrás que conectarlo otra vez.',
       'Desconéctalo cuando quieras en «Apps conectadas», en el menú de tu cuenta: deja de tener acceso al momento. Cerrar sesión en qando no lo desconecta; eliminar tu cuenta, sí.',

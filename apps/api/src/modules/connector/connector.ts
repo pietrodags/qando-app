@@ -12,6 +12,7 @@ import type { NewEvents } from '../events/create-event.js';
 import type { ManagedEvents } from '../management/managed-events.js';
 import type { EventResults } from '../results/read-results.js';
 import { cancelEventTool } from './cancel-event.js';
+import { castVoteTool } from './cast-vote.js';
 import { changeDeadlineTool } from './change-deadline.js';
 import { closeVotingTool } from './close-voting.js';
 import { confirmOptionTool } from './confirm-option.js';
@@ -84,6 +85,7 @@ export function connectorRouter(
     createEventTool(newEvents, now, website),
     listEventsTool(managedEvents, now),
     readEventTool(managedEvents, eventResults, now, website),
+    castVoteTool(managedEvents, now),
     confirmOptionTool(managedEvents, codes, now),
     changeDeadlineTool(managedEvents, now),
     closeVotingTool(managedEvents, now),

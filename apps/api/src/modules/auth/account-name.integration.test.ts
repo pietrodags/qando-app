@@ -12,6 +12,7 @@ import { seedEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import {
   testDependencies,
+  testFingerprintOf,
   testSessionCookie,
   testTrustedOrigin,
 } from '../../test/test-dependencies.js';
@@ -78,7 +79,9 @@ describe('PATCH /api/me against PostgreSQL', () => {
     expect(await organizerAt(`/api/public/events/${cena.publicId}`)).toBe('Ana María');
     expect(await organizerAt(`/api/public/events/${viaje.publicId}`)).toBe('Ana María');
     expect(await organizerAt(`/api/public/events/${other.publicId}`)).toBe('Bea');
-    const results = await createEventResults(db).ofOrganizer({ eventId: cena.eventId } as never);
+    const results = await createEventResults(db, testFingerprintOf).ofOrganizer({
+      eventId: cena.eventId,
+    } as never);
     expect(results?.organizerName).toBe('Ana María');
     if (cena.eventId === null) throw new Error('The event of the test was seeded cancelled');
     const email = await composeEventEmail('https://qando.test')(

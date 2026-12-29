@@ -112,7 +112,7 @@ const tooManyCalls = (wait: string) =>
 describe('the tools of the connector (/api/mcp)', () => {
   describe('what it offers', () => {
     it.each(revisions)(
-      'offers "Leer fechas de una frase", "Crear un evento", "Ver mis eventos", "Ver un evento", "Confirmar la fecha", "Cambiar el plazo", "Cerrar la votación" and "Cancelar un evento" to an assistant of the %s revision, with the approved titles and descriptions, each saying whether it only reads, adds what was not there or changes what was, and that it reaches nothing outside qando, and answering data beside their words',
+      'offers "Leer fechas de una frase", "Crear un evento", "Ver mis eventos", "Ver un evento", "Votar", "Confirmar la fecha", "Cambiar el plazo", "Cerrar la votación" and "Cancelar un evento" to an assistant of the %s revision, with the approved titles and descriptions, each saying whether it only reads, adds what was not there or changes what was, and that it reaches nothing outside qando, and answering data beside their words',
       async (revision) => {
         const response = await ask(connector(), revision, 'tools/list', {}, as('ana'));
 
@@ -277,7 +277,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               name: 'read_event',
               title: 'Ver un evento',
               description:
-                'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
+                'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar, el voto del organizador y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
               annotations: {
                 title: 'Ver un evento',
                 readOnlyHint: true,
@@ -376,7 +376,55 @@ describe('the tools of the connector (/api/mcp)', () => {
                     ],
                   },
                 },
-                required: ['words', 'id', 'votingLink', 'event', 'results'],
+                required: ['words', 'id', 'votingLink', 'event', 'organizerVote', 'results'],
+              },
+            },
+            {
+              name: 'cast_vote',
+              title: 'Votar',
+              description:
+                'Envía el voto del organizador en uno de sus eventos, o lo cambia si ya había votado. Cuenta como el de cualquier participante y sale en los resultados con su nombre, salvo que el voto sea anónimo. Solo se puede votar mientras la votación está abierta.',
+              annotations: {
+                title: 'Votar',
+                readOnlyHint: false,
+                destructiveHint: true,
+                openWorldHint: false,
+              },
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  id: {
+                    type: 'string',
+                    minLength: 1,
+                    description:
+                      'El identificador del evento: es la última parte de su enlace para votar.',
+                  },
+                  votes: {
+                    type: 'array',
+                    minItems: 1,
+                    description:
+                      'La respuesta a cada una de las opciones del evento, sin dejar ninguna, con sus mismos días y su misma hora (la hora es null si no tiene): "available", puede; "preferred", es su preferida (una como mucho); "unavailable", no puede.',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        option: { type: 'object', required: ['dates', 'time'] },
+                        state: { type: 'string', enum: ['available', 'preferred', 'unavailable'] },
+                      },
+                      required: ['option', 'state'],
+                    },
+                  },
+                },
+                required: ['id', 'votes'],
+              },
+              outputSchema: {
+                type: 'object',
+                properties: {
+                  words: { type: 'string' },
+                  id: { type: 'string' },
+                  votes: { type: 'array', items: { required: ['option', 'state'] } },
+                  deadline: { type: 'string' },
+                },
+                required: ['words', 'id', 'votes', 'deadline'],
               },
             },
             {
@@ -540,7 +588,7 @@ describe('the tools of the connector (/api/mcp)', () => {
             },
           ],
         });
-        expect((resultOf(response) as { tools: unknown[] }).tools).toHaveLength(8);
+        expect((resultOf(response) as { tools: unknown[] }).tools).toHaveLength(9);
         expect(response.text).not.toContain('$ref');
       },
     );
@@ -761,6 +809,7 @@ describe('the tools of the connector (/api/mcp)', () => {
           { name: 'create_event' },
           { name: 'list_my_events' },
           { name: 'read_event' },
+          { name: 'cast_vote' },
           { name: 'confirm_option' },
           { name: 'change_deadline' },
           { name: 'close_voting' },

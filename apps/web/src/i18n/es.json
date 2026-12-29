@@ -704,7 +704,7 @@
     },
     "assistants": {
       "title": "Asistentes de IA",
-      "can": "<strong>Si conectas un asistente de IA</strong> a tu cuenta, por ejemplo Claude o ChatGPT, puede hacer por ti casi todo lo que haces en qando: ver tus eventos con sus votos, crear eventos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento. No puede votar, cambiar las fechas propuestas ni eliminar tu cuenta.",
+      "can": "<strong>Si conectas un asistente de IA</strong> a tu cuenta, por ejemplo Claude o ChatGPT, puede hacer por ti casi todo lo que haces en qando: ver tus eventos con sus votos, crear eventos, votar en ellos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento. No puede votar en los eventos de otras personas, cambiar las fechas propuestas ni eliminar tu cuenta.",
       "company": "Lo que lee de tus eventos, también los nombres y las respuestas de quienes votan, lo trata la empresa del asistente (Anthropic en Claude, OpenAI en ChatGPT) según sus propias condiciones.",
       "kept": "qando guarda qué asistente conectaste y cuándo, y los accesos que le da. Caducan: si pasa 30 días sin usar qando, tendrás que conectarlo otra vez.",
       "disconnect": "Desconéctalo cuando quieras en «Apps conectadas», en el menú de tu cuenta: deja de tener acceso al momento. Cerrar sesión en qando no lo desconecta; eliminar tu cuenta, sí."
@@ -741,15 +741,16 @@
     "ask": {
       "title": "Qué le puedes pedir",
       "create": "<strong>«Organiza una cena con los del equipo la semana que viene, de martes a jueves por la noche.»</strong> Te enseña las fechas que ha leído, crea el evento y te da el enlace para compartir.",
+      "vote": "<strong>«Vota por mí en la cena del equipo: el miércoles no puedo y prefiero el jueves.»</strong> Envía tu voto, que cuenta como uno más. Puedes cambiarlo mientras la votación esté abierta.",
       "follow": "<strong>«¿Cómo va la votación de la cena del equipo?»</strong> Te dice cuántas personas han votado y qué fecha va ganando.",
       "deadline": "<strong>«Da tres días más para votar la cena del equipo.»</strong> Cambia el plazo y, si la votación estaba cerrada, la reabre.",
       "confirm": "<strong>«Confirma el jueves para la cena del equipo.»</strong> Te explica qué pasará y la confirma cuando dices que sí."
     },
     "can": {
       "title": "Qué puede hacer y qué no",
-      "does": "<strong>Puede</strong> ver tus eventos con sus votos, crear eventos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento.",
+      "does": "<strong>Puede</strong> ver tus eventos con sus votos, crear eventos, votar en ellos, cambiar el plazo, cerrar la votación, confirmar la fecha y cancelar un evento.",
       "asks": "<strong>Confirmar una fecha y cancelar un evento son definitivos,</strong> así que qando le pide al asistente que te pregunte antes.",
-      "doesNot": "<strong>No puede</strong> votar, cambiar las fechas propuestas ni eliminar tu cuenta. Eso se hace en qando."
+      "doesNot": "<strong>No puede</strong> votar en los eventos de otras personas, cambiar las fechas propuestas ni eliminar tu cuenta. Eso se hace en qando."
     },
     "fails": {
       "title": "Si algo no va",

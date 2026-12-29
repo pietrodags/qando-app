@@ -40,6 +40,7 @@ export type StoredOrganizerEvent = StoredResultsEvent & {
   readonly organizerName: string;
   readonly note: string | null;
   readonly deadline: string;
+  readonly organizerVote: Readonly<Record<string, VoteState>> | null;
 };
 
 /** Port to the stored events, by their results link or for the organizer who manages one. */
@@ -68,11 +69,12 @@ export type OrganizerEventReading =
   | {
       readonly status: 'found';
       readonly event: PublicEvent;
+      readonly organizerVote: Readonly<Record<string, VoteState>> | null;
       readonly results: Results;
     }
   | ManagementRefusal;
 
-/** The event as its voting page shows it and its results, both from one read. */
+/** The event as its voting page shows it, its organizer's vote and its results, from one read. */
 export async function readOrganizerEvent(
   managedEvents: ManagedEvents,
   eventResults: EventResults,
@@ -99,6 +101,7 @@ export async function readOrganizerEvent(
       options: [...options],
       confirmedOption,
     },
+    organizerVote: stored.organizerVote,
     results: resultsOfEvent(stored, at),
   };
 }

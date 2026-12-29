@@ -164,6 +164,55 @@ Feature: Use qando from an AI assistant
     When the assistant reads the event "Partido"
     Then it is refused and learns nothing about "Partido"
 
+  Scenario: The organizer votes from the assistant, once however often the vote changes
+    Given "Claude" is connected to the account of "ana@example.com"
+    When the assistant reads the event "Cena de verano"
+    Then the answer says "Aún no has votado."
+    When the assistant votes on "Cena de verano":
+      | date       | answer      |
+      | 2026-07-06 | unavailable |
+      | 2026-07-10 | preferred   |
+    Then the answer says "Tu voto en «Cena de verano» queda registrado:" and "- viernes 10 de julio, sin horario: Preferido"
+    When the assistant votes on "Cena de verano":
+      | date       | answer      |
+      | 2026-07-06 | available   |
+      | 2026-07-10 | unavailable |
+    Then the answer says "Tu voto en «Cena de verano» queda cambiado:" and "Puedes cambiarlo hasta el 1 de julio de 2026."
+    When the assistant lists my events
+    Then it gets "Cena de verano", open, with the deadline "2026-07-01" and 3 voters
+
+  Scenario: The vote sent from the web is the one the assistant reads and changes
+    Given the organizer has voted on "Cena de verano"
+    And "Claude" is connected to the account of "ana@example.com"
+    When the assistant reads the event "Cena de verano"
+    Then the answer says "Tu voto:" and "- viernes 10 de julio, sin horario: Disponible"
+    When the assistant votes on "Cena de verano":
+      | date       | answer    |
+      | 2026-07-06 | available |
+      | 2026-07-10 | preferred |
+    Then the answer says "Tu voto en «Cena de verano» queda cambiado:"
+    When I open the management page of "Cena de verano"
+    And I go to my own vote with "Cambiar mi voto"
+    Then only "2026-07-10" is preferred and "2026-07-06" is available
+
+  Scenario: A vote that leaves a date without an answer is refused with that date
+    Given "Claude" is connected to the account of "ana@example.com"
+    When the assistant votes on "Cena de verano":
+      | date       | answer    |
+      | 2026-07-06 | available |
+    Then the answer is a refusal that says "No se ha enviado tu voto: falta tu respuesta para el viernes 10 de julio, sin horario."
+    When the assistant lists my events
+    Then it gets "Cena de verano", open, with the deadline "2026-07-01" and 2 voters
+
+  Scenario: Once voting is closed the assistant cannot vote either
+    Given "Claude" is connected to the account of "ana@example.com"
+    When the assistant closes voting on "Cena de verano"
+    And the assistant votes on "Cena de verano":
+      | date       | answer    |
+      | 2026-07-06 | available |
+      | 2026-07-10 | available |
+    Then the answer is a refusal that says "La votación de «Cena de verano» está cerrada: ya no se puede votar ni cambiar el voto. Si cambias de idea, puedes reabrirla eligiendo un plazo nuevo."
+
   Scenario: Confirming takes two calls
     Given "Claude" is connected to the account of "ana@example.com"
     When the assistant asks to confirm "2026-07-10" of "Cena de verano"
