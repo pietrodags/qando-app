@@ -4315,7 +4315,7 @@
             "description": "One state per option ID of the event."
           },
           "byOrganizer": {
-            "description": "It is the organizer’s own vote, which their session opens too; absent on any other. An edit does not send it.",
+            "description": "It is the organizer’s own vote, which their session opens too, also one they cast with their email’s code; absent on any other. An edit does not send it.",
             "type": "boolean",
             "const": true
           }

@@ -307,7 +307,6 @@ describe('OrganizerVote', () => {
   });
 
   it('goes back from the times to the new days when the options were replaced meanwhile', async () => {
-    // Only one day has a time.
     await shown({ ...cena, options: [option(1, '2026-07-10', '20:00'), july11] });
     await press('Elegir las horas');
     const conflict = { status: 409, statusText: 'Conflict' };
@@ -371,7 +370,6 @@ describe('OrganizerVote', () => {
       expect(request.request.headers.has('x-vote-token')).toBe(false);
       request.flush({ ...cena, voters: 2 });
       await stable();
-      await heldVote(vote);
       expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
     });
 
@@ -388,7 +386,7 @@ describe('OrganizerVote', () => {
       expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
     });
 
-    it('thanks for the vote stored though the one held cannot be read then', async () => {
+    it('lets go of the one sent also when whose it is cannot be read then', async () => {
       await shown();
       await heldVote(held);
       await ownerAsked(true);
@@ -398,6 +396,7 @@ describe('OrganizerVote', () => {
       await heldVote(null, 500);
 
       expect(text()).toContain('¡Hecho!');
+      expect(localStorage.getItem(HELD_KEY)).toBeNull();
     });
 
     it('leaves alone the one of a helper, whose session is not the owner’s', async () => {

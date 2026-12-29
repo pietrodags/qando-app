@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  type TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { CastVoteBody } from '@qando/contracts';
 import { MyVotes } from './my-votes';
@@ -720,16 +724,22 @@ describe('MyVotes', () => {
   describe('for the organizer', () => {
     const key = 'qando.voteToken.k3Jd9';
     const own = 'ownownownownownownowno';
+    const theirs = { ...vote, byOrganizer: true };
+
+    function asked(token: string): TestRequest {
+      const read = httpTesting.expectOne(mine);
+      expect(read.request.headers.get('x-vote-token')).toBe(token);
+      return read;
+    }
 
     it('answers the vote this browser holds, with its token', async () => {
       localStorage.setItem(key, own);
 
-      const held = myVotes().held('k3Jd9');
-      const read = httpTesting.expectOne(mine);
-      expect(read.request.headers.get('x-vote-token')).toBe(own);
-      read.flush(vote);
+      const held = myVotes().notOrganizers('k3Jd9', 'named');
+      asked(own).flush(vote);
 
       await expect(held).resolves.toEqual({ token: own, vote });
+      expect(localStorage.getItem(key)).toBe(own);
     });
 
     it('answers the vote sent on this page where the browser keeps nothing', async () => {
@@ -741,32 +751,53 @@ describe('MyVotes', () => {
       const token = await answer('k3Jd9');
       await sent;
 
-      const held = votes.held('k3Jd9');
-      httpTesting.expectOne(mine).flush(vote);
+      const held = votes.notOrganizers('k3Jd9', 'named');
+      asked(token).flush(vote);
 
       await expect(held).resolves.toEqual({ token, vote });
     });
 
-    it('answers none without a token, and asks nothing', async () => {
-      await expect(myVotes().held('k3Jd9')).resolves.toBeNull();
-    });
-
-    it('answers none when the token holds no vote', async () => {
+    it('lets go of the organizer’s, also the one another tab stored since', async () => {
+      const votes = myVotes();
+      const sent = votes.cast('k3Jd9', vote);
+      const token = await answer('k3Jd9');
+      await sent;
       localStorage.setItem(key, own);
 
-      const held = myVotes().held('k3Jd9');
-      httpTesting.expectOne(mine).flush(null, forbidden);
+      const held = votes.notOrganizers('k3Jd9', 'verified');
+      asked(token).flush(vote);
+      await settle();
+      asked(own).flush(theirs);
+
+      await expect(held).resolves.toEqual({ token, vote });
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+
+    it('answers none without a token, and asks nothing', async () => {
+      await expect(myVotes().notOrganizers('k3Jd9', 'named')).resolves.toBeNull();
+    });
+
+    it.each([
+      ['keeps', 'named', own],
+      ['lets go of', 'verified', null],
+    ] as const)('%s a token with no vote in a %s event', async (_what, identity, kept) => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().notOrganizers('k3Jd9', identity);
+      asked(own).flush(null, forbidden);
 
       await expect(held).resolves.toBeNull();
+      expect(localStorage.getItem(key)).toBe(kept);
     });
 
     it('fails when the vote cannot be read', async () => {
       localStorage.setItem(key, own);
 
-      const held = myVotes().held('k3Jd9');
-      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+      const held = myVotes().notOrganizers('k3Jd9', 'named');
+      asked(own).flush(null, { status: 500, statusText: 'Error' });
 
       await expect(held).rejects.toMatchObject({ status: 500 });
+      expect(localStorage.getItem(key)).toBe(own);
     });
 
     it('forgets a vote that is no longer the browser’s', async () => {

@@ -96,8 +96,7 @@ export class OrganizerVote {
     try {
       const answer = await this.management.vote(participationId, this.answers(), held?.token);
       if (answer === 'voted') {
-        // Unread, it goes the next time the organizer opens their vote here.
-        await this.notTheirs(participationId).catch(() => null);
+        if (held) await this.letGo(held);
         this.sent.set({ updated: this.before() != null });
       } else if (answer === 'refused') {
         this.leave.emit();
@@ -123,7 +122,7 @@ export class OrganizerVote {
   private async heldVote(event: ManagedEvent): Promise<HeldVote | null> {
     const { participationId, voterIdentity, organizerVote } = event;
     if (voterIdentity === 'anonymous') return null;
-    const held = await this.notTheirs(participationId);
+    const held = await this.myVotes.notOrganizers(participationId, voterIdentity);
     if (held === null || organizerVote !== null || voterIdentity === 'verified') return null;
     await this.session.signedIn();
     const account = this.session.account();
@@ -131,14 +130,10 @@ export class OrganizerVote {
     return sameVoterName(held.vote.name ?? '', account.name) ? held : null;
   }
 
-  /**
-   * The vote this browser holds, unless it is the organizer's: that one goes from the browser, or
-   * whoever votes here once they sign out would see it and change it.
-   */
-  private async notTheirs(eventId: string): Promise<HeldVote | null> {
-    const held = await this.myVotes.held(eventId);
-    if (!held?.vote.byOrganizer) return held;
-    this.myVotes.release(eventId, held.token);
-    return null;
+  /** Of a vote sent to become the organizer's, unless they had voted elsewhere meanwhile. */
+  private async letGo({ token }: HeldVote): Promise<void> {
+    const { participationId } = this.current();
+    const beside = await this.myVotes.notOrganizers(participationId, 'named').catch(() => null);
+    if (beside === null) this.myVotes.release(participationId, token);
   }
 }

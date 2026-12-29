@@ -35,7 +35,6 @@ export interface StoredParticipation {
   readonly id: string;
   readonly eventId: string;
   readonly vote: ValidVote;
-  /** The organizer's own vote. */
   readonly byOrganizer: boolean;
 }
 

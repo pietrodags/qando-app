@@ -263,6 +263,15 @@ Feature: Vote and edit my vote
     Then I see the thank-you screen with a private "Editar mi voto" link
     And the results count 2 voters
 
+  Scenario: The vote the organizer had sent with a code goes with the session, also when they only look at it
+    Given "ana@example.com" owns the event "Excursión" that asks for the email
+    And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    Then I see my own vote's days
+    When I sign out from the account menu
+    Then I am asked for a name and an email to vote
+
   Scenario: A vote the organizer had sent with a code is theirs once signed in, and goes with the session
     Given "ana@example.com" owns the event "Excursión" that asks for the email
     And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available

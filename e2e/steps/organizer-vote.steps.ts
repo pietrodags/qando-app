@@ -42,6 +42,10 @@ Then('I see the days at once, every one available', async ({ page }) => {
   for (const choice of votingChoices(page)) await expect(choice).toHaveCount(0);
 });
 
+Then("I see my own vote's days", async ({ page }) => {
+  await expect(currentStep(page)).toHaveAccessibleName('fechas');
+});
+
 Then(
   "I see the organizer's thank-you screen, which shares the participation link",
   async ({ page }) => {

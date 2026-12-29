@@ -55,7 +55,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     createApp({
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       results: createEventResults(db),
       now: () => beforeDeadline,
     });
@@ -254,7 +254,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     const verified: EventSeed = { ...cena, voterIdentity: 'verified', votes: [] };
 
     const castWithEmail = (seeded: Seeded, email: string, name: string) =>
-      createParticipations(db).transaction(async (ballot) => {
+      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
         const lookup = await ballot.event(seeded.publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         const { id } = lookup.event;
@@ -289,11 +289,32 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
       expect(await votersOf(seeded)).toEqual(['Ana', 'Ana']);
     });
 
+    it.each([
+      ['the organizer’s, cast with its code', 'ana@example.com', { byOrganizer: true }],
+      ['of anybody else', 'eva@example.com', {}],
+    ])('says to its token whose it is: %s', async (_whose, email, mark) => {
+      const seeded = await seedEvent(db, verified);
+      const token = await castWithEmail(seeded, email, 'Ana');
+      await createParticipations(db, testFingerprintOf).transaction((ballot) =>
+        ballot.confirmEmail(
+          seeded.eventId!,
+          hashCapabilityToken(token),
+          testFingerprintOf(seeded.eventId!, email),
+        ),
+      );
+
+      expect(await voteHeldBy(seeded, token)).toEqual({
+        name: 'Ana',
+        votes: answers(seeded, ['unavailable', 'available']),
+        ...mark,
+      });
+    });
+
     it('is found by the account’s email afterwards, as any voter’s', async () => {
       const seeded = await seedEvent(db, verified);
       await vote(seeded, ['preferred', 'available']);
 
-      const found = await createParticipations(db).transaction((ballot) =>
+      const found = await createParticipations(db, testFingerprintOf).transaction((ballot) =>
         ballot.participationOf(
           seeded.eventId!,
           testFingerprintOf(seeded.eventId!, 'ana@example.com'),

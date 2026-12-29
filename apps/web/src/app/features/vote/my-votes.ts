@@ -9,6 +9,7 @@ import {
   voteTokenSchema,
   type CastVoteBody,
   type MyVote,
+  type VoterIdentity,
 } from '@qando/contracts';
 import { sameVoterName } from '@qando/domain';
 import { ApiClient, type ApiRequest } from '../../core/api/api-client';
@@ -80,7 +81,7 @@ export class MyVotes {
   private readonly unshown = new Map<string, { token: string | null; name: string | undefined }>();
 
   constructor() {
-    // Another tab takes the vote out of the browser as its account sends it again.
+    // Another tab has let go of the vote.
     const takenOut = ({ key, newValue }: StorageEvent): void => {
       for (const eventId of this.used.keys()) {
         if (key === storageKey(eventId) && newValue === null) this.used.delete(eventId);
@@ -106,14 +107,23 @@ export class MyVotes {
   }
 
   /**
-   * The vote this browser holds, never a private link's not yet taken, for a page that may not
-   * send it again: rejects when it is unread.
+   * The vote this browser holds, never a private link's not yet taken, unless it is the
+   * organizer's: what opens that one goes from the browser, or whoever votes here once they sign
+   * out would see it and change it. Rejects when a vote is unread.
    */
-  async held(eventId: string): Promise<HeldVote | null> {
-    const token = this.used.get(eventId) ?? readStored(eventId);
-    if (token === null) return null;
-    const vote = await this.voteOf(eventId, token);
-    return vote && { token, vote };
+  async notOrganizers(
+    eventId: string,
+    voterIdentity: Exclude<VoterIdentity, 'anonymous'>,
+  ): Promise<HeldVote | null> {
+    let held: HeldVote | null = null;
+    for (const token of this.heldTokens(eventId)) {
+      const vote = await this.voteOf(eventId, token);
+      // A code may have confirmed it for the organizer's email, whose vote it would then open.
+      const opensTheirs = vote === null ? voterIdentity === 'verified' : vote.byOrganizer;
+      if (opensTheirs) this.release(eventId, token);
+      else if (vote !== null) held ??= { token, vote };
+    }
+    return held;
   }
 
   /**
@@ -263,19 +273,23 @@ export class MyVotes {
   }
 
   /**
-   * The tokens of the email's vote that the browser holds: the page's, and the one another tab may
-   * have stored since. One with no vote is dropped: a code may have confirmed it for this email,
-   * whose vote it would then show.
+   * The tokens of the email's vote that the browser holds. One with no vote is dropped: a code may
+   * have confirmed it for this email, whose vote it would then show.
    */
   private async heldOf(eventId: string, email: string): Promise<string[]> {
     const own: string[] = [];
-    for (const token of new Set([this.used.get(eventId), readStored(eventId)])) {
-      if (!token) continue;
+    for (const token of this.heldTokens(eventId)) {
       if (!this.existing.has(token) && (await this.voteOf(eventId, token)) === null) {
         this.release(eventId, token);
       } else if (await this.isOf(eventId, token, email)) own.push(token);
     }
     return own;
+  }
+
+  /** The page's, and the one another tab may have stored since. */
+  private heldTokens(eventId: string): Set<string> {
+    const [used, stored] = [this.used.get(eventId), readStored(eventId)];
+    return new Set([used, stored].filter((token) => token != null));
   }
 
   private async isOf(eventId: string, token: string, email: string): Promise<boolean> {
