@@ -48,7 +48,8 @@ export function appRoutes(): Routes {
     {
       path: 'vote/:eventId',
       title: 'pages.vote.title',
-      loadComponent: () => import('./features/vote/vote-page').then((m) => m.VotePage),
+      loadComponent: () =>
+        import('./features/organizer-vote/voting-link-page').then((m) => m.VotingLinkPage),
     },
     { path: 'vote/:eventId/my-vote', redirectTo: openMyVoteLink },
     {
@@ -79,6 +80,12 @@ export function appRoutes(): Routes {
       path: 'manage/:eventId/options',
       title: 'pages.manageOptions.title',
       loadComponent: () => import('./features/manage/options-editor').then((m) => m.OptionsEditor),
+    },
+    {
+      path: 'manage/:eventId/vote',
+      title: 'pages.vote.title',
+      loadComponent: () =>
+        import('./features/organizer-vote/organizer-vote-page').then((m) => m.OrganizerVotePage),
     },
     ...devRoutes,
     {

@@ -180,4 +180,27 @@ describe('SignOut', () => {
       expect(signedOutPages).toEqual([componentInstance]);
     });
   });
+
+  it('stays on the page around another, once the one inside has left', async () => {
+    const around = page();
+    page().destroy();
+
+    const asked = TestBed.inject(SignOut).askFromMenu();
+    answer();
+    await asked;
+
+    expect(signedOutPages).toEqual([around.componentInstance]);
+    expect(url()).toBe('/vote/k3Jd9');
+  });
+
+  it('tells the page inside another, when both have something half done', async () => {
+    page();
+    const inside = page();
+
+    const asked = TestBed.inject(SignOut).askFromMenu();
+    answer();
+    await asked;
+
+    expect(signedOutPages).toEqual([inside.componentInstance]);
+  });
 });

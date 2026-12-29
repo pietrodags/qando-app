@@ -1,0 +1,17 @@
+@use '../vote/thanks-card';
+
+.lead,
+.share {
+  @include thanks-card.rises;
+}
+
+.lead {
+  margin: var(--q-space-11) 0 0;
+  font-size: var(--q-fs-sm-plus);
+  line-height: var(--q-lh-loose);
+}
+
+.share {
+  display: block;
+  margin-top: var(--q-space-8);
+}

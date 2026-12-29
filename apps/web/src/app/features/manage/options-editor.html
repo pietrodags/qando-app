@@ -11,6 +11,13 @@
             </button>
           }
         </div>
+        <!-- An alert, as it may come when the organizer saves: they voted meanwhile elsewhere. -->
+        <p
+          class="vote-goes"
+          role="alert"
+          [innerHTML]="'manage.editor.deletesVote' | transloco"
+          *appUnfold="deletesVote()"
+        ></p>
         <a
           class="leave"
           [routerLink]="['/manage', eventId()]"

@@ -17,7 +17,8 @@ import { OptionsEditor } from './features/manage/options-editor';
 import { NotFoundPage } from './features/not-found/not-found-page';
 import { MyVotes } from './features/vote/my-votes';
 import { ResultsPage } from './features/results/results-page';
-import { VotePage } from './features/vote/vote-page';
+import { OrganizerVotePage } from './features/organizer-vote/organizer-vote-page';
+import { VotingLinkPage } from './features/organizer-vote/voting-link-page';
 
 describe('appRoutes', () => {
   let harness: RouterTestingHarness;
@@ -99,8 +100,15 @@ describe('appRoutes', () => {
     expect(harness.routeNativeElement?.querySelector('app-step-stack')).not.toBeNull();
   });
 
+  it('opens the organizer’s own vote of an event', async () => {
+    await harness.navigateByUrl('/manage/k3Jd9/vote', OrganizerVotePage);
+
+    expect(TestBed.inject(Title).getTitle()).toBe('Votar | qando');
+  });
+
   it('opens the voting page on the event of the participation link', async () => {
-    await harness.navigateByUrl('/vote/k3Jd9', VotePage);
+    await harness.navigateByUrl('/vote/k3Jd9', VotingLinkPage);
+    harness.detectChanges();
 
     TestBed.inject(HttpTestingController).expectOne('/api/public/events/k3Jd9');
     expect(TestBed.inject(Title).getTitle()).toBe('Votar | qando');
@@ -109,7 +117,8 @@ describe('appRoutes', () => {
   it("takes the private link's token and opens the voting page without it in the address", async () => {
     localStorage.clear();
 
-    await harness.navigateByUrl('/vote/k3Jd9/my-vote#t=gnBC8IUdhskzM84pbChyLw', VotePage);
+    await harness.navigateByUrl('/vote/k3Jd9/my-vote#t=gnBC8IUdhskzM84pbChyLw', VotingLinkPage);
+    harness.detectChanges();
 
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
     const read = TestBed.inject(HttpTestingController).expectOne(
@@ -170,7 +179,7 @@ describe('appRoutes', () => {
   });
 
   it('opens the voting page from a private link that lost its token', async () => {
-    await harness.navigateByUrl('/vote/k3Jd9/my-vote', VotePage);
+    await harness.navigateByUrl('/vote/k3Jd9/my-vote', VotingLinkPage);
 
     expect(TestBed.inject(Router).url).toBe('/vote/k3Jd9');
     await expect(TestBed.inject(MyVotes).stored('k3Jd9')).resolves.toEqual({

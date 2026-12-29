@@ -38,6 +38,12 @@ export interface EmailVote {
   cast(vote: CastVoteBody): Promise<CastVote>;
 }
 
+/** `token` lets whoever sends it change the vote. */
+export interface HeldVote {
+  readonly token: string;
+  readonly vote: MyVote;
+}
+
 export type StoredVote =
   | { readonly kind: 'voted'; readonly vote: MyVote }
   | { readonly kind: 'none' }
@@ -93,6 +99,19 @@ export class MyVotes {
    */
   claim(eventId: string, token: string): void {
     this.links.set(eventId, voteTokenSchema.safeParse(token).success ? token : null);
+  }
+
+  /** Until the page takes the link's vote (`stored`), or finds none in it and votes. */
+  openedByLink(eventId: string): boolean {
+    return this.links.has(eventId);
+  }
+
+  /** As `stored`, but for a page that may not send that vote again: rejects when it is unread. */
+  async held(eventId: string): Promise<HeldVote | null> {
+    const token = this.used.get(eventId) ?? readStored(eventId);
+    if (token === null) return null;
+    const vote = await this.voteOf(eventId, token);
+    return vote && { token, vote };
   }
 
   /**
@@ -272,7 +291,8 @@ export class MyVotes {
     this.used.set(eventId, token);
   }
 
-  private release(eventId: string, token: string): void {
+  /** The vote stays in the event, but is no longer this browser's: whoever votes here casts another. */
+  release(eventId: string, token: string): void {
     if (this.used.get(eventId) === token) this.used.delete(eventId);
     if (readStored(eventId) === token) removeStored(eventId);
   }

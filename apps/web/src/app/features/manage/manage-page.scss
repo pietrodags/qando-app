@@ -79,6 +79,12 @@
   vertical-align: text-bottom;
 }
 
+.to-vote {
+  @include controls.raised-pill;
+
+  margin-top: var(--q-space-8);
+}
+
 .foot {
   display: flex;
   align-items: flex-start;

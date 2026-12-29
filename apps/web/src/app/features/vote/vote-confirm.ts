@@ -29,6 +29,8 @@ export class VoteConfirm {
   readonly answers = input.required<Answers>();
   /** As `YYYY-MM-DD`. */
   readonly deadline = input.required<string>();
+  /** The catalogue's key of what the vote does once sent, and until when it can be changed. */
+  readonly editable = input('vote.confirm.editable');
   readonly sending = input(false);
   readonly failure = input<RequestFailure | null>(null);
   readonly back = output();

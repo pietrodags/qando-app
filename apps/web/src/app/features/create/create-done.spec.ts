@@ -132,6 +132,13 @@ describe('CreateDone', () => {
     expect(text('.results strong')).toBe('viernes, 8 de enero de 2027');
   });
 
+  it('opens the organizer’s own vote with "Votar", first', () => {
+    const [vote] = element().querySelectorAll('.both a');
+
+    expect(vote?.textContent.trim()).toBe('Votar');
+    expect(vote?.getAttribute('href')).toBe('/manage/uHuaiU4BzZfa7oUR2OC3QQ/vote');
+  });
+
   it('opens the event’s management page with "Gestionar evento"', () => {
     const manage = Array.from(element().querySelectorAll('a')).find(
       (link) => link.textContent.trim() === 'Gestionar evento',

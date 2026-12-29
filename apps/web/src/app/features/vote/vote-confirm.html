@@ -9,7 +9,7 @@
     <p class="question" [id]="id + '-question'">{{ question() | transloco }}</p>
     <div [id]="id + '-details'">
       <p [innerHTML]="hint() | transloco"></p>
-      <p [innerHTML]="'vote.confirm.editable' | transloco: { deadline: until() }"></p>
+      <p [innerHTML]="editable() | transloco: { deadline: until() }"></p>
     </div>
     <app-failure-notice
       class="error"

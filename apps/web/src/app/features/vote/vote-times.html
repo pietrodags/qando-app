@@ -120,7 +120,7 @@
   role="navigation"
   [(page)]="page"
   [pages]="pageCount()"
-  [backLabel]="'vote.times.back' | transloco"
+  [backLabel]="backLabel() | transloco"
   [turning]="{
     previous: ('vote.times.previousPage' | transloco),
     next: ('vote.times.nextPage' | transloco),

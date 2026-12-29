@@ -716,4 +716,77 @@ describe('MyVotes', () => {
       await expect(sent).resolves.toHaveProperty('updated', false);
     });
   });
+
+  describe('for the organizer', () => {
+    const key = 'qando.voteToken.k3Jd9';
+    const own = 'ownownownownownownowno';
+
+    it('answers the vote this browser holds, with its token', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      const read = httpTesting.expectOne(mine);
+      expect(read.request.headers.get('x-vote-token')).toBe(own);
+      read.flush(vote);
+
+      await expect(held).resolves.toEqual({ token: own, vote });
+    });
+
+    it('answers the vote sent on this page where the browser keeps nothing', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('refused');
+      });
+      const votes = myVotes();
+      const sent = votes.cast('k3Jd9', vote);
+      const token = await answer('k3Jd9');
+      await sent;
+
+      const held = votes.held('k3Jd9');
+      httpTesting.expectOne(mine).flush(vote);
+
+      await expect(held).resolves.toEqual({ token, vote });
+    });
+
+    it('answers none without a token, and asks nothing', async () => {
+      await expect(myVotes().held('k3Jd9')).resolves.toBeNull();
+    });
+
+    it('answers none when the token holds no vote', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      httpTesting.expectOne(mine).flush(null, forbidden);
+
+      await expect(held).resolves.toBeNull();
+    });
+
+    it('fails when the vote cannot be read', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+
+      await expect(held).rejects.toMatchObject({ status: 500 });
+    });
+
+    it('forgets a vote that is no longer the browser’s', async () => {
+      const votes = myVotes();
+      const sent = votes.cast('k3Jd9', vote);
+      const token = await answer('k3Jd9');
+      await sent;
+
+      votes.release('k3Jd9', token);
+
+      expect(localStorage.getItem(key)).toBeNull();
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+    });
+
+    it('knows the event of a private link opened on this page', () => {
+      const votes = myVotes();
+      votes.claim('k3Jd9', own);
+
+      expect(votes.openedByLink('k3Jd9')).toBe(true);
+      expect(votes.openedByLink('other')).toBe(false);
+    });
+  });
 });

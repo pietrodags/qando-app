@@ -6,11 +6,13 @@ import {
   closeVotingEndpoint,
   confirmOptionEndpoint,
   managedEventEndpoint,
+  organizerVoteEndpoint,
   replaceOptionsEndpoint,
   retryEmailEndpoint,
   type EmailState,
   type EmailType,
   type ManagedEvent,
+  type OrganizerVoteBody,
 } from '@qando/contracts';
 import type { ProposedOption } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
@@ -37,22 +39,34 @@ export type ConfirmAnswer =
 
 /**
  * `refused`: the event no longer takes new options (confirmed, closed, cancelled) or this browser
- * no longer manages it; its management page shows which.
+ * no longer manages it; its management page shows which. `ownVoteMeanwhile`: only the organizer has
+ * voted, and the save did not say that their vote goes with the options.
  */
-export type OptionsSave = 'saved' | 'votedMeanwhile' | 'optionsOutdated' | 'refused';
+export type OptionsSave =
+  'saved' | 'votedMeanwhile' | 'ownVoteMeanwhile' | 'optionsOutdated' | 'refused';
+
+/**
+ * An event: nothing was stored, as its options were replaced; it holds the new ones. `refused` as
+ * in `OptionsSave`, of a vote.
+ */
+export type VoteAnswer = 'voted' | 'refused' | ManagedEvent;
 
 export type OptionsLock = 'voted' | 'closed';
 
 /**
- * Null while the options can change. Votes come first: they hold the options whatever the state.
- * The API refuses new options for the same reasons.
+ * Null while the options can change. Votes come first: they hold the options whatever the state,
+ * save the organizer's own, which goes with them. The API refuses new options for the same reasons.
  */
-export function optionsLock({ state, voters }: ManagedEvent): OptionsLock | null {
-  if (voters > 0) return 'voted';
+export function optionsLock({ state, voters, organizerVote }: ManagedEvent): OptionsLock | null {
+  if (voters > (organizerVote === null ? 0 : 1)) return 'voted';
   return state === 'open' ? null : 'closed';
 }
 
 export type RetryAnswer = { readonly kind: 'retried'; readonly email: EmailState } | Management;
+
+interface ManagementHeaders {
+  readonly headers?: { readonly 'x-management-token': string };
+}
 
 /**
  * An `eventId` is the participation ID of the event's link. A request the API turns down because
@@ -64,14 +78,55 @@ export class EventManagement {
   private readonly api = inject(ApiClient);
   private readonly tokens = inject(ManagementTokens);
 
-  async read(eventId: string): Promise<Management> {
+  read(eventId: string): Promise<Management> {
+    return this.readWith(eventId, this.headers(eventId));
+  }
+
+  /**
+   * The event as the account signed in manages it, or null when it does not: whoever holds its
+   * management token alone may be a helper.
+   */
+  async ofSession(eventId: string): Promise<ManagedEvent | null> {
+    const read = await this.readWith(eventId, {});
+    return read.kind === 'managed' ? read.event : null;
+  }
+
+  private async readWith(eventId: string, headers: ManagementHeaders): Promise<Management> {
     try {
       return await this.answer(
-        this.api.send(managedEventEndpoint, { params: { id: eventId }, ...this.headers(eventId) }),
+        this.api.send(managedEventEndpoint, { params: { id: eventId }, ...headers }),
       );
     } catch (error) {
       // A malformed event ID: no link of an event the browser could manage.
       if (error instanceof HttpErrorResponse && error.status === 400) return { kind: 'refused' };
+      throw error;
+    }
+  }
+
+  /**
+   * The organizer's own vote; sent again, it replaces the one before. `heldToken` is of a vote they
+   * had cast as anybody else, which becomes this one.
+   */
+  async vote(
+    eventId: string,
+    votes: OrganizerVoteBody['votes'],
+    heldToken?: string,
+  ): Promise<VoteAnswer> {
+    const held = heldToken === undefined ? {} : { 'x-vote-token': heldToken };
+    try {
+      await this.api.send(organizerVoteEndpoint, {
+        params: { id: eventId },
+        headers: { ...this.headers(eventId).headers, ...held },
+        body: { votes },
+      });
+      return 'voted';
+    } catch (error) {
+      const refused = apiError(organizerVoteEndpoint, error);
+      if (refused?.status === 409 && refused.body.error.code === 'OPTIONS_CHANGED') {
+        const now = await this.read(eventId);
+        return now.kind === 'managed' ? now.event : 'refused';
+      }
+      if (noLongerTaken(error)) return 'refused';
       throw error;
     }
   }
@@ -145,31 +200,36 @@ export class EventManagement {
 
   /**
    * `replacing` holds the IDs of the options the editor started from: unless those are still the
-   * event's, nothing changes. Options the API turns down reject too, as a request that did not get
-   * through.
+   * event's, nothing changes. `deletesVote`: the organizer knows that their own vote goes with
+   * them. Options the API turns down reject too, as a request that did not get through.
    */
   async replaceOptions(
     eventId: string,
     options: readonly ProposedOption[],
     replacing: readonly string[],
+    deletesVote = false,
   ): Promise<OptionsSave> {
     try {
       await this.api.send(replaceOptionsEndpoint, {
         params: { id: eventId },
         ...this.headers(eventId),
-        body: { options: [...options], replacesOptionIds: [...replacing] },
+        body: {
+          options: [...options],
+          replacesOptionIds: [...replacing],
+          ...(deletesVote && { deletesVote }),
+        },
       });
       return 'saved';
     } catch (error) {
       const refused = apiError(replaceOptionsEndpoint, error);
-      if (refused?.status === 409) {
-        const { code } = refused.body.error;
-        if (code === 'VOTES_EXIST') return 'votedMeanwhile';
-        if (code === 'OPTIONS_CHANGED') return 'optionsOutdated';
-        return 'refused';
+      const code = refused?.status === 409 ? refused.body.error.code : null;
+      if (code === 'OPTIONS_CHANGED') return 'optionsOutdated';
+      if (code === 'VOTES_EXIST') {
+        const now = await this.read(eventId);
+        if (now.kind !== 'managed') return 'refused';
+        return optionsLock(now.event) === 'voted' ? 'votedMeanwhile' : 'ownVoteMeanwhile';
       }
-      const status = error instanceof HttpErrorResponse ? error.status : undefined;
-      if (status === 401 || status === 403 || status === 410) return 'refused';
+      if (noLongerTaken(error)) return 'refused';
       throw error;
     }
   }
@@ -203,8 +263,12 @@ export class EventManagement {
     throw error;
   }
 
-  private headers(eventId: string): { headers?: { 'x-management-token': string } } {
+  private headers(eventId: string): ManagementHeaders {
     const token = this.tokens.of(eventId);
     return token === null ? {} : { headers: { 'x-management-token': token } };
   }
+}
+
+function noLongerTaken(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && [401, 403, 409, 410].includes(error.status);
 }

@@ -134,6 +134,29 @@ describe('ManagePage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function voteLink(): HTMLAnchorElement | null {
+    return element().querySelector('a.to-vote');
+  }
+
+  it('leads the organizer to their vote', async () => {
+    await opened({ ...cena, state: 'open' });
+
+    expect(voteLink()?.textContent.trim()).toBe('Votar');
+    expect(voteLink()?.getAttribute('href')).toBe('/manage/k3Jd9/vote');
+  });
+
+  it('leads to the vote already sent, to change it', async () => {
+    await opened({ ...cena, state: 'open', organizerVote: { [cena.options[0]!.id]: 'preferred' } });
+
+    expect(voteLink()?.textContent.trim()).toBe('Cambiar mi voto');
+  });
+
+  it.each(['closed', 'confirmed'] as const)('leads to no vote once %s', async (state) => {
+    await opened({ ...cena, state });
+
+    expect(voteLink()).toBeNull();
+  });
+
   function text(selector: string): string | undefined {
     return element().querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
   }

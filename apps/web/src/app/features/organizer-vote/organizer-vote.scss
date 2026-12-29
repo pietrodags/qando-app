@@ -1,0 +1,22 @@
+@use 'breakpoints' as bp;
+
+.title {
+  margin: var(--q-space-8) 0 0;
+  color: var(--q-text);
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  @include bp.from-tablet {
+    font-size: var(--q-fs-2xl);
+  }
+}
+
+.anonymous {
+  margin: var(--q-space-5) 0 0;
+  font-size: var(--q-fs-sm);
+  line-height: var(--q-lh-normal);
+  text-align: center;
+}

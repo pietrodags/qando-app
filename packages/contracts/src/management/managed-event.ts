@@ -64,11 +64,9 @@ export const managedEventSchema = z
     state: publicEventSchema.shape.state,
     options: z.array(optionSchema).meta({ description: 'In chronological order.' }),
     confirmedOption: optionSchema.nullable(),
-    // This and the organizer's vote are optional while an API that does not answer them may still
-    // be serving the web.
-    voterIdentity: publicEventSchema.shape.voterIdentity.optional(),
+    voterIdentity: publicEventSchema.shape.voterIdentity,
     voters: z.int().min(0).meta({ description: 'How many have voted, the organizer included.' }),
-    organizerVote: castVoteBodySchema.shape.votes.nullable().optional().meta({
+    organizerVote: castVoteBodySchema.shape.votes.nullable().meta({
       description: 'The organizer’s own vote, one state per option ID; null when there is none.',
     }),
     recommendedOptionIds: z.array(z.uuid()).meta({

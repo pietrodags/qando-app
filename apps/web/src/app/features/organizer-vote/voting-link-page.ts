@@ -1,0 +1,107 @@
+import {
+  Component,
+  type Signal,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import type { ManagedEvent } from '@qando/contracts';
+import { Session } from '../../core/auth/session';
+import { markedSignedIn } from '../../core/auth/signed-in-mark';
+import { SignOut } from '../../core/auth/sign-out';
+import { ErrorState } from '../../shared/ui/error-state';
+import { LoadingState } from '../../shared/ui/loading-state';
+import { EventManagement } from '../manage/event-management';
+import { MyVotes } from '../vote/my-votes';
+import { VotePage } from '../vote/vote-page';
+import { OrganizerVote } from './organizer-vote';
+
+interface Asked {
+  readonly eventId: string;
+  /** Undefined until it is known. */
+  readonly organizers: boolean | undefined;
+}
+
+/**
+ * The page of the voting link: the organizer's own vote for the account that owns the event, and
+ * the voting page for everybody else. Only the session tells the organizer: a helper may hold the
+ * event's management token in this browser, and votes as themself.
+ */
+@Component({
+  selector: 'app-voting-link-page',
+  imports: [ErrorState, LoadingState, OrganizerVote, VotePage],
+  styleUrl: './organizer-vote-page.scss',
+  template: `
+    @if (voters()) {
+      <app-vote-page [eventId]="eventId()" />
+    } @else {
+      <main class="page">
+        @if (own.hasValue()) {
+          @if (own.value(); as event) {
+            <app-organizer-vote [event]="event" (leave)="toManagement()" />
+          }
+        } @else if (own.error()) {
+          <app-error-state [error]="own.error()" (retry)="own.reload()" />
+        } @else {
+          <app-loading-state />
+        }
+      </main>
+    }
+  `,
+})
+export class VotingLinkPage {
+  /** The route's parameter of this name. */
+  readonly eventId = input.required<string>();
+
+  private readonly session = inject(Session);
+  private readonly management = inject(EventManagement);
+  private readonly myVotes = inject(MyVotes);
+  private readonly router = inject(Router);
+
+  /** By itself, not read in `own`: a change of the account's name alone asks nothing again. */
+  private readonly email = computed(() => this.session.account()?.email);
+  /**
+   * Its vote is the one meant, whoever is signed in. Read once for each event: the voting page takes
+   * the link's vote away from `MyVotes`.
+   */
+  private readonly byPrivateLink = computed(() => this.myVotes.openedByLink(this.eventId()));
+  protected readonly own = resource({
+    params: () => {
+      const [eventId, email] = [this.eventId(), this.email()];
+      return email === undefined || this.byPrivateLink() ? undefined : { eventId, email };
+    },
+    loader: async ({ params }): Promise<ManagedEvent | null> => {
+      const event = await this.management.ofSession(params.eventId);
+      return event?.state === 'open' ? event : null;
+    },
+  });
+  private readonly organizers = computed<boolean | undefined>(() => {
+    if (this.byPrivateLink()) return false;
+    if (this.own.hasValue()) return this.own.value() !== null;
+    const account = this.session.account();
+    return account === null || (account === undefined && !markedSignedIn()) ? false : undefined;
+  });
+  /** What somebody has half done there stays while another account is asked about. */
+  protected readonly voters: Signal<boolean> = linkedSignal<Asked, boolean>({
+    source: () => ({ eventId: this.eventId(), organizers: this.organizers() }),
+    computation: ({ eventId, organizers }, previous) =>
+      organizers === undefined
+        ? previous?.source.eventId === eventId && previous.value
+        : !organizers,
+  });
+
+  constructor() {
+    // Whoever else wants to vote here signs the organizer out: the voting page comes in its place.
+    inject(SignOut).stayOn({
+      halfDone: () => !this.voters(),
+      signedOut: () => undefined,
+    });
+  }
+
+  protected toManagement(): void {
+    void this.router.navigate(['/manage', this.eventId()]);
+  }
+}

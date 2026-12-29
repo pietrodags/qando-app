@@ -45,18 +45,14 @@ describe('managed event contract', () => {
     expect(managedEventSchema.parse(confirmed)).toEqual(confirmed);
   });
 
-  it('accepts the answer of an API that does not tell the organizer’s vote yet', () => {
-    const { voterIdentity, organizerVote, ...before } = cena;
-    expect([voterIdentity, organizerVote]).not.toContain(undefined);
-    expect(managedEventSchema.parse(before)).toEqual(before);
-  });
-
   it('accepts an event its organizer has not voted in', () => {
     expect(managedEventSchema.parse({ ...cena, organizerVote: null }).organizerVote).toBeNull();
   });
 
   it.each([
     ['an answer of the organizer that is no vote state', { ...cena, organizerVote: { a: 'yes' } }],
+    ['no word of who its voters are', { ...cena, voterIdentity: undefined }],
+    ['no word of the organizer’s vote', { ...cena, organizerVote: undefined }],
     ['an unknown state', { ...cena, state: 'cancelled' }],
     ['a negative vote count', { ...cena, voters: -1 }],
     ['a vote count that is not whole', { ...cena, voters: 1.5 }],
