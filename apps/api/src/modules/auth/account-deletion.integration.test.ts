@@ -19,7 +19,7 @@ import {
   storeConnectedApplication,
 } from '../../test/connected-application.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf } from './auth.js';
 
 const errorOf = (response: request.Response) =>
@@ -87,7 +87,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     await db.delete(verifications);
     const { port } = smtp.server.address() as AddressInfo;
     const log = () => undefined;
-    const auth = createAuth({ db, secret, baseURL: origin, log });
+    const auth = createAuth({ fingerprintOf: testFingerprintOf, db, secret, baseURL: origin, log });
     const codes = emailCodesOf(auth, {
       sendEmail: smtpEmail({
         host: '127.0.0.1',
@@ -173,7 +173,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     );
 
   const cancel = async ({ publicId, managementToken }: SeededEvent) => {
-    const managedEvents = createManagedEvents(db);
+    const managedEvents = createManagedEvents(db, testFingerprintOf);
     const access = await actingOrganizer(managedEvents, publicId, { managementToken });
     if (access.status !== 'granted') throw new Error('The management link should manage it');
     await managedEvents.cancel(access.organizer);
@@ -296,7 +296,13 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
 
   it('does not say it deleted an account that is not there', async () => {
     const { accountDeletion } = emailCodesOf(
-      createAuth({ db, secret, baseURL: origin, log: () => undefined }),
+      createAuth({
+        fingerprintOf: testFingerprintOf,
+        db,
+        secret,
+        baseURL: origin,
+        log: () => undefined,
+      }),
       { sendEmail: () => Promise.resolve(), log: () => undefined },
     );
 

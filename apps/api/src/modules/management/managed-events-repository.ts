@@ -1,5 +1,5 @@
 import type { EmailType } from '@qando/contracts';
-import { and, asc, desc, eq, or } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
 import type { VoteState } from '@qando/domain';
 import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
@@ -10,6 +10,7 @@ import {
   notifications,
   options,
   participations,
+  users,
 } from '../../db/schema.js';
 import {
   dropUnsentVotingClosed,
@@ -17,7 +18,9 @@ import {
   scheduleVotingClosed,
   type EventEmailType,
 } from '../../email/outbox.js';
+import { ballotIn } from '../participations/participations-repository.js';
 import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.js';
+import { organizersAmong, type FingerprintOf } from './organizers-vote-repository.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -43,7 +46,7 @@ function storedEmailOf(row: {
   return { type, status, sentAt };
 }
 
-export function createManagedEvents(db: Database): ManagedEvents {
+export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf): ManagedEvents {
   return {
     async access(participationId, { tokenHash, ownerId }) {
       const [event] = await db
@@ -97,12 +100,14 @@ export function createManagedEvents(db: Database): ManagedEvents {
           closesAt: true,
           publicId: true,
           resultsId: true,
+          voterIdentity: true,
+          organizerEmail: true,
         },
         with: {
           options: { orderBy: asc(options.position) },
           confirmation: { columns: {}, with: { option: true } },
           participations: {
-            columns: {},
+            columns: { byOrganizer: true, emailFingerprint: true },
             with: { votes: { columns: { optionId: true, state: true } } },
           },
         },
@@ -118,13 +123,16 @@ export function createManagedEvents(db: Database): ManagedEvents {
         .where(eq(notifications.eventId, eventId))
         // In the order the type's values are declared: the summary first.
         .orderBy(asc(notifications.type));
-      const { options: offered, confirmation, participations: cast, publicId, ...shown } = event;
+      const { organizerEmail, publicId, ...shared } = event;
+      const { options: offered, confirmation, participations: cast, ...shown } = shared;
+      const own = organizersAmong(cast, fingerprintOf(eventId, organizerEmail));
       return {
         ...shown,
         participationId: publicId,
         options: offered.map(optionFromRow),
         confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,
         votes: cast.map(statesOf),
+        organizerVote: own ? statesOf(own) : null,
         emails: queued.map(storedEmailOf),
       };
     },
@@ -149,23 +157,49 @@ export function createManagedEvents(db: Database): ManagedEvents {
         return deleted.title;
       }),
 
-    change: (work) => db.transaction((tx) => work(changeIn(tx))),
+    change: (work) => db.transaction((tx) => work(changeIn(tx, fingerprintOf))),
   };
 }
 
 const statesOf = ({ votes }: { votes: readonly { optionId: string; state: VoteState }[] }) =>
   Object.fromEntries(votes.map(({ optionId, state }): [string, VoteState] => [optionId, state]));
 
-function changeIn(tx: Transaction): EventChange {
+function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
+  const castIn = async (eventId: string, organizerEmail: string) => {
+    const cast = await tx
+      .select({
+        id: participations.id,
+        byOrganizer: participations.byOrganizer,
+        emailFingerprint: participations.emailFingerprint,
+      })
+      .from(participations)
+      .where(eq(participations.eventId, eventId));
+    return { cast, own: organizersAmong(cast, fingerprintOf(eventId, organizerEmail)) };
+  };
+
   return {
     async lock({ eventId }) {
       // Waits for the votes being stored: they hold the row FOR SHARE.
       const [event] = await tx
-        .select({ timeZone: events.timeZone, state: events.state, closesAt: events.closesAt })
+        .select({
+          timeZone: events.timeZone,
+          state: events.state,
+          closesAt: events.closesAt,
+          voterIdentity: events.voterIdentity,
+          organizerEmail: events.organizerEmail,
+          ownerId: events.ownerId,
+        })
         .from(events)
         .where(eq(events.id, eventId))
         .for('update');
       if (!event) return undefined;
+      // Not joined to the event above: one given to another account while it waited would not be
+      // found.
+      const [owner] = await tx
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, event.ownerId));
+      if (!owner) throw new Error('The event has no owner');
       const offered = await tx
         .select({ id: options.id })
         .from(options)
@@ -175,16 +209,18 @@ function changeIn(tx: Transaction): EventChange {
         .select({ optionId: confirmations.optionId })
         .from(confirmations)
         .where(eq(confirmations.eventId, eventId));
-      const [voter] = await tx
-        .select({ id: participations.id })
-        .from(participations)
-        .where(eq(participations.eventId, eventId))
-        .limit(1);
+      const { timeZone, state, closesAt, voterIdentity } = event;
+      const { cast, own } = await castIn(eventId, event.organizerEmail);
       return {
-        ...event,
+        timeZone,
+        state,
+        closesAt,
+        voterIdentity,
+        organizerName: owner.name,
         optionIds: offered.map(({ id }) => id),
         confirmedOptionId: confirmed?.optionId ?? null,
-        voted: voter !== undefined,
+        organizerVoted: own !== undefined,
+        othersVoted: cast.some((one) => one !== own),
       };
     },
 
@@ -218,12 +254,49 @@ function changeIn(tx: Transaction): EventChange {
     },
 
     async replaceOptions({ eventId }, replacing) {
+      // Deleting the options takes the answers alone: the vote would stay, counted and empty.
+      await tx.delete(participations).where(eq(participations.eventId, eventId));
       await tx.delete(options).where(eq(options.eventId, eventId));
       await tx
         .insert(options)
         .values(
           replacing.map((option, position) => ({ eventId, position, ...optionColumns(option) })),
         );
+    },
+
+    async vote({ eventId }, vote, heldTokenHash) {
+      const [event] = await tx
+        .select({ email: events.organizerEmail, voterIdentity: events.voterIdentity })
+        .from(events)
+        .where(eq(events.id, eventId));
+      if (!event) throw new Error('The event to vote on is gone');
+      const { own } = await castIn(eventId, event.email);
+      const held =
+        heldTokenHash === undefined
+          ? undefined
+          : and(
+              eq(participations.eventId, eventId),
+              eq(participations.editTokenHash, heldTokenHash),
+              isNull(participations.emailFingerprint),
+            );
+      const theirs = own ? eq(participations.id, own.id) : held;
+      const [marked] = theirs
+        ? await tx
+            .update(participations)
+            .set({ byOrganizer: true })
+            .where(theirs)
+            .returning({ id: participations.id })
+        : [];
+      const emailFingerprint =
+        event.voterIdentity === 'verified' ? fingerprintOf(eventId, event.email) : null;
+      const [stored] = marked
+        ? [marked]
+        : await tx
+            .insert(participations)
+            .values({ eventId, byOrganizer: true, emailFingerprint })
+            .returning({ id: participations.id });
+      if (!stored) throw new Error('The vote was not stored');
+      await ballotIn(tx).replace(eventId, stored.id, vote);
     },
   };
 }

@@ -12,7 +12,7 @@ import { emailProofs, events, participations, users, verifications } from '../..
 import type { EmailContent } from '../../email/email.js';
 import { seedEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from '../auth/auth.js';
 import { createParticipations } from './participations-repository.js';
@@ -42,7 +42,7 @@ describe('the voter’s email against PostgreSQL', () => {
   // A new app for each test: its send limits start empty.
   beforeEach(() => {
     const log = (entry: AuthLogEntry) => logged.push(entry);
-    const auth = createAuth({ db, secret, baseURL: origin, log });
+    const auth = createAuth({ fingerprintOf: testFingerprintOf, db, secret, baseURL: origin, log });
     const codes = emailCodesOf(auth, {
       sendEmail: (email) => {
         if (refusing) return Promise.reject(new Error('Mailbox unavailable'));

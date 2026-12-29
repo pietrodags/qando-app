@@ -16,6 +16,7 @@ import {
   testDependencies,
   testSessionCookie,
   testTrustedOrigin,
+  testFingerprintOf,
 } from '../../test/test-dependencies.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
 import { createPublicEvents } from '../public-events/public-events-repository.js';
@@ -91,7 +92,7 @@ describe('POST /api/events against PostgreSQL', () => {
       ...testDependencies({ now: morning }),
       newEvents: createNewEvents(db, () => morning),
       publicEvents: createPublicEvents(db),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
     });
 
   const createAs = (accountId: string, body: unknown, token = newCapabilityToken()) =>

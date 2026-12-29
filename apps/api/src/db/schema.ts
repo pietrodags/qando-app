@@ -407,7 +407,13 @@ export const participations = pgTable(
       .references(() => events.id, { onDelete: 'cascade' }),
     /** Null on anonymous events. */
     name: text('name'),
-    editTokenHash: text('edit_token_hash').notNull().unique(),
+    /** Null only for a vote its organizer cast, which their credentials reach instead. */
+    editTokenHash: text('edit_token_hash').unique(),
+    /**
+     * It may be false for a vote its organizer cast through the participation link: in an event
+     * that asks for the email, the fingerprint tells that it is theirs.
+     */
+    byOrganizer: boolean('by_organizer').notNull().default(false),
     /** Null unless the event asks for the email (`voterFingerprints`), which is stored nowhere. */
     emailFingerprint: text('email_fingerprint'),
     createdAt: createdAt(),
@@ -416,6 +422,13 @@ export const participations = pgTable(
   (table) => [
     unique('participations_id_event_unique').on(table.id, table.eventId),
     unique('participations_event_email_unique').on(table.eventId, table.emailFingerprint),
+    uniqueIndex('participations_one_by_organizer')
+      .on(table.eventId)
+      .where(sql`${table.byOrganizer}`),
+    check(
+      'participations_reachable',
+      sql`${table.editTokenHash} IS NOT NULL OR ${table.byOrganizer}`,
+    ),
   ],
 );
 

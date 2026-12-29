@@ -16,7 +16,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import {
   authorizationServerOf,
   connectionRequestsOf,
@@ -63,6 +63,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,
@@ -96,7 +97,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     const dependencies = testDependencies();
     app = createApp({
       ...dependencies,
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       participations: createParticipations(db),
       results: createEventResults(db),
       newEvents: createNewEvents(db, dependencies.now),

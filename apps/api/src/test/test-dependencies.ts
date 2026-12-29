@@ -8,6 +8,7 @@ import type {
   StoredParticipation,
 } from '../modules/participations/participations.js';
 import type { ManagedEvents, StoredManagedEvent } from '../modules/management/managed-events.js';
+import { voterFingerprints } from '../modules/participations/voter-fingerprints.js';
 import type { PublicEventLookup } from '../modules/public-events/public-events.js';
 import type { ResultsLookup, StoredOrganizerEvent } from '../modules/results/read-results.js';
 
@@ -52,6 +53,8 @@ export interface TestState {
   emailProofs?: TestEmailProof[];
   now?: Date;
 }
+
+export const testFingerprintOf = voterFingerprints('a secret of the tests');
 
 /** The name of the fake session cookie: `<name>=<account ID>` signs that account in. */
 export const testSessionCookie = 'test-session';
@@ -136,6 +139,7 @@ export function testDependencies({
       redeem: () => Promise.reject(new Error('No voter tries a code in this test')),
     },
     derivationSecret: 'the secret of the unit tests',
+    fingerprintOf: testFingerprintOf,
     connectedApplications: {
       of: () => Promise.reject(new Error('No connected application is read in this test')),
       disconnect: () => Promise.reject(new Error('No application is disconnected in this test')),
@@ -285,13 +289,18 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
           const found = stored.get(eventId);
           if (found?.status !== 'found') return Promise.resolve(undefined);
           const { options, confirmedOption, timeZone, state, closesAt, votes } = found.event;
+          const { voterIdentity, organizerVote } = found.event;
+          const organizerVoted = organizerVote !== null;
           return Promise.resolve({
             timeZone,
             state,
             closesAt,
             optionIds: options.map(({ id }) => id),
             confirmedOptionId: confirmedOption?.id ?? null,
-            voted: votes.length > 0,
+            voterIdentity,
+            organizerName: 'Ana',
+            organizerVoted,
+            othersVoted: votes.length > (organizerVoted ? 1 : 0),
           });
         },
         votes: ({ eventId }) => {
@@ -331,7 +340,18 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
           const found = stored.get(eventId);
           if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
           const options = replacing.map((option) => ({ id: randomUUID(), ...option }));
-          stored.set(eventId, { ...found, event: { ...found.event, options, votes: [] } });
+          stored.set(eventId, {
+            ...found,
+            event: { ...found.event, options, votes: [], organizerVote: null },
+          });
+          return Promise.resolve();
+        },
+        vote: ({ eventId }, { votes: organizerVote }) => {
+          const found = stored.get(eventId);
+          if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
+          const others = found.event.votes.filter((cast) => cast !== found.event.organizerVote);
+          const votes = [...others, organizerVote];
+          stored.set(eventId, { ...found, event: { ...found.event, votes, organizerVote } });
           return Promise.resolve();
         },
       }),

@@ -8,6 +8,7 @@ import type { SendEmail } from '../../email/email.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createAuth, emailCodesOf, type EmailCodes } from './auth.js';
+import { testFingerprintOf } from '../../test/test-dependencies.js';
 
 const secret = 'test-secret-for-the-integration-tests-only-0123456789';
 const baseURL = 'http://localhost:4200';
@@ -47,7 +48,7 @@ describe('email codes served by two processes over one database', () => {
     pools.push(own);
     const db = createDatabase(own);
     const log = () => undefined;
-    const auth = createAuth({ db, secret, baseURL, log });
+    const auth = createAuth({ fingerprintOf: testFingerprintOf, db, secret, baseURL, log });
     await auth.started();
     return emailCodesOf(auth, { sendEmail, log });
   }

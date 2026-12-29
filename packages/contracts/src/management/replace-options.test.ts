@@ -24,6 +24,12 @@ describe('replace options contract', () => {
     expect(replaceOptionsBodySchema.parse(body).replacesOptionIds).toEqual([july6, july10]);
   });
 
+  it('may let the organizer’s own vote go with the options, never the opposite', () => {
+    const body = { options: [july11], replacesOptionIds: [july6], deletesVote: true };
+    expect(replaceOptionsBodySchema.parse(body)).toEqual(body);
+    expect(replaceOptionsBodySchema.safeParse({ ...body, deletesVote: false }).success).toBe(false);
+  });
+
   it.each([
     ['no options', { replacesOptionIds: [july6] }],
     ['no options replaced', { options: [july11] }],

@@ -13,6 +13,7 @@ import {
   testDependencies,
   testSessionCookie,
   testTrustedOrigin,
+  testFingerprintOf,
 } from '../../test/test-dependencies.js';
 import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
@@ -66,7 +67,7 @@ describe('GET /api/events/:id against PostgreSQL', () => {
   const appOn = (on: Database, logError = testDependencies().logError) =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(on),
+      managedEvents: createManagedEvents(on, testFingerprintOf),
       now: () => beforeDeadline,
       logError,
     });
@@ -97,7 +98,9 @@ describe('GET /api/events/:id against PostgreSQL', () => {
         },
       ],
       confirmedOption: null,
+      voterIdentity: 'named',
       voters: 2,
+      organizerVote: null,
       recommendedOptionIds: [july10],
       participationId: seeded.publicId,
       resultsId: seeded.resultsId,
@@ -152,7 +155,7 @@ describe('GET /api/events/:id against PostgreSQL', () => {
       request(
         createApp({
           ...testDependencies(),
-          managedEvents: createManagedEvents(db),
+          managedEvents: createManagedEvents(db, testFingerprintOf),
           now: () => now,
         }),
       )
@@ -272,7 +275,7 @@ describe('POST /api/events/:id/confirmation against PostgreSQL', () => {
   const app = (now = beforeDeadline) =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
       participations: createParticipations(db),
       now: () => now,
@@ -452,7 +455,7 @@ describe('POST /api/events/:id/emails/:type/retry against PostgreSQL', () => {
   ) => {
     const app = createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       now: () => beforeDeadline,
     });
     const sent = request(app).post(`/api/events/${encodeURIComponent(id)}/emails/${type}/retry`);
@@ -592,7 +595,7 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
   const app = () =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
       participations: createParticipations(db),
       results: createEventResults(db),
@@ -822,7 +825,7 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
   const app = (now = beforeDeadline) =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
       participations: createParticipations(db),
       now: () => now,
@@ -1040,7 +1043,7 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
   const app = (now = beforeDeadline) =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
       participations: createParticipations(db),
       now: () => now,

@@ -12,7 +12,7 @@ import { sessions, users } from '../../db/schema.js';
 import { smtpEmail } from '../../email/email.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { markSet } from '../../test/signed-in-mark.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from './auth.js';
 
 const errorOf = (response: request.Response) =>
@@ -85,7 +85,13 @@ describe('sign-in by email code against PostgreSQL and an SMTP server', () => {
   // A new app for each test: its send limits (per email and per client address) start empty.
   beforeEach(() => {
     const { port } = smtp.server.address() as AddressInfo;
-    const auth = createAuth({ db, secret, baseURL: origin, log: (entry) => logged.push(entry) });
+    const auth = createAuth({
+      fingerprintOf: testFingerprintOf,
+      db,
+      secret,
+      baseURL: origin,
+      log: (entry) => logged.push(entry),
+    });
     app = createApp({
       ...testDependencies(),
       sessions: sessionsOf(auth),

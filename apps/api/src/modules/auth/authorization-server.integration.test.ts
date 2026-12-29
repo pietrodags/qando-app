@@ -40,7 +40,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import {
   authorizationServerOf,
@@ -77,6 +77,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,
@@ -612,6 +613,7 @@ describe('the authorization server for applications, against PostgreSQL', () => 
         const asked = await requestFor(claude, cookie);
         // Another process of the API, as after a deployment: it holds no document in memory.
         const restarted = createAuth({
+          fingerprintOf: testFingerprintOf,
           db,
           secret,
           baseURL: origin,

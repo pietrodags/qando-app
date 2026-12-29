@@ -31,6 +31,10 @@ export const replaceOptionsBodySchema = z
       description:
         'The IDs of the options the editor started from: unless they are the event’s current ones, nothing changes (`OPTIONS_CHANGED`), so a save from an outdated list never undoes another.',
     }),
+    deletesVote: z.literal(true).optional().meta({
+      description:
+        'The organizer knows that their own vote, the only one, goes with the options it answers. Without it such a vote keeps them, as anybody else’s always does (`VOTES_EXIST`).',
+    }),
   })
   .meta({
     id: 'ReplaceOptions',
@@ -53,7 +57,8 @@ export const optionsRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 
 export const votesExistSchema = errorBodySchema('VOTES_EXIST', {}).meta({
   id: 'VotesExist',
-  description: 'Someone has voted: the options can no longer change.',
+  description:
+    'Someone has voted: the options can no longer change, unless only the organizer has and the request says `deletesVote`.',
 });
 
 export const optionsConflictSchema = z
@@ -68,7 +73,7 @@ export const replaceOptionsEndpoint = defineEndpoint({
   method: 'put',
   path: '/api/events/{id}/options',
   summary:
-    'Replaces every option of an event while voting is open and nobody has voted; the links stay the same',
+    'Replaces every option of an event while voting is open and nobody but its organizer has voted; the links stay the same',
   tags: ['management'],
   params: managedEventEndpoint.params,
   headers: managedEventEndpoint.headers,

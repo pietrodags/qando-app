@@ -30,7 +30,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import {
   authorizationServerOf,
@@ -64,6 +64,7 @@ describe('"Apps conectadas", against PostgreSQL', () => {
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,

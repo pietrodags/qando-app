@@ -30,7 +30,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import {
   authorizationServerOf,
   connectionRequestsOf,
@@ -65,6 +65,7 @@ describe('who may call the connector, against PostgreSQL', () => {
     await runMigrations(pool);
     db = createDatabase(pool);
     auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db,
       secret,
       baseURL: origin,
@@ -192,6 +193,7 @@ describe('who may call the connector, against PostgreSQL', () => {
       await db.insert(signingKeys).values({ ...key!, id: second });
       // A process started now, which reads both keys: the one of the other tests read them before.
       const started = createAuth({
+        fingerprintOf: testFingerprintOf,
         db,
         secret,
         baseURL: origin,

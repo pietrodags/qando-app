@@ -9,7 +9,11 @@ import { runMigrations } from '../../db/migrate.js';
 import { events, users } from '../../db/schema.js';
 import { seedEvent, type EventSeed, type SeededEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies, testSessionCookie } from '../../test/test-dependencies.js';
+import {
+  testDependencies,
+  testSessionCookie,
+  testFingerprintOf,
+} from '../../test/test-dependencies.js';
 import { createManagedEvents } from './managed-events-repository.js';
 
 // Voting on "Cena de verano" closes at the end of 1 July in Madrid.
@@ -83,7 +87,7 @@ describe('GET /api/me/events against PostgreSQL', () => {
   const myEvents = (accountId: string | undefined, now = beforeDeadline) => {
     const app = createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       now: () => now,
     });
     const sent = request(app).get('/api/me/events');

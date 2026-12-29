@@ -3,6 +3,7 @@ import { decisionFacts, type EventState } from '@qando/domain';
 import {
   actingOrganizer,
   refusalSinceTheCheck,
+  type ActingOrganizer,
   type ManagedEvents,
   type ManagementCredentials,
   type ManagementRefusal,
@@ -21,7 +22,21 @@ export async function readManagedEvent(
 ): Promise<ManagedEventReading> {
   const access = await actingOrganizer(managedEvents, participationId, credentials);
   if (access.status !== 'granted') return access;
-  const event = await managedEvents.event(access.organizer);
+  return readAsOrganizer(managedEvents, access.organizer, participationId, credentials, now);
+}
+
+/**
+ * For whoever has just changed the event: their change is stored, and their credentials may no
+ * longer be good, as their account may have given its events to another since (`moveAccountTo`).
+ */
+export async function readAsOrganizer(
+  managedEvents: ManagedEvents,
+  organizer: ActingOrganizer,
+  participationId: string,
+  credentials: ManagementCredentials,
+  now: () => Date,
+): Promise<ManagedEventReading> {
+  const event = await managedEvents.event(organizer);
   if (!event) return refusalSinceTheCheck(managedEvents, participationId, credentials);
   return { status: 'found', event: managedEventOf(event, now()) };
 }

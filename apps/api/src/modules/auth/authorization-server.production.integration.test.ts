@@ -8,7 +8,7 @@ import type { ErrorLogEntry } from '../../http/error-boundary.js';
 import { runMigrations } from '../../db/migrate.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { publishedApplications } from '../../test/published-application.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { authorizationServerOf, createAuth } from './auth.js';
 
 // The sign-in library limits requests by itself only in production, and decides so when it is
@@ -37,6 +37,7 @@ describe('the authorization server with the sign-in library loaded as in product
     pool = new pg.Pool({ connectionString: database.url });
     await runMigrations(pool);
     const auth = createAuth({
+      fingerprintOf: testFingerprintOf,
       db: createDatabase(pool),
       secret: 'test-secret-for-the-integration-tests-only-0123456789',
       baseURL: 'http://localhost:4200',
