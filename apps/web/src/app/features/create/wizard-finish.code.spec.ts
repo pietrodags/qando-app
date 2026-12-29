@@ -1081,11 +1081,11 @@ describe('WizardFinish, "Crear" with a code', () => {
       }
 
       /** `httpTesting.verify` fails a code sent. */
-      function expectTheEmailAskedAnew(): void {
+      function expectTheEmailAskedAnew(sent = [true, false]): void {
         expect(code()).toBeNull();
         expect(emailField()?.value).toBe('');
         expect(alerts()).toEqual([]);
-        expect(sending).toEqual([true, false]);
+        expect(sending).toEqual(sent);
         expect(createdEvents).toEqual([]);
       }
 
@@ -1147,21 +1147,17 @@ describe('WizardFinish, "Crear" with a code', () => {
         expectTheEmailAskedAnew();
       });
 
-      it('sends no code when the sign-out was asked just before "Crear"', async () => {
+      it('sends neither the event nor a code when the sign-out was asked just before "Crear"', async () => {
         await render({ account: ana });
         await click(button('Cerrar sesión'));
         const asked = httpTesting.expectOne(signOut);
         await click(button('Crear'));
 
-        signedOutAnswer(httpTesting.expectOne(createRequest));
-        await pass();
-        const again = httpTesting.expectOne(session);
+        httpTesting.expectNone(createRequest);
         asked.flush({ signedOut: true });
         await pass();
-        again.flush(null);
-        await pass();
 
-        expectTheEmailAskedAnew();
+        expectTheEmailAskedAnew([]);
       });
 
       it('sends no code while the sign-out asked in another tab is not answered', async () => {
