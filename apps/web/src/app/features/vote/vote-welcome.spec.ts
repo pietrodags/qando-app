@@ -603,10 +603,20 @@ describe('VoteWelcome', () => {
       const fixture = await renderAsking(empty);
       fixture.componentRef.setInput('name', name);
       await fixture.whenStable();
+      nameField(fixture)?.blur();
 
       fixture.componentInstance.focusFirstEmpty();
 
       expect(document.activeElement).toBe(field(fixture));
+    });
+
+    it('leaves the cursor where the person has put it', async () => {
+      const fixture = await renderAsking(empty);
+      emailField(fixture)?.focus();
+
+      fixture.componentInstance.focusFirstEmpty();
+
+      expect(document.activeElement).toBe(emailField(fixture));
     });
 
     it('reads the email confirmed', async () => {
@@ -626,7 +636,9 @@ describe('VoteWelcome', () => {
         fixture.componentRef.setInput('email', empty);
       });
 
-      choice(fixture, /Cambiar email/).click();
+      const change = choice(fixture, /Cambiar email/);
+      change.focus();
+      change.click();
       await fixture.whenStable();
 
       expect(asked).toBe(1);

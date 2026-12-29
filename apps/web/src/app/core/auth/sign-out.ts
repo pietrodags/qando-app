@@ -1,4 +1,4 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { Toaster } from '../../shared/ui/toast';
@@ -7,7 +7,10 @@ import { Session } from './session';
 export interface HalfDonePage {
   /** Asked before the session ends: what the page shows may go with it. */
   halfDone(): boolean;
-  /** The session has ended, and the focus went with the account menu: the page takes it. */
+  /**
+   * The session has ended, and the focus goes with the account menu as it is next drawn: the page
+   * then takes it, unless the person has put it elsewhere meanwhile.
+   */
   signedOut(): void;
 }
 
@@ -19,9 +22,9 @@ export class SignOut {
   private readonly toaster = inject(Toaster);
   private readonly transloco = inject(TranslocoService);
 
-  private readonly asking = signal(false);
+  private readonly asked = signal<Promise<boolean> | null>(null);
   /** Meanwhile the session stands: what is sent is still the account's. */
-  readonly onItsWay = this.asking.asReadonly();
+  readonly onItsWay = computed<boolean>(() => this.asked() !== null);
   private page: HalfDonePage | null = null;
 
   /**
@@ -35,24 +38,31 @@ export class SignOut {
     });
   }
 
-  /** Stays on the page. False when the session could not be ended, or its answer was lost. */
-  async ask(): Promise<boolean> {
-    this.asking.set(true);
-    const signedOut = await this.session.signOut().then(
-      () => true,
-      () => false,
-    );
-    this.asking.set(false);
-    const said = signedOut ? 'shell.signedOut' : 'shell.signOutFailed';
-    this.toaster.show(this.transloco.translate(said));
-    return signedOut;
+  /**
+   * Stays on the page. False when the session could not be ended, or its answer was lost. Asked
+   * again before the answer, it is the same one.
+   */
+  ask(): Promise<boolean> {
+    const asked = this.asked() ?? this.end();
+    this.asked.set(asked);
+    return asked;
   }
 
-  /** Once the session has ended goes to the home page, save from one with something half done. */
   async askFromMenu(): Promise<void> {
     const page = this.page?.halfDone() ? this.page : null;
     if (!(await this.ask())) return;
     if (page && page === this.page) page.signedOut();
     else await this.router.navigateByUrl('/');
+  }
+
+  private async end(): Promise<boolean> {
+    const signedOut = await this.session.signOut().then(
+      () => true,
+      () => false,
+    );
+    this.asked.set(null);
+    const said = signedOut ? 'shell.signedOut' : 'shell.signOutFailed';
+    this.toaster.show(this.transloco.translate(said));
+    return signedOut;
   }
 }

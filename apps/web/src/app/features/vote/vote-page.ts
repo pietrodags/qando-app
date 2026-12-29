@@ -11,7 +11,6 @@ import {
   linkedSignal,
   resource,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -26,6 +25,7 @@ import { type CodeActions, CodeStep } from '../../shared/ui/code-step';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { Swap } from '../../shared/ui/motion';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
@@ -100,6 +100,7 @@ export class VotePage {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly signingOut = inject(SignOut);
+  private readonly pageFocus = inject(PageFocus);
 
   protected readonly event = apiResource(publicEventEndpoint, () => ({ id: this.eventId() }));
   /** Never fails: `MyVotes` answers `unread` when the API cannot. */
@@ -226,7 +227,7 @@ export class VotePage {
     source: () => ({
       voter: this.voterEmail.voter(),
       shown: this.voterEmail.shown(),
-      chosen: this.sending() || this.code() !== null || this.step() !== 1,
+      chosen: this.sending() !== null || this.code() !== null || this.step() !== 1,
       vote: this.voterEmail.vote()?.name,
       account: this.accountName(),
     }),
@@ -262,8 +263,8 @@ export class VotePage {
       return stays ? previous.value : offered.name;
     },
   });
-  /** Whose vote was last sent: also when its answer was lost, as it may be stored. */
-  private readonly sentBy = signal<Voter | null>(null);
+  /** Who has sent a vote: also when its answer was lost, as it may be stored. */
+  private readonly senders = new WeakSet<Voter>();
   /**
    * Those marked stay as the account signs out, as they may be of whoever asked for it; not those
    * of a vote it has or has sent, which nobody else is to see.
@@ -282,15 +283,16 @@ export class VotePage {
       const before = previous.source;
       const signedOut =
         voter !== before.voter && voter.eventId === before.voter.eventId && voter.account === null;
-      const unsent = before.vote === null && untracked(this.sentBy) !== before.voter;
+      const unsent = before.vote === null && !this.senders.has(before.voter);
       return resumed(ids, signedOut && unsent ? previous.value : {});
     },
   });
   /** Leaving the step by its tab closes the confirmation. */
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
-  private readonly sending = signal(false);
-  /** While the session is being ended a choice would send the vote as the account's. */
-  protected readonly locked = computed<boolean>(() => this.sending() || this.signingOut.onItsWay());
+  private readonly sending = signal<'email' | 'vote' | null>(null);
+  protected readonly locked = computed<boolean>(
+    () => this.sending() !== null || this.signingOut.onItsWay(),
+  );
   private readonly failed = signal<{
     readonly voter: Voter;
     readonly way: Way;
@@ -319,7 +321,8 @@ export class VotePage {
   constructor() {
     this.signingOut.stayOn({
       // A vote on its way may be stored: there is nothing left to go on with.
-      halfDone: () => !this.sending() && !this.thanks() && !this.ended() && !this.notFound(),
+      halfDone: () =>
+        this.sending() !== 'vote' && !this.thanks() && !this.ended() && !this.notFound(),
       signedOut: () => {
         this.focusSignedOut();
       },
@@ -362,7 +365,7 @@ export class VotePage {
     const voter = this.voterEmail.voter();
     // Read before the session may be found ended, which leaves the account's vote behind.
     const late = this.voterEmail.vote() ? 'lateEdit' : 'lateVote';
-    this.sending.set(true);
+    this.sending.set(choice === 'quick' ? 'vote' : 'email');
     this.refusedFor.set(null);
     this.failed.set(null);
     try {
@@ -374,7 +377,7 @@ export class VotePage {
       const still = isEmailOf(voter, this.voterEmail.shown());
       await this.refuse(still ? this.voterEmail.voter() : voter, error, late);
     } finally {
-      this.sending.set(false);
+      this.sending.set(null);
     }
   }
 
@@ -389,6 +392,7 @@ export class VotePage {
 
   protected async signOut(): Promise<void> {
     const [pressed, eventId] = [document.activeElement, this.eventId()];
+    this.pageFocus.asked();
     if (await this.signingOut.ask()) this.focusSignedOut();
     else this.focusAgain(pressed, eventId);
   }
@@ -396,7 +400,7 @@ export class VotePage {
   private focusSignedOut(): void {
     this.onceRendered(() => {
       if (this.asksEmail()) this.welcome()?.focusFirstEmpty();
-      else this.steps()?.focusCard();
+      else if (document.activeElement === document.body) this.steps()?.focusCard();
     });
   }
 
@@ -473,8 +477,9 @@ export class VotePage {
     if (!this.event.hasValue()) return;
     const named = this.event.value().voterIdentity !== 'anonymous';
     const voter = this.voterEmail.voter();
-    this.sending.set(true);
-    this.sentBy.set(voter);
+    const mayBeStored = this.senders.has(voter);
+    this.sending.set('vote');
+    this.senders.add(voter);
     this.failed.set(null);
     this.refusedFor.set(null);
     try {
@@ -485,6 +490,7 @@ export class VotePage {
       this.sent.set({ voter, link, updated });
     } catch (error) {
       const code = refusalCode(error);
+      if (code === 'RATE_LIMITED' && !mayBeStored) this.senders.delete(voter);
       if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
       else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
       else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
@@ -492,7 +498,7 @@ export class VotePage {
         this.failed.set({ voter, way, error });
       }
     } finally {
-      this.sending.set(false);
+      this.sending.set(null);
     }
   }
 
@@ -545,6 +551,7 @@ export class VotePage {
       const event = await this.api.send(publicEventEndpoint, { params: { id: voter.eventId } });
       if (voter !== this.voterEmail.voter()) return;
       this.event.set(event);
+      this.senders.delete(voter);
       this.refusedFor.set('optionsChanged');
       this.confirming.set(false);
       this.step.set(way === 'quick' ? 1 : 2);

@@ -118,7 +118,6 @@ test('whoever is signed in ends the session by the keyboard, to the first empty 
   await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
 });
 
-/** From the calendar, where the account signed in has gone. */
 async function signOutFromMenu(page: Page): Promise<void> {
   await page.getByRole('button', { name: CHOOSE }).press('Enter');
   await expect(page.getByRole('region', { name: 'paso 2' })).toBeFocused();

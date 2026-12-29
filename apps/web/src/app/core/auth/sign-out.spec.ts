@@ -83,6 +83,31 @@ describe('SignOut', () => {
     expect(signingOut.onItsWay()).toBe(false);
   });
 
+  it('is asked once, however many times it is pressed before the answer', async () => {
+    page();
+    const signingOut = TestBed.inject(SignOut);
+
+    const asked = [signingOut.askFromMenu(), signingOut.ask(), signingOut.askFromMenu()];
+    answer();
+    await Promise.all(asked);
+
+    await expect(asked[1]).resolves.toBe(true);
+    expect(url()).toBe('/vote/k3Jd9');
+    expect(signingOut.onItsWay()).toBe(false);
+  });
+
+  it('is asked again after one that failed', async () => {
+    const signingOut = TestBed.inject(SignOut);
+    const failing = signingOut.ask();
+    answer(500);
+    await failing;
+
+    const again = signingOut.ask();
+    answer();
+
+    await expect(again).resolves.toBe(true);
+  });
+
   describe('from the account menu', () => {
     async function fromMenu(status = 200, meanwhile: () => void = () => undefined): Promise<void> {
       const asking = TestBed.inject(SignOut).askFromMenu();

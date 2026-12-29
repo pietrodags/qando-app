@@ -1,6 +1,8 @@
 import {
   Component,
+  Injector,
   type WritableSignal,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -55,6 +57,7 @@ export class CreatePage {
   private readonly drafts = inject(WizardDrafts);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
   private readonly opening = this.drafts.opening();
   protected readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
@@ -106,7 +109,7 @@ export class CreatePage {
       signedOut: () => {
         const finish = this.finishStep();
         if (finish) finish.signedOut();
-        else this.stack()?.focusCard();
+        else this.focusCardIfFree();
       },
     });
     effect(() => {
@@ -126,6 +129,15 @@ export class CreatePage {
         code: this.code(),
       });
     });
+  }
+
+  private focusCardIfFree(): void {
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.stack()?.focusCard();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected showSummary(shown: boolean): void {
