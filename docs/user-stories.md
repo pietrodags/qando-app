@@ -244,7 +244,7 @@ Nothing else is kept; the title is already public through the participation link
 **Acceptance criteria**
 1. A participant marks options, chooses one preferred, confirms and sees the thank-you screen. The vote appears in the organizer's results.
 2. Reopening the link in the same browser shows the previous answers; changing one and confirming updates the results without a second voter.
-3. The private edit link opens the same vote on another browser.
+3. The private edit link opens the same vote on another browser. When that vote cannot be read, the page shows no way to vote, only "No se ha podido cargar" with "Reintentar", also after a reload.
 4. After the deadline the voting page shows "Votación cerrada" and no options to vote.
 5. A confirmed event shows "Fecha confirmada: …" without counts.
 6. A participant who asks `privacidad@qando.app` to delete their vote, sending their "Editar mi voto" link (or the event's link and their name), has it deleted by hand with a script: the vote leaves the results, the same browser opens the voting page with no vote, and the private link shows "No encontramos ningún voto con este enlace." A name alone deletes a vote only when no other vote of the event has it, and never on an anonymous event. In an event that asks for the email, the participant writes from that email and sends the event's link.
