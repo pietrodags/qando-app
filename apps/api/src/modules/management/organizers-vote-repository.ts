@@ -31,6 +31,7 @@ export async function moveOrganizersVote(
   fingerprintOf: FingerprintOf,
 ): Promise<void> {
   const [left, taken] = [fingerprintOf(eventId, from), fingerprintOf(eventId, to)];
+  if (left === taken) return;
   const [stays, ...others] = await tx
     .select({ id: participations.id, emailFingerprint: participations.emailFingerprint })
     .from(participations)

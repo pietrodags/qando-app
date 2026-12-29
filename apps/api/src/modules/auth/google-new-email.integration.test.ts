@@ -232,41 +232,50 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     });
 
     it.each([
-      ['the new email, in an event of the old one', before, [before, today] as const],
-      ['the old email, in an event of the old one', before, [today, before] as const],
-      ['the new email, in an event of the new one', today, [before, today] as const],
-      ['the old email, in an event of the new one', today, [today, before] as const],
-    ])(
-      'of a vote of each email, the last one sent stays: %s',
-      async (_case, organizer, inOrder) => {
-        if (organizer === today) await signedInCookie(auth, today);
-        const cena = await organize(organizer, 'Cena', 'verified');
-        const tokens = { [before]: newCapabilityToken(), [today]: newCapabilityToken() };
-        for (const email of inOrder) await votes(cena.publicId, { [email]: tokens[email] });
-
-        await signIn(renamed);
-
-        expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
-        expect((await organizersVote(cena)).organizerVote).not.toBeNull();
-        expect((await readWith(cena.publicId, tokens[today])).body).toMatchObject({
-          name: inOrder[1],
-        });
-        expect((await readWith(cena.publicId, tokens[before])).status).toBe(403);
-      },
-    );
-
-    it('the vote cast with the old email in an event of the account that had the new one is theirs too', async () => {
-      await signedInCookie(auth, today);
-      const cena = await organize(today, 'Cena', 'verified');
-      const token = newCapabilityToken();
-      await votes(cena.publicId, { [before]: token });
+      ['the new email', [before, today] as const],
+      ['the old email', [today, before] as const],
+    ])('of a vote of each email, the last one sent stays: %s', async (_case, inOrder) => {
+      const cena = await organize(before, 'Cena', 'verified');
+      const tokens = { [before]: newCapabilityToken(), [today]: newCapabilityToken() };
+      for (const email of inOrder) await votes(cena.publicId, { [email]: tokens[email] });
 
       await signIn(renamed);
 
       expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
       expect((await organizersVote(cena)).organizerVote).not.toBeNull();
-      expect((await voteOf(cena.publicId, today))?.vote.name).toBe(before);
-      expect((await readWith(cena.publicId, token)).status).toBe(403);
+      expect((await readWith(cena.publicId, tokens[today])).body).toMatchObject({
+        name: inOrder[1],
+      });
+      expect((await readWith(cena.publicId, tokens[before])).status).toBe(403);
+    });
+
+    it('in an event of the account that had the new one, the old email’s vote may be of whoever has it now, and stays theirs', async () => {
+      await signedInCookie(auth, today);
+      const cena = await organize(today, 'Cena', 'verified');
+      const tokens = { [today]: newCapabilityToken(), [before]: newCapabilityToken() };
+      await votes(cena.publicId, tokens);
+
+      await signIn(renamed);
+
+      expect(await organizersVote(cena)).toMatchObject({ voters: 2 });
+      for (const email of [today, before] as const) {
+        expect((await readWith(cena.publicId, tokens[email])).body).toMatchObject({ name: email });
+      }
+    });
+
+    it('another way of writing the same mailbox takes the vote from no browser that had confirmed it', async () => {
+      const [old, current] = ['ana@googlemail.com', 'ana@gmail.com'];
+      const person: GooglePerson = { sub: '1002', email: old, email_verified: true };
+      await signIn(person);
+      const cena = await organize(old, 'Cena', 'verified');
+      const token = newCapabilityToken();
+      await votes(cena.publicId, { [old]: token });
+
+      const back = await signIn({ ...person, email: current });
+
+      expect(await accountIn(cookiesOf(back))).toMatchObject({ email: current });
+      expect(await organizersVote(cena)).toMatchObject({ voters: 1 });
+      expect((await readWith(cena.publicId, token)).status).toBe(200);
     });
 
     it('the votes of others are left as they were', async () => {

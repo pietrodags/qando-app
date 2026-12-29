@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { accounts, cancelledEvents, events, users } from '../../db/schema.js';
 import { readdressUnsent } from '../../email/outbox.js';
 import { deleteWithTheirAccess } from './delete-account.js';
@@ -11,9 +11,9 @@ import type { Queries } from './whole-requests.js';
 
 /**
  * Puts a new account in the place of this one, with `email`, which the caller knows to be the
- * person's today: its Google account, its events, its votes in them and their emails pass to it,
- * and so do the events of another account that has the email, whose place it takes too, and its
- * name if this one has none.
+ * person's today: its Google account, its events, its vote in them and their emails pass to it, and
+ * so do the events of another account that has the email, whose place it takes too, and its name if
+ * this one has none.
  *
  * It is a new one because somebody else may have entered the account with the email it leaves:
  * every session and connection ends, and one a request under way is about to store is refused, as
@@ -52,18 +52,23 @@ export async function moveAccountTo(
     // Its ID stands in for the email while the account that has it is there.
     await tx.insert(users).values({ ...account, name, id, email: id, emailVerified: true });
     await tx.update(accounts).set({ userId: id }).where(eq(accounts.userId, accountId));
+    // Not those of the other account: there, a vote of the email this one leaves may be of whoever
+    // has it now.
+    const votedWithItsEmail = await tx
+      .select({ id: events.id })
+      .from(events)
+      .where(and(eq(events.ownerId, accountId), eq(events.voterIdentity, 'verified')));
     const moved = await tx
       .update(events)
       .set({ ownerId: id, organizerEmail: email })
       .where(inArray(events.ownerId, replaced))
-      .returning({ id: events.id, voterIdentity: events.voterIdentity });
+      .returning({ id: events.id });
     await readdressUnsent(
       tx,
       moved.map((event) => event.id),
       email,
     );
-    for (const { id: eventId, voterIdentity } of moved) {
-      if (voterIdentity !== 'verified') continue;
+    for (const { id: eventId } of votedWithItsEmail) {
       await moveOrganizersVote(tx, eventId, { from: account.email, to: email }, fingerprintOf);
     }
     // After the events: a cancellation their change waited for has written its tombstone.
