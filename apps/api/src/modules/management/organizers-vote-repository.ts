@@ -31,6 +31,7 @@ export async function moveOrganizersVote(
   fingerprintOf: FingerprintOf,
 ): Promise<void> {
   const [left, taken] = [fingerprintOf(eventId, from), fingerprintOf(eventId, to)];
+  // Two ways of writing one mailbox: what had confirmed it still may reach the vote.
   if (left === taken) return;
   const [stays, ...others] = await tx
     .select({ id: participations.id, emailFingerprint: participations.emailFingerprint })
