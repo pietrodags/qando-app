@@ -19,7 +19,7 @@ import {
   storeConnectedApplication,
 } from '../../test/connected-application.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf } from './auth.js';
 
 const errorOf = (response: request.Response) =>
@@ -173,7 +173,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     );
 
   const cancel = async ({ publicId, managementToken }: SeededEvent) => {
-    const managedEvents = createManagedEvents(db);
+    const managedEvents = createManagedEvents(db, testFingerprintOf);
     const access = await actingOrganizer(managedEvents, publicId, { managementToken });
     if (access.status !== 'granted') throw new Error('The management link should manage it');
     await managedEvents.cancel(access.organizer);

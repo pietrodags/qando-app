@@ -233,6 +233,12 @@ export {
   type ReplaceOptionsBody,
 } from './management/replace-options.js';
 export {
+  organizerVoteBodySchema,
+  organizerVoteConflictSchema,
+  organizerVoteEndpoint,
+  type OrganizerVoteBody,
+} from './management/organizer-vote.js';
+export {
   resultsEndpoint,
   resultsForbiddenSchema,
   resultsOptionSchema,

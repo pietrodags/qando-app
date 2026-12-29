@@ -27,6 +27,8 @@ export const cena: StoredManagedEvent = {
   confirmedOption: null,
   participationId: 'k3Jd9',
   resultsId: 'Qw7p2',
+  voterIdentity: 'named',
+  organizerVote: null,
   votes: [
     { [july6.id]: 'unavailable', [july10.id]: 'available' },
     { [july6.id]: 'unavailable', [july10.id]: 'available' },

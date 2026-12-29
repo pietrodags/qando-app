@@ -69,6 +69,8 @@ function owned(ownerId: string, participationId: string, event: StoredOrganizerE
       ...event,
       participationId,
       resultsId: `results of ${participationId}`,
+      voterIdentity: 'named',
+      organizerVote: null,
       votes: event.votes.map(({ votes }) => votes),
       emails: [],
     },

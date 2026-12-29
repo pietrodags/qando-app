@@ -111,7 +111,8 @@ erDiagram
     uuid id PK
     uuid event_id FK
     text name "nullable: anonymous"
-    text edit_token_hash UK
+    text edit_token_hash UK "nullable: cast by the organizer"
+    boolean by_organizer "one at most per event"
     text email_fingerprint "nullable: verified events only"
     timestamptz created_at
     timestamptz updated_at

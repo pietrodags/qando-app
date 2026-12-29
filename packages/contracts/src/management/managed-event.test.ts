@@ -21,7 +21,9 @@ const cena: ManagedEvent = {
   state: 'open',
   options: [july10],
   confirmedOption: null,
+  voterIdentity: 'named',
   voters: 2,
+  organizerVote: { [july10.id]: 'preferred' },
   recommendedOptionIds: [july10.id],
   participationId: 'k3Jd9aB2cD4eF6gH8iJ0kL',
   resultsId: 'Qw7p2aB2cD4eF6gH8iJ0kL',
@@ -43,7 +45,12 @@ describe('managed event contract', () => {
     expect(managedEventSchema.parse(confirmed)).toEqual(confirmed);
   });
 
+  it('accepts an event its organizer has not voted in', () => {
+    expect(managedEventSchema.parse({ ...cena, organizerVote: null }).organizerVote).toBeNull();
+  });
+
   it.each([
+    ['an answer of the organizer that is no vote state', { ...cena, organizerVote: { a: 'yes' } }],
     ['an unknown state', { ...cena, state: 'cancelled' }],
     ['a negative vote count', { ...cena, voters: -1 }],
     ['a vote count that is not whole', { ...cena, voters: 1.5 }],

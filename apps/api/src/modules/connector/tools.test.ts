@@ -23,6 +23,8 @@ const cena: StoredManagedEvent = {
   confirmedOption: null,
   participationId: 'k3Jd9',
   resultsId: 'Qw7p2',
+  voterIdentity: 'named',
+  organizerVote: null,
   votes: [{ [july10.id]: 'available' }, { [july10.id]: 'unavailable' }],
   emails: [],
 };

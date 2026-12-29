@@ -1,5 +1,11 @@
-import type { EmailType, Option } from '@qando/contracts';
-import type { Closing, ProposedOption, StoredEventState, VoteState } from '@qando/domain';
+import type { EmailType, Option, VoterIdentity } from '@qando/contracts';
+import type {
+  Closing,
+  ProposedOption,
+  StoredEventState,
+  ValidVote,
+  VoteState,
+} from '@qando/domain';
 import { hashCapabilityToken } from '../../capability-token.js';
 
 /** Either one that manages the event grants it. */
@@ -49,8 +55,10 @@ export type StoredManagedEvent = {
   readonly confirmedOption: Option | null;
   readonly participationId: string;
   readonly resultsId: string;
-  /** Each participant's states by option ID. */
+  readonly voterIdentity: VoterIdentity;
+  /** Each participant's states by option ID, the organizer's own among them. */
   readonly votes: readonly Readonly<Record<string, VoteState>>[];
+  readonly organizerVote: Readonly<Record<string, VoteState>> | null;
   /** The summary first. */
   readonly emails: readonly StoredEmail[];
 } & StoredEventState;
@@ -68,7 +76,11 @@ export type LockedEvent = {
   /** In chronological order. */
   readonly optionIds: readonly string[];
   readonly confirmedOptionId: string | null;
-  readonly voted: boolean;
+  readonly voterIdentity: VoterIdentity;
+  /** The account's, which its vote carries. */
+  readonly organizerName: string;
+  readonly organizerVoted: boolean;
+  readonly othersVoted: boolean;
 } & StoredEventState;
 
 export interface EventChange {
@@ -91,10 +103,17 @@ export interface EventChange {
    */
   setClosing(organizer: ActingOrganizer, closing: Closing): Promise<void>;
   /**
-   * Replaces every option of the event with these, stored in their order with new IDs. The votes
-   * of an option go with it, so it is only asked while nobody has voted.
+   * Replaces every option of the event with these, stored in their order with new IDs. Every vote
+   * of the event is deleted with the old ones, so it is only asked while nobody but the organizer
+   * has voted.
    */
   replaceOptions(organizer: ActingOrganizer, options: readonly ProposedOption[]): Promise<void>;
+  /**
+   * Stores the organizer's own vote, in place of the one they have. Without one, the vote cast
+   * with the token of this hash becomes theirs, unless it is of another event or of an email
+   * somebody confirmed.
+   */
+  vote(organizer: ActingOrganizer, vote: ValidVote, heldTokenHash?: string): Promise<void>;
 }
 
 /** Port to the stored events an organizer manages. */

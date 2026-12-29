@@ -27,7 +27,7 @@ import {
 } from '../../test/fake-google.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies } from '../../test/test-dependencies.js';
+import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createNewEvents } from '../events/new-events-repository.js';
 import { actingOrganizer } from '../management/managed-events.js';
@@ -88,7 +88,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       googleSignIn: googleSignInOf(auth, { log }),
       signInCodes: codes.signInCodes,
       accountDeletion: codes.accountDeletion,
-      managedEvents: createManagedEvents(db),
+      managedEvents: createManagedEvents(db, testFingerprintOf),
       now: () => new Date(),
     });
   });
@@ -511,7 +511,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
   });
 
   const cancel = async (links: { publicId: string; managementToken: string }) => {
-    const managedEvents = createManagedEvents(db);
+    const managedEvents = createManagedEvents(db, testFingerprintOf);
     const access = await actingOrganizer(managedEvents, links.publicId, links);
     if (access.status !== 'granted') throw new Error('The management link should manage it');
     await managedEvents.cancel(access.organizer);

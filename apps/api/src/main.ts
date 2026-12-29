@@ -25,6 +25,7 @@ import { exampleApplications } from './modules/auth/example-applications.js';
 import { createNewEvents } from './modules/events/new-events-repository.js';
 import { createManagedEvents } from './modules/management/managed-events-repository.js';
 import { createParticipations } from './modules/participations/participations-repository.js';
+import { voterFingerprints } from './modules/participations/voter-fingerprints.js';
 import { createPublicEvents } from './modules/public-events/public-events-repository.js';
 import { geminiEditor } from './phrase-editor/gemini-editor.js';
 import { phraseEditor, type PhraseEditLogEntry } from './phrase-editor/phrase-editor.js';
@@ -121,7 +122,7 @@ const app = createApp({
   publicEvents: createPublicEvents(db),
   participations: createParticipations(db),
   results: createEventResults(db),
-  managedEvents: createManagedEvents(db),
+  managedEvents: createManagedEvents(db, voterFingerprints(authSecret)),
   newEvents: createNewEvents(db, now),
   sessions: sessionsOf(auth),
   signInCodes: codes.signInCodes,

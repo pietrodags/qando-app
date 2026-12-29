@@ -13,6 +13,7 @@ import {
   publicEventEndpoint,
   publicEventSchema,
 } from '../public-events/public-event.js';
+import { castVoteBodySchema } from '../public-events/cast-vote.js';
 
 /** At least 128 random bits in base64url, created by the page or by the API. */
 export const managementTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
@@ -63,7 +64,11 @@ export const managedEventSchema = z
     state: publicEventSchema.shape.state,
     options: z.array(optionSchema).meta({ description: 'In chronological order.' }),
     confirmedOption: optionSchema.nullable(),
-    voters: z.int().min(0),
+    voterIdentity: publicEventSchema.shape.voterIdentity,
+    voters: z.int().min(0).meta({ description: 'How many have voted, the organizer included.' }),
+    organizerVote: castVoteBodySchema.shape.votes.nullable().meta({
+      description: 'The organizer’s own vote, one state per option ID; null when there is none.',
+    }),
     recommendedOptionIds: z.array(z.uuid()).meta({
       description:
         'The options the results recommend (their winners), in chronological order; empty with no votes or when nobody can attend.',

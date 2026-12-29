@@ -5,6 +5,7 @@ import {
   confirmOptionEndpoint,
   managedEventEndpoint,
   managedEventSchema,
+  organizerVoteEndpoint,
   replaceOptionsEndpoint,
   retryEmailEndpoint,
   type Cancellation,
@@ -18,6 +19,7 @@ import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';
 import { signedInAccount } from '../../http/session.js';
 import { cancelEvent, type EventCancellation } from './cancel-event.js';
+import { castOrganizerVote, type OrganizerVoteCast } from './cast-organizer-vote.js';
 import { changeDeadline, type DeadlineChange } from './change-deadline.js';
 import { closeVoting, type VotingClosure } from './close-voting.js';
 import { confirmOption, type Confirmation } from './confirm-option.js';
@@ -33,12 +35,19 @@ type ErrorAnswer =
   | ErrorResponse<typeof cancelEventEndpoint>
   | ErrorResponse<typeof changeDeadlineEndpoint>
   | ErrorResponse<typeof closeVotingEndpoint>
-  | ErrorResponse<typeof replaceOptionsEndpoint>;
+  | ErrorResponse<typeof replaceOptionsEndpoint>
+  | ErrorResponse<typeof organizerVoteEndpoint>;
 
 type ManagementResponse = Response<ManagedEvent | EmailState | Cancellation | ErrorAnswer['body']>;
 
 type Outcome =
-  Confirmation | EmailRetry | EventCancellation | DeadlineChange | VotingClosure | OptionsChange;
+  | Confirmation
+  | EmailRetry
+  | EventCancellation
+  | DeadlineChange
+  | VotingClosure
+  | OptionsChange
+  | OrganizerVoteCast;
 
 type Refusal = Exclude<
   Outcome,
@@ -135,6 +144,17 @@ function refusalAnswer(refusal: Refusal): ErrorAnswer {
           },
         },
       };
+    case 'vote-refused':
+      return {
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'The vote was rejected',
+            details: [...refusal.problems],
+          },
+        },
+      };
     case 'deadline-refused':
       return {
         status: 400,
@@ -184,7 +204,7 @@ function answerContractBroken(response: ManagementResponse, problems: FieldProbl
  */
 const bodyLimit = '1kb';
 
-/** Sixty options and the IDs they replace: far below this, as a new event's limit. */
+/** Sixty options, with the IDs they replace or the answers to them: far below this. */
 const optionsBodyLimit = '16kb';
 
 /**
@@ -256,6 +276,24 @@ export function managementRouter(managedEvents: ManagedEvents, now: () => Date):
       answer(
         response,
         await replaceOptions(managedEvents, read.params.id, credentials, read.body, now),
+      );
+    },
+  );
+
+  router.put(
+    routePath(organizerVoteEndpoint),
+    express.json({ limit: optionsBodyLimit }),
+    async (request, response: ManagementResponse) => {
+      const read = readRequest(organizerVoteEndpoint, request);
+      if (!read.ok) {
+        answerContractBroken(response, read.problems);
+        return;
+      }
+      const credentials = credentialsOf(request, read.headers);
+      const vote = { votes: read.body.votes, heldToken: read.headers['x-vote-token'] };
+      answer(
+        response,
+        await castOrganizerVote(managedEvents, read.params.id, credentials, vote, now),
       );
     },
   );

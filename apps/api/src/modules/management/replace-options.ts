@@ -12,6 +12,7 @@ import type { ManagedEventReading } from './read-managed-event.js';
 export interface OptionsReplacement {
   readonly options: readonly ProposedOption[];
   readonly replacesOptionIds: readonly string[];
+  readonly deletesVote?: true | undefined;
 }
 
 export type OptionsChange =
@@ -30,7 +31,7 @@ export async function replaceOptions(
   managedEvents: ManagedEvents,
   participationId: string,
   credentials: ManagementCredentials,
-  { options, replacesOptionIds }: OptionsReplacement,
+  { options, replacesOptionIds, deletesVote }: OptionsReplacement,
   now: () => Date,
 ): Promise<OptionsChange> {
   return changeManagedEvent(
@@ -44,7 +45,9 @@ export async function replaceOptions(
       const state = currentState(event, at);
       if (state === 'confirmed') return { status: 'already-confirmed' } as const;
       if (state === 'closed') return { status: 'voting-closed' } as const;
-      if (event.voted) return { status: 'votes-exist' } as const;
+      if (event.othersVoted || (event.organizerVoted && !deletesVote)) {
+        return { status: 'votes-exist' } as const;
+      }
       if (!sameOptions(event.optionIds, replacesOptionIds)) {
         return { status: 'options-changed' } as const;
       }
