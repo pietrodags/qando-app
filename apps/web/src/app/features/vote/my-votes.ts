@@ -100,22 +100,17 @@ export class MyVotes {
     this.links.set(eventId, voteTokenSchema.safeParse(token).success ? token : null);
   }
 
-  /** While the page has yet to show the link's vote (`stored`), or to vote behind one with none. */
+  /** True until the page takes the link's vote (`stored`); it may go on so after one with none. */
   openedByLink(eventId: string): boolean {
     return this.links.has(eventId);
   }
 
-  /** Whether this browser has a token for the event, of a vote or not. */
-  holds(eventId: string): boolean {
-    return this.heldToken(eventId) !== null;
-  }
-
   /**
-   * The vote this browser holds, never a private link's not yet shown, for a page that may not
+   * The vote this browser holds, never a private link's not yet taken, for a page that may not
    * send it again: rejects when it is unread.
    */
   async held(eventId: string): Promise<HeldVote | null> {
-    const token = this.heldToken(eventId);
+    const token = this.used.get(eventId) ?? readStored(eventId);
     if (token === null) return null;
     const vote = await this.voteOf(eventId, token);
     return vote && { token, vote };
@@ -146,11 +141,6 @@ export class MyVotes {
     if (vote === null) return { kind: 'none' };
     this.existing.add(token);
     return { kind: 'voted', vote };
-  }
-
-  /** Lets go of what opens the vote of the email signed in, or would open it once it is sent. */
-  async releaseOf(eventId: string, email: string): Promise<void> {
-    for (const token of await this.heldOf(eventId, email)) this.release(eventId, token);
   }
 
   /**
@@ -298,10 +288,6 @@ export class MyVotes {
     }
   }
 
-  private heldToken(eventId: string): string | null {
-    return this.used.get(eventId) ?? readStored(eventId);
-  }
-
   private hold(eventId: string, token: string): void {
     store(eventId, token);
     this.used.set(eventId, token);
@@ -331,7 +317,7 @@ export class MyVotes {
   }
 
   private async readUnshown(eventId: string): Promise<void> {
-    const token = this.heldToken(eventId);
+    const token = this.used.get(eventId) ?? readStored(eventId);
     this.unshown.set(eventId, { token, name: undefined });
     if (token === null) return;
     try {

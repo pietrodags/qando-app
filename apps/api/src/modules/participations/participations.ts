@@ -35,6 +35,8 @@ export interface StoredParticipation {
   readonly id: string;
   readonly eventId: string;
   readonly vote: ValidVote;
+  /** The organizer's own vote. */
+  readonly byOrganizer: boolean;
 }
 
 export interface EmailProof {
@@ -184,11 +186,11 @@ async function readVote(
   participations: Participations,
   publicId: string,
   token: string,
-): Promise<Refusal | { readonly status: 'yours'; readonly vote: ValidVote }> {
+): Promise<Refusal | { readonly status: 'yours'; readonly vote: MyVote }> {
   return participations.transaction(async (ballot) => {
     const access = await yourVote(ballot, publicId, token);
     if (access.status !== 'yours') return access;
-    return { status: 'yours', vote: access.participation.vote };
+    return { status: 'yours', vote: myVote(access.participation) };
   });
 }
 
@@ -198,7 +200,7 @@ async function editVote(
   publicId: string,
   token: string,
   input: VoteInput,
-): Promise<Refusal | { readonly status: 'yours'; readonly vote: ValidVote }> {
+): Promise<Refusal | { readonly status: 'yours'; readonly vote: MyVote }> {
   return participations.transaction(async (ballot) => {
     const access = await yourVote(ballot, publicId, token);
     if (access.status !== 'yours') return access;
@@ -206,12 +208,15 @@ async function editVote(
     const accepted = accept(access.event, now(), input);
     if (accepted.status !== 'valid') return accepted;
     await ballot.replace(access.event.id, access.participation.id, accepted.vote);
-    return { status: 'yours', vote: accepted.vote };
+    return { status: 'yours', vote: myVote({ ...access.participation, vote: accepted.vote }) };
   });
 }
 
-export function myVote({ name, votes }: ValidVote): MyVote {
-  return name === null ? { votes } : { name, votes };
+export function myVote({
+  vote: { name, votes },
+  byOrganizer,
+}: Pick<StoredParticipation, 'vote' | 'byOrganizer'>): MyVote {
+  return { ...(name !== null && { name }), votes, ...(byOrganizer && { byOrganizer }) };
 }
 
 type RefusalAnswer =
@@ -358,7 +363,7 @@ export function participationsRouter(participations: Participations, now: () => 
       }
       const outcome = await readVote(participations, read.params.id, read.headers['x-vote-token']);
       if (outcome.status === 'yours') {
-        response.status(200).json(myVote(outcome.vote));
+        response.status(200).json(outcome.vote);
         return;
       }
       const refused = refusalAnswer(outcome);
@@ -383,7 +388,7 @@ export function participationsRouter(participations: Participations, now: () => 
         read.body,
       );
       if (outcome.status === 'yours') {
-        response.status(200).json(myVote(outcome.vote));
+        response.status(200).json(outcome.vote);
         return;
       }
       const refused = refusalAnswer(outcome);

@@ -611,6 +611,7 @@ describe('a vote in an event that asks for the email', () => {
       id: 'the first',
       eventId: 'cena',
       vote: { name: 'Eva', votes: { [july6Id]: 'available', [july10Id]: 'preferred' } },
+      byOrganizer: false,
     };
     let looks = 0;
     const app = createApp({

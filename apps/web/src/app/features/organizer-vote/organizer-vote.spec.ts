@@ -19,7 +19,6 @@ const EVENT = 'k3Jd9aB2cD4eF6gH8iJ0kL';
 const VOTE = `/api/events/${EVENT}/vote`;
 const MANAGED = `/api/events/${EVENT}`;
 const MINE = `/api/public/events/${EVENT}/participations/mine`;
-const VOTER_EMAIL = `/api/public/events/${EVENT}/voter-email`;
 const HELD_KEY = `qando.voteToken.${EVENT}`;
 const HELD = 'heldheldheldheldheldhe';
 
@@ -172,6 +171,9 @@ describe('OrganizerVote', () => {
       'viernes, 10 de julio: Disponible',
       'sábado, 11 de julio: Disponible',
     ]);
+    expect(text()).not.toContain('Las opciones han cambiado');
+    expect(page().querySelector('app-vote-confirm')).toBeNull();
+    expect(button('Confirmar mis días')).toBeDefined();
   });
 
   it('says in an anonymous event that the vote carries no name', async () => {
@@ -304,6 +306,23 @@ describe('OrganizerVote', () => {
     expect(text()).toContain('Tu respuesta ha sido registrada correctamente.');
   });
 
+  it('goes back from the times to the new days when the options were replaced meanwhile', async () => {
+    // Only one day has a time.
+    await shown({ ...cena, options: [option(1, '2026-07-10', '20:00'), july11] });
+    await press('Elegir las horas');
+    const conflict = { status: 409, statusText: 'Conflict' };
+    (await sent('Confirmar mis horas')).flush(errorBody('OPTIONS_CHANGED'), conflict);
+    await settle();
+    httpTesting.expectOne(MANAGED).flush(cena);
+    await stable();
+
+    expect(answers()).toEqual([
+      'viernes, 10 de julio: Disponible',
+      'sábado, 11 de julio: Disponible',
+    ]);
+    expect(button('Confirmar mis días').disabled).toBe(false);
+  });
+
   it('goes back to the management when the event no longer takes votes', async () => {
     await shown();
 
@@ -315,6 +334,8 @@ describe('OrganizerVote', () => {
 
   describe('with a vote this browser holds', () => {
     const held = { name: ' pietro ', votes: { [july10.id]: 'unavailable' } };
+    const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
+    const theirs = { name: 'Pietro', votes: own, byOrganizer: true };
 
     beforeEach(() => {
       localStorage.setItem(HELD_KEY, HELD);
@@ -322,8 +343,8 @@ describe('OrganizerVote', () => {
 
     it('starts from the one with the organizer’s name, which becomes theirs', async () => {
       await shown();
-      await ownerAsked(true);
       await heldVote(held);
+      await ownerAsked(true);
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
 
       const request = await sent();
@@ -331,29 +352,57 @@ describe('OrganizerVote', () => {
       expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
       request.flush({ ...cena, voters: 1 });
       await stable();
+      await heldVote(theirs);
 
       expect(text()).toContain('Tu voto ha sido actualizado correctamente.');
       expect(localStorage.getItem(HELD_KEY)).toBeNull();
     });
 
     it.each([
-      ['of another name', { ...held, name: 'Laura' }, 'Pietro'],
-      ['with no name of the account to compare', { ...held, name: undefined }, 'Pietro'],
-    ])('leaves alone one %s', async (_which, vote, name) => {
-      await shown(cena, name);
-      await ownerAsked(true);
+      ['of another name', { ...held, name: 'Laura' }],
+      ['with no name', { ...held, name: undefined }],
+    ])('leaves alone one %s', async (_which, vote) => {
+      await shown();
       await heldVote(vote);
+      await ownerAsked(true);
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
 
       const request = await sent();
       expect(request.request.headers.has('x-vote-token')).toBe(false);
       request.flush({ ...cena, voters: 2 });
       await stable();
+      await heldVote(vote);
       expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
+    });
+
+    it('keeps the one sent that counts beside, the organizer having voted elsewhere meanwhile', async () => {
+      await shown();
+      await heldVote(held);
+      await ownerAsked(true);
+
+      (await sent()).flush({ ...cena, voters: 2 });
+      await stable();
+      await heldVote(held);
+
+      expect(text()).toContain('¡Hecho!');
+      expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
+    });
+
+    it('thanks for the vote stored though the one held cannot be read then', async () => {
+      await shown();
+      await heldVote(held);
+      await ownerAsked(true);
+
+      (await sent()).flush({ ...cena, voters: 1 });
+      await stable();
+      await heldVote(null, 500);
+
+      expect(text()).toContain('¡Hecho!');
     });
 
     it('leaves alone the one of a helper, whose session is not the owner’s', async () => {
       await shown();
+      await heldVote(held);
       await ownerAsked(false);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
@@ -362,7 +411,6 @@ describe('OrganizerVote', () => {
 
     it('leaves alone a token that holds no vote', async () => {
       await shown();
-      await ownerAsked(true);
       await heldVote(null, 403);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
@@ -374,62 +422,31 @@ describe('OrganizerVote', () => {
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
     });
 
-    describe('once the organizer has voted', () => {
-      const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
-      const voted: ManagedEvent = { ...cena, voters: 1, organizerVote: own };
-
-      it('lets go of the one that became theirs, though the answer to it was lost', async () => {
-        await shown(voted);
-        await ownerAsked(true);
-        await heldVote({ name: 'Pietro', votes: own });
+    it.each(['named', 'verified'] as const)(
+      'lets go of the organizer’s own as it opens, for nobody to find it signed out: %s',
+      async (voterIdentity) => {
+        await shown({ ...cena, voterIdentity, voters: 1, organizerVote: own });
+        await heldVote(theirs);
 
         expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
         expect(localStorage.getItem(HELD_KEY)).toBeNull();
-      });
+      },
+    );
 
-      it.each([
-        ['with other answers', { name: 'Pietro', votes: { ...own, [july11.id]: 'preferred' } }],
-        ['of another name', { name: 'Laura', votes: own }],
-      ])('leaves alone one %s, which counts beside it', async (_which, vote) => {
-        await shown(voted);
-        await ownerAsked(true);
-        await heldVote(vote);
+    it.each([
+      ['once the organizer has voted', { voters: 2, organizerVote: own }, 'No puedo'],
+      ['where the email finds the vote', { voterIdentity: 'verified' }, 'Disponible'],
+    ] as const)('leaves alone one that counts beside, %s', async (_when, changes, answer) => {
+      await shown({ ...cena, ...changes });
+      await heldVote({ name: 'Pietro', votes: { [july10.id]: 'preferred' } });
 
-        expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
-        const request = await sent();
-        expect(request.request.headers.has('x-vote-token')).toBe(false);
-        request.flush(voted);
-        await stable();
-      });
+      expect(answers()[0]).toBe(`viernes, 10 de julio: ${answer}`);
+      expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
     });
 
-    describe('in an event that asks for the email', () => {
-      const verified: ManagedEvent = { ...cena, voterIdentity: 'verified' };
-
-      it('lets go of the one of the account’s email, which finds it anywhere', async () => {
-        await shown(verified);
-        await ownerAsked(true);
-        await heldVote(held);
-        const confirmed = httpTesting.expectOne(VOTER_EMAIL);
-        expect(confirmed.request.body).toEqual({ email: 'pietro@example.com' });
-        confirmed.flush({ vote: held });
-        await stable();
-
-        expect(answers()).toHaveLength(2);
-        expect(localStorage.getItem(HELD_KEY)).toBeNull();
-      });
-
-      it('leaves alone the one of a helper', async () => {
-        await shown(verified);
-        await ownerAsked(false);
-
-        expect(answers()).toHaveLength(2);
-        expect(localStorage.getItem(HELD_KEY)).toBe(HELD);
-      });
-    });
-
-    it('does not look for it with nobody signed in', async () => {
+    it('does not take it with nobody signed in', async () => {
       await shown(cena, null);
+      await heldVote(held);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: Disponible');
     });
@@ -437,12 +454,11 @@ describe('OrganizerVote', () => {
     it('waits for it, and offers to try again when it cannot be read', async () => {
       await shown();
       expect(page().querySelector('app-loading-state')).not.toBeNull();
-      await ownerAsked(true);
       await heldVote(null, 500);
 
       await press('Reintentar');
-      await ownerAsked(true);
       await heldVote(held);
+      await ownerAsked(true);
 
       expect(answers()[0]).toBe('viernes, 10 de julio: No puedo');
     });

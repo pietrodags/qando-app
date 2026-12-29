@@ -194,6 +194,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     expect(await voteHeldBy(seeded, held)).toEqual({
       name: 'Ana',
       votes: answers(seeded, ['preferred', 'available']),
+      byOrganizer: true,
     });
   });
 
@@ -230,9 +231,10 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     await vote(seeded, ['available', 'available'], held);
 
     expect(await votersOf(seeded)).toEqual(['Luis', 'Ana', 'Ana']);
-    expect((await voteHeldBy(seeded, held)).votes).toEqual(
-      answers(seeded, ['unavailable', 'available']),
-    );
+    expect(await voteHeldBy(seeded, held)).toEqual({
+      name: 'Ana',
+      votes: answers(seeded, ['unavailable', 'available']),
+    });
   });
 
   it('leaves alone the vote of a token of another event', async () => {

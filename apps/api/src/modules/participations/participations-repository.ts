@@ -23,13 +23,13 @@ export function ballotIn(tx: Queries): Ballot {
   const participationWhere = async (which: SQL | undefined) => {
     const stored = await tx.query.participations.findFirst({
       where: which,
-      columns: { id: true, eventId: true, name: true },
+      columns: { id: true, eventId: true, name: true, byOrganizer: true },
       with: { votes: { columns: { optionId: true, state: true } } },
     });
     if (!stored) return undefined;
-    const { id, eventId, name, votes: states } = stored;
+    const { id, eventId, name, byOrganizer, votes: states } = stored;
     const answered = Object.fromEntries(states.map(({ optionId, state }) => [optionId, state]));
-    return { id, eventId, vote: { name, votes: answered } };
+    return { id, eventId, vote: { name, votes: answered }, byOrganizer };
   };
   const participationWith = (tokenHash: string) =>
     participationWhere(eq(participations.editTokenHash, tokenHash));

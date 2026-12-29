@@ -171,6 +171,7 @@ function inMemoryParticipations(
     id,
     eventId,
     vote: { name, votes },
+    byOrganizer: false,
   });
   const ballot: Ballot = {
     event: (publicId) => {

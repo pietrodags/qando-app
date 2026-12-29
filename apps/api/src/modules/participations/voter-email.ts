@@ -80,7 +80,7 @@ async function eventAskingForEmail(
 
 async function voteOf(ballot: Ballot, eventId: string, voter: string): Promise<MyVote | null> {
   const cast = await ballot.participationOf(eventId, voter);
-  return cast ? myVote(cast.vote) : null;
+  return cast ? myVote(cast) : null;
 }
 
 async function confirmed(ballot: Ballot, eventId: string, voter: string): Promise<Confirmation> {

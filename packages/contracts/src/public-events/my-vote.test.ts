@@ -33,6 +33,15 @@ describe('my vote', () => {
     expect(castVoteBodySchema.parse(myVoteSchema.parse(vote))).toEqual(vote);
   });
 
+  it('says that it is the organizer’s own, and nothing of any other', () => {
+    const vote = { name: 'Ana', votes: { [july6]: 'available' } };
+    expect(myVoteSchema.parse({ ...vote, byOrganizer: true })).toEqual({
+      ...vote,
+      byOrganizer: true,
+    });
+    expect(myVoteSchema.safeParse({ ...vote, byOrganizer: false }).success).toBe(false);
+  });
+
   it('carries no name on anonymous events', () => {
     const vote = { votes: { [july6]: 'unavailable' } };
     expect(myVoteSchema.parse(vote)).toEqual(vote);
