@@ -516,7 +516,6 @@ When(
   },
 );
 
-/** As whoever attends the request does it; answers what the command says. */
 async function deletedOnRequest(...named: string[]): Promise<string> {
   const { stdout } = await run(
     'npm',

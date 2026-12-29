@@ -9,6 +9,7 @@ import { seedEvent, type EventSeed } from '../seed/seed-event.js';
 import { storedRows } from '../seed/stored-rows.js';
 import { storedVotes } from '../seed/stored-votes.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
+import { testFingerprintOf } from '../test/test-dependencies.js';
 import { deleteParticipant } from './participant-deletion.js';
 
 const anyDate: unknown = expect.any(Date);
@@ -60,7 +61,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     (await storedVotes(db, publicId)).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   const names = async (publicId: string) => (await byName(publicId)).map(({ name }) => name);
 
-  const fingerprintOf = (eventId: string, email: string) => `${eventId} ${email}`;
+  const fingerprintOf = testFingerprintOf;
   const byEmail = (publicId: string, email: string, confirmed = true) =>
     deleteParticipant(db, { publicId, email, fingerprintOf }, confirmed);
 
@@ -417,22 +418,33 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await votes(eventId)).toBe(3);
     });
 
-    it('finds the vote they had sent with a code, in an event that asks for the email', async () => {
-      const { publicId, eventId } = await seedEvent(db, {
-        ...cena,
-        voterIdentity: 'verified',
-        organizer: ana,
-      });
-      await db
-        .update(participations)
-        .set({ emailFingerprint: fingerprintOf(eventId!, ana.email) })
-        .where(and(eq(participations.eventId, eventId!), eq(participations.name, 'Pablo')));
+    describe('in an event that asks its voters for an email', () => {
+      const seedVerified = () =>
+        seedEvent(db, { ...cena, voterIdentity: 'verified', organizer: ana });
 
-      expect(await byEmail(publicId, ana.email)).toMatchObject({
-        outcome: 'deleted',
-        vote: { name: 'Pablo' },
+      it('finds the vote they had sent with a code, by any way of writing its mailbox', async () => {
+        const { publicId, eventId } = await seedVerified();
+        await db
+          .update(participations)
+          .set({ emailFingerprint: fingerprintOf(eventId!, ana.email) })
+          .where(and(eq(participations.eventId, eventId!), eq(participations.name, 'Pablo')));
+
+        expect(await byEmail(publicId, 'anaruiz+qando@gmail.com')).toMatchObject({
+          outcome: 'deleted',
+          vote: { name: 'Pablo' },
+        });
+        expect(await names(publicId)).toEqual(['Luis', 'Marta López']);
       });
-      expect(await names(publicId)).toEqual(['Luis', 'Marta López']);
+
+      it('says no vote has their email, as any voter is told, when they have not voted', async () => {
+        const { publicId } = await seedVerified();
+
+        expect(await byEmail(publicId, ana.email)).toEqual({
+          outcome: 'no vote',
+          title: 'Cena de verano',
+        });
+        expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+      });
     });
   });
 
