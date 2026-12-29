@@ -1,6 +1,8 @@
 import {
   Component,
+  Injector,
   type WritableSignal,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -11,6 +13,7 @@ import {
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { CreateDone } from './create-done';
@@ -54,6 +57,7 @@ export class CreatePage {
   private readonly drafts = inject(WizardDrafts);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
   private readonly opening = this.drafts.opening();
   protected readonly draftId = signal<string>(this.opening.id);
   protected readonly step = signal<number>(this.opening.step);
@@ -96,8 +100,18 @@ export class CreatePage {
   protected readonly created = signal<CreatedEvent | null>(null);
 
   private readonly stack = viewChild(StepStack);
+  private readonly finishStep = viewChild(WizardFinish);
 
   constructor() {
+    inject(SignOut).stayOn({
+      // An event on its way may be stored: there is nothing left to go on with.
+      halfDone: () => !this.sending() && this.drafts.halfMade() !== null,
+      signedOut: () => {
+        const finish = this.finishStep();
+        if (finish) finish.signedOut();
+        else this.focusCardIfFree();
+      },
+    });
     effect(() => {
       if (this.created()) {
         this.drafts.forget();
@@ -115,6 +129,15 @@ export class CreatePage {
         code: this.code(),
       });
     });
+  }
+
+  private focusCardIfFree(): void {
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) this.stack()?.focusCard();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected showSummary(shown: boolean): void {

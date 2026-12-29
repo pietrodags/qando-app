@@ -45,6 +45,7 @@ import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-word
 import { CharacterLimit } from '../../shared/ui/character-limit';
 import { FailureNotice } from '../../shared/ui/failure-notice';
 import { Swap, SwapFoot, Unfold } from '../../shared/ui/motion';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { ContinueWithGoogle, takeGoogleFailure } from '../sign-in/continue-with-google';
 import { SignInCode } from '../sign-in/sign-in-code';
@@ -109,6 +110,7 @@ export class WizardFinish {
   private readonly drafts = inject(WizardDrafts);
   private readonly session = inject(Session);
   private readonly signingOut = inject(SignOut);
+  private readonly pageFocus = inject(PageFocus);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -302,13 +304,24 @@ export class WizardFinish {
   }
 
   protected async signOut(): Promise<void> {
-    if (!(await this.signingOut.ask())) return;
+    this.pageFocus.asked();
+    if (await this.signingOut.ask()) this.signedOut();
+  }
+
+  /** The cursor goes to the email only while the focus is free (`PageFocus`). */
+  signedOut(): void {
     this.failed.set(false);
     this.codeError.set(null);
-    this.focusEmail();
+    afterNextRender(
+      () => {
+        this.pageFocus.moveTo(this.emailField()?.nativeElement);
+      },
+      { injector: this.injector },
+    );
   }
 
   private async send(): Promise<undefined> {
+    if (this.signingOut.onItsWay()) return undefined;
     const inCodeStep = this.codeRight() !== null;
     // Enter in the name's field sends too, and the field goes off with the cursor in it.
     this.createNamedButton()?.nativeElement.focus();

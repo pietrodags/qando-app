@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
+import { type MyVote, type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';
@@ -25,6 +25,7 @@ import { type CodeActions, CodeStep } from '../../shared/ui/code-step';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { Swap } from '../../shared/ui/motion';
+import { PageFocus } from '../../shared/ui/page-focus';
 import { NotFoundCard } from '../../shared/ui/not-found-card';
 import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
@@ -60,6 +61,13 @@ type Refusal =
     }
   | { readonly kind: 'cancelled'; readonly title: string }
   | { readonly kind: 'notFound' };
+
+/** `what`: the choice whose email is being confirmed, or the vote itself. */
+interface Sending {
+  readonly what: Choice | 'vote';
+  readonly voter: Voter;
+  readonly signOuts: number;
+}
 
 /**
  * The router keeps the page when the route goes to another event, and somebody else may sign in or
@@ -99,6 +107,7 @@ export class VotePage {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly signingOut = inject(SignOut);
+  private readonly pageFocus = inject(PageFocus);
 
   protected readonly event = apiResource(publicEventEndpoint, () => ({ id: this.eventId() }));
   /** Never fails: `MyVotes` answers `unread` when the API cannot. */
@@ -225,7 +234,7 @@ export class VotePage {
     source: () => ({
       voter: this.voterEmail.voter(),
       shown: this.voterEmail.shown(),
-      chosen: this.sending() || this.code() !== null || this.step() !== 1,
+      chosen: this.sending() !== null || this.code() !== null || this.step() !== 1,
       vote: this.voterEmail.vote()?.name,
       account: this.accountName(),
     }),
@@ -261,20 +270,50 @@ export class VotePage {
       return stays ? previous.value : offered.name;
     },
   });
+  /**
+   * Who has sent a vote, also one that failed, as only its answer may be lost. The limit of
+   * requests refuses before anything is stored, and options are replaced only while there is no
+   * vote.
+   */
+  private readonly senders = new WeakSet<Voter>();
+  /**
+   * Those marked stay as the account signs out, as they may be of whoever asked for it; not those
+   * of a vote it has or that `senders` tells of, which nobody else is to see.
+   */
   protected readonly answers: WritableSignal<Answers> = linkedSignal<
-    { voter: Voter; ids: string[]; votes: Answers },
+    { voter: Voter; ids: string[]; vote: MyVote | null },
     Answers
   >({
     source: () => ({
       voter: this.voterEmail.voter(),
       ids: this.event.hasValue() ? this.event.value().options.map(({ id }) => id) : [],
-      votes: this.voterEmail.vote()?.votes ?? {},
+      vote: this.voterEmail.vote(),
     }),
-    computation: ({ ids, votes }) => resumed(ids, votes),
+    computation: ({ voter, ids, vote }, previous) => {
+      if (vote || !previous) return resumed(ids, vote?.votes ?? {});
+      const before = previous.source;
+      const signedOut =
+        voter !== before.voter && voter.eventId === before.voter.eventId && voter.account === null;
+      const unsent = before.vote === null && !this.senders.has(before.voter);
+      return resumed(ids, signedOut && unsent ? previous.value : {});
+    },
   });
   /** Leaving the step by its tab closes the confirmation. */
   protected readonly confirming = linkedSignal({ source: this.step, computation: () => false });
-  protected readonly sending = signal(false);
+  private readonly nowSending = signal<Sending | null>(null);
+  /**
+   * An email being confirmed holds nobody back once whoever gave it has signed out. Not when their
+   * session was only found ended: the choice then goes on.
+   */
+  private readonly sending = computed<Sending['what'] | null>(() => {
+    const now = this.nowSending();
+    if (now === null) return null;
+    const left = now.voter !== this.voterEmail.voter() && now.signOuts !== this.session.signOuts();
+    return left && now.what !== 'vote' ? null : now.what;
+  });
+  protected readonly locked = computed<boolean>(
+    () => this.sending() !== null || this.signingOut.onItsWay(),
+  );
   private readonly failed = signal<{
     readonly voter: Voter;
     readonly way: Way;
@@ -300,6 +339,20 @@ export class VotePage {
   private readonly steps = viewChild(StepStack);
   private readonly welcome = viewChild(VoteWelcome);
 
+  constructor() {
+    this.signingOut.stayOn({
+      // A vote on its way may be stored: there is nothing left to go on with.
+      halfDone: () => {
+        const sending = this.sending();
+        const voting = sending === 'quick' || sending === 'vote';
+        return !voting && !this.thanks() && !this.ended() && !this.notFound();
+      },
+      signedOut: () => {
+        this.focusSignedOut();
+      },
+    });
+  }
+
   /**
    * A rate limit is told wherever a vote can be sent, in any event: the API counts every request
    * from the address.
@@ -315,7 +368,22 @@ export class VotePage {
     const pressed = document.activeElement;
     if (this.asksEmail()) await this.giveEmail(eventId, choice);
     else await this.goOn(choice);
-    this.focusAgain(pressed, eventId);
+    // The next voter's choice, with the focus of its own, may be on its way by now.
+    if (this.nowSending() === null) this.focusAgain(pressed, eventId);
+  }
+
+  private startSending(what: Sending['what']): Sending {
+    const sending = {
+      what,
+      voter: this.voterEmail.voter(),
+      signOuts: this.session.signOuts(),
+    };
+    this.nowSending.set(sending);
+    return sending;
+  }
+
+  private endSending(sending: Sending): void {
+    this.nowSending.update((now) => (now === sending ? null : now));
   }
 
   /**
@@ -336,7 +404,7 @@ export class VotePage {
     const voter = this.voterEmail.voter();
     // Read before the session may be found ended, which leaves the account's vote behind.
     const late = this.voterEmail.vote() ? 'lateEdit' : 'lateVote';
-    this.sending.set(true);
+    const sending = this.startSending(choice);
     this.refusedFor.set(null);
     this.failed.set(null);
     try {
@@ -348,7 +416,7 @@ export class VotePage {
       const still = isEmailOf(voter, this.voterEmail.shown());
       await this.refuse(still ? this.voterEmail.voter() : voter, error, late);
     } finally {
-      this.sending.set(false);
+      this.endSending(sending);
     }
   }
 
@@ -363,12 +431,16 @@ export class VotePage {
 
   protected async signOut(): Promise<void> {
     const [pressed, eventId] = [document.activeElement, this.eventId()];
-    // Meanwhile the session stands: a choice would send the vote as the account's.
-    this.sending.set(true);
-    const signedOut = await this.signingOut.ask();
-    this.sending.set(false);
-    if (signedOut) this.onceRendered(() => this.welcome()?.focusFirstEmpty());
+    this.pageFocus.asked();
+    if (await this.signingOut.ask()) this.focusSignedOut();
     else this.focusAgain(pressed, eventId);
+  }
+
+  private focusSignedOut(): void {
+    this.onceRendered(() => {
+      if (this.asksEmail()) this.welcome()?.focusFirstEmpty();
+      else if (document.activeElement === document.body) this.steps()?.focusCard();
+    });
   }
 
   protected correctEmail(email: string): void {
@@ -444,7 +516,9 @@ export class VotePage {
     if (!this.event.hasValue()) return;
     const named = this.event.value().voterIdentity !== 'anonymous';
     const voter = this.voterEmail.voter();
-    this.sending.set(true);
+    const mayBeStored = this.senders.has(voter);
+    const sending = this.startSending('vote');
+    this.senders.add(voter);
     this.failed.set(null);
     this.refusedFor.set(null);
     try {
@@ -455,6 +529,7 @@ export class VotePage {
       this.sent.set({ voter, link, updated });
     } catch (error) {
       const code = refusalCode(error);
+      if (code === 'RATE_LIMITED' && !mayBeStored) this.senders.delete(voter);
       if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
       else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
       else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
@@ -462,7 +537,7 @@ export class VotePage {
         this.failed.set({ voter, way, error });
       }
     } finally {
-      this.sending.set(false);
+      this.endSending(sending);
     }
   }
 
@@ -515,6 +590,7 @@ export class VotePage {
       const event = await this.api.send(publicEventEndpoint, { params: { id: voter.eventId } });
       if (voter !== this.voterEmail.voter()) return;
       this.event.set(event);
+      this.senders.delete(voter);
       this.refusedFor.set('optionsChanged');
       this.confirming.set(false);
       this.step.set(way === 'quick' ? 1 : 2);

@@ -10,6 +10,7 @@ import { Router, provideRouter } from '@angular/router';
 import { type EventCreated, managementTokenSchema, signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installTestPage, removeTestPage } from '../../../test/page-height';
 import { literalValues } from '../../../styles/token-usage';
@@ -1043,6 +1044,130 @@ describe('CreatePage', () => {
           organizerName: '',
           nameFor: '',
           title: 'Cena de verano',
+        });
+      });
+
+      describe('from the account menu', () => {
+        beforeEach(async () => {
+          await TestBed.inject(Router).navigateByUrl('/new');
+        });
+
+        async function signOutFromMenu(fixture: ComponentFixture<CreatePage>): Promise<string> {
+          // The focus is on the menu, which goes with the session.
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          const signingOut = TestBed.inject(SignOut).askFromMenu();
+          TestBed.inject(HttpTestingController)
+            .expectOne('/api/auth/sign-out')
+            .flush({ signedOut: true });
+          await signingOut;
+          await fixture.whenStable();
+          return TestBed.inject(Router).url;
+        }
+
+        it('stays on the last step, the cursor in the email it asks for', async () => {
+          const fixture = await toLastStep();
+          await writeNote(fixture, 'Cenamos en casa de Marta.');
+
+          expect(await signOutFromMenu(fixture)).toBe('/new');
+
+          expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
+          expect(note(fixture).value).toBe('Cenamos en casa de Marta.');
+          expect(document.activeElement).toBe(card(fixture)?.querySelector('#event-email'));
+        });
+
+        it('says no more that the event could not be created', async () => {
+          const fixture = await toLastStep();
+          await failToCreate(fixture);
+          expect(card(fixture)?.textContent).toContain('Reintentar');
+
+          await signOutFromMenu(fixture);
+
+          expect(card(fixture)?.textContent).not.toContain('Reintentar');
+        });
+
+        it('stays on the dates, the focus on their card', async () => {
+          const fixture = await toLastStep();
+          await press(fixture, /^Volver al paso 2$/);
+
+          expect(await signOutFromMenu(fixture)).toBe('/new');
+
+          expect(card(fixture)?.getAttribute('aria-label')).toBe('paso 2');
+          expect(markedDays(fixture)).toEqual(['sábado, 20 de junio']);
+          expect(document.activeElement).toBe(card(fixture));
+        });
+
+        async function toTitle(): Promise<HTMLElement | null | undefined> {
+          const fixture = await toLastStep();
+          await press(fixture, /^Volver al paso 2$/);
+          await press(fixture, /^Volver al paso 1$/);
+          return card(fixture)?.querySelector<HTMLElement>('#event-title');
+        }
+
+        async function toNote(): Promise<HTMLElement> {
+          const fixture = await toLastStep();
+          await writeNote(fixture, 'Cenamos en casa de Marta.');
+          return note(fixture);
+        }
+
+        it.each([
+          ['the title', toTitle],
+          ['the note', toNote],
+        ])('leaves the cursor in %s, being written meanwhile', async (_field, open) => {
+          const field = await open();
+          if (!field) throw new Error('No field');
+          const signingOut = TestBed.inject(SignOut).askFromMenu();
+          field.focus();
+
+          TestBed.inject(HttpTestingController)
+            .expectOne('/api/auth/sign-out')
+            .flush({ signedOut: true });
+          await signingOut;
+          await settle();
+          TestBed.tick();
+
+          expect(document.activeElement).toBe(field);
+        });
+
+        it('creates no event as the account’s while the session is being ended', async () => {
+          const fixture = await toLastStep();
+          const signingOut = TestBed.inject(SignOut).askFromMenu();
+
+          await press(fixture, /^Crear$/);
+          await settle();
+
+          const http = TestBed.inject(HttpTestingController);
+          http.expectNone({ method: 'POST', url: '/api/events' });
+          http.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+          await signingOut;
+          await fixture.whenStable();
+          expect(card(fixture)?.getAttribute('aria-label')).toBe('último paso');
+        });
+
+        it('goes to the home page from a wizard with nothing written', async () => {
+          const fixture = await render();
+          TestBed.inject(HttpTestingController).expectOne('/api/auth/session').flush(ana);
+          await settle();
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+        });
+
+        it('goes to the home page once the event is created', async () => {
+          const fixture = await toLastStep();
+          await createEvent(fixture);
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+        });
+
+        it('goes to the home page while the event is on its way, as it may be stored', async () => {
+          const fixture = await toLastStep();
+          await press(fixture, /^Crear$/);
+
+          expect(await signOutFromMenu(fixture)).toBe('/');
+
+          TestBed.inject(HttpTestingController)
+            .expectOne({ method: 'POST', url: '/api/events' })
+            .flush(created, { status: 201, statusText: 'Created' });
+          await settle();
         });
       });
 

@@ -4,8 +4,9 @@ import {
   type TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import {
   type MyVote,
   type PublicEvent,
@@ -14,6 +15,7 @@ import {
 } from '@qando/contracts';
 import { rememberSignOut } from '../../core/auth/last-sign-out';
 import { Session } from '../../core/auth/session';
+import { SignOut } from '../../core/auth/sign-out';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { installTestScreen } from '../../../test/media-queries';
@@ -53,6 +55,9 @@ const refusals = {
   tokenTaken: { code: 'VALIDATION_FAILED', details: [{ code: 'VOTE_TOKEN_TAKEN' }] },
 };
 
+@Component({ template: '' })
+class Blank {}
+
 describe('VotePage, in an event that asks for the email', () => {
   let httpTesting: HttpTestingController;
   let fixture: ComponentFixture<VotePage>;
@@ -69,7 +74,7 @@ describe('VotePage, in an event that asks for the email', () => {
       imports: [VotePage],
       providers: [
         provideI18n(),
-        provideRouter([]),
+        provideRouter([{ path: '**', component: Blank }]),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -110,7 +115,7 @@ describe('VotePage, in an event that asks for the email', () => {
   async function refuse(
     path: Parameters<typeof answer>[0] | '',
     status: number,
-    error: { readonly code: string } = { code: 'INTERNAL' },
+    error: { readonly code: string } = { code: 'INTERNAL_ERROR' },
   ): Promise<void> {
     const headers = status === 429 ? { 'Retry-After': '42' } : {};
     (await request(path)).flush(
@@ -118,6 +123,12 @@ describe('VotePage, in an event that asks for the email', () => {
       { status, statusText: 'Refused', headers },
     );
     await settle();
+  }
+
+  /** The browser takes the focus off a button that is off; here only another element can. */
+  function loseFocus(): void {
+    field('voter-name')?.focus();
+    field('voter-name')?.blur();
   }
 
   async function signOutElsewhere(now: SignedInAccount | null = null): Promise<void> {
@@ -213,6 +224,13 @@ describe('VotePage, in an event that asks for the email', () => {
     await type('voter-email', 'eva@example.com');
     await press(way);
     await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+  }
+
+  /** Of the account signed in, which has no vote; the day marked as one that does not suit. */
+  async function toCalendar(): Promise<void> {
+    await press(choose);
+    await answer('/voter-email', { vote: null });
+    await press(/6 de julio/);
   }
 
   async function sendConfirmed(): Promise<void> {
@@ -690,15 +708,435 @@ describe('VotePage, in an event that asks for the email', () => {
       pressed.click();
       await settle();
       expect(pressed.disabled).toBe(true);
-      // The browser takes the focus off a button that is off; here only another element can.
-      field('voter-name')?.focus();
-      field('voter-name')?.blur();
+      loseFocus();
 
       httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
       await settle();
       await fixture.whenStable();
 
       expect(document.activeElement).toBe(pressed);
+    });
+  });
+
+  describe('when the session is ended from the account menu', () => {
+    const url = '/vote/k3Jd9';
+
+    beforeEach(async () => {
+      await TestBed.inject(Router).navigateByUrl(url);
+    });
+
+    async function signOutFromMenu(answered = 200): Promise<void> {
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      httpTesting
+        .expectOne('/api/auth/sign-out')
+        .flush({ signedOut: true }, { status: answered, statusText: 'Answered' });
+      await signingOut;
+      await settle();
+      await fixture.whenStable();
+    }
+
+    it('goes back from the calendar to step 1, the cursor in the name to give', async () => {
+      await open({ account: luis });
+      await toCalendar();
+
+      await signOutFromMenu();
+
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(step()).toBe('paso 1');
+      expect(field('voter-name')?.value).toBe('');
+      expect(field('voter-email')?.value).toBe('');
+      expect(document.activeElement).toBe(field('voter-name'));
+    });
+
+    it('sends no vote as the account’s while the session is being ended', async () => {
+      await open({ account: luis });
+      await toCalendar();
+      await press(/Confirmar mis días/);
+
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await settle();
+
+      expect(button(/Confirmar mi voto/).disabled).toBe(true);
+      expect(button(/^\s*paso 1\s*$/).disabled).toBe(true);
+      httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
+      await signingOut;
+      await settle();
+      expect(step()).toBe('paso 2');
+      expect(button(/Confirmar mi voto/).disabled).toBe(false);
+    });
+
+    it('stays on the step, with all that was marked, in an event that asks for no email', async () => {
+      await open({ account: luis, event: { ...cenaConEmail, voterIdentity: 'named' } });
+      await type('voter-name', 'Ana');
+      await press(choose);
+      await press(/6 de julio/);
+
+      await signOutFromMenu();
+
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(step()).toBe('paso 2');
+      expect(dayAnswer()).toBe('lunes, 6 de julio: No puedo');
+      expect(document.activeElement).toBe(element().querySelector('.card'));
+      await press(/Volver al paso 1/);
+      expect(field('voter-name')?.value).toBe('Ana');
+    });
+
+    it('stays while the event is on its way', async () => {
+      fixture = TestBed.createComponent(VotePage);
+      fixture.componentRef.setInput('eventId', 'k3Jd9');
+      TestBed.tick();
+      httpTesting.expectOne('/api/auth/session').flush(luis);
+
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+      await signingOut;
+      (await request('')).flush(cenaConEmail);
+      await settle();
+
+      expect(TestBed.inject(Router).url).toBe(url);
+      expect(step()).toBe('paso 1');
+    });
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'the vote is sent',
+        async () => {
+          await open({ account: luis });
+          await toCalendar();
+          await sendConfirmed();
+          await answer('/participations', { participationId }, 201);
+        },
+      ],
+      [
+        'voting is closed',
+        async () => {
+          await open({ account: luis, event: { ...cenaConEmail, state: 'closed' } });
+        },
+      ],
+      [
+        'the event is found cancelled',
+        async () => {
+          await open({ account: luis });
+          await press(quick);
+          await refuse('/voter-email', 410, refusals.cancelled);
+        },
+      ],
+      [
+        'the event is not found',
+        async () => {
+          await open({ account: luis });
+          await press(quick);
+          await refuse('/voter-email', 404, refusals.notFound);
+        },
+      ],
+    ])('goes to the home page once %s', async (_case, arrive) => {
+      await arrive();
+
+      await signOutFromMenu();
+
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('goes to the home page while the vote is on its way, as it may be stored', async () => {
+      await open({ account: luis });
+      await toCalendar();
+      await sendConfirmed();
+      const sending = await request('/participations');
+
+      await signOutFromMenu();
+
+      expect(TestBed.inject(Router).url).toBe('/');
+      sending.flush({ participationId }, { status: 201, statusText: 'Created' });
+      await settle();
+    });
+
+    it.each([
+      ['stays while the email is being confirmed for the calendar', choose, url],
+      ['goes to the home page while it is for the quick vote, sent next', quick, '/'],
+    ])('%s', async (_case, way, left) => {
+      await open({ account: luis });
+      button(way).click();
+      const confirming = await request('/voter-email');
+
+      await signOutFromMenu();
+
+      expect(TestBed.inject(Router).url).toBe(left);
+      confirming.flush({ vote: null });
+      await settle();
+      expect(step()).toBe('paso 1');
+    });
+
+    describe('with the email of the account left still being confirmed', () => {
+      async function leave(choice: RegExp, signingOut: () => Promise<void>): Promise<TestRequest> {
+        await open({ account: luis });
+        await press(choice);
+        const left = httpTesting.expectOne('/api/public/events/k3Jd9/voter-email');
+        await signingOut();
+        await type('voter-name', 'Ana');
+        await type('voter-email', 'ana@example.com');
+        return left;
+      }
+
+      it.each<[string, RegExp, () => Promise<void>]>([
+        ['from the menu', choose, signOutFromMenu],
+        ['in another tab', choose, () => signOutElsewhere()],
+        ['in another tab, to vote at once', quick, () => signOutElsewhere()],
+      ])('asks for the next one at once, signed out %s', async (_case, choice, signingOut) => {
+        const left = await leave(choice, signingOut);
+        expect(field('voter-email')?.readOnly).toBe(false);
+        await press(choose);
+        left.flush({ vote: null });
+        await settle();
+
+        expect(button(choose).disabled).toBe(true);
+        await answer('/voter-code', { sent: true, resendAfterSeconds: 30 });
+        expect(text()).toContain('Te hemos enviado un código de 6 cifras a ana@example.com.');
+      });
+
+      it('gives the focus back to the choice of the next one, once its own request fails', async () => {
+        const left = await leave(choose, signOutFromMenu);
+        button(choose).focus();
+        await press(choose);
+        loseFocus();
+        left.flush({ vote: null });
+        await settle();
+        await fixture.whenStable();
+        await refuse('/voter-code', 500);
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(button(choose));
+      });
+    });
+
+    it('keeps the focus on the page when the answer to the sign-out is lost', async () => {
+      await open({ account: luis });
+      button(choose).focus();
+      await press(choose);
+      loseFocus();
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await settle();
+      httpTesting.expectOne('/api/auth/sign-out').flush({}, { status: 500, statusText: 'Failed' });
+      await signingOut;
+      await settle();
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(document.body);
+    });
+
+    it('sends no code to the account left, refused before the sign-out is answered', async () => {
+      await open({ account: luis });
+      await press(choose);
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await refuse('/voter-email', 401, { code: 'UNAUTHENTICATED' });
+      httpTesting.expectOne('/api/auth/session').flush(null);
+      await settle();
+
+      httpTesting.expectNone('/api/public/events/k3Jd9/voter-code');
+      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+      await signingOut;
+      await settle();
+      expect(step()).toBe('paso 1');
+      expect(field('voter-email')?.value).toBe('');
+      expect(button(choose).disabled).toBe(true);
+    });
+
+    it.each<[string, PublicEvent['voterIdentity']]>([
+      ['with the email', 'verified'],
+      ['without it', 'named'],
+    ])('leaves the cursor where the person has put it meanwhile, %s', async (_case, identity) => {
+      await open({ account: luis, event: { ...cenaConEmail, voterIdentity: identity } });
+      const signingOut = TestBed.inject(SignOut).askFromMenu();
+      await type('voter-name', 'Ana');
+      field('voter-name')?.focus();
+
+      httpTesting.expectOne('/api/auth/sign-out').flush({ signedOut: true });
+      await signingOut;
+      await settle();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(field('voter-name'));
+      expect(field('voter-name')?.value).toBe('Ana');
+    });
+  });
+
+  describe('the days marked, once the account signs out', () => {
+    const marked = 'lunes, 6 de julio: No puedo';
+    const unmarked = 'lunes, 6 de julio: Disponible';
+
+    async function daysOfNext(vote: MyVote | null = null): Promise<string | null> {
+      expect(step()).toBe('paso 1');
+      await askCode(choose);
+      await type('sign-in-code', '482915');
+      await answer('/voter-email', { vote });
+      if (vote) await press(choose);
+      return dayAnswer();
+    }
+
+    it('stay for whoever votes next', async () => {
+      await open({ account: ana });
+      await toCalendar();
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(marked);
+    });
+
+    it('give way to those of the vote that the email typed next has', async () => {
+      await open({ account: ana });
+      await toCalendar();
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext({ name: 'Eva', votes: { [optionId]: 'preferred' } })).toBe(
+        'lunes, 6 de julio: Preferido',
+      );
+    });
+
+    it('go when they started from the vote of the account', async () => {
+      await open({ account: ana, accountVote: evasVote });
+      await press(choose);
+      await answer('/voter-email', { vote: evasVote });
+      expect(dayAnswer()).toBe(marked);
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(unmarked);
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['has sent them', () => answer('/participations', { participationId }, 201)],
+      ['may have sent them, the answer lost', () => refuse('/participations', 500)],
+    ])('go when the account %s', async (_case, answered) => {
+      await open({ account: ana });
+      await toCalendar();
+      await sendConfirmed();
+      await answered();
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(unmarked);
+    });
+
+    it('go when the account was sending them', async () => {
+      await open({ account: ana });
+      await toCalendar();
+      await sendConfirmed();
+      const sending = await request('/participations');
+
+      await signOutElsewhere();
+      sending.flush({ participationId }, { status: 201, statusText: 'Created' });
+      await settle();
+
+      expect(await daysOfNext()).toBe(unmarked);
+    });
+
+    it('go when the account has sent another vote, of every day', async () => {
+      await open({ account: ana });
+      await toCalendar();
+      await press(/Volver al paso 1/);
+      await press(quick);
+      await answer('/participations', { participationId }, 201);
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(unmarked);
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['has sent them', () => answer('/participations', { participationId }, 201)],
+      ['may have sent them, the answer lost', () => refuse('/participations', 500)],
+    ])(
+      'go when the account %s, though another vote is sent before they are seen',
+      async (_case, answered) => {
+        await open({ account: ana });
+        await toCalendar();
+        await sendConfirmed();
+        await answered();
+        await signOutElsewhere();
+        await askCode(quick);
+        await type('sign-in-code', '482915');
+        await answer('/voter-email', { vote: null });
+        await refuse('/participations', 500);
+
+        await press(choose);
+
+        expect(dayAnswer()).toBe(unmarked);
+      },
+    );
+
+    describe('with a send refused by the limit of requests, which stores nothing', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each([
+        ['stay', false, marked],
+        ['go when the answer to one before was lost', true, unmarked],
+      ])('%s', async (_case, lost, left) => {
+        await open({ account: ana });
+        await toCalendar();
+        await press(/Confirmar mis días/);
+        await press(/Confirmar mi voto/);
+        if (lost) {
+          await refuse('/participations', 500);
+          await press(/Confirmar mi voto/);
+        }
+        await refuse('/participations', 429, refusals.rateLimited);
+
+        await signOutElsewhere();
+        vi.advanceTimersByTime(42_000);
+        await settle();
+
+        expect(await daysOfNext()).toBe(left);
+      });
+    });
+
+    it('go when the vote they started from was deleted on request meanwhile', async () => {
+      await open({ account: ana, accountVote: evasVote });
+      await press(choose);
+      await answer('/voter-email', { vote: evasVote });
+      await sendConfirmed();
+      await refuse('/participations/mine', 403, refusals.forbidden);
+      await refuse('/participations', 403, refusals.notConfirmed);
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(unmarked);
+    });
+
+    it('stay when they are marked on the options that replaced those sent', async () => {
+      await open({ account: ana });
+      await toCalendar();
+      await sendConfirmed();
+      await refuse('/participations', 409, refusals.optionsChanged);
+      (await request('')).flush({
+        ...cenaConEmail,
+        options: [{ ...cenaConEmail.options[0], id: newOptionId }],
+      });
+      await settle();
+      expect(dayAnswer()).toBe(unmarked);
+      await press(/6 de julio/);
+
+      await signOutElsewhere();
+
+      expect(await daysOfNext()).toBe(marked);
+    });
+
+    it('go as another account signs in', async () => {
+      await open({ account: ana });
+      await toCalendar();
+
+      await signOutElsewhere(luis);
+      await press(choose);
+      await answer('/voter-email', { vote: null });
+
+      expect(dayAnswer()).toBe(unmarked);
     });
   });
 
@@ -721,6 +1159,19 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-name')?.value).toBe('Ana María');
     });
 
+    it('leaves the cursor in the name being written as the account signs out', async () => {
+      await open({ account: ana });
+      await type('voter-name', 'Ana María');
+      const before = field('voter-name');
+      before?.focus();
+
+      await signOutElsewhere();
+      await fixture.whenStable();
+
+      expect(field('voter-name')).not.toBe(before);
+      expect(document.activeElement).toBe(field('voter-name'));
+    });
+
     it('asks for the email of whoever comes next, not for the vote the browser holds', async () => {
       await open({ account: ana, vote: evasVote });
       await type('voter-name', 'Ana María');
@@ -732,22 +1183,14 @@ describe('VotePage, in an event that asks for the email', () => {
       expect(field('voter-email')?.value).toBe('');
     });
 
-    it('goes back from the calendar to step 1, the answers with it, as the account signs out', async () => {
+    it('goes back from the calendar to step 1 as the account signs out', async () => {
       await open({ account: ana });
-      await press(choose);
-      await answer('/voter-email', { vote: null });
-      button(/6 de julio/).click();
-      await fixture.whenStable();
-      expect(dayAnswer()).not.toBe('lunes, 6 de julio: Disponible');
+      await toCalendar();
 
       await signOutElsewhere();
 
       expect(step()).toBe('paso 1');
       expect(field('voter-name')?.value).toBe('');
-      await askCode(choose);
-      await type('sign-in-code', '482915');
-      await answer('/voter-email', { vote: null });
-      expect(dayAnswer()).toBe('lunes, 6 de julio: Disponible');
     });
 
     it('goes back to step 1 for the account signed in instead', async () => {

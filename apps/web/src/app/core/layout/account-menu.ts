@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SignedInAccount } from '@qando/contracts';
 import { HoverTip } from '../../shared/ui/hover-tip';
@@ -35,7 +35,6 @@ import { AccountNameField } from './account-name-field';
 export class AccountMenu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly signingOut = inject(SignOut);
-  private readonly router = inject(Router);
   private readonly pageFocus = inject(PageFocus);
   private readonly injector = inject(Injector);
 
@@ -101,8 +100,8 @@ export class AccountMenu {
     this.deleting.set(true);
   }
 
-  protected async signOut(): Promise<void> {
+  protected signOut(): void {
     this.closeFromInside();
-    if (await this.signingOut.ask()) await this.router.navigateByUrl('/');
+    void this.signingOut.askFromMenu();
   }
 }

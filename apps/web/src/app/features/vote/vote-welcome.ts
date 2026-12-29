@@ -5,12 +5,14 @@ import {
   type OutputEmitterRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormField, form, readonly, validate } from '@angular/forms/signals';
@@ -144,15 +146,22 @@ export class VoteWelcome {
       if (window.matchMedia(AUTOFOCUS_QUERY).matches)
         this.pageFocus.moveTo(this.nameField()?.nativeElement);
     });
+    // The name's field is drawn anew with the email's: whoever is writing in it goes on in the new.
+    effect(() => {
+      this.emailState();
+      const field = untracked(this.nameField)?.nativeElement;
+      if (field === document.activeElement) this.focusOnceRendered(() => this.nameField());
+    });
   }
 
   focusEmail(): void {
     this.emailField()?.nativeElement.focus();
   }
 
+  /** Only while the focus is free (`PageFocus`). */
   focusFirstEmpty(): void {
     const field = this.name() === '' ? this.nameField() : this.emailField();
-    field?.nativeElement.focus();
+    this.pageFocus.moveTo(field?.nativeElement);
   }
 
   protected emailChanged(): void {

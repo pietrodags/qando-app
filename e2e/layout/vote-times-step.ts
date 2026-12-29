@@ -31,6 +31,8 @@ export async function toTimes(page: Page, event: object): Promise<void> {
   await page.goto(`/vote/${participationId}`);
   await page.getByLabel('Escribe tu nombre para votar').fill('Luis');
   await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
+  // Nothing moves yet before step 2 is drawn: `stepsSettled` alone would not wait for it.
+  await expect(currentStep(page)).toHaveAccessibleName('paso 2');
   await stepsSettled(page);
   const choose = page.getByRole('button', { name: 'Elegir las horas' });
   // Several months: the forward arrow pages to the last one, whose arrow goes on to the times.
