@@ -98,7 +98,7 @@ export class ManagePage {
   constructor() {
     // A refusal replaces the page, also after a confirmation: a screen reader follows it.
     afterRenderEffect({
-      // In the last phase: a dialog open in what goes, closed by `GiveWay`, would keep the focus.
+      // In the last phase: a dialog open in what goes, closed as that goes, would keep the focus.
       read: () => {
         this.refusedHeading()?.nativeElement.focus({ preventScroll: true });
       },
