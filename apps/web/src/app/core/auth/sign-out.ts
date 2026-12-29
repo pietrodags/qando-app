@@ -25,16 +25,17 @@ export class SignOut {
   private readonly asked = signal<Promise<boolean> | null>(null);
   /** Meanwhile the session stands: what is sent is still the account's. */
   readonly onItsWay = computed<boolean>(() => this.asked() !== null);
-  private page: HalfDonePage | null = null;
+  /** The innermost first: a page may show another inside. */
+  private pages: readonly HalfDonePage[] = [];
 
   /**
    * Called in the page's constructor: the account menu leaves the person on it while it has
    * something half done.
    */
   stayOn(page: HalfDonePage): void {
-    this.page = page;
+    this.pages = [page, ...this.pages];
     inject(DestroyRef).onDestroy(() => {
-      if (this.page === page) this.page = null;
+      this.pages = this.pages.filter((one) => one !== page);
     });
   }
 
@@ -49,9 +50,9 @@ export class SignOut {
   }
 
   async askFromMenu(): Promise<void> {
-    const page = this.page?.halfDone() ? this.page : null;
+    const page = this.pages.find((one) => one.halfDone());
     if (!(await this.ask())) return;
-    if (page && page === this.page) page.signedOut();
+    if (page && this.pages.includes(page)) page.signedOut();
     else await this.router.navigateByUrl('/');
   }
 

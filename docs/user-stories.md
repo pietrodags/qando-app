@@ -26,8 +26,8 @@ Each event has three links (voting, results and management), and each voter gets
 | Participation link | Public data only (title, organizer name, note, deadline, options) | ✅ while the event is open | ❌ | ❌ |
 | Vote-edit token (kept by the voter's browser, plus a private edit link) | — | ✅ that one vote, while open | ❌ | ❌ |
 | Results link | Title and results | ❌ | ✅ | ❌ |
-| Management link | ✅ | ❌ | ✅ | ✅ |
-| Owner's session | ✅ (own events) | ❌ | ✅ (own events) | ✅ (own events) |
+| Management link | ✅ | ✅ the organizer's own vote, while open | ✅ | ✅ |
+| Owner's session | ✅ (own events) | ✅ the organizer's own vote, while open (own events) | ✅ (own events) | ✅ (own events) |
 | Connected assistant (HU11) | ✅ (own events) | ❌ | ✅ (own events) | Create; change the deadline, close voting; confirm and cancel, in two calls (own events) |
 
 The participation link never reveals the organizer's email, the other links or authentication data. The results link cannot be derived from the participation link.
@@ -135,7 +135,7 @@ A story is done when:
 - On creation the API generates the participation, management and results links **in one transaction**; the summary email (HU09) is queued in that same transaction.
 
 **Acceptance criteria**
-1. With title, at least one date and a valid email, "Crear" (after the code, and the name of an account without one, if needed) leaves only the "¡Hecho!" card, with the participation link and the share buttons.
+1. With title, at least one date and a valid email, "Crear" (after the code, and the name of an account without one, if needed) leaves only the "¡Hecho!" card, with the participation link, the share buttons, "Votar" (the organizer's own vote, HU06) and "Gestionar evento".
 2. Two single dates, one with two times, produce three options for the participants: one per time, plus the date without times as a whole day.
 3. An overlapping range and single date are both kept as separate options.
 4. With times, the summary of the times step lists every option exactly as it will be voted on.
@@ -163,7 +163,8 @@ A story is done when:
 - The management page opens with the management link or from "Mis eventos" (session, own events only). The management link keeps working when the organizer is signed in. Without a stored management link or a live session (e.g. the session expired after opening the event from "Mis eventos"), the page asks to sign in with the code and then comes back to the event.
 - "Mis eventos" lists the account's events with title, state and deadline, newest first. Each row opens only the management page, which shows how voting goes and links "Ver los resultados completos"; the list carries no results ID.
 - "Today" on the management page and in edit mode (the calendar's first day, the deadline selects) is counted in the event's time zone, as the API judges it.
-- **Edit options only while voting is open and nobody has voted**, never on a confirmed event (a confirmation is final); a closed event with no votes is first reopened by extending the deadline. "Editar opciones" opens the wizard on the dates step with the current options; options already past when it opens (single dates before today, ranges that have already begun) are dropped, and a line names what was dropped. With times it saves on the times step's summary, otherwise on the dates step; the last step (the deadline) is not shown, and "Volver sin guardar" always leads back to the management page. A reload while editing starts again from the stored options (no draft, unlike creation). Saving replaces the whole list. The participation link does not change. Title and note are never editable. The summary email is not resent and nothing says so: its links still work and always lead to the current options.
+- **Edit options only while voting is open and nobody but the organizer has voted**, never on a confirmed event (a confirmation is final); a closed event nobody else has voted in is first reopened by extending the deadline. The organizer's own vote goes with the options it answered: while there is one, the editor says "Al guardar se borrará tu voto: tendrás que votar otra vez." "Editar opciones" opens the wizard on the dates step with the current options; options already past when it opens (single dates before today, ranges that have already begun) are dropped, and a line names what was dropped. With times it saves on the times step's summary, otherwise on the dates step; the last step (the deadline) is not shown, and "Volver sin guardar" always leads back to the management page. A reload while editing starts again from the stored options (no draft, unlike creation). Saving replaces the whole list. The participation link does not change. Title and note are never editable. The summary email is not resent and nothing says so: its links still work and always lead to the current options.
+- **The organizer's own vote** (HU06): while voting is open, "Votar" is under the state line, and "Cambiar mi voto" once they have voted. Whoever holds the management link can see that vote and change it.
 - **Deadline:** the same three selects as the creation wizard's last step (day · month · year), offering only the days from today to twelve months ahead. An earlier deadline than the current one is allowed (to hurry the group); extending it reopens a closed event and reschedules the "voting closed" email. A deadline after the first proposed date (also when extending, also past every option) shows the creation's warning, never a block. A confirmed event's deadline cannot change.
 - **"Cerrar votación"** sets the deadline to today and closes voting now, and the "voting closed" email is sent at once; the pages then show "Votación cerrada el {today}" (the original deadline is not kept). Pressed on an event already closed (by the deadline, an earlier close, another tab, a retry), it answers as the first time and changes nothing: the closing date stays the real one and no other email is sent. On a confirmed event it is refused and the page reloads with the confirmed date, where the button is gone.
 - **Cancel** at any time, after an explicit confirmation. The text to forward is `Se ha cancelado "{title}".` and nothing more (no link), with the share row of the "¡Hecho!" card (copy, WhatsApp, Discord, Telegram, email, the device's share).
@@ -178,14 +179,16 @@ Nothing else is kept; the title is already public through the participation link
 
 **Acceptance criteria**
 1. "Mis eventos" shows only the signed-in user's events; each opens its management page.
-2. With no votes, "Editar opciones" opens the wizard with the current options; after saving, the participation link shows the new options.
-3. With at least one vote, "Editar opciones" is disabled with "Ya hay votos: las opciones no se pueden cambiar".
+2. With no votes, or only the organizer's, "Editar opciones" opens the wizard with the current options; after saving, the participation link shows the new options and the organizer's vote is gone.
+3. Once anybody else has voted, "Editar opciones" is disabled with "Ya hay votos: las opciones no se pueden cambiar".
 4. Extending the deadline of a closed event reopens voting.
 5. After cancelling, the organizer gets the ready-to-send text `Se ha cancelado "{title}".` with its share row on the cancelled card, which comes back with the text every time the management page of the cancelled event is opened (later from the email, after a reload). Opening the participation, management or results link shows "Este evento ha sido cancelado" with the title.
 6. "Cerrar votación" closes voting at once: the pages show "Votación cerrada el {today}". Pressed again on the closed event, it changes nothing.
+7. The organizer votes from the management page, and changes the vote from there. With voting closed, confirmed or cancelled, the page does not offer it.
 
 **Validations, errors and edge cases**
 - A vote arrives while the organizer is editing: the save is refused, nothing changes, and the page goes back to the management page with a message, where "Editar opciones" is disabled. A save refused because the event was cancelled or confirmed meanwhile shows the cancelled card or the confirmed date.
+- The organizer votes from another tab or device while editing: the first save changes nothing and the editor says that saving deletes the vote; the next one saves.
 - A save from an outdated list (e.g. another device saved new options first) is refused, so it never silently undoes the other; as when someone has voted, the page goes back to the management page with a message.
 - Options replaced since the management page loaded: a confirmation of an option that no longer exists is refused, and the page shows the new options, chosen as when the page opens (none, unless one alone is the most voted), with the notice "No se ha confirmado la fecha: las opciones han cambiado desde otra pestaña o dispositivo. Elige de nuevo entre las de ahora." in an amber box at the top of "Elige la fecha final", which opens.
 - Any management credential (any management token, any session) on a cancelled event is answered with the cancelled state and its title; a request with no credential at all is refused as unauthenticated. Cancelling twice is harmless: the page shows the same cancelled card with its text.
@@ -233,6 +236,8 @@ Nothing else is kept; the title is already public through the participation link
 - An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in, and votes once in the event. The voter gets no account, and the organizer never sees the email.
 - In such an event whoever is signed in is who votes: the voting page and the account menu are never of two people. To vote as somebody else, the session is ended.
 - In such an event the thank-you screen gives no private link: the participation link and the same email open the vote on any device.
+- **The organizer votes too**, once in each event and the same vote from everywhere: "¡Hecho!", the management page and the participation link opened with their session, on any device. They have no first step: the days open at once, every option available or the vote already sent. The name is the account's, and an anonymous event stores none. In the results it is one more vote.
+- After voting, the organizer's thank-you screen shares the participation link again and leads to the management page, where the vote can be changed; it gives no private link.
 - Votes and edits are rejected when the event is closed, confirmed or cancelled.
 - Two voters with the same name stay distinct.
 
@@ -252,6 +257,7 @@ Nothing else is kept; the title is already public through the participation link
 12. "Cerrar sesión" in the account menu does not leave the page either while the vote is not sent: it goes back to the first step, as 11, and the days marked stay for whoever votes next, unless they are of a vote that the account had, has sent or tried to send with an answer lost. In an event that asks for no email it stays on the same step with everything as it was. Once the vote is sent or on its way, or voting has ended, it goes to the home page. On the same step the cursor stays where the participant has put it meanwhile.
 13. Once the session has ended, there or from the account menu, the browser no longer shows a vote sent while it lasted, nor one sent before with a code and changed then: the email finds it.
 14. Whoever signs in where somebody else has voted sees their own vote, or none; the other one is left as it is.
+15. The organizer who opens the participation link signed in finds the days at once. When they sign out from the account menu, also once their vote is sent, the voting page comes in its place, for somebody else to vote: the browser no longer shows the organizer's vote, which still counts. A private "Editar mi voto" link opens the vote it is of, whoever is signed in; one that holds none tells the organizer so (6) over their own days.
 
 **Validations, errors and edge cases**
 - Marking a second preferred moves the preference (only one).
@@ -265,6 +271,8 @@ Nothing else is kept; the title is already public through the participation link
 - An email that voted from another device while the page was open: the vote is rejected (`409`), and the page shows the one stored before anything replaces it.
 - The page loaded again while the code is waited for (a phone may do so while the email is read in another app): it asks for the same code, the name and the way to vote kept in the tab. Not after a sign-out in that browser, nor once somebody has signed in.
 - Somebody signs in or out in another tab while the page is open: it goes back to the first step, for whoever is signed in now or, with nobody, asking for the email, with the days marked kept as in 12.
+- The organizer, signed in, had voted from that browser as anybody else, under their account's name: their days start from that vote, which becomes the organizer's and does not count twice. In an anonymous event nothing says whose that vote is: it is left alone, and the organizer's counts beside it. In an event that asks for the email, the vote of the account's email is the organizer's, whatever the device.
+- The organizer's vote is sent with options replaced since the page loaded: it is refused and the days open again with the new options and the same notice. Sent once voting has ended, it is refused and the management page opens, which says why.
 - A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 

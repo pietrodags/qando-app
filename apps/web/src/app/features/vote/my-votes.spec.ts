@@ -146,8 +146,8 @@ describe('MyVotes', () => {
 
     it("reads or creates the token while holding the event's lock, so tabs never race", async () => {
       const heldWhileReading: string[][] = [];
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        heldWhileReading.push([...held]);
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
+        if (key === 'qando.voteToken.k3Jd9') heldWhileReading.push([...held]);
         return null;
       });
 
@@ -296,6 +296,316 @@ describe('MyVotes', () => {
       httpTesting.expectOne(mine).flush(null, forbidden);
 
       await expect(read).resolves.toEqual({ kind: 'none' });
+    });
+
+    describe('of the organizer', () => {
+      const key = 'qando.voteToken.k3Jd9';
+      const theirs = 'ownownownownownownowno';
+
+      async function read(token: string, body: object = { ...vote, byOrganizer: true }) {
+        await settle();
+        const asked = httpTesting.expectOne(mine);
+        expect(asked.request.method).toBe('GET');
+        expect(asked.request.headers.get('x-vote-token')).toBe(token);
+        asked.flush(body);
+      }
+
+      async function unread(): Promise<void> {
+        await settle();
+        httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+      }
+
+      async function edited(): Promise<string | null> {
+        await settle();
+        const request = httpTesting.expectOne(mine);
+        expect(request.request.method).toBe('PUT');
+        request.flush(vote);
+        return request.request.headers.get('x-vote-token');
+      }
+
+      beforeEach(() => {
+        localStorage.setItem(key, theirs);
+      });
+
+      it('is any other where no account has been signed in', async () => {
+        const stored = myVotes().stored('k3Jd9');
+        await read(theirs);
+
+        await expect(stored).resolves.toMatchObject({ kind: 'voted' });
+      });
+
+      it('is none once left to their session, and whoever votes here casts another', async () => {
+        myVotes().leaveToSession('k3Jd9');
+        const votes = myVotes();
+        const stored = votes.stored('k3Jd9');
+        await read(theirs);
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        const token = await answer('k3Jd9');
+        await expect(sent).resolves.toHaveProperty('updated', false);
+        expect(token).not.toBe(theirs);
+
+        const again = myVotes().stored('k3Jd9');
+        await read(token, vote);
+        await expect(again).resolves.toEqual({ kind: 'voted', vote });
+      });
+
+      it('is not edited either from the tab that had cast it', async () => {
+        localStorage.clear();
+        const votes = myVotes();
+        const first = votes.cast('k3Jd9', vote);
+        const own = await answer('k3Jd9');
+        await first;
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await read(own);
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(own);
+        expect(await answer('k3Jd9')).not.toBe(own);
+        await expect(sent).resolves.toHaveProperty('updated', false);
+      });
+
+      it.each([
+        ['in the tab that had cast it', false],
+        ['once another tab has stored a vote', true],
+      ])('is not edited though it could not be read, %s', async (_where, another) => {
+        const votes = myVotes();
+        const shown = votes.stored('k3Jd9');
+        await read(theirs);
+        await shown;
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await unread();
+        await expect(stored).resolves.toEqual({ kind: 'unread' });
+        if (another) {
+          const tab = myVotes();
+          const first = tab.cast('k3Jd9', vote);
+          await read(theirs);
+          await answer('k3Jd9');
+          await first;
+        }
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        const token = await answer('k3Jd9');
+        expect(token).not.toBe(theirs);
+        expect(localStorage.getItem(key)).toBe(token);
+        await sent;
+      });
+
+      it('is not edited when whose it is could not be asked, once another tab has stored a vote', async () => {
+        myVotes().leaveToSession('k3Jd9');
+        const [votes, tab] = [myVotes(), myVotes()];
+        const stored = votes.stored('k3Jd9');
+        await read(theirs);
+        await stored;
+        const failed = votes.cast('k3Jd9', vote);
+        await unread();
+        await expect(failed).rejects.toMatchObject({ status: 500 });
+        const first = tab.cast('k3Jd9', vote);
+        await read(theirs);
+        const another = await answer('k3Jd9');
+        await first;
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        expect(await answer('k3Jd9')).toBe(another);
+        await sent;
+      });
+
+      it('is none where the browser refuses its storage', async () => {
+        localStorage.clear();
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+          throw new Error('refused');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+          throw new Error('refused');
+        });
+        const votes = myVotes();
+        const first = votes.cast('k3Jd9', vote);
+        const own = await answer('k3Jd9');
+        await first;
+        votes.leaveToSession('k3Jd9');
+
+        const stored = votes.stored('k3Jd9');
+        await read(own);
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+        const sent = votes.cast('k3Jd9', vote);
+        expect(await answer('k3Jd9')).not.toBe(own);
+        await sent;
+      });
+
+      it('comes back to every tab with its private link', async () => {
+        const votes = myVotes();
+        const shown = votes.stored('k3Jd9');
+        await read(theirs);
+        await shown;
+        votes.leaveToSession('k3Jd9');
+        const another = myVotes();
+        another.claim('k3Jd9', theirs);
+        const opened = another.stored('k3Jd9');
+        await read(theirs);
+        await opened;
+
+        const stored = votes.stored('k3Jd9');
+        await read(theirs);
+        await expect(stored).resolves.toMatchObject({ kind: 'voted' });
+      });
+
+      it('is not edited from a tab that could not read it, once another opens its private link', async () => {
+        const [votes, another] = [myVotes(), myVotes()];
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await unread();
+        await stored;
+        another.claim('k3Jd9', theirs);
+        const opened = another.stored('k3Jd9');
+        await read(theirs);
+        await opened;
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs);
+        expect(await answer('k3Jd9')).not.toBe(theirs);
+        await sent;
+      });
+
+      it('goes with the private link that held no vote, for whoever votes here not to be told of it', async () => {
+        localStorage.clear();
+        const votes = myVotes();
+        votes.claim('k3Jd9', 'copied in part');
+        await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'unknownLink' });
+
+        votes.leaveToSession('k3Jd9');
+
+        await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+      });
+
+      it('leaves its token to nobody else once it has gone with its options', async () => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const gone = async () => {
+          await settle();
+          httpTesting.expectOne(mine).flush(null, forbidden);
+        };
+        const stored = votes.stored('k3Jd9');
+        await gone();
+        await expect(stored).resolves.toEqual({ kind: 'none' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await gone();
+        expect(await answer('k3Jd9')).not.toBe(theirs);
+        await sent;
+      });
+
+      it('leaves any other as it was', async () => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await read(theirs, vote);
+
+        await expect(stored).resolves.toEqual({ kind: 'voted', vote });
+      });
+
+      it('leaves nothing where this browser holds no token', () => {
+        expect(myVotes().holds('k3Jd9')).toBe(true);
+        localStorage.clear();
+        expect(myVotes().holds('k3Jd9')).toBe(false);
+
+        myVotes().leaveToSession('k3Jd9');
+
+        expect(localStorage).toHaveLength(0);
+      });
+
+      it('comes back to the browser with its private link, also once reloaded', async () => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        votes.claim('k3Jd9', theirs);
+        const opened = votes.stored('k3Jd9');
+        await read(theirs);
+        await expect(opened).resolves.toMatchObject({ kind: 'voted' });
+
+        const reloaded = myVotes().stored('k3Jd9');
+        await read(theirs);
+        await expect(reloaded).resolves.toMatchObject({ kind: 'voted' });
+      });
+
+      it('is still edited from the tab that showed it before', async () => {
+        const shows = myVotes();
+        const shown = shows.stored('k3Jd9');
+        await read(theirs);
+        await shown;
+        myVotes().leaveToSession('k3Jd9');
+
+        const sent = shows.cast('k3Jd9', vote);
+        expect(await edited()).toBe(theirs);
+        await expect(sent).resolves.toHaveProperty('updated', true);
+      });
+
+      it.each([
+        ['the organizer’s is not edited', { ...vote, byOrganizer: true }, false],
+        ['any other is, as two tabs store one vote', vote, true],
+      ])('from a tab opened before this browser held it, %s', async (_what, body, same) => {
+        localStorage.clear();
+        const votes = myVotes();
+        await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+        localStorage.setItem(key, theirs);
+        myVotes().leaveToSession('k3Jd9');
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs, body);
+        expect((await answer('k3Jd9', 201, same || undefined)) === theirs).toBe(same);
+        if (same) expect(await edited()).toBe(theirs);
+        await sent;
+      });
+
+      it('gives two tabs that find none the same new token', async () => {
+        myVotes().leaveToSession('k3Jd9');
+        const tabs = [myVotes(), myVotes()];
+        for (const tab of tabs) {
+          const stored = tab.stored('k3Jd9');
+          await read(theirs);
+          await stored;
+        }
+        const [first, second] = tabs.map((tab) => tab.cast('k3Jd9', vote));
+        await settle();
+        httpTesting.match(mine).forEach((asked) => {
+          asked.flush({ ...vote, byOrganizer: true });
+        });
+        await settle();
+        const sent = httpTesting.match('/api/public/events/k3Jd9/participations');
+        sent.forEach((request) => {
+          request.flush({ participationId }, { status: 201, statusText: 'Created' });
+        });
+        await Promise.all([first, second]);
+
+        const tokens = sent.map(({ request }) => request.headers.get('x-vote-token'));
+        expect(tokens).toHaveLength(2);
+        expect(tokens[1]).toBe(tokens[0]);
+        expect(tokens[0]).not.toBe(theirs);
+      });
+
+      it.each([
+        ['is not edited by whoever votes here', { ...vote, byOrganizer: true }, false],
+        ['any other is edited', vote, true],
+      ])('unread as the page opened, %s', async (_what, body, same) => {
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await unread();
+        await expect(stored).resolves.toEqual({ kind: 'unread' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs, body);
+        const token = await answer('k3Jd9', 201, same || undefined);
+        if (same) expect(await edited()).toBe(theirs);
+
+        expect(token === theirs).toBe(same);
+        await expect(sent).resolves.toHaveProperty('link', `/vote/k3Jd9/my-vote#t=${token}`);
+      });
     });
 
     it('is unread when the API cannot answer', async () => {
@@ -714,6 +1024,67 @@ describe('MyVotes', () => {
       await answer('k3Jd9');
 
       await expect(sent).resolves.toHaveProperty('updated', false);
+    });
+  });
+
+  describe('for the organizer', () => {
+    const key = 'qando.voteToken.k3Jd9';
+    const own = 'ownownownownownownowno';
+
+    it('answers the vote this browser holds, with its token', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      const read = httpTesting.expectOne(mine);
+      expect(read.request.headers.get('x-vote-token')).toBe(own);
+      read.flush(vote);
+
+      await expect(held).resolves.toEqual({ token: own, vote });
+    });
+
+    it('answers the vote sent on this page where the browser keeps nothing', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('refused');
+      });
+      const votes = myVotes();
+      const sent = votes.cast('k3Jd9', vote);
+      const token = await answer('k3Jd9');
+      await sent;
+
+      const held = votes.held('k3Jd9');
+      httpTesting.expectOne(mine).flush(vote);
+
+      await expect(held).resolves.toEqual({ token, vote });
+    });
+
+    it('answers none without a token, and asks nothing', async () => {
+      await expect(myVotes().held('k3Jd9')).resolves.toBeNull();
+    });
+
+    it('answers none when the token holds no vote', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      httpTesting.expectOne(mine).flush(null, forbidden);
+
+      await expect(held).resolves.toBeNull();
+    });
+
+    it('fails when the vote cannot be read', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
+
+      await expect(held).rejects.toMatchObject({ status: 500 });
+    });
+
+    it('knows the event of a private link opened on this page', () => {
+      const votes = myVotes();
+      votes.claim('k3Jd9', own);
+
+      expect(votes.openedByLink('k3Jd9')).toBe(true);
+      expect(votes.openedByLink('other')).toBe(false);
     });
   });
 });

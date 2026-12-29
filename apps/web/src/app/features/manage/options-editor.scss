@@ -23,3 +23,11 @@
   font-size: var(--q-fs-sm-plus);
   text-decoration: underline;
 }
+
+.vote-goes {
+  margin: var(--q-space-7) auto 0;
+  color: var(--q-text);
+  font-family: var(--q-font-brand);
+  font-size: var(--q-fs-sm-plus);
+  text-align: center;
+}

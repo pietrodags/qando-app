@@ -64,7 +64,29 @@ Feature: Manage, edit and cancel my events
     Then the participation link, which has not changed, shows the dates 6, 10 and 11 July
     And the title and the note cannot be edited
 
-  Scenario: Options cannot be edited once someone has voted
+  Scenario: The organizer votes from the management page and changes the vote from there
+    Given I am on the management page of "Cena de verano"
+    When I go to my own vote with "Votar"
+    Then I see the days at once, every one available
+    When I mark "2026-07-10" as preferred
+    And I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    When I go back to the management of the event
+    And I go to my own vote with "Cambiar mi voto"
+    Then only "2026-07-10" is preferred and "2026-07-06" is available
+    When I mark "2026-07-06" as unavailable and confirm
+    Then the results count 1 voter and "Ana" is unavailable on 6 July
+
+  Scenario: The organizer's own vote does not lock the options, and goes with the ones it answered
+    Given the organizer has voted on "Cena de verano"
+    When I press "Editar opciones" on the management page of "Cena de verano"
+    Then the editor says "Al guardar se borrará tu voto: tendrás que votar otra vez."
+    When I add the date "2026-07-11" and save
+    Then the participation link, which has not changed, shows the dates 6, 10 and 11 July
+    And the results count 0 voters
+    And the management page offers "Votar"
+
+  Scenario: Options cannot be edited once someone other than the organizer has voted
     Given "Luis" has voted on "Cena de verano"
     When I open its management page
     Then "Editar opciones" is disabled with "Ya hay votos: las opciones no se pueden cambiar"

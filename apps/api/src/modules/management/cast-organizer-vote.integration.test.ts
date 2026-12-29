@@ -55,7 +55,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     createApp({
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
-      participations: createParticipations(db),
+      participations: createParticipations(db, testFingerprintOf),
       results: createEventResults(db),
       now: () => beforeDeadline,
     });
@@ -185,7 +185,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
 
   it('takes the vote the organizer had cast from the link, which its token goes on reading', async () => {
     const seeded = await seedEvent(db, cena);
-    const held = await voteFromLink(seeded, 'Anita', ['unavailable', 'available']);
+    const held = await voteFromLink(seeded, 'ana', ['unavailable', 'available']);
 
     const response = await vote(seeded, ['preferred', 'available'], held);
 
@@ -194,38 +194,67 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
     expect(await voteHeldBy(seeded, held)).toEqual({
       name: 'Ana',
       votes: answers(seeded, ['preferred', 'available']),
+      byOrganizer: true,
+    });
+  });
+
+  it('leaves alone the vote of a token with a name that is not the organizer’s', async () => {
+    const seeded = await seedEvent(db, cena);
+    const held = await voteFromLink(seeded, 'Laura', ['unavailable', 'available']);
+
+    const response = await vote(seeded, ['preferred', 'available'], held);
+
+    expect(managedIn(response).voters).toBe(3);
+    expect(await voteHeldBy(seeded, held)).toEqual({
+      name: 'Laura',
+      votes: answers(seeded, ['unavailable', 'available']),
+    });
+  });
+
+  it('leaves alone the vote of a token in an anonymous event, where it may be anybody’s', async () => {
+    const seeded = await seedEvent(db, { ...cena, voterIdentity: 'anonymous', votes: [] });
+    const held = await voteFromLink(seeded, null, ['unavailable', 'available']);
+
+    const response = await vote(seeded, ['preferred', 'available'], held);
+
+    expect(managedIn(response).voters).toBe(2);
+    expect(await voteHeldBy(seeded, held)).toEqual({
+      votes: answers(seeded, ['unavailable', 'available']),
     });
   });
 
   it('leaves alone the vote of a token once the organizer has a vote of their own', async () => {
     const seeded = await seedEvent(db, cena);
     await vote(seeded, ['preferred', 'available']);
-    const held = await voteFromLink(seeded, 'Eva', ['unavailable', 'available']);
+    const held = await voteFromLink(seeded, 'Ana', ['unavailable', 'available']);
 
     await vote(seeded, ['available', 'available'], held);
 
-    expect(await votersOf(seeded)).toEqual(['Luis', 'Ana', 'Eva']);
-    expect((await voteHeldBy(seeded, held)).votes).toEqual(
-      answers(seeded, ['unavailable', 'available']),
-    );
+    expect(await votersOf(seeded)).toEqual(['Luis', 'Ana', 'Ana']);
+    expect(await voteHeldBy(seeded, held)).toEqual({
+      name: 'Ana',
+      votes: answers(seeded, ['unavailable', 'available']),
+    });
   });
 
   it('leaves alone the vote of a token of another event', async () => {
     const [seeded, other] = [await seedEvent(db, cena), await seedEvent(db, cena)];
-    const held = await voteFromLink(other, 'Eva', ['unavailable', 'available']);
+    const held = await voteFromLink(other, 'Ana', ['unavailable', 'available']);
 
     const response = await vote(seeded, ['preferred', 'available'], held);
 
     expect(response.status).toBe(200);
     expect(await votersOf(seeded)).toEqual(['Luis', 'Ana']);
-    expect((await voteHeldBy(other, held)).name).toBe('Eva');
+    expect((await voteHeldBy(other, held)).votes).toEqual(
+      answers(other, ['unavailable', 'available']),
+    );
   });
 
   describe('in an event that asks for the email', () => {
     const verified: EventSeed = { ...cena, voterIdentity: 'verified', votes: [] };
 
     const castWithEmail = (seeded: Seeded, email: string, name: string) =>
-      createParticipations(db).transaction(async (ballot) => {
+      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
         const lookup = await ballot.event(seeded.publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         const { id } = lookup.event;
@@ -252,19 +281,40 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
 
     it('leaves alone the vote of an email somebody else confirmed, though its token is sent', async () => {
       const seeded = await seedEvent(db, verified);
-      const held = await castWithEmail(seeded, 'eva@example.com', 'Eva');
+      const held = await castWithEmail(seeded, 'eva@example.com', 'Ana');
 
       const response = await vote(seeded, ['preferred', 'available'], held);
 
       expect(managedIn(response).voters).toBe(2);
-      expect(await votersOf(seeded)).toEqual(['Eva', 'Ana']);
+      expect(await votersOf(seeded)).toEqual(['Ana', 'Ana']);
+    });
+
+    it.each([
+      ['the organizer’s, cast with its code', 'ana@example.com', { byOrganizer: true }],
+      ['of anybody else', 'eva@example.com', {}],
+    ])('says to its token whose it is: %s', async (_whose, email, mark) => {
+      const seeded = await seedEvent(db, verified);
+      const token = await castWithEmail(seeded, email, 'Ana');
+      await createParticipations(db, testFingerprintOf).transaction((ballot) =>
+        ballot.confirmEmail(
+          seeded.eventId!,
+          hashCapabilityToken(token),
+          testFingerprintOf(seeded.eventId!, email),
+        ),
+      );
+
+      expect(await voteHeldBy(seeded, token)).toEqual({
+        name: 'Ana',
+        votes: answers(seeded, ['unavailable', 'available']),
+        ...mark,
+      });
     });
 
     it('is found by the account’s email afterwards, as any voter’s', async () => {
       const seeded = await seedEvent(db, verified);
       await vote(seeded, ['preferred', 'available']);
 
-      const found = await createParticipations(db).transaction((ballot) =>
+      const found = await createParticipations(db, testFingerprintOf).transaction((ballot) =>
         ballot.participationOf(
           seeded.eventId!,
           testFingerprintOf(seeded.eventId!, 'ana@example.com'),

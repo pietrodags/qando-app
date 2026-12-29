@@ -40,7 +40,6 @@ function linesOf(title: Locator): Promise<Box[]> {
 
 const middle = (box: Box): number => (box.top + box.bottom) / 2;
 
-/** The account signed in, its one event in "Mis eventos", as the management page reads it. */
 async function answerTheApi(page: Page, title: string): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+02:00'));
   await page.route('**/api/auth/session', (route) =>
@@ -74,6 +73,8 @@ async function answerTheApi(page: Page, title: string): Promise<void> {
               options: [july10],
               confirmedOption: null,
               voters: 2,
+              voterIdentity: 'named',
+              organizerVote: null,
               recommendedOptionIds: [july10.id],
               participationId: eventId,
               resultsId,

@@ -34,7 +34,7 @@ import {
   type Participations,
 } from './modules/participations/participations.js';
 import { voterEmailRouter, type VoterCodes } from './modules/participations/voter-email.js';
-import type { FingerprintOf } from './modules/management/organizers-vote-repository.js';
+import type { FingerprintOf } from './modules/participations/voter-fingerprints.js';
 import type { EditPhrase } from './phrase-editor/phrase-editor.js';
 import { publicEventsRouter, type PublicEvents } from './modules/public-events/public-events.js';
 import type { EventResults } from './modules/results/read-results.js';

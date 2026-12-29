@@ -1,0 +1,59 @@
+@if (sent(); as done) {
+  <app-organizer-thanks [event]="event()" [updated]="done.updated" (manage)="leave.emit()" />
+} @else if (held.hasValue()) {
+  <app-step-stack appGiveWay [(current)]="step" [locked]="locked()">
+    <ng-template [appStep]="'vote.organizer.dates' | transloco">
+      <h1 class="title">{{ current().title }}</h1>
+      @if (linkUnknown()) {
+        <p class="notice" [innerHTML]="'vote.welcome.unknownLink' | transloco"></p>
+      }
+      @if (current().voterIdentity === 'anonymous') {
+        <p class="anonymous">{{ 'vote.organizer.anonymous' | transloco }}</p>
+      }
+      <app-vote-days
+        [inert]="confirming()"
+        [options]="current().options"
+        [(answers)]="answers"
+        [optionsChanged]="optionsReplaced()"
+        backLabel="vote.organizer.back"
+        (back)="leave.emit()"
+        (toTimes)="step.set(2)"
+        (done)="confirming.set(true)"
+      />
+      @if (confirming()) {
+        <ng-container [ngTemplateOutlet]="confirmation" />
+      }
+    </ng-template>
+    @if (hasTimes()) {
+      <ng-template [appStep]="'vote.organizer.times' | transloco">
+        <app-vote-times
+          [inert]="confirming()"
+          [options]="current().options"
+          [timeZone]="current().timeZone"
+          [(answers)]="answers"
+          backLabel="vote.organizer.backToDates"
+          (back)="step.set(1)"
+          (done)="confirming.set(true)"
+        />
+        @if (confirming()) {
+          <ng-container [ngTemplateOutlet]="confirmation" />
+        }
+      </ng-template>
+    }
+  </app-step-stack>
+  <ng-template #confirmation>
+    <app-vote-confirm
+      [answers]="answers()"
+      [deadline]="current().deadline"
+      editable="vote.organizer.editable"
+      [sending]="locked()"
+      [failure]="failure()"
+      (back)="confirming.set(false)"
+      (send)="send()"
+    />
+  </ng-template>
+} @else if (held.error()) {
+  <app-error-state [error]="held.error()" (retry)="held.reload()" />
+} @else {
+  <app-loading-state />
+}

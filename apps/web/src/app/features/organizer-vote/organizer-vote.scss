@@ -1,0 +1,35 @@
+@use 'breakpoints' as bp;
+@use 'give-way';
+@use '../vote/vote-notice';
+
+:host {
+  @include give-way.box;
+}
+
+.title {
+  margin: var(--q-space-8) 0 0;
+  color: var(--q-text);
+  font-size: var(--q-fs-xl);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-tight);
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  @include bp.from-tablet {
+    font-size: var(--q-fs-2xl);
+  }
+}
+
+.notice {
+  margin: var(--q-space-8) auto 0;
+  text-align: center;
+
+  @include vote-notice.box;
+}
+
+.anonymous {
+  margin: var(--q-space-5) 0 0;
+  font-size: var(--q-fs-sm);
+  line-height: var(--q-lh-normal);
+  text-align: center;
+}

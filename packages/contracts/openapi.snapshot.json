@@ -1634,11 +1634,11 @@
             "in": "header",
             "name": "x-vote-token",
             "schema": {
-              "description": "The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Ignored once the organizer has a vote, and for a vote of another event or of a confirmed email.",
+              "description": "The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Only in a `named` event, under the organizer’s name and while they have no vote; ignored otherwise, as the vote may be somebody else’s.",
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$"
             },
-            "description": "The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Ignored once the organizer has a vote, and for a vote of another event or of a confirmed email."
+            "description": "The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Only in a `named` event, under the organizer’s name and while they have no vote; ignored otherwise, as the vote may be somebody else’s."
           }
         ],
         "requestBody": {
@@ -4313,6 +4313,11 @@
               ]
             },
             "description": "One state per option ID of the event."
+          },
+          "byOrganizer": {
+            "description": "It is the organizer’s own vote, which their session opens too, also one they cast with their email’s code; absent on any other. An edit does not send it.",
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -5225,7 +5230,6 @@
             "description": "How many have voted, the organizer included."
           },
           "organizerVote": {
-            "description": "The organizer’s own vote, one state per option ID; null when there is none.",
             "anyOf": [
               {
                 "type": "object",
@@ -5245,7 +5249,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The organizer’s own vote, one state per option ID; null when there is none."
           },
           "recommendedOptionIds": {
             "type": "array",
@@ -5279,7 +5284,9 @@
           "state",
           "options",
           "confirmedOption",
+          "voterIdentity",
           "voters",
+          "organizerVote",
           "recommendedOptionIds",
           "participationId",
           "resultsId",

@@ -185,6 +185,17 @@
       "lost": "<strong>Tu voto no se ha enviado.</strong> Vuelve a confirmar tu email para votar.",
       "notConfirmed": "No hemos podido confirmar tu email. Inténtalo de nuevo.",
       "changeHelp": "Abre de nuevo el enlace de la votación. Desde otro dispositivo, escribe este mismo email y verás tu voto."
+    },
+    "organizer": {
+      "dates": "fechas",
+      "times": "horarios",
+      "anonymous": "Votación anónima: tu voto no llevará tu nombre.",
+      "back": "Volver a la gestión",
+      "backToDates": "Volver a las fechas",
+      "editable": "Si <strong>confirmas</strong>, tu voto contará con los de los demás. Podrás cambiarlo hasta el {deadline}.",
+      "share": "Comparte el enlace para que voten los demás.",
+      "changeHelp": "Puedes hacerlo desde la gestión del evento, en cualquier dispositivo.",
+      "manage": "Gestionar evento"
     }
   },
   "results": {
@@ -420,6 +431,7 @@
       "title": "¡Hecho!",
       "share": "Comparte el enlace para votar.",
       "results": "Recibirás los resultados en tu email el",
+      "vote": "Votar",
       "manage": "Gestionar evento",
       "again": "Crear otro evento"
     }
@@ -536,7 +548,12 @@
       "failed": "No se han podido guardar las opciones. Inténtalo de nuevo.",
       "leave": "Volver sin guardar",
       "gone": "ya ha pasado; lo hemos quitado.",
-      "begun": "ya ha empezado; lo hemos quitado."
+      "begun": "ya ha empezado; lo hemos quitado.",
+      "deletesVote": "<strong>Al guardar se borrará tu voto:</strong> tendrás que votar otra vez."
+    },
+    "vote": {
+      "cast": "Votar",
+      "change": "Cambiar mi voto"
     }
   },
   "myEvents": {
@@ -654,14 +671,14 @@
     }
   },
   "privacy": {
-    "updated": "Última actualización: 27 de diciembre de 2026",
+    "updated": "Última actualización: 29 de diciembre de 2026",
     "intro": "qando lo ofrece <strong>Pietro D’Agostino</strong>. Para cualquier pregunta sobre tus datos, escribe a <a href=\"mailto:privacidad@qando.app\">privacidad@qando.app</a>.",
     "privacy": "Privacidad",
     "kept": {
       "title": "Qué guarda qando",
       "organizer": "<strong>Si organizas un evento:</strong> tu email y tu nombre, y lo que escribes en el evento: el título, la nota, las fechas propuestas y el plazo para votar.",
       "google": "<strong>Si entras con Google:</strong> además, el identificador de tu cuenta de Google, para reconocerte la próxima vez. Google nos dice tu email y tu nombre; también nos envía tu apellido y tu foto, que no guardamos. Nunca vemos tu contraseña ni nada más de tu cuenta de Google. Si allí cambias de email, el de qando cambia la próxima vez que entres con Google.",
-      "voter": "<strong>Si votas:</strong> el nombre que escribes (ninguno si el evento es anónimo), tus respuestas y cuándo votaste. Si el organizador pide el email para votar, lo usamos para enviarte un código y después guardamos solo una huella, que sirve para reconocerlo si vuelves, pero no para leerlo. El organizador no ve tu email. qando no guarda tu dirección IP."
+      "voter": "<strong>Si votas:</strong> el nombre que escribes (ninguno si el evento es anónimo), tus respuestas y cuándo votaste. Si votas en un evento tuyo, qando sabe cuál es tu voto, también si es anónimo, para que puedas verlo y cambiarlo desde cualquier dispositivo. Si el organizador pide el email para votar, lo usamos para enviarte un código y después guardamos solo una huella, que sirve para reconocerlo si vuelves, pero no para leerlo. El organizador no ve tu email. qando no guarda tu dirección IP."
     },
     "purpose": {
       "title": "Para qué",

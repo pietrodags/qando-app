@@ -83,6 +83,7 @@ export class VoteTimes {
   readonly options = input.required<readonly Option[]>();
   readonly answers = model.required<Answers>();
   readonly timeZone = input.required<string>();
+  readonly backLabel = input('vote.times.back');
   readonly back = output();
   readonly done = output();
 

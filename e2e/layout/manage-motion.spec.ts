@@ -26,6 +26,8 @@ const event = {
   options: [july6, july10],
   confirmedOption: null,
   voters: 2,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [july10.id],
   participationId: 'k'.repeat(22),
   resultsId: 'r'.repeat(22),

@@ -248,6 +248,56 @@ Feature: Vote and edit my vote
     And I open the participation link
     Then I see "Ya has votado." with the name "Marcos"
 
+  Scenario: The organizer votes from the participation link while signed in, and signed out somebody else does
+    Given I am signed in as "ana@example.com" with the name "Ana"
+    And I own the event "Excursión"
+    When I open the participation link
+    Then I see the days at once, every one available
+    When I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    When I sign out from the account menu
+    Then I am on step 1
+    And the voting choices are disabled
+    When I type the name "Luis"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen with a private "Editar mi voto" link
+    And the results count 2 voters
+
+  Scenario: The vote the organizer had cast with their name is theirs once signed in, and somebody else votes after them
+    Given "ana@example.com" owns the event "Excursión"
+    And I have voted as "Ana" with "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    And I confirm my vote
+    Then the results count 1 voter
+    When I sign out from the account menu
+    And I type the name "Luis"
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I see the thank-you screen with a private "Editar mi voto" link
+    And the results count 2 voters
+
+  Scenario: The vote the organizer had sent with a code goes with the session, also when they only look at it
+    Given "ana@example.com" owns the event "Excursión" that asks for the email
+    And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    Then I see my own vote's days
+    When I sign out from the account menu
+    Then I am asked for a name and an email to vote
+    When I open the participation link
+    Then I am asked for a name and an email to vote
+
+  Scenario: A vote the organizer had sent with a code is theirs once signed in, and goes with the session
+    Given "ana@example.com" owns the event "Excursión" that asks for the email
+    And I have voted as "Ana" with the email "ana@example.com" and "2026-07-06" available
+    And I am signed in as "ana@example.com" with the name "Ana"
+    When I open the participation link
+    And I confirm my vote
+    Then I see the organizer's thank-you screen, which shares the participation link
+    And the results count 1 voter
+    When I sign out from the account menu
+    Then I am asked for a name and an email to vote
+
   Scenario: Submitting twice stores one vote
     When I confirm my vote twice in a row
     Then the results count 1 voter

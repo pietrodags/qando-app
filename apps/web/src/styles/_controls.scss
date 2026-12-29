@@ -19,6 +19,29 @@
   }
 }
 
+@mixin raised-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--q-space-4);
+  padding: var(--q-space-6) var(--q-space-8);
+  border: var(--q-border-raised);
+  border-radius: var(--q-radius-pill);
+  background: var(--q-button-bg);
+  box-shadow: var(--q-shadow-raised);
+  color: var(--q-text-emph);
+  font: inherit;
+  font-size: var(--q-fs-md);
+  text-decoration: none;
+  cursor: pointer;
+
+  @include raised-hover;
+
+  svg {
+    width: var(--q-icon-size-sm);
+    height: var(--q-icon-size-sm);
+  }
+}
+
 @mixin line-icon-hover {
   transition: opacity var(--q-duration-quick) var(--q-ease);
 

@@ -28,7 +28,7 @@ describe('PrivacyPage', () => {
 
     expect(text(element.querySelector('h1'))).toBe('Privacidad y condiciones');
     expect(text(element.querySelector('.updated'))).toBe(
-      'Última actualización: 27 de diciembre de 2026',
+      'Última actualización: 29 de diciembre de 2026',
     );
     const intro = element.querySelector('.intro');
     expect(text(intro)).toBe(

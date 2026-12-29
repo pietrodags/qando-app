@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import type { ManagedEvent } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
-import { EventManagement } from './event-management';
+import { EventManagement, optionsLock } from './event-management';
 
 const TOKEN = 'Zx81aB2cD4eF6gH8iJ0kLm';
 const july10 = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
@@ -42,9 +42,31 @@ function errorBody(code: string, extra: object = {}) {
   return { error: { code, message: code, details: [], ...extra } };
 }
 
+const conflict = { status: 409, statusText: 'Conflict' };
+
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve));
 }
+
+describe('optionsLock', () => {
+  const own = { [july10]: 'preferred' } as const;
+
+  it.each([
+    ['nobody has voted', { voters: 0 }, null],
+    ['only the organizer has voted', { voters: 1, organizerVote: own }, null],
+    ['somebody else has voted', { voters: 1 }, 'voted'],
+    ['the organizer and somebody else have voted', { voters: 2, organizerVote: own }, 'voted'],
+    ['voting is closed, with no votes', { voters: 0, state: 'closed' }, 'closed'],
+    [
+      'voting is closed, with the organizer’s vote alone',
+      { voters: 1, organizerVote: own, state: 'closed' },
+      'closed',
+    ],
+    ['voting is closed, with votes', { voters: 2, state: 'closed' }, 'voted'],
+  ] as const)('when %s', (_when, changes, lock) => {
+    expect(optionsLock({ ...cena, ...changes })).toBe(lock);
+  });
+});
 
 describe('EventManagement', () => {
   let httpTesting: HttpTestingController;
@@ -66,6 +88,11 @@ describe('EventManagement', () => {
   /** A new instance, as after reloading the page or in another tab. */
   function management(): EventManagement {
     return TestBed.runInInjectionContext(() => new EventManagement());
+  }
+
+  function answerable(url: string) {
+    const testRequest = httpTesting.expectOne(url);
+    return { request: testRequest.request, flush: testRequest.flush.bind(testRequest) };
   }
 
   describe('read', () => {
@@ -129,6 +156,112 @@ describe('EventManagement', () => {
       httpTesting.expectOne(managed).error(new ProgressEvent('error'));
 
       await expect(read).rejects.toBeDefined();
+    });
+  });
+
+  describe('ofSession', () => {
+    function answered(body: object, status = 200): Promise<ManagedEvent | null> {
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
+      const read = management().ofSession('k3Jd9');
+      const request = httpTesting.expectOne(managed);
+      expect(request.request.headers.has('x-management-token')).toBe(false);
+      request.flush(body, { status, statusText: 'Answered' });
+      return read;
+    }
+
+    it('answers the event of the account signed in, asked without the token held', async () => {
+      await expect(answered(cena)).resolves.toEqual(cena);
+    });
+
+    it.each([
+      [400, 'VALIDATION_FAILED'],
+      [401, 'UNAUTHENTICATED'],
+      [403, 'FORBIDDEN'],
+      [410, 'EVENT_CANCELLED'],
+    ])('answers none on %i %s', async (status, code) => {
+      const body = errorBody(code, { title: 'Cena de verano' });
+
+      await expect(answered(body, status)).resolves.toBeNull();
+    });
+
+    it('fails when the API cannot say', async () => {
+      await expect(answered(errorBody('INTERNAL'), 500)).rejects.toMatchObject({ status: 500 });
+    });
+  });
+
+  describe('vote', () => {
+    const voteAt = '/api/events/k3Jd9/vote';
+    const votes = { [july10]: 'preferred' } as const;
+    const voted: ManagedEvent = { ...cena, voters: 3, organizerVote: votes };
+
+    beforeEach(() => {
+      TestBed.inject(ManagementTokens).claim('k3Jd9', TOKEN);
+    });
+
+    it('sends the organizer’s vote with the token and answers it stored', async () => {
+      const voting = management().vote('k3Jd9', votes);
+      const { request, flush } = answerable(voteAt);
+      expect(request.method).toBe('PUT');
+      expect(request.headers.get('x-management-token')).toBe(TOKEN);
+      expect(request.headers.has('x-vote-token')).toBe(false);
+      expect(request.body).toEqual({ votes });
+      flush(voted);
+
+      await expect(voting).resolves.toBe('voted');
+    });
+
+    it('sends the token of the vote that becomes the organizer’s', async () => {
+      const voting = management().vote('k3Jd9', votes, 'heldheldheldheldheldhe');
+      const { request, flush } = answerable(voteAt);
+      expect(request.headers.get('x-management-token')).toBe(TOKEN);
+      expect(request.headers.get('x-vote-token')).toBe('heldheldheldheldheldhe');
+      flush(voted);
+
+      await expect(voting).resolves.toBe('voted');
+    });
+
+    it('answers the event with its new options on 409 OPTIONS_CHANGED', async () => {
+      const voting = management().vote('k3Jd9', votes);
+      answerable(voteAt).flush(errorBody('OPTIONS_CHANGED'), conflict);
+      await settle();
+      answerable(managed).flush(cena);
+
+      await expect(voting).resolves.toEqual(cena);
+    });
+
+    it('is refused when the event was cancelled as its new options were read', async () => {
+      const voting = management().vote('k3Jd9', votes);
+      answerable(voteAt).flush(errorBody('OPTIONS_CHANGED'), conflict);
+      await settle();
+      const cancelled = errorBody('EVENT_CANCELLED', { title: 'Cena de verano' });
+      answerable(managed).flush(cancelled, { status: 410, statusText: 'Gone' });
+
+      await expect(voting).resolves.toBe('refused');
+    });
+
+    it.each([
+      [409, 'ALREADY_CONFIRMED'],
+      [409, 'VOTING_CLOSED'],
+      [401, 'UNAUTHENTICATED'],
+      [403, 'FORBIDDEN'],
+      [410, 'EVENT_CANCELLED'],
+    ])('answers %i %s as refused', async (status, code) => {
+      const voting = management().vote('k3Jd9', votes);
+      const body = errorBody(code, { title: 'Cena de verano' });
+      answerable(voteAt).flush(body, { status, statusText: code });
+
+      await expect(voting).resolves.toBe('refused');
+    });
+
+    it.each([
+      [400, 'VALIDATION_FAILED'],
+      [429, 'RATE_LIMITED'],
+      [500, 'INTERNAL'],
+    ])('fails on %i %s', async (status, code) => {
+      const voting = management().vote('k3Jd9', votes);
+      answerable(voteAt).flush(errorBody(code), { status, statusText: code });
+
+      await expect(voting).rejects.toMatchObject({ status });
     });
   });
 
@@ -469,7 +602,6 @@ describe('EventManagement', () => {
     });
 
     it.each([
-      ['VOTES_EXIST', 'votedMeanwhile'],
       ['OPTIONS_CHANGED', 'optionsOutdated'],
       ['ALREADY_CONFIRMED', 'refused'],
       ['VOTING_CLOSED', 'refused'],
@@ -480,6 +612,41 @@ describe('EventManagement', () => {
         .flush(errorBody(code), { status: 409, statusText: 'Conflict' });
 
       await expect(saving).resolves.toBe(answer);
+    });
+
+    it('says that the organizer’s vote may go with the options', async () => {
+      const saving = management().replaceOptions('k3Jd9', options, [july10], true);
+      const { request, flush } = answerable(optionsAt);
+      expect(request.body).toEqual({ options, replacesOptionIds: [july10], deletesVote: true });
+      flush(cena);
+
+      await expect(saving).resolves.toBe('saved');
+    });
+
+    it.each([
+      ['somebody else', { voters: 1 }, 'votedMeanwhile'],
+      [
+        'the organizer alone',
+        { voters: 1, organizerVote: { [july10]: 'available' } },
+        'ownVoteMeanwhile',
+      ],
+    ] as const)('on 409 VOTES_EXIST, tells the vote of %s', async (_who, votes, answer) => {
+      const saving = management().replaceOptions('k3Jd9', options, [july10]);
+      answerable(optionsAt).flush(errorBody('VOTES_EXIST'), conflict);
+      await settle();
+      answerable(managed).flush({ ...cena, ...votes });
+
+      await expect(saving).resolves.toBe(answer);
+    });
+
+    it('is refused when the event, read again to tell whose vote it is, was cancelled', async () => {
+      const saving = management().replaceOptions('k3Jd9', options, [july10]);
+      answerable(optionsAt).flush(errorBody('VOTES_EXIST'), conflict);
+      await settle();
+      const cancelled = errorBody('EVENT_CANCELLED', { title: 'Cena de verano' });
+      answerable(managed).flush(cancelled, { status: 410, statusText: 'Gone' });
+
+      await expect(saving).resolves.toBe('refused');
     });
 
     it.each([

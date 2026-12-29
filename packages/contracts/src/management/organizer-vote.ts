@@ -42,7 +42,7 @@ export const organizerVoteEndpoint = defineEndpoint({
   headers: managementHeadersSchema.extend({
     'x-vote-token': voteTokenSchema.optional().meta({
       description:
-        'The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Ignored once the organizer has a vote, and for a vote of another event or of a confirmed email.',
+        'The vote-edit token of a vote the organizer had cast through the participation link: it becomes the organizer’s instead of counting beside it. Only in a `named` event, under the organizer’s name and while they have no vote; ignored otherwise, as the vote may be somebody else’s.',
     }),
   }),
   body: organizerVoteBodySchema,

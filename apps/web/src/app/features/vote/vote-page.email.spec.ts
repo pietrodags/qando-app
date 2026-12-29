@@ -961,6 +961,17 @@ describe('VotePage, in an event that asks for the email', () => {
     });
   });
 
+  it('asks for the email of whoever votes after the account that signed out, whatever vote the browser holds', async () => {
+    await open({ vote: evasVote });
+    expect(field('voter-email')).toBeNull();
+
+    fixture.componentRef.setInput('signedOut', true);
+    await fixture.whenStable();
+
+    expect(field('voter-email')?.value).toBe('');
+    expect(notice()).toBeUndefined();
+  });
+
   describe('the days marked, once the account signs out', () => {
     const marked = 'lunes, 6 de julio: No puedo';
     const unmarked = 'lunes, 6 de julio: Disponible';

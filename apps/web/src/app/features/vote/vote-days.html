@@ -170,7 +170,7 @@
   role="navigation"
   [(page)]="page"
   [pages]="pageCount()"
-  [backLabel]="'vote.days.back' | transloco"
+  [backLabel]="backLabel() | transloco"
   [turning]="{
     previous: ('vote.days.previousMonth' | transloco),
     next: ('vote.days.nextMonth' | transloco),

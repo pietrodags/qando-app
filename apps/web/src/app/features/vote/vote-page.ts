@@ -6,9 +6,11 @@ import {
   type WritableSignal,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
+  output,
   resource,
   signal,
   viewChild,
@@ -70,9 +72,9 @@ interface Sending {
 }
 
 /**
- * The router keeps the page when the route goes to another event, and somebody else may sign in or
- * out on it: what a request leaves is kept with its `Voter`, for the next one not to be told what
- * became of another's vote.
+ * It may stay as the route goes to another event, and somebody else may sign in or out on it: what
+ * a request leaves is kept with its `Voter`, for the next one not to be told what became of
+ * another's vote.
  */
 @Component({
   selector: 'app-vote-page',
@@ -98,8 +100,15 @@ interface Sending {
   templateUrl: './vote-page.html',
 })
 export class VotePage {
-  /** The route's parameter of this name. */
   readonly eventId = input.required<string>();
+  /**
+   * An account was signed in here and none is now: an event that asks for the email asks for one,
+   * whatever vote this browser holds.
+   */
+  readonly signedOut = input(false);
+  /** The organizer is signed in and has voted, on any device: the closed card says so. */
+  readonly organizerVoted = input(false);
+  readonly unknownLink = output();
 
   private readonly myVotes = inject(MyVotes);
   private readonly api = inject(ApiClient);
@@ -125,6 +134,9 @@ export class VotePage {
     const stored = this.stored.hasValue() ? this.stored.value() : null;
     return stored?.kind === 'voted' ? stored.vote : null;
   });
+  private readonly linkUnknown = computed(
+    () => this.stored.hasValue() && this.stored.value().kind === 'unknownLink',
+  );
   /** Read once for each voter: it is forgotten while the page still goes on from it. */
   private readonly kept = computed<KeptCode | null>(() => {
     const { eventId, account } = this.voterEmail.voter();
@@ -133,7 +145,7 @@ export class VotePage {
   protected readonly voterEmail: VoterEmail = new VoterEmail(
     this.eventId,
     this.storedVote,
-    computed(() => this.kept()?.email ?? null),
+    computed(() => this.kept()?.email ?? (this.asksEmail() && this.signedOut() ? '' : null)),
     this.asksEmail,
   );
   private readonly refusedFor = linkedSignal<Voter, 'optionsChanged' | 'emailLost' | null>({
@@ -151,9 +163,7 @@ export class VotePage {
       if (shown.kind === 'kept') return 'alreadyVoted';
       return shown.kind === 'account' && !shown.found ? 'accountVoted' : 'emailVoted';
     }
-    return this.stored.hasValue() && this.stored.value().kind === 'unknownLink'
-      ? 'unknownLink'
-      : null;
+    return this.linkUnknown() ? 'unknownLink' : null;
   });
   private readonly refusal = signal<{ voter: Voter; refusal: Refusal } | null>(null);
   /** What the event has become is for everybody; the notice, only for whose vote it is of. */
@@ -193,7 +203,8 @@ export class VotePage {
       return { kind: 'closed', title, organizerName, notice: refused.notice };
     // The closed card waits for the vote: it says whether it was registered.
     if (!this.stored.hasValue() || !this.voterEmail.ready()) return null;
-    const notice = this.voterEmail.vote() === null ? null : 'voted';
+    const voted = this.organizerVoted() || this.voterEmail.vote() !== null;
+    const notice = voted ? 'voted' : null;
     return { kind: 'closed', title, organizerName, notice };
   });
   protected readonly step: WritableSignal<number> = linkedSignal({
@@ -340,6 +351,9 @@ export class VotePage {
   private readonly welcome = viewChild(VoteWelcome);
 
   constructor() {
+    effect(() => {
+      if (this.linkUnknown()) this.unknownLink.emit();
+    });
     this.signingOut.stayOn({
       // A vote on its way may be stored: there is nothing left to go on with.
       halfDone: () => {

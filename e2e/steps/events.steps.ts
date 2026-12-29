@@ -293,6 +293,19 @@ Given(
   },
 );
 
+Given(
+  '{string} owns the event {string} that asks for the email',
+  async ({ events, mailbox }, email: string, title: string) => {
+    await events.store({
+      title,
+      options: ['2026-07-06', '2026-07-10'],
+      deadline: '2026-07-01',
+      voterIdentity: 'verified',
+      organizer: { name: 'Ana', email: mailbox.addressOf(email) },
+    });
+  },
+);
+
 Given('I own the event {string}', async ({ events, mailbox, mySession }, title: string) => {
   if (!mySession.email) throw new Error('The scenario has not signed in');
   await events.store({

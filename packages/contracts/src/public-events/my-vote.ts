@@ -23,7 +23,6 @@ export const myVoteHeadersSchema = z.object({
   }),
 });
 
-/** The stored vote, in the shape the voting page sends it, so it can be edited and sent back. */
 export const myVoteSchema = z
   .object({
     name: z
@@ -33,6 +32,10 @@ export const myVoteSchema = z
     votes: z
       .record(z.string(), voteStateSchema)
       .meta({ description: 'One state per option ID of the event.' }),
+    byOrganizer: z.literal(true).optional().meta({
+      description:
+        'It is the organizer’s own vote, which their session opens too, also one they cast with their email’s code; absent on any other. An edit does not send it.',
+    }),
   })
   .meta({ id: 'MyVote', description: 'The vote a vote-edit token holds.' });
 

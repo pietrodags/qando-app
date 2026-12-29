@@ -15,7 +15,7 @@ Feature: The account's name
     Given I own the event "Cena de verano"
     When I change my name to "Ana María" in the account menu
     Then the account menu shows "Ana María", also after a reload
-    And the voting page of "Cena de verano" says "Ana María ha propuesto unas fechas."
+    And the voting page of "Cena de verano" says "Ana María ha propuesto unas fechas." to a participant
 
   Scenario Outline: An invalid name is not saved
     When I change my name to "<name>" in the account menu

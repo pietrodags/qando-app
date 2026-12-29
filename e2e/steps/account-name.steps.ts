@@ -126,8 +126,9 @@ Then('the account menu says what the name lacks', async ({ page }) => {
 });
 
 Then(
-  'the voting page of {string} says {string}',
-  async ({ page, events }, title: string, text: string) => {
+  'the voting page of {string} says {string} to a participant',
+  async ({ otherBrowsers, events }, title: string, text: string) => {
+    const page = await otherBrowsers.page();
     await page.goto(`/vote/${events.get(title).seeded.publicId}`);
     await expect(page.locator('main')).toContainText(text);
   },

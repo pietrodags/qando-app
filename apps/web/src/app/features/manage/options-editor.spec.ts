@@ -260,6 +260,8 @@ describe('OptionsEditor', () => {
       httpTesting
         .expectOne(OPTIONS)
         .flush(errorBody('VOTES_EXIST'), { status: 409, statusText: 'Conflict' });
+      await settle();
+      httpTesting.expectOne(MANAGED).flush({ ...cena, voters: 1 });
       await update();
 
       expect(at().state).toMatchObject({ notice: 'votedMeanwhile' });
@@ -458,6 +460,50 @@ describe('OptionsEditor', () => {
       await update();
     });
 
+    const OWN_VOTE = 'Al guardar se borrará tu voto: tendrás que votar otra vez.';
+    const voted: ManagedEvent = { ...cena, voters: 1, organizerVote: { [nov27.id]: 'preferred' } };
+
+    function savedBody(): unknown {
+      const request = httpTesting.expectOne(OPTIONS);
+      request.flush(cena);
+      return request.request.body;
+    }
+
+    it('says nothing of a vote, and sends nothing of it, when there is none', async () => {
+      await opened(cena);
+
+      expect(element().textContent).not.toContain('se borrará tu voto');
+      await click(forward());
+      expect(savedBody()).not.toHaveProperty('deletesVote');
+    });
+
+    it('tells the organizer that saving deletes their own vote, the only one', async () => {
+      await opened(voted);
+
+      expect(element().querySelector('.vote-goes')?.textContent).toBe(OWN_VOTE);
+      await click(forward());
+      expect(savedBody()).toMatchObject({ deletesVote: true });
+      await update();
+      expect(at().url).toBe('/manage/k3Jd9');
+    });
+
+    it('tells it, saving nothing, when the organizer voted elsewhere meanwhile', async () => {
+      await opened(cena);
+
+      await click(forward());
+      httpTesting
+        .expectOne(OPTIONS)
+        .flush(errorBody('VOTES_EXIST'), { status: 409, statusText: 'Conflict' });
+      await settle();
+      httpTesting.expectOne(MANAGED).flush(voted);
+      await update();
+
+      expect(at().url).toBe('/manage/k3Jd9/options');
+      expect(element().querySelector('.vote-goes')?.textContent).toBe(OWN_VOTE);
+      await click(forward());
+      expect(savedBody()).toMatchObject({ deletesVote: true });
+    });
+
     it('goes back to the management page once saved, and says so', async () => {
       await opened(cena);
 
@@ -481,6 +527,10 @@ describe('OptionsEditor', () => {
         httpTesting
           .expectOne(OPTIONS)
           .flush(errorBody(code), { status: 409, statusText: 'Conflict' });
+        await settle();
+        httpTesting.match(MANAGED).forEach((read) => {
+          read.flush({ ...cena, voters: 1 });
+        });
         await update();
 
         expect(at()).toEqual({ url: '/manage/k3Jd9', replaced: true, state: { notice } });

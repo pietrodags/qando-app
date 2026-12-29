@@ -1,0 +1,25 @@
+<svg class="icon" viewBox="0 0 100 100" aria-hidden="true">
+  <circle cx="50" cy="50" r="46" />
+  <path d="M30 52 l14 14 l26 -32" />
+</svg>
+<h1 #heading class="title" tabindex="-1">{{ 'vote.thanks.title' | transloco }}</h1>
+<p class="registered">
+  {{ (updated() ? 'vote.thanks.updated' : 'vote.thanks.registered') | transloco }}
+</p>
+<p class="lead">{{ 'vote.organizer.share' | transloco }}</p>
+<app-share-links
+  class="share"
+  [title]="event().title"
+  [text]="'common.share.voteText' | transloco: { title: event().title }"
+  [url]="link().url"
+/>
+
+<div class="change">
+  <h2 class="change-title">{{ 'vote.thanks.changeTitle' | transloco }}</h2>
+  <p class="change-help">{{ 'vote.organizer.changeHelp' | transloco }}</p>
+  <div class="actions">
+    <button class="action" type="button" (click)="manage.emit()">
+      {{ 'vote.organizer.manage' | transloco }}
+    </button>
+  </div>
+</div>

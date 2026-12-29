@@ -14,7 +14,8 @@ flowchart TD
   mine["/my-events 🔒"]
   connected["/connected-apps 🔒"]
   manage["/manage/:eventId — Gestionar<br/>(management link or owner session)"]
-  editopts["/manage/:eventId/options — Editar opciones<br/>(only while open and nobody has voted)"]
+  editopts["/manage/:eventId/options — Editar opciones<br/>(only while open and nobody but the organizer has voted)"]
+  ownvote["/manage/:eventId/vote — Votar, el organizador<br/>(only while open)"]
   results["/results/:resultsId — Resultados"]
   vote["/vote/:eventId — Votar"]
   myvote["/vote/:eventId/my-vote — Editar mi voto<br/>(private edit link)"]
@@ -30,11 +31,14 @@ flowchart TD
   home -->|signed in| done
   done --> vote
   done --> manage
+  done --> ownvote
   home --> signin
   signin --> mine
   mine --> manage
   mine -->|account menu| connected
   manage --> editopts
+  manage --> ownvote
+  ownvote -->|once voted| manage
   manage -->|no link, no session| signin
   manage --> results
   vote --> myvote
@@ -53,11 +57,12 @@ flowchart TD
 | `/sign-in` | Sign in: with Google, or email, then code | Public | Code sent, wrong/expired code; returns to the page that asked for it; opened by an application's request to connect, goes on with that request once signed in |
 | `/my-events` | List of my events (title, state, deadline) | **Private** | Loading, empty ("Aún no has creado ningún evento"), error, list |
 | `/connected-apps` | Apps conectadas: the assistants the account connected, each with "Desconectar" | **Private**; reached from the account menu | Loading, none connected (how to connect one), error, list |
-| `/vote/:eventId` | Voting page | Participation link | Open (vote or edit own vote), closed, confirmed, cancelled, not found, could not load |
+| `/vote/:eventId` | Voting page | Participation link | Open (vote or edit own vote; with the session of the event's owner, the organizer's own vote, as in `/manage/:eventId/vote`), closed, confirmed, cancelled, not found, could not load |
 | `/vote/:eventId/my-vote` | Edit my vote from another browser | Participation link + vote-edit token | As above, opened on the voter's answers |
 | `/results/:resultsId` | Results | Results link (the management page shows it) | No votes, provisional, final, confirmed, cancelled, not found |
 | `/manage/:eventId` | Management page: links, deadline (the creation's day · month · year selects, from today to twelve months ahead in the event's time zone; close now), confirm a date, email states and retry, cancel | Management link or owner session | Open, closed (pending confirmation), confirmed, cancelled (the card with `Se ha cancelado "{title}".` and its share row, every time it is opened), sign in (no stored management link and no live session: asks for the code and comes back to the event), access refused |
-| `/manage/:eventId/options` | Edit options: the wizard from the dates step, without the deadline step; it saves on the times step's summary when the dates have times, otherwise on the dates step, and "Volver sin guardar" always goes back to the management page. A reload starts again from the stored options (no draft) | Management link or owner session; only while voting is open and nobody has voted | Editing, past options dropped (a line names them), rejected because a vote arrived or another device saved first (back to the management page with a message), rejected because the event was cancelled or confirmed meanwhile (its cancelled card or confirmed date) |
+| `/manage/:eventId/options` | Edit options: the wizard from the dates step, without the deadline step; it saves on the times step's summary when the dates have times, otherwise on the dates step, and "Volver sin guardar" always goes back to the management page. A reload starts again from the stored options (no draft) | Management link or owner session; only while voting is open and nobody but the organizer has voted | Editing, past options dropped (a line names them), a line that says that saving deletes the organizer's vote (when there is one), rejected because a vote arrived or another device saved first (back to the management page with a message), rejected because the event was cancelled or confirmed meanwhile (its cancelled card or confirmed date) |
+| `/manage/:eventId/vote` | The organizer's own vote, without a first step: the days, every option available or the vote already sent, and the times | Management link or owner session; only while voting is open | Voting, options replaced meanwhile (the new ones, with a notice), done (the participation link to share, and back to the management page), could not load; without access, or with voting ended, back to the management page, which shows why |
 | `/privacy` | Privacidad y condiciones: what qando keeps, what for, how long, who else handles the data, cookies, how to see or delete one's data, and the terms of use | Public, signed in or not; reached from the account menu, and in a new tab from the vote's first step, the sign-in page and the wizard's last step | — |
 | `/assistants` | qando en tu IA: how to connect Claude and ChatGPT, what to ask for, what an assistant can do and cannot, what to do when something fails, and the support contact | Public, signed in or not; reached from the landing, and the documentation address in the assistants' lists | — |
 | `*` | Page not found | Public | — |
@@ -79,4 +84,5 @@ The event ID alone in `/manage/:eventId` grants nothing: without a stored manage
 
 - **Private routes** (`/my-events`, `/connected-apps`): without a session they redirect to `/sign-in` and continue to the requested page after sign-in.
 - **Management routes:** the page loads only if the API accepts the stored management token or the session; without either it asks to sign in and comes back, with one that does not manage the event it shows the access-refused state, and on a cancelled event any of them shows the cancelled card. The API repeats the check on every request.
-- **Edit options:** if the event has votes, is closed or is confirmed, the route returns to the management page with the explanation.
+- **Edit options:** if anybody but the organizer has voted, or the event is closed or confirmed, the route returns to the management page with the explanation.
+- **The organizer's vote:** if voting has ended, or nothing in the browser manages the event, the route returns to the management page, which shows why or asks to sign in.

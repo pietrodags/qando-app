@@ -45,6 +45,7 @@ interface Draft {
   readonly month: string;
   readonly notices: readonly NoticeLine[];
   readonly replacing: readonly string[];
+  readonly voted: boolean;
 }
 
 function firstDayOf(option: Option): string {
@@ -119,6 +120,10 @@ export class OptionsEditor {
     source: this.draft,
     computation: (draft) => draft?.notices ?? [],
   });
+  protected readonly deletesVote: WritableSignal<boolean> = linkedSignal<Draft | null, boolean>({
+    source: this.draft,
+    computation: (draft) => draft?.voted ?? false,
+  });
   protected readonly phrase = signal('');
   protected readonly summary = signal(false);
   protected readonly place = signal(0);
@@ -157,7 +162,13 @@ export class OptionsEditor {
         eventId,
         proposedOptions(this.dates()),
         replacing,
+        this.deletesVote(),
       );
+      if (answer === 'ownVoteMeanwhile') {
+        this.saving.set(false);
+        this.deletesVote.set(true);
+        return;
+      }
       if (answer === 'saved' && this.present) {
         this.toaster.show(this.transloco.translate('manage.editor.saved'));
       }
@@ -192,6 +203,7 @@ export class OptionsEditor {
         ),
       })),
       replacing: event.options.map((option) => option.id),
+      voted: event.organizerVote !== null,
     };
   }
 }

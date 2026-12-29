@@ -3,10 +3,8 @@ import { and, eq, inArray, or } from 'drizzle-orm';
 import { accounts, cancelledEvents, events, users } from '../../db/schema.js';
 import { readdressUnsent } from '../../email/outbox.js';
 import { deleteWithTheirAccess } from './delete-account.js';
-import {
-  moveOrganizersVote,
-  type FingerprintOf,
-} from '../management/organizers-vote-repository.js';
+import { moveOrganizersVote } from '../participations/organizers-vote-repository.js';
+import type { FingerprintOf } from '../participations/voter-fingerprints.js';
 import type { Queries } from './whole-requests.js';
 
 /**

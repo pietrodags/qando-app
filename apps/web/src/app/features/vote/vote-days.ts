@@ -82,6 +82,7 @@ export class VoteDays {
   readonly options = input.required<readonly Option[]>();
   readonly answers = model.required<Answers>();
   readonly optionsChanged = input(false);
+  readonly backLabel = input('vote.days.back');
   readonly back = output();
   readonly done = output();
   readonly toTimes = output();

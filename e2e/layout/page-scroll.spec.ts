@@ -13,6 +13,8 @@ const event = {
   state: 'confirmed',
   options: [option],
   confirmedOption: option,
+  voterIdentity: 'named',
+  organizerVote: null,
   recommendedOptionIds: [],
   participationId: eventId,
   resultsId,

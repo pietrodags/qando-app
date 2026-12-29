@@ -39,7 +39,7 @@ import { applicationShown } from './application-shown.js';
 import type { ConnectorAccess } from '../connector/connector.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { VoterCodes } from '../participations/voter-email.js';
-import type { FingerprintOf } from '../management/organizers-vote-repository.js';
+import type { FingerprintOf } from '../participations/voter-fingerprints.js';
 import { askedAgain } from './connection-request.js';
 import { deleteAccount } from './delete-account.js';
 import { googleAccounts, googleProvider, type GoogleCredentials } from './google-accounts.js';
@@ -441,6 +441,7 @@ export function createAuth({
       if (stored.length === 0) throw new Error('What tokens are issued for is not stored');
     },
     inTurn: whole.inTurn,
+    fingerprintOf,
   };
 }
 
@@ -819,7 +820,7 @@ export function emailCodesOf(auth: Auth, { sendEmail, log }: EmailCodeDependenci
         deliver(voting(voter), email, voterCodeEmail, 'Voter’s code not delivered'),
       redeem: (voter, work) =>
         inTurn(voting(voter), (queries) =>
-          work(ballotIn(queries), (code) => useUp(auth, voting(voter), code)),
+          work(ballotIn(queries, auth.fingerprintOf), (code) => useUp(auth, voting(voter), code)),
         ),
     },
   };

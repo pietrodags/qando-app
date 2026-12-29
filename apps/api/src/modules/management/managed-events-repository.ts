@@ -1,6 +1,6 @@
 import type { EmailType } from '@qando/contracts';
-import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
-import type { VoteState } from '@qando/domain';
+import { and, asc, desc, eq, or } from 'drizzle-orm';
+import { sameVoterName, type VoteState } from '@qando/domain';
 import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
 import {
@@ -20,7 +20,8 @@ import {
 } from '../../email/outbox.js';
 import { ballotIn } from '../participations/participations-repository.js';
 import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.js';
-import { organizersAmong, type FingerprintOf } from './organizers-vote-repository.js';
+import { organizersAmong } from '../participations/organizers-vote-repository.js';
+import type { FingerprintOf } from '../participations/voter-fingerprints.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -177,6 +178,14 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
     return { cast, own: organizersAmong(cast, fingerprintOf(eventId, organizerEmail)) };
   };
 
+  const castUnder = async (eventId: string, name: string | null, tokenHash: string) => {
+    const [held] = await tx
+      .select({ id: participations.id, name: participations.name })
+      .from(participations)
+      .where(and(eq(participations.eventId, eventId), eq(participations.editTokenHash, tokenHash)));
+    return held && sameVoterName(held.name ?? '', name ?? '') ? held : undefined;
+  };
+
   return {
     async lock({ eventId }) {
       // Waits for the votes being stored: they hold the row FOR SHARE.
@@ -271,20 +280,16 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
         .where(eq(events.id, eventId));
       if (!event) throw new Error('The event to vote on is gone');
       const { own } = await castIn(eventId, event.email);
-      const held =
-        heldTokenHash === undefined
-          ? undefined
-          : and(
-              eq(participations.eventId, eventId),
-              eq(participations.editTokenHash, heldTokenHash),
-              isNull(participations.emailFingerprint),
-            );
-      const theirs = own ? eq(participations.id, own.id) : held;
+      const theirs =
+        own ??
+        (event.voterIdentity === 'named' && heldTokenHash !== undefined
+          ? await castUnder(eventId, vote.name, heldTokenHash)
+          : undefined);
       const [marked] = theirs
         ? await tx
             .update(participations)
             .set({ byOrganizer: true })
-            .where(theirs)
+            .where(eq(participations.id, theirs.id))
             .returning({ id: participations.id })
         : [];
       const emailFingerprint =
@@ -296,7 +301,7 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
             .values({ eventId, byOrganizer: true, emailFingerprint })
             .returning({ id: participations.id });
       if (!stored) throw new Error('The vote was not stored');
-      await ballotIn(tx).replace(eventId, stored.id, vote);
+      await ballotIn(tx, fingerprintOf).replace(eventId, stored.id, vote);
     },
   };
 }

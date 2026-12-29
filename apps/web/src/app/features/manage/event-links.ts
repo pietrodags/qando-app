@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { votingLink } from '../../core/api/voting-link';
 import type { CarriedState } from '../../shared/ui/back-link';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { ShareLinks } from '../../shared/ui/share-links';
@@ -31,13 +32,12 @@ export class EventLinks {
   protected readonly host = location.host;
 
   protected readonly links = computed<readonly EventLink[]>(() => {
-    const vote = `/vote/${this.participationId()}`;
+    const vote = votingLink(this.participationId());
     const results = `/results/${this.resultsId()}`;
     return [
       {
         name: 'manage.links.vote',
-        path: vote,
-        url: `${location.origin}${vote}`,
+        ...vote,
         words: 'common.share.voteText',
         opens: false,
       },
