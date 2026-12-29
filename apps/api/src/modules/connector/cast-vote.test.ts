@@ -51,7 +51,7 @@ const confirmed = notDone(
   'La fecha de «Cena de verano» ya está confirmada: viernes 10 de julio, sin horario. La confirmación es definitiva.',
 );
 
-/** `happens` once, just before the vote takes hold of the event. */
+/** Once: when the options are replaced, the tool reads the event and votes again. */
 const meanwhile =
   (
     happens: (change: EventChange, organizer: Parameters<EventChange['lock']>[0]) => Promise<void>,
@@ -249,6 +249,16 @@ describe('"Votar" (cast_vote)', () => {
       expect(await votedOn(app)).toEqual(nothingStored);
     });
 
+    it('is answered by the protocol when it has no answer at all', async () => {
+      const app = connector();
+
+      const answer = await voting(app, []);
+
+      expect(answer.isError).toBe(true);
+      expect(lines(answer)[0]).toContain('Input validation error');
+      expect(await votedOn(app)).toEqual(nothingStored);
+    });
+
     it('is a failure of the server, logged as one, when the account’s name is none a vote can carry', async () => {
       const app = connector({
         around: (managedEvents) => ({
@@ -313,6 +323,40 @@ describe('"Votar" (cast_vote)', () => {
       );
 
       expect(await voting(connector({ around: closing }), whatSuitsAna)).toEqual(closed);
+    });
+
+    it('says the vote stored, and not that it can be changed, when voting is closed right after', async () => {
+      const app = connector({
+        around: (managedEvents) => ({
+          ...managedEvents,
+          change: async (work) => {
+            let voter: Parameters<EventChange['lock']>[0] | undefined;
+            const done = await managedEvents.change((change) =>
+              work({
+                ...change,
+                lock: (organizer) => {
+                  voter = organizer;
+                  return change.lock(organizer);
+                },
+              }),
+            );
+            await managedEvents.change((change) =>
+              change.setClosing(voter!, {
+                state: 'closed',
+                closesAt: new Date('2026-06-15T08:00:00Z'),
+                deadline: '2026-06-15',
+              }),
+            );
+            return done;
+          },
+        }),
+      });
+
+      expect(lines(await voting(app, whatSuitsAna))).toEqual([
+        'Tu voto en «Cena de verano» queda registrado:',
+        '- lunes 6 de julio, sin horario: No puedo',
+        '- viernes 10 de julio, sin horario: Preferido',
+      ]);
     });
 
     it('answers that the event was cancelled meanwhile', async () => {

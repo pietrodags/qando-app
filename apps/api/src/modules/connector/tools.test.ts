@@ -277,7 +277,7 @@ describe('the tools of the connector (/api/mcp)', () => {
               name: 'read_event',
               title: 'Ver un evento',
               description:
-                'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
+                'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar, el voto del organizador y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
               annotations: {
                 title: 'Ver un evento',
                 readOnlyHint: true,
@@ -401,6 +401,7 @@ describe('the tools of the connector (/api/mcp)', () => {
                   },
                   votes: {
                     type: 'array',
+                    minItems: 1,
                     description:
                       'La respuesta a cada una de las opciones del evento, sin dejar ninguna, con sus mismos días y su misma hora (la hora es null si no tiene): "available", puede; "preferred", es su preferida (una como mucho); "unavailable", no puede.',
                     items: {

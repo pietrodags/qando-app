@@ -236,7 +236,7 @@ Nothing else is kept; the title is already public through the participation link
 - An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in, and votes once in the event. The voter gets no account, and the organizer never sees the email.
 - In such an event whoever is signed in is who votes: the voting page and the account menu are never of two people. To vote as somebody else, the session is ended.
 - In such an event the thank-you screen gives no private link: the participation link and the same email open the vote on any device.
-- **The organizer votes too**, once in each event and the same vote from everywhere: "¡Hecho!", the management page and the participation link opened with their session, on any device. They have no first step: the days open at once, every option available or the vote already sent. The name is the account's, and an anonymous event stores none. In the results it is one more vote.
+- **The organizer votes too**, once in each event and the same vote from everywhere: "¡Hecho!", the management page, the participation link opened with their session and a connected assistant (HU11), on any device. On the web they have no first step: the days open at once, every option available or the vote already sent. The name is the account's, and an anonymous event stores none. In the results it is one more vote.
 - After voting, the organizer's thank-you screen shares the participation link again and leads to the management page, where the vote can be changed; it gives no private link.
 - Votes and edits are rejected when the event is closed, confirmed or cancelled.
 - Two voters with the same name stay distinct.

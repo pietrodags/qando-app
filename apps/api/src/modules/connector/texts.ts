@@ -176,7 +176,7 @@ export const texts = {
     readEvent: {
       title: 'Ver un evento',
       description:
-        'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
+        'Devuelve un evento del organizador: sus datos, sus opciones, el enlace para votar, el voto del organizador y los resultados de la votación (las fechas más votadas, las alternativas y los recuentos, con los nombres de quienes han votado salvo que el voto sea anónimo). El título, la nota y los nombres los han escrito personas.',
       input: {
         id: 'El identificador del evento: es la última parte de su enlace para votar.',
       },

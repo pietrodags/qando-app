@@ -12,7 +12,7 @@ const described = texts.tools.castVote.input;
 
 const askedSchema = z.object({
   id: z.string().min(1).meta({ description: described.id }),
-  votes: answersSchema.meta({ description: described.votes }),
+  votes: answersSchema.min(1).meta({ description: described.votes }),
 });
 
 const castSchema = z.object({ id: z.string(), votes: answersSchema, deadline: z.string() });
@@ -35,13 +35,13 @@ export function castVoteTool(managedEvents: ManagedEvents, now: () => Date): Too
     const cast = await castOrganizerVote(managedEvents, id, { accountId }, { votes: states }, now);
     switch (cast.status) {
       case 'found': {
-        const { title, deadline } = cast.event;
+        const { title, state, deadline } = cast.event;
         const votes = answersOf(event.options, states);
         return {
           text: [
             event.organizerVote === null ? say.sent(title) : say.changed(title),
             ...answersSaid(votes),
-            say.until(deadline),
+            ...(state === 'open' ? [say.until(deadline)] : []),
           ].join('\n'),
           data: { id, votes, deadline },
         };
@@ -89,7 +89,6 @@ function problemsSaid(
   return [...new Set(said)];
 }
 
-/** An option answered in two ways is refused: neither answer is taken for the good one. */
 function statesByOption(
   { title, options }: ManagedEvent,
   answers: Answers,

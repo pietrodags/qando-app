@@ -10,7 +10,6 @@ export const answersSchema = z.array(
 
 export type Answers = z.infer<typeof answersSchema>;
 
-/** In the order of the options. */
 export const answersOf = (
   options: readonly Option[],
   states: Readonly<Record<string, VoteState>>,
