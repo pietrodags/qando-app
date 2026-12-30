@@ -36,7 +36,6 @@ const SWELL_REACH = 0.21;
  * along the ground. Pure state, no screen: the caller tells it how much time went by.
  */
 export class Landscape {
-  /** An SVG `viewBox`. */
   readonly box = `0 0 ${String(WIDTH)} ${String(HEIGHT)}`;
   /** Other hills, seen behind: an SVG path that never changes. */
   readonly behind: string;

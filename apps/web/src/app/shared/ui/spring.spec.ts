@@ -101,12 +101,15 @@ describe('Spring', () => {
     expect(spring.at).toBe(1);
   });
 
-  it('rests only when it is both near its end and slow', () => {
+  it('does not rest on its end while it crosses it', () => {
     spring.aim(1);
-    const past = played().filter((place) => Math.abs(place - 1) < 0.01);
 
-    // It crosses its end on its way past it, and again on its way back.
-    expect(past.length).toBeGreaterThan(3);
-    expect(past.at(-1)).toBe(1);
+    // From a stop, a spring of damping 0.5 first crosses its end after a third of a turn.
+    spring.advance((1000 * 2 * Math.PI) / 3 / (10 * Math.sqrt(0.75)));
+
+    expect(spring.at).toBeCloseTo(1, 6);
+    expect(spring.still).toBe(false);
+    spring.advance(FRAME_MS);
+    expect(spring.at).toBeGreaterThan(1.02);
   });
 });
