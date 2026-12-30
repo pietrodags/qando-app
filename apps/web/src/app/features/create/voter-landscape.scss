@@ -1,0 +1,97 @@
+:host {
+  position: relative;
+  display: block;
+  height: var(--q-landscape-height);
+  border-radius: var(--q-radius-lg);
+  background: var(--q-landscape-sky);
+  overflow: hidden;
+  isolation: isolate;
+
+  // Over the drawing: an inset shadow of the host's own would be under it.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--q-shadow-landscape);
+  }
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.behind {
+  fill: var(--q-waves-pale-sage-2);
+}
+
+.plain {
+  stop-color: var(--q-waves-pale-sage-3);
+}
+
+.hill {
+  stop-color: var(--q-available-bg);
+}
+
+.mountain {
+  stop-color: var(--q-waves-upper-green-4);
+}
+
+.light {
+  stop {
+    stop-color: var(--q-waves-deep-emerald-1);
+    stop-opacity: 0;
+  }
+
+  // On the plain's pale ground the hills' light looks like a stain.
+  &:nth-of-type(2) stop {
+    stop-color: var(--q-lit);
+  }
+
+  .lit {
+    stop-opacity: 0.4;
+  }
+}
+
+.contour {
+  fill: none;
+  stroke: var(--q-on-available);
+  stroke-opacity: 0.16;
+  stroke-width: 0.8;
+}
+
+.spot,
+.point {
+  position: absolute;
+  z-index: var(--q-z-cell);
+  border-radius: var(--q-radius-circle);
+  translate: -50% -50%;
+}
+
+.spot {
+  width: var(--q-space-4);
+  height: var(--q-space-4);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-landscape-spot);
+  transition:
+    scale var(--q-duration-snappy) var(--q-ease),
+    opacity var(--q-duration-quick) var(--q-ease);
+
+  &.near {
+    scale: 1.6;
+  }
+
+  &.taken {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+.point {
+  width: var(--q-landscape-point-size);
+  height: var(--q-landscape-point-size);
+  background: var(--q-step-dot);
+  box-shadow: var(--q-shadow-landscape-point);
+}

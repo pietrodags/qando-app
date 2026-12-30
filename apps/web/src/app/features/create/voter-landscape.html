@@ -1,0 +1,45 @@
+<svg viewBox="0 0 1000 76" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="voter-ground">
+      <stop class="plain" />
+      <stop class="hill" offset="0.5" />
+      <stop class="mountain" offset="1" />
+    </linearGradient>
+    @for (spot of shape().spots; track $index) {
+      <linearGradient
+        class="light"
+        gradientUnits="userSpaceOnUse"
+        [id]="'voter-light-' + $index"
+        [attr.x1]="spot.left * 10 - 200"
+        [attr.x2]="spot.left * 10 + 200"
+      >
+        <stop />
+        <stop class="lit" offset="0.5" />
+        <stop offset="1" />
+      </linearGradient>
+    }
+  </defs>
+  <path class="behind" [attr.d]="behind" />
+  <path class="ground" fill="url(#voter-ground)" [attr.d]="shape().ground" />
+  @for (spot of shape().spots; track $index) {
+    <path
+      class="glow"
+      [attr.fill]="'url(#voter-light-' + $index + ')'"
+      [attr.d]="shape().ground"
+      [attr.opacity]="spot.glow"
+    />
+  }
+  @for (contour of shape().contours; track $index) {
+    <path class="contour" vector-effect="non-scaling-stroke" [attr.d]="contour" />
+  }
+</svg>
+@for (spot of shape().spots; track $index) {
+  <i
+    class="spot"
+    [class.near]="near() === $index"
+    [class.taken]="at() === $index"
+    [style.left.%]="spot.left"
+    [style.top.%]="spot.top"
+  ></i>
+}
+<i class="point" [style.left.%]="shape().point.left" [style.top.%]="shape().point.top"></i>

@@ -396,22 +396,17 @@
       "voterIdentity": {
         "question": "¿Cómo quieres que voten?",
         "info": "Qué supone cada opción",
-        "forThem": "Para ellos:",
-        "forYou": "Para ti:",
         "anonymous": {
           "name": "Anónimo",
-          "them": "Votan directamente, sin dar ningún dato.",
-          "you": "No sabrás quién ha votado, y alguien podría votar dos veces."
+          "asks": "Votan directamente, sin dar ningún dato."
         },
         "named": {
           "name": "Con nombre",
-          "them": "Escriben su nombre y votan.",
-          "you": "Sabrás quién ha votado, pero alguien podría votar dos veces."
+          "asks": "Escriben su nombre y votan."
         },
         "verified": {
           "name": "Con nombre y email",
-          "them": "Escriben su nombre y su email, y lo confirman con un código.",
-          "you": "Sabrás quién ha votado, y cada email vota una sola vez."
+          "asks": "Escriben su nombre y su email, y lo confirman con un código."
         }
       },
       "emailLabel": "Tu email, para recibir un resumen y los resultados.",

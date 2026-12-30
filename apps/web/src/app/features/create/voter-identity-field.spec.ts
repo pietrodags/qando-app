@@ -3,6 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { VoterIdentity } from '@qando/domain';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
+import { installTestScreen } from '../../../test/media-queries';
 import { VoterIdentityField } from './voter-identity-field';
 import fieldStyles from './voter-identity-field.scss' with { loader: 'text' };
 
@@ -21,6 +22,7 @@ describe('VoterIdentityField', () => {
   let fixture: ComponentFixture<Host>;
 
   beforeEach(async () => {
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
     TestBed.configureTestingModule({ imports: [Host], providers: [provideI18n()] });
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
@@ -72,8 +74,6 @@ describe('VoterIdentityField', () => {
 
     expect(said(question)).toBe('¿Cómo quieres que voten?');
     expect(choices().map(said)).toEqual(['Anónimo', 'Con nombre', 'Con nombre y email']);
-    expect(choices().map((choice) => choice.querySelectorAll('.lit').length)).toEqual([1, 2, 3]);
-    expect(choices().map((choice) => choice.querySelectorAll('.bars i').length)).toEqual([3, 3, 3]);
   });
 
   it('shows the way it is given, and that one alone', async () => {
@@ -115,54 +115,104 @@ describe('VoterIdentityField', () => {
     expect(names[0]).toBeTruthy();
   });
 
-  describe('what each way means', () => {
+  describe('its drawing', () => {
+    const pointAt = (): string => element().querySelector<HTMLElement>('.point')?.style.left ?? '';
+    const near = (selector: string): number[] =>
+      Array.from(element().querySelectorAll(selector)).flatMap((one, at) =>
+        one.classList.contains('near') ? [at] : [],
+      );
+
+    async function pointer(type: string, name: string, pointerType: string): Promise<void> {
+      const event = new Event(type);
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      radio(name).closest('label')?.dispatchEvent(event);
+      await fixture.whenStable();
+    }
+
+    it('has its point on the way chosen', async () => {
+      expect(pointAt()).toBe('50%');
+
+      fixture.componentInstance.value.set('anonymous');
+      await fixture.whenStable();
+      expect(pointAt()).toMatch(/^16\.6/);
+
+      await choose('Con nombre y email');
+      expect(pointAt()).toMatch(/^83\.3/);
+    });
+
+    it.each(['mouse', 'pen'])(
+      'answers on its name and on its ground to a %s over a way not chosen',
+      async (pointerType) => {
+        await pointer('pointerenter', 'Con nombre y email', pointerType);
+        expect(near('.spot')).toEqual([2]);
+        expect(near('label')).toEqual([2]);
+
+        await pointer('pointerleave', 'Con nombre y email', pointerType);
+        expect(near('.spot')).toEqual([]);
+        expect(near('label')).toEqual([]);
+      },
+    );
+
+    it('does not answer to a finger, which leaves nothing over it', async () => {
+      await pointer('pointerenter', 'Con nombre y email', 'touch');
+
+      expect(near('.spot')).toEqual([]);
+      expect(near('label')).toEqual([]);
+    });
+
+    it('does not answer over the way chosen, nor once the way under the mouse is chosen', async () => {
+      await pointer('pointerenter', 'Con nombre', 'mouse');
+      expect(near('.spot, label')).toEqual([]);
+
+      await pointer('pointerleave', 'Con nombre', 'mouse');
+      await pointer('pointerenter', 'Anónimo', 'mouse');
+      expect(near('label')).toEqual([0]);
+
+      await choose('Anónimo');
+      expect(near('.spot, label')).toEqual([]);
+    });
+  });
+
+  describe('what the way chosen asks of the voters', () => {
+    const shown = (): string[] =>
+      Array.from(element().querySelectorAll('.asks .shown'), (sentence) => said(sentence));
+
     it('is closed until its button is pressed, and closes with it', async () => {
       expect(info().getAttribute('aria-label')).toBe('Qué supone cada opción');
       expect(info().getAttribute('type')).toBe('button');
       expect(info().getAttribute('aria-expanded')).toBe('false');
-      expect(element().querySelector('.tips')).toBeNull();
+      expect(element().querySelector('.asks')).toBeNull();
       expect(describedAs('Con nombre')).toBeNull();
 
       await pressInfo();
       expect(info().getAttribute('aria-expanded')).toBe('true');
-      expect(element().querySelector('.tips')).not.toBeNull();
+      expect(element().querySelector('.asks')).not.toBeNull();
 
       await pressInfo();
       expect(info().getAttribute('aria-expanded')).toBe('false');
-      expect(element().querySelector('.tips')).toBeNull();
+      expect(element().querySelector('.asks')).toBeNull();
       expect(describedAs('Con nombre')).toBeNull();
     });
 
     it('describes each way while it is open', async () => {
       await pressInfo();
 
-      expect(describedAs('Anónimo')).toBe(
-        'Para ellos: Votan directamente, sin dar ningún dato. Para ti: No sabrás quién ha votado, y alguien podría votar dos veces.',
-      );
-      expect(describedAs('Con nombre')).toBe(
-        'Para ellos: Escriben su nombre y votan. Para ti: Sabrás quién ha votado, pero alguien podría votar dos veces.',
-      );
+      expect(describedAs('Anónimo')).toBe('Votan directamente, sin dar ningún dato.');
+      expect(describedAs('Con nombre')).toBe('Escriben su nombre y votan.');
       expect(describedAs('Con nombre y email')).toBe(
-        'Para ellos: Escriben su nombre y su email, y lo confirman con un código. Para ti: Sabrás quién ha votado, y cada email vota una sola vez.',
+        'Escriben su nombre y su email, y lo confirman con un código.',
       );
     });
 
-    it('shows the way chosen alone, pointing at it, and stays open as another is chosen', async () => {
-      const shown = (): string[] =>
-        Array.from(element().querySelectorAll('.tip.shown'), (tip) => tip.id);
-      const pointsAt = (): string | undefined =>
-        element().querySelector<HTMLElement>('.tips')?.style.getPropertyValue('--at');
+    it('shows the sentence of the way chosen alone, and stays open as another is chosen', async () => {
       await pressInfo();
-      expect(shown()).toEqual([radio('Con nombre').getAttribute('aria-describedby')]);
-      expect(pointsAt()).toBe('1');
+      expect(shown()).toEqual(['Escriben su nombre y votan.']);
 
       await choose('Con nombre y email');
-      expect(shown()).toEqual([radio('Con nombre y email').getAttribute('aria-describedby')]);
-      expect(pointsAt()).toBe('2');
+      expect(shown()).toEqual(['Escriben su nombre y su email, y lo confirman con un código.']);
 
       await choose('Anónimo');
-      expect(shown()).toEqual([radio('Anónimo').getAttribute('aria-describedby')]);
-      expect(pointsAt()).toBe('0');
+      expect(shown()).toEqual(['Votan directamente, sin dar ningún dato.']);
     });
   });
 });

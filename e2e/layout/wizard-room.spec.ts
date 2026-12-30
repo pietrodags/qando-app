@@ -197,8 +197,9 @@ test('while "Crear" waits, the name field, the ways to vote and the note\'s ques
   expect(Number(dimmed)).toBeLessThan(1);
   const others = {
     name: page.getByLabel('Tu nombre, para comunicárselo a los demás.'),
-    chosen: page.locator('.choice.chosen'),
-    other: page.locator('.choice:not(.chosen)').first(),
+    chosen: page.locator('.way.chosen'),
+    other: page.locator('.way:not(.chosen)').first(),
+    landscape: page.locator('app-voter-landscape'),
     info: page.getByRole('button', { name: 'Qué supone cada opción' }),
     note: page.getByRole('button', { name: 'Añade un comentario, si quieres.' }),
   };

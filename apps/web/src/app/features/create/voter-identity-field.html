@@ -6,8 +6,8 @@
     type="button"
     class="info"
     [attr.aria-label]="'create.finish.voterIdentity.info' | transloco"
-    [attr.aria-expanded]="meaningOpen()"
-    (click)="meaningOpen.set(!meaningOpen())"
+    [attr.aria-expanded]="asksOpen()"
+    (click)="asksOpen.set(!asksOpen())"
   >
     <svg
       viewBox="0 0 24 24"
@@ -26,43 +26,43 @@
   </button>
 </div>
 
-<div class="choices" role="radiogroup" aria-labelledby="voter-identity-question">
+<div class="ways" role="radiogroup" aria-labelledby="voter-identity-question">
+  <app-voter-landscape class="landscape" [at]="chosenAt()" [near]="near()" />
   @for (choice of choices; track choice; let place = $index) {
     <!-- Chosen by a class, not by `:checked`: the landing's copy of the card that holds it brings
          a radio of the same group, which unchecks this one. -->
-    <label class="choice" [class.chosen]="choice === value()">
+    <label
+      class="way"
+      [class.chosen]="choice === value()"
+      [class.near]="near() === place"
+      (pointerenter)="enter($event, place)"
+      (pointerleave)="leave()"
+    >
       <input
         type="radio"
         name="voter-identity"
         [value]="choice"
         [checked]="choice === value()"
-        [attr.aria-describedby]="meaningOpen() ? 'voter-identity-' + choice : null"
+        [attr.aria-describedby]="asksOpen() ? 'voter-identity-' + choice : null"
         (change)="value.set(choice)"
       />
-      <span class="bars" aria-hidden="true">
-        @for (bar of bars; track bar) {
-          <i [class.lit]="bar <= place"></i>
-        }
-      </span>
-      {{ 'create.finish.voterIdentity.' + choice + '.name' | transloco }}
+      <!-- Each word keeps the width it has in bold: a name that turns bold keeps its lines. -->
+      @for (
+        word of ('create.finish.voterIdentity.' + choice + '.name' | transloco).split(' ');
+        track $index
+      ) {
+        <span class="word" [attr.data-word]="word">{{ word }}</span
+        >&ngsp;
+      }
     </label>
   }
 </div>
 
-<div class="tips-room" *appUnfold="meaningOpen()">
+<div class="asks" *appUnfold="asksOpen()">
   <!-- The three in one place, the others unseen: as tall whichever is chosen. -->
-  <div class="tips" [style.--at]="chosenAt()">
-    @for (choice of choices; track choice) {
-      <div class="tip" [id]="'voter-identity-' + choice" [class.shown]="choice === value()">
-        <p>
-          <strong>{{ 'create.finish.voterIdentity.forThem' | transloco }}</strong>
-          {{ 'create.finish.voterIdentity.' + choice + '.them' | transloco }}
-        </p>
-        <p>
-          <strong>{{ 'create.finish.voterIdentity.forYou' | transloco }}</strong>
-          {{ 'create.finish.voterIdentity.' + choice + '.you' | transloco }}
-        </p>
-      </div>
-    }
-  </div>
+  @for (choice of choices; track choice) {
+    <p [id]="'voter-identity-' + choice" [class.shown]="choice === value()">
+      {{ 'create.finish.voterIdentity.' + choice + '.asks' | transloco }}
+    </p>
+  }
 </div>
