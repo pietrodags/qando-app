@@ -116,7 +116,7 @@ test("Each step's card comes whole to the middle of the screen, under the tour's
   const heading = tour(page).getByRole('heading', { name: 'Un evento en cuatro pasos' });
   const signIn = await box(page.getByRole('link', { name: 'Entrar' }));
 
-  const asked = ['Ponle nombre', 'Propón los días', 'Afina las horas', 'Añade un comentario'];
+  const asked = ['Ponle nombre', 'Propón los días', 'Afina las horas', 'Elige hasta cuándo votan'];
   for (const [step, asks] of asked.entries()) {
     await toStep(page, step);
 

@@ -138,8 +138,10 @@ export class FinishDemo extends Demo {
     await actor.click(this.part(INFO));
     await actor.wait(900);
     await actor.click(this.part('.way:nth-of-type(1)'), ON_HILL);
+    this.fillIn({ voterIdentity: 'anonymous' });
     await actor.wait(1500);
     await actor.click(this.part('.way:nth-of-type(3)'), ON_HILL, 800);
+    this.fillIn({ voterIdentity: 'verified' });
     await actor.wait(2200);
     await actor.click(this.part(INFO));
     await actor.wait(200);

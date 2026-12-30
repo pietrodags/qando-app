@@ -1,5 +1,5 @@
 import { daysFrom } from '../create/days-from';
-import { addMonths, monthOf } from '../create/month-grid';
+import { addMonths, daysIn, monthOf } from '../create/month-grid';
 import { today } from '../create/today';
 
 /** The month the demos are about: the next one, all of it to come. */
@@ -19,9 +19,8 @@ export function otherDeadline(deadline: string): {
   readonly deadline: string;
   readonly offered: readonly number[];
 } {
-  const month = monthOf(deadline);
   const day = Number(deadline.slice(8));
-  const last = Number(daysFrom(`${addMonths(month, 1)}-01`, -1).slice(8));
+  const last = daysIn(monthOf(deadline));
   const from = Math.max(1, Math.min(day - 1, last - 4));
   return {
     deadline: daysFrom(deadline, day + 2 > last ? -2 : 2),

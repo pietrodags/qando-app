@@ -142,6 +142,6 @@ function sameDay(date: string, months: number): string {
   return `${month}-${String(day).padStart(2, '0')}`;
 }
 
-function daysIn(month: string): number {
+export function daysIn(month: string): number {
   return Number(daysFrom(`${addMonths(month, 1)}-01`, -1).slice(8));
 }
