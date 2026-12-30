@@ -414,15 +414,15 @@ Feature: Create an event with date and time options
       | Con nombre         | a name              |
       | Con nombre y email | a name and an email |
 
-  Scenario: What each way of voting means is folded until it is asked for
+  Scenario: What the way of voting chosen asks of the voters is folded until the "i" is pressed
     Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"
-    Then what the way of voting means is folded
+    Then what the way of voting asks is folded
     When I press the "i" beside "¿Cómo quieres que voten?"
-    Then I read "Sabrás quién ha votado, pero alguien podría votar dos veces." of the way of voting
+    Then I read "Escriben su nombre y votan." of the way of voting
     When I choose that they vote "Con nombre y email"
-    Then I read "Sabrás quién ha votado, y cada email vota una sola vez." of the way of voting
+    Then I read "Escriben su nombre y su email, y lo confirman con un código." of the way of voting
     When I press the "i" beside "¿Cómo quieres que voten?"
-    Then what the way of voting means is folded
+    Then what the way of voting asks is folded
 
   Scenario: The way of voting is chosen with the keyboard and kept over a reload
     Given I have gone on to the last step with the title "Cena de verano" and the date "2026-07-06"

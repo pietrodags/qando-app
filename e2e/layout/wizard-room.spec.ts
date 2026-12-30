@@ -197,8 +197,9 @@ test('while "Crear" waits, the name field, the ways to vote and the note\'s ques
   expect(Number(dimmed)).toBeLessThan(1);
   const others = {
     name: page.getByLabel('Tu nombre, para comunicárselo a los demás.'),
-    chosen: page.locator('.choice.chosen'),
-    other: page.locator('.choice:not(.chosen)').first(),
+    chosen: page.locator('.way.chosen'),
+    other: page.locator('.way:not(.chosen)').first(),
+    landscape: page.locator('app-voter-landscape'),
     info: page.getByRole('button', { name: 'Qué supone cada opción' }),
     note: page.getByRole('button', { name: 'Añade un comentario, si quieres.' }),
   };
@@ -206,6 +207,14 @@ test('while "Crear" waits, the name field, the ways to vote and the note\'s ques
     // The note's question fades as the page's other folds do.
     await expect.poll(() => opacity(other), { message: which }).toBe(dimmed);
   }
+
+  const { x, y, width, height } = await box(others.other);
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 3 });
+  // Two frames: a way under the mouse would answer by then.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await expect(page.locator('.near')).toHaveCount(0);
 });
 
 test("the note's question opens as the page's other folds: paler under the mouse, its chevron turned up while open", async ({

@@ -120,7 +120,7 @@ describe('FinishDemo', () => {
     expect(find('.blinking')).toBeNull();
     expect(find('app-finish-form')?.classList).not.toContain('after-done');
     expect(text('app-voter-identity-field .chosen')).toBe('Con nombre');
-    expect(find('app-voter-identity-field .tips')).toBeNull();
+    expect(find('app-voter-identity-field .asks')).toBeNull();
   });
 
   it('unfolds the note and writes it, with the count of its letters', async () => {

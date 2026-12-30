@@ -10,6 +10,7 @@ import { signedInMark } from '@qando/contracts';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { WholeNavigation } from '../../core/auth/whole-navigation';
+import { installTestScreen } from '../../../test/media-queries';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { type DateSelection, NO_DATES } from './date-selection';
@@ -51,6 +52,7 @@ describe('WizardFinish, "Crear" with a code', () => {
   let opened: string[];
 
   beforeEach(() => {
+    installTestScreen();
     opened = [];
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);

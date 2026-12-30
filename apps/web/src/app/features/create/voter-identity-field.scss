@@ -51,57 +51,64 @@
   }
 }
 
-.choices {
+.ways {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--q-space-4);
+
+  &:has(:disabled) {
+    opacity: var(--q-busy-opacity);
+    pointer-events: none;
+  }
 }
 
-.choice {
+.landscape {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+// Each covers its piece of the landscape and its name: both answer to the mouse and to a press.
+.way {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--q-space-4);
-  padding: var(--q-space-6) var(--q-space-2);
-  border: var(--q-border-raised);
+  padding: calc(var(--q-landscape-height) + var(--q-space-5)) var(--q-space-2) 0;
   border-radius: var(--q-radius-lg);
-  background: var(--q-button-bg);
-  box-shadow: var(--q-shadow-raised-sm);
-  color: var(--q-text-label);
-  font-size: var(--q-fs-sm-plus);
+  color: var(--q-text-subtle);
+  font-size: var(--q-fs-md);
   line-height: var(--q-lh-snug);
   text-align: center;
   text-wrap: balance;
   cursor: pointer;
   touch-action: manipulation;
-  transition:
-    transform var(--q-duration-base) var(--q-ease),
-    box-shadow var(--q-duration-base) var(--q-ease);
+  -webkit-tap-highlight-color: var(--q-landscape-tap);
+  transition: color var(--q-duration-fast) var(--q-ease);
 
   &:has(:focus-visible) {
     outline: var(--q-focus-width) solid var(--q-focus-color);
     outline-offset: var(--q-focus-offset);
   }
+}
 
-  &:has(:disabled) {
-    opacity: var(--q-busy-opacity);
-    cursor: default;
-  }
+.word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  transition: font-weight var(--q-duration-fast) var(--q-ease);
 
-  @media (hover: hover) {
-    &:hover:not(.chosen, :has(:disabled)) {
-      box-shadow: var(--q-shadow-ring-width) var(--q-ring-neutral);
-      transform: scale(0.98);
-    }
+  &::after {
+    content: attr(data-word);
+    height: 0;
+    font-weight: var(--q-fw-bold);
+    visibility: hidden;
   }
 }
 
-.chosen {
-  background: var(--q-available-bg);
-  box-shadow: var(--q-shadow-well-cast);
+.chosen,
+.near {
   color: var(--q-on-available);
-  font-weight: var(--q-fw-bold);
+
+  .word {
+    font-weight: var(--q-fw-bold);
+  }
 }
 
 input {
@@ -114,92 +121,25 @@ input {
   cursor: inherit;
 }
 
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--q-space-2);
-  height: var(--q-space-8);
-
-  i {
-    width: var(--q-voter-bar-width);
-    border-radius: var(--q-radius-pill);
-    background: var(--q-divider);
-  }
-
-  i:nth-child(1) {
-    height: 40%;
-  }
-
-  i:nth-child(2) {
-    height: 70%;
-  }
-
-  i:nth-child(3) {
-    height: 100%;
-  }
-
-  .lit {
-    background: var(--q-success-icon);
-  }
-}
-
-.chosen .bars {
-  i {
-    background: var(--q-voter-bar-unlit-chosen);
-  }
-
-  .lit {
-    background: var(--q-on-available);
-  }
-}
-
-// What unfolds is cut at its own edges: the room over the tip holds its point, the one under it
-// its shadow, which takes no room from what follows.
-.tips-room {
-  margin-bottom: calc(var(--q-space-9) * -1);
-  padding: var(--q-space-8) 0 var(--q-space-9);
-}
-
-.tips {
-  position: relative;
+.asks {
   display: grid;
-  border-radius: var(--q-radius-md-plus);
-  background: var(--q-surface);
-  box-shadow: var(--q-shadow-popover);
-  color: var(--q-text-strong);
+  padding-top: var(--q-space-6);
+  color: var(--q-text-muted);
   font-size: var(--q-fs-md);
   line-height: var(--q-lh-snug);
-
-  &::before {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: calc((var(--at) + 0.5) * 100% / 3);
-    width: var(--q-tip-point-size);
-    height: var(--q-tip-point-size);
-    border-start-start-radius: var(--q-radius-2xs);
-    background: var(--q-surface);
-    box-shadow: var(--q-shadow-tip-point);
-    translate: -50% 50%;
-    rotate: 45deg;
-    transition: left var(--q-duration-snappy) var(--q-ease);
-  }
-}
-
-.tip {
-  grid-area: 1 / 1;
-  padding: var(--q-space-6) var(--q-space-7);
-  visibility: hidden;
-
-  &.shown {
-    visibility: visible;
-  }
+  text-align: center;
+  text-wrap: balance;
 
   p {
+    grid-area: 1 / 1;
     margin: 0;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--q-duration-quick) var(--q-ease);
   }
 
-  p + p {
-    margin-top: var(--q-space-3);
+  .shown {
+    visibility: visible;
+    opacity: 1;
   }
 }

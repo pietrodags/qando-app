@@ -130,15 +130,29 @@ When('I press the "i" beside "¿Cómo quieres que voten?"', async ({ page }) => 
   await meaningToggle(page).click();
 });
 
-Then('what the way of voting means is folded', async ({ page }) => {
+const WHAT_THEY_ASK = [
+  'Votan directamente, sin dar ningún dato.',
+  'Escriben su nombre y votan.',
+  'Escriben su nombre y su email, y lo confirman con un código.',
+];
+
+Then('what the way of voting asks is folded', async ({ page }) => {
   await expect(meaningToggle(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect(currentStep(page).getByText('Para ti:')).toHaveCount(0);
+  for (const asked of WHAT_THEY_ASK) {
+    await expect(currentStep(page).getByText(asked, { exact: true })).toHaveCount(0);
+  }
 });
 
-Then('I read {string} of the way of voting', async ({ page }, meaning: string) => {
+Then('I read {string} of the way of voting', async ({ page }, asked: string) => {
   await expect(meaningToggle(page)).toHaveAttribute('aria-expanded', 'true');
-  const shown = currentStep(page).locator('p', { hasText: 'Para ti:' }).filter({ visible: true });
-  await expect(shown).toHaveText(`Para ti: ${meaning}`);
+  for (const sentence of WHAT_THEY_ASK) {
+    await expect(currentStep(page).getByText(sentence, { exact: true })).toBeVisible({
+      visible: sentence === asked,
+    });
+  }
+  await expect(
+    waysOfVoting(page).getByRole('radio', { checked: true }),
+  ).toHaveAccessibleDescription(asked);
 });
 
 const asks = {
