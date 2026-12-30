@@ -173,13 +173,14 @@ test("With less motion a step's phrases pass one after another, its card in its 
 });
 
 test('With less motion what a slide shows is all there as it fades in', async ({ page }) => {
+  test.setTimeout(60_000);
   await toStep(page, 3);
   const late = () =>
     card(page, 3)
       .locator('app-create-done:not(.card-to-come) *, app-finish-form')
       .evaluateAll((parts) => parts.filter((part) => part.getAnimations().length > 0).length);
   const link = card(page, 3).locator('app-create-done:not(.card-to-come) .link');
-  await expect(link).toHaveText(/\/vote\//, { timeout: 10_000 });
+  await expect(link).toHaveText(/\/vote\//, { timeout: 30_000 });
   expect(await late()).toBe(0);
   await expect(card(page, 3).locator('.note-toggle')).toBeVisible();
   expect(await late()).toBe(0);
@@ -527,29 +528,39 @@ test.describe('with motion', () => {
     expect((await box(days)).y).toBe(y);
   });
 
-  test('Each step says on its pill what the hand does, in words that the screen has room for', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    const { width } = page.viewportSize()!;
-    const steps = [
-      [
-        1,
-        [
-          'Propón los días',
-          'Arrastra para un rango',
-          'Guárdalo y solapa otro',
-          'Añade horas si quieres',
-          'Propón los días',
-        ],
+  for (const { what, step, phrases } of [
+    {
+      what: 'step of the days',
+      step: 1,
+      phrases: [
+        'Propón los días',
+        'Arrastra para un rango',
+        'Guárdalo y solapa otro',
+        'Añade horas si quieres',
+        'Propón los días',
       ],
-      [3, ['Añade un comentario', 'Pon tu email', 'Comparte el enlace']],
-    ] as const;
-    for (const [step, phrases] of steps) {
+    },
+    {
+      what: 'last step',
+      step: 3,
+      phrases: [
+        'Elige hasta cuándo votan',
+        'Elige agilidad o control',
+        'Añade un comentario',
+        'Pon tu email',
+        'Comparte el enlace',
+      ],
+    },
+  ]) {
+    test(`The ${what} says on its pill what the hand does, in words that the screen has room for`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const { width } = page.viewportSize()!;
       await toStep(page, step);
       const pill = page.locator('app-step-pill').nth(step);
       for (const phrase of phrases) {
-        await expect(pill).toHaveText(phrase, { timeout: 10_000 });
+        await expect(pill).toHaveText(phrase, { timeout: 20_000 });
         await expect
           .poll(() => pill.locator('.text').evaluate((text) => text.scrollWidth - text.clientWidth))
           .toBeLessThanOrEqual(0);
@@ -557,7 +568,23 @@ test.describe('with motion', () => {
         expect(x).toBeGreaterThanOrEqual(0);
         expect(x + wide).toBeLessThanOrEqual(width);
       }
-    }
+    });
+  }
+
+  test('The hand chooses another day in the list, and nothing that the list covers', async ({
+    page,
+  }) => {
+    const last = card(page, 3);
+    const day = last.locator('.day select');
+    const suggested = await day.inputValue();
+    await toStep(page, 3);
+
+    await expect(last.locator('.days')).toBeVisible();
+    await expect(last.locator('.days')).toHaveCount(0);
+    await expect(day).not.toHaveValue(suggested);
+    await expect(last.locator('app-voter-identity-field .asks .shown')).toHaveText(
+      'Escriben su nombre y votan.',
+    );
   });
 
   test.describe('with a finger', () => {
@@ -653,7 +680,9 @@ test.describe('with motion', () => {
     const width = async () => (await box(last.locator('.face'))).width;
     await toStep(page, 3);
 
-    await expect(last.locator('[data-field="note"]')).toHaveText('¡Puntuales, por favor!');
+    await expect(last.locator('[data-field="note"]')).toHaveText('¡Puntuales, por favor!', {
+      timeout: 30_000,
+    });
     const large = await width();
     await expect(last.locator('[data-field="email"]')).toHaveText('marta@example.com');
     await expect(last.getByText('Enlace copiado')).toBeVisible();
@@ -718,21 +747,23 @@ test.describe('with motion', () => {
   test('The last step is drawn from the start as large as with its note unfolded', async ({
     page,
   }) => {
-    const face = card(page, 3).locator('.face');
+    test.setTimeout(60_000);
+    const last = card(page, 3);
     await toStep(page, 3);
+    // By then it has grown for its turn.
+    await expect(last.locator('.days')).toBeVisible();
 
-    const widths = await face.evaluate(async (playing) => {
-      const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
-      const unfolded = () => playing.querySelector('[data-field="note"]') !== null;
-      let before = 0;
-      while (!unfolded()) {
-        before = playing.getBoundingClientRect().width;
-        await frame();
-      }
+    const widths = await last.locator('.face').evaluate(async (playing) => {
+      const drawn: number[] = [];
+      const frame = async () => {
+        await new Promise((next) => requestAnimationFrame(next));
+        drawn.push(playing.getBoundingClientRect().width);
+      };
+      while (playing.querySelector('[data-field="note"]') === null) await frame();
       for (let frames = 0; frames < 60; frames++) await frame();
-      return [before, playing.getBoundingClientRect().width];
+      return { least: Math.min(...drawn), most: Math.max(...drawn) };
     });
-    expect(Math.abs(widths[1]! / widths[0]! - 1)).toBeLessThan(0.02);
+    expect(widths.most / widths.least - 1).toBeLessThan(0.02);
   });
 
   test('The last step and its "¡Hecho!" take turns on a card that is always there, the words of one gone as those of the other come', async ({

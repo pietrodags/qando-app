@@ -290,7 +290,7 @@ describe('Tour', () => {
     const atNothing = parseFloat(aside());
 
     scroll(3 * (HOLD + MOVE));
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(18_000);
     fixture.detectChanges();
     size = { ...SCREEN, cardHeights: [300, 301, 302, 500] };
     leave();
@@ -336,12 +336,12 @@ describe('Tour', () => {
 
     scroll(3 * (HOLD + MOVE));
     clock.advance(700);
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Añade un comentario']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Elige hasta cuándo votan']);
 
     await vi.advanceTimersByTimeAsync(4500);
     fixture.detectChanges();
     clock.advance(700);
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu email']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Elige agilidad o control']);
   });
 
   it('says on the pill what the slide of the step shows, with less motion', async () => {
@@ -349,11 +349,11 @@ describe('Tour', () => {
     show();
 
     scroll(3 * (HOLD + MOVE));
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Añade un comentario']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Elige hasta cuándo votan']);
 
     await vi.advanceTimersByTimeAsync(3000);
     fixture.detectChanges();
-    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Pon tu email']);
+    expect(pills()).toEqual(['paso 1', 'paso 2', 'paso 3', 'Elige agilidad o control']);
   });
 
   describe('its pause', () => {
