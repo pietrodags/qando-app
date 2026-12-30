@@ -1,9 +1,18 @@
 <div class="finish" [class.busy]="filledIn().sending">
   <fieldset class="fields" [disabled]="filledIn().sending">
     <p id="demo-deadline-label" class="label">{{ 'create.finish.deadlineLabel' | transloco }}</p>
-    <app-deadline-field labelledBy="demo-deadline-label" [value]="deadline()" />
+    <div class="deadline">
+      <app-deadline-field labelledBy="demo-deadline-label" [value]="filledIn().deadline" />
+      @if (filledIn().days.length > 0) {
+        <ul class="days">
+          @for (offered of filledIn().days; track offered) {
+            <li [attr.data-day]="offered" [class.chosen]="offered === day()">{{ offered }}</li>
+          }
+        </ul>
+      }
+    </div>
 
-    <app-voter-identity-field value="named" />
+    <app-voter-identity-field [value]="filledIn().voterIdentity" />
 
     <div class="row">
       <button type="button" class="note-toggle" [attr.aria-expanded]="filledIn().noteOpen">

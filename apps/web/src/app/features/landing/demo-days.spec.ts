@@ -1,4 +1,4 @@
-import { dayOf, demoMonth } from './demo-days';
+import { dayOf, demoMonth, otherDeadline } from './demo-days';
 
 describe('demoMonth', () => {
   afterEach(() => {
@@ -27,5 +27,18 @@ describe('dayOf', () => {
 
   it('counts the days from Monday and the weeks from the first whole one', () => {
     expect(dayOf('2027-01', 2, 4)).toBe('2027-01-22');
+  });
+});
+
+describe('otherDeadline', () => {
+  it.each([
+    ['2027-01-04', '2027-01-06', [3, 4, 5, 6, 7]],
+    ['2027-01-01', '2027-01-03', [1, 2, 3, 4, 5]],
+    ['2027-01-28', '2027-01-30', [27, 28, 29, 30, 31]],
+    ['2027-01-29', '2027-01-31', [27, 28, 29, 30, 31]],
+    ['2027-01-30', '2027-01-28', [27, 28, 29, 30, 31]],
+    ['2027-02-28', '2027-02-26', [24, 25, 26, 27, 28]],
+  ])('for %s is %s, among the days of its month around both', (deadline, other, offered) => {
+    expect(otherDeadline(deadline)).toEqual({ deadline: other, offered });
   });
 });

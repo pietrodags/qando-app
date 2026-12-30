@@ -800,6 +800,8 @@
         "finish": {
           "label": "paso 4",
           "asks": "Comparte el enlace",
+          "deadline": "Elige hasta cuándo votan",
+          "voters": "Elige agilidad o control",
           "note": "Añade un comentario",
           "who": "Pon tu email"
         }

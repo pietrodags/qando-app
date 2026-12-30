@@ -16,12 +16,16 @@ import formStyles from './finish-form.scss' with { loader: 'text' };
 import type { Shot } from './lens-pose';
 
 const FRAME_MS = 20;
-const PLAYED_MS = 15_000;
+const PLAYED_MS = 25_000;
 
 const PLACES: Readonly<Record<string, Box>> = {
+  '.day': [0, 0, 50, 20],
+  '[data-day="6"]': [0, 60, 50, 10],
+  '.info': [150, 30, 20, 10],
+  '.way:nth-of-type(1)': [0, 80, 60, 10],
+  '.way:nth-of-type(3)': [140, 80, 60, 10],
   '.note-toggle': [0, 100, 200, 20],
   '[data-field="note"]': [0, 150, 200, 70],
-  '[data-field="name"]': [0, 250, 200, 40],
   '[data-field="email"]': [0, 350, 200, 40],
   '.nav-button': [150, 450, 60, 40],
   '.channel:last-child': [180, 550, 40, 40],
@@ -52,9 +56,16 @@ describe('FinishDemo', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-28T12:00') });
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    // Looked for once: the hand asks for every element's at each frame.
+    const boxes = new WeakMap<Element, Box>();
     drawBoxes((element) => {
-      if (element.matches('.pointer')) return translated(element);
-      return Object.entries(PLACES).find(([part]) => element.matches(part))?.[1] ?? [-1, -1];
+      if (element.classList.contains('pointer')) return translated(element);
+      const box =
+        boxes.get(element) ??
+        Object.entries(PLACES).find(([part]) => element.matches(part))?.[1] ??
+        ([-1, -1] as const);
+      boxes.set(element, box);
+      return box;
     });
     installTestScreen();
     TestBed.configureTestingModule({ providers: [provideI18n(), provideRouter([])] });
@@ -93,6 +104,10 @@ describe('FinishDemo', () => {
     return [...selects].map(({ selectedOptions }) => selectedOptions[0]?.text.trim() ?? '');
   }
 
+  function asked(): string | undefined {
+    return text('app-voter-identity-field .asks .shown');
+  }
+
   async function play(until: () => boolean): Promise<void> {
     fixture.componentInstance.turn.set('play');
     for (let passed = 0; passed < PLAYED_MS; passed += FRAME_MS) {
@@ -113,6 +128,7 @@ describe('FinishDemo', () => {
   it('starts as the last step does: a deadline in a week, the voters’ names asked, the note folded, the fields empty', () => {
     expect(text('.label')).toBe('¿Hasta cuándo quieres que voten los participantes?');
     expect(chosen()).toEqual(['4', 'enero', '2027']);
+    expect(find('.days')).toBeNull();
     expect(find('.note-toggle')?.getAttribute('aria-expanded')).toBe('false');
     expect(find('[data-field="note"]')).toBeNull();
     expect(text('[data-field="email"]')).toBe('tu@email.com');
@@ -121,6 +137,34 @@ describe('FinishDemo', () => {
     expect(find('app-finish-form')?.classList).not.toContain('after-done');
     expect(text('app-voter-identity-field .chosen')).toBe('Con nombre');
     expect(find('app-voter-identity-field .asks')).toBeNull();
+  });
+
+  it('chooses another day for the deadline, in a list of those around it', async () => {
+    await play(() => find('.days') !== null);
+    const days = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.days li')];
+    expect(days.map((day) => day.textContent.trim())).toEqual(['3', '4', '5', '6', '7']);
+    expect(text('.days .chosen')).toBe('4');
+    expect(chosen()).toEqual(['4', 'enero', '2027']);
+
+    await play(() => find('.days') === null);
+    expect(chosen()).toEqual(['6', 'enero', '2027']);
+  });
+
+  it('goes through the three ways to vote with what each asks for in sight, and folds it before the note', async () => {
+    const told: string[] = [];
+    await play(() => {
+      const words = asked();
+      if (words !== undefined && told.at(-1) !== words) told.push(words);
+      return find('[data-field="note"]') !== null;
+    });
+
+    expect(told).toEqual([
+      'Escriben su nombre y votan.',
+      'Votan directamente, sin dar ningún dato.',
+      'Escriben su nombre y su email, y lo confirman con un código.',
+    ]);
+    expect(text('app-voter-identity-field .chosen')).toBe('Con nombre y email');
+    expect(find('.info')?.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('unfolds the note and writes it, with the count of its letters', async () => {
@@ -192,13 +236,13 @@ describe('FinishDemo', () => {
     expect(find('.writing')).toBeNull();
   });
 
-  it('gives the whole card to "¡Hecho!", with the link and the day the voting ends', async () => {
+  it('gives the whole card to "¡Hecho!", with the link and the day chosen for the voting to end', async () => {
     await play(() => find('app-create-done:not(.card-to-come)') !== null);
 
     expect(find('.finish')).toBeNull();
     expect(text('.title')).toBe('¡Hecho!');
     expect(text('.link')).toMatch(/\/vote\/[\w-]{22}$/);
-    expect(text('.results strong')).toBe('lunes, 4 de enero de 2027');
+    expect(text('.results strong')).toBe('miércoles, 6 de enero de 2027');
     expect(find('.face')?.classList).toContain('bare');
   });
 
@@ -231,7 +275,17 @@ describe('FinishDemo', () => {
   });
 
   it('says what its hand does, before it does it', async () => {
+    expect(says()).toBe('Elige hasta cuándo votan');
+
+    await play(() => says() !== 'Elige hasta cuándo votan');
+    expect(says()).toBe('Elige agilidad o control');
+    expect(chosen()).toEqual(['6', 'enero', '2027']);
+    expect(asked()).toBeUndefined();
+
+    await play(() => says() !== 'Elige agilidad o control');
     expect(says()).toBe('Añade un comentario');
+    expect(text('app-voter-identity-field .chosen')).toBe('Con nombre y email');
+    expect(find('[data-field="note"]')).toBeNull();
 
     await play(() => says() !== 'Añade un comentario');
     expect(says()).toBe('Pon tu email');
@@ -253,6 +307,8 @@ describe('FinishDemo', () => {
     expect(find('.face')?.classList).not.toContain('bare');
     expect(find('[data-field="note"]')).toBeNull();
     expect(find('.busy')).toBeNull();
+    expect(chosen()).toEqual(['4', 'enero', '2027']);
+    expect(text('app-voter-identity-field .chosen')).toBe('Con nombre');
     expect(find('app-finish-form')?.classList).toContain('after-done');
   });
 
@@ -276,27 +332,67 @@ describe('FinishDemo', () => {
     installTestScreen({ '(prefers-reduced-motion: reduce)': true });
     fixture.componentInstance.turn.set('play');
     const passed: unknown[] = [];
-    for (let slide = 0; slide < 4; slide++) {
+    for (let slide = 0; slide < 8; slide++) {
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(1500);
       fixture.detectChanges();
-      passed.push([
-        says(),
-        text('[data-field="note"]'),
-        text('[data-field="email"]'),
-        text('app-create-done:not(.card-to-come) .title'),
-      ]);
+      passed.push({
+        says: says(),
+        day: chosen()[0],
+        list: text('.days .chosen'),
+        way: text('app-voter-identity-field .chosen'),
+        asked: asked(),
+        note: text('[data-field="note"]'),
+        email: text('[data-field="email"]'),
+        done: text('app-create-done:not(.card-to-come) .title'),
+      });
       await vi.advanceTimersByTimeAsync(1500);
     }
 
-    const note = ['Añade un comentario', '¡Puntuales, por favor!', 'tu@email.com', undefined];
+    const blank = {
+      day: '6',
+      list: undefined,
+      way: 'Con nombre',
+      asked: undefined,
+      note: undefined,
+      email: 'tu@email.com',
+      done: undefined,
+    };
+    const deadline = { ...blank, says: 'Elige hasta cuándo votan', list: '6' };
+    const voters = { ...blank, says: 'Elige agilidad o control' };
+    const noted = { ...blank, way: 'Con nombre y email', note: '¡Puntuales, por favor!' };
     expect(passed).toEqual([
-      note,
-      ['Pon tu email', '¡Puntuales, por favor!', 'marta@example.com', undefined],
-      ['Comparte el enlace', undefined, undefined, '¡Hecho!'],
-      note,
+      deadline,
+      { ...voters, asked: 'Escriben su nombre y votan.' },
+      { ...voters, way: 'Anónimo', asked: 'Votan directamente, sin dar ningún dato.' },
+      {
+        ...voters,
+        way: 'Con nombre y email',
+        asked: 'Escriben su nombre y su email, y lo confirman con un código.',
+      },
+      { ...noted, says: 'Añade un comentario' },
+      { ...noted, says: 'Pon tu email', email: 'marta@example.com' },
+      {
+        says: 'Comparte el enlace',
+        day: undefined,
+        list: undefined,
+        way: undefined,
+        asked: undefined,
+        note: undefined,
+        email: undefined,
+        done: '¡Hecho!',
+      },
+      deadline,
     ]);
     expect(find('.busy')).toBeNull();
     expect(find('.blinking')).toBeNull();
+  });
+
+  it('ends the voting, with less motion too, on the day chosen', async () => {
+    installTestScreen({ '(prefers-reduced-motion: reduce)': true });
+
+    await play(() => find('app-create-done:not(.card-to-come)') !== null);
+
+    expect(text('.results strong')).toBe('miércoles, 6 de enero de 2027');
   });
 });

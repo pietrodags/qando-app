@@ -6,6 +6,12 @@
     inset-inline: 0;
   }
 
+  // What a way to vote asks for folds before the note unfolds: with room for both at once, the card
+  // would be drawn smaller.
+  app-voter-identity-field:has(.asks) ~ .to-come {
+    display: none;
+  }
+
   // On the card's lower edge: a short screen has no room for it under the card.
   app-toast .toast {
     position: absolute;

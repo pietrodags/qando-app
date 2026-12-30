@@ -34,3 +34,51 @@
 .nav {
   justify-content: flex-end;
 }
+
+.deadline {
+  position: relative;
+}
+
+// Drawn: the browser's own list does not open in an inert card.
+.days {
+  position: absolute;
+  top: calc(100% + var(--q-space-2));
+  left: 0;
+  z-index: var(--q-z-popover);
+  margin: 0;
+  padding: var(--q-space-3) 0;
+  border-radius: var(--q-radius-sm);
+  background: var(--q-surface);
+  box-shadow: var(--q-shadow-popover);
+  color: var(--q-text-strong);
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-semibold);
+  list-style: none;
+  animation: days-in var(--q-duration-fast) var(--q-ease);
+
+  li {
+    padding: var(--q-space-3) var(--q-space-8);
+    text-align: center;
+  }
+
+  .chosen {
+    color: var(--q-on-available);
+    font-weight: var(--q-fw-bold);
+  }
+
+  .pointed {
+    background: var(--q-menu-item-hover-bg);
+  }
+}
+
+// The hand takes what comes last in the card for what is on top: it would press what the list
+// covers.
+.deadline:has(.days) ~ * {
+  pointer-events: none;
+}
+
+@keyframes days-in {
+  from {
+    opacity: 0;
+  }
+}

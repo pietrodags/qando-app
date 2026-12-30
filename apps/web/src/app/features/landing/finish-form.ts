@@ -1,6 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { NOTE_MAX_LENGTH } from '@qando/domain';
+import { NOTE_MAX_LENGTH, type VoterIdentity } from '@qando/domain';
 import { Unfold } from '../../shared/ui/motion';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
 import { DeadlineField } from '../create/deadline-field';
@@ -10,12 +10,19 @@ import { TypedText } from './typed-text';
 export type Field = 'note' | 'email';
 
 export interface FilledIn extends Readonly<Record<Field, string>> {
+  /** `YYYY-MM-DD`. */
+  readonly deadline: string;
+  /** The days of its month to choose from, while their list is open. */
+  readonly days: readonly number[];
+  readonly voterIdentity: VoterIdentity;
   readonly noteOpen: boolean;
   readonly writing: Field | null;
   readonly sending: boolean;
 }
 
-export const BLANK: FilledIn = {
+export const BLANK: Omit<FilledIn, 'deadline'> = {
+  days: [],
+  voterIdentity: 'named',
   note: '',
   email: '',
   noteOpen: false,
@@ -35,8 +42,7 @@ export const BLANK: FilledIn = {
 })
 export class FinishForm {
   readonly filledIn = input.required<FilledIn>();
-  /** `YYYY-MM-DD`. */
-  readonly deadline = input.required<string>();
 
+  protected readonly day = computed<number>(() => Number(this.filledIn().deadline.slice(8)));
   protected readonly noteMax = NOTE_MAX_LENGTH;
 }
