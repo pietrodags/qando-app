@@ -128,7 +128,7 @@ A story is done when:
 
 **Rules and permissions**
 - The wizard steps: the title → dates (calendar, ranges, or plain language, HU10) → optional times on single dates, then the summary of the options in the same step and card, on the same columns (only with times) → deadline, how the participants vote, optional note (folded until opened), the organizer's email, or the account's name and email once signed in → "Crear". The name is asked only of an account that has none.
-- The organizer chooses how the participants vote, in three ways that ask for more each time: "Anónimo" (nothing), "Con nombre" (a name; the one chosen at first) and "Con nombre y email" (a name, and an email confirmed with a code, which then votes once: HU06). An "i" beside the question unfolds what the way chosen means for the participants and for the organizer.
+- The organizer chooses how the participants vote, in three ways that ask for more each time: "Anónimo" (nothing), "Con nombre" (a name; the one chosen at first) and "Con nombre y email" (a name, and an email confirmed with a code, which then votes once: HU06). An "i" beside the question unfolds one sentence, what the way chosen asks of the participants.
 - Requires a verified email: the code of HU01 or an open session.
 - Every date, range or time created is exactly one option (see *Options*). At most 60 options; dates at most 12 months ahead; a date range spans at least 2 days; a time range ends after it starts; minutes in quarters.
 - The event stores the organizer's IANA time zone. The deadline is a date: voting closes at 23:59 of that day in that zone.

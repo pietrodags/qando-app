@@ -1,45 +1,24 @@
-interface Spring {
-  /** How fast it pulls, in radians a second. */
-  readonly pull: number;
-  /** Less than 1: the less, the more it bounces. */
-  readonly damping: number;
-}
+import { type Pull, Spring } from '../../shared/ui/spring';
 
-const PLAYS: Spring = { pull: 9, damping: 0.42 };
-const STOPS: Spring = { pull: 7, damping: 0.9 };
-// So near its end, and so slow, that nobody sees the rest of the way.
-const NEAR = 0.001;
+const PLAYS: Pull = { pace: 9, damping: 0.42 };
+const STOPS: Pull = { pace: 7, damping: 0.9 };
 
 /** How a card grows as it starts to play, bouncing as on a spring, and shrinks as it stops. */
 export class Swell {
-  private value = 0;
-  private speed = 0;
+  private readonly spring = new Spring(STOPS);
   private since: number | null = null;
 
   /** 0 at rest, 1 grown; a little past them as it bounces. */
   get at(): number {
-    return this.value;
+    return this.spring.at;
   }
 
   /** Moves on to the moment `now`, in milliseconds; whether it has yet to come to rest. */
   follow(plays: boolean, now: number): boolean {
-    const end = plays ? 1 : 0;
-    const { pull, damping } = plays ? PLAYS : STOPS;
-    const passed = (now - (this.since ?? now)) / 1000;
-    // The motion of a damped spring, whole: it comes out alike whatever the frames it is cut in.
-    const decay = damping * pull;
-    const turn = pull * Math.sqrt(1 - damping ** 2);
-    const off = this.value - end;
-    const lead = (this.speed + decay * off) / turn;
-    const left = Math.exp(-decay * passed);
-    const cos = left * Math.cos(turn * passed);
-    const sin = left * Math.sin(turn * passed);
-    const still = off * cos + lead * sin;
-    const speed = this.speed * cos - (decay * lead + turn * off) * sin;
-    const moving = Math.hypot(still, speed / pull) > NEAR;
-    this.value = moving ? end + still : end;
-    this.speed = moving ? speed : 0;
-    this.since = moving ? now : null;
-    return moving;
+    if (plays) this.spring.aim(1, PLAYS);
+    else this.spring.aim(0, STOPS);
+    this.spring.advance(now - (this.since ?? now));
+    this.since = this.spring.still ? null : now;
+    return !this.spring.still;
   }
 }

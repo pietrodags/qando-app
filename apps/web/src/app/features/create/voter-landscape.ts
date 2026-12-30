@@ -11,7 +11,6 @@ import { Landscape, type LandscapeShape } from './landscape';
 })
 export class VoterLandscape {
   readonly at = input.required<number>();
-  /** The one the mouse is on, whose ground swells and lights up. */
   readonly near = input.required<number | null>();
 
   private readonly lessMotion = screenMatches('(prefers-reduced-motion: reduce)');
@@ -20,6 +19,7 @@ export class VoterLandscape {
   private frame: number | null = null;
   private lastFrame: number | null = null;
 
+  protected readonly box = this.landscape.box;
   protected readonly behind = this.landscape.behind;
   protected readonly shape = signal<LandscapeShape>(this.landscape.shape());
 

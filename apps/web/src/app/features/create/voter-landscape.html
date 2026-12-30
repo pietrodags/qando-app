@@ -1,4 +1,4 @@
-<svg viewBox="0 0 1000 76" preserveAspectRatio="none">
+<svg [attr.viewBox]="box" preserveAspectRatio="none">
   <defs>
     <linearGradient id="voter-ground">
       <stop class="plain" />
@@ -10,8 +10,8 @@
         class="light"
         gradientUnits="userSpaceOnUse"
         [id]="'voter-light-' + $index"
-        [attr.x1]="spot.left * 10 - 200"
-        [attr.x2]="spot.left * 10 + 200"
+        [attr.x1]="spot.light[0]"
+        [attr.x2]="spot.light[1]"
       >
         <stop />
         <stop class="lit" offset="0.5" />

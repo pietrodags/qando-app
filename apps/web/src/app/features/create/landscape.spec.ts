@@ -1,7 +1,6 @@
 import { Landscape, type LandscapeShape } from './landscape';
 
 const FRAME_MS = 16;
-/** Longer than any of its motions. */
 const LONG_MS = 3000;
 const PLAIN = 0;
 const HILL = 1;
@@ -37,7 +36,6 @@ describe('Landscape', () => {
     landscape.arrive();
   });
 
-  /** Each frame until it is still. */
   function played(): LandscapeShape[] {
     const frames: LandscapeShape[] = [];
     while (!landscape.still && frames.length < LONG_MS / FRAME_MS) {
@@ -57,6 +55,23 @@ describe('Landscape', () => {
     expect(mountain).toBeGreaterThan(10);
     for (const { left, top } of spots) expect(top).toBeCloseTo(topOf(ground, left), 0);
     expect(spots.map(({ left }) => Math.round(left))).toEqual([17, 50, 83]);
+  });
+
+  it('is as wide and as tall as its box, the light of each spot falling around it', () => {
+    const { ground, spots } = landscape.shape();
+    const [x, y, width = NaN, height = NaN] = landscape.box.split(' ').map(Number);
+
+    expect([x, y]).toEqual([0, 0]);
+    expect(points(ground).at(-2)?.[0]).toBe(width);
+    expect(points(ground).at(-2)?.[1]).toBeGreaterThan(height);
+    for (const { left, top, light } of spots) {
+      expect((light[0] + light[1]) / 2).toBeCloseTo((left / 100) * width, 5);
+      expect(light[1] - light[0]).toBeGreaterThan(width / 4);
+      expect(light[1] - light[0]).toBeLessThan(width / 2);
+      const [, onGround = NaN] =
+        points(ground).find(([along]) => along >= (left / 100) * width) ?? [];
+      expect((top / 100) * height).toBeCloseTo(onGround, 0);
+    }
   });
 
   it('goes down between the hill and the mountain, and after it', () => {
@@ -175,7 +190,6 @@ describe('Landscape', () => {
         expect(glows(after)[spot]).toBe(spot === near ? 1 : 0);
       }
       expect(after.point).toEqual(before.point);
-      // A little past its height and back, never brighter than lit.
       const heights = frames.map((frame) => tops(frame)[near] ?? NaN);
       expect(Math.min(...heights)).toBeLessThan((tops(after)[near] ?? NaN) - 0.2);
       expect(Math.max(...frames.map((frame) => glows(frame)[near] ?? NaN))).toBe(1);

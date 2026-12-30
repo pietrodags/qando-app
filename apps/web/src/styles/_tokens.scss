@@ -280,7 +280,6 @@
   --q-shadow-card: inset 2px 2px 3px rgba(255, 255, 255, 1), 15px 15px 20px rgba(0, 0, 0, 0.1);
   --q-shadow-raised:
     inset 2px 2px 3px #fff, -7px -7px 15px rgba(255, 255, 255, 0.9), 7px 7px 15px rgba(0, 0, 0, 0.1);
-  --q-shadow-raised-sm: 4px 4px 10px rgba(0, 0, 0, 0.09);
   --q-shadow-popover: inset 2px 2px 3px #fff, 7px 7px 15px rgba(0, 0, 0, 0.1);
   --q-shadow-well:
     inset 2px 2px 5px rgba(0, 0, 0, 0.15), inset -4px -4px 8px rgba(255, 255, 255, 0.9),
@@ -299,7 +298,6 @@
   --q-shadow-outline-soft: inset 0 0 2px 0 rgba(71, 81, 96, 0.3);
   --q-shadow-landscape: inset 2px 2px 6px rgba(0, 0, 0, 0.09), inset 0 0 3px rgba(0, 0, 0, 0.05);
   --q-shadow-landscape-spot: 0 1px 4px rgba(0, 60, 50, 0.32);
-  // Its white ring, and the shade that lifts it off the ground.
   --q-shadow-landscape-point: 0 0 0 3.5px var(--q-surface), 0 2px 7px 3px rgba(0, 60, 50, 0.22);
   --q-shadow-notice: 0 8px 6px -6px rgba(0, 0, 0, 0.1);
   --q-shadow-ring-width: 0 0 3px 0;

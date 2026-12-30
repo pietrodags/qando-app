@@ -20,13 +20,12 @@ export class VoterIdentityField implements FormValueControl<VoterIdentity> {
   protected readonly asksOpen = signal(false);
 
   private readonly under = signal<number | null>(null);
-  /** The way under the mouse, unless it is the one chosen, which does not answer to it. */
   protected readonly near = computed<number | null>(() =>
     this.under() === this.chosenAt() ? null : this.under(),
   );
 
   protected enter({ pointerType }: PointerEvent, place: number): void {
-    // A finger is over a way only as it presses it, which already chooses it.
+    // A finger that scrolls the page from here chooses nothing: the ground stays as it is.
     if (pointerType !== 'touch') this.under.set(place);
   }
 

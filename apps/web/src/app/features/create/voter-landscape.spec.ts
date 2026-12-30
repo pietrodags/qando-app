@@ -42,6 +42,8 @@ describe('VoterLandscape', () => {
   ];
 
   const drawn = () => ({
+    box: all('svg').map((drawing) => drawing.getAttribute('viewBox')),
+    lights: all('.light').map((light) => [light.getAttribute('x1'), light.getAttribute('x2')]),
     behind: all('.behind').map((path) => path.getAttribute('d')),
     ground: all('.ground').map((path) => path.getAttribute('d')),
     glows: all('.glow').map((path) => [path.getAttribute('d'), path.getAttribute('opacity')]),
@@ -50,7 +52,6 @@ describe('VoterLandscape', () => {
     point: all('.point').map(({ style }) => [style.left, style.top]),
   });
 
-  /** What is drawn of a landscape at rest. */
   function atRest(at: number, near: number | null): ReturnType<typeof drawn> {
     const landscape = new Landscape();
     landscape.aim(at, near);
@@ -63,6 +64,8 @@ describe('VoterLandscape', () => {
       return [style.left, style.top];
     };
     return {
+      box: [landscape.box],
+      lights: spots.map(({ light }) => light.map(String)),
       behind: [landscape.behind],
       ground: [ground],
       glows: spots.map(({ glow }) => [ground, String(glow)]),

@@ -168,7 +168,8 @@ Then(
 );
 
 Then('the last step asks for no name', async ({ page }) => {
-  expect(await asksName(page)).toBe(false);
+  // Right after "Cerrar sesión", the step shows the account's fields until the session has ended.
+  await expect.poll(() => asksName(page)).toBe(false);
 });
 
 When('I reload the page while qando cannot say who is signed in', async ({ page }) => {

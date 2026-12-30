@@ -47,6 +47,7 @@ describe('WizardFinish', () => {
   let createdEvents: CreatedEvent[];
 
   beforeEach(() => {
+    installTestScreen();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 20, 12));
     TestBed.configureTestingModule({
@@ -409,7 +410,6 @@ describe('WizardFinish', () => {
     });
 
     it('unfolds the note with its count, the cursor in it, and folds them away before they go', async () => {
-      installTestScreen();
       const clock = installMotionClock();
       onTestFinished(() => {
         clock.uninstall();

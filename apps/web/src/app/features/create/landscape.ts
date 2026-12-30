@@ -1,3 +1,5 @@
+import { Spring } from '../../shared/ui/spring';
+
 /** In hundredths of the drawing's width and height, from its top left. */
 export interface Place {
   readonly left: number;
@@ -7,23 +9,16 @@ export interface Place {
 export interface Spot extends Place {
   /** From 0 to 1. */
   readonly glow: number;
+  /** From where to where its light falls, along the box. */
+  readonly light: readonly [number, number];
 }
 
-/** `ground` and `contours` are SVG paths. */
+/** `ground` and `contours` are SVG paths, drawn in the landscape's `box`. */
 export interface LandscapeShape {
   readonly ground: string;
   readonly contours: readonly string[];
   readonly spots: readonly Spot[];
   readonly point: Place;
-}
-
-interface Pull {
-  /** How fast it goes, in radians a second. */
-  readonly pace: number;
-  /** Under 1, it goes past its end: the lower, the further. */
-  readonly damping: number;
-  /** As near its end as nobody sees it move. */
-  readonly unseen: number;
 }
 
 const WIDTH = 1000;
@@ -38,10 +33,11 @@ const SWELL_REACH = 0.21;
 
 /**
  * A plain, a hill and a mountain, with a spot on each and a point that goes from one to another
- * along the ground. Pure state, no screen: the caller tells it how much time went by. Its paths are
- * drawn in the box `0 0 1000 76`.
+ * along the ground. Pure state, no screen: the caller tells it how much time went by.
  */
 export class Landscape {
+  /** An SVG `viewBox`. */
+  readonly box = `0 0 ${String(WIDTH)} ${String(HEIGHT)}`;
   /** Other hills, seen behind: an SVG path that never changes. */
   readonly behind: string;
 
@@ -55,11 +51,9 @@ export class Landscape {
     [0.833, 0.8],
     [1, 0.38],
   ];
-  private readonly spots = [1 / 6, 1 / 2, 5 / 6];
-  private readonly walk = new Spring({ pace: 9.5, damping: 0.92, unseen: 0.0005 });
-  private readonly swells = this.spots.map(
-    () => new Spring({ pace: 17, damping: 0.62, unseen: 0.004 }),
-  );
+  private readonly spots = [0, 1, 2].map(along);
+  private readonly walk = new Spring({ pace: 9.5, damping: 0.92 });
+  private readonly swells = this.spots.map(() => new Spring({ pace: 17, damping: 0.62 }));
 
   constructor() {
     this.behind = filled(
@@ -76,17 +70,16 @@ export class Landscape {
 
   /** The spot the point goes to, and the one whose ground swells and lights up, if any. */
   aim(at: number, near: number | null): void {
-    this.walk.end = this.spots[at] ?? 0;
-    for (const [spot, swell] of this.swells.entries()) swell.end = spot === near ? 1 : 0;
+    this.walk.aim(at);
+    for (const [spot, swell] of this.swells.entries()) swell.aim(spot === near ? 1 : 0);
   }
 
-  /** At once, with no motion. */
   arrive(): void {
     for (const spring of this.springs()) spring.arrive();
   }
 
   advance(ms: number): void {
-    for (const spring of this.springs()) spring.advance(ms / 1000);
+    for (const spring of this.springs()) spring.advance(ms);
   }
 
   shape(): LandscapeShape {
@@ -108,8 +101,9 @@ export class Landscape {
       spots: this.spots.map((x, spot) => ({
         ...place(x),
         glow: Math.min(1, Math.max(0, this.swells[spot]?.at ?? 0)),
+        light: [(x - SWELL_REACH) * WIDTH, (x + SWELL_REACH) * WIDTH],
       })),
-      point: place(this.walk.at),
+      point: place(along(this.walk.at)),
     };
   }
 
@@ -118,7 +112,7 @@ export class Landscape {
   }
 
   private heightAt(x: number): number {
-    const next = this.turns.findIndex(([along]) => along >= x);
+    const next = this.turns.findIndex(([far]) => far >= x);
     const [to, high] = this.turns[next] ?? [1, 0];
     const [from, low] = this.turns[next - 1] ?? [0, high];
     const way = to === from ? 1 : (x - from) / (to - from);
@@ -133,40 +127,9 @@ export class Landscape {
   }
 }
 
-/**
- * Sent elsewhere half-way, it goes on from where it is at the speed it has. Its motion is worked
- * out from the time gone by, not added up frame by frame: a late frame draws it where it would be.
- */
-class Spring {
-  at = 0;
-  end = 0;
-  private speed = 0;
-
-  constructor(private readonly pull: Pull) {}
-
-  get still(): boolean {
-    return this.at === this.end && this.speed === 0;
-  }
-
-  arrive(): void {
-    this.at = this.end;
-    this.speed = 0;
-  }
-
-  advance(seconds: number): void {
-    const { pace, damping, unseen } = this.pull;
-    const off = this.at - this.end;
-    const swing = pace * Math.sqrt(1 - damping ** 2);
-    const [sin, cos] = [Math.sin(swing * seconds), Math.cos(swing * seconds)];
-    const left = Math.exp(-damping * pace * seconds);
-    const push = (this.speed + damping * pace * off) / swing;
-    const turn = (damping * pace * this.speed + pace ** 2 * off) / swing;
-    this.at = this.end + left * (off * cos + push * sin);
-    this.speed = left * (this.speed * cos - turn * sin);
-    if (Math.abs(this.at - this.end) < unseen && Math.abs(this.speed) < unseen * pace) {
-      this.arrive();
-    }
-  }
+/** In the middle of its third of the way. */
+function along(spot: number): number {
+  return (2 * spot + 1) / 6;
 }
 
 const rounded = (value: number): string => value.toFixed(2);

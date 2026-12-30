@@ -139,15 +139,18 @@ for (const width of [320, null]) {
   });
 }
 
-test("what the way chosen asks is said at the least size of the page's text", async ({ page }) => {
+test("the names of the ways, and what the one chosen asks, are said at the least size of the page's text", async ({
+  page,
+}) => {
   await toLastStep(page);
   await info(page).click();
 
-  const size = await currentStep(page)
-    .locator('.asks .shown')
-    .evaluate((text) => getComputedStyle(text).fontSize);
+  const sizes = await currentStep(page)
+    .locator('.word, .asks .shown')
+    .evaluateAll((texts) => texts.map((text) => getComputedStyle(text).fontSize));
 
-  expect(size).toBe('14px');
+  expect(sizes.length).toBeGreaterThan(WAYS.length);
+  expect(new Set(sizes)).toEqual(new Set(['14px']));
 });
 
 test('the names keep their lines and their places as they turn bold, at any width', async ({
