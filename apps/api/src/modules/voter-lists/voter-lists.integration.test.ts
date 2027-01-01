@@ -60,7 +60,6 @@ describe('the lists of who votes, against PostgreSQL', () => {
   const statusOf = async (accountId: string, list: ListToSave, from?: string) =>
     (await voterLists.save(accountId, list, from)).status;
 
-  /** What `asked` answers when it starts with `change` done but not committed. */
   async function during<T>(
     change: (meanwhile: VoterLists) => Promise<unknown>,
     asked: () => Promise<T>,
