@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as auth from './auth/index.js';
 import * as dateInterpretations from './date-interpretations/index.js';
@@ -16,6 +18,18 @@ function endpointsIn(entry: object): unknown[] {
     .map(([, endpoint]) => endpoint as unknown);
 }
 
+/** The package's files an entry brings with it, types aside, itself among them. */
+function filesBehind(entry: string, found = new Set<string>()): string[] {
+  if (!found.has(entry)) {
+    found.add(entry);
+    const code = readFileSync(join(import.meta.dirname, entry), 'utf8');
+    for (const [, path = ''] of code.matchAll(/(?<!import type [^;]*)from '(\.[^']+)\.js';/g)) {
+      filesBehind(join(dirname(entry), `${path}.ts`), found);
+    }
+  }
+  return [...found];
+}
+
 describe('package entry points', () => {
   it('offer every endpoint of the OpenAPI document, each in the entry of one area', () => {
     const offered = Object.values(areas).flatMap(endpointsIn);
@@ -24,13 +38,14 @@ describe('package entry points', () => {
     expect(offered).toHaveLength(endpoints.length);
   });
 
-  it('keep every area out of the shared entry, which every page of the web downloads', () => {
-    const ofAnArea = new Set(Object.values(areas).flatMap((area) => Object.keys(area)));
+  it.each(['index.ts', 'auth/index.ts'])(
+    'keep the other areas out of %s, which every page of the web downloads first',
+    (entry) => {
+      const shared = /^(auth\/)?[^/]+$/;
 
-    expect(Object.keys(shared).filter((name) => ofAnArea.has(name))).toEqual([]);
-    expect(endpointsIn(shared)).toEqual([]);
-    expect(Object.keys(shared)).not.toContain('endpoints');
-  });
+      expect(filesBehind(entry).filter((file) => !shared.test(file))).toEqual([]);
+    },
+  );
 
   it('do not pull the OpenAPI generator into the browser bundle', () => {
     for (const entry of [shared, ...Object.values(areas)]) {

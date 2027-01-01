@@ -1,4 +1,3 @@
-export { calendarDate } from './calendar-values.js';
 export { managementTokenSchema, voteTokenSchema } from './capability-tokens.js';
 export {
   defineEndpoint,

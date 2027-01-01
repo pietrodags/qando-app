@@ -72,8 +72,11 @@ it.each(["import express from 'express';", "export const load = () => import('pg
 
 describe('contracts in what every page of the web downloads first', () => {
   const sharedByPages = [
+    'apps/web/src/main.ts',
     'apps/web/src/app/app.routes.ts',
     'apps/web/src/app/core/auth/session.ts',
+    'apps/web/src/app/features/manage/management-link.ts',
+    'apps/web/src/app/features/vote/my-vote-link.ts',
     'apps/web/src/app/shared/ui/code-step.ts',
   ];
   const ofPages = [
@@ -85,7 +88,7 @@ describe('contracts in what every page of the web downloads first', () => {
   async function contractImports(code, filePath) {
     const [result] = await eslint.lintText(`${code}\nexport {};\n`, { filePath });
     return result.messages.filter(
-      ({ fatal, ruleId }) => fatal || ruleId === 'no-restricted-imports',
+      ({ fatal, ruleId }) => fatal || ruleId?.endsWith('no-restricted-imports'),
     );
   }
 
@@ -97,6 +100,7 @@ describe('contracts in what every page of the web downloads first', () => {
     it.each([
       "import { urlOf } from '@qando/contracts';",
       "import { sessionEndpoint } from '@qando/contracts/auth';",
+      "import type { Option } from '@qando/contracts/public-events';",
     ])('allows %s', async (code) => {
       expect(await contractImports(code, filePath)).toEqual([]);
     });

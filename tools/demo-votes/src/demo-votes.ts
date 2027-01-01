@@ -1,6 +1,3 @@
-// The demonstration's votes, sent to an event through its voting link as the voting page sends
-// them: the public API, one vote per person, each with a token of its own.
-
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
