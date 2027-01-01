@@ -18,7 +18,6 @@ function endpointsIn(entry: object): unknown[] {
     .map(([, endpoint]) => endpoint as unknown);
 }
 
-/** The package's files an entry brings with it, types aside, itself among them. */
 function filesBehind(entry: string, found = new Set<string>()): string[] {
   if (!found.has(entry)) {
     found.add(entry);

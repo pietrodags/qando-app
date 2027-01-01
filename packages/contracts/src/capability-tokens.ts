@@ -3,7 +3,6 @@ import * as z from 'zod';
 /** At least 128 random bits in base64url, without padding. */
 const capabilityToken = /^[A-Za-z0-9_-]{22,64}$/;
 
-/** Created by the page or by the API. */
 export const managementTokenSchema = z.string().regex(capabilityToken);
 
 /**
