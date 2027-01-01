@@ -1,49 +1,81 @@
+import { createHash } from 'node:crypto';
+import type { VoterList } from '@qando/contracts/voter-lists';
 import { MAX_VOTER_LISTS } from '@qando/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users, voterListPeople, voterLists } from '../../db/schema.js';
-import type { VoterLists } from './voter-lists.js';
+import type { ListToSave, VoterLists } from './voter-lists.js';
 
-export function createVoterLists(db: Database): VoterLists {
+const withItsPeople = { people: { columns: { name: true } } } as const;
+
+export function createVoterLists(db: Pick<Database, 'query' | 'transaction'>): VoterLists {
   return {
-    of: (accountId) =>
-      db.query.voterLists.findMany({
+    of: async (accountId) => {
+      const lists = await db.query.voterLists.findMany({
         columns: { id: true, name: true },
-        with: { people: { columns: { name: true } } },
+        with: withItsPeople,
         where: eq(voterLists.ownerId, accountId),
-      }),
+      });
+      return lists.map(withVersion);
+    },
 
-    save: (accountId, { id, name, people }) =>
+    save: (accountId, list, from) =>
       db.transaction(async (tx) => {
-        // Held, so that two lists saved at once are counted one after the other.
-        const [account] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, accountId))
-          .for('update');
+        const [account] = await held(tx, accountId);
         if (!account) throw new Error('The account of the session no longer exists');
 
-        const own = eq(voterLists.ownerId, accountId);
-        const kept = await tx.$count(voterLists, and(own, eq(voterLists.id, id)));
-        if (kept === 0 && (await tx.$count(voterLists, own)) >= MAX_VOTER_LISTS) return 'too-many';
-
+        const mine = eq(voterLists.ownerId, accountId);
+        const kept = await tx.query.voterLists.findFirst({
+          columns: { name: true, ownerId: true },
+          with: withItsPeople,
+          where: eq(voterLists.id, list.id),
+        });
+        if (kept && kept.ownerId !== accountId) return { status: 'of-another-account' };
+        if (from !== undefined && !(kept && [from, versionOf(list)].includes(versionOf(kept)))) {
+          return { status: 'changed' };
+        }
+        if (!kept && (await tx.$count(voterLists, mine)) >= MAX_VOTER_LISTS) {
+          return { status: 'too-many' };
+        }
         const [saved] = await tx
           .insert(voterLists)
-          .values({ id, ownerId: accountId, name })
-          .onConflictDoUpdate({ target: voterLists.id, set: { name }, setWhere: own })
-          .returning({ id: voterLists.id });
-        if (!saved) return 'of-another-account';
+          .values({ id: list.id, ownerId: accountId, name: list.name })
+          .onConflictDoUpdate({
+            target: voterLists.id,
+            set: { name: list.name },
+            setWhere: mine,
+          })
+          .returning({ id: voterLists.id, name: voterLists.name });
+        if (!saved) return { status: 'of-another-account' };
         await tx.delete(voterListPeople).where(eq(voterListPeople.listId, saved.id));
-        await tx
+        const people = await tx
           .insert(voterListPeople)
-          .values(people.map((person) => ({ listId: saved.id, name: person.name })));
-        return 'saved';
+          .values(list.people.map(({ name }) => ({ listId: saved.id, name })))
+          .returning({ name: voterListPeople.name });
+        return { status: 'saved', list: withVersion({ ...saved, people }) };
       }),
 
-    delete: async (accountId, listId) => {
-      await db
-        .delete(voterLists)
-        .where(and(eq(voterLists.id, listId), eq(voterLists.ownerId, accountId)));
-    },
+    delete: (accountId, listId) =>
+      db.transaction(async (tx) => {
+        await held(tx, accountId);
+        const itself = eq(voterLists.id, listId);
+        await tx.delete(voterLists).where(and(itself, eq(voterLists.ownerId, accountId)));
+        return (await tx.$count(voterLists, itself)) === 0 ? 'deleted' : 'of-another-account';
+      }),
   };
+}
+
+/** The changes to an account's lists come one after the other: each finds what the last left. */
+function held(tx: Pick<Database, 'select'>, accountId: string) {
+  return tx.select({ id: users.id }).from(users).where(eq(users.id, accountId)).for('update');
+}
+
+const withVersion = (list: ListToSave): VoterList => ({ ...list, version: versionOf(list) });
+
+/** Worked out from what the list holds, so that whatever changes it changes the version too. */
+function versionOf({ name, people }: Pick<VoterList, 'name' | 'people'>): string {
+  const names = people.map((person) => person.name).sort();
+  return createHash('sha256')
+    .update(JSON.stringify([name, names]))
+    .digest('base64url');
 }

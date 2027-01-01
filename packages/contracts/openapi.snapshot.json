@@ -3122,7 +3122,7 @@
             }
           },
           "409": {
-            "description": "The account has too many lists, or the list is not its own",
+            "description": "The list is not the account’s, has changed, or is one too many",
             "content": {
               "application/json": {
                 "schema": {
@@ -3199,6 +3199,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CrossSiteSession"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list was not deleted: it is another account’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOfAnotherAccount"
                 }
               }
             }
@@ -3778,6 +3788,11 @@
               "additionalProperties": false
             },
             "description": "1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written."
+          },
+          "version": {
+            "description": "The version of the list that the change starts from. Left out for a new list, also when it is sent again because no answer came.",
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -6132,7 +6147,7 @@
           "events"
         ],
         "additionalProperties": false,
-        "description": "The account is deleted with its events, everything under them and what is left of the events it cancelled; its sessions ended and the browser’s cookies cleared."
+        "description": "The account is deleted with its events, everything under them, what is left of the events it cancelled and its lists of who votes; its sessions ended and the browser’s cookies cleared."
       },
       "ConnectingApplication": {
         "type": "object",
@@ -6310,12 +6325,18 @@
               "additionalProperties": false
             },
             "description": "In alphabetical order, nobody twice."
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Changes whenever the list does. A change to the list says the one it starts from."
           }
         },
         "required": [
           "id",
           "name",
-          "people"
+          "people",
+          "version"
         ],
         "additionalProperties": false,
         "description": "People an organizer keeps together to say who votes in an event, in one event after another."
@@ -6405,6 +6426,9 @@
       "VoterListConflict": {
         "anyOf": [
           {
+            "$ref": "#/components/schemas/ListOfAnotherAccount"
+          },
+          {
             "type": "object",
             "properties": {
               "error": {
@@ -6412,7 +6436,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "const": "TOO_MANY_LISTS"
+                    "const": "LIST_CHANGED"
                   },
                   "message": {
                     "type": "string"
@@ -6443,7 +6467,7 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "const": "LIST_OF_ANOTHER_ACCOUNT"
+                    "const": "TOO_MANY_LISTS"
                   },
                   "message": {
                     "type": "string"
@@ -6467,7 +6491,39 @@
             "additionalProperties": false
           }
         ],
-        "description": "Nothing was saved: the account keeps 50 lists already and this is a new one (`TOO_MANY_LISTS`), or the list belongs to another account, as when the browser’s session is no longer the one the page read it with (`LIST_OF_ANOTHER_ACCOUNT`)."
+        "description": "Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`), it is no longer the one of `version`, changed or deleted since (`LIST_CHANGED`), or it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`)."
+      },
+      "ListOfAnotherAccount": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "LIST_OF_ANOTHER_ACCOUNT"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "Nothing changed: the list belongs to another account, as when the browser’s session is no longer the one the page read it with."
       },
       "VoterListDeleted": {
         "type": "object",

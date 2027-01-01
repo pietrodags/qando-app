@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { VoterList } from '@qando/contracts/voter-lists';
+import { validateVoterList } from '@qando/domain';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +8,8 @@ import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
 import { users, voterListPeople, voterLists as listsTable } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import type { VoterLists } from './voter-lists.js';
+import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
+import type { ListToSave, VoterLists } from './voter-lists.js';
 import { createVoterLists } from './voter-lists-repository.js';
 
 describe('the lists of who votes, against PostgreSQL', () => {
@@ -35,24 +38,48 @@ describe('the lists of who votes, against PostgreSQL', () => {
       .values(['ana', 'luis'].map((id) => ({ id, name: '', email: `${id}@example.com` })));
   });
 
-  const listOf = (name: string, ...people: string[]) => ({
+  const listOf = (name: string, ...people: string[]): ListToSave => ({
     id: randomUUID(),
     name,
     people: people.map((person) => ({ name: person })),
   });
 
-  /** The repository answers no order: the router gives it. */
+  const namesIn = ({ people }: Pick<VoterList, 'people'>) => people.map(({ name }) => name).sort();
+
   const keptBy = async (accountId: string) =>
     (await voterLists.of(accountId))
-      .map(({ id, name, people }) => ({ id, name, people: people.map((one) => one.name).sort() }))
+      .map((list) => ({ id: list.id, name: list.name, people: namesIn(list) }))
       .sort((a, b) => (a.name < b.name ? -1 : 1));
+
+  const saved = async (accountId: string, list: ListToSave, from?: string) => {
+    const outcome = await voterLists.save(accountId, list, from);
+    if (outcome.status !== 'saved') throw new Error(`The list was not saved: ${outcome.status}`);
+    return outcome.list;
+  };
+
+  const statusOf = async (accountId: string, list: ListToSave, from?: string) =>
+    (await voterLists.save(accountId, list, from)).status;
+
+  /** What `asked` answers when it starts with `change` done and not yet kept by the database. */
+  async function during<T>(
+    change: (meanwhile: VoterLists) => Promise<unknown>,
+    asked: () => Promise<T>,
+  ): Promise<T> {
+    const { answer } = await db.transaction(async (tx) => {
+      await change(createVoterLists(tx));
+      const answer = asked();
+      await waitingInTheDatabase(pool, 1);
+      return { answer };
+    });
+    return answer;
+  }
 
   it('keeps a list with its people for the account, and for no other', async () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
     const padel = listOf('Pádel', 'Marta');
 
-    expect(await voterLists.save('ana', family)).toBe('saved');
-    expect(await voterLists.save('ana', padel)).toBe('saved');
+    await saved('ana', family);
+    await saved('ana', padel);
 
     expect(await keptBy('ana')).toEqual([
       { id: family.id, name: 'Familia', people: ['Ana', 'Hugo'] },
@@ -61,22 +88,35 @@ describe('the lists of who votes, against PostgreSQL', () => {
     expect(await keptBy('luis')).toEqual([]);
   });
 
-  it('keeps once a list sent again, as when the answer was lost', async () => {
+  it('answers a list saved as it is read afterwards, its ID written in any case', async () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
 
-    await voterLists.save('ana', family);
-    expect(await voterLists.save('ana', family)).toBe('saved');
+    const answered = await saved('ana', { ...family, id: family.id.toUpperCase() });
 
-    expect(await keptBy('ana')).toEqual([{ ...family, people: ['Ana', 'Hugo'] }]);
+    const [read] = await voterLists.of('ana');
+    expect(answered.id).toBe(family.id);
+    expect({ ...answered, people: namesIn(answered) }).toEqual({ ...read, people: namesIn(read!) });
   });
 
-  it('puts the whole list in place of what it was, and leaves the others', async () => {
+  it('keeps once a list sent again, as when the answer was lost, with what was changed meanwhile', async () => {
+    const family = listOf('Familia', 'Ana', 'Hugo');
+    await saved('ana', family);
+
+    await saved('ana', family);
+    await saved('ana', { ...listOf('La familia', 'Ana', 'Inés'), id: family.id });
+
+    expect(await keptBy('ana')).toEqual([
+      { id: family.id, name: 'La familia', people: ['Ana', 'Inés'] },
+    ]);
+  });
+
+  it('puts the whole list in place of the one the page read, and leaves the others', async () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
     const padel = listOf('Pádel', 'Hugo');
-    await voterLists.save('ana', family);
-    await voterLists.save('ana', padel);
+    const { version } = await saved('ana', family);
+    await saved('ana', padel);
 
-    await voterLists.save('ana', { ...listOf('La familia', 'Ana', 'Inés'), id: family.id });
+    await saved('ana', { ...listOf('La familia', 'Ana', 'Inés'), id: family.id }, version);
 
     expect(await keptBy('ana')).toEqual([
       { id: family.id, name: 'La familia', people: ['Ana', 'Inés'] },
@@ -84,29 +124,123 @@ describe('the lists of who votes, against PostgreSQL', () => {
     ]);
   });
 
-  it('keeps one version whole when two are saved at once', async () => {
-    const family = listOf('Familia', 'Ana');
-    const versions = Array.from({ length: 6 }, (_, index) => ({
-      ...listOf(`Versión ${index}`, `Ana ${index}`, `Hugo ${index}`),
-      id: family.id,
-    }));
+  describe('a list changed since the page read it', () => {
+    const family = listOf('Familia', 'Ana', 'Hugo');
+    const withInes = { ...listOf('Familia', 'Ana', 'Hugo', 'Inés'), id: family.id };
+    const withLuis = { ...listOf('Familia', 'Ana', 'Hugo', 'Luis'), id: family.id };
 
-    await Promise.all(versions.map((version) => voterLists.save('ana', version)));
+    it.each([
+      ['somebody added', withInes],
+      ['somebody taken out', { ...family, people: [{ name: 'Ana' }] }],
+      ['another name', { ...family, name: 'La familia' }],
+    ])('stays as it is: %s', async (_case, elsewhere) => {
+      const { version } = await saved('ana', family);
+      await saved('ana', elsewhere, version);
 
-    const [kept] = await keptBy('ana');
-    const last = versions.find(({ name }) => name === kept?.name);
-    expect(kept?.people).toEqual(last?.people.map(({ name }) => name));
+      expect(await statusOf('ana', withLuis, version)).toBe('changed');
+
+      expect(await keptBy('ana')).toEqual([
+        { id: family.id, name: elsewhere.name, people: namesIn(elsewhere) },
+      ]);
+    });
+
+    it('does not come back once deleted', async () => {
+      const { version } = await saved('ana', family);
+      await voterLists.delete('ana', family.id);
+
+      expect(await statusOf('ana', withLuis, version)).toBe('changed');
+
+      expect(await keptBy('ana')).toEqual([]);
+    });
+
+    it('does not come back either when it is being deleted', async () => {
+      const { version } = await saved('ana', family);
+
+      const saving = await during(
+        (meanwhile) => meanwhile.delete('ana', family.id),
+        () => statusOf('ana', withLuis, version),
+      );
+
+      expect(saving).toBe('changed');
+      expect(await keptBy('ana')).toEqual([]);
+    });
+
+    it('is saved when it is what is sent, as when the answer was lost', async () => {
+      const { version } = await saved('ana', family);
+      await saved('ana', withLuis, version);
+      const inAnotherOrder = { ...withLuis, people: withLuis.people.toReversed() };
+
+      expect(await statusOf('ana', inAnotherOrder, version)).toBe('saved');
+    });
+
+    it('is the same one when it is back as it was', async () => {
+      const first = await saved('ana', family);
+      const second = await saved('ana', withInes, first.version);
+
+      expect((await saved('ana', family, second.version)).version).toBe(first.version);
+      expect(second.version).not.toBe(first.version);
+    });
+
+    it('takes one of several saves sent at once', async () => {
+      const { version } = await saved('ana', family);
+      const changes = Array.from({ length: 6 }, (_, index) => ({
+        ...listOf(`Versión ${index}`, `Ana ${index}`, `Hugo ${index}`),
+        id: family.id,
+      }));
+
+      const statuses = await Promise.all(changes.map((list) => statusOf('ana', list, version)));
+
+      expect(statuses.filter((status) => status === 'saved')).toHaveLength(1);
+      const taken = changes[statuses.indexOf('saved')]!;
+      expect(await keptBy('ana')).toEqual([
+        { id: family.id, name: taken.name, people: namesIn(taken) },
+      ]);
+    });
   });
 
-  it('neither changes nor answers the list of another account', async () => {
+  describe('a list of another account', () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
-    await voterLists.save('ana', family);
 
-    const saved = await voterLists.save('luis', { ...listOf('Mía', 'Luis'), id: family.id });
+    beforeEach(async () => {
+      await saved('ana', family);
+    });
 
-    expect(saved).toBe('of-another-account');
-    expect(await keptBy('ana')).toEqual([{ ...family, people: ['Ana', 'Hugo'] }]);
-    expect(await keptBy('luis')).toEqual([]);
+    it('is neither changed nor answered', async () => {
+      const [read] = await voterLists.of('ana');
+
+      for (const from of [undefined, read!.version, 'an older one']) {
+        const mine = { ...listOf('Mía', 'Luis'), id: family.id };
+        expect(await voterLists.save('luis', mine, from)).toEqual({ status: 'of-another-account' });
+      }
+
+      expect(await keptBy('ana')).toEqual([{ ...family, people: ['Ana', 'Hugo'] }]);
+      expect(await keptBy('luis')).toEqual([]);
+    });
+
+    it('is not said to be one too many', async () => {
+      await db
+        .insert(listsTable)
+        .values(Array.from({ length: 50 }, () => ({ ...listOf('Lista'), ownerId: 'luis' })));
+
+      expect(await statusOf('luis', family)).toBe('of-another-account');
+    });
+
+    it('is so from its first save, while it is being kept', async () => {
+      const padel = listOf('Pádel', 'Marta');
+
+      const saving = await during(
+        (meanwhile) => meanwhile.save('ana', padel),
+        () => statusOf('luis', padel),
+      );
+
+      expect(saving).toBe('of-another-account');
+    });
+
+    it('is not deleted, nor said to be', async () => {
+      expect(await voterLists.delete('luis', family.id)).toBe('of-another-account');
+
+      expect(await keptBy('ana')).toHaveLength(1);
+    });
   });
 
   describe('with fifty lists', () => {
@@ -116,58 +250,54 @@ describe('the lists of who votes, against PostgreSQL', () => {
       await db
         .insert(listsTable)
         .values(fifty.slice(1).map(({ id, name }) => ({ id, name, ownerId: 'ana' })));
-      expect(await voterLists.save('ana', fifty[0]!)).toBe('saved');
+      await saved('ana', fifty[0]!);
     });
 
     it('takes no more, whoever else keeps some', async () => {
-      expect(await voterLists.save('ana', listOf('Otra', 'Ana'))).toBe('too-many');
-      expect(await voterLists.save('luis', listOf('Otra', 'Ana'))).toBe('saved');
+      expect(await statusOf('ana', listOf('Otra', 'Ana'))).toBe('too-many');
+      expect(await statusOf('luis', listOf('Otra', 'Ana'))).toBe('saved');
       expect(await db.$count(listsTable, eq(listsTable.ownerId, 'ana'))).toBe(50);
     });
 
-    it('still changes those it has, their ID written in any case', async () => {
-      const first = { ...listOf('Familia', 'Hugo'), id: fifty[0]!.id.toUpperCase() };
-
-      expect(await voterLists.save('ana', first)).toBe('saved');
-
-      expect((await keptBy('ana'))[0]).toEqual({
-        id: fifty[0]!.id,
-        name: 'Familia',
-        people: ['Hugo'],
-      });
+    it('still changes those it has', async () => {
+      expect(await statusOf('ana', { ...fifty[0]!, name: 'Familia' })).toBe('saved');
     });
 
     it('takes one more once one is deleted, and only one of several sent at once', async () => {
       await voterLists.delete('ana', fifty[1]!.id);
 
-      const saved = await Promise.all(
-        ['Una', 'Otra', 'Más'].map((name) => voterLists.save('ana', listOf(name, 'Ana'))),
+      const statuses = await Promise.all(
+        ['Una', 'Otra', 'Más'].map((name) => statusOf('ana', listOf(name, 'Ana'))),
       );
 
-      expect(saved.toSorted()).toEqual(['saved', 'too-many', 'too-many']);
+      expect(statuses.toSorted()).toEqual(['saved', 'too-many', 'too-many']);
     });
+  });
+
+  it.each([
+    ['thousands of marks over one letter', [`A${marks(3000)}a`]],
+    ['the halves of two emojis', ['Ana \ud83d', 'Ana \ud83e']],
+  ])('keeps any name that the rules take: %s', async (_case, names) => {
+    const list = listOf('Familia', ...names);
+
+    expect(validateVoterList(list).problems).toEqual([]);
+    expect(await statusOf('ana', list)).toBe('saved');
   });
 
   it('deletes a list with its people, and no other', async () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
     const padel = listOf('Pádel', 'Marta');
-    await voterLists.save('ana', family);
-    await voterLists.save('ana', padel);
+    await saved('ana', family);
+    await saved('ana', padel);
 
-    await voterLists.delete('ana', family.id);
+    expect(await voterLists.delete('ana', family.id)).toBe('deleted');
 
     expect(await keptBy('ana')).toEqual([{ ...padel, people: ['Marta'] }]);
     expect(await db.$count(voterListPeople)).toBe(1);
   });
 
-  it('deletes nothing of another account, nor fails with a list that is not there', async () => {
-    const family = listOf('Familia', 'Ana');
-    await voterLists.save('ana', family);
-
-    await voterLists.delete('luis', family.id);
-    await voterLists.delete('luis', randomUUID());
-
-    expect(await keptBy('ana')).toHaveLength(1);
+  it('says deleted a list that is not there, as when it is asked again', async () => {
+    expect(await voterLists.delete('ana', randomUUID())).toBe('deleted');
   });
 
   it('keeps no list for an account that is no longer there', async () => {
@@ -177,3 +307,12 @@ describe('the lists of who votes, against PostgreSQL', () => {
     expect(await db.$count(listsTable)).toBe(0);
   });
 });
+
+/** In no pattern, as PostgreSQL would compress one to next to nothing. */
+function marks(count: number): string {
+  let seed = 1;
+  return Array.from({ length: count }, () => {
+    seed = (seed * 48271) % 2147483647;
+    return String.fromCodePoint(0x300 + (seed % 112));
+  }).join('');
+}

@@ -1,5 +1,6 @@
 export {
   deleteVoterListEndpoint,
+  listOfAnotherAccountSchema,
   saveVoterListEndpoint,
   voterListBodySchema,
   voterListConflictSchema,
@@ -8,6 +9,7 @@ export {
   voterListSchema,
   voterListsEndpoint,
   voterListsSchema,
+  type ListOfAnotherAccountBody,
   type VoterList,
   type VoterListBody,
   type VoterListConflictBody,

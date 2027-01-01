@@ -5,6 +5,7 @@ export * from './vote.js';
 export * from './voter-identity.js';
 export * from './voter-list.js';
 export {
+  compareNames,
   isValidVoterName,
   sameVoterName,
   VOTER_NAME_MAX_LENGTH,

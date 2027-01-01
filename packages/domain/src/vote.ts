@@ -53,7 +53,6 @@ export function validateVote(event: VotingEvent, input: VoteInput): VoteValidati
     : { status: 'invalid', problems };
 }
 
-/** `name` is the trimmed name, or `null` on an anonymous event, where `sent` must be absent. */
 function nameProblems(name: string | null, sent: string | undefined): VoteProblem[] {
   if (name === null) return sent === undefined ? [] : [{ code: 'NAME_NOT_ALLOWED' }];
   const problem = voterNameProblem(name);

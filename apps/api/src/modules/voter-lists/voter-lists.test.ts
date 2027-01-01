@@ -14,23 +14,34 @@ const familyId = '5b0f3c1e-8f0a-4c57-9d7e-2f6f3f5f1a11';
 const people = (...names: string[]) => names.map((name) => ({ name }));
 const family = { name: 'Familia', people: people('Ana', 'Hugo') };
 
-function keptLists(
-  kept: readonly VoterList[] = [],
-  saving: 'too-many' | 'of-another-account' | 'saved' = 'saved',
-) {
+type Refusal = Exclude<Awaited<ReturnType<VoterLists['save']>>, { status: 'saved' }>['status'];
+
+function keptLists({
+  kept = [],
+  refusing,
+  deleting = 'deleted',
+}: {
+  kept?: readonly VoterList[];
+  refusing?: Refusal;
+  deleting?: Awaited<ReturnType<VoterLists['delete']>>;
+} = {}) {
   const asked: unknown[][] = [];
   const voterLists: VoterLists = {
     of: (accountId) => {
       asked.push(['of', accountId]);
       return Promise.resolve(kept);
     },
-    save: (accountId, list) => {
-      asked.push(['save', accountId, list]);
-      return Promise.resolve(saving);
+    save: (accountId, list, from) => {
+      asked.push(['save', accountId, list, from]);
+      return Promise.resolve(
+        refusing
+          ? { status: refusing }
+          : { status: 'saved', list: { ...list, id: `${list.id} as kept`, version: 'v2' } },
+      );
     },
     delete: (accountId, listId) => {
       asked.push(['delete', accountId, listId]);
-      return Promise.resolve();
+      return Promise.resolve(deleting);
     },
   };
   return { asked, voterLists };
@@ -63,18 +74,20 @@ const remove = (
 describe('GET /api/me/voter-lists', () => {
   it('answers the lists of the account and their people in alphabetical order, never cached', async () => {
     const padelId = '7c1d5a0e-3b1f-4d8a-8a55-0d8f2f2b7c22';
-    const { asked, voterLists } = keptLists([
-      { id: familyId, name: 'Familia', people: people('Luis', 'Álvaro', 'Hugo') },
-      { id: padelId, name: 'Equipo de pádel', people: people('Marta') },
-    ]);
+    const { asked, voterLists } = keptLists({
+      kept: [
+        { id: familyId, name: 'Familia', people: people('Luis', 'Álvaro', 'Hugo'), version: 'v1' },
+        { id: padelId, name: 'Equipo de pádel', people: people('Marta'), version: 'v7' },
+      ],
+    });
 
     const response = await from(asking(voterLists).get('/api/me/voter-lists'));
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual([
-      { id: padelId, name: 'Equipo de pádel', people: people('Marta') },
-      { id: familyId, name: 'Familia', people: people('Álvaro', 'Hugo', 'Luis') },
+      { id: padelId, name: 'Equipo de pádel', people: people('Marta'), version: 'v7' },
+      { id: familyId, name: 'Familia', people: people('Álvaro', 'Hugo', 'Luis'), version: 'v1' },
     ]);
     expect(asked).toEqual([['of', 'ana']]);
   });
@@ -99,7 +112,7 @@ describe('GET /api/me/voter-lists', () => {
 });
 
 describe('PUT /api/me/voter-lists/:id', () => {
-  it('keeps the list for the account, its names trimmed and each person once, and answers it in alphabetical order, never cached', async () => {
+  it('keeps the list for the account, its names trimmed and each person once, and answers it as it is kept, in alphabetical order, never cached', async () => {
     const { asked, voterLists } = keptLists();
 
     const response = await save(voterLists, {
@@ -110,13 +123,27 @@ describe('PUT /api/me/voter-lists/:id', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({
-      id: familyId,
+      id: `${familyId} as kept`,
       name: 'Familia',
       people: people('Ana', 'Hugo', 'Luis'),
+      version: 'v2',
     });
     expect(asked).toEqual([
-      ['save', 'ana', { id: familyId, name: 'Familia', people: people('Luis', 'Ana', 'Hugo') }],
+      [
+        'save',
+        'ana',
+        { id: familyId, name: 'Familia', people: people('Luis', 'Ana', 'Hugo') },
+        undefined,
+      ],
     ]);
+  });
+
+  it('says the version the page started from', async () => {
+    const { asked, voterLists } = keptLists();
+
+    await save(voterLists, { ...family, version: 'v1' });
+
+    expect(asked).toEqual([['save', 'ana', { id: familyId, ...family }, 'v1']]);
   });
 
   it('refuses a list that breaks its rules, telling every one and keeping nothing', async () => {
@@ -164,8 +191,13 @@ describe('PUT /api/me/voter-lists/:id', () => {
       'of-another-account',
       { code: 'LIST_OF_ANOTHER_ACCOUNT', message: 'The list belongs to another account' },
     ],
-  ] as const)('refuses %s', async (_case, saving, error) => {
-    const response = await save(keptLists([], saving).voterLists, family);
+    [
+      'one that has changed since the page read it',
+      'changed',
+      { code: 'LIST_CHANGED', message: 'The list is no longer the one the request changes' },
+    ],
+  ] as const)('refuses %s', async (_case, refusing, error) => {
+    const response = await save(keptLists({ refusing }).voterLists, family);
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: { ...error, details: [] } });
@@ -215,6 +247,19 @@ describe('DELETE /api/me/voter-lists/:id', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({ deleted: true });
     expect(asked).toEqual([['delete', 'ana', familyId]]);
+  });
+
+  it('does not say deleted a list of another account', async () => {
+    const response = await remove(keptLists({ deleting: 'of-another-account' }).voterLists);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'LIST_OF_ANOTHER_ACCOUNT',
+        message: 'The list belongs to another account',
+        details: [],
+      },
+    });
   });
 
   it('refuses an ID that breaks the contract, naming it', async () => {

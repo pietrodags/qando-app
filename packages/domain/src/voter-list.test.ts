@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_LIST_PEOPLE,
-  sortedByName,
   validateVoterList,
   VOTER_LIST_NAME_MAX_LENGTH,
   type VoterListInput,
@@ -10,20 +9,12 @@ import {
 const people = (...names: string[]) => names.map((name) => ({ name }));
 const family: VoterListInput = { name: 'Familia', people: people('Ana', 'Hugo', 'Luis') };
 
-function listOf(input: VoterListInput) {
-  const result = validateVoterList(input);
-  if (result.status === 'invalid') throw new Error(JSON.stringify(result.problems));
-  return result.list;
-}
-
-function problemsOf(input: VoterListInput) {
-  const result = validateVoterList(input);
-  return result.status === 'invalid' ? result.problems : [];
-}
+const listOf = (input: VoterListInput) => validateVoterList(input).list;
+const problemsOf = (input: VoterListInput) => validateVoterList(input).problems;
 
 describe('validateVoterList', () => {
   it('accepts a list with its name and its people', () => {
-    expect(validateVoterList(family)).toEqual({ status: 'valid', list: family });
+    expect(validateVoterList(family)).toEqual({ list: family, problems: [] });
   });
 
   it('trims the name of the list and those of its people', () => {
@@ -46,6 +37,15 @@ describe('validateVoterList', () => {
       expect(listOf({ name: 'Familia', people: pasted }).people).toEqual(
         people('Ana', 'Luis García', 'José'),
       );
+    });
+
+    it('counts once also while the list has problems, for the page to say how many there are', () => {
+      const typed = { name: ' ', people: people('Ana', 'A', 'ana') };
+
+      expect(validateVoterList(typed)).toEqual({
+        list: { name: '', people: people('Ana', 'A') },
+        problems: [{ code: 'LIST_NAME_MISSING' }, { code: 'NAME_TOO_SHORT', index: 1 }],
+      });
     });
 
     it('is another person with an accent, or a surname', () => {
@@ -113,19 +113,5 @@ describe('validateVoterList', () => {
       { code: 'LIST_NAME_TOO_LONG' },
       { code: 'NO_PEOPLE' },
     ]);
-  });
-});
-
-describe('sortedByName', () => {
-  it('puts names in alphabetical order, whatever their case and their accents', () => {
-    const mixed = people('Óscar', 'ñandú', 'Zoe', 'ana', 'Pablo', 'Nuria', 'Álvaro', 'Hugo');
-
-    expect(sortedByName(mixed)).toEqual(
-      people('Álvaro', 'ana', 'Hugo', 'Nuria', 'ñandú', 'Óscar', 'Pablo', 'Zoe'),
-    );
-  });
-
-  it('puts numbers by their value', () => {
-    expect(sortedByName(people('Mesa 10', 'Mesa 2'))).toEqual(people('Mesa 2', 'Mesa 10'));
   });
 });

@@ -406,14 +406,16 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
     const voterLists = createVoterLists(db);
     const familia = { id: randomUUID(), name: 'Familia', people: [{ name: 'Hugo' }] };
     const padel = { id: randomUUID(), name: 'Pádel', people: [{ name: 'Marta' }] };
-    await voterLists.save(await idOf(before), familia);
-    await voterLists.save(await idOf(today), padel);
+    const saved = [
+      await voterLists.save(await idOf(before), familia),
+      await voterLists.save(await idOf(today), padel),
+    ];
 
     await signIn(renamed);
 
     const kept = await voterLists.of(await idOf(today));
     expect(kept).toHaveLength(2);
-    expect(kept).toEqual(expect.arrayContaining([familia, padel]));
+    expect(kept.map((list) => ({ status: 'saved', list }))).toEqual(expect.arrayContaining(saved));
   });
 
   it('keeps the name of the account it joins when it has none', async () => {

@@ -52,7 +52,7 @@ erDiagram
   USER ||--o{ SESSION : "has"
   USER ||--o{ EVENT : "owns"
   USER |o--o{ CANCELLED_EVENT : "cancelled"
-  USER ||--o{ VOTER_LIST : "keeps (≤ 50)"
+  USER ||--o{ VOTER_LIST : "keeps"
   VOTER_LIST ||--|{ VOTER_LIST_PERSON : "names (1..300)"
   EVENT ||--|{ OPTION : "offers (1..60)"
   EVENT ||--o{ PARTICIPATION : "receives"
@@ -185,8 +185,8 @@ erDiagram
 | OPTION | At most 60 per event, dates at most 12 months ahead | Checked by the API in the same transaction (a row count is not a column constraint). |
 | PARTICIPATION | Unique (`event_id`, `email_fingerprint`) | An email votes once in an event, also when two devices vote at once. The votes without one (null) are not limited. |
 | EMAIL_PROOF | Primary key `token_hash`; index (`event_id`, `email_fingerprint`) | A token confirms one email, in one event; an email may be confirmed by several tokens. |
-| VOTER_LIST | At most 50 per account; `ON DELETE CASCADE` from `USER` | Counted by the API with the account's row held, as a row count is not a column constraint. The lists go with the account. |
-| VOTER_LIST_PERSON | Unique (`list_id`, `name`); `ON DELETE CASCADE` from `VOTER_LIST` | Nobody is in a list twice. The API also takes as one person a name written in another case or with other spaces. |
+| VOTER_LIST | No new one in an account with 50; `ON DELETE CASCADE` from `USER` | Counted by the API with the account's row held, as a row count is not a column constraint. Two accounts joined into one may keep more. The lists go with the account. |
+| VOTER_LIST_PERSON | Nobody twice in a list; `ON DELETE CASCADE` from `VOTER_LIST` | Checked by the API, which takes as one person a name written in another case or with other spaces. Not a unique key: a name of 30 characters as people see them can be too long for an index. |
 | VOTE | Composite FKs (`participation_id`, `event_id`) and (`option_id`, `event_id`) | A vote can never point at an option of another event. |
 | VOTE | Partial unique index: one `preferred` per participation | At most one preferred option. |
 | — | Text lengths (title, note, names) | Not a column check: lengths count characters as people see them (graphemes), which only the domain does; the API validates them before writing. |

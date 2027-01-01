@@ -562,7 +562,6 @@ export const cancelledEvents = pgTable(
   (table) => [index('cancelled_events_owner_id_idx').on(table.ownerId)],
 );
 
-/** People an organizer keeps together, to say who votes in their events. */
 export const voterLists = pgTable(
   'voter_lists',
   {
@@ -586,7 +585,8 @@ export const voterListPeople = pgTable(
       .references(() => voterLists.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
   },
-  (table) => [unique('voter_list_people_list_name_unique').on(table.listId, table.name)],
+  // No unique name: one that the rules take can be too long for an index.
+  (table) => [index('voter_list_people_list_id_idx').on(table.listId)],
 );
 
 export const usersRelations = relations(users, ({ many }) => ({

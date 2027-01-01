@@ -17,6 +17,10 @@ export const voterListSchema = z
       .array(z.object({ name: z.string().min(1) }))
       .min(1)
       .meta({ description: 'In alphabetical order, nobody twice.' }),
+    version: z.string().min(1).meta({
+      description:
+        'Changes whenever the list does. A change to the list says the one it starts from.',
+    }),
   })
   .meta({
     id: 'VoterList',
@@ -65,6 +69,10 @@ export const voterListBodySchema = z
         description:
           '1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written.',
       }),
+    version: z.string().min(1).optional().meta({
+      description:
+        'The version of the list that the change starts from. Left out for a new list, also when it is sent again because no answer came.',
+    }),
   })
   .meta({ id: 'SaveVoterList', description: 'The whole list, in place of what it was.' });
 
@@ -93,12 +101,24 @@ export const voterListRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 
 export type VoterListRejectedBody = z.infer<typeof voterListRejectedSchema>;
 
+export const listOfAnotherAccountSchema = errorBodySchema('LIST_OF_ANOTHER_ACCOUNT', {}).meta({
+  id: 'ListOfAnotherAccount',
+  description:
+    'Nothing changed: the list belongs to another account, as when the browser’s session is no longer the one the page read it with.',
+});
+
+export type ListOfAnotherAccountBody = z.infer<typeof listOfAnotherAccountSchema>;
+
 export const voterListConflictSchema = z
-  .union([errorBodySchema('TOO_MANY_LISTS', {}), errorBodySchema('LIST_OF_ANOTHER_ACCOUNT', {})])
+  .union([
+    listOfAnotherAccountSchema,
+    errorBodySchema('LIST_CHANGED', {}),
+    errorBodySchema('TOO_MANY_LISTS', {}),
+  ])
   .meta({
     id: 'VoterListConflict',
     description:
-      'Nothing was saved: the account keeps 50 lists already and this is a new one (`TOO_MANY_LISTS`), or the list belongs to another account, as when the browser’s session is no longer the one the page read it with (`LIST_OF_ANOTHER_ACCOUNT`).',
+      'Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`), it is no longer the one of `version`, changed or deleted since (`LIST_CHANGED`), or it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`).',
   });
 
 export type VoterListConflictBody = z.infer<typeof voterListConflictSchema>;
@@ -119,7 +139,7 @@ export const saveVoterListEndpoint = defineEndpoint({
       schema: crossSiteSessionSchema,
     },
     409: {
-      description: 'The account has too many lists, or the list is not its own',
+      description: 'The list is not the account’s, has changed, or is one too many',
       schema: voterListConflictSchema,
     },
     500: { description: 'The request failed unexpectedly', schema: internalErrorSchema },
@@ -146,6 +166,10 @@ export const deleteVoterListEndpoint = defineEndpoint({
     403: {
       description: 'The session was sent from a page of another site, or without `Origin`',
       schema: crossSiteSessionSchema,
+    },
+    409: {
+      description: 'The list was not deleted: it is another account’s',
+      schema: listOfAnotherAccountSchema,
     },
     500: { description: 'The request failed unexpectedly', schema: internalErrorSchema },
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidVoterName, sameVoterName } from './voter-name.js';
+import { compareNames, isValidVoterName, sameVoterName } from './voter-name.js';
 
 describe('isValidVoterName', () => {
   it.each(['Li', '  Li  ', 'José', 'x'.repeat(30)])('accepts %j', (name) => {
@@ -29,5 +29,30 @@ describe('sameVoterName', () => {
     ['Luis', ''],
   ])('tells %j and %j apart', (stored, typed) => {
     expect(sameVoterName(stored, typed)).toBe(false);
+  });
+});
+
+describe('compareNames', () => {
+  it('puts names in alphabetical order, whatever their case and their accents', () => {
+    const mixed = ['Óscar', 'ñandú', 'Zoe', 'ana', 'Pablo', 'Nuria', 'Álvaro', 'Hugo'];
+
+    expect(mixed.sort(compareNames)).toEqual([
+      'Álvaro',
+      'ana',
+      'Hugo',
+      'Nuria',
+      'ñandú',
+      'Óscar',
+      'Pablo',
+      'Zoe',
+    ]);
+  });
+
+  it('puts numbers by their value', () => {
+    expect(['Ana (10)', 'Ana (2)', 'Ana'].sort(compareNames)).toEqual([
+      'Ana',
+      'Ana (2)',
+      'Ana (10)',
+    ]);
   });
 });

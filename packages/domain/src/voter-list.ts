@@ -22,14 +22,16 @@ export type VoterListProblem =
   | { readonly code: 'TOO_MANY_PEOPLE' }
   | (VoterNameProblem & { readonly index: number });
 
-export type VoterListValidation =
-  | { readonly status: 'valid'; readonly list: VoterListInput }
-  | { readonly status: 'invalid'; readonly problems: readonly VoterListProblem[] };
+export interface VoterListValidation {
+  /**
+   * With its names trimmed and each person once (`sameVoterName`), as first written; while there
+   * are problems too, for a page to count the people.
+   */
+  readonly list: VoterListInput;
+  /** None when the list can be kept. `index` is a person's place in the people sent. */
+  readonly problems: readonly VoterListProblem[];
+}
 
-/**
- * A valid list comes with its names trimmed and each person once, as first written
- * (`sameVoterName`). Every problem is told at once; `index` is the person's place in `people`.
- */
 export function validateVoterList({ name, people }: VoterListInput): VoterListValidation {
   // By key, not with `sameVoterName` one by one: a request can bring thousands of names.
   const listed = new Map<string, ListedPerson>();
@@ -37,17 +39,17 @@ export function validateVoterList({ name, people }: VoterListInput): VoterListVa
     const key = comparableName(person.name);
     if (!listed.has(key)) listed.set(key, { name: person.name.trim() });
   }
-  const problems = [
-    ...listNameProblems(name),
-    ...countProblems(listed.size),
-    ...people.flatMap((person, index): VoterListProblem[] => {
-      const problem = voterNameProblem(person.name);
-      return problem ? [{ ...problem, index }] : [];
-    }),
-  ];
-  return problems.length === 0
-    ? { status: 'valid', list: { name: name.trim(), people: [...listed.values()] } }
-    : { status: 'invalid', problems };
+  return {
+    list: { name: name.trim(), people: [...listed.values()] },
+    problems: [
+      ...listNameProblems(name),
+      ...countProblems(listed.size),
+      ...people.flatMap((person, index): VoterListProblem[] => {
+        const problem = voterNameProblem(person.name);
+        return problem ? [{ ...problem, index }] : [];
+      }),
+    ],
+  };
 }
 
 function listNameProblems(name: string): VoterListProblem[] {
@@ -59,9 +61,4 @@ function listNameProblems(name: string): VoterListProblem[] {
 function countProblems(people: number): VoterListProblem[] {
   if (people === 0) return [{ code: 'NO_PEOPLE' }];
   return people > MAX_LIST_PEOPLE ? [{ code: 'TOO_MANY_PEOPLE' }] : [];
-}
-
-export function sortedByName<T extends { readonly name: string }>(named: readonly T[]): T[] {
-  const alphabetical = new Intl.Collator('es', { numeric: true });
-  return [...named].sort((a, b) => alphabetical.compare(a.name, b.name));
 }

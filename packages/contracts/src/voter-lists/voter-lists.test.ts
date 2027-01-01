@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deleteVoterListEndpoint,
+  listOfAnotherAccountSchema,
   saveVoterListEndpoint,
   voterListBodySchema,
   voterListConflictSchema,
@@ -15,6 +16,7 @@ const family = {
   id: '5b0f3c1e-8f0a-4c57-9d7e-2f6f3f5f1a11',
   name: 'Familia',
   people: [{ name: 'Ana' }, { name: 'Hugo' }],
+  version: 'v1',
 };
 const body = { name: family.name, people: family.people };
 
@@ -36,6 +38,7 @@ describe('the lists of who votes that an account keeps', () => {
   it.each([
     ['an ID that is not one', { ...family, id: '1' }],
     ['no name', { ...family, name: '' }],
+    ['no version', { ...family, version: '' }],
     ['nobody in it', { ...family, people: [] }],
     ['a person without a name', { ...family, people: [{ name: '' }] }],
     ['a person that is only a text', { ...family, people: ['Ana'] }],
@@ -85,7 +88,16 @@ describe('saving a list', () => {
     expect(voterListBodySchema.parse({ ...body, people: [] })).toEqual({ ...body, people: [] });
   });
 
+  it('says the version of the list it changes, and none for a new one', () => {
+    expect(voterListBodySchema.parse({ ...body, version: 'v1' })).toEqual({
+      ...body,
+      version: 'v1',
+    });
+    expect(voterListBodySchema.parse(body)).toEqual(body);
+  });
+
   it.each([
+    ['an empty version', { ...body, version: '' }],
     ['no name', { people: body.people }],
     ['no people', { name: body.name }],
     ['a name that is not text', { ...body, name: 7 }],
@@ -122,7 +134,7 @@ describe('saving a list', () => {
     expect(voterListRejectedSchema.safeParse(refused).success).toBe(false);
   });
 
-  it.each(['TOO_MANY_LISTS', 'LIST_OF_ANOTHER_ACCOUNT'])(
+  it.each(['TOO_MANY_LISTS', 'LIST_OF_ANOTHER_ACCOUNT', 'LIST_CHANGED'])(
     'says why a list that is right cannot be kept: %s',
     (code) => {
       expect(voterListConflictSchema.parse(refusal(code))).toEqual(refusal(code));
@@ -148,7 +160,16 @@ describe('deleting a list', () => {
       '400',
       '401',
       '403',
+      '409',
       '500',
     ]);
+  });
+
+  it('says when the list is another account’s, and gives no other reason', () => {
+    const refused = refusal('LIST_OF_ANOTHER_ACCOUNT');
+
+    expect(listOfAnotherAccountSchema.parse(refused)).toEqual(refused);
+    expect(listOfAnotherAccountSchema.safeParse(refusal('LIST_CHANGED')).success).toBe(false);
+    expect(deleteVoterListEndpoint.responses[409].schema).toBe(listOfAnotherAccountSchema);
   });
 });

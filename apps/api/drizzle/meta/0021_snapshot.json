@@ -1,5 +1,5 @@
 {
-  "id": "26e8082f-1435-43ab-aa1a-b06733189b9d",
+  "id": "451ac7d0-3bdf-4465-830a-629168820392",
   "prevId": "08b53225-2222-4823-ac71-e1c71883f8a0",
   "version": "7",
   "dialect": "postgresql",
@@ -2312,7 +2312,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "voter_list_people_list_id_idx": {
+          "name": "voter_list_people_list_id_idx",
+          "columns": [
+            {
+              "expression": "list_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "voter_list_people_list_id_voter_lists_id_fk": {
           "name": "voter_list_people_list_id_voter_lists_id_fk",
@@ -2329,16 +2345,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "voter_list_people_list_name_unique": {
-          "name": "voter_list_people_list_name_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "list_id",
-            "name"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
