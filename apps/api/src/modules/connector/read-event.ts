@@ -41,7 +41,8 @@ const readSchema = z.object({
   votingLink: z.url(),
   event: describedAs(
     z.object({
-      ...publicEventSchema.shape,
+      // `readOrganizerEvent` does not read it, and its absence would say that anybody votes.
+      ...publicEventSchema.omit({ hasVoterList: true }).shape,
       voterIdentity: describedAs(z.enum(voterIdentitySchema.options), voterIdentitySchema),
       // An application may check the answer against the list of tools it read long ago, which
       // requires it.

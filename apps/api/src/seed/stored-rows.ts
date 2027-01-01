@@ -3,6 +3,7 @@ import type { Database } from '../db/database.js';
 import {
   confirmations,
   emailProofs,
+  eventVoters,
   notifications,
   options,
   participations,
@@ -16,6 +17,7 @@ export interface StoredRows {
   readonly confirmations: number;
   readonly emails: number;
   readonly emailProofs: number;
+  readonly voters: number;
 }
 
 /**
@@ -23,15 +25,23 @@ export interface StoredRows {
  * check with it that nothing is left behind.
  */
 export async function storedRows(db: Database, eventId: string): Promise<StoredRows> {
-  const [optionRows, participationRows, voteRows, confirmationRows, emailRows, proofRows] =
-    await Promise.all([
-      db.$count(options, eq(options.eventId, eventId)),
-      db.$count(participations, eq(participations.eventId, eventId)),
-      db.$count(votes, eq(votes.eventId, eventId)),
-      db.$count(confirmations, eq(confirmations.eventId, eventId)),
-      db.$count(notifications, eq(notifications.eventId, eventId)),
-      db.$count(emailProofs, eq(emailProofs.eventId, eventId)),
-    ]);
+  const [
+    optionRows,
+    participationRows,
+    voteRows,
+    confirmationRows,
+    emailRows,
+    proofRows,
+    voterRows,
+  ] = await Promise.all([
+    db.$count(options, eq(options.eventId, eventId)),
+    db.$count(participations, eq(participations.eventId, eventId)),
+    db.$count(votes, eq(votes.eventId, eventId)),
+    db.$count(confirmations, eq(confirmations.eventId, eventId)),
+    db.$count(notifications, eq(notifications.eventId, eventId)),
+    db.$count(emailProofs, eq(emailProofs.eventId, eventId)),
+    db.$count(eventVoters, eq(eventVoters.eventId, eventId)),
+  ]);
   return {
     options: optionRows,
     participations: participationRows,
@@ -39,5 +49,6 @@ export async function storedRows(db: Database, eventId: string): Promise<StoredR
     confirmations: confirmationRows,
     emails: emailRows,
     emailProofs: proofRows,
+    voters: voterRows,
   };
 }

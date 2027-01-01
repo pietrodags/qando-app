@@ -13,8 +13,10 @@ export const usage = [
   "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
   "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
   "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
-  '           in any event; needs the BETTER_AUTH_SECRET the API runs with',
-  '  --yes    deletes the vote; without it, only says what would be deleted',
+  '           in any event',
+  "  --yes    deletes the vote, and the voter's name on the event's list of who votes; without it,",
+  '           only says what would be deleted',
+  'An edit link and an email need the BETTER_AUTH_SECRET the API runs with.',
 ].join('\n');
 
 /**
@@ -109,33 +111,45 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
         );
       }
       return 'name' in request
-        ? `No vote of "${deletion.title}" is named "${request.name}". Nothing deleted.`
-        : `The edit link holds no vote of "${deletion.title}": it was deleted already, ` +
-            'or the link is not complete. Nothing deleted.';
+        ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
+            'of who votes there. Nothing deleted.'
+        : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
+            'it was deleted already, the link is not complete, or BETTER_AUTH_SECRET is not the ' +
+            'one the API runs with. Nothing deleted.';
     case 'several':
       return (
-        `${deletion.count} votes of "${deletion.title}" have that name: ` +
+        `${deletion.count} voters of "${deletion.title}" have that name: ` +
         'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
         'it or is theirs.'
       );
     case 'found':
-      if (deletion.vote === null) {
+      if (deletion.vote !== null) {
+        const [nameToo, them] =
+          deletion.listed === undefined ? ['', 'it'] : [`, and ${nameOnTheList}`, 'both'];
         return (
-          `The email is confirmed in "${deletion.title}" and has not voted. ` +
-          'Nothing deleted yet: run again with --yes to delete its confirmation.'
+          `The vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", cast on ` +
+          `${moment(deletion.vote.castAt)}${nameToo}. ` +
+          `Nothing deleted yet: run again with --yes to delete ${them}.`
         );
       }
-      return (
-        `The vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", cast on ` +
-        `${moment(deletion.vote.castAt)}. Nothing deleted yet: run again with --yes to delete it.`
-      );
+      return deletion.listed === undefined
+        ? `The email is confirmed in "${deletion.title}" and has not voted. ` +
+            'Nothing deleted yet: run again with --yes to delete its confirmation.'
+        : `"${deletion.listed}" is on the list of who votes in "${deletion.title}" and has not ` +
+            'voted. Nothing deleted yet: run again with --yes to delete the name.';
     case 'deleted':
-      if (deletion.vote === null) {
-        return `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`;
+      if (deletion.vote !== null) {
+        const nameToo = deletion.listed === undefined ? '' : `, and ${nameOnTheList}`;
+        return `Deleted the vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", with its answers${nameToo}.`;
       }
-      return `Deleted the vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", with its answers.`;
+      return deletion.listed === undefined
+        ? `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`
+        : `Deleted "${deletion.listed}" from the list of who votes in "${deletion.title}", where ` +
+            'they had not voted.';
   }
 }
+
+const nameOnTheList = 'their name on its list of who votes';
 
 function voterOf(request: ScriptRequest, vote: IdentifiedVote): string {
   if (vote.name !== null) return `"${vote.name}"`;

@@ -5,6 +5,7 @@ import {
   cancelledEvents,
   emailProofs,
   events,
+  eventVoters,
   options,
   participations,
   votes,
@@ -12,17 +13,30 @@ import {
 import type { Queries } from '../auth/whole-requests.js';
 import { organizersAmong } from './organizers-vote-repository.js';
 import type { FingerprintOf } from './voter-fingerprints.js';
-import type { Ballot, EmailProof, Participations, VotingEventLookup } from './participations.js';
+import type { VoterTokens } from './voter-tokens.js';
+import type {
+  Ballot,
+  EmailProof,
+  ListBallot,
+  Participations,
+  VotingEventLookup,
+} from './participations.js';
 
-export function createParticipations(db: Database, fingerprintOf: FingerprintOf): Participations {
+export function createParticipations(
+  db: Database,
+  fingerprintOf: FingerprintOf,
+  tokens: VoterTokens,
+): Participations {
   return {
-    transaction: (work) => db.transaction((tx) => work(ballotIn(tx, fingerprintOf))),
+    transaction: (work) =>
+      db.transaction((tx) =>
+        work({ ...ballotIn(tx, fingerprintOf), voter: voterIn(tx, fingerprintOf, tokens) }),
+      ),
   };
 }
 
-/** `tx` is a transaction: the locks the ballot takes last until it ends. */
-export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
-  const participationWhere = async (which: SQL | undefined) => {
+function participationIn(tx: Queries, fingerprintOf: FingerprintOf) {
+  return async (which: SQL | undefined) => {
     const stored = await tx.query.participations.findFirst({
       where: which,
       columns: { id: true, eventId: true, name: true, byOrganizer: true, emailFingerprint: true },
@@ -42,6 +56,32 @@ export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
       byOrganizer: organizers !== undefined,
     };
   };
+}
+
+function voterIn(
+  tx: Queries,
+  fingerprintOf: FingerprintOf,
+  tokens: VoterTokens,
+): ListBallot['voter'] {
+  const participationWhere = participationIn(tx, fingerprintOf);
+  return async (eventId, token) => {
+    const people = await tx
+      .select({ id: eventVoters.id, name: eventVoters.name })
+      .from(eventVoters)
+      .where(eq(eventVoters.eventId, eventId));
+    const voter = tokens.holderAmong(people, token);
+    return (
+      voter && {
+        ...voter,
+        participation: await participationWhere(eq(participations.voterId, voter.id)),
+      }
+    );
+  };
+}
+
+/** `tx` is a transaction: the locks the ballot takes last until it ends. */
+export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
+  const participationWhere = participationIn(tx, fingerprintOf);
   const participationWith = (tokenHash: string) =>
     participationWhere(eq(participations.editTokenHash, tokenHash));
 
@@ -71,6 +111,7 @@ export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
         .select({
           id: events.id,
           voterIdentity: events.voterIdentity,
+          voterListName: events.voterListName,
           state: events.state,
           closesAt: events.closesAt,
         })
@@ -78,6 +119,7 @@ export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
         .where(eq(events.publicId, publicId))
         .for('share');
       if (event) {
+        const { voterListName, ...voting } = event;
         const offered = await tx
           .select({ id: options.id })
           .from(options)
@@ -86,7 +128,8 @@ export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
         return {
           status: 'found',
           event: {
-            ...event,
+            ...voting,
+            hasVoterList: voterListName !== null,
             optionIds: offered.map((option) => option.id),
           },
         };
@@ -117,12 +160,16 @@ export function ballotIn(tx: Queries, fingerprintOf: FingerprintOf): Ballot {
       return (await proof(tokenHash))?.emailFingerprint === emailFingerprint;
     },
 
-    async add(eventId, tokenHash, vote, emailFingerprint): Promise<string | undefined> {
-      // A send with the same token or the same email running at the same time makes this insert
-      // wait for it, then do nothing; the participation it stored is then visible.
+    async add(eventId, holder, vote): Promise<string | undefined> {
+      const under =
+        'voterId' in holder
+          ? holder
+          : { editTokenHash: holder.tokenHash, emailFingerprint: holder.emailFingerprint };
+      // A send of the same holder running at the same time makes this insert wait for it, then do
+      // nothing; the participation it stored is then visible.
       const [added] = await tx
         .insert(participations)
-        .values({ eventId, name: vote.name, editTokenHash: tokenHash, emailFingerprint })
+        .values({ eventId, name: vote.name, ...under })
         .onConflictDoNothing()
         .returning({ id: participations.id });
       if (!added) return undefined;

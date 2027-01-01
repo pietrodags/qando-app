@@ -9,7 +9,8 @@ import { events, notifications, users } from '../db/schema.js';
 import { createParticipations } from '../modules/participations/participations-repository.js';
 import { createPublicEvents } from '../modules/public-events/public-events-repository.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
-import { testDependencies, testFingerprintOf } from '../test/test-dependencies.js';
+import { storeVoters } from '../test/stored-voters.js';
+import { testDependencies, testFingerprintOf, testVoterTokens } from '../test/test-dependencies.js';
 import { demoEvents } from './demo-events.js';
 import { seedEvent, type EventSeed } from './seed-event.js';
 import { storedRows } from './stored-rows.js';
@@ -50,7 +51,7 @@ describe('seedEvent against PostgreSQL', () => {
       createApp({
         ...testDependencies(),
         publicEvents: createPublicEvents(db),
-        participations: createParticipations(db, testFingerprintOf),
+        participations: createParticipations(db, testFingerprintOf, testVoterTokens),
         now: () => now,
       }),
     );
@@ -429,6 +430,7 @@ describe('seedEvent against PostgreSQL', () => {
     });
     if (seeded.eventId === null || other.eventId === null)
       throw new Error('A stored event has its row');
+    await storeVoters(db, seeded.eventId, ['Eva', 'Hugo']);
 
     expect(await storedRows(db, seeded.eventId)).toEqual({
       options: 3,
@@ -437,6 +439,7 @@ describe('seedEvent against PostgreSQL', () => {
       confirmations: 1,
       emails: 1,
       emailProofs: 0,
+      voters: 2,
     });
     await db.delete(events).where(eq(events.id, seeded.eventId));
     expect(await storedRows(db, seeded.eventId)).toEqual({
@@ -446,6 +449,7 @@ describe('seedEvent against PostgreSQL', () => {
       confirmations: 0,
       emails: 0,
       emailProofs: 0,
+      voters: 0,
     });
     expect(await storedRows(db, other.eventId)).toEqual({
       options: 3,
@@ -454,6 +458,7 @@ describe('seedEvent against PostgreSQL', () => {
       confirmations: 0,
       emails: 1,
       emailProofs: 0,
+      voters: 0,
     });
   });
 

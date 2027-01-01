@@ -348,6 +348,11 @@ export const events = pgTable(
      */
     closesAt: timestamp('closes_at', { withTimezone: true }).notNull(),
     voterIdentity: voterIdentity('voter_identity').notNull(),
+    /**
+     * Null: anybody with the participation link votes. With a name, only the organizer and the
+     * event's `eventVoters`, also once nobody is left there.
+     */
+    voterListName: text('voter_list_name'),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
@@ -358,6 +363,10 @@ export const events = pgTable(
       foreignColumns: [users.id],
     }).onDelete('restrict'),
     index('events_owner_id_idx').on(table.ownerId),
+    check(
+      'events_voter_list_named',
+      sql`${table.voterListName} IS NULL OR ${table.voterIdentity} = 'named'`,
+    ),
   ],
 );
 
@@ -398,6 +407,19 @@ export const options = pgTable(
   ],
 );
 
+export const eventVoters = pgTable(
+  'event_voters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  // The event first, so that the key finds its people too. No unique name, as in `voterListPeople`.
+  (table) => [unique('event_voters_event_id_id_unique').on(table.eventId, table.id)],
+);
+
 export const participations = pgTable(
   'participations',
   {
@@ -407,8 +429,14 @@ export const participations = pgTable(
       .references(() => events.id, { onDelete: 'cascade' }),
     /** Null on anonymous events. */
     name: text('name'),
-    /** Null only for a vote its organizer cast, which their credentials reach instead. */
+    /**
+     * Null only for a vote reached by something else: its organizer's by their credentials, and one
+     * of the event's `eventVoters` by the token of their link, which is stored nowhere
+     * (`voterTokens`).
+     */
     editTokenHash: text('edit_token_hash').unique(),
+    /** Whose vote it is in the event's `eventVoters`; null for any other. */
+    voterId: uuid('voter_id').unique(),
     /**
      * It may be false for a vote its organizer cast through the participation link: in an event
      * that asks for the email, the fingerprint tells that it is theirs.
@@ -427,8 +455,15 @@ export const participations = pgTable(
       .where(sql`${table.byOrganizer}`),
     check(
       'participations_reachable',
-      sql`${table.editTokenHash} IS NOT NULL OR ${table.byOrganizer}`,
+      sql`${table.editTokenHash} IS NOT NULL OR ${table.byOrganizer} OR ${table.voterId} IS NOT NULL`,
     ),
+    // No action (checked at the end of the statement): whoever has voted cannot be deleted, and
+    // deleting the event removes both rows.
+    foreignKey({
+      name: 'participations_voter_same_event_fk',
+      columns: [table.voterId, table.eventId],
+      foreignColumns: [eventVoters.id, eventVoters.eventId],
+    }),
   ],
 );
 

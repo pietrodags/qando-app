@@ -3,12 +3,13 @@ import type { VoteState } from '@qando/domain';
 import type { AppDependencies } from '../app.js';
 import type { Sessions } from '../http/session.js';
 import type {
-  Ballot,
+  ListBallot,
   Participations,
   StoredParticipation,
 } from '../modules/participations/participations.js';
 import type { ManagedEvents, StoredManagedEvent } from '../modules/management/managed-events.js';
 import { voterFingerprints } from '../modules/participations/voter-fingerprints.js';
+import { voterTokens } from '../modules/participations/voter-tokens.js';
 import type { PublicEventLookup } from '../modules/public-events/public-events.js';
 import type { ResultsLookup, StoredOrganizerEvent } from '../modules/results/read-results.js';
 
@@ -16,9 +17,18 @@ export interface TestParticipation {
   readonly id: string;
   readonly eventId: string;
   readonly name: string | null;
-  readonly tokenHash: string;
   readonly votes: Readonly<Record<string, VoteState>>;
+  readonly tokenHash?: string;
   readonly emailFingerprint?: string;
+  readonly voterId?: string;
+}
+
+/** A person on the list of an event. */
+export interface TestVoter {
+  readonly id: string;
+  readonly eventId: string;
+  readonly name: string;
+  readonly token: string;
 }
 
 export interface TestEmailProof {
@@ -51,10 +61,12 @@ export interface TestState {
   participations?: TestParticipation[];
   /** As `participations`, the emails the app confirms. */
   emailProofs?: TestEmailProof[];
+  voters?: readonly TestVoter[];
   now?: Date;
 }
 
 export const testFingerprintOf = voterFingerprints('a secret of the tests');
+export const testVoterTokens = voterTokens('a secret of the tests');
 
 /** The name of the fake session cookie: `<name>=<account ID>` signs that account in. */
 export const testSessionCookie = 'test-session';
@@ -93,6 +105,7 @@ export function testDependencies({
   publicEvents = {},
   participations = [],
   emailProofs = [],
+  voters = [],
   results = {},
   managedEvents = {},
   organizerEvents = {},
@@ -104,7 +117,7 @@ export function testDependencies({
     publicEvents: {
       find: (publicId) => Promise.resolve(stored.get(publicId) ?? { status: 'missing' }),
     },
-    participations: inMemoryParticipations(stored, participations, emailProofs),
+    participations: inMemoryParticipations(stored, participations, emailProofs, voters),
     results: {
       find: (resultsId) => Promise.resolve(results[resultsId] ?? { status: 'missing' }),
       ofOrganizer: ({ eventId }) => Promise.resolve(organizerEvents[eventId]),
@@ -170,6 +183,7 @@ function inMemoryParticipations(
   events: ReadonlyMap<string, PublicEventLookup>,
   list: TestParticipation[],
   proofs: TestEmailProof[],
+  voters: readonly TestVoter[],
 ): Participations {
   const byHash = (tokenHash: string) => list.find((stored) => stored.tokenHash === tokenHash);
   const asStored = ({ id, eventId, name, votes }: TestParticipation): StoredParticipation => ({
@@ -178,16 +192,17 @@ function inMemoryParticipations(
     vote: { name, votes },
     byOrganizer: false,
   });
-  const ballot: Ballot = {
+  const ballot: ListBallot = {
     event: (publicId) => {
       const lookup = events.get(publicId) ?? { status: 'missing' };
       if (lookup.status !== 'found') return Promise.resolve(lookup);
-      const { voterIdentity, state, closesAt, options } = lookup.event;
+      const { voterIdentity, hasVoterList = false, state, closesAt, options } = lookup.event;
       return Promise.resolve({
         status: 'found',
         event: {
           id: publicId,
           voterIdentity,
+          hasVoterList,
           state,
           closesAt,
           optionIds: options.map((option) => option.id),
@@ -210,15 +225,21 @@ function inMemoryParticipations(
       );
       return Promise.resolve(stored && asStored(stored));
     },
-    add: (eventId, tokenHash, vote, emailFingerprint) => {
-      if (byHash(tokenHash)) return Promise.resolve(undefined);
-      const participation = {
-        id: randomUUID(),
-        eventId,
-        tokenHash,
-        ...vote,
-        ...(emailFingerprint !== undefined && { emailFingerprint }),
-      };
+    voter: (eventId, token) => {
+      const voter = voters.find((person) => person.eventId === eventId && person.token === token);
+      if (!voter) return Promise.resolve(undefined);
+      const { id, name } = voter;
+      const cast = list.find(({ voterId }) => voterId === id);
+      return Promise.resolve({ id, name, participation: cast && asStored(cast) });
+    },
+    add: (eventId, holder, vote) => {
+      const taken = list.some((stored) =>
+        'voterId' in holder
+          ? stored.voterId === holder.voterId
+          : stored.tokenHash === holder.tokenHash,
+      );
+      if (taken) return Promise.resolve(undefined);
+      const participation = { id: randomUUID(), eventId, ...holder, ...vote };
       list.push(participation);
       return Promise.resolve(participation.id);
     },

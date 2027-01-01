@@ -12,7 +12,11 @@ import { emailProofs, events, participations, users, verifications } from '../..
 import type { EmailContent } from '../../email/email.js';
 import { seedEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
+import {
+  testDependencies,
+  testFingerprintOf,
+  testVoterTokens,
+} from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createAuth, emailCodesOf, sessionsOf, type AuthLogEntry } from '../auth/auth.js';
 import { createParticipations } from './participations-repository.js';
@@ -56,7 +60,7 @@ describe('the voter’s email against PostgreSQL', () => {
       sessions: sessionsOf(auth),
       signInCodes: codes.signInCodes,
       voterCodes: codes.voterCodes,
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       now: () => new Date(),
       logError: (entry) => {
         if (!failureExpected) throw new Error(`Unexpected failure: ${JSON.stringify(entry)}`);

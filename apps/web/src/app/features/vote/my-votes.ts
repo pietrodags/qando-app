@@ -276,10 +276,11 @@ export class MyVotes {
 
   private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
     try {
-      return await this.api.send(myVoteEndpoint, {
+      const mine = await this.api.send(myVoteEndpoint, {
         params: { id: eventId },
         headers: { 'x-vote-token': token },
       });
+      return mine.votes === null ? null : mine;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 403) return null;
       throw error;

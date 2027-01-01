@@ -73,6 +73,12 @@ describe('public event contract', () => {
     expect(publicEventSchema.parse(confirmed)).toEqual(confirmed);
   });
 
+  it('says that only the people of a list vote, and nothing when anybody with the link may', () => {
+    const listed = { ...cena, hasVoterList: true };
+    expect(publicEventSchema.parse(listed)).toEqual(listed);
+    expect(publicEventSchema.safeParse({ ...cena, hasVoterList: false }).success).toBe(false);
+  });
+
   it('rejects a state that is not open, closed or confirmed', () => {
     expect(publicEventSchema.safeParse({ ...cena, state: 'cancelled' }).success).toBe(false);
   });

@@ -16,7 +16,11 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
+import {
+  testDependencies,
+  testFingerprintOf,
+  testVoterTokens,
+} from '../../test/test-dependencies.js';
 import {
   authorizationServerOf,
   connectionRequestsOf,
@@ -98,7 +102,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     app = createApp({
       ...dependencies,
       managedEvents: createManagedEvents(db, testFingerprintOf),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       results: createEventResults(db, testFingerprintOf),
       newEvents: createNewEvents(db, dependencies.now),
       sessions: sessionsOf(auth),
@@ -481,12 +485,14 @@ describe('the connector’s tools for a connected application, against PostgreSQ
         event('Paella', '2026-07-01', { voterIdentity: 'verified' }),
       );
       const [july6 = '', july10 = ''] = paella.optionIds;
-      await createParticipations(db, testFingerprintOf).transaction((ballot) =>
+      await createParticipations(db, testFingerprintOf, testVoterTokens).transaction((ballot) =>
         ballot.add(
           paella.eventId ?? '',
-          'hash of the token of the link',
+          {
+            tokenHash: 'hash of the token of the link',
+            emailFingerprint: testFingerprintOf(paella.eventId ?? '', ana.email),
+          },
           { name: 'Anita', votes: { [july6]: 'unavailable', [july10]: 'available' } },
-          testFingerprintOf(paella.eventId ?? '', ana.email),
         ),
       );
       const access = await connected(applications.publish('Claude'), ana.email);

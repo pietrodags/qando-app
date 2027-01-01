@@ -155,6 +155,13 @@
       "when": 1798839384903,
       "tag": "0021_voter_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798844701890,
+      "tag": "0022_event_voters",
+      "breakpoints": true
     }
   ]
 }

@@ -155,10 +155,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
+              "description": "The new vote-edit token or, in an event with a list of who votes, the token of a person’s own link. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
             },
             "required": true,
-            "description": "The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
+            "description": "The new vote-edit token or, in an event with a list of who votes, the token of a person’s own link. Sending it again stores no second vote: the first one stays as it was (`repeated`)."
           }
         ],
         "requestBody": {
@@ -193,11 +193,11 @@
             }
           },
           "403": {
-            "description": "The event asks for an email, and the token has confirmed none",
+            "description": "The token may not vote in this event",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmailNotConfirmed"
+                  "$ref": "#/components/schemas/CastForbidden"
                 }
               }
             }
@@ -269,7 +269,7 @@
     },
     "/api/public/events/{id}/participations/mine": {
       "get": {
-        "summary": "Reads the vote of a vote-edit token",
+        "summary": "Reads the vote of a vote-edit token, or whose own link it is",
         "tags": [
           "voting"
         ],
@@ -291,19 +291,26 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
+              "description": "The vote-edit token the voting page created, which holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed; or the token of a person’s own link, in an event with a list of who votes."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
+            "description": "The vote-edit token the voting page created, which holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed; or the token of a person’s own link, in an event with a list of who votes."
           }
         ],
         "responses": {
           "200": {
-            "description": "The stored vote, whatever the event’s state",
+            "description": "The stored vote, or the person on the event’s list who has not voted, whatever the event’s state",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MyVote"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MyVote"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ListedVoter"
+                    }
+                  ]
                 }
               }
             }
@@ -319,7 +326,7 @@
             }
           },
           "403": {
-            "description": "The token holds no vote of this event",
+            "description": "The token holds no vote of this event, and is of nobody on its list",
             "content": {
               "application/json": {
                 "schema": {
@@ -405,10 +412,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{22,64}$",
-              "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
+              "description": "The vote-edit token the voting page created, which holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed; or the token of a person’s own link, in an event with a list of who votes."
             },
             "required": true,
-            "description": "The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed."
+            "description": "The vote-edit token the voting page created, which holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed; or the token of a person’s own link, in an event with a list of who votes."
           }
         ],
         "requestBody": {
@@ -3315,7 +3322,7 @@
         "type": "object",
         "properties": {
           "name": {
-            "description": "Required on named events (2–30 characters trimmed), absent on anonymous ones.",
+            "description": "Required on named events (2–30 characters trimmed), absent on anonymous ones. A person votes under their name on the event’s list, whatever this says.",
             "type": "string"
           },
           "votes": {
@@ -3892,6 +3899,11 @@
           "voterIdentity": {
             "$ref": "#/components/schemas/VoterIdentity"
           },
+          "hasVoterList": {
+            "description": "The event has a list of who votes: each person on it votes with a link of their own, and this one votes for nobody. Absent when anybody with the link votes.",
+            "type": "boolean",
+            "const": true
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -4403,6 +4415,17 @@
         ],
         "type": "object"
       },
+      "CastForbidden": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EmailNotConfirmed"
+          },
+          {
+            "$ref": "#/components/schemas/NotOnTheList"
+          }
+        ],
+        "description": "Nothing was stored: the token has not confirmed the email the event asks for (`EMAIL_NOT_CONFIRMED`), or is of nobody on its list of who votes (`NOT_ON_THE_LIST`)."
+      },
       "EmailNotConfirmed": {
         "type": "object",
         "properties": {
@@ -4434,6 +4457,38 @@
         ],
         "additionalProperties": false,
         "description": "The event asks for an email, and the token has confirmed none."
+      },
+      "NotOnTheList": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "NOT_ON_THE_LIST"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "The event has a list of who votes, and the token is of nobody on it."
       },
       "CastConflict": {
         "anyOf": [
@@ -4579,6 +4634,23 @@
         "additionalProperties": false,
         "description": "The vote a vote-edit token holds."
       },
+      "ListedVoter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "votes": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "name",
+          "votes"
+        ],
+        "additionalProperties": false,
+        "description": "A person on the event’s list of who votes, who has not voted."
+      },
       "Forbidden": {
         "type": "object",
         "properties": {
@@ -4609,7 +4681,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "The token holds no vote of this event: none at all, one of another event, or its email has not voted."
+        "description": "The token holds no vote of this event: none at all, one of another event, or its email has not voted. An edit is refused too to a person on the event’s list who has not voted."
       },
       "EditVoteRejected": {
         "type": "object",

@@ -19,7 +19,7 @@ import { eventCancelledSchema, eventNotFoundSchema } from './public-event.js';
 export const myVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
     description:
-      'The vote-edit token the voting page created. It holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed.',
+      'The vote-edit token the voting page created, which holds the vote cast with it or, in an event that asks for the email, the vote of the email it confirmed; or the token of a person’s own link, in an event with a list of who votes.',
   }),
 });
 
@@ -41,10 +41,17 @@ export const myVoteSchema = z
 
 export type MyVote = z.infer<typeof myVoteSchema>;
 
+export const listedVoterSchema = z.object({ name: z.string(), votes: z.null() }).meta({
+  id: 'ListedVoter',
+  description: 'A person on the event’s list of who votes, who has not voted.',
+});
+
+export type ListedVoter = z.infer<typeof listedVoterSchema>;
+
 export const voteForbiddenSchema = errorBodySchema('FORBIDDEN', {}).meta({
   id: 'Forbidden',
   description:
-    'The token holds no vote of this event: none at all, one of another event, or its email has not voted.',
+    'The token holds no vote of this event: none at all, one of another event, or its email has not voted. An edit is refused too to a person on the event’s list who has not voted.',
 });
 
 export const editVoteProblemSchema = z
@@ -66,14 +73,21 @@ const path = '/api/public/events/{id}/participations/mine';
 export const myVoteEndpoint = defineEndpoint({
   method: 'get',
   path,
-  summary: 'Reads the vote of a vote-edit token',
+  summary: 'Reads the vote of a vote-edit token, or whose own link it is',
   tags: ['voting'],
   params: castVoteEndpoint.params,
   headers: myVoteHeadersSchema,
   responses: {
-    200: { description: 'The stored vote, whatever the event’s state', schema: myVoteSchema },
+    200: {
+      description:
+        'The stored vote, or the person on the event’s list who has not voted, whatever the event’s state',
+      schema: z.union([myVoteSchema, listedVoterSchema]),
+    },
     400: { description: 'The request breaks the contract', schema: validationFailedSchema },
-    403: { description: 'The token holds no vote of this event', schema: voteForbiddenSchema },
+    403: {
+      description: 'The token holds no vote of this event, and is of nobody on its list',
+      schema: voteForbiddenSchema,
+    },
     404: { description: 'No event has this participation link', schema: eventNotFoundSchema },
     410: { description: 'The event was cancelled', schema: eventCancelledSchema },
     429: rateLimitedResponse,

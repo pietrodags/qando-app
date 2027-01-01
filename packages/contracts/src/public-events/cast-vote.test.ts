@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   alreadyVotedSchema,
   castConflictSchema,
+  castForbiddenSchema,
   castVoteBodySchema,
   castVoteEndpoint,
   castVoteHeadersSchema,
   emailNotConfirmedSchema,
+  notOnTheListSchema,
   voteConflictSchema,
   voteRejectedSchema,
   votingClosedSchema,
@@ -128,13 +130,22 @@ describe('cast vote endpoint', () => {
   });
 });
 
-describe('a vote of an event that asks for the email', () => {
-  const refusal = (code: string) => ({ error: { code, message: 'No', details: [] } });
+const refusal = (code: string) => ({ error: { code, message: 'No', details: [] } });
 
+describe('a vote of an event that has a list of who votes', () => {
+  it('is refused with a code of its own when the token is of nobody on it', () => {
+    const body = refusal('NOT_ON_THE_LIST');
+    expect(notOnTheListSchema.parse(body)).toEqual(body);
+    expect(castForbiddenSchema.parse(body)).toEqual(body);
+    expect(castVoteEndpoint.responses[403].schema).toBe(castForbiddenSchema);
+  });
+});
+
+describe('a vote of an event that asks for the email', () => {
   it('is refused until the token has confirmed one', () => {
     const body = refusal('EMAIL_NOT_CONFIRMED');
     expect(emailNotConfirmedSchema.parse(body)).toEqual(body);
-    expect(castVoteEndpoint.responses[403].schema).toBe(emailNotConfirmedSchema);
+    expect(castForbiddenSchema.parse(body)).toEqual(body);
   });
 
   it('is refused when the email has voted, a conflict of casting only', () => {

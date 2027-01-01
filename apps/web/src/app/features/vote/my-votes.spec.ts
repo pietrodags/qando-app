@@ -306,6 +306,14 @@ describe('MyVotes', () => {
       await expect(read).resolves.toEqual({ kind: 'none' });
     });
 
+    it('is none when its token is of a person on a list who has not voted', async () => {
+      localStorage.setItem('qando.voteToken.k3Jd9', LINK_TOKEN);
+
+      const read = answered(myVotes().stored('k3Jd9'), { name: 'Luis', votes: null });
+
+      await expect(read).resolves.toEqual({ kind: 'none' });
+    });
+
     describe('of the organizer', () => {
       const key = 'qando.voteToken.k3Jd9';
       const theirs = 'ownownownownownownowno';

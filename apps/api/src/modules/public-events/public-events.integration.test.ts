@@ -142,6 +142,15 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
     },
   );
 
+  it('tells an event with a list of who votes from one where anybody with the link does', async () => {
+    const { event: listed } = await storeCena({ voterListName: 'Familia' });
+    const { event: open } = await storeCena();
+
+    expect((await read(listed.publicId)).body).toMatchObject({ hasVoterList: true });
+    expect((await read(listed.publicId)).text).not.toContain('Familia');
+    expect((await read(open.publicId)).body).not.toHaveProperty('hasVoterList');
+  });
+
   it('answers closed after the deadline, though the stored state is still open', async () => {
     const { event } = await storeCena();
 

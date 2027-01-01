@@ -12,6 +12,7 @@ import { runMigrations } from '../../db/migrate.js';
 import {
   cancelledEvents,
   events,
+  participations,
   sessions,
   users,
   verifications,
@@ -29,6 +30,7 @@ import {
   storeConnectedApplication,
 } from '../../test/connected-application.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { storeVoters } from '../../test/stored-voters.js';
 import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
 import { createAuth, emailCodesOf, sessionsOf } from './auth.js';
 
@@ -206,6 +208,8 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     later();
     const otherBrowser = await signedIn('ana@example.com');
     const { eventId } = await seedEvent(db, eventOf('ana@example.com', 'Cena de verano'));
+    const [hugo] = await storeVoters(db, eventId!, ['Hugo', 'Eva']);
+    await db.insert(participations).values({ eventId: eventId!, name: 'Hugo', voterId: hugo!.id });
     const cancelled = await seedEvent(db, eventOf('ana@example.com', 'Partido de pádel'));
     await cancel(cancelled);
     const accountId = (await accountOf('ana@example.com'))!;
@@ -219,7 +223,13 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
       'qando.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax',
     );
     // Its summary sent, its "voting closed" queued.
-    expect(stored).toMatchObject({ options: 2, participations: 2, votes: 4, emails: 2 });
+    expect(stored).toMatchObject({
+      options: 2,
+      participations: 3,
+      votes: 4,
+      emails: 2,
+      voters: 2,
+    });
     expect(await accountOf('ana@example.com')).toBeUndefined();
     expect(await sessionsOfAccount(accountId)).toBe(0);
     expect(await storedRows(db, eventId!)).toEqual({
@@ -229,6 +239,7 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
       confirmations: 0,
       emails: 0,
       emailProofs: 0,
+      voters: 0,
     });
     expect(await db.select().from(events)).toEqual([]);
     expect(await cancelledTitles()).toEqual([]);
