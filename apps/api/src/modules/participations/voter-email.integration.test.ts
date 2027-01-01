@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { VoterIdentity } from '@qando/contracts';
+import type { VoterIdentity } from '@qando/contracts/public-events';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';

@@ -1,4 +1,5 @@
-import type { ManagedEvent, Option } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
+import type { Option } from '@qando/contracts/public-events';
 import { sameOption, type VoteProblem, type VoteState } from '@qando/domain';
 import { z } from 'zod';
 import { castOrganizerVote } from '../management/cast-organizer-vote.js';

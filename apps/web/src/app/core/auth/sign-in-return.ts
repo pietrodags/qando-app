@@ -1,5 +1,5 @@
 import { DefaultUrlSerializer, type Params } from '@angular/router';
-import { ownPathSchema } from '@qando/contracts';
+import { ownPathSchema } from '@qando/contracts/auth';
 
 const DEFAULT_TARGET = '/my-events';
 

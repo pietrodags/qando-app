@@ -1,7 +1,7 @@
 // An application (an AI assistant) is connected to an account while the account's consent to it
 // is stored, the row Better Auth writes when the account presses "Permitir": the connector takes
 // an access token only while that row is there (`connectorAccessOf`).
-import type { ConnectedApplication } from '@qando/contracts';
+import type { ConnectedApplication } from '@qando/contracts/auth';
 import type { BetterAuthOptions } from 'better-auth';
 import { and, desc, eq, inArray, lt, type SQL } from 'drizzle-orm';
 import { z } from 'zod';

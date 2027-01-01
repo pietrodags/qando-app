@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { EventManagement } from '../manage/event-management';
 import { MyVotes } from '../vote/my-votes';
 

@@ -1,4 +1,4 @@
-import type { Results } from '@qando/contracts';
+import type { Results } from '@qando/contracts/results';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

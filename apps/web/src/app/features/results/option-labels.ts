@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { capitalised, clockLabel } from '../vote/display';
 
 /** A piece of a long label; `minor` for the words that connect the dates ("de", "a las"). */

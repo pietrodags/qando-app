@@ -1,4 +1,4 @@
-import { connectorPath } from '@qando/contracts';
+import { connectorPath } from '@qando/contracts/auth';
 
 export function connectorAddress(): string {
   return `${location.origin}${connectorPath}`;

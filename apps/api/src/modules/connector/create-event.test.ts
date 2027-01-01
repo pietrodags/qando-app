@@ -1,4 +1,4 @@
-import type { EventCreated } from '@qando/contracts';
+import type { EventCreated } from '@qando/contracts/management';
 import { closingInstant, type NewEvent, type ProposedOption } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';

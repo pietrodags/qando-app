@@ -17,7 +17,8 @@ import {
 } from '@angular/core';
 import { FormField, form, readonly, validate } from '@angular/forms/signals';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type PublicEvent, codeEmailSchema } from '@qando/contracts';
+import { codeEmailSchema } from '@qando/contracts/auth';
+import { type PublicEvent } from '@qando/contracts/public-events';
 import { VOTER_NAME_MAX_LENGTH, isValidVoterName } from '@qando/domain';
 import { type RequestFailure, waiting } from '../../core/api/request-failure';
 import { CharacterLimit } from '../../shared/ui/character-limit';

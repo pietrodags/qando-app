@@ -1,18 +1,14 @@
-// The demonstration's votes, sent to an event through its voting link as the voting page sends
-// them: the public API, one vote per person, each with a token of its own.
-
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
+import { errorResponseOf, urlOf } from '@qando/contracts';
 import {
   castVoteEndpoint,
-  errorResponseOf,
   publicEventEndpoint,
   publicEventSchema,
-  urlOf,
   type Option,
   type PublicEvent,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { isValidVoterName, sameVoterName } from '@qando/domain';
 
 import { planVotes, type VotePlan } from './plan.ts';

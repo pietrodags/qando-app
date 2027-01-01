@@ -7,12 +7,8 @@ import {
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import {
-  type MyVote,
-  type PublicEvent,
-  type SignedInAccount,
-  signedInMark,
-} from '@qando/contracts';
+import { type SignedInAccount, signedInMark } from '@qando/contracts/auth';
+import { type MyVote, type PublicEvent } from '@qando/contracts/public-events';
 import { rememberSignOut } from '../../core/auth/last-sign-out';
 import { Session } from '../../core/auth/session';
 import { SignOut } from '../../core/auth/sign-out';

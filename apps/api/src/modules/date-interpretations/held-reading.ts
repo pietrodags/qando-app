@@ -1,4 +1,4 @@
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import type { DatesRead } from '@qando/date-reader';
 import { withinOneHour } from '@qando/domain';
 

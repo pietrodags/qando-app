@@ -1,11 +1,8 @@
 import * as z from 'zod';
+import { voteTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import { internalErrorSchema, rateLimitedResponse, unauthenticatedSchema } from '../error.js';
-import {
-  castVoteBodySchema,
-  voteTokenSchema,
-  votingClosedSchema,
-} from '../public-events/cast-vote.js';
+import { castVoteBodySchema, votingClosedSchema } from '../public-events/cast-vote.js';
 import { editVoteRejectedSchema } from '../public-events/my-vote.js';
 import { eventCancelledSchema, optionsChangedSchema } from '../public-events/public-event.js';
 import { alreadyConfirmedSchema } from './confirm-option.js';

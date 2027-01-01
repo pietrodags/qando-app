@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { VoterIdentity } from '@qando/contracts';
+import type { VoterIdentity } from '@qando/contracts/public-events';
 import { closingInstant, type VoteState } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';

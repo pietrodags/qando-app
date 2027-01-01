@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { castVoteBodySchema, voteConflictSchema, voteTokenSchema } from './cast-vote.js';
+import { voteTokenSchema } from '../capability-tokens.js';
+import { castVoteBodySchema, voteConflictSchema } from './cast-vote.js';
 import {
   editVoteEndpoint,
   editVoteRejectedSchema,

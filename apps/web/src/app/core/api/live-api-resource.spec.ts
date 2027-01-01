@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { type DestroyableInjector, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { type Results, resultsEndpoint } from '@qando/contracts';
+import { type Results, resultsEndpoint } from '@qando/contracts/results';
 import { liveApiResource } from './live-api-resource';
 
 const EVERY = 5_000;

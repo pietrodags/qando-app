@@ -1,4 +1,5 @@
-import type { ManagedEvent, PublicEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
+import type { PublicEvent } from '@qando/contracts/public-events';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

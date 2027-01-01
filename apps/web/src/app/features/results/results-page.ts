@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts';
+import { type Results, type ResultsOption, resultsEndpoint } from '@qando/contracts/results';
 import { apiError } from '../../core/api/api-resource';
 import { liveApiResource } from '../../core/api/live-api-resource';
 import { Arrival } from '../../shared/ui/arrival';

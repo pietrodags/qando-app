@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import type { ConnectedApplication } from '@qando/contracts';
+import type { ConnectedApplication } from '@qando/contracts/auth';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toaster } from '../../shared/ui/toast';
 import { literalValues } from '../../../styles/token-usage';

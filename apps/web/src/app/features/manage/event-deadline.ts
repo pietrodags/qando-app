@@ -13,7 +13,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { closesAfterFirstOption, firstOptionDay, suggestedDeadline } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { Dialog } from '../../shared/ui/dialog';

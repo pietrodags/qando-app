@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import type { ConnectingApplication } from '@qando/contracts';
+import type { ConnectingApplication } from '@qando/contracts/auth';
 import { type Assistant, AssistantLogo } from './assistant-logo';
 
 /** Where the name goes in a sentence of the catalogue: a character no sentence holds. */

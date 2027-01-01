@@ -1,4 +1,4 @@
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import type { ProposedOption } from '@qando/domain';
 import { type DateSelection, selectionOf } from './date-selection';
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { EventCreated, VoterIdentity } from '@qando/contracts';
+import type { EventCreated } from '@qando/contracts/management';
+import type { VoterIdentity } from '@qando/contracts/public-events';
 import { closingInstant, validateNewEvent, type NewEvent, type NewEventInput } from '@qando/domain';
 import { asc, eq } from 'drizzle-orm';
 import pg from 'pg';

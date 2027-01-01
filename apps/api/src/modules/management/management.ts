@@ -1,3 +1,4 @@
+import { type ErrorResponse, type FieldProblem } from '@qando/contracts';
 import {
   cancelEventEndpoint,
   changeDeadlineEndpoint,
@@ -10,10 +11,8 @@ import {
   retryEmailEndpoint,
   type Cancellation,
   type EmailState,
-  type ErrorResponse,
-  type FieldProblem,
   type ManagedEvent,
-} from '@qando/contracts';
+} from '@qando/contracts/management';
 import express, { Router, type Request, type Response } from 'express';
 import { contractBroken, readRequest } from '../../http/read-request.js';
 import { routePath } from '../../http/route-path.js';

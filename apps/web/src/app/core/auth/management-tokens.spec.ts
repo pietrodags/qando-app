@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { managementTokenSchema, signedInMark } from '@qando/contracts';
+import { managementTokenSchema } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
 import { rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';
 import { removeSignedInMark } from './signed-in-mark';

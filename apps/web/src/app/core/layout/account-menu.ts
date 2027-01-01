@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SignedInAccount } from '@qando/contracts';
+import type { SignedInAccount } from '@qando/contracts/auth';
 import { HoverTip } from '../../shared/ui/hover-tip';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { Tooltip } from '../../shared/ui/tooltip';

@@ -1,4 +1,4 @@
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { readDates } from '@qando/date-reader';
 import type { EditPhrase } from '../../phrase-editor/phrase-editor.js';
 import { heldReading } from './held-reading.js';

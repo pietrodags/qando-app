@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { requestFailure } from '../../core/api/request-failure';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { signInFrom } from '../../core/auth/sign-in-return';

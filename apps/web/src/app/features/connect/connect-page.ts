@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { ConnectingApplication } from '@qando/contracts';
+import type { ConnectingApplication } from '@qando/contracts/auth';
 import { type RequestFailure, requestFailure, told, waiting } from '../../core/api/request-failure';
 import { connectionRequestOf } from '../../core/auth/connection-request';
 import { Session } from '../../core/auth/session';

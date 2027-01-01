@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { Arrival } from '../../shared/ui/arrival';
 import { BackLink } from '../../shared/ui/back-link';
 import { Unfold } from '../../shared/ui/motion';

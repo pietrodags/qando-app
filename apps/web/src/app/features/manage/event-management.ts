@@ -13,7 +13,7 @@ import {
   type EmailType,
   type ManagedEvent,
   type OrganizerVoteBody,
-} from '@qando/contracts';
+} from '@qando/contracts/management';
 import type { ProposedOption } from '@qando/domain';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';

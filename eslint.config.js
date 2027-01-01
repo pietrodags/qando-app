@@ -58,6 +58,13 @@ const wholeZod = {
     "Write `import * as z from 'zod'`: with any other import the web downloads the whole of Zod, with its error messages in every language.",
 };
 
+const contractsOfPages = {
+  regex: '^@qando/contracts/(?!auth$)',
+  allowTypeImports: true,
+  message:
+    'Every page downloads this code first, and the whole area with it. What pages share goes in `@qando/contracts`.',
+};
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -156,6 +163,22 @@ export default defineConfig(
       ],
     },
   },
+
+  {
+    files: [
+      'apps/web/src/main.ts',
+      'apps/web/src/app/*.ts',
+      'apps/web/src/app/{core,shared}/**/*.ts',
+      // The routes check these links before any page loads.
+      'apps/web/src/app/features/manage/management-link.ts',
+      'apps/web/src/app/features/vote/my-vote-link.ts',
+    ],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [contractsOfPages] }],
+    },
+  },
+
   {
     files: ['apps/web/**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],

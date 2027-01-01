@@ -1,7 +1,7 @@
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import type { NoticeLine } from './notice-box';
 import type { HalfOfDay } from './reading';

@@ -7,12 +7,12 @@ import {
   linkedSignal,
   resource,
 } from '@angular/core';
+import { codeEmailSchema } from '@qando/contracts/auth';
 import {
   type CastVoteBody,
   type MyVote,
-  codeEmailSchema,
   sendVoterCodeEndpoint,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { ApiClient } from '../../core/api/api-client';
 import { newCapabilityToken } from '../../core/api/capability-token';
 import { type RequestFailure, requestFailure } from '../../core/api/request-failure';

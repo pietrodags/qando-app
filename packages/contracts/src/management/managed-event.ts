@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { managementTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -14,9 +15,6 @@ import {
   publicEventSchema,
 } from '../public-events/public-event.js';
 import { castVoteBodySchema } from '../public-events/cast-vote.js';
-
-/** At least 128 random bits in base64url, created by the page or by the API. */
-export const managementTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 
 /** The token may be missing: the owner's session cookie is the other way to manage an event. */
 export const managementHeadersSchema = z.object({

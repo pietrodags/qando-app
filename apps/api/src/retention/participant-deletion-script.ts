@@ -1,4 +1,4 @@
-import { codeEmailSchema } from '@qando/contracts';
+import { codeEmailSchema } from '@qando/contracts/auth';
 import type { IdentifiedVote, ParticipantDeletion } from './participant-deletion.js';
 
 export type ScriptRequest = { readonly publicId: string } & (

@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 
 /**
  * `2026-07-01` → "1 de julio de 2026": a date-only ISO string is read as UTC; an instant

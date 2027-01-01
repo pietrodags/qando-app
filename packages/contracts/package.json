@@ -9,6 +9,36 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./auth": {
+      "@qando/source": "./src/auth/index.ts",
+      "types": "./dist/auth/index.d.ts",
+      "default": "./dist/auth/index.js"
+    },
+    "./date-interpretations": {
+      "@qando/source": "./src/date-interpretations/index.ts",
+      "types": "./dist/date-interpretations/index.d.ts",
+      "default": "./dist/date-interpretations/index.js"
+    },
+    "./health": {
+      "@qando/source": "./src/health/index.ts",
+      "types": "./dist/health/index.d.ts",
+      "default": "./dist/health/index.js"
+    },
+    "./management": {
+      "@qando/source": "./src/management/index.ts",
+      "types": "./dist/management/index.d.ts",
+      "default": "./dist/management/index.js"
+    },
+    "./public-events": {
+      "@qando/source": "./src/public-events/index.ts",
+      "types": "./dist/public-events/index.d.ts",
+      "default": "./dist/public-events/index.js"
+    },
+    "./results": {
+      "@qando/source": "./src/results/index.ts",
+      "types": "./dist/results/index.d.ts",
+      "default": "./dist/results/index.js"
+    },
     "./openapi": {
       "@qando/source": "./src/openapi.ts",
       "types": "./dist/openapi.d.ts",

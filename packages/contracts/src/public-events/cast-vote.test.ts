@@ -8,7 +8,6 @@ import {
   emailNotConfirmedSchema,
   voteConflictSchema,
   voteRejectedSchema,
-  voteTokenSchema,
   votingClosedSchema,
 } from './cast-vote.js';
 import { optionsChangedSchema } from './public-event.js';
@@ -17,26 +16,6 @@ const july6 = '0b7c2f6e-3a52-4f43-9d1e-6f0e2b9a1c11';
 const july10 = '5d1e8a90-7c3b-4e2f-8a61-2b9c0d4e6f73';
 
 describe('vote token', () => {
-  it.each([
-    ['128 random bits in base64url', 'kQ7vZ2xT9bLm4Np0Rs8wYA'],
-    ['256 random bits in base64url', 'kQ7vZ2xT9bLm4Np0Rs8wYAkQ7vZ2xT9bLm4Np0Rs8wY'],
-    ['the longest accepted', 'a'.repeat(64)],
-    ['dashes and underscores', 'kQ7vZ2xT9bLm4Np0Rs8-_A'],
-  ])('accepts %s', (_case, token) => {
-    expect(voteTokenSchema.parse(token)).toBe(token);
-  });
-
-  it.each([
-    ['shorter than 128 bits', 'kQ7vZ2xT9bLm4Np0Rs8wY'],
-    ['longer than 64 characters', 'a'.repeat(65)],
-    ['characters outside base64url', 'kQ7vZ2xT9bLm4Np0Rs8wY+'],
-    ['padding', 'kQ7vZ2xT9bLm4Np0Rs8wYA=='],
-    ['spaces around it', ' kQ7vZ2xT9bLm4Np0Rs8wYA'],
-    ['a line inside it', 'kQ7vZ2xT9bL\nm4Np0Rs8wYA'],
-  ])('rejects %s', (_case, token) => {
-    expect(voteTokenSchema.safeParse(token).success).toBe(false);
-  });
-
   it('travels in the X-Vote-Token header, read by Express in lower case', () => {
     const token = 'kQ7vZ2xT9bLm4Np0Rs8wYA';
     expect(castVoteHeadersSchema.parse({ 'x-vote-token': token, host: 'qando.app' })).toEqual({

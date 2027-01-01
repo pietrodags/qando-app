@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type MyEvent, myEventsEndpoint } from '@qando/contracts';
+import { type MyEvent, myEventsEndpoint } from '@qando/contracts/management';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { signInAgainOnceEnded } from '../../core/auth/session-ended';

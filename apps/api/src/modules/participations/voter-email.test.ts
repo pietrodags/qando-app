@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Option, VoterIdentity } from '@qando/contracts';
+import type { Option, VoterIdentity } from '@qando/contracts/public-events';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';

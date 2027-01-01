@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { type Shape, shapeOf } from '../../shared/ui/day-shape';
 
 /** What one tap answers: a date with every one of its times, or a range. Dates as `YYYY-MM-DD`. */

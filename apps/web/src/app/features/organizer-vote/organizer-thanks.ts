@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { type VotingLink, votingLink } from '../../core/api/voting-link';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { ShareLinks } from '../../shared/ui/share-links';

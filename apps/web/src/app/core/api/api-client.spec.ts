@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { castVoteEndpoint } from '@qando/contracts';
+import { castVoteEndpoint } from '@qando/contracts/public-events';
 import { ApiClient } from './api-client';
 
 const token = 'AAAAAAAAAAAAAAAAAAAAAA';

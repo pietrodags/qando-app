@@ -1,4 +1,5 @@
-import type { Option, PublicEvent, Results, ResultsOption, VoterIdentity } from '@qando/contracts';
+import type { Option, PublicEvent, VoterIdentity } from '@qando/contracts/public-events';
+import type { Results, ResultsOption } from '@qando/contracts/results';
 import {
   currentState,
   resultsOf,

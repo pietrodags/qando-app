@@ -16,7 +16,7 @@ import {
   type SignInCodeBody,
   sendSignInCodeEndpoint,
   signInCodeBodySchema,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { googleOffered } from '../../core/auth/google-offered';

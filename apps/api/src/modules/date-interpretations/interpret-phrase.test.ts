@@ -1,4 +1,4 @@
-import { dateInterpretationSchema } from '@qando/contracts';
+import { dateInterpretationSchema } from '@qando/contracts/date-interpretations';
 import { describe, expect, it } from 'vitest';
 import type { EditPhrase } from '../../phrase-editor/phrase-editor.js';
 import { phraseInterpreter } from './interpret-phrase.js';

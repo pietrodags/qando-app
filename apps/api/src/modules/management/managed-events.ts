@@ -1,4 +1,5 @@
-import type { EmailType, Option, VoterIdentity } from '@qando/contracts';
+import type { EmailType } from '@qando/contracts/management';
+import type { Option, VoterIdentity } from '@qando/contracts/public-events';
 import type {
   Closing,
   ProposedOption,

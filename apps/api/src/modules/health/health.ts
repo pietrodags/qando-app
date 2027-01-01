@@ -1,4 +1,4 @@
-import type { HealthResponse } from '@qando/contracts';
+import type { HealthResponse } from '@qando/contracts/health';
 import { Router, type Response } from 'express';
 
 export type DatabaseCheck = () => Promise<boolean>;

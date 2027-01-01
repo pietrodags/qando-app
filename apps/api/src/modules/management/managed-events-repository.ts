@@ -1,4 +1,4 @@
-import type { EmailType } from '@qando/contracts';
+import type { EmailType } from '@qando/contracts/management';
 import { and, asc, desc, eq, or } from 'drizzle-orm';
 import { sameVoterName, type VoteState } from '@qando/domain';
 import type { Database } from '../../db/database.js';

@@ -1,9 +1,9 @@
+import { type ValidationFailedBody } from '@qando/contracts';
 import {
   googleSignInEndpoint,
   type GoogleSignInBody,
   type GoogleSignInStarted,
-  type ValidationFailedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import express, { Router, type Response } from 'express';
 import type { IncomingHttpHeaders } from 'node:http';
 import { noStore } from '../../http/no-store.js';

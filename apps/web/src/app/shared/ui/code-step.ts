@@ -18,7 +18,7 @@ import {
 } from '@angular/core';
 import { FormField, FormRoot, disabled, form, readonly } from '@angular/forms/signals';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { codeExpiredSchema, tooManyAttemptsSchema, wrongCodeSchema } from '@qando/contracts';
+import { codeExpiredSchema, tooManyAttemptsSchema, wrongCodeSchema } from '@qando/contracts/auth';
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { secondsUntil } from '../../core/api/wait';
 import { FailureNotice } from './failure-notice';

@@ -1,4 +1,5 @@
-import { defineEndpoint, healthOkSchema } from '@qando/contracts';
+import { defineEndpoint } from '@qando/contracts';
+import { healthOkSchema } from '@qando/contracts/health';
 import { describe, expect, it } from 'vitest';
 import { routePath } from './route-path.js';
 

@@ -1,6 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { ResultsOption } from '@qando/contracts';
+import type { ResultsOption } from '@qando/contracts/results';
 import { Grow, Unfold } from '../../shared/ui/motion';
 
 let nextListId = 0;

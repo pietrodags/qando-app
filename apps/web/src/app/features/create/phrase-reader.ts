@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { type DateInterpretation, dateInterpretationEndpoint } from '@qando/contracts';
+import {
+  type DateInterpretation,
+  dateInterpretationEndpoint,
+} from '@qando/contracts/date-interpretations';
 import { ApiClient } from '../../core/api/api-client';
 
 const TIME_LIMIT_MS = 10_000;

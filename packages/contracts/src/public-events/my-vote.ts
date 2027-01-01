@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { voteTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -11,7 +12,6 @@ import {
   castVoteEndpoint,
   voteRuleProblemSchemas,
   voteStateSchema,
-  voteTokenSchema,
   voteConflictSchema,
 } from './cast-vote.js';
 import { eventCancelledSchema, eventNotFoundSchema } from './public-event.js';

@@ -7,7 +7,7 @@ import {
   sessionEndpoint,
   signOutEndpoint,
   type SignedInAccount,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import { ApiClient } from '../api/api-client';
 import { lastSignOut, rememberSignOut } from './last-sign-out';
 import { ManagementTokens } from './management-tokens';

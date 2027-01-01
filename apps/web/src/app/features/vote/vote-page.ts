@@ -17,7 +17,12 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type MyVote, type Option, castVoteEndpoint, publicEventEndpoint } from '@qando/contracts';
+import {
+  type MyVote,
+  type Option,
+  castVoteEndpoint,
+  publicEventEndpoint,
+} from '@qando/contracts/public-events';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { type RequestFailure, requestFailure, waiting } from '../../core/api/request-failure';

@@ -1,4 +1,5 @@
-import { proposedOptionSchema, voteStateSchema, type Option } from '@qando/contracts';
+import { proposedOptionSchema } from '@qando/contracts/management';
+import { voteStateSchema, type Option } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 import { z } from 'zod';
 import { texts } from './texts.js';

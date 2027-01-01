@@ -1,4 +1,4 @@
-import type { EventCreated } from '@qando/contracts';
+import type { EventCreated } from '@qando/contracts/management';
 import { closingInstant, type NewEvent } from '@qando/domain';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';

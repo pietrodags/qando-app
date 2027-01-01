@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { type CanMatchFn, Router } from '@angular/router';
-import { signedInMark } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
 
 /**
  * A route for browsers that are not signed in, as far as the mark the server leaves beside the

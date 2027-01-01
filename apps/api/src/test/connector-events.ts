@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import request from 'supertest';
 import { createApp } from '../app.js';
 import type { ManagedEvents, StoredManagedEvent } from '../modules/management/managed-events.js';

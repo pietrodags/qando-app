@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
-import type { EventCreated } from '@qando/contracts';
+import type { EventCreated } from '@qando/contracts/management';
 import { type NewEvent, currentState } from '@qando/domain';
 import { hashCapabilityToken, newCapabilityToken } from '../../capability-token.js';
 import type { Database } from '../../db/database.js';

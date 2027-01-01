@@ -13,7 +13,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { PageFocus } from '../../shared/ui/page-focus';
 import type { HalfOfDay } from './reading';
 import { type QuestionLine, questionLines } from './reading-words';

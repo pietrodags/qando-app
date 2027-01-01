@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import type { ProposedOption } from '@qando/domain';
 import type { options } from './schema.js';
 

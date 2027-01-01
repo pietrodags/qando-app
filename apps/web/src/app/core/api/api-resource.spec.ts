@@ -2,7 +2,8 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { healthEndpoint, publicEventEndpoint } from '@qando/contracts';
+import { healthEndpoint } from '@qando/contracts/health';
+import { publicEventEndpoint } from '@qando/contracts/public-events';
 import { apiError, apiResource } from './api-resource';
 
 describe('apiResource', () => {

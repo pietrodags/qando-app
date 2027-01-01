@@ -1,4 +1,4 @@
-import type { EmailState, EmailType } from '@qando/contracts';
+import type { EmailState, EmailType } from '@qando/contracts/management';
 import {
   actingOrganizer,
   type ManagedEvents,

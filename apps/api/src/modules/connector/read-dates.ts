@@ -2,7 +2,7 @@ import {
   dateInterpretationBodySchema,
   dateInterpretationSchema,
   type DateInterpretation,
-} from '@qando/contracts';
+} from '@qando/contracts/date-interpretations';
 import { z } from 'zod';
 import type { InterpretPhrase } from '../date-interpretations/interpret-phrase.js';
 import { texts } from './texts.js';
