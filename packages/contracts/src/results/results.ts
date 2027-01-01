@@ -14,14 +14,16 @@ import {
 
 const count = z.int().min(0);
 
-/** Each list in Spanish alphabetical order. */
 const namesSchema = z
   .object({
     preferred: z.array(z.string()),
     available: z.array(z.string()),
     unavailable: z.array(z.string()),
   })
-  .meta({ id: 'ResultsNames' });
+  .meta({
+    id: 'ResultsNames',
+    description: 'Each list in Spanish alphabetical order, a number by its value.',
+  });
 
 export const resultsOptionSchema = z
   .object({

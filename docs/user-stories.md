@@ -289,7 +289,7 @@ Nothing else is kept; the title is already public through the participation link
 - Results open with the results link (shareable by the organizer), or from the management page (opened with the management link or from "Mis eventos"). Participants have no results link.
 - Attendance of an option = available + preferred. The option with the highest attendance wins; ties are broken by the number of preferred; options still tied are all shown.
 - Results count only the options the organizer created.
-- Names are shown only on named events, sorted alphabetically (Spanish collation).
+- Names are shown only on named events, sorted alphabetically (Spanish collation), a number in a name by its value ("Mesa 2" before "Mesa 10").
 
 **Acceptance criteria**
 1. The page shows the winning option(s), the alternatives, how many can and cannot attend, and who (on named events).

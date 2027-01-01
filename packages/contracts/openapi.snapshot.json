@@ -5210,7 +5210,8 @@
           "available",
           "unavailable"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Each list in Spanish alphabetical order, a number by its value."
       },
       "ResultsForbidden": {
         "type": "object",
@@ -6294,7 +6295,7 @@
         "items": {
           "$ref": "#/components/schemas/VoterList"
         },
-        "description": "Every list the account keeps, in alphabetical order."
+        "description": "Every list the account keeps, in Spanish alphabetical order, a number by its value."
       },
       "VoterList": {
         "type": "object",
@@ -6324,7 +6325,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "In alphabetical order, nobody twice."
+            "description": "In Spanish alphabetical order, a number by its value, nobody twice."
           },
           "version": {
             "type": "string",

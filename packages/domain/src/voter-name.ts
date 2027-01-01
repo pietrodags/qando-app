@@ -30,9 +30,10 @@ export function comparableName(name: string): string {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-const alphabetical = new Intl.Collator('es');
+const byValue = new Intl.Collator('es', { numeric: true });
+const asWritten = new Intl.Collator('es');
 
 /** The order every page shows names in. */
 export function compareNames(a: string, b: string): number {
-  return alphabetical.compare(a, b);
+  return byValue.compare(comparableName(a), comparableName(b)) || asWritten.compare(a, b);
 }

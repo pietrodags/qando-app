@@ -92,6 +92,18 @@ describe('GET /api/me/voter-lists', () => {
     expect(asked).toEqual([['of', 'ana']]);
   });
 
+  it('sorts the numbers in the names by their value', async () => {
+    const { voterLists } = keptLists({
+      kept: [{ id: familyId, name: 'Boda', people: people('Mesa 10', 'Mesa 2'), version: 'v1' }],
+    });
+
+    const response = await from(asking(voterLists).get('/api/me/voter-lists'));
+
+    expect(response.body).toEqual([
+      { id: familyId, name: 'Boda', people: people('Mesa 2', 'Mesa 10'), version: 'v1' },
+    ]);
+  });
+
   it('answers none to an account that keeps none', async () => {
     const response = await from(asking(keptLists().voterLists).get('/api/me/voter-lists'));
 
