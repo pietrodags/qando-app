@@ -1,24 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import * as contracts from './index.js';
+import * as auth from './auth/index.js';
+import * as dateInterpretations from './date-interpretations/index.js';
+import * as health from './health/index.js';
+import * as shared from './index.js';
+import * as management from './management/index.js';
+import { endpoints } from './openapi.js';
+import * as publicEvents from './public-events/index.js';
+import * as results from './results/index.js';
 
-describe('package entry point', () => {
-  it('exposes the endpoints and the health contract', () => {
-    expect(contracts.endpoints).toContain(contracts.healthEndpoint);
-    expect(contracts.healthResponseSchema).toBeDefined();
+const areas = { auth, dateInterpretations, health, management, publicEvents, results };
+
+function endpointsIn(entry: object): unknown[] {
+  return Object.entries(entry)
+    .filter(([name]) => name.endsWith('Endpoint') && name !== 'defineEndpoint')
+    .map(([, endpoint]) => endpoint as unknown);
+}
+
+describe('package entry points', () => {
+  it('offer every endpoint of the OpenAPI document, each in the entry of one area', () => {
+    const offered = Object.values(areas).flatMap(endpointsIn);
+
+    expect(new Set(offered)).toEqual(new Set(endpoints));
+    expect(offered).toHaveLength(endpoints.length);
   });
 
-  it('exposes the list of the signed-in account’s events among the endpoints', () => {
-    expect(contracts.endpoints).toContain(contracts.myEventsEndpoint);
-    expect(contracts.myEventsSchema).toBeDefined();
+  it('keep every area out of the shared entry, which every page of the web downloads', () => {
+    const ofAnArea = new Set(Object.values(areas).flatMap((area) => Object.keys(area)));
+
+    expect(Object.keys(shared).filter((name) => ofAnArea.has(name))).toEqual([]);
+    expect(endpointsIn(shared)).toEqual([]);
+    expect(Object.keys(shared)).not.toContain('endpoints');
   });
 
-  it('exposes the account’s deletion among the endpoints', () => {
-    expect(contracts.endpoints).toContain(contracts.sendDeletionCodeEndpoint);
-    expect(contracts.endpoints).toContain(contracts.deleteAccountEndpoint);
-    expect(contracts.accountDeletionRefusedSchema).toBeDefined();
-  });
-
-  it('does not pull the OpenAPI generator into the browser bundle', () => {
-    expect(Object.keys(contracts)).not.toContain('createOpenApiDocument');
+  it('do not pull the OpenAPI generator into the browser bundle', () => {
+    for (const entry of [shared, ...Object.values(areas)]) {
+      expect(Object.keys(entry)).not.toContain('createOpenApiDocument');
+    }
   });
 });

@@ -3,7 +3,7 @@ import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { mcp, requireMcpAuth } from '@better-auth/mcp';
 import { createResourceServerChallenge, verifyOAuthQueryParams } from '@better-auth/oauth-provider';
-import { connectorPath, googleEmailNotVouched, googleSignInFailed } from '@qando/contracts';
+import { connectorPath, googleEmailNotVouched, googleSignInFailed } from '@qando/contracts/auth';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, isAPIError } from 'better-auth/api';

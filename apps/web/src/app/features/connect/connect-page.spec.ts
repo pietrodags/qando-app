@@ -4,7 +4,7 @@ import { ApplicationRef, Component, ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { SignedInAccount } from '@qando/contracts';
+import type { SignedInAccount } from '@qando/contracts/auth';
 import { literalValues } from '../../../styles/token-usage';
 import { installTestScreen } from '../../../test/media-queries';
 import { type MotionClock, installMotionClock } from '../../../test/motion-clock';

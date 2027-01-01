@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { hourPreview } from './hour-preview';
 
 function at(time: string): Option['time'] {

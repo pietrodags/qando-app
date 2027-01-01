@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 
 const SHOWN = 4;
 

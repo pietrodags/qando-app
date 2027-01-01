@@ -1,5 +1,5 @@
 import type { TranslocoService } from '@jsverse/transloco';
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { daysFrom } from './days-from';
 import type { NoticeLine } from './notice-box';
 import { type HalfOfDay, type TimeRead, timesLeftOut } from './reading';

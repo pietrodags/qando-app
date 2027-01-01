@@ -1,4 +1,4 @@
-import { sessionEndpoint, type SignedInAccount } from '@qando/contracts';
+import { sessionEndpoint, type SignedInAccount } from '@qando/contracts/auth';
 import { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { routePath } from '../../http/route-path.js';

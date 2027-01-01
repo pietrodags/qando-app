@@ -1,4 +1,4 @@
-import { signedInMark } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
 import type { CookieOptions, Response } from 'express';
 import { newCapabilityToken } from '../../capability-token.js';
 import { sessionDays } from '../../http/session.js';

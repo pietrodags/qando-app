@@ -1,13 +1,13 @@
+import { type ErrorResponse } from '@qando/contracts';
+import { type SignInCodeSent } from '@qando/contracts/auth';
 import {
   accountVoteEndpoint,
   confirmEmailEndpoint,
   sendVoterCodeEndpoint,
   type AccountVote,
   type EmailConfirmed,
-  type ErrorResponse,
   type MyVote,
-  type SignInCodeSent,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { currentState } from '@qando/domain';
 import express, { Router, type Response } from 'express';
 import { hashCapabilityToken } from '../../capability-token.js';

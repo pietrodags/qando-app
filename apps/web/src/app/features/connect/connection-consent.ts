@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DOCUMENT, Service, inject } from '@angular/core';
-import { type ConnectingApplication, connectingApplicationEndpoint } from '@qando/contracts';
+import { type ConnectingApplication, connectingApplicationEndpoint } from '@qando/contracts/auth';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';

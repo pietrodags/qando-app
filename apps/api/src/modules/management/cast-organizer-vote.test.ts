@@ -1,4 +1,5 @@
-import type { ManagedEvent, Option } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
+import type { Option } from '@qando/contracts/public-events';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';

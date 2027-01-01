@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 import { type CalendarWords, calendarWords } from '../../shared/ui/calendar-words';
 import { chipLabel, DateChip } from '../../shared/ui/date-chip';

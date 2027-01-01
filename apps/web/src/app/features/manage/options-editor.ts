@@ -13,7 +13,8 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { ManagedEvent, Option } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
+import type { Option } from '@qando/contracts/public-events';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';
 import { Unfold } from '../../shared/ui/motion';

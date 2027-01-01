@@ -1,4 +1,4 @@
-import { myEventSchema, type MyEvent } from '@qando/contracts';
+import { myEventSchema, type MyEvent } from '@qando/contracts/management';
 import { z } from 'zod';
 import { listMyEvents } from '../management/list-my-events.js';
 import type { ManagedEvents } from '../management/managed-events.js';

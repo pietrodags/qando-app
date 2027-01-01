@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { voteTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -7,13 +8,6 @@ import {
   rateLimitedResponse,
 } from '../error.js';
 import { eventCancelledSchema, eventNotFoundSchema, optionsChangedSchema } from './public-event.js';
-
-/**
- * The capability to read and edit one vote. The voting page creates it (at least 128 random
- * bits, base64url without padding) before the first send, so a repeated send carries the same
- * token and a lost answer never costs the voter the link.
- */
-export const voteTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 
 export const castVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({

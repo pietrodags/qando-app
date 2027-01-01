@@ -1,5 +1,7 @@
 import express, { type Express, type RequestHandler } from 'express';
-import { managedEventEndpoint, publicEventEndpoint, resultsEndpoint } from '@qando/contracts';
+import { managedEventEndpoint } from '@qando/contracts/management';
+import { publicEventEndpoint } from '@qando/contracts/public-events';
+import { resultsEndpoint } from '@qando/contracts/results';
 import { errorBoundary, type ErrorLog } from './http/error-boundary.js';
 import { capabilityRateLimit } from './http/rate-limit.js';
 import { routePath } from './http/route-path.js';

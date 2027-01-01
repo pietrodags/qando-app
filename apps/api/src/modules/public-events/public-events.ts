@@ -1,9 +1,9 @@
+import { type ErrorResponse } from '@qando/contracts';
 import {
   publicEventEndpoint,
   publicEventSchema,
-  type ErrorResponse,
   type PublicEvent,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { currentState, type StoredEventState } from '@qando/domain';
 import { Router, type Response } from 'express';
 import { routePath } from '../../http/route-path.js';

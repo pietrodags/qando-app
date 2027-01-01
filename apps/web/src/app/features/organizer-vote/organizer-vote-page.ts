@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, input, resource } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { backTrail } from '../../shared/ui/back-link';
 import { ErrorState } from '../../shared/ui/error-state';
 import { LoadingState } from '../../shared/ui/loading-state';

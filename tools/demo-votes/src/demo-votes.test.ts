@@ -1,4 +1,5 @@
-import { voteTokenSchema, type Option, type PublicEvent } from '@qando/contracts';
+import { voteTokenSchema } from '@qando/contracts';
+import { type Option, type PublicEvent } from '@qando/contracts/public-events';
 import { isValidVoterName, sameVoterName } from '@qando/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 

@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { HOLD_MS } from '../../shared/ui/long-press';
 import { literalValues } from '../../../styles/token-usage';

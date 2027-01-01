@@ -1,4 +1,4 @@
-import { signOutEndpoint, type SignedOut } from '@qando/contracts';
+import { signOutEndpoint, type SignedOut } from '@qando/contracts/auth';
 import { Router, type Response } from 'express';
 import { routePath } from '../../http/route-path.js';
 import { sessionOriginCheck, type Sessions } from '../../http/session.js';

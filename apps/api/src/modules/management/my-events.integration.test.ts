@@ -1,4 +1,4 @@
-import type { MyEvent } from '@qando/contracts';
+import type { MyEvent } from '@qando/contracts/management';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';

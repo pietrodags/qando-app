@@ -1,13 +1,15 @@
 import {
   optionSchema,
   publicEventSchema,
-  resultsOptionSchema,
-  resultsSchema,
   voterIdentitySchema,
   type PublicEvent,
+} from '@qando/contracts/public-events';
+import {
+  resultsOptionSchema,
+  resultsSchema,
   type Results,
   type ResultsOption,
-} from '@qando/contracts';
+} from '@qando/contracts/results';
 import { z } from 'zod';
 import type { ManagedEvents } from '../management/managed-events.js';
 import { readOrganizerEvent, type EventResults } from '../results/read-results.js';

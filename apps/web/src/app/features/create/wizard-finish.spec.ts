@@ -7,7 +7,8 @@ import {
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { googleSignInFailed, managementTokenSchema, signedInMark } from '@qando/contracts';
+import { managementTokenSchema } from '@qando/contracts';
+import { googleSignInFailed, signedInMark } from '@qando/contracts/auth';
 import type { VoterIdentity } from '@qando/domain';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';

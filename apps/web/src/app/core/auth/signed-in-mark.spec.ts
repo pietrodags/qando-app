@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { CanMatchFn } from '@angular/router';
-import { signedInMark } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
 import { currentSignIn, unmarkedOnly } from './signed-in-mark';
 
 describe('unmarkedOnly', () => {

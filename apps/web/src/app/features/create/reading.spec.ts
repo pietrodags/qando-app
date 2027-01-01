@@ -1,4 +1,4 @@
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { NO_DATES } from './date-selection';
 import { type HalfOfDay, markingOf, timesLeftOut } from './reading';
 

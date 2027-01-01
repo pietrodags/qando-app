@@ -12,7 +12,7 @@ import {
   afterNextRender,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { Session } from '../../core/auth/session';
 import { markedSignedIn } from '../../core/auth/signed-in-mark';
 import { SignOut } from '../../core/auth/sign-out';

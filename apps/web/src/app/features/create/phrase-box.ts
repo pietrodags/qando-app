@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { PageFocus } from '../../shared/ui/page-focus';
 import type { DateSelection } from './date-selection';
 import { Dictation } from './dictation';

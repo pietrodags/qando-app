@@ -1,15 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Service, inject } from '@angular/core';
+import { voteTokenSchema } from '@qando/contracts';
 import {
   accountVoteEndpoint,
   castVoteEndpoint,
   confirmEmailEndpoint,
   editVoteEndpoint,
   myVoteEndpoint,
-  voteTokenSchema,
   type CastVoteBody,
   type MyVote,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { sameVoterName } from '@qando/domain';
 import { ApiClient, type ApiRequest } from '../../core/api/api-client';
 import { apiError } from '../../core/api/api-resource';

@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Option, ResultsOption } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
+import type { ResultsOption } from '@qando/contracts/results';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { ResultsChart } from './results-chart';

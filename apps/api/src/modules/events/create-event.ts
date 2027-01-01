@@ -1,4 +1,4 @@
-import type { EventCreated } from '@qando/contracts';
+import type { EventCreated } from '@qando/contracts/management';
 import {
   organizerNameProblem,
   validateNewEvent,

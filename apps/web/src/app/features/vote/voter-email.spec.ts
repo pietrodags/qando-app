@@ -6,7 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { type WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { type MyVote, type SignedInAccount, signedInMark } from '@qando/contracts';
+import { type SignedInAccount, signedInMark } from '@qando/contracts/auth';
+import { type MyVote } from '@qando/contracts/public-events';
 import { Session } from '../../core/auth/session';
 import { VoterEmail } from './voter-email';
 

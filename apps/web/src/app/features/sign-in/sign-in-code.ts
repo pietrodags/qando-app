@@ -1,6 +1,6 @@
 import { Component, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { sendSignInCodeEndpoint, signInEndpoint } from '@qando/contracts';
+import { sendSignInCodeEndpoint, signInEndpoint } from '@qando/contracts/auth';
 import { ApiClient } from '../../core/api/api-client';
 import { Session } from '../../core/auth/session';
 import { type CodeActions, type CodeFollowUp, CodeStep } from '../../shared/ui/code-step';

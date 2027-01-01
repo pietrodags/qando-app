@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';

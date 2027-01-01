@@ -1,4 +1,5 @@
-import { dateInterpretationEndpoint, successBodyOf } from '@qando/contracts';
+import { successBodyOf } from '@qando/contracts';
+import { dateInterpretationEndpoint } from '@qando/contracts/date-interpretations';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';

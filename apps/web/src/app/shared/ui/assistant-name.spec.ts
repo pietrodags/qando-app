@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import type { ConnectingApplication } from '@qando/contracts';
+import type { ConnectingApplication } from '@qando/contracts/auth';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { AssistantName } from './assistant-name';

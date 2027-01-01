@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 import { describe, expect, it } from 'vitest';
 import { revisions, type Answer } from '../../test/assistant.js';

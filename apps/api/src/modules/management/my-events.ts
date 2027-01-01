@@ -1,4 +1,4 @@
-import { myEventsEndpoint, myEventsSchema, type MyEvent } from '@qando/contracts';
+import { myEventsEndpoint, myEventsSchema, type MyEvent } from '@qando/contracts/management';
 import { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { routePath } from '../../http/route-path.js';

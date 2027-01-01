@@ -1,13 +1,13 @@
+import { type ErrorResponse } from '@qando/contracts';
 import {
   castVoteEndpoint,
   editVoteEndpoint,
   myVoteEndpoint,
-  type ErrorResponse,
   type MyVote,
   type VoterIdentity,
   type VoteCast,
   type VoteProblemDetail,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import {
   currentState,
   validateVote,

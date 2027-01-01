@@ -11,7 +11,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { googleEmailNotVouched, googleSignInEndpoint, googleSignInFailed } from '@qando/contracts';
+import {
+  googleEmailNotVouched,
+  googleSignInEndpoint,
+  googleSignInFailed,
+} from '@qando/contracts/auth';
 import { ApiClient } from '../../core/api/api-client';
 import { requestFailure, waiting } from '../../core/api/request-failure';
 import { WholeNavigation } from '../../core/auth/whole-navigation';

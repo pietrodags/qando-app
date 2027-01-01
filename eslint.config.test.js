@@ -70,6 +70,51 @@ it.each(["import express from 'express';", "export const load = () => import('pg
   },
 );
 
+describe('contracts in what every page of the web downloads first', () => {
+  const sharedByPages = [
+    'apps/web/src/app/app.routes.ts',
+    'apps/web/src/app/core/auth/session.ts',
+    'apps/web/src/app/shared/ui/code-step.ts',
+  ];
+  const ofPages = [
+    "import { managedEventEndpoint } from '@qando/contracts/management';",
+    "import { resultsEndpoint } from '@qando/contracts/results';",
+    "export * from '@qando/contracts/public-events';",
+  ];
+
+  async function contractImports(code, filePath) {
+    const [result] = await eslint.lintText(`${code}\nexport {};\n`, { filePath });
+    return result.messages.filter(
+      ({ fatal, ruleId }) => fatal || ruleId === 'no-restricted-imports',
+    );
+  }
+
+  describe.each(sharedByPages)('%s', (filePath) => {
+    it.each(ofPages)('rejects %s', async (code) => {
+      expect(await contractImports(code, filePath)).toHaveLength(1);
+    });
+
+    it.each([
+      "import { urlOf } from '@qando/contracts';",
+      "import { sessionEndpoint } from '@qando/contracts/auth';",
+    ])('allows %s', async (code) => {
+      expect(await contractImports(code, filePath)).toEqual([]);
+    });
+
+    it('still rejects the whole of CommonModule', async () => {
+      const code = "import { CommonModule } from '@angular/common';";
+      expect(await contractImports(code, filePath)).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    'apps/web/src/app/features/manage/manage-page.ts',
+    'apps/web/src/app/core/auth/session.spec.ts',
+  ])('leaves a page and the tests free to use them: %s', async (filePath) => {
+    for (const code of ofPages) expect(await contractImports(code, filePath)).toEqual([]);
+  });
+});
+
 describe('Angular practices in the web', () => {
   const componentFile = 'apps/web/src/app/features/vote/vote-page.ts';
   const templateFile = 'apps/web/src/app/features/vote/vote-days.html';

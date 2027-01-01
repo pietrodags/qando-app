@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { PublicEvent } from '@qando/contracts';
+import type { PublicEvent } from '@qando/contracts/public-events';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { installHeights } from '../../../test/heights';
 import { installTestScreen } from '../../../test/media-queries';

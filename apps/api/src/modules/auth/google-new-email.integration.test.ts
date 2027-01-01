@@ -1,4 +1,4 @@
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { closingInstant, type NewEvent } from '@qando/domain';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';

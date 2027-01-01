@@ -1,4 +1,5 @@
-import type { CodeNotDeliveredBody, RateLimitedBody, SignInCodeSent } from '@qando/contracts';
+import type { RateLimitedBody } from '@qando/contracts';
+import type { CodeNotDeliveredBody, SignInCodeSent } from '@qando/contracts/auth';
 import type { Response } from 'express';
 import { quota } from '../../http/quota.js';
 import { answerRateLimited } from '../../http/rate-limit.js';

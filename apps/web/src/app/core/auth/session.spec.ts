@@ -1,4 +1,4 @@
-import { signedInMark } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

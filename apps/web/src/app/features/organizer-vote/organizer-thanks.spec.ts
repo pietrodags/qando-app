@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { ShareLinks } from '../../shared/ui/share-links';
 import { By } from '@angular/platform-browser';

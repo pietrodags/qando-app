@@ -1,6 +1,8 @@
 import { createDocument, type ZodOpenApiObject, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { endpoints } from './endpoints.js';
 
+export { endpoints };
+
 type OpenApiDocument = ReturnType<typeof createDocument>;
 
 export function createOpenApiDocument(): OpenApiDocument {

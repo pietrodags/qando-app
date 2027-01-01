@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { connectorPath } from '@qando/contracts';
+import { connectorPath } from '@qando/contracts/auth';
 import { Router } from 'express';
 import { describeError, type ErrorLog } from '../../http/error-boundary.js';
 import { noStore } from '../../http/no-store.js';

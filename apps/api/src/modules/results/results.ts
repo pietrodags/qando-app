@@ -1,4 +1,5 @@
-import { resultsEndpoint, resultsSchema, type ErrorResponse, type Results } from '@qando/contracts';
+import { type ErrorResponse } from '@qando/contracts';
+import { resultsEndpoint, resultsSchema, type Results } from '@qando/contracts/results';
 import { Router, type Response } from 'express';
 import { routePath } from '../../http/route-path.js';
 import { readResults, type EventResults } from './read-results.js';

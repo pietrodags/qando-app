@@ -3,7 +3,7 @@ import {
   type EventCreated,
   type EventProblem,
   type EventRejectedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/management';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';

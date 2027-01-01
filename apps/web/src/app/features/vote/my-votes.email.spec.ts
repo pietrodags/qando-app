@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { CastVoteBody, MyVote } from '@qando/contracts';
+import type { CastVoteBody, MyVote } from '@qando/contracts/public-events';
 import { type EmailVote, MyVotes } from './my-votes';
 
 const vote: CastVoteBody = { name: 'Eva', votes: { a: 'available', b: 'preferred' } };

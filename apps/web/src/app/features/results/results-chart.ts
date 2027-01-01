@@ -1,6 +1,6 @@
 import { Component, inject, input, linkedSignal, type Signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { ResultsOption } from '@qando/contracts';
+import type { ResultsOption } from '@qando/contracts/results';
 import { ComeAndGo, Reorder } from '../../shared/ui/motion';
 import { NameList } from './name-list';
 import { OptionLabels } from './option-labels';

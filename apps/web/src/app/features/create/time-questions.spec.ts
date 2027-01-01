@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { literalValues } from '../../../styles/token-usage';

@@ -7,7 +7,9 @@ import {
 import { Component } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { type EventCreated, managementTokenSchema, signedInMark } from '@qando/contracts';
+import { managementTokenSchema } from '@qando/contracts';
+import { signedInMark } from '@qando/contracts/auth';
+import { type EventCreated } from '@qando/contracts/management';
 import { ManagementTokens } from '../../core/auth/management-tokens';
 import { Session } from '../../core/auth/session';
 import { SignOut } from '../../core/auth/sign-out';

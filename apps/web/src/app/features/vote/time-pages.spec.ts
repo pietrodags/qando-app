@@ -1,4 +1,4 @@
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import { allAvailable } from './answers';
 import { timePages } from './time-pages';
 

@@ -1,4 +1,4 @@
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import type { ManagedEvents, ManagementRefusal } from '../management/managed-events.js';
 import { readManagedEvent } from '../management/read-managed-event.js';
 import { texts } from './texts.js';

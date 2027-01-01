@@ -1,4 +1,8 @@
-import { changeNameEndpoint, type NameRejectedBody, type SignedInAccount } from '@qando/contracts';
+import {
+  changeNameEndpoint,
+  type NameRejectedBody,
+  type SignedInAccount,
+} from '@qando/contracts/auth';
 import { organizerNameProblem } from '@qando/domain';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';

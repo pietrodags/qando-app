@@ -1031,7 +1031,7 @@ Entry points (no exports): `main.ts` starts the API on `PORT` with `DATABASE_URL
 
 **Summary:** Web app (Angular 22).
 
-**Purpose:** The pages people use. Calls the API under `/api` (proxied to `localhost:3000` locally) with the types of the contract. A page opens in two downloads: first what every page shares (Angular, the header and the background, the Spanish catalogue, and Zod with the contract), then the page's own code, which `appRoutes` loads apart. The first stops the build when it passes 700 kB uncompressed (`angular.json`).
+**Purpose:** The pages people use. Calls the API under `/api` (proxied to `localhost:3000` locally) with the types of the contract. A page opens in two downloads: first what every page shares (Angular, the header and the background, the Spanish catalogue, and Zod with the contract's shared part and its sign-in and account endpoints), then the page's own code, which `appRoutes` loads apart. The first stops the build when it passes 700 kB uncompressed (`angular.json`).
 
 **Contents:** `src/`, `public/`; `angular.json`, `proxy.conf.json` (sends `/api`, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, each with or without a path after it, to the local API, as `render.yaml` does on Render), the Vitest and Stryker settings, and the mutation testing's test runner (`stryker-spec-files.mjs`: StrykerJS's Vitest runner reporting each test in the spec file it is written in, so an incremental run reuses the results of the tests whose spec did not change).
 
@@ -1852,7 +1852,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Summary:** Endpoints, Zod schemas and OpenAPI generation.
 
-**Purpose:** The machinery every endpoint uses, the shared error bodies, the calendar values endpoints share, and the list of endpoints. `index.ts` re-exports everything the applications import.
+**Purpose:** The machinery every endpoint uses, the shared error bodies, the tokens and the calendar values endpoints share, and the list of endpoints. The package has one entry for what all share, `@qando/contracts` (`index.ts`), one for each folder (`@qando/contracts/management`, its `index.ts`), and `@qando/contracts/openapi` (`openapi.ts`: the document and the list of endpoints). There is no entry with everything: the web's bundler puts all that an entry names where any of it is used, so each page would download every other page's contract. What every page of the web downloads first takes only `@qando/contracts` and `@qando/contracts/auth` (a lint rule, `eslint.config.js`).
 
 **Contents:** `auth/`, `date-interpretations/`, `health/`, `management/`, `public-events/`, `results/`; the files below.
 
@@ -1868,12 +1868,13 @@ These helpers are used only by the tests; they never reach the app bundle.
 | `internalErrorSchema`, `validationFailedSchema`, `fieldProblemSchema`, `unauthenticatedSchema`, `rateLimitedSchema`, `rateLimitedResponse`, `foreignPageSchema`, `ForeignPageBody`, `foreignPageResponse` (`error.ts`) | The shared error answers: `500`, `400` naming each broken part (never its value), `401` without any credential, `429`, and `403 FORBIDDEN` to a request only qando's pages may send (signing in, reading a date phrase, confirming a voter's email) from a page of another site, or without `Origin`, session or not.                                                                                                                                                                                               |
 | `InternalErrorBody`, `ValidationFailedBody`, `FieldProblem`, `RateLimitedBody` (`error.ts`)                                                                                                                            | The types of those bodies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `calendarDate`, `clockTime`, `timeZoneName` (`calendar-values.ts`)                                                                                                                                                     | The schemas of a calendar date (`YYYY-MM-DD`) and of a wall-clock time (`HH:MM`, 00:00 to 23:59), both with no zone: the schema that carries one says where it is read; and of an IANA time zone the runtime knows, never an offset such as `-02:00` (the runtime takes it, PostgreSQL reads it with the opposite sign). Used inside the contract (`packages/contracts/src/public-events`, `packages/contracts/src/date-interpretations`, `packages/contracts/src/management`); `index.ts` does not re-export them. |
+| `managementTokenSchema`, `voteTokenSchema` (`capability-tokens.ts`) | The formats of the token that manages one event and of the one that reads and edits one vote. |
 | `endpoints` (`endpoints.ts`)                                                                                                                                                                                           | Every endpoint the API serves; the OpenAPI document lists exactly these.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `createOpenApiDocument()` (`openapi.ts`)                                                                                                                                                                               | Builds the OpenAPI document from the endpoints' schemas.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 **Depends on:** —
 
-**Used by:** `apps/api/src`, `apps/api/src/http`, `apps/api/src/modules`, `apps/web/src/app/core/api`, `tools/demo-votes/src`.
+**Used by:** `apps/api/src`, `apps/api/src/http`, `apps/api/src/modules`, `apps/web/src/app/core/api`, `tools/demo-votes/src`, `apps/web/src/app/core/auth`, `apps/web/src/app/features/vote`.
 
 ### `packages/contracts/src/auth`
 
@@ -1930,7 +1931,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** `packages/contracts/src`.
 
-**Used by:** `apps/api/src/http`, `apps/api/src/modules/auth`, `apps/api/src/modules/connector`, `apps/api/src/modules/participations`, `apps/api/src/retention`, `packages/contracts/src/public-events`, `apps/web/src/app/core/api`, `apps/web/src/app/core/auth`, `apps/web/src/app/core/layout`, `apps/web/src/app/features/connect`, `apps/web/src/app/features/connected-apps`.
+**Used by:** `apps/api/src/http`, `apps/api/src/modules/auth`, `apps/api/src/modules/connector`, `apps/api/src/modules/participations`, `apps/api/src/retention`, `packages/contracts/src/public-events`, `apps/web/src/app/core/api`, `apps/web/src/app/core/auth`, `apps/web/src/app/core/layout`, `apps/web/src/app/features/connect`, `apps/web/src/app/features/connected-apps`, `packages/contracts/src/management`, `apps/web/src/app/features/create`, `apps/web/src/app/features/sign-in`, `apps/web/src/app/features/vote`, `apps/web/src/app/shared/ui`.
 
 ### `packages/contracts/src/date-interpretations`
 
@@ -1948,7 +1949,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** `packages/contracts/src`.
 
-**Used by:** `apps/api/src/modules/date-interpretations`.
+**Used by:** `apps/api/src/modules/date-interpretations`, `apps/api/src/modules/connector`, `apps/web/src/app/features/create`.
 
 ### `packages/contracts/src/health`
 
@@ -1980,7 +1981,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 | `managedEventEndpoint` (`managed-event.ts`)                                                                        | `GET /api/events/{id}`: `200`, `400`, `401`, `403`, `410`, `429`, `500`.                                                                                                                                                                                                                            |
 | `managedEventSchema`, `ManagedEvent` (`managed-event.ts`)                                                          | The event as its organizer manages it: title, time zone, deadline, current state, options, confirmed option, `voterIdentity`, `voters`, `organizerVote` (the organizer's own, null when there is none), `recommendedOptionIds`, the participation and results IDs and `emails`, the emails queued to the organizer, the summary first (one never queued is not listed).              |
 | `emailTypeSchema`, `EmailType`, `emailStateSchema`, `EmailState` (`managed-event.ts`)                              | An email's type (`summary`, `voting-closed`) and state: `{ type, status: 'sent', sentAt }`, otherwise `{ type, status: 'scheduled' \| 'pending' \| 'failed' }` (`scheduled`: "voting closed" waiting for voting to close).                                                                          |
-| `managementHeadersSchema`, `managementTokenSchema` (`managed-event.ts`)                                            | The token header and its format.                                                                                                                                                                                                                                                                    |
+| `managementHeadersSchema` (`managed-event.ts`)                                            | The header with the management token.                                                                                                                                                                                                                                                                    |
 | `managementForbiddenSchema` (`managed-event.ts`)                                                                   | `403 FORBIDDEN`: the credential does not manage this event.                                                                                                                                                                                                                                         |
 | `myEventsEndpoint` (`my-events.ts`)                                                                                | `GET /api/me/events`, with the session alone: `200`, `401`, `500`.                                                                                                                                                                                                                                  |
 | `myEventsSchema`, `myEventSchema`, `MyEvent` (`my-events.ts`)                                                      | "Mis eventos": the account's events, newest first, each with its participation ID (`id`), title, current state, deadline, how many people have voted (`voters`, a whole number, 0 or more) and creation instant.                                                                                    |
@@ -2011,7 +2012,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** `packages/contracts/src`, `packages/contracts/src/public-events`.
 
-**Used by:** `apps/api/src/modules/connector`, `apps/api/src/modules/events`, `apps/api/src/modules/management`, `apps/web/src/app/features/create`, `apps/web/src/app/features/manage`, `apps/web/src/app/features/my-events`, `apps/web/src/app/features/organizer-vote`.
+**Used by:** `apps/api/src/modules/connector`, `apps/api/src/modules/events`, `apps/api/src/modules/management`, `apps/web/src/app/features/create`, `apps/web/src/app/features/manage`, `apps/web/src/app/features/my-events`, `apps/web/src/app/features/organizer-vote`, `apps/api/src`.
 
 ### `packages/contracts/src/public-events`
 
@@ -2030,7 +2031,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 | `optionIdSchema` (`public-event.ts`)                                                                                                                              | An option's ID as a request names it (a confirmation, the IDs an edit started from): a UUID in either letter case, read in lower case as stored. |
 | `eventNotFoundSchema`, `eventCancelledSchema` (`public-event.ts`)                                                                                                 | `404 NOT_FOUND`; `410 EVENT_CANCELLED` with the title.                                                                                           |
 | `castVoteEndpoint` (`cast-vote.ts`)                                                                                                                               | `POST /api/public/events/{id}/participations` with `X-Vote-Token`: stores a vote; a repeated token gets the ID of its first vote, which stays as it was, with `repeated: true`. `403` when the event asks for an email and the token has confirmed none. |
-| `castVoteBodySchema`, `CastVoteBody`, `castVoteHeadersSchema`, `voteCastSchema`, `VoteCast`, `voteStateSchema`, `voteTokenSchema` (`cast-vote.ts`)                | The vote sent (name and one state per option, the new token in `X-Vote-Token`), its answer, the states and the token format.                     |
+| `castVoteBodySchema`, `CastVoteBody`, `castVoteHeadersSchema`, `voteCastSchema`, `VoteCast`, `voteStateSchema` (`cast-vote.ts`)                | The vote sent (name and one state per option, the new token in `X-Vote-Token`), its answer and the states.                     |
 | `voteProblemSchema`, `VoteProblemDetail`, `voteRuleProblemSchemas`, `voteRejectedSchema`, `votingClosedSchema` (`cast-vote.ts`)                                   | Why a vote was refused: `400 VALIDATION_FAILED` with every problem, `409 VOTING_CLOSED`.                                                         |
 | `voteConflictSchema` (`cast-vote.ts`)                                                                                                                             | The `409` of an edited vote: `VOTING_CLOSED`, or `OPTIONS_CHANGED` when it answers an option the event no longer has.                            |
 | `castConflictSchema`, `alreadyVotedSchema` (`cast-vote.ts`) | The `409` of a new vote: those of an edited one, or `ALREADY_VOTED` when the email the token has confirmed has a vote in the event, cast with another token; this token reads and edits it. |
@@ -2046,7 +2047,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** `packages/contracts/src`, `packages/contracts/src/auth`.
 
-**Used by:** `apps/api/src/db`, `apps/api/src/seed`, `apps/api/src/modules/public-events`, `apps/api/src/modules/participations`, `packages/contracts/src/results`, `packages/contracts/src/management`, `apps/web/src/app/features/vote`.
+**Used by:** `apps/api/src/db`, `apps/api/src/seed`, `apps/api/src/modules/public-events`, `apps/api/src/modules/participations`, `packages/contracts/src/results`, `packages/contracts/src/management`, `apps/web/src/app/features/vote`, `apps/api/src`, `apps/api/src/modules/connector`, `apps/api/src/modules/management`, `apps/api/src/modules/results`, `apps/api/src/test`, `apps/web/src/app/features/create`, `apps/web/src/app/features/manage`, `apps/web/src/app/features/results`, `tools/demo-votes/src`.
 
 ### `packages/contracts/src/results`
 
@@ -2064,7 +2065,7 @@ These helpers are used only by the tests; they never reach the app bundle.
 
 **Depends on:** `packages/contracts/src`, `packages/contracts/src/public-events`.
 
-**Used by:** `apps/api/src/modules/results`, `apps/web/src/app/features/results`.
+**Used by:** `apps/api/src/modules/results`, `apps/web/src/app/features/results`, `apps/api/src`, `apps/api/src/modules/connector`.
 
 ### `packages/date-reader`
 

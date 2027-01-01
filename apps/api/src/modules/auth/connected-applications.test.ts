@@ -1,4 +1,4 @@
-import type { ConnectedApplication } from '@qando/contracts';
+import type { ConnectedApplication } from '@qando/contracts/auth';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';

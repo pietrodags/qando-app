@@ -1,7 +1,7 @@
 import { ErrorHandler } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { PublicEvent } from '@qando/contracts';
+import type { PublicEvent } from '@qando/contracts/public-events';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { literalValues } from '../../../styles/token-usage';
 import { VoteWelcome } from './vote-welcome';

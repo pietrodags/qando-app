@@ -15,7 +15,8 @@ import {
 import { FormField, disabled, form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { ManagedEvent, Option } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
+import type { Option } from '@qando/contracts/public-events';
 import { confirmationNotes, type ConfirmationNote } from '@qando/domain';
 import type { RequestFailure } from '../../core/api/request-failure';
 import { Dialog } from '../../shared/ui/dialog';

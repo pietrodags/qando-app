@@ -1,4 +1,5 @@
-import { proposedOptionSchema, type ManagedEvent, type Option } from '@qando/contracts';
+import { proposedOptionSchema, type ManagedEvent } from '@qando/contracts/management';
+import { type Option } from '@qando/contracts/public-events';
 import { confirmationNotes, sameOption, type DecisionFacts } from '@qando/domain';
 import { z } from 'zod';
 import { confirmAsAsked } from '../management/confirm-option.js';

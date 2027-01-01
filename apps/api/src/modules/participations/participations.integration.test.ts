@@ -1,4 +1,4 @@
-import type { VoteCast } from '@qando/contracts';
+import type { VoteCast } from '@qando/contracts/public-events';
 import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';

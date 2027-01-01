@@ -1,7 +1,7 @@
 // Every word the tool prints, in Spanish, the language of the demonstrations: another language
 // is another module like this one. The words of the votes are the voting page's own.
 
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 
 const stateWords: Readonly<Record<VoteState, string>> = {

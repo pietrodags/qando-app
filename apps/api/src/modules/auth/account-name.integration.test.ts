@@ -1,4 +1,4 @@
-import type { SignedInAccount } from '@qando/contracts';
+import type { SignedInAccount } from '@qando/contracts/auth';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import request from 'supertest';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Option, VoteCast } from '@qando/contracts';
+import type { Option, VoteCast } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';

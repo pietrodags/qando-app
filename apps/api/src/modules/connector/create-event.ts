@@ -1,4 +1,5 @@
-import { createEventBodySchema, proposedOptionSchema, voterIdentitySchema } from '@qando/contracts';
+import { createEventBodySchema, proposedOptionSchema } from '@qando/contracts/management';
+import { voterIdentitySchema } from '@qando/contracts/public-events';
 import {
   onQuarter,
   type NewEventProblem,

@@ -13,7 +13,7 @@ import {
   type ConnectedApplication,
   connectedApplicationsEndpoint,
   disconnectApplicationEndpoint,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import { ApiClient } from '../../core/api/api-client';
 import { apiError, apiResource } from '../../core/api/api-resource';
 import { signInAgainOnceEnded } from '../../core/auth/session-ended';

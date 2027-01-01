@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { ManagedEvent } from '@qando/contracts';
+import type { ManagedEvent } from '@qando/contracts/management';
 import { sameVoterName } from '@qando/domain';
 import { requestFailure } from '../../core/api/request-failure';
 import { Session } from '../../core/auth/session';

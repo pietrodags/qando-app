@@ -5,7 +5,7 @@
  * `lifetime`.
  */
 
-import type { DateInterpretation } from '@qando/contracts';
+import type { DateInterpretation } from '@qando/contracts/date-interpretations';
 import type { VoteState } from '@qando/domain';
 import { zoneCity } from '../../email/date-labels.js';
 

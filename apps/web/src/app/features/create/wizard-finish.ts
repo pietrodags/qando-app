@@ -20,11 +20,11 @@ import {
 import { FormField, FormRoot, form, submit, validate } from '@angular/forms/signals';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  createEventEndpoint,
   sendSignInCodeEndpoint,
   signInCodeBodySchema,
   type SignedInAccount,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
+import { createEventEndpoint } from '@qando/contracts/management';
 import {
   NOTE_MAX_LENGTH,
   type ProposedOption,

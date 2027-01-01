@@ -1,8 +1,8 @@
+import { type ValidationFailedBody } from '@qando/contracts';
 import {
   dateInterpretationEndpoint,
   type DateInterpretation,
-  type ValidationFailedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/date-interpretations';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { rollingHourLimit } from '../../http/rate-limit.js';

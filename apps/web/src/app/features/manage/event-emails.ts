@@ -12,7 +12,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { EmailState, EmailType, ManagedEvent } from '@qando/contracts';
+import type { EmailState, EmailType, ManagedEvent } from '@qando/contracts/management';
 import { Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { clockAt, longDate } from '../vote/display';

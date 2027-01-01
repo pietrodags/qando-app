@@ -1,9 +1,9 @@
+import { type ValidationFailedBody } from '@qando/contracts';
 import {
   connectingApplicationEndpoint,
   type ConnectingApplication,
   type ConnectionRequestExpiredBody,
-  type ValidationFailedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';

@@ -8,6 +8,7 @@ import {
   tooManyAttemptsSchema,
   wrongCodeSchema,
 } from '../auth/sign-in.js';
+import { voteTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -18,7 +19,7 @@ import {
   unauthenticatedSchema,
   validationFailedSchema,
 } from '../error.js';
-import { castVoteEndpoint, voteTokenSchema, votingClosedSchema } from './cast-vote.js';
+import { castVoteEndpoint, votingClosedSchema } from './cast-vote.js';
 import { myVoteSchema } from './my-vote.js';
 import { eventCancelledSchema, eventNotFoundSchema } from './public-event.js';
 

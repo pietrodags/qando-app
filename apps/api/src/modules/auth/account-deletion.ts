@@ -1,3 +1,4 @@
+import { type RateLimitedBody } from '@qando/contracts';
 import {
   deleteAccountEndpoint,
   sendDeletionCodeEndpoint,
@@ -5,8 +6,7 @@ import {
   type AccountDeletionRefusedBody,
   type CodeNotDeliveredBody,
   type DeletionCodeSent,
-  type RateLimitedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';

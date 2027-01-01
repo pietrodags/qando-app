@@ -1,3 +1,4 @@
+import { type ValidationFailedBody } from '@qando/contracts';
 import {
   connectedApplicationsEndpoint,
   connectedApplicationsSchema,
@@ -5,8 +6,7 @@ import {
   type ConnectedApplication,
   type ConnectionNotFoundBody,
   type Disconnected,
-  type ValidationFailedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';

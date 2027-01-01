@@ -19,7 +19,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { zoneCity } from './display';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { Option } from '@qando/contracts';
+import type { Option } from '@qando/contracts/public-events';
 import type { VoteState } from '@qando/domain';
 import { ColumnHeader } from '../../shared/ui/column-header';
 import { Dialog } from '../../shared/ui/dialog';

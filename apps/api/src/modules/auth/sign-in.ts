@@ -1,13 +1,12 @@
+import { type RateLimitedBody, type ValidationFailedBody } from '@qando/contracts';
 import {
   sendSignInCodeEndpoint,
   signInEndpoint,
   type CodeNotDeliveredBody,
-  type RateLimitedBody,
   type SignedIn,
   type SignInCodeSent,
   type SignInRefusedBody,
-  type ValidationFailedBody,
-} from '@qando/contracts';
+} from '@qando/contracts/auth';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { requestLimit } from '../../http/rate-limit.js';

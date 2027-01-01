@@ -1,4 +1,4 @@
-import { changeDeadlineBodySchema } from '@qando/contracts';
+import { changeDeadlineBodySchema } from '@qando/contracts/management';
 import type { DeadlineProblem } from '@qando/domain';
 import { z } from 'zod';
 import { changeDeadline } from '../management/change-deadline.js';

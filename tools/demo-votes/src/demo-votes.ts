@@ -4,15 +4,14 @@
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
+import { errorResponseOf, urlOf } from '@qando/contracts';
 import {
   castVoteEndpoint,
-  errorResponseOf,
   publicEventEndpoint,
   publicEventSchema,
-  urlOf,
   type Option,
   type PublicEvent,
-} from '@qando/contracts';
+} from '@qando/contracts/public-events';
 import { isValidVoterName, sameVoterName } from '@qando/domain';
 
 import { planVotes, type VotePlan } from './plan.ts';

@@ -58,6 +58,18 @@ const wholeZod = {
     "Write `import * as z from 'zod'`: with any other import the web downloads the whole of Zod, with its error messages in every language.",
 };
 
+const wholeCommonModule = {
+  name: '@angular/common',
+  importNames: ['CommonModule'],
+  message: 'Import only the directives and pipes the template uses.',
+};
+
+const contractsOfPages = {
+  regex: '^@qando/contracts/(?!auth$)',
+  message:
+    'Every page downloads this code first, and the whole area with it. What pages share goes in `@qando/contracts`.',
+};
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -142,20 +154,21 @@ export default defineConfig(
       '@angular-eslint/no-uncalled-signals': 'error',
       '@angular-eslint/component-max-inline-declarations': ['error', { template: 30 }],
       '@angular-eslint/relative-url-prefix': 'error',
+      'no-restricted-imports': ['error', { paths: [wholeCommonModule] }],
+    },
+  },
+
+  {
+    files: ['apps/web/src/app/*.ts', 'apps/web/src/app/{core,shared}/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
       'no-restricted-imports': [
         'error',
-        {
-          paths: [
-            {
-              name: '@angular/common',
-              importNames: ['CommonModule'],
-              message: 'Import only the directives and pipes the template uses.',
-            },
-          ],
-        },
+        { paths: [wholeCommonModule], patterns: [contractsOfPages] },
       ],
     },
   },
+
   {
     files: ['apps/web/**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],

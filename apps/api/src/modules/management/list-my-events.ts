@@ -1,4 +1,4 @@
-import type { MyEvent } from '@qando/contracts';
+import type { MyEvent } from '@qando/contracts/management';
 import { currentState } from '@qando/domain';
 import type { ManagedEvents } from './managed-events.js';
 

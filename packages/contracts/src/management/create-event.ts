@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { crossSiteSessionSchema } from '../auth/sign-out.js';
 import { calendarDate, timeZoneName } from '../calendar-values.js';
+import { managementTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -9,7 +10,6 @@ import {
   unauthenticatedSchema,
 } from '../error.js';
 import { optionSchema, voterIdentitySchema } from '../public-events/public-event.js';
-import { managementTokenSchema } from './managed-event.js';
 
 export const proposedOptionSchema = z
   .strictObject({ dates: optionSchema.shape.dates, time: optionSchema.shape.time })

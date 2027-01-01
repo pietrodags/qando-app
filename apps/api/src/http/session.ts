@@ -1,8 +1,5 @@
-import type {
-  CrossSiteSessionBody,
-  ForeignPageBody,
-  unauthenticatedSchema,
-} from '@qando/contracts';
+import type { ForeignPageBody, unauthenticatedSchema } from '@qando/contracts';
+import type { CrossSiteSessionBody } from '@qando/contracts/auth';
 import type { Request, RequestHandler, Response } from 'express';
 import type { z } from 'zod';
 
