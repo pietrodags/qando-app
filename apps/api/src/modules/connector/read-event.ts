@@ -2,7 +2,6 @@ import {
   optionSchema,
   publicEventSchema,
   voterIdentitySchema,
-  type PublicEvent,
 } from '@qando/contracts/public-events';
 import {
   resultsOptionSchema,
@@ -12,7 +11,11 @@ import {
 } from '@qando/contracts/results';
 import { z } from 'zod';
 import type { ManagedEvents } from '../management/managed-events.js';
-import { readOrganizerEvent, type EventResults } from '../results/read-results.js';
+import {
+  readOrganizerEvent,
+  type EventResults,
+  type OrganizerEvent,
+} from '../results/read-results.js';
 import { refusalOf } from './account-event.js';
 import { answersOf, answersSaid, answersSchema, type Answers } from './organizer-vote.js';
 import { texts } from './texts.js';
@@ -41,7 +44,7 @@ const readSchema = z.object({
   votingLink: z.url(),
   event: describedAs(
     z.object({
-      // `readOrganizerEvent` does not read it, and its absence would say that anybody votes.
+      // No answer has it, and its absence would say that anybody votes.
       ...publicEventSchema.omit({ hasVoterList: true }).shape,
       voterIdentity: describedAs(z.enum(voterIdentitySchema.options), voterIdentitySchema),
       // An application may check the answer against the list of tools it read long ago, which
@@ -99,7 +102,7 @@ export function readEventTool(
 }
 
 function eventSaid(
-  event: PublicEvent,
+  event: OrganizerEvent,
   organizerVote: Answers | null,
   results: Results,
   votingLink: string,

@@ -155,6 +155,18 @@ describe('casting a vote in an event with a list of who votes', () => {
     expect(participations).toEqual([]);
   });
 
+  it.each([
+    ['voting has closed', { votes }, '2026-07-02T08:00:00Z'],
+    ['the vote breaks the rules', { votes: {} }, '2026-06-15T08:00:00Z'],
+  ])('says so, before anything else, when %s too', async (_case, body, now) => {
+    const { cast } = setUp({ now });
+
+    const response = await cast(nobodysToken, body);
+
+    expect(response.status).toBe(403);
+    expect(errorOf(response).code).toBe('NOT_ON_THE_LIST');
+  });
+
   it('takes none with the token of a vote of another event, for the same reason', async () => {
     const elsewhere = { ...pietrosVote, eventId: 'viaje' };
     const { participations, cast } = setUp({ stored: [elsewhere] });
@@ -286,6 +298,16 @@ describe('editing a vote of an event with a list of who votes', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ name: 'Ana', votes: otherVotes });
     expect(participations).toEqual([{ ...anasVote, votes: otherVotes }]);
+  });
+
+  it('leaves the vote as it was once voting has closed', async () => {
+    const { participations, edit } = setUp({ stored: [anasVote], now: '2026-07-02T08:00:00Z' });
+
+    const response = await edit(ana.token, { votes: otherVotes });
+
+    expect(response.status).toBe(409);
+    expect(errorOf(response).code).toBe('VOTING_CLOSED');
+    expect(participations).toEqual([anasVote]);
   });
 
   it('answers 403 to whoever has not voted, and stores nothing', async () => {

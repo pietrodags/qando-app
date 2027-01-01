@@ -43,7 +43,6 @@ export interface StoredParticipation {
   readonly byOrganizer: boolean;
 }
 
-/** A person on an event's list of who votes. */
 export interface EventVoter {
   readonly id: string;
   readonly name: string;
@@ -65,7 +64,7 @@ export interface Ballot {
    * close voting, confirm a date or replace the options in between.
    */
   event(publicId: string): Promise<VotingEventLookup>;
-  /** The participation cast with the token that has this hash, in whichever event. */
+  /** The participation stored under this hash, in whichever event: never one of an `EventVoter`. */
   participation(tokenHash: string): Promise<StoredParticipation | undefined>;
   /** The email the token has confirmed, in whichever event. */
   proof(tokenHash: string): Promise<EmailProof | undefined>;
@@ -80,7 +79,7 @@ export interface Ballot {
   ): Promise<StoredParticipation | undefined>;
   /**
    * Answers the ID of the vote. Undefined, with nothing stored, when another send has stored one
-   * meanwhile under the same holder (its hash or its email).
+   * meanwhile under the same holder.
    */
   add(eventId: string, holder: VoteHolder, vote: ValidVote): Promise<string | undefined>;
   /**
@@ -125,7 +124,6 @@ function accept(
     : validation;
 }
 
-/** A person on the list votes under their name there, whatever the request says. */
 const asListed = (input: VoteInput, voter: EventVoter | undefined): VoteInput =>
   voter ? { ...input, name: voter.name } : input;
 
@@ -176,7 +174,6 @@ async function castVote(
   });
 }
 
-/** A token of nobody on the list may still be the one of the organizer's own vote. */
 async function castFromList(
   ballot: ListBallot,
   event: StoredVotingEvent,
@@ -194,7 +191,7 @@ async function castFromList(
   if (accepted.status !== 'valid') return accepted;
   const participationId = await ballot.add(event.id, { voterId: voter.id }, accepted.vote);
   return participationId === undefined
-    ? // Another of their devices has stored it since the look above: this one finds it.
+    ? // Another send of theirs has stored it since the look above: this time it is found.
       castFromList(ballot, event, now, token, input)
     : { status: 'cast', answer: { participationId } };
 }
@@ -206,8 +203,8 @@ function repeatedCast(participation: StoredParticipation, event: StoredVotingEve
 }
 
 /**
- * A token without a vote in the event (none at all, or one of another event) is refused the same
- * way, so it learns nothing about either.
+ * A token of nobody on the event's list and without a vote in the event (none at all, or one of
+ * another event) is refused the same way, so it learns nothing about either.
  */
 async function yourVote(ballot: ListBallot, publicId: string, token: string) {
   const lookup = await ballot.event(publicId);

@@ -435,7 +435,6 @@ export const participations = pgTable(
      * (`voterTokens`).
      */
     editTokenHash: text('edit_token_hash').unique(),
-    /** Whose vote it is in the event's `eventVoters`; null for any other. */
     voterId: uuid('voter_id').unique(),
     /**
      * It may be false for a vote its organizer cast through the participation link: in an event

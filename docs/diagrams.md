@@ -191,7 +191,7 @@ erDiagram
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
 | EVENT | `voter_identity` NOT NULL | Every event says what it asks of its voters. |
 | EVENT | `voter_list_name` only when `voter_identity` is `named` | What says that the event has a list is its name, not its people: with nobody left on it, nobody votes. |
-| EVENT_VOTER | `ON DELETE CASCADE` from `EVENT` | The list goes with the event. That nobody is on it twice is checked by the API, as in VOTER_LIST_PERSON. |
+| EVENT_VOTER | `ON DELETE CASCADE` from `EVENT` | The list goes with the event. Its names have no unique key, as in VOTER_LIST_PERSON. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |
 | OPTION | `end_date > start_date` when set; `end_time > start_time` when set; times only when `end_date` is null; unique (`event_id`, `start_date`, `end_date`, `start_time`, `end_time`) with nulls not distinct; unique (`event_id`, `position`) | No degenerate ranges, times only on single dates, no exact duplicates (a whole day twice counts as a duplicate), one option per position. |

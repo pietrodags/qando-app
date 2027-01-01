@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { events, eventVoters } from '../db/schema.js';
@@ -10,16 +11,14 @@ export interface StoredVoter {
   readonly token: string;
 }
 
-/** Gives the event a list of who votes, in the order of `names`. */
+/** Gives the event a list of who votes, and answers its people in the order of `names`. */
 export async function storeVoters(
   db: Pick<Database, 'update' | 'insert'>,
   eventId: string,
   names: readonly string[],
 ): Promise<StoredVoter[]> {
   await db.update(events).set({ voterListName: 'Familia' }).where(eq(events.id, eventId));
-  const stored = await db
-    .insert(eventVoters)
-    .values(names.map((name) => ({ eventId, name })))
-    .returning({ id: eventVoters.id, name: eventVoters.name });
-  return stored.map((voter) => ({ ...voter, token: testVoterTokens.of(voter.id) }));
+  const people = names.map((name) => ({ id: randomUUID(), name }));
+  await db.insert(eventVoters).values(people.map((person) => ({ ...person, eventId })));
+  return people.map((person) => ({ ...person, token: testVoterTokens.of(person.id) }));
 }

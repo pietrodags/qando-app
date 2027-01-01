@@ -234,7 +234,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
   });
 
   describe('in an event with a list of who votes', () => {
-    /** Ana has voted, and Hugo has not. */
     async function seedListed() {
       const { publicId, eventId, optionIds } = await seedEvent(db, { ...cena, votes: [] });
       const [ana, hugo] = await storeVoters(db, eventId!, ['Ana', 'Hugo']);

@@ -23,7 +23,6 @@ export interface TestParticipation {
   readonly voterId?: string;
 }
 
-/** A person on the list of an event. */
 export interface TestVoter {
   readonly id: string;
   readonly eventId: string;
