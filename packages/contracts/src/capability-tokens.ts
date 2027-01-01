@@ -8,7 +8,6 @@ export const managementTokenSchema = z.string().regex(capabilityToken);
 /**
  * The capability to read and edit one vote. The voting page creates it before the first send, so a
  * repeated send carries the same token and a lost answer never costs the voter the link. The one of
- * a person on an event's list of who votes comes from the API, in a link of their own, and casts
- * their vote too.
+ * a person on an event's list of who votes is worked out by the API, and casts their vote too.
  */
 export const voteTokenSchema = z.string().regex(capabilityToken);

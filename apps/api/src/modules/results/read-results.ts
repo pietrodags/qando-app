@@ -82,7 +82,6 @@ export type OrganizerEventReading =
     }
   | ManagementRefusal;
 
-/** The event, its organizer's vote and its results, from one read. */
 export async function readOrganizerEvent(
   managedEvents: ManagedEvents,
   eventResults: EventResults,
