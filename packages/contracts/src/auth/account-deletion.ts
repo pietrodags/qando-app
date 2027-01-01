@@ -51,7 +51,7 @@ export const accountDeletedSchema = z
   .meta({
     id: 'AccountDeleted',
     description:
-      'The account is deleted with its events, everything under them and what is left of the events it cancelled; its sessions ended and the browser’s cookies cleared.',
+      'The account is deleted with its events, everything under them, what is left of the events it cancelled and its lists of who votes; its sessions ended and the browser’s cookies cleared.',
   });
 
 export type AccountDeleted = z.infer<typeof accountDeletedSchema>;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ManagedEvent } from '@qando/contracts/management';
 import { closingInstant, type NewEvent } from '@qando/domain';
 import { eq } from 'drizzle-orm';
@@ -34,6 +35,7 @@ import { createParticipations } from '../participations/participations-repositor
 import { createNewEvents } from '../events/new-events-repository.js';
 import { actingOrganizer } from '../management/managed-events.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
+import { createVoterLists } from '../voter-lists/voter-lists-repository.js';
 import {
   createAuth,
   emailCodesOf,
@@ -397,6 +399,23 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       refreshTokens: 0,
     });
     expect(await db.$count(users)).toBe(1);
+  });
+
+  it('keeps its lists of who votes, and those of the account it joins', async () => {
+    await signedInCookie(auth, today);
+    const voterLists = createVoterLists(db);
+    const familia = { id: randomUUID(), name: 'Familia', people: [{ name: 'Hugo' }] };
+    const padel = { id: randomUUID(), name: 'Pádel', people: [{ name: 'Marta' }] };
+    const saved = [
+      await voterLists.save(await idOf(before), familia),
+      await voterLists.save(await idOf(today), padel),
+    ];
+
+    await signIn(renamed);
+
+    const kept = await voterLists.of(await idOf(today));
+    expect(kept).toHaveLength(2);
+    expect(kept.map((list) => ({ status: 'saved', list }))).toEqual(expect.arrayContaining(saved));
   });
 
   it('keeps the name of the account it joins when it has none', async () => {

@@ -9,8 +9,17 @@ import * as management from './management/index.js';
 import { endpoints } from './openapi.js';
 import * as publicEvents from './public-events/index.js';
 import * as results from './results/index.js';
+import * as voterLists from './voter-lists/index.js';
 
-const areas = { auth, dateInterpretations, health, management, publicEvents, results };
+const areas = {
+  auth,
+  dateInterpretations,
+  health,
+  management,
+  publicEvents,
+  results,
+  voterLists,
+};
 
 function endpointsIn(entry: object): unknown[] {
   return Object.entries(entry)

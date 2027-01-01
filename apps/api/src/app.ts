@@ -41,6 +41,7 @@ import type { EditPhrase } from './phrase-editor/phrase-editor.js';
 import { publicEventsRouter, type PublicEvents } from './modules/public-events/public-events.js';
 import type { EventResults } from './modules/results/read-results.js';
 import { resultsRouter } from './modules/results/results.js';
+import { voterListsRouter, type VoterLists } from './modules/voter-lists/voter-lists.js';
 
 export interface AppDependencies {
   checkDatabase: DatabaseCheck;
@@ -65,6 +66,7 @@ export interface AppDependencies {
    */
   fingerprintOf: FingerprintOf;
   connectedApplications: ConnectedApplications;
+  voterLists: VoterLists;
   editPhrase: EditPhrase;
   now: () => Date;
   publicUrl: string;
@@ -90,6 +92,7 @@ export function createApp({
   derivationSecret,
   fingerprintOf,
   connectedApplications,
+  voterLists,
   editPhrase,
   now,
   publicUrl,
@@ -110,6 +113,7 @@ export function createApp({
   app.use(accountDeletionRouter(accountDeletion, sessions, now));
   app.use(connectingApplicationRouter(connectionRequests, sessions));
   app.use(connectedApplicationsRouter(connectedApplications, sessions));
+  app.use(voterListsRouter(voterLists, sessions));
   const interpret = phraseInterpreter(editPhrase, now);
   app.use(
     connectorRouter(

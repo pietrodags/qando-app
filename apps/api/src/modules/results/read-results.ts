@@ -1,6 +1,7 @@
 import type { Option, PublicEvent, VoterIdentity } from '@qando/contracts/public-events';
 import type { Results, ResultsOption } from '@qando/contracts/results';
 import {
+  compareNames,
   currentState,
   resultsOf,
   type OptionTally,
@@ -107,8 +108,6 @@ export async function readOrganizerEvent(
   };
 }
 
-const spanish = new Intl.Collator('es');
-
 function resultsOfEvent(event: StoredResultsEvent, at: Date): Results {
   const results = resultsOf(
     event.options.map(({ id }) => id),
@@ -155,7 +154,7 @@ function namesOf(
     const label = labels[at];
     if (label) names[states[optionId] ?? 'unavailable'].push(label);
   });
-  for (const list of Object.values(names)) list.sort(spanish.compare);
+  for (const list of Object.values(names)) list.sort(compareNames);
   return names;
 }
 

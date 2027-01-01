@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, or } from 'drizzle-orm';
-import { accounts, cancelledEvents, events, users } from '../../db/schema.js';
+import { accounts, cancelledEvents, events, users, voterLists } from '../../db/schema.js';
 import { readdressUnsent } from '../../email/outbox.js';
 import { deleteWithTheirAccess } from './delete-account.js';
 import { moveOrganizersVote } from '../participations/organizers-vote-repository.js';
@@ -9,9 +9,9 @@ import type { Queries } from './whole-requests.js';
 
 /**
  * Puts a new account in the place of this one, with `email`, which the caller knows to be the
- * person's today: its Google account, its events, its vote in them and their emails pass to it, and
- * so do the events of another account that has the email, whose place it takes too, and its name if
- * this one has none.
+ * person's today: its Google account, its events, its vote in them, their emails and its lists of
+ * who votes pass to it, and so do the events and the lists of another account that has the email,
+ * whose place it takes too, and its name if this one has none.
  *
  * It is a new one because somebody else may have entered the account with the email it leaves:
  * every session and connection ends, and one a request under way is about to store is refused, as
@@ -74,6 +74,7 @@ export async function moveAccountTo(
       .update(cancelledEvents)
       .set({ ownerId: id })
       .where(inArray(cancelledEvents.ownerId, replaced));
+    await tx.update(voterLists).set({ ownerId: id }).where(inArray(voterLists.ownerId, replaced));
     await deleteWithTheirAccess(tx, replaced);
     await tx.update(users).set({ email }).where(eq(users.id, id));
   });

@@ -3010,6 +3010,222 @@
         }
       }
     },
+    "/api/me/voter-lists": {
+      "get": {
+        "summary": "Lists the people the signed-in account keeps to say who votes, list by list",
+        "tags": [
+          "voter-lists"
+        ],
+        "responses": {
+          "200": {
+            "description": "The account’s lists, maybe none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoterLists"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/voter-lists/{id}": {
+      "put": {
+        "summary": "Saves a list of the signed-in account, a new one or one it has",
+        "tags": [
+          "voter-lists"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The list. The page makes the ID of a new one, and sends it again with the list when an answer is lost: it is kept once."
+            },
+            "required": true,
+            "description": "The list. The page makes the ID of a new one, and sends it again with the list when an answer is lost: it is kept once."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVoterList"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list as it is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoterList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The list was not saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoterListRejected"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session was sent from a page of another site, or without `Origin`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossSiteSession"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list is not the account’s, has changed, or is one too many",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoterListConflict"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Deletes a list of the signed-in account",
+        "tags": [
+          "voter-lists"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The list. The page makes the ID of a new one, and sends it again with the list when an answer is lost: it is kept once."
+            },
+            "required": true,
+            "description": "The list. The page makes the ID of a new one, and sends it again with the list when an answer is lost: it is kept once."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account has no such list now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoterListDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The session was sent from a page of another site, or without `Origin`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossSiteSession"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list was not deleted: it is another account’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOfAnotherAccount"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/date-interpretations": {
       "post": {
         "summary": "Reads the dates and times of a phrase in plain language; nothing is stored, and every phrase gets an answer",
@@ -3548,6 +3764,43 @@
         ],
         "additionalProperties": false,
         "description": "The request to connect the consent page was opened with."
+      },
+      "SaveVoterList": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–50 characters as people see them, once trimmed."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "2–30 characters as people see them, once trimmed."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written."
+          },
+          "version": {
+            "description": "The version of the list that the change starts from, the same one when it is sent again because no answer came. Left out for a new list.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "people"
+        ],
+        "additionalProperties": false,
+        "description": "The whole list, in place of what it was."
       },
       "DateInterpretationBody": {
         "type": "object",
@@ -5894,7 +6147,7 @@
           "events"
         ],
         "additionalProperties": false,
-        "description": "The account is deleted with its events, everything under them and what is left of the events it cancelled; its sessions ended and the browser’s cookies cleared."
+        "description": "The account is deleted with its events, everything under them, what is left of the events it cancelled and its lists of who votes; its sessions ended and the browser’s cookies cleared."
       },
       "ConnectingApplication": {
         "type": "object",
@@ -6035,6 +6288,256 @@
         ],
         "additionalProperties": false,
         "description": "The account has no such connection."
+      },
+      "VoterLists": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/VoterList"
+        },
+        "description": "Every list the account keeps, in alphabetical order."
+      },
+      "VoterList": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "people": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "In alphabetical order, nobody twice."
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Changes whenever the list does. A change to the list says the one it starts from."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people",
+          "version"
+        ],
+        "additionalProperties": false,
+        "description": "People an organizer keeps together to say who votes in an event, in one event after another."
+      },
+      "VoterListRejected": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VALIDATION_FAILED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VoterListProblem"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "Nothing was saved: every rule the list breaks, or the parts of the request that break the contract."
+      },
+      "VoterListProblem": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FieldProblem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "LIST_NAME_MISSING",
+                  "LIST_NAME_TOO_LONG",
+                  "NO_PEOPLE",
+                  "TOO_MANY_PEOPLE"
+                ]
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "NAME_TOO_SHORT",
+                  "NAME_TOO_LONG"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The person’s place in `people`, from 0."
+              }
+            },
+            "required": [
+              "code",
+              "index"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "VoterListConflict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ListOfAnotherAccount"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "LIST_CHANGED"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "TOO_MANY_LISTS"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`); the one kept is neither the one of `version` nor already the one sent, as when another device changed or deleted it (`LIST_CHANGED`); it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`)."
+      },
+      "ListOfAnotherAccount": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "LIST_OF_ANOTHER_ACCOUNT"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "Nothing changed: the list belongs to another account, as when the browser’s session is no longer the one the page read it with."
+      },
+      "VoterListDeleted": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false,
+        "description": "The account has no such list: it is deleted, or there was none."
       },
       "DateInterpretation": {
         "type": "object",

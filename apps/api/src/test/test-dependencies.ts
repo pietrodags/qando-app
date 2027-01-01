@@ -144,6 +144,11 @@ export function testDependencies({
       of: () => Promise.reject(new Error('No connected application is read in this test')),
       disconnect: () => Promise.reject(new Error('No application is disconnected in this test')),
     },
+    voterLists: {
+      of: () => Promise.reject(new Error('No list of voters is read in this test')),
+      save: () => Promise.reject(new Error('No list of voters is saved in this test')),
+      delete: () => Promise.reject(new Error('No list of voters is deleted in this test')),
+    },
     newEvents: {
       create: () => Promise.reject(new Error('No event is created in this test')),
       sentBefore: () => Promise.reject(new Error('No event is created in this test')),
