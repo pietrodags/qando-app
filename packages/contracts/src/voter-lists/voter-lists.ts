@@ -71,7 +71,7 @@ export const voterListBodySchema = z
       }),
     version: z.string().min(1).optional().meta({
       description:
-        'The version of the list that the change starts from. Left out for a new list, also when it is sent again because no answer came.',
+        'The version of the list that the change starts from, the same one when it is sent again because no answer came. Left out for a new list.',
     }),
   })
   .meta({ id: 'SaveVoterList', description: 'The whole list, in place of what it was.' });
@@ -118,7 +118,7 @@ export const voterListConflictSchema = z
   .meta({
     id: 'VoterListConflict',
     description:
-      'Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`), it is no longer the one of `version`, changed or deleted since (`LIST_CHANGED`), or it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`).',
+      'Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`); the one kept is neither the one of `version` nor already the one sent, as when another device changed or deleted it (`LIST_CHANGED`); it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`).',
   });
 
 export type VoterListConflictBody = z.infer<typeof voterListConflictSchema>;

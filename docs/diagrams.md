@@ -195,7 +195,7 @@ erDiagram
 
 **Deletion policy (cancelling an event).** One transaction inserts the `CANCELLED_EVENT` row and deletes the `EVENT`. Options, participations, votes, the proofs of its voters' emails, the confirmation and its notifications go with it (`ON DELETE CASCADE`).
 
-**Deletion policy (deleting an account).** An organizer deletes their account with a code sent to its email. One transaction holds the `USER` row, deletes its events (everything under them cascades), its tombstones (by owner) and then the `USER`, whose sessions cascade, and uses the code up. `EVENT.owner_id` stays `ON DELETE RESTRICT`, so an account is never deleted with events left behind.
+**Deletion policy (deleting an account).** An organizer deletes their account with a code sent to its email. One transaction holds the `USER` row, deletes its events (everything under them cascades), its tombstones (by owner) and then the `USER`, whose sessions and lists of who votes cascade, and uses the code up. `EVENT.owner_id` stays `ON DELETE RESTRICT`, so an account is never deleted with events left behind.
 
 **Correspondence with the storage.** Each entity is one PostgreSQL table, defined in Drizzle and created by versioned migrations. `USER`, `SESSION` and `VERIFICATION` are Better Auth's tables through its Drizzle adapter: their exact columns follow the library, and only the fields that matter here are shown. So is `accounts`, not shown: one row per Google account that signs in to a `USER`, with its identifier at Google and none of its tokens.
 

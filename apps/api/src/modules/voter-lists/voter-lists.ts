@@ -18,14 +18,15 @@ import { signedInAccountId, signedInOnly, type Sessions } from '../../http/sessi
 
 export type ListToSave = Omit<VoterList, 'version'>;
 
-/** Port to the lists of who votes that each account keeps. They and their people come unsorted. */
+/** Port to the lists of who votes that each account keeps. Their people come unsorted. */
 export interface VoterLists {
+  /** From the oldest. */
   of(accountId: string): Promise<readonly VoterList[]>;
   /**
    * Puts the whole list in place of the one with its ID, or keeps it as a new one, and answers it
-   * as it is kept. `from` is the version the change starts from: `changed` when the list kept is
-   * another, or there is none, unless it is what is sent already. Without `from` the list is new,
-   * or sent again before its first answer came, and takes the place of whatever that left.
+   * as it is kept. `from` is the version the change starts from, none for a new list: `changed`
+   * when the list kept is at another one, or gone, unless it already is what is sent, as when the
+   * answer to a first try was lost.
    */
   save(
     accountId: string,

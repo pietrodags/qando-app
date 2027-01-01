@@ -3790,7 +3790,7 @@
             "description": "1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written."
           },
           "version": {
-            "description": "The version of the list that the change starts from. Left out for a new list, also when it is sent again because no answer came.",
+            "description": "The version of the list that the change starts from, the same one when it is sent again because no answer came. Left out for a new list.",
             "type": "string",
             "minLength": 1
           }
@@ -6491,7 +6491,7 @@
             "additionalProperties": false
           }
         ],
-        "description": "Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`), it is no longer the one of `version`, changed or deleted since (`LIST_CHANGED`), or it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`)."
+        "description": "Nothing was saved, the first that applies: the list belongs to another account (`LIST_OF_ANOTHER_ACCOUNT`); the one kept is neither the one of `version` nor already the one sent, as when another device changed or deleted it (`LIST_CHANGED`); it is a new one and the account keeps 50 already (`TOO_MANY_LISTS`)."
       },
       "ListOfAnotherAccount": {
         "type": "object",

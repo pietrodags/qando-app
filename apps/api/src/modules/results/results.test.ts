@@ -161,20 +161,6 @@ describe('GET /api/results/:resultsId', () => {
     ]);
   });
 
-  it('sorts the numbers in the names by their value', async () => {
-    const response = await readCena({
-      votes: ['Mesa 10', 'Mesa 2', 'Mesa 1'].map((name) =>
-        vote(name, ['available', 'unavailable', 'unavailable']),
-      ),
-    });
-
-    expect(resultsIn(response).winners[0]?.names?.available).toEqual([
-      'Mesa 1',
-      'Mesa 2',
-      'Mesa 10',
-    ]);
-  });
-
   it('tells voters with the same name apart, in the order they voted, on every option', async () => {
     const response = await readCena({
       votes: [

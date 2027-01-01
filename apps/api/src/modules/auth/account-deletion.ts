@@ -33,9 +33,8 @@ export interface AccountDeletion {
    */
   sendCode(accountId: string): Promise<CodeDelivery>;
   /**
-   * Checks the code; the right one deletes, in one transaction, the account with its sessions,
-   * its events with everything under them, what is left of the events it cancelled and its lists
-   * of who votes, and uses the code up. An account that is gone answers `expired`.
+   * Checks the code; the right one deletes the account with everything it owns, in one
+   * transaction, and uses the code up. An account that is gone answers `expired`.
    */
   delete(accountId: string, code: string): Promise<DeletionOutcome>;
 }

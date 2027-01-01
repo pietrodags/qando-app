@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { VoterList } from '@qando/contracts/voter-lists';
 import { MAX_VOTER_LISTS } from '@qando/domain';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users, voterListPeople, voterLists } from '../../db/schema.js';
 import type { ListToSave, VoterLists } from './voter-lists.js';
@@ -15,6 +15,7 @@ export function createVoterLists(db: Pick<Database, 'query' | 'transaction'>): V
         columns: { id: true, name: true },
         with: withItsPeople,
         where: eq(voterLists.ownerId, accountId),
+        orderBy: [asc(voterLists.createdAt), asc(voterLists.id)],
       });
       return lists.map(withVersion);
     },
@@ -31,9 +32,8 @@ export function createVoterLists(db: Pick<Database, 'query' | 'transaction'>): V
           where: eq(voterLists.id, list.id),
         });
         if (kept && kept.ownerId !== accountId) return { status: 'of-another-account' };
-        if (from !== undefined && !(kept && [from, versionOf(list)].includes(versionOf(kept)))) {
-          return { status: 'changed' };
-        }
+        const current = kept && versionOf(kept);
+        if (current !== from && current !== versionOf(list)) return { status: 'changed' };
         if (!kept && (await tx.$count(voterLists, mine)) >= MAX_VOTER_LISTS) {
           return { status: 'too-many' };
         }

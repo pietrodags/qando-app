@@ -24,11 +24,11 @@ export type VoterListProblem =
 
 export interface VoterListValidation {
   /**
-   * With its names trimmed and each person once (`sameVoterName`), as first written; while there
-   * are problems too, for a page to count the people.
+   * With its names trimmed and each person once (`sameVoterName`), as first written, also while
+   * there are problems.
    */
   readonly list: VoterListInput;
-  /** None when the list can be kept. `index` is a person's place in the people sent. */
+  /** `index` is a person's place in the people sent, not in `list`. */
   readonly problems: readonly VoterListProblem[];
 }
 

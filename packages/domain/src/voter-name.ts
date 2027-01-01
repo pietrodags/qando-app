@@ -19,9 +19,8 @@ export function isValidVoterName(name: string): boolean {
 }
 
 /**
- * Whether two names are the same, whatever the case and the spaces. It does not tell whose a
- * stored vote is, as two people may write one name in an event: that takes the vote's token, or
- * that no other vote has the name.
+ * Whether two names are the same but for the case and extra spaces. Two people may share one in an
+ * event: to tell whose a vote is, check its token too, or that no other vote has the name.
  */
 export function sameVoterName(stored: string, typed: string): boolean {
   return comparableName(stored) === comparableName(typed);
@@ -31,7 +30,7 @@ export function comparableName(name: string): string {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-const alphabetical = new Intl.Collator('es', { numeric: true });
+const alphabetical = new Intl.Collator('es');
 
 /** The order every page shows names in. */
 export function compareNames(a: string, b: string): number {

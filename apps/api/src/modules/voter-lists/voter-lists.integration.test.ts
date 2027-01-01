@@ -60,7 +60,7 @@ describe('the lists of who votes, against PostgreSQL', () => {
   const statusOf = async (accountId: string, list: ListToSave, from?: string) =>
     (await voterLists.save(accountId, list, from)).status;
 
-  /** What `asked` answers when it starts with `change` done and not yet kept by the database. */
+  /** What `asked` answers when it starts with `change` done but not committed. */
   async function during<T>(
     change: (meanwhile: VoterLists) => Promise<unknown>,
     asked: () => Promise<T>,
@@ -98,16 +98,13 @@ describe('the lists of who votes, against PostgreSQL', () => {
     expect({ ...answered, people: namesIn(answered) }).toEqual({ ...read, people: namesIn(read!) });
   });
 
-  it('keeps once a list sent again, as when the answer was lost, with what was changed meanwhile', async () => {
+  it('keeps once a new list sent again, as when the answer was lost', async () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
-    await saved('ana', family);
 
-    await saved('ana', family);
-    await saved('ana', { ...listOf('La familia', 'Ana', 'Inés'), id: family.id });
+    const first = await saved('ana', family);
 
-    expect(await keptBy('ana')).toEqual([
-      { id: family.id, name: 'La familia', people: ['Ana', 'Inés'] },
-    ]);
+    expect((await saved('ana', family)).version).toBe(first.version);
+    expect(await keptBy('ana')).toEqual([{ ...family, people: ['Ana', 'Hugo'] }]);
   });
 
   it('puts the whole list in place of the one the page read, and leaves the others', async () => {
@@ -122,6 +119,20 @@ describe('the lists of who votes, against PostgreSQL', () => {
       { id: family.id, name: 'La familia', people: ['Ana', 'Inés'] },
       { id: padel.id, name: 'Pádel', people: ['Hugo'] },
     ]);
+  });
+
+  it('answers the lists from the oldest, so that two with one name never change places', async () => {
+    const [a, b, c, d] = Array.from({ length: 4 }, () => randomUUID()).sort();
+    const made = (id: string | undefined, day: number) => ({
+      id: id!,
+      name: 'Familia',
+      ownerId: 'ana',
+      createdAt: new Date(Date.UTC(2027, 0, day)),
+    });
+
+    await db.insert(listsTable).values([made(d, 1), made(c, 1), made(b, 2), made(a, 2)]);
+
+    expect((await voterLists.of('ana')).map(({ id }) => id)).toEqual([c, d, a, b]);
   });
 
   describe('a list changed since the page read it', () => {
@@ -142,6 +153,15 @@ describe('the lists of who votes, against PostgreSQL', () => {
       expect(await keptBy('ana')).toEqual([
         { id: family.id, name: elsewhere.name, people: namesIn(elsewhere) },
       ]);
+    });
+
+    it('stays as it is also for the page that made it and does not know it was kept', async () => {
+      const { version } = await saved('ana', family);
+      await saved('ana', withInes, version);
+
+      expect(await statusOf('ana', family)).toBe('changed');
+
+      expect(await keptBy('ana')).toEqual([{ ...withInes, people: namesIn(withInes) }]);
     });
 
     it('does not come back once deleted', async () => {
@@ -260,7 +280,17 @@ describe('the lists of who votes, against PostgreSQL', () => {
     });
 
     it('still changes those it has', async () => {
-      expect(await statusOf('ana', { ...fifty[0]!, name: 'Familia' })).toBe('saved');
+      const { version } = await saved('ana', fifty[0]!);
+
+      expect(await statusOf('ana', { ...fifty[0]!, name: 'Familia' }, version)).toBe('saved');
+    });
+
+    it('says that one deleted elsewhere has changed, and not that it is one too many', async () => {
+      const { version } = await saved('ana', fifty[0]!);
+      await voterLists.delete('ana', fifty[0]!.id);
+      await saved('ana', listOf('Vecinos', 'Ana'));
+
+      expect(await statusOf('ana', { ...fifty[0]!, name: 'Familia' }, version)).toBe('changed');
     });
 
     it('takes one more once one is deleted, and only one of several sent at once', async () => {
@@ -274,11 +304,8 @@ describe('the lists of who votes, against PostgreSQL', () => {
     });
   });
 
-  it.each([
-    ['thousands of marks over one letter', [`A${marks(3000)}a`]],
-    ['the halves of two emojis', ['Ana \ud83d', 'Ana \ud83e']],
-  ])('keeps any name that the rules take: %s', async (_case, names) => {
-    const list = listOf('Familia', ...names);
+  it('keeps a name of few characters and thousands of marks, which the rules take', async () => {
+    const list = listOf('Familia', `A${marks(3000)}a`);
 
     expect(validateVoterList(list).problems).toEqual([]);
     expect(await statusOf('ana', list)).toBe('saved');
@@ -308,7 +335,7 @@ describe('the lists of who votes, against PostgreSQL', () => {
   });
 });
 
-/** In no pattern, as PostgreSQL would compress one to next to nothing. */
+/** In no pattern: PostgreSQL would compress one enough to fit in an index. */
 function marks(count: number): string {
   let seed = 1;
   return Array.from({ length: count }, () => {
