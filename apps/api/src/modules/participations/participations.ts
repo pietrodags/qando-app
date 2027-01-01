@@ -91,7 +91,7 @@ export interface Ballot {
 }
 
 export interface ListBallot extends Ballot {
-  /** Whose token it is of the people on the event's list; not the organizer's, who is on none. */
+  /** Whose token it is of the people on the event's list: of none for the organizer's own vote. */
   voter(eventId: string, token: string): Promise<EventVoter | undefined>;
 }
 
@@ -176,7 +176,7 @@ async function castVote(
   });
 }
 
-/** The organizer is on no list: a browser may hold the token of a vote that is theirs. */
+/** A token of nobody on the list may still be the one of the organizer's own vote. */
 async function castFromList(
   ballot: ListBallot,
   event: StoredVotingEvent,
