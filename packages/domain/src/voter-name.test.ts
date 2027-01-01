@@ -47,4 +47,12 @@ describe('compareNames', () => {
       'Zoe',
     ]);
   });
+
+  it('puts a number by its value', () => {
+    expect(['Ana (10)', 'Ana (2)', 'Ana'].sort(compareNames)).toEqual([
+      'Ana',
+      'Ana (2)',
+      'Ana (10)',
+    ]);
+  });
 });

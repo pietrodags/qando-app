@@ -30,7 +30,7 @@ export function comparableName(name: string): string {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-const alphabetical = new Intl.Collator('es');
+const alphabetical = new Intl.Collator('es', { numeric: true });
 
 /** The order every page shows names in. */
 export function compareNames(a: string, b: string): number {
