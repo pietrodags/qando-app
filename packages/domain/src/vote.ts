@@ -1,5 +1,5 @@
-import { countCharacters } from './characters.js';
 import type { VoterIdentity } from './voter-identity.js';
+import { voterNameProblem, type VoterNameProblem } from './voter-name.js';
 
 export type VoteState = 'available' | 'preferred' | 'unavailable';
 
@@ -20,8 +20,7 @@ export interface ValidVote {
 }
 
 export type VoteProblem =
-  | { readonly code: 'NAME_TOO_SHORT' }
-  | { readonly code: 'NAME_TOO_LONG' }
+  | VoterNameProblem
   | { readonly code: 'NAME_NOT_ALLOWED' }
   | { readonly code: 'OPTION_MISSING'; readonly optionId: string }
   | { readonly code: 'SEVERAL_PREFERRED'; readonly optionIds: readonly string[] };
@@ -34,9 +33,6 @@ export type VoteValidation =
   | { readonly status: 'valid'; readonly vote: ValidVote }
   | { readonly status: 'invalid'; readonly problems: readonly VoteProblem[] }
   | { readonly status: 'other-options' };
-
-export const VOTER_NAME_MIN_LENGTH = 2;
-export const VOTER_NAME_MAX_LENGTH = 30;
 
 /**
  * Every problem is listed at once; `other-options` comes before any of them. An option left
@@ -57,31 +53,11 @@ export function validateVote(event: VotingEvent, input: VoteInput): VoteValidati
     : { status: 'invalid', problems };
 }
 
-/** Whether a named event accepts this name, measured once trimmed. */
-export function isValidVoterName(name: string): boolean {
-  return nameProblems(name.trim(), name).length === 0;
-}
-
-/**
- * Whether a typed name is the voter of a stored vote, whatever the case and the spaces. A name
- * alone never identifies a voter: the caller holds the vote's token already, or acts only when
- * one vote of the event matches (a request to delete a vote, run by hand).
- */
-export function sameVoterName(stored: string, typed: string): boolean {
-  return comparable(stored) === comparable(typed);
-}
-
-function comparable(name: string): string {
-  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
 /** `name` is the trimmed name, or `null` on an anonymous event, where `sent` must be absent. */
 function nameProblems(name: string | null, sent: string | undefined): VoteProblem[] {
   if (name === null) return sent === undefined ? [] : [{ code: 'NAME_NOT_ALLOWED' }];
-  const length = countCharacters(name);
-  if (length < VOTER_NAME_MIN_LENGTH) return [{ code: 'NAME_TOO_SHORT' }];
-  if (length > VOTER_NAME_MAX_LENGTH) return [{ code: 'NAME_TOO_LONG' }];
-  return [];
+  const problem = voterNameProblem(name);
+  return problem ? [problem] : [];
 }
 
 function optionProblems(

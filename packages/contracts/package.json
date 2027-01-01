@@ -39,6 +39,11 @@
       "types": "./dist/results/index.d.ts",
       "default": "./dist/results/index.js"
     },
+    "./voter-lists": {
+      "@qando/source": "./src/voter-lists/index.ts",
+      "types": "./dist/voter-lists/index.d.ts",
+      "default": "./dist/voter-lists/index.js"
+    },
     "./openapi": {
       "@qando/source": "./src/openapi.ts",
       "types": "./dist/openapi.d.ts",

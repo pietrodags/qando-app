@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isValidVoterName,
-  sameVoterName,
-  summaryOf,
-  validateVote,
-  type VoteInput,
-  type VotingEvent,
-} from './vote.js';
+import { summaryOf, validateVote, type VoteInput, type VotingEvent } from './vote.js';
+import { isValidVoterName } from './voter-name.js';
 
 const named: VotingEvent = { voterIdentity: 'named', optionIds: ['jul-06', 'jul-10', 'jul-11'] };
 const anonymous: VotingEvent = { ...named, voterIdentity: 'anonymous' };
@@ -165,18 +159,8 @@ describe('validateVote', () => {
       { code: 'SEVERAL_PREFERRED', optionIds: ['jul-06', 'jul-10'] },
     ]);
   });
-});
 
-describe('isValidVoterName', () => {
-  it.each(['Li', '  Li  ', 'José', 'x'.repeat(30)])('accepts %j', (name) => {
-    expect(isValidVoterName(name)).toBe(true);
-  });
-
-  it.each(['', 'A', '  A  ', '   ', '😀', 'x'.repeat(31)])('refuses %j', (name) => {
-    expect(isValidVoterName(name)).toBe(false);
-  });
-
-  it('agrees with the vote validation on every name', () => {
+  it('takes the names `isValidVoterName` takes, and no other', () => {
     for (const name of ['A', 'Li', '  A  ', 'x'.repeat(31)]) {
       const accepted = validateVote(named, { ...marcos, name }).status === 'valid';
       expect(isValidVoterName(name)).toBe(accepted);
@@ -195,26 +179,5 @@ describe('summaryOf', () => {
 
   it('is "nonePossible" when every option is unavailable', () => {
     expect(summaryOf({ a: 'unavailable', b: 'unavailable' })).toBe('nonePossible');
-  });
-});
-
-describe('sameVoterName', () => {
-  it.each([
-    ['Luis', 'Luis'],
-    ['Luis', '  luis '],
-    ['Luis García', 'luis   GARCÍA'],
-    ['José', 'Jose\u0301'],
-  ])('takes %j and %j as the same voter', (stored, typed) => {
-    expect(sameVoterName(stored, typed)).toBe(true);
-  });
-
-  it.each([
-    ['Luis', 'Luis G.'],
-    ['Luis García', 'LuisGarcía'],
-    ['José', 'Jose'],
-    ['María', 'Luis'],
-    ['Luis', ''],
-  ])('tells %j and %j apart', (stored, typed) => {
-    expect(sameVoterName(stored, typed)).toBe(false);
   });
 });

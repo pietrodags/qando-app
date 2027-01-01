@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { simpleParser } from 'mailparser';
@@ -8,10 +9,19 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApp } from '../../app.js';
 import { createDatabase, type Database } from '../../db/database.js';
 import { runMigrations } from '../../db/migrate.js';
-import { cancelledEvents, events, sessions, users, verifications } from '../../db/schema.js';
+import {
+  cancelledEvents,
+  events,
+  sessions,
+  users,
+  verifications,
+  voterListPeople,
+  voterLists as listsTable,
+} from '../../db/schema.js';
 import { smtpEmail } from '../../email/email.js';
 import { actingOrganizer } from '../management/managed-events.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
+import { createVoterLists } from '../voter-lists/voter-lists-repository.js';
 import { seedEvent, type EventSeed, type SeededEvent } from '../../seed/seed-event.js';
 import { storedRows } from '../../seed/stored-rows.js';
 import {
@@ -241,6 +251,24 @@ describe('deleting an account with a code, against PostgreSQL and an SMTP server
     expect(await sessionsOfAccount(luisId)).toBe(1);
     expect(await storedRows(db, luisEvent.eventId!)).toMatchObject({ options: 2, votes: 4 });
     expect(await cancelledTitles()).toEqual(['Café']);
+  });
+
+  it('deletes the lists of who votes that the account keeps, leaving another account’s', async () => {
+    const cookie = await signedIn('ana@example.com');
+    await signedIn('luis@example.com');
+    const luisId = (await accountOf('luis@example.com'))!;
+    const voterLists = createVoterLists(db);
+    const listOf = (name: string) => ({ id: randomUUID(), name, people: [{ name: 'Hugo' }] });
+    await voterLists.save((await accountOf('ana@example.com'))!, listOf('Familia'));
+    await voterLists.save(luisId, listOf('Pádel'));
+
+    const response = await deleteWith(cookie, await deletionCode(cookie, 'ana@example.com'));
+
+    expect(response.status).toBe(200);
+    expect(await db.select({ ownerId: listsTable.ownerId }).from(listsTable)).toEqual([
+      { ownerId: luisId },
+    ]);
+    expect(await db.$count(voterListPeople)).toBe(1);
   });
 
   it('deletes what the account allowed applications to do, leaving another account’s', async () => {

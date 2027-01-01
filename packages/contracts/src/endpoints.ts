@@ -30,6 +30,11 @@ import {
   sendVoterCodeEndpoint,
 } from './public-events/voter-email.js';
 import { resultsEndpoint } from './results/results.js';
+import {
+  deleteVoterListEndpoint,
+  saveVoterListEndpoint,
+  voterListsEndpoint,
+} from './voter-lists/voter-lists.js';
 
 /**
  * The endpoints the OpenAPI document lists, each one served by the API. The authorization server,
@@ -67,5 +72,8 @@ export const endpoints: readonly Endpoint[] = [
   connectingApplicationEndpoint,
   connectedApplicationsEndpoint,
   disconnectApplicationEndpoint,
+  voterListsEndpoint,
+  saveVoterListEndpoint,
+  deleteVoterListEndpoint,
   dateInterpretationEndpoint,
 ];

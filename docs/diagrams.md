@@ -52,6 +52,8 @@ erDiagram
   USER ||--o{ SESSION : "has"
   USER ||--o{ EVENT : "owns"
   USER |o--o{ CANCELLED_EVENT : "cancelled"
+  USER ||--o{ VOTER_LIST : "keeps (≤ 50)"
+  VOTER_LIST ||--|{ VOTER_LIST_PERSON : "names (1..300)"
   EVENT ||--|{ OPTION : "offers (1..60)"
   EVENT ||--o{ PARTICIPATION : "receives"
   PARTICIPATION ||--|{ VOTE : "answers"
@@ -153,6 +155,17 @@ erDiagram
     timestamptz cancelled_at
     text owner_id "no key; none before owners were kept"
   }
+  VOTER_LIST {
+    uuid id PK "made by the page"
+    text owner_id FK
+    text name
+    timestamptz created_at
+  }
+  VOTER_LIST_PERSON {
+    uuid id PK
+    uuid list_id FK
+    text name
+  }
 ```
 
 `VERIFICATION` (sign-in codes and voters' codes) has no relation: a sign-in code belongs to an email that may have no account yet, a voter's code to an email in one event, named by its fingerprint. `CANCELLED_EVENT` (tombstones) has none to the event it replaces, which it outlives; it names the account that owned the event without a foreign key, so cancelling never waits for an account being deleted, and whatever deletes an account deletes its tombstones by owner, or gives them to the account it is joined to. The ones cancelled before owners were kept have none.
@@ -172,6 +185,8 @@ erDiagram
 | OPTION | At most 60 per event, dates at most 12 months ahead | Checked by the API in the same transaction (a row count is not a column constraint). |
 | PARTICIPATION | Unique (`event_id`, `email_fingerprint`) | An email votes once in an event, also when two devices vote at once. The votes without one (null) are not limited. |
 | EMAIL_PROOF | Primary key `token_hash`; index (`event_id`, `email_fingerprint`) | A token confirms one email, in one event; an email may be confirmed by several tokens. |
+| VOTER_LIST | At most 50 per account; `ON DELETE CASCADE` from `USER` | Counted by the API with the account's row held, as a row count is not a column constraint. The lists go with the account. |
+| VOTER_LIST_PERSON | Unique (`list_id`, `name`); `ON DELETE CASCADE` from `VOTER_LIST` | Nobody is in a list twice. The API also takes as one person a name written in another case or with other spaces. |
 | VOTE | Composite FKs (`participation_id`, `event_id`) and (`option_id`, `event_id`) | A vote can never point at an option of another event. |
 | VOTE | Partial unique index: one `preferred` per participation | At most one preferred option. |
 | — | Text lengths (title, note, names) | Not a column check: lengths count characters as people see them (graphemes), which only the domain does; the API validates them before writing. |

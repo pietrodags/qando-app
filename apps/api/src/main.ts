@@ -30,6 +30,7 @@ import { createPublicEvents } from './modules/public-events/public-events-reposi
 import { geminiEditor } from './phrase-editor/gemini-editor.js';
 import { phraseEditor, type PhraseEditLogEntry } from './phrase-editor/phrase-editor.js';
 import { createEventResults } from './modules/results/results-repository.js';
+import { createVoterLists } from './modules/voter-lists/voter-lists-repository.js';
 import { deleteExpired } from './retention/delete-expired.js';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -138,6 +139,7 @@ const app = createApp({
   derivationSecret: authSecret,
   fingerprintOf,
   connectedApplications: connectedApplicationsOf(db),
+  voterLists: createVoterLists(db),
   editPhrase: phraseEditor(geminiKey ? geminiEditor({ apiKey: geminiKey }) : undefined, log),
   now,
   publicUrl,

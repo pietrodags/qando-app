@@ -562,6 +562,33 @@ export const cancelledEvents = pgTable(
   (table) => [index('cancelled_events_owner_id_idx').on(table.ownerId)],
 );
 
+/** People an organizer keeps together, to say who votes in their events. */
+export const voterLists = pgTable(
+  'voter_lists',
+  {
+    /** Made by the page, so that a list sent again is the same one. */
+    id: uuid('id').primaryKey(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('voter_lists_owner_id_idx').on(table.ownerId)],
+);
+
+export const voterListPeople = pgTable(
+  'voter_list_people',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => voterLists.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+  },
+  (table) => [unique('voter_list_people_list_name_unique').on(table.listId, table.name)],
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   sessions: many(sessions),
   accounts: many(accounts),
@@ -603,4 +630,12 @@ export const votesRelations = relations(votes, ({ one }) => ({
 export const confirmationsRelations = relations(confirmations, ({ one }) => ({
   event: one(events, { fields: [confirmations.eventId], references: [events.id] }),
   option: one(options, { fields: [confirmations.optionId], references: [options.id] }),
+}));
+
+export const voterListsRelations = relations(voterLists, ({ many }) => ({
+  people: many(voterListPeople),
+}));
+
+export const voterListPeopleRelations = relations(voterListPeople, ({ one }) => ({
+  list: one(voterLists, { fields: [voterListPeople.listId], references: [voterLists.id] }),
 }));
