@@ -16,7 +16,7 @@ export const voterListSchema = z
     people: z
       .array(z.object({ name: z.string().min(1) }))
       .min(1)
-      .meta({ description: 'In alphabetical order, nobody twice.' }),
+      .meta({ description: 'In Spanish alphabetical order, a number by its value, nobody twice.' }),
     version: z.string().min(1).meta({
       description:
         'Changes whenever the list does. A change to the list says the one it starts from.',
@@ -32,7 +32,8 @@ export type VoterList = z.infer<typeof voterListSchema>;
 
 export const voterListsSchema = z.array(voterListSchema).meta({
   id: 'VoterLists',
-  description: 'Every list the account keeps, in alphabetical order.',
+  description:
+    'Every list the account keeps, in Spanish alphabetical order, a number by its value.',
 });
 
 export const voterListsEndpoint = defineEndpoint({
