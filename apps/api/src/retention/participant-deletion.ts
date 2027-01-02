@@ -39,7 +39,6 @@ export type ParticipantDeletion =
       readonly title: string;
     }
   | { readonly outcome: 'several'; readonly title: string; readonly count: number }
-  | { readonly outcome: 'had deletions'; readonly title: string; readonly since: Date }
   | {
       readonly outcome: 'found' | 'deleted';
       readonly title: string;
@@ -55,8 +54,8 @@ export type ParticipantDeletion =
       /** The organizer has voted under the name too, and their vote stays. */
       readonly organizerToo?: true;
       /**
-       * Votes or names were deleted there on request since then, and the vote may not be the one
-       * asked for: another person's, or one that whoever asked for another keeps.
+       * Votes or names were deleted there on request since then, and this may not be what is asked
+       * for now: another person's, or a vote that whoever asked for another one keeps.
        */
       readonly deletionsSince?: Date;
     };
@@ -65,9 +64,8 @@ export type ParticipantDeletion =
  * Deletes the vote, every confirmation with its email's fingerprint and its voter's name on the
  * event's list and on the saved one it came from only when `confirmed`; without it, it answers what
  * it would delete (`found`). A name identifies nobody where the event asks for the email: its voter
- * can ask from theirs, and the name may be another's. Nor does it once a vote or a name was deleted
- * there on request: whoever has it then may be another person. Elsewhere it identifies a voter only
- * when no other of the event, on its list or not, has that name, and never the vote known as the
+ * can ask from theirs, and the name may be another's. Elsewhere it identifies a voter only when no
+ * other of the event, on its list or not, has that name, and never the vote known as the
  * organizer's (`organizersAmong`), which the email of their account finds: whoever asks may be
  * another person of that name, taken out of the event.
  */
@@ -105,9 +103,6 @@ export function deleteParticipant(
     const asksForEmail = event.voterIdentity === 'verified';
     if ('name' in request && event.voterIdentity !== 'named') {
       return { outcome: asksForEmail ? 'asks for email' : 'anonymous', title };
-    }
-    if ('name' in request && deletionsSince) {
-      return { outcome: 'had deletions', title, since: deletionsSince };
     }
     const fromOrganizer =
       'email' in request && mailboxOf(request.email) === mailboxOf(event.organizerEmail);
@@ -178,20 +173,20 @@ export function deleteParticipant(
       return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
     }
 
-    // The link of a vote deleted finds the next one sent from its browser, whoever sends it, and an
-    // email the vote its person may be keeping. A person's own link is nobody else's, ever.
-    const doubtful =
-      cast &&
-      !holder &&
-      deletionsSince &&
-      (requested !== undefined || cast.castAt >= deletionsSince);
+    // A name finds the one left of two voters; the link of a vote deleted, the next one sent from
+    // its browser, whoever sends it; and an email, the vote its person may be keeping. A person's
+    // own link is nobody else's, ever.
+    const mayBeAnother =
+      deletionsSince !== null &&
+      ('name' in request ||
+        (cast && !holder && (requested !== undefined || cast.castAt >= deletionsSince)));
     const identified = {
       title,
       vote: cast ? { name: cast.name, castAt: cast.castAt } : null,
       ...(person && { listed: person.name }),
       ...(saved && { saved: saved.name }),
       ...(organizerNamed && ({ organizerToo: true } as const)),
-      ...(doubtful && { deletionsSince }),
+      ...(mayBeAnother && { deletionsSince }),
     };
     if (!confirmed) return { outcome: 'found', ...identified };
     // Its answers go with it (their key cascades), and its voter only after it: the key of the vote

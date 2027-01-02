@@ -224,6 +224,18 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await db.$count(participations, eq(participations.eventId, eventId!))).toBe(1);
     });
 
+    it('finds a voter beside an organizer who has voted under another name', async () => {
+      const { publicId, eventId } = await seedEvent(db, cena);
+      await db.insert(participations).values({ eventId: eventId!, name: 'Ana', byOrganizer: true });
+
+      expect(await ask({ publicId, name: 'Luis' }, true)).toMatchObject({
+        outcome: 'deleted',
+        vote: { name: 'Luis' },
+      });
+      expect(await names(publicId)).toEqual(['Marta López', 'Pablo']);
+      expect(await db.$count(participations, eq(participations.byOrganizer, true))).toBe(1);
+    });
+
     it('identifies no vote of an anonymous event', async () => {
       const seeded = await seedEvent(db, cafe);
 
@@ -367,6 +379,10 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
         expect(await listedIn(eventId)).toEqual(['Ana']);
         expect(await savedIn(ownerId, listId)).toEqual(['Ana']);
+        expect(await ask(request, true)).toEqual({
+          outcome: 'no vote',
+          title: 'Cena de verano',
+        });
       });
 
       it('deletes the saved list with its last person, and no other', async () => {
@@ -399,8 +415,8 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const { publicId, ownerId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
         const work = await saveList(ownerId, 'Ana', 'Luis');
 
-        const luis = await ask({ publicId, name: 'Luis' }, true);
         await ask({ publicId, name: 'Ana' }, true);
+        const luis = await ask({ publicId, name: 'Luis' }, true);
 
         expect(luis.outcome).toBe('no vote');
         expect(await savedIn(ownerId, work)).toEqual(['Ana', 'Luis']);
@@ -457,9 +473,9 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     });
 
     it('opens the event to nobody else once its last person goes', async () => {
-      const { publicId, eventId, ana, hugo } = await seedListed();
-      await ask(byLink(publicId, ana.token), true);
-      await ask(byLink(publicId, hugo.token), true);
+      const { publicId, eventId } = await seedListed();
+      await ask({ publicId, name: 'Ana' }, true);
+      await ask({ publicId, name: 'Hugo' }, true);
 
       const [event] = await db.select().from(events).where(eq(events.id, eventId));
       expect(await listedIn(eventId)).toEqual([]);
@@ -650,6 +666,17 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await votes(eventId!)).toBe(2);
     });
 
+    it('says so too in an event with a list where somebody has not voted', async () => {
+      const { publicId, eventId } = await seedEvent(db, { ...cena, votes: [], organizer: ana });
+      await storeVoters(db, eventId!, ['Hugo']);
+
+      expect(await byEmail(publicId, ana.email)).toEqual({
+        outcome: 'organizer without vote',
+        title: 'Cena de verano',
+      });
+      expect(await db.$count(eventVoters, eq(eventVoters.eventId, eventId!))).toBe(1);
+    });
+
     it("leaves it alone for anybody else's email", async () => {
       const { publicId, eventId } = await seedOwnVote(cafe, null);
 
@@ -742,37 +769,40 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       );
     };
 
-    it.each(['Marta', 'Luis', 'Nadie'])(
-      'looks for nobody by a name, as it may be of another person since (%s)',
-      async (name) => {
-        const seeded = await seedEvent(db, {
-          ...cena,
-          votes: [
-            { name: 'Marta', states: ['available', 'preferred'] },
-            { name: 'Marta', states: ['unavailable', 'available'] },
-            { name: 'Luis', states: ['available', 'available'] },
-          ],
-        });
-        const { publicId } = seeded;
-        await ask(byLink(publicId, seeded.votes[0]!.token), true);
+    // A test's votes and its first deletion may fall in the same millisecond.
+    const castLongBefore = (eventId: string) =>
+      db
+        .update(participations)
+        .set({ createdAt: new Date('2026-06-20T18:00:00Z') })
+        .where(eq(participations.eventId, eventId));
 
-        expect(await ask({ publicId, name }, true)).toEqual({
-          outcome: 'had deletions',
-          title: 'Cena de verano',
-          since: anyDate,
-        });
-        expect(await names(publicId)).toEqual(['Luis', 'Marta']);
-      },
-    );
-
-    it('still says that a name finds nobody in an anonymous event', async () => {
-      const seeded = await seedEvent(db, cafe);
-      await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
-
-      expect(await ask({ publicId: seeded.publicId, name: 'Marta' }, true)).toEqual({
-        outcome: 'anonymous',
-        title: 'Café',
+    it('says since when beside the vote of a name, which may be the other of two voters', async () => {
+      const seeded = await seedEvent(db, {
+        ...cena,
+        votes: [
+          { name: 'Marta', states: ['available', 'preferred'] },
+          { name: 'Marta', states: ['unavailable', 'available'] },
+        ],
       });
+      const { publicId } = seeded;
+      await castLongBefore(seeded.eventId!);
+      await ask(byLink(publicId, seeded.votes[0]!.token), true);
+      const theOther = {
+        title: 'Cena de verano',
+        vote: { name: 'Marta', castAt: anyDate },
+        deletionsSince: anyDate,
+      };
+
+      expect(await ask({ publicId, name: 'Marta' }, false)).toEqual({
+        outcome: 'found',
+        ...theOther,
+      });
+      expect(await names(publicId)).toEqual(['Marta']);
+      expect(await ask({ publicId, name: 'Marta' }, true)).toEqual({
+        outcome: 'deleted',
+        ...theOther,
+      });
+      expect(await names(publicId)).toEqual([]);
     });
 
     it('says since when beside a vote cast later with the link of the one deleted', async () => {
@@ -805,6 +835,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
     it('says nothing of it beside a vote that its link held before', async () => {
       const seeded = await seedEvent(db, cena);
+      await castLongBefore(seeded.eventId!);
       await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
 
       expect(await ask(byLink(seeded.publicId, seeded.votes[0]!.token), false)).toEqual({
@@ -819,6 +850,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       await db
         .insert(participations)
         .values({ eventId: seeded.eventId!, name: 'Ana', byOrganizer: true });
+      await castLongBefore(seeded.eventId!);
       await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
 
       expect(await byEmail(seeded.publicId, ana.email, false)).toEqual({
@@ -842,6 +874,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           .update(participations)
           .set({ emailFingerprint })
           .where(and(eq(participations.eventId, eventId), eq(participations.name, 'Luis')));
+        await castLongBefore(eventId);
         return { ...seeded, eventId, laptop };
       }
 
@@ -929,6 +962,25 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           vote: { name: 'Eva', castAt: anyDate },
         });
       });
+
+      it.each([
+        ['Hugo', { listed: 'Hugo' }],
+        ['Luis', { saved: 'Luis' }],
+      ])(
+        'says since when beside a name on its list, or on the saved one alone (%s)',
+        async (name, on) => {
+          const { publicId, eva } = await seedListed('Luis');
+          await ask(byLink(publicId, eva.token), true);
+
+          expect(await ask({ publicId, name }, false)).toEqual({
+            outcome: 'found',
+            title: 'Cena de verano',
+            vote: null,
+            ...on,
+            deletionsSince: anyDate,
+          });
+        },
+      );
 
       it.each(['Hugo', 'Luis'])(
         'has had one once a name was deleted, from its list or from the saved one alone (%s)',

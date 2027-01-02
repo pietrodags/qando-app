@@ -356,26 +356,32 @@ describe('describeDeletion', () => {
   describe('of an event where votes or names were deleted on request before', () => {
     const since = new Date('2026-07-03T09:12:40Z');
 
-    it('says that no name is looked for there, and what to ask for', () => {
-      expect(said(byName, { outcome: 'had deletions', title: 'Cena de verano', since })).toBe(
-        '"Cena de verano" has had votes or names deleted on request since 2026-07-03 at 09:12 ' +
-          "UTC, and no vote is looked for there by a name, which may be another person's now: " +
-          'ask the voter for their edit link, or the email of their account if the event is ' +
-          `theirs. Nothing deleted. ${askTheOrganizer}`,
-      );
-    });
+    const askFirst =
+      'Votes or names have been deleted there on request since 2026-07-03 at 09:12 UTC: if one ' +
+      "was this voter's, this may be another person's, or one they keep. Ask them first.";
 
-    it('says to ask the voter about what it found, before anything is deleted', () => {
+    it('says to ask the voter about the vote it found, before anything is deleted', () => {
       const deletion = { title: 'Cena de verano', vote: marta, deletionsSince: since };
 
       expect(said(byLink, { outcome: 'found', ...deletion })).toBe(
-        'The vote of "Marta" in "Cena de verano", cast on 2026-07-01 at 10:22 UTC. Votes or ' +
-          'names have been deleted there on request since 2026-07-03 at 09:12 UTC: if one was ' +
-          "this voter's, this may be another person's vote, or one they keep. Ask them first. " +
+        `The vote of "Marta" in "Cena de verano", cast on 2026-07-01 at 10:22 UTC. ${askFirst} ` +
           'Nothing deleted yet: run again with --yes to delete it.',
       );
       expect(said(byEmail, { outcome: 'deleted', ...deletion })).toBe(
         'Deleted the vote of "Marta" in "Cena de verano", with its answers.',
+      );
+    });
+
+    it('says so too of a name on a list, without a vote', () => {
+      const nobodyVoted = { title: 'Cena de verano', vote: null, deletionsSince: since };
+
+      expect(said(byName, { outcome: 'found', ...nobodyVoted, listed: 'Marta' })).toBe(
+        `"Marta" is on the list of who votes in "Cena de verano" and has not voted. ${askFirst} ` +
+          'Nothing deleted yet: run again with --yes to delete the name.',
+      );
+      expect(said(byName, { outcome: 'found', ...nobodyVoted, saved: 'Marta' })).toBe(
+        '"Marta" is not on the list of who votes in "Cena de verano", only on the saved list it ' +
+          `came from. ${askFirst} Nothing deleted yet: run again with --yes to delete the name.`,
       );
     });
   });
