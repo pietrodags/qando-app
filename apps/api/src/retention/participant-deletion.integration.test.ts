@@ -226,6 +226,17 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await names(seeded.publicId)).toEqual(['Luis', 'marta', 'Marta']);
     });
 
+    it('leaves the vote of its organizer, whom the email of their account names', async () => {
+      const { publicId, eventId } = await seedEvent(db, { ...cena, votes: [] });
+      await db.insert(participations).values({ eventId: eventId!, name: 'Ana', byOrganizer: true });
+
+      expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+        outcome: 'only its organizer',
+        title: 'Cena de verano',
+      });
+      expect(await db.$count(participations, eq(participations.eventId, eventId!))).toBe(1);
+    });
+
     it('identifies no vote of an anonymous event', async () => {
       const seeded = await seedEvent(db, cafe);
 
@@ -371,7 +382,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         expect(await deleteParticipant(db, request, true)).toEqual({
           outcome: 'no vote',
           title: 'Cena de verano',
-          hasVoterList: true,
         });
       });
 
@@ -412,46 +422,30 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         expect(await savedIn(ownerId, work)).toEqual(['Ana', 'Luis']);
       });
 
-      it('deletes none when they are on it alone and the organizer has voted under that name', async () => {
+      it('finds them on it alone, and leaves the vote of an organizer of the same name', async () => {
         const seeded = await seedFromSaved(['Ana', 'Hugo'], 'Hugo');
         const { publicId, eventId, ownerId, listId } = seeded;
         await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
 
         expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
-          outcome: 'several',
+          outcome: 'deleted',
           title: 'Cena de verano',
-          count: 2,
+          vote: null,
+          saved: 'Ana',
         });
+        expect(await savedIn(ownerId, listId)).toEqual(['Hugo']);
         expect(await db.$count(participations, eq(participations.eventId, eventId))).toBe(1);
-        expect(await savedIn(ownerId, listId)).toEqual(['Ana', 'Hugo']);
       });
 
-      it('counts once whoever is on both, beside the organizer who has voted under that name', async () => {
-        const { publicId, eventId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
+      it('leaves that vote too once they are on neither list', async () => {
+        const { publicId, eventId } = await seedFromSaved(['Hugo'], 'Hugo');
         await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
 
-        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toMatchObject({
-          outcome: 'several',
-          count: 2,
-        });
-      });
-
-      it('finds nobody by a link that the organizer has made stop working, and says there is a list', async () => {
-        const { publicId, eventId, ownerId, listId, people } = await seedFromSaved(
-          ['Ana', 'Hugo'],
-          'Ana',
-          'Hugo',
-        );
-        await db
-          .delete(eventVoters)
-          .where(and(eq(eventVoters.eventId, eventId), eq(eventVoters.name, 'Ana')));
-
-        expect(await deleteParticipant(db, byLink(publicId, people[0]!.token), true)).toEqual({
-          outcome: 'no vote',
+        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+          outcome: 'only its organizer',
           title: 'Cena de verano',
-          hasVoterList: true,
         });
-        expect(await savedIn(ownerId, listId)).toEqual(['Ana', 'Hugo']);
+        expect(await db.$count(participations, eq(participations.eventId, eventId))).toBe(1);
       });
     });
 
@@ -474,7 +468,6 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await deleteParticipant(db, byLink(publicId, other.ana.token), true)).toEqual({
         outcome: 'no vote',
         title: 'Cena de verano',
-        hasVoterList: true,
       });
     });
 

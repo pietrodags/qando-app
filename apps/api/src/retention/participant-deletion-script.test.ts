@@ -235,16 +235,16 @@ describe('describeDeletion', () => {
       );
     });
 
-    it('says it when they are not in the event', () => {
+    it('says it when they are not on the event’s, where the organizer may have that name', () => {
       const alone = { title: 'Cena de verano', vote: null, saved: 'marta' };
 
       expect(said(byName, { outcome: 'found', ...alone })).toBe(
-        '"marta" is not in "Cena de verano", only on the saved list its people came from. ' +
-          'Nothing deleted yet: run again with --yes to delete the name.',
+        '"marta" is not on the list of who votes in "Cena de verano", only on the saved list it ' +
+          'came from. Nothing deleted yet: run again with --yes to delete the name.',
       );
       expect(said(byName, { outcome: 'deleted', ...alone })).toBe(
-        'Deleted "marta" from the saved list the people of "Cena de verano" came from. They were ' +
-          'not in the event.',
+        'Deleted "marta" from the saved list that the people of "Cena de verano" came from. They ' +
+          "were not on the event's list.",
       );
     });
   });
@@ -305,17 +305,40 @@ describe('describeDeletion', () => {
     );
   });
 
-  it('says why nothing is deleted when no event has the link', () => {
-    expect(said(byName, { outcome: 'no event' })).toBe(
-      'No event has this link: it was deleted (6 months after its date, or with its ' +
-        "organizer's account) or never existed, and nothing of it is kept. Nothing to delete.",
-    );
-  });
+  describe('when the organizer may still keep the name of somebody they sent a link to', () => {
+    const askTheOrganizer =
+      'If the voter was sent a link of their own, the organizer may still keep their name on a ' +
+      'saved list, and can take it off.';
 
-  it('says a cancelled event kept no votes', () => {
-    expect(said(byName, { outcome: 'cancelled', title: 'Partido de pádel' })).toBe(
-      '"Partido de pádel" was cancelled: its votes were deleted with it. Nothing to delete.',
-    );
+    it('says why nothing is deleted when no event has the link', () => {
+      expect(said(byName, { outcome: 'no event' })).toBe(
+        'No event has this link: it was deleted (6 months after its date, or with its ' +
+          "organizer's account) or never existed, and nothing of it is kept. Nothing deleted. " +
+          askTheOrganizer,
+      );
+    });
+
+    it('says a cancelled event kept no votes', () => {
+      expect(said(byName, { outcome: 'cancelled', title: 'Partido de pádel' })).toBe(
+        '"Partido de pádel" was cancelled: its votes were deleted with it. Nothing deleted. ' +
+          askTheOrganizer,
+      );
+    });
+
+    it('says nobody has the name', () => {
+      expect(said(byName, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
+        'No vote of "Cena de verano" is named "Marta", nor is anybody on a list of who votes ' +
+          `there. Nothing deleted. ${askTheOrganizer}`,
+      );
+    });
+
+    it('says only the organizer has the name, and what finds their vote', () => {
+      expect(said(byName, { outcome: 'only its organizer', title: 'Cena de verano' })).toBe(
+        'Only the organizer of "Cena de verano" has that name, and a name never finds their vote: ' +
+          'use --email if this request came from the email of their account. Nothing deleted. ' +
+          askTheOrganizer,
+      );
+    });
   });
 
   it('says what identifies a vote of an anonymous event', () => {
@@ -325,36 +348,19 @@ describe('describeDeletion', () => {
     );
   });
 
-  it('says no vote matched, as the request named it', () => {
+  it('says why a link may find nobody, and how to look for them then', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
-      'The edit link holds no vote of "Cena de verano": it was deleted already, the organizer has ' +
-        'changed who votes since, or the link is not complete. Nothing deleted.',
-    );
-    expect(said(byName, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
-      'No vote of "Cena de verano" is named "Marta". Nothing deleted.',
-    );
-  });
-
-  it('says it of an event with a list, where the name of whoever has a dead link may still be', () => {
-    const deletion = { outcome: 'no vote', title: 'Cena de verano', hasVoterList: true } as const;
-
-    expect(said(byLink, deletion)).toBe(
-      'The edit link holds no vote of "Cena de verano" and is of nobody on its list of who votes: ' +
-        'it was deleted already, the organizer has changed who votes since, the link is not ' +
-        'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
-        "The name may still be on a list: look for it with the event's link and the name.",
-    );
-    expect(said(byName, deletion)).toBe(
-      'No vote of "Cena de verano" is named "Marta", nor is anybody on its list of who votes or ' +
-        'on the saved list it came from. Nothing deleted.',
+      'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
+        'deleted already, the organizer has changed who votes since, the link is not complete, or ' +
+        'BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. If the organizer ' +
+        "sent them that link, look for their name with the event's link: it may still be on a list.",
     );
   });
 
-  it('says how many people share the name, and asks for the edit link', () => {
+  it('says how many voters share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
-      '2 people of "Cena de verano" have that name, counting its organizer and its lists: ' +
-        'nothing deleted. Ask the voter for their edit link, or their email if the event asks ' +
-        'for it or is theirs.',
+      '2 voters of "Cena de verano" have that name: nothing deleted. ' +
+        'Ask the voter for their edit link, or their email if the event asks for it or is theirs.',
     );
   });
 });

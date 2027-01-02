@@ -42,7 +42,7 @@ export interface VoterLists {
 
 /**
  * What a change to an event reads of the lists, and adds to them, in its own transaction. A request
- * without an account, as one with the event's link alone, keeps none.
+ * without an account, as one with the management link alone, keeps none.
  */
 export interface SavedLists {
   find(accountId: string | undefined, listId: string): Promise<VoterList | undefined>;

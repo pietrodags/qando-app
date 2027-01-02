@@ -175,7 +175,7 @@ describe('who votes in an event', () => {
       expect(savedPeople(familyId)).toEqual(['Luis', 'Ana', 'Hugo']);
     });
 
-    it('lets anybody vote again, with the event’s link alone too', async () => {
+    it('lets anybody vote again, with the management link alone too', async () => {
       const voterList = familyOf(voter('Ana'), voter('Hugo'));
 
       const sent = choose(appWith({ voterList }), null, 'Hugo', 'Ana');
@@ -262,7 +262,7 @@ describe('who votes in an event', () => {
       await expectRefused(without, signed(choose(without, familyId)), 409, 'LIST_NOT_FOUND');
     });
 
-    it('refuses any list with the event’s link alone: no session, no lists', async () => {
+    it('refuses any list with the management link alone: no session, no lists', async () => {
       const app = appWith();
       const sent = choose(app, familyId).set('X-Management-Token', token);
 
