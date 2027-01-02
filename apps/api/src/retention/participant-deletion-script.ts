@@ -85,6 +85,20 @@ function readLink(pasted: string): { publicId: string; token?: string | null } |
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
+  const said = whatHappened(request, deletion);
+  switch (deletion.outcome) {
+    case 'no event':
+    case 'found':
+    case 'deleted':
+      return said;
+    default:
+      return deletion.deletionsSince === undefined
+        ? said
+        : `${said} ${theirsMayBeOne(deletion.deletionsSince)}`;
+  }
+}
+
+function whatHappened(request: VoterRequest, deletion: ParticipantDeletion): string {
   switch (deletion.outcome) {
     case 'no event':
       return (
@@ -148,9 +162,14 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         'event is theirs.'
       );
     case 'found': {
-      const { title, vote, listed, saved, organizerToo } = deletion;
-      const again = (what: string) =>
-        `Nothing deleted yet: run again with --yes to delete ${what}.`;
+      const { title, vote, listed, saved, organizerToo, deletionsSince } = deletion;
+      const askFirst =
+        deletionsSince === undefined
+          ? ''
+          : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
+            "person's, or one they keep. Ask them first. ";
+      const again = (what: string, before = askFirst) =>
+        `${before}Nothing deleted yet: run again with --yes to delete ${what}.`;
       if (vote !== null) {
         const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
         return (
@@ -165,10 +184,17 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
           : `"${listed}" is on the list of who votes in "${title}" and on ${theSavedList}, and ` +
               `has not voted. ${again('the name from both')}`;
       }
-      return saved === undefined
-        ? `The email is confirmed in "${title}" and has not voted. ${again('its confirmation')}`
-        : `"${saved}" is not on the list of who votes in "${title}", only on ${theSavedList}. ` +
-            `${organizerToo ? `The organizer ${votedUnderTheName} ` : ''}${again('the name')}`;
+      if (saved !== undefined) {
+        return (
+          `"${saved}" is not on the list of who votes in "${title}", only on ${theSavedList}. ` +
+          `${organizerToo ? `The organizer ${votedUnderTheName} ` : ''}${again('the name')}`
+        );
+      }
+      const theirVote = deletionsSince === undefined ? '' : `${theirsMayBeOne(deletionsSince)} `;
+      return (
+        `The email is confirmed in "${title}" and has not voted. ` +
+        again('its confirmation', theirVote)
+      );
     }
     case 'deleted': {
       const { title, vote, listed, saved } = deletion;
@@ -204,6 +230,14 @@ const askTheOrganizer =
 const votedUnderTheName =
   'has voted under that name, and a name never finds their vote: use --email if this request came ' +
   'from the email of their account.';
+
+function theirsMayBeOne(since: Date): string {
+  return `${deletedBefore(since)} theirs may be one of them.`;
+}
+
+function deletedBefore(since: Date): string {
+  return `Votes or names have been deleted there on request since ${moment(since)}:`;
+}
 
 function andTheName({ listed, saved }: { listed?: string; saved?: string }): string {
   if (listed === undefined) return '';

@@ -1,5 +1,5 @@
 import { sameVoterName } from '@qando/domain';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, emailProofs, events, eventVoters, participations } from '../db/schema.js';
@@ -37,8 +37,15 @@ export type ParticipantDeletion =
         | 'only its organizer'
         | 'no vote';
       readonly title: string;
+      /** Votes or names were deleted there on request since then: theirs may be one of them. */
+      readonly deletionsSince?: Date;
     }
-  | { readonly outcome: 'several'; readonly title: string; readonly count: number }
+  | {
+      readonly outcome: 'several';
+      readonly title: string;
+      readonly count: number;
+      readonly deletionsSince?: Date;
+    }
   | {
       readonly outcome: 'found' | 'deleted';
       readonly title: string;
@@ -53,6 +60,11 @@ export type ParticipantDeletion =
       readonly saved?: string;
       /** The organizer has voted under the name too, and their vote stays. */
       readonly organizerToo?: true;
+      /**
+       * Only if this may not be what is asked for now: another person's, a vote that whoever asked
+       * for another one keeps, or the confirmation of an email whose vote is one of those deleted.
+       */
+      readonly deletionsSince?: Date;
     };
 
 /**
@@ -82,6 +94,7 @@ export function deleteParticipant(
         voterIdentity: events.voterIdentity,
         voterListId: events.voterListId,
         organizerEmail: events.organizerEmail,
+        deletionsSince: events.deletionsOnRequestSince,
       })
       .from(events)
       .where(eq(events.publicId, request.publicId))
@@ -93,15 +106,16 @@ export function deleteParticipant(
         .where(eq(cancelledEvents.publicId, request.publicId));
       return cancelled ? { outcome: 'cancelled', title: cancelled.title } : { outcome: 'no event' };
     }
-    const { title } = event;
+    const { title, deletionsSince } = event;
+    const ofTheEvent = { title, ...(deletionsSince && { deletionsSince }) };
     const asksForEmail = event.voterIdentity === 'verified';
     if ('name' in request && event.voterIdentity !== 'named') {
-      return { outcome: asksForEmail ? 'asks for email' : 'anonymous', title };
+      return { outcome: asksForEmail ? 'asks for email' : 'anonymous', ...ofTheEvent };
     }
     const fromOrganizer =
       'email' in request && mailboxOf(request.email) === mailboxOf(event.organizerEmail);
     if ('email' in request && !asksForEmail && !fromOrganizer) {
-      return { outcome: 'no email', title };
+      return { outcome: 'no email', ...ofTheEvent };
     }
     const requested =
       'email' in request
@@ -144,7 +158,7 @@ export function deleteParticipant(
     };
     const matches: typeof voters =
       fromOrganizer && organizers ? [{ cast: organizers }] : voters.filter(named);
-    if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
+    if (matches.length > 1) return { outcome: 'several', ...ofTheEvent, count: matches.length };
     const [match = {}] = matches;
     const organizerNamed =
       'name' in request && organizers !== undefined && match.cast === organizers;
@@ -154,7 +168,7 @@ export function deleteParticipant(
       event.voterListId !== null && savedAs !== undefined
         ? await personOnSavedList(tx, event.voterListId, savedAs)
         : undefined;
-    if (organizerNamed && !saved) return { outcome: 'only its organizer', title };
+    if (organizerNamed && !saved) return { outcome: 'only its organizer', ...ofTheEvent };
     // One email has two once the secret is changed: its vote keeps the one it was cast with.
     const fingerprints = [cast?.emailFingerprint, requested].filter((one) => one != null);
     const proofs = and(
@@ -164,15 +178,25 @@ export function deleteParticipant(
     const nobody = !person && !cast && !saved;
     if (nobody && (await tx.$count(emailProofs, proofs)) === 0) {
       const withoutVote = fromOrganizer && !asksForEmail;
-      return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
+      return { outcome: withoutVote ? 'organizer without vote' : 'no vote', ...ofTheEvent };
     }
 
+    // A name finds the one left of two voters; the link of a vote deleted, the next one sent from
+    // its browser, whoever sends it; and an email, given or confirmed by the link, the vote its
+    // person may be keeping, or none once theirs was deleted. A person's own link is nobody
+    // else's, ever.
+    const unsure =
+      deletionsSince !== null &&
+      (nobody ||
+        'name' in request ||
+        (cast && !holder && (requested !== undefined || cast.castAt >= deletionsSince)));
     const identified = {
       title,
       vote: cast ? { name: cast.name, castAt: cast.castAt } : null,
       ...(person && { listed: person.name }),
       ...(saved && { saved: saved.name }),
       ...(organizerNamed && ({ organizerToo: true } as const)),
+      ...(unsure && { deletionsSince }),
     };
     if (!confirmed) return { outcome: 'found', ...identified };
     // Its answers go with it (their key cascades), and its voter only after it: the key of the vote
@@ -181,6 +205,12 @@ export function deleteParticipant(
     if (person) await tx.delete(eventVoters).where(eq(eventVoters.id, person.id));
     await saved?.takeOff();
     await tx.delete(emailProofs).where(proofs);
+    if (!deletionsSince && !nobody) {
+      await tx
+        .update(events)
+        .set({ deletionsOnRequestSince: sql`now()` })
+        .where(eq(events.id, event.id));
+    }
     return { outcome: 'deleted', ...identified };
   });
 }

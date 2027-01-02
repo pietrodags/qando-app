@@ -101,6 +101,7 @@ erDiagram
     enum voter_identity "anonymous | named | verified"
     text voter_list_name "nullable: whoever has the link votes"
     uuid voter_list_id "nullable, no key"
+    timestamptz deletions_on_request_since "nullable: none since it is kept"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }
@@ -193,6 +194,7 @@ erDiagram
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
 | EVENT | `voter_identity` NOT NULL | Every event says what it asks of its voters. |
 | EVENT | `voter_list_name` only when `voter_identity` is `named`, and with `voter_list_id` or neither | What says that the event has a list is its name, not its people: with nobody left on it, nobody votes. |
+| EVENT | `deletions_on_request_since`: the first deletion's instant, and no other's | Nothing says whose vote or name was deleted. With the first one, a vote cast before it and found by its own link is known to be the one that link has always held, unless the event asks for the email: a link finds there the vote of the email it has confirmed. |
 | EVENT_VOTER | `ON DELETE CASCADE` from `EVENT` | The list goes with the event. Its names have no unique key, as in VOTER_LIST_PERSON. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |

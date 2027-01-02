@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "deletions_on_request_since" timestamp with time zone;

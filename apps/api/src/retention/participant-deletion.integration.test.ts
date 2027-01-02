@@ -153,11 +153,11 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const marta = byLink(seeded.publicId, seeded.votes[1]!.token);
       await ask(marta, true);
 
-      expect(await ask(byLink(seeded.publicId, other.votes[1]!.token), true)).toEqual({
+      expect(await ask(byLink(seeded.publicId, other.votes[1]!.token), true)).toMatchObject({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
-      expect(await ask(marta, true)).toEqual({
+      expect(await ask(marta, true)).toMatchObject({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
@@ -222,6 +222,18 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         title: 'Cena de verano',
       });
       expect(await db.$count(participations, eq(participations.eventId, eventId!))).toBe(1);
+    });
+
+    it('finds a voter beside an organizer who has voted under another name', async () => {
+      const { publicId, eventId } = await seedEvent(db, cena);
+      await db.insert(participations).values({ eventId: eventId!, name: 'Ana', byOrganizer: true });
+
+      expect(await ask({ publicId, name: 'Luis' }, true)).toMatchObject({
+        outcome: 'deleted',
+        vote: { name: 'Luis' },
+      });
+      expect(await names(publicId)).toEqual(['Marta López', 'Pablo']);
+      expect(await db.$count(participations, eq(participations.byOrganizer, true))).toBe(1);
     });
 
     it('identifies no vote of an anonymous event', async () => {
@@ -367,7 +379,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
         expect(await listedIn(eventId)).toEqual(['Ana']);
         expect(await savedIn(ownerId, listId)).toEqual(['Ana']);
-        expect(await ask(request, true)).toEqual({
+        expect(await ask(request, true)).toMatchObject({
           outcome: 'no vote',
           title: 'Cena de verano',
         });
@@ -654,6 +666,17 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await votes(eventId!)).toBe(2);
     });
 
+    it('says so too in an event with a list where somebody has not voted', async () => {
+      const { publicId, eventId } = await seedEvent(db, { ...cena, votes: [], organizer: ana });
+      await storeVoters(db, eventId!, ['Hugo']);
+
+      expect(await byEmail(publicId, ana.email)).toEqual({
+        outcome: 'organizer without vote',
+        title: 'Cena de verano',
+      });
+      expect(await db.$count(eventVoters, eq(eventVoters.eventId, eventId!))).toBe(1);
+    });
+
     it("leaves it alone for anybody else's email", async () => {
       const { publicId, eventId } = await seedOwnVote(cafe, null);
 
@@ -726,6 +749,351 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         });
         expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
       });
+    });
+  });
+
+  describe('once a vote or a name was deleted there on request', () => {
+    const ana = { name: 'Ana', email: 'ana@example.com' };
+    const firstDeletionIn = async (publicId: string) => {
+      const [event] = await db
+        .select({ since: events.deletionsOnRequestSince })
+        .from(events)
+        .where(eq(events.publicId, publicId));
+      return event!.since;
+    };
+    type Seeded = Awaited<ReturnType<typeof seedEvent>>;
+    const voteWith = (seeded: Seeded, token: string, name: string) => {
+      const votes = Object.fromEntries(seeded.optionIds.map((id) => [id, 'available' as const]));
+      return createParticipations(db, fingerprintOf, testVoterTokens).transaction((ballot) =>
+        ballot.add(seeded.eventId!, { tokenHash: hashCapabilityToken(token) }, { name, votes }),
+      );
+    };
+
+    // A test's votes and its first deletion may fall in the same millisecond.
+    const castLongBefore = (eventId: string) =>
+      db
+        .update(participations)
+        .set({ createdAt: new Date('2026-06-20T18:00:00Z') })
+        .where(eq(participations.eventId, eventId));
+
+    it('says since when beside the vote of a name, which may be the other of two voters', async () => {
+      const seeded = await seedEvent(db, {
+        ...cena,
+        votes: [
+          { name: 'Marta', states: ['available', 'preferred'] },
+          { name: 'Marta', states: ['unavailable', 'available'] },
+        ],
+      });
+      const { publicId } = seeded;
+      await castLongBefore(seeded.eventId!);
+      await ask(byLink(publicId, seeded.votes[0]!.token), true);
+      const theOther = {
+        title: 'Cena de verano',
+        vote: { name: 'Marta', castAt: anyDate },
+        deletionsSince: anyDate,
+      };
+
+      expect(await ask({ publicId, name: 'Marta' }, false)).toEqual({
+        outcome: 'found',
+        ...theOther,
+      });
+      expect(await names(publicId)).toEqual(['Marta']);
+      expect(await ask({ publicId, name: 'Marta' }, true)).toEqual({
+        outcome: 'deleted',
+        ...theOther,
+      });
+      expect(await names(publicId)).toEqual([]);
+    });
+
+    it('says since when beside a vote cast later with the link of the one deleted', async () => {
+      const seeded = await seedEvent(db, cena);
+      const marta = byLink(seeded.publicId, seeded.votes[1]!.token);
+      await ask(marta, true);
+      await voteWith(seeded, marta.token, 'Hugo');
+
+      expect(await ask(marta, false)).toEqual({
+        outcome: 'found',
+        title: 'Cena de verano',
+        vote: { name: 'Hugo', castAt: anyDate },
+        deletionsSince: await firstDeletionIn(seeded.publicId),
+      });
+    });
+
+    describe('when it finds nothing, as what is asked for may be what was deleted', () => {
+      const threeMartas: EventSeed = {
+        ...cena,
+        votes: Array.from({ length: 3 }, () => ({
+          name: 'Marta',
+          states: ['available', 'preferred'],
+        })),
+      };
+      type Link = ReturnType<typeof byLink>;
+
+      it.each<[string, EventSeed, (link: Link) => VoterRequest, object]>([
+        ['the same link', cena, (link) => link, { outcome: 'no vote' }],
+        [
+          'a name that nobody has now',
+          cena,
+          ({ publicId }) => ({ publicId, name: 'Marta López' }),
+          { outcome: 'no vote' },
+        ],
+        [
+          'a name that several still have',
+          threeMartas,
+          ({ publicId }) => ({ publicId, name: 'Marta' }),
+          { outcome: 'several', count: 2 },
+        ],
+        [
+          'a name in an anonymous event',
+          cafe,
+          ({ publicId }) => ({ publicId, name: 'Marta' }),
+          { outcome: 'anonymous' },
+        ],
+        [
+          'a name in an event that asks for the email',
+          { ...cena, voterIdentity: 'verified' },
+          ({ publicId }) => ({ publicId, name: 'Luis' }),
+          { outcome: 'asks for email' },
+        ],
+        [
+          'an email in an event that asks for none',
+          cena,
+          ({ publicId }) => ({ publicId, email: 'eva@example.com' }),
+          { outcome: 'no email' },
+        ],
+        [
+          'the email of an organizer who has not voted',
+          { ...cena, organizer: ana },
+          ({ publicId }) => ({ publicId, email: ana.email }),
+          { outcome: 'organizer without vote' },
+        ],
+      ])('says since when of %s', async (_what, seed, request, nothing) => {
+        const seeded = await seedEvent(db, seed);
+        const deleted = byLink(seeded.publicId, seeded.votes[1]!.token);
+        await ask(deleted, true);
+
+        expect(await ask(request(deleted), true)).toEqual({
+          ...nothing,
+          title: seed.title,
+          deletionsSince: await firstDeletionIn(seeded.publicId),
+        });
+      });
+
+      it('says since when of a name that only the organizer has now', async () => {
+        const seeded = await seedEvent(db, cena);
+        await db
+          .insert(participations)
+          .values({ eventId: seeded.eventId!, name: 'Ana', byOrganizer: true });
+        await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+
+        expect(await ask({ publicId: seeded.publicId, name: 'Ana' }, true)).toEqual({
+          outcome: 'only its organizer',
+          title: 'Cena de verano',
+          deletionsSince: anyDate,
+        });
+      });
+    });
+
+    it('takes a vote cast at that very instant for a later one', async () => {
+      const seeded = await seedEvent(db, cena);
+      await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+      await db
+        .update(participations)
+        .set({ createdAt: (await firstDeletionIn(seeded.publicId))! })
+        .where(eq(participations.eventId, seeded.eventId!));
+
+      expect(await ask(byLink(seeded.publicId, seeded.votes[0]!.token), false)).toMatchObject({
+        vote: { name: 'Luis' },
+        deletionsSince: anyDate,
+      });
+    });
+
+    it('says nothing of it beside a vote that its link held before', async () => {
+      const seeded = await seedEvent(db, cena);
+      await castLongBefore(seeded.eventId!);
+      await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+
+      expect(await ask(byLink(seeded.publicId, seeded.votes[0]!.token), false)).toEqual({
+        outcome: 'found',
+        title: 'Cena de verano',
+        vote: { name: 'Luis', castAt: anyDate },
+      });
+    });
+
+    it("says since when beside the organizer's own vote, also when it was cast before", async () => {
+      const seeded = await seedEvent(db, { ...cena, organizer: ana });
+      await db
+        .insert(participations)
+        .values({ eventId: seeded.eventId!, name: 'Ana', byOrganizer: true });
+      await castLongBefore(seeded.eventId!);
+      await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+
+      expect(await byEmail(seeded.publicId, ana.email, false)).toEqual({
+        outcome: 'found',
+        title: 'Cena de verano',
+        vote: { name: 'Ana', castAt: anyDate },
+        deletionsSince: anyDate,
+      });
+    });
+
+    describe('in an event that asks its voters for an email', () => {
+      async function seedVerified() {
+        const seeded = await seedEvent(db, { ...cena, voterIdentity: 'verified' });
+        const eventId = seeded.eventId!;
+        const emailFingerprint = fingerprintOf(eventId, 'eva@example.com');
+        const laptop = 'a token of the laptop';
+        await db
+          .insert(emailProofs)
+          .values({ eventId, tokenHash: hashCapabilityToken(laptop), emailFingerprint });
+        await db
+          .update(participations)
+          .set({ emailFingerprint })
+          .where(and(eq(participations.eventId, eventId), eq(participations.name, 'Luis')));
+        await castLongBefore(eventId);
+        return { ...seeded, eventId, laptop };
+      }
+
+      it.each(['email', 'link'])(
+        'says since when beside the vote of an email, cast before, found by its %s',
+        async (by) => {
+          const seeded = await seedVerified();
+          const { publicId, laptop } = seeded;
+          await ask(byLink(publicId, seeded.votes[1]!.token), true);
+          const request =
+            by === 'email' ? { publicId, email: 'eva@example.com' } : byLink(publicId, laptop);
+
+          expect(await ask(request, false)).toEqual({
+            outcome: 'found',
+            title: 'Cena de verano',
+            vote: { name: 'Luis', castAt: anyDate },
+            deletionsSince: anyDate,
+          });
+        },
+      );
+
+      it('says since when beside an email confirmed again once its vote was deleted', async () => {
+        const { publicId, eventId } = await seedVerified();
+        await byEmail(publicId, 'eva@example.com');
+        await db.insert(emailProofs).values({
+          eventId,
+          tokenHash: hashCapabilityToken('a token of the phone'),
+          emailFingerprint: fingerprintOf(eventId, 'eva@example.com'),
+        });
+
+        expect(await byEmail(publicId, 'eva@example.com', false)).toEqual({
+          outcome: 'found',
+          title: 'Cena de verano',
+          vote: null,
+          deletionsSince: anyDate,
+        });
+      });
+
+      it('has had none when only the confirmation of an email was deleted', async () => {
+        const { publicId, eventId } = await seedVerified();
+        await db
+          .delete(participations)
+          .where(and(eq(participations.eventId, eventId), eq(participations.name, 'Luis')));
+
+        expect(await byEmail(publicId, 'eva@example.com')).toMatchObject({ outcome: 'deleted' });
+        expect(await firstDeletionIn(publicId)).toBeNull();
+      });
+    });
+
+    describe('in an event with a list of who votes', () => {
+      async function seedListed(...saved: string[]) {
+        const seeded = await seedEvent(db, { ...cena, votes: [], organizer: ana });
+        const eventId = seeded.eventId!;
+        const [event] = await db
+          .select({ ownerId: events.ownerId })
+          .from(events)
+          .where(eq(events.id, eventId));
+        const listId = randomUUID();
+        await createVoterLists(db).save(event!.ownerId, {
+          id: listId,
+          name: 'Familia',
+          people: saved.map((name) => ({ name })),
+        });
+        const [hugo, eva] = await storeVoters(db, eventId, ['Hugo', 'Eva'], listId);
+        return { ...seeded, eventId, hugo: hugo!, eva: eva! };
+      }
+
+      it('says nothing of it beside a person found by their own link, voted since or not', async () => {
+        const { publicId, eventId, optionIds, hugo, eva } = await seedListed('Luis');
+        await ask(byLink(publicId, hugo.token), true);
+        const person = { title: 'Cena de verano', listed: 'Eva' };
+
+        expect(await ask(byLink(publicId, eva.token), false)).toEqual({
+          outcome: 'found',
+          ...person,
+          vote: null,
+        });
+        const votes = Object.fromEntries(optionIds.map((id) => [id, 'available' as const]));
+        await createParticipations(db, fingerprintOf, testVoterTokens).transaction((ballot) =>
+          ballot.add(eventId, { voterId: eva.id }, { name: 'Eva', votes }),
+        );
+        expect(await ask(byLink(publicId, eva.token), false)).toEqual({
+          outcome: 'found',
+          ...person,
+          vote: { name: 'Eva', castAt: anyDate },
+        });
+      });
+
+      it.each([
+        ['Hugo', { listed: 'Hugo' }],
+        ['Luis', { saved: 'Luis' }],
+      ])(
+        'says since when beside a name on its list, or on the saved one alone (%s)',
+        async (name, on) => {
+          const { publicId, eva } = await seedListed('Luis');
+          await ask(byLink(publicId, eva.token), true);
+
+          expect(await ask({ publicId, name }, false)).toEqual({
+            outcome: 'found',
+            title: 'Cena de verano',
+            vote: null,
+            ...on,
+            deletionsSince: anyDate,
+          });
+        },
+      );
+
+      it.each(['Hugo', 'Luis'])(
+        'has had one once a name was deleted, from its list or from the saved one alone (%s)',
+        async (name) => {
+          const { publicId } = await seedListed('Luis');
+          const request = { publicId, name };
+
+          expect(await ask(request, false)).toMatchObject({ outcome: 'found', vote: null });
+          expect(await firstDeletionIn(publicId)).toBeNull();
+          expect(await ask(request, true)).toMatchObject({ outcome: 'deleted', vote: null });
+          expect(await firstDeletionIn(publicId)).toEqual(anyDate);
+        },
+      );
+    });
+
+    it('keeps when the first one was, in that event alone', async () => {
+      const seeded = await seedEvent(db, cena);
+      const other = await seedEvent(db, { ...cena, title: 'Comida' });
+      const before = Date.now();
+      await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
+
+      const first = await firstDeletionIn(seeded.publicId);
+      expect(Math.abs(first!.getTime() - before)).toBeLessThan(5000);
+      expect(await firstDeletionIn(other.publicId)).toBeNull();
+    });
+
+    it('keeps the first one after the next', async () => {
+      const seeded = await seedEvent(db, cena);
+      const longAgo = new Date('2026-06-21T09:12:00Z');
+      await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
+      await db
+        .update(events)
+        .set({ deletionsOnRequestSince: longAgo })
+        .where(eq(events.publicId, seeded.publicId));
+
+      await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+
+      expect(await firstDeletionIn(seeded.publicId)).toEqual(longAgo);
     });
   });
 
