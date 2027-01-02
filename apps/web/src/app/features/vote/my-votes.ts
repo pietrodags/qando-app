@@ -375,10 +375,6 @@ export class MyVotes {
     if (readStored(eventId) === token) removeStored(eventId);
   }
 
-  /**
-   * The token this page sends from now on. On a page opened from a private link it also becomes the
-   * browser's, marked when it is the link's own.
-   */
   private take(eventId: string, token: string): void {
     const link = this.linkOf(eventId);
     if (link !== undefined) {

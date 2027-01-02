@@ -813,8 +813,15 @@ describe('MyVotes', () => {
       const first = await answer('k3Jd9', 500);
       await expect(failed).rejects.toBeDefined();
 
-      void votes.cast('k3Jd9', vote);
+      const again = votes.cast('k3Jd9', vote);
+      expect(await answer('k3Jd9', 500)).toBe(first);
+      await expect(again).rejects.toBeDefined();
 
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush(null, forbidden);
+      await expect(read).resolves.toEqual({ kind: 'none' });
+      void votes.cast('k3Jd9', vote);
       expect(await answer('k3Jd9')).toBe(first);
     });
 
