@@ -61,7 +61,6 @@ export class StoredEvents {
     return this.#latest;
   }
 
-  /** Only these people vote in the latest event from now on, each with a link of their own. */
   async listVoters(names: readonly string[]): Promise<void> {
     const { title, publicId, eventId } = this.latest;
     if (eventId === null) throw new Error(`"${title}" was stored cancelled: nobody votes in it`);

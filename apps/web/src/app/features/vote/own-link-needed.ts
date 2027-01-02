@@ -20,8 +20,10 @@ export type WhyOwnLink =
   | 'groupLink'
   /** Opened from a link copied in part, or of somebody no longer on the list. */
   | 'unknownLink'
-  /** A vote was refused: the organizer has changed who votes since the page was opened. */
-  | 'refused';
+  /** A vote was refused: the organizer has chosen who votes since the page was opened. */
+  | 'refused'
+  /** A vote sent from a link of their own was refused: the organizer has taken them off the list. */
+  | 'takenOff';
 
 @Component({
   selector: 'app-own-link-needed',

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { CastVoteBody } from '@qando/contracts/public-events';
+import type { CastVoteBody, PublicEvent } from '@qando/contracts/public-events';
 import { MyVotes } from './my-votes';
 
 const vote: CastVoteBody = { name: 'Luis', votes: { a: 'available', b: 'preferred' } };
@@ -156,7 +156,8 @@ describe('MyVotes', () => {
       void myVotes().cast('k3Jd9', vote);
       await answer('k3Jd9');
 
-      expect(heldWhileReading).toEqual([['qando.voteToken.k3Jd9']]);
+      // The one that decides: a read before it only tells whether to ask for the event.
+      expect(heldWhileReading.at(-1)).toEqual(['qando.voteToken.k3Jd9']);
     });
 
     it('still sends, and retries with the same token, when the browser refuses the lock', async () => {
@@ -967,23 +968,6 @@ describe('MyVotes', () => {
     });
   });
 
-  it("casts a new vote from a tab opened empty, never with another tab's private link token", async () => {
-    const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
-    const alice = myVotes();
-    await expect(alice.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
-    // Another tab opens Bob's private link, whose token the browser takes.
-    const bob = myVotes();
-    bob.claim('k3Jd9', LINK_TOKEN);
-    const read = bob.stored('k3Jd9');
-    await settle();
-    httpTesting.expectOne(mine).flush({ name: 'Bob', votes: {} });
-    await read;
-
-    void alice.cast('k3Jd9', vote);
-
-    expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
-  });
-
   it('shares with a tab opened empty the token of a vote cast behind an unknown link', async () => {
     const alice = myVotes();
     await alice.stored('k3Jd9');
@@ -1020,15 +1004,41 @@ describe('MyVotes', () => {
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
   });
 
-  describe('a vote refused as of nobody on the event’s list', () => {
+  describe('from a page opened before a private link in another tab', () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
-    const notOnTheList = {
-      error: { code: 'NOT_ON_THE_LIST', message: 'of nobody on the list', details: [] },
+    const eventUrl = '/api/public/events/k3Jd9';
+    const castUrl = `${eventUrl}/participations`;
+    const withoutList: PublicEvent = {
+      title: 'Cena de verano',
+      organizerName: 'Marta',
+      note: null,
+      deadline: '2026-07-01',
+      timeZone: 'Europe/Madrid',
+      voterIdentity: 'named',
+      state: 'open',
+      options: [
+        {
+          id: '6f1c2a0e-0000-4000-8000-000000000001',
+          dates: { kind: 'single', date: '2026-07-06' },
+          time: null,
+        },
+      ],
+      confirmedOption: null,
     };
+    const withList: PublicEvent = { ...withoutList, hasVoterList: true };
+    const ana = { name: 'Ana', votes: null };
+    const marta = { name: 'Marta', votes: {}, byOrganizer: true };
 
     async function openedEmpty(): Promise<MyVotes> {
       const votes = myVotes();
       await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+      return votes;
+    }
+
+    async function openedByPartialLink(): Promise<MyVotes> {
+      const votes = myVotes();
+      votes.claim('k3Jd9', 'gnBC8IU');
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'unknownLink' });
       return votes;
     }
 
@@ -1042,17 +1052,6 @@ describe('MyVotes', () => {
       return votes;
     }
 
-    /** Answers the token the vote was sent with. */
-    async function refused(votes: MyVotes, meanwhile?: () => void): Promise<string | null> {
-      const sent = votes.cast('k3Jd9', vote);
-      await settle();
-      const request = httpTesting.expectOne('/api/public/events/k3Jd9/participations');
-      meanwhile?.();
-      request.flush(notOnTheList, forbidden);
-      await expect(sent).rejects.toMatchObject({ status: 403 });
-      return request.request.headers.get('x-vote-token');
-    }
-
     async function tokenAfterReload(): Promise<string | null> {
       void myVotes().stored('k3Jd9');
       await settle();
@@ -1061,97 +1060,80 @@ describe('MyVotes', () => {
       return request.request.headers.get('x-vote-token');
     }
 
-    it('leaves the browser the link of somebody on it, opened in another tab', async () => {
-      const votes = await openedEmpty();
-      await opensLink({ name: 'Ana', votes: null });
+    for (const [page, opened] of [
+      ['a page opened empty', openedEmpty],
+      ['a page opened by a link copied in part', openedByPartialLink],
+    ] as const) {
+      describe(`in ${page}`, () => {
+        let votes: MyVotes;
 
-      await refused(votes);
+        /** Casts until the vote is sent, and answers its token. */
+        async function sentIn(event: PublicEvent): Promise<string> {
+          const failed = votes.cast('k3Jd9', vote);
+          await settle();
+          httpTesting.expectOne(eventUrl).flush(event);
+          const token = await answer('k3Jd9', 0);
+          await expect(failed).rejects.toMatchObject({ status: 0 });
+          return token;
+        }
 
-      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
-    });
+        beforeEach(async () => {
+          votes = await opened();
+        });
 
-    it('leaves it too after a first send that got no answer', async () => {
-      const votes = await openedEmpty();
-      await opensLink({ name: 'Ana', votes: null });
-      const lost = votes.cast('k3Jd9', vote);
-      await answer('k3Jd9', 0);
-      await expect(lost).rejects.toBeDefined();
+        it('leaves the browser the link of somebody on the event’s list', async () => {
+          await opensLink(ana);
 
-      await refused(votes);
+          expect(await sentIn(withList)).not.toBe(LINK_TOKEN);
 
-      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
-    });
+          expect(await tokenAfterReload()).toBe(LINK_TOKEN);
+        });
 
-    it('leaves it too from a page opened by a link copied in part', async () => {
-      const votes = myVotes();
-      votes.claim('k3Jd9', 'gnBC8IU');
-      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'unknownLink' });
-      await opensLink({ name: 'Ana', votes: null });
+        it('sends the same token when the voter tries again', async () => {
+          await opensLink(ana);
+          const first = await sentIn(withList);
 
-      await refused(votes);
+          void votes.cast('k3Jd9', vote);
 
-      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
-    });
+          expect(await answer('k3Jd9')).toBe(first);
+        });
 
-    it('goes on sharing that link with no tab that did not open it', async () => {
-      const [votes, another] = [await openedEmpty(), await openedEmpty()];
-      await opensLink({ name: 'Ana', votes: null });
+        it('takes the place of the link in an event without a list', async () => {
+          await opensLink({ name: 'Bob', votes: {} });
 
-      await refused(votes);
+          const sent = await sentIn(withoutList);
 
-      expect(await refused(another)).not.toBe(LINK_TOKEN);
-    });
+          expect(sent).not.toBe(LINK_TOKEN);
+          expect(await tokenAfterReload()).toBe(sent);
+        });
 
-    it('leaves too, and still shared, the vote that the browser held without any link', async () => {
-      const another = await openedEmpty();
-      const held = 'BBBBBBBBBBBBBBBBBBBBBB';
-      localStorage.setItem('qando.voteToken.k3Jd9', held);
-      const votes = myVotes();
-      votes.claim('k3Jd9', 'gnBC8IU');
-      const read = votes.stored('k3Jd9');
-      await settle();
-      httpTesting.expectOne(mine).flush({ name: 'Marta', votes: {}, byOrganizer: true });
-      await expect(read).resolves.toEqual({ kind: 'unknownLink' });
+        it('sends nothing while it cannot be read whether the event has a list', async () => {
+          await opensLink(ana);
 
-      await refused(votes);
+          const failed = votes.cast('k3Jd9', vote);
+          await settle();
+          httpTesting.expectOne(eventUrl).flush(null, { status: 500, statusText: 'Error' });
 
-      expect(await refused(another)).toBe(held);
-    });
-
-    it('leaves the link opened while the vote was on its way', async () => {
-      const votes = await openedEmpty();
-      await opensLink({ name: 'Ana', votes: null });
-      const later = 'CCCCCCCCCCCCCCCCCCCCCC';
-
-      await refused(votes, () => {
-        localStorage.setItem('qando.voteToken.k3Jd9', later);
+          await expect(failed).rejects.toMatchObject({ status: 500 });
+          httpTesting.expectNone(castUrl);
+          expect(await tokenAfterReload()).toBe(LINK_TOKEN);
+        });
       });
+    }
 
-      expect(await tokenAfterReload()).toBe(later);
-    });
-
-    it('brings back no vote of the organizer, left to their session', async () => {
-      const organizer = await opensLink({ name: 'Marta', votes: {}, byOrganizer: true });
+    it('takes the place of the organizer’s, left to their session, asking nothing', async () => {
+      const organizer = await opensLink(marta);
       organizer.leaveToSession('k3Jd9');
       const votes = myVotes();
       const read = votes.stored('k3Jd9');
       await settle();
-      httpTesting.expectOne(mine).flush({ name: 'Marta', votes: {}, byOrganizer: true });
+      httpTesting.expectOne(mine).flush(marta);
       await expect(read).resolves.toEqual({ kind: 'none' });
 
-      const sent = await refused(votes);
+      void votes.cast('k3Jd9', vote);
+      const sent = await answer('k3Jd9');
 
-      expect(await tokenAfterReload()).toBe(sent);
-    });
-
-    it('is the only one that does: after any other error the same token is sent again', async () => {
-      const votes = await openedEmpty();
-      await opensLink({ name: 'Ana', votes: null });
-
-      const failed = votes.cast('k3Jd9', vote);
-      const sent = await answer('k3Jd9', 500);
-      await expect(failed).rejects.toBeDefined();
-
+      expect(sent).not.toBe(LINK_TOKEN);
       expect(await tokenAfterReload()).toBe(sent);
     });
   });

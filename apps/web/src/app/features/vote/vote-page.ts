@@ -130,8 +130,9 @@ export class VotePage {
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
+  /** Null too while it is read again. */
   private readonly holder = computed<StoredVote | null>(() =>
-    this.stored.hasValue() ? this.stored.value() : null,
+    this.stored.hasValue() && !this.stored.isLoading() ? this.stored.value() : null,
   );
   private readonly hasVoterList = computed<boolean>(
     () => this.event.hasValue() && this.event.value().hasVoterList === true,
@@ -148,12 +149,12 @@ export class VotePage {
   protected readonly asksEmail = computed<boolean>(
     () => this.event.hasValue() && this.event.value().voterIdentity === 'verified',
   );
-  /** Not while the event is read again: its answer would undo what is marked by then. */
+  /** Not while either is read again: the answer would undo what is marked by then. */
   protected readonly ready = computed<boolean>(
     () =>
       this.event.hasValue() &&
       !this.event.isLoading() &&
-      this.stored.hasValue() &&
+      this.holder() !== null &&
       this.holderUnread() === undefined &&
       this.voterEmail.ready(),
   );
@@ -384,12 +385,13 @@ export class VotePage {
   });
   private readonly notOnTheList = signal<Voter | null>(null);
   protected readonly ownLinkNeeded = computed<WhyOwnLink | null>(() => {
-    if (this.notOnTheList() === this.voterEmail.voter()) return 'refused';
+    if (this.notOnTheList() === this.voterEmail.voter()) {
+      return this.listedAs() === null ? 'refused' : 'takenOff';
+    }
     if (!this.hasVoterList()) return null;
     if (this.linkUnknown()) return 'unknownLink';
     return this.holder()?.kind === 'none' ? 'groupLink' : null;
   });
-  /** Another card has taken the place of the steps. */
   private readonly stepsGone = computed<boolean>(
     () => this.notFound() || !!(this.ended() ?? this.thanks() ?? this.ownLinkNeeded()),
   );
@@ -431,7 +433,7 @@ export class VotePage {
   /** The event too: the vote's error may say that it was cancelled, but `ended` ignores it. */
   protected readAgain(): void {
     this.event.reload();
-    if (this.holderUnread()) this.stored.reload();
+    if (this.stored.error() || this.holder()?.kind === 'unread') this.stored.reload();
   }
 
   protected async choose(choice: Choice): Promise<void> {

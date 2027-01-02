@@ -7,7 +7,6 @@ export interface StoredVoter extends SeededVoter {
   readonly token: string;
 }
 
-/** `seedVoters`, with the token of each person's own link. */
 export async function storeVoters(
   db: Pick<Database, 'update' | 'insert'>,
   eventId: string,

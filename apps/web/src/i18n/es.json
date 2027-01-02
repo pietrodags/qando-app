@@ -115,6 +115,10 @@
       "refused": {
         "lead": "Tu voto no se ha enviado.",
         "help": "Ahora cada persona vota con su propio enlace: búscalo en los mensajes de {organizer} o pídeselo."
+      },
+      "takenOff": {
+        "lead": "Tu voto no se ha enviado.",
+        "help": "Este enlace ya no sirve para votar: pídele otro a {organizer}."
       }
     },
     "days": {

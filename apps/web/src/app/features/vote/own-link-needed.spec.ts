@@ -86,6 +86,12 @@ describe('OwnLinkNeeded', () => {
       'Tu voto no se ha enviado.',
       'Ahora cada persona vota con su propio enlace: búscalo en los mensajes de Pietro o pídeselo.',
     ],
+    [
+      'the vote was refused, and with it the link of whoever sent it',
+      'takenOff',
+      'Tu voto no se ha enviado.',
+      'Este enlace ya no sirve para votar: pídele otro a Pietro.',
+    ],
   ])('says in bold that %s, and what to do', async (_what, why, lead, help) => {
     const fixture = await render(why);
 
