@@ -58,9 +58,10 @@ export type ParticipantDeletion =
 /**
  * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
  * the saved one it came from only when `confirmed`; without it, it answers what it would delete
- * (`found`). A name identifies nobody where the event asks for the email: its voter can ask from
- * theirs, and the name may be another's. Elsewhere it identifies a voter only when no other of the
- * event, on its list or not, has that name, and never the vote known as the organizer's
+ * (`found`). In an event from before the API's secret was changed, it takes a call with each secret
+ * to find them all. A name identifies nobody where the event asks for the email: its voter can ask
+ * from theirs, and the name may be another's. Elsewhere it identifies a voter only when no other of
+ * the event, on its list or not, has that name, and never the vote known as the organizer's
  * (`organizersAmong`), which the email of their account finds: whoever asks may be another person
  * of that name, taken out of the event.
  */
