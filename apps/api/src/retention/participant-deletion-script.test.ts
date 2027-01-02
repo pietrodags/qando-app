@@ -57,6 +57,10 @@ describe('readScriptArguments', () => {
       request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', token: 'Hy4mQ7vZ2xT9bLm4Np0RsA' },
       confirmed: false,
     });
+    expect(readScriptArguments(['localhost:4200/vote/k3JdQ9vZ2xT9bLm4Np0Rs8', 'Marta'])).toEqual({
+      request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' },
+      confirmed: false,
+    });
   });
 
   it('asks for a link when none is given', () => {
@@ -319,7 +323,7 @@ describe('describeDeletion', () => {
   it('says no vote has the email, as this secret reads it', () => {
     expect(said(byEmail, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'No vote of "Cena de verano" was cast with this email, if BETTER_AUTH_SECRET is the one ' +
-        'the API runs with. Nothing deleted.',
+        'the API runs with and was not changed since. Nothing deleted.',
     );
   });
 
@@ -327,7 +331,8 @@ describe('describeDeletion', () => {
     expect(said(byName, { outcome: 'asks for email', title: 'Cena de verano' })).toBe(
       '"Cena de verano" asks its voters for an email, and no vote is looked for there by a name: ' +
         'use --email with the one this request came from or, if it finds none, have the voter ' +
-        'write from the one they voted with. Nothing deleted.',
+        'write from the one they voted with, or that of their account if the event is theirs. ' +
+        'Nothing deleted.',
     );
   });
 
@@ -381,8 +386,9 @@ describe('describeDeletion', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
         'deleted already, the organizer has changed who votes since, the link is not complete, or ' +
-        'BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. If the organizer ' +
-        "sent them that link, look for their name with the event's link: it may still be on a list.",
+        'BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
+        "deleted. If the organizer sent them that link, look for their name with the event's link: " +
+        'it may still be on a list.',
     );
   });
 

@@ -15,6 +15,7 @@ import {
 } from '../db/schema.js';
 import { seedEvent, type EventSeed } from '../seed/seed-event.js';
 import { createParticipations } from '../modules/participations/participations-repository.js';
+import { voterFingerprints } from '../modules/participations/voter-fingerprints.js';
 import { createVoterLists } from '../modules/voter-lists/voter-lists-repository.js';
 import { storedRows } from '../seed/stored-rows.js';
 import { storedVotes } from '../seed/stored-votes.js';
@@ -692,6 +693,26 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           title: 'Cena de verano',
         });
         expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+      });
+
+      it('deletes with their own vote what had confirmed it before the secret was changed', async () => {
+        const { publicId, eventId } = await seedVerified();
+        const emailFingerprint = voterFingerprints('the secret before')(eventId!, ana.email);
+        await db
+          .insert(participations)
+          .values({ eventId: eventId!, name: 'Ana', byOrganizer: true, emailFingerprint });
+        await db
+          .insert(emailProofs)
+          .values({ eventId: eventId!, tokenHash: 'a phone', emailFingerprint });
+
+        expect(await byEmail(publicId, ana.email)).toMatchObject({
+          outcome: 'deleted',
+          vote: { name: 'Ana' },
+        });
+        expect(await storedRows(db, eventId!)).toMatchObject({
+          participations: 3,
+          emailProofs: 0,
+        });
       });
 
       it('says no vote has their email, as any voter is told, when they have not voted', async () => {

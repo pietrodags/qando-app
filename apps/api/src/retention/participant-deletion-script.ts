@@ -70,7 +70,7 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
 const emailOption = '--email=';
 
 function readLink(link: string): { publicId: string; token?: string } | null {
-  const url = URL.parse(link) ?? URL.parse(`https://${link}`);
+  const url = URL.parse(link.includes('://') ? link : `https://${link}`);
   if (url === null) return null;
   const path = /^\/vote\/([^/]+)(\/my-vote)?\/?$/.exec(url.pathname);
   if (!path?.[1]) return null;
@@ -101,7 +101,8 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
       return (
         `"${deletion.title}" asks its voters for an email, and no vote is looked for there by a ` +
         'name: use --email with the one this request came from or, if it finds none, have the ' +
-        'voter write from the one they voted with. Nothing deleted.'
+        'voter write from the one they voted with, or that of their account if the event is ' +
+        'theirs. Nothing deleted.'
       );
     case 'no email':
       return (
@@ -123,7 +124,7 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
       if ('email' in request) {
         return (
           `No vote of "${deletion.title}" was cast with this email, if BETTER_AUTH_SECRET is the ` +
-          'one the API runs with. Nothing deleted.'
+          'one the API runs with and was not changed since. Nothing deleted.'
         );
       }
       return 'name' in request
@@ -131,7 +132,8 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
             `of who votes there. Nothing deleted. ${askTheOrganizer}`
         : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
             'it was deleted already, the organizer has changed who votes since, the link is not ' +
-            'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
+            'complete, or BETTER_AUTH_SECRET is not the one the API runs with or was changed ' +
+            'since. Nothing deleted. ' +
             "If the organizer sent them that link, look for their name with the event's link: it " +
             'may still be on a list.';
     case 'several':
