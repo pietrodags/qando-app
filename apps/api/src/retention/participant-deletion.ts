@@ -1,5 +1,5 @@
 import { sameVoterName } from '@qando/domain';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, emailProofs, events, eventVoters, participations } from '../db/schema.js';
@@ -11,8 +11,8 @@ import { personOnSavedList } from '../modules/voter-lists/voter-lists-repository
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
- * their edit link (the event's ID and the token), or the event's link and their name, or their
- * email in an event that asks for it, whose fingerprint is all that is stored. The email of the
+ * their edit link (the event's ID and the token), or the event's link and their name or, in an
+ * event that asks for it, their email, whose fingerprint is all that is stored. The email of the
  * organizer's account names the organizer's own vote in any event: it may have no edit link.
  */
 export type VoterRequest = { readonly publicId: string } & (
@@ -31,6 +31,7 @@ export type ParticipantDeletion =
       readonly outcome:
         | 'cancelled'
         | 'anonymous'
+        | 'asks for email'
         | 'no email'
         | 'organizer without vote'
         | 'only its organizer'
@@ -55,11 +56,13 @@ export type ParticipantDeletion =
     };
 
 /**
- * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
- * the saved one it came from only when `confirmed`; without it, it answers what it would delete
- * (`found`). A name identifies a voter only when no other of the event, on its list or not, has
- * that name, and never the vote known as the organizer's (`organizersAmong`), which the email of
- * their account finds: whoever asks may be another person of that name, taken out of the event.
+ * Deletes the vote, every confirmation with its email's fingerprint and its voter's name on the
+ * event's list and on the saved one it came from only when `confirmed`; without it, it answers what
+ * it would delete (`found`). A name identifies nobody where the event asks for the email: its voter
+ * can ask from theirs, and the name may be another's. Elsewhere it identifies a voter only when no
+ * other of the event, on its list or not, has that name, and never the vote known as the
+ * organizer's (`organizersAmong`), which the email of their account finds: whoever asks may be
+ * another person of that name, taken out of the event.
  */
 export function deleteParticipant(
   db: Database,
@@ -91,10 +94,10 @@ export function deleteParticipant(
       return cancelled ? { outcome: 'cancelled', title: cancelled.title } : { outcome: 'no event' };
     }
     const { title } = event;
-    if ('name' in request && event.voterIdentity === 'anonymous') {
-      return { outcome: 'anonymous', title };
-    }
     const asksForEmail = event.voterIdentity === 'verified';
+    if ('name' in request && event.voterIdentity !== 'named') {
+      return { outcome: asksForEmail ? 'asks for email' : 'anonymous', title };
+    }
     const fromOrganizer =
       'email' in request && mailboxOf(request.email) === mailboxOf(event.organizerEmail);
     if ('email' in request && !asksForEmail && !fromOrganizer) {
@@ -152,12 +155,14 @@ export function deleteParticipant(
         ? await personOnSavedList(tx, event.voterListId, savedAs)
         : undefined;
     if (organizerNamed && !saved) return { outcome: 'only its organizer', title };
-    const fingerprint = cast ? cast.emailFingerprint : requested;
-    const proofs =
-      fingerprint != null &&
-      and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
+    // One email has two once the secret is changed: its vote keeps the one it was cast with.
+    const fingerprints = [cast?.emailFingerprint, requested].filter((one) => one != null);
+    const proofs = and(
+      eq(emailProofs.eventId, event.id),
+      inArray(emailProofs.emailFingerprint, fingerprints),
+    );
     const nobody = !person && !cast && !saved;
-    if (nobody && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
+    if (nobody && (await tx.$count(emailProofs, proofs)) === 0) {
       const withoutVote = fromOrganizer && !asksForEmail;
       return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
     }
@@ -175,7 +180,7 @@ export function deleteParticipant(
     if (cast) await tx.delete(participations).where(eq(participations.id, cast.id));
     if (person) await tx.delete(eventVoters).where(eq(eventVoters.id, person.id));
     await saved?.takeOff();
-    if (proofs) await tx.delete(emailProofs).where(proofs);
+    await tx.delete(emailProofs).where(proofs);
     return { outcome: 'deleted', ...identified };
   });
 }

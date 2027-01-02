@@ -15,6 +15,7 @@ import {
 } from '../db/schema.js';
 import { seedEvent, type EventSeed } from '../seed/seed-event.js';
 import { createParticipations } from '../modules/participations/participations-repository.js';
+import { voterFingerprints } from '../modules/participations/voter-fingerprints.js';
 import { createVoterLists } from '../modules/voter-lists/voter-lists-repository.js';
 import { storedRows } from '../seed/stored-rows.js';
 import { storedVotes } from '../seed/stored-votes.js';
@@ -520,14 +521,19 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await confirmations(other.eventId, eva)).toBe(2);
     });
 
-    it('deletes them too when the vote is named by its voter', async () => {
-      const { publicId, eventId } = await seedVerified();
+    it.each(['Luis', 'Nadie'])(
+      'looks for nobody by a name, whether somebody has it there or not (%s)',
+      async (name) => {
+        const { publicId, eventId } = await seedVerified();
 
-      await ask({ publicId, name: 'Luis' }, true);
-
-      expect(await confirmations(eventId, eva)).toBe(0);
-      expect(await confirmations(eventId, 'mar@example.com')).toBe(2);
-    });
+        expect(await ask({ publicId, name }, true)).toEqual({
+          outcome: 'asks for email',
+          title: 'Cena de verano',
+        });
+        expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+        expect(await confirmations(eventId, eva)).toBe(2);
+      },
+    );
 
     it('deletes the confirmations of an email that has not voted', async () => {
       const { publicId, eventId } = await seedVerified();
@@ -683,10 +689,32 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         await sendWithCode(eventId!, 'Pablo');
 
         expect(await ask({ publicId, name: 'Pablo' }, true)).toEqual({
-          outcome: 'only its organizer',
+          outcome: 'asks for email',
           title: 'Cena de verano',
         });
         expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+      });
+
+      it('deletes with their own vote what confirmed their email, before the secret was changed and since', async () => {
+        const seeded = await seedVerified();
+        const [publicId, eventId] = [seeded.publicId, seeded.eventId!];
+        const before = voterFingerprints('the secret before')(eventId, ana.email);
+        await db
+          .insert(participations)
+          .values({ eventId, name: 'Ana', byOrganizer: true, emailFingerprint: before });
+        await db.insert(emailProofs).values([
+          { eventId, tokenHash: 'a phone', emailFingerprint: before },
+          { eventId, tokenHash: 'a laptop', emailFingerprint: fingerprintOf(eventId, ana.email) },
+        ]);
+
+        expect(await byEmail(publicId, ana.email)).toMatchObject({
+          outcome: 'deleted',
+          vote: { name: 'Ana' },
+        });
+        expect(await storedRows(db, eventId)).toMatchObject({
+          participations: 3,
+          emailProofs: 0,
+        });
       });
 
       it('says no vote has their email, as any voter is told, when they have not voted', async () => {

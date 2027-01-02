@@ -57,26 +57,40 @@ describe('readScriptArguments', () => {
       request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', token: 'Hy4mQ7vZ2xT9bLm4Np0RsA' },
       confirmed: false,
     });
+    for (const link of [
+      'localhost:4200/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'Https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8?from=https://example.com',
+      ' https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      '\nqando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8\n',
+    ]) {
+      expect(readScriptArguments([link, 'Marta'])).toEqual({
+        request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' },
+        confirmed: false,
+      });
+    }
   });
 
   it('asks for a link when none is given', () => {
-    expect(readScriptArguments([])).toEqual({
-      problem: "Give the voter's edit link, or the event's link and the voter's name.",
-    });
-    expect(readScriptArguments(['--yes'])).toEqual({
-      problem: "Give the voter's edit link, or the event's link and the voter's name.",
-    });
+    const problem =
+      "Give the voter's edit link, or the event's link with the voter's name after it or --email.";
+
+    expect(readScriptArguments([])).toEqual({ problem });
+    expect(readScriptArguments(['--yes'])).toEqual({ problem });
   });
 
   it('refuses what is not a link to vote nor an edit link', () => {
     const problem = (link: string) =>
-      `"${link}" is not an event's link to vote (…/vote/<id>) nor a voter's edit link (…/vote/<id>/my-vote#t=<token>).`;
+      `"${link}" is not an event's link to vote (…/vote/<id>) nor a voter's edit link (…/vote/<id>/my-vote#t=<token>): check it was copied whole, with nothing after it.`;
 
     for (const link of [
       'https://qando.app/results/k3JdQ9vZ2xT9bLm4Np0Rs8',
       'https://qando.app/vote/',
       'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/other',
       'https://qando.app/en/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'https://qando.app/vote/k3JdQ9vZ2x',
+      'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8.',
+      'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8Marta',
       'Marta',
       'not a link',
     ]) {
@@ -84,23 +98,29 @@ describe('readScriptArguments', () => {
     }
   });
 
-  it('refuses an edit link without its token', () => {
-    const problem = {
-      problem:
-        'The edit link has no token, which follows "#t=" at its end: check it was copied whole.',
-    };
-
-    expect(readScriptArguments(['https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote'])).toEqual(
-      problem,
-    );
-    expect(
-      readScriptArguments(['https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote#t=']),
-    ).toEqual(problem);
+  it('refuses an edit link without its token, or with what is not a whole one', () => {
+    for (const end of [
+      '',
+      '#t=',
+      '#t=Hy4mQ7vZ2x',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsA.',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsAMarta',
+      '#Hy4mQ7vZ2xT9bLm4Np0RsA',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsA\nhttps://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote#t=Jw6pS9xB4zV1dNo6Qr2TuC',
+    ]) {
+      expect(
+        readScriptArguments([`https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote${end}`]),
+      ).toEqual({
+        problem:
+          'The edit link has no token after "#t=", or not a whole one: check it was copied whole, ' +
+          'with nothing after it.',
+      });
+    }
   });
 
-  it("asks for the voter's name after an event link", () => {
+  it("asks for the voter's name or email with an event link", () => {
     const problem = {
-      problem: "Without the voter's edit link, give their name after the event's link.",
+      problem: "Without the voter's edit link, give their name after the event's link, or --email.",
     };
 
     expect(readScriptArguments([eventLink])).toEqual(problem);
@@ -150,8 +170,8 @@ describe('usage', () => {
         'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
         "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
         "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
-        "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
-        '           in any event',
+        "  --email  the voter's, in an event that asks for it, where no name is looked for, or its",
+        "           organizer's, for their own vote in any event",
         "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
         '           saved list it came from; without it, only says what would be deleted',
         'It needs the BETTER_AUTH_SECRET the API runs with.',
@@ -320,7 +340,16 @@ describe('describeDeletion', () => {
   it('says no vote has the email, as this secret reads it', () => {
     expect(said(byEmail, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'No vote of "Cena de verano" was cast with this email, if BETTER_AUTH_SECRET is the one ' +
-        'the API runs with. Nothing deleted.',
+        'the API runs with and was not changed since. Nothing deleted.',
+    );
+  });
+
+  it('says the event asks for an email, and what to do with a name then', () => {
+    expect(said(byName, { outcome: 'asks for email', title: 'Cena de verano' })).toBe(
+      '"Cena de verano" asks its voters for an email, and no vote is looked for there by a name: ' +
+        'use --email with the one this request came from or, if it finds none, have the voter ' +
+        'write from the one they voted with, or that of their account if the event is theirs. ' +
+        'Nothing deleted.',
     );
   });
 
@@ -373,16 +402,17 @@ describe('describeDeletion', () => {
   it('says why a link may find nobody, and how to look for them then', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
-        'deleted already, the organizer has changed who votes since, the link is not complete, or ' +
-        'BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. If the organizer ' +
-        "sent them that link, look for their name with the event's link: it may still be on a list.",
+        'deleted already, the organizer has changed who votes since, a letter of the link is wrong, ' +
+        'or BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
+        "deleted. If the organizer sent them that link, look for their name with the event's link: " +
+        'it may still be on a list.',
     );
   });
 
   it('says how many voters share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
-      '2 voters of "Cena de verano" have that name: nothing deleted. ' +
-        'Ask the voter for their edit link, or their email if the event asks for it or is theirs.',
+      '2 voters of "Cena de verano" have that name: nothing deleted. Ask the voter for their edit ' +
+        'link, or the email of their account if the event is theirs.',
     );
   });
 });

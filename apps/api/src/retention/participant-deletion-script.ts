@@ -8,8 +8,8 @@ export const usage = [
   'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
   "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
   "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
-  "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
-  '           in any event',
+  "  --email  the voter's, in an event that asks for it, where no name is looked for, or its",
+  "           organizer's, for their own vote in any event",
   "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
   '           saved list it came from; without it, only says what would be deleted',
   'It needs the BETTER_AUTH_SECRET the API runs with.',
@@ -26,14 +26,18 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
     return { problem: `Unknown option "${unknown}": there are --email=<address> and --yes.` };
   const [link, ...words] = args.filter((arg) => !arg.startsWith('--'));
   if (link === undefined) {
-    return { problem: "Give the voter's edit link, or the event's link and the voter's name." };
+    return {
+      problem:
+        "Give the voter's edit link, or the event's link with the voter's name after it or --email.",
+    };
   }
   const read = readLink(link);
   if (read === null) {
     return {
       problem:
         `"${link}" is not an event's link to vote (…/vote/<id>) ` +
-        "nor a voter's edit link (…/vote/<id>/my-vote#t=<token>).",
+        "nor a voter's edit link (…/vote/<id>/my-vote#t=<token>): check it was copied whole, with " +
+        'nothing after it.',
     };
   }
   const confirmed = options.includes('--yes');
@@ -48,30 +52,36 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
       : { problem: "Give one of the voter's edit link, their name or their email." };
   }
   if (read.token !== undefined) {
-    return read.token === ''
+    return read.token === null
       ? {
           problem:
-            'The edit link has no token, which follows "#t=" at its end: check it was copied whole.',
+            'The edit link has no token after "#t=", or not a whole one: check it was copied ' +
+            'whole, with nothing after it.',
         }
       : { request: { publicId: read.publicId, token: read.token }, confirmed };
   }
   const name = words.join(' ').trim();
   if (name === '') {
-    return { problem: "Without the voter's edit link, give their name after the event's link." };
+    return {
+      problem: "Without the voter's edit link, give their name after the event's link, or --email.",
+    };
   }
   return { request: { publicId: read.publicId, name }, confirmed };
 }
 
 const emailOption = '--email=';
 
-function readLink(link: string): { publicId: string; token?: string } | null {
-  const url = URL.parse(link) ?? URL.parse(`https://${link}`);
+function readLink(pasted: string): { publicId: string; token?: string | null } | null {
+  const link = pasted.trim();
+  const url = URL.parse(/^https?:/i.test(link) ? link : `https://${link}`);
   if (url === null) return null;
-  const path = /^\/vote\/([^/]+)(\/my-vote)?\/?$/.exec(url.pathname);
+  // The ID and the token whole, with nothing after them (`newCapabilityToken`): looked for as they
+  // came, the answer would be that the event, or the vote, was deleted already.
+  const path = /^\/vote\/([\w-]{22})(\/my-vote)?\/?$/.exec(url.pathname);
   if (!path?.[1]) return null;
   const publicId = path[1];
   if (path[2] === undefined) return { publicId };
-  return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') ?? '' };
+  return { publicId, token: /^#t=([\w-]{22})$/.exec(url.hash)?.[1] ?? null };
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
@@ -91,6 +101,13 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
       return (
         `"${deletion.title}" is anonymous: its votes have no name. Ask the voter for their edit ` +
         'link, or the organizer for the email of their account. Nothing deleted.'
+      );
+    case 'asks for email':
+      return (
+        `"${deletion.title}" asks its voters for an email, and no vote is looked for there by a ` +
+        'name: use --email with the one this request came from or, if it finds none, have the ' +
+        'voter write from the one they voted with, or that of their account if the event is ' +
+        'theirs. Nothing deleted.'
       );
     case 'no email':
       return (
@@ -112,22 +129,23 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
       if ('email' in request) {
         return (
           `No vote of "${deletion.title}" was cast with this email, if BETTER_AUTH_SECRET is the ` +
-          'one the API runs with. Nothing deleted.'
+          'one the API runs with and was not changed since. Nothing deleted.'
         );
       }
       return 'name' in request
         ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
             `of who votes there. Nothing deleted. ${askTheOrganizer}`
         : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
-            'it was deleted already, the organizer has changed who votes since, the link is not ' +
-            'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
+            'it was deleted already, the organizer has changed who votes since, a letter of the ' +
+            'link is wrong, or BETTER_AUTH_SECRET is not the one the API runs with or was changed ' +
+            'since. Nothing deleted. ' +
             "If the organizer sent them that link, look for their name with the event's link: it " +
             'may still be on a list.';
     case 'several':
       return (
         `${deletion.count} voters of "${deletion.title}" have that name: ` +
-        'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
-        'it or is theirs.'
+        'nothing deleted. Ask the voter for their edit link, or the email of their account if the ' +
+        'event is theirs.'
       );
     case 'found': {
       const { title, vote, listed, saved, organizerToo } = deletion;
