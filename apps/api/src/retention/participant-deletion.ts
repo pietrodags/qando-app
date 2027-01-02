@@ -11,8 +11,8 @@ import { personOnSavedList } from '../modules/voter-lists/voter-lists-repository
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
- * their edit link (the event's ID and the token), or the event's link and their name, or their
- * email in an event that asks for it, whose fingerprint is all that is stored. The email of the
+ * their edit link (the event's ID and the token), or the event's link and their name or, in an
+ * event that asks for it, their email, whose fingerprint is all that is stored. The email of the
  * organizer's account names the organizer's own vote in any event: it may have no edit link.
  */
 export type VoterRequest = { readonly publicId: string } & (
@@ -31,6 +31,7 @@ export type ParticipantDeletion =
       readonly outcome:
         | 'cancelled'
         | 'anonymous'
+        | 'asks for email'
         | 'no email'
         | 'organizer without vote'
         | 'only its organizer'
@@ -57,9 +58,11 @@ export type ParticipantDeletion =
 /**
  * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
  * the saved one it came from only when `confirmed`; without it, it answers what it would delete
- * (`found`). A name identifies a voter only when no other of the event, on its list or not, has
- * that name, and never the vote known as the organizer's (`organizersAmong`), which the email of
- * their account finds: whoever asks may be another person of that name, taken out of the event.
+ * (`found`). A name identifies nobody where the event asks for the email: its voter can ask from
+ * theirs, and the name may be another's. Elsewhere it identifies a voter only when no other of the
+ * event, on its list or not, has that name, and never the vote known as the organizer's
+ * (`organizersAmong`), which the email of their account finds: whoever asks may be another person
+ * of that name, taken out of the event.
  */
 export function deleteParticipant(
   db: Database,
@@ -91,10 +94,10 @@ export function deleteParticipant(
       return cancelled ? { outcome: 'cancelled', title: cancelled.title } : { outcome: 'no event' };
     }
     const { title } = event;
-    if ('name' in request && event.voterIdentity === 'anonymous') {
-      return { outcome: 'anonymous', title };
-    }
     const asksForEmail = event.voterIdentity === 'verified';
+    if ('name' in request && event.voterIdentity !== 'named') {
+      return { outcome: asksForEmail ? 'asks for email' : 'anonymous', title };
+    }
     const fromOrganizer =
       'email' in request && mailboxOf(request.email) === mailboxOf(event.organizerEmail);
     if ('email' in request && !asksForEmail && !fromOrganizer) {

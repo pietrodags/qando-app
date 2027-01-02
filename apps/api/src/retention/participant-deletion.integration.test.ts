@@ -520,14 +520,19 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await confirmations(other.eventId, eva)).toBe(2);
     });
 
-    it('deletes them too when the vote is named by its voter', async () => {
-      const { publicId, eventId } = await seedVerified();
+    it.each(['Luis', 'Nadie'])(
+      'looks for nobody by a name, whether somebody has it there or not (%s)',
+      async (name) => {
+        const { publicId, eventId } = await seedVerified();
 
-      await ask({ publicId, name: 'Luis' }, true);
-
-      expect(await confirmations(eventId, eva)).toBe(0);
-      expect(await confirmations(eventId, 'mar@example.com')).toBe(2);
-    });
+        expect(await ask({ publicId, name }, true)).toEqual({
+          outcome: 'asks for email',
+          title: 'Cena de verano',
+        });
+        expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
+        expect(await confirmations(eventId, eva)).toBe(2);
+      },
+    );
 
     it('deletes the confirmations of an email that has not voted', async () => {
       const { publicId, eventId } = await seedVerified();
@@ -683,7 +688,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         await sendWithCode(eventId!, 'Pablo');
 
         expect(await ask({ publicId, name: 'Pablo' }, true)).toEqual({
-          outcome: 'only its organizer',
+          outcome: 'asks for email',
           title: 'Cena de verano',
         });
         expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);

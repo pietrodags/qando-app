@@ -60,12 +60,11 @@ describe('readScriptArguments', () => {
   });
 
   it('asks for a link when none is given', () => {
-    expect(readScriptArguments([])).toEqual({
-      problem: "Give the voter's edit link, or the event's link and the voter's name.",
-    });
-    expect(readScriptArguments(['--yes'])).toEqual({
-      problem: "Give the voter's edit link, or the event's link and the voter's name.",
-    });
+    const problem =
+      "Give the voter's edit link, or the event's link with the voter's name after it or --email.";
+
+    expect(readScriptArguments([])).toEqual({ problem });
+    expect(readScriptArguments(['--yes'])).toEqual({ problem });
   });
 
   it('refuses what is not a link to vote nor an edit link', () => {
@@ -98,9 +97,9 @@ describe('readScriptArguments', () => {
     ).toEqual(problem);
   });
 
-  it("asks for the voter's name after an event link", () => {
+  it("asks for the voter's name or email with an event link", () => {
     const problem = {
-      problem: "Without the voter's edit link, give their name after the event's link.",
+      problem: "Without the voter's edit link, give their name after the event's link, or --email.",
     };
 
     expect(readScriptArguments([eventLink])).toEqual(problem);
@@ -150,8 +149,8 @@ describe('usage', () => {
         'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
         "  <link>   the voter's edit link (…/vote/<id>/my-vote#t=<token>),",
         "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
-        "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
-        '           in any event',
+        "  --email  the voter's, in an event that asks for it, where no name is looked for, or its",
+        "           organizer's, for their own vote in any event",
         "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
         '           saved list it came from; without it, only says what would be deleted',
         'It needs the BETTER_AUTH_SECRET the API runs with.',
@@ -324,6 +323,14 @@ describe('describeDeletion', () => {
     );
   });
 
+  it('says the event asks for an email, and what to do with a name then', () => {
+    expect(said(byName, { outcome: 'asks for email', title: 'Cena de verano' })).toBe(
+      '"Cena de verano" asks its voters for an email, and no vote is looked for there by a name: ' +
+        'use --email with the one this request came from or, if it finds none, have the voter ' +
+        'write from the one they voted with. Nothing deleted.',
+    );
+  });
+
   it('says the event asks for no email', () => {
     expect(said(byEmail, { outcome: 'no email', title: 'Cena de verano' })).toBe(
       '"Cena de verano" asks its voters for no email, and this one is not its organizer\'s: ask ' +
@@ -381,8 +388,8 @@ describe('describeDeletion', () => {
 
   it('says how many voters share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
-      '2 voters of "Cena de verano" have that name: nothing deleted. ' +
-        'Ask the voter for their edit link, or their email if the event asks for it or is theirs.',
+      '2 voters of "Cena de verano" have that name: nothing deleted. Ask the voter for their edit ' +
+        'link, or the email of their account if the event is theirs.',
     );
   });
 });
