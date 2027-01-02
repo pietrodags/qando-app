@@ -87,6 +87,50 @@ Feature: Vote and edit my vote
     Then I was not asked for a name
     And the API stores no name for my vote
 
+  Scenario: Somebody on the event's list votes with a link of their own
+    Given only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    When I open the link of "Ana"
+    Then I vote as "Ana", whose name I cannot change
+    When I mark "2026-07-06" as available, "2026-07-10" as preferred and "2026-07-11" as unavailable
+    And I confirm my vote
+    Then I see the thank-you screen, which sends me to my own link to change my vote
+    And the results of "Cena de verano" show "Ana" available on 6 and 10 July, preferring 10 July
+
+  Scenario: Their own link opens the vote again in another browser
+    Given only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    And I have voted with the link of "Ana" and "2026-07-06" available
+    When I open the link of "Ana" in another browser
+    Then that browser says "Ya has votado."
+    And I vote as "Ana", whose name I cannot change
+    When I go on to choose my preferences
+    Then I see my previous answers
+    When I mark "2026-07-06" as unavailable and confirm
+    Then the results count 1 voter and "Ana" is unavailable on 6 July
+
+  Scenario: The page goes on with the same person after it is loaded again
+    Given only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    When I open the link of "Ana"
+    Then I vote as "Ana", whose name I cannot change
+    When I load that page again
+    Then I vote as "Ana", whose name I cannot change
+
+  Scenario: With a list of who votes, the participation link votes for nobody
+    Given only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    When I open the participation link
+    Then I see "Para votar, abre tu enlace." and no options to vote
+
+  Scenario: A link of nobody on the list votes for nobody
+    Given only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    When I open the link of "Ana" copied in part
+    Then I see "Este enlace no sirve para votar." and no options to vote
+
+  Scenario: The organizer chooses who votes while the page is open
+    When I open the participation link and type the name "Luis"
+    And only "Ana", "Hugo" and "Luis" can vote, each with a link of their own
+    And I press "Me adapto a lo que elija la mayoría…"
+    Then I see "Tu voto no se ha enviado." and no options to vote
+    And the vote is not stored
+
   Scenario: A participant votes with an email confirmed by a code
     Given an event "Cena con email" that asks for the email, with the dates "2026-07-06", "2026-07-10" and "2026-07-11" and the deadline "2026-07-01"
     When I open the participation link and type the name "Eva" and the email "eva@example.com"

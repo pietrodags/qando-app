@@ -5,7 +5,14 @@ import { count, eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 import { createDatabase } from '../db/database.js';
 import { events, sessions, users } from '../db/schema.js';
-import { seedEvent, type EventSeed, type SeededEvent, type VoteSeed } from './seed-event.js';
+import { voterTokens } from '../modules/participations/voter-tokens.js';
+import {
+  seedEvent,
+  seedVoters,
+  type EventSeed,
+  type SeededEvent,
+  type VoteSeed,
+} from './seed-event.js';
 import { storedRows, type StoredRows } from './stored-rows.js';
 import { storedVotes } from './stored-votes.js';
 
@@ -16,6 +23,12 @@ export interface Seeder {
   seed(seed: EventSeed): Promise<SeededEvent>;
   votesOf(publicId: string): Promise<VoteSeed[]>;
   rowsOf(eventId: string): Promise<StoredRows>;
+  /**
+   * Gives an event a list of who votes, whatever its state, and answers the token of each person's
+   * own link, in the order of `names`. `authSecret` is the API's: with another, the tokens are of
+   * nobody.
+   */
+  listVoters(eventId: string, names: readonly string[], authSecret: string): Promise<string[]>;
   /**
    * Gives the verified account of an email this name, creating the account if it has none yet,
    * as if it had already created an event: signing in with a code then opens its session.
@@ -35,6 +48,11 @@ export function openSeeder(url: string): Seeder {
     seed: (seed) => seedEvent(db, seed),
     votesOf: (publicId) => storedVotes(db, publicId),
     rowsOf: (eventId) => storedRows(db, eventId),
+    listVoters: async (eventId, names, authSecret) => {
+      const people = await seedVoters(db, eventId, names);
+      const tokens = voterTokens(authSecret);
+      return people.map(({ id }) => tokens.of(id));
+    },
     nameAccount: async (email, name) => {
       // Better Auth stores emails lowercase.
       const stored = email.trim().toLowerCase();

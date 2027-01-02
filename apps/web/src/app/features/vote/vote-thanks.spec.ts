@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideI18n } from '../../core/i18n/provide-i18n';
 import { Toast } from '../../shared/ui/toast';
 import { literalValues } from '../../../styles/token-usage';
-import { VoteThanks } from './vote-thanks';
+import { VoteThanks, type WayBack } from './vote-thanks';
 import thanksStyles from './vote-thanks.scss' with { loader: 'text' };
 
 const editLink = '/vote/k3Jd9/my-vote#t=AAAAAAAAAAAAAAAAAAAAAA';
@@ -12,11 +12,14 @@ describe('VoteThanks', () => {
     TestBed.configureTestingModule({ imports: [VoteThanks, Toast], providers: [provideI18n()] });
   });
 
-  async function render(organizerName = 'ana'): Promise<ComponentFixture<VoteThanks>> {
+  async function render(
+    organizerName = 'ana',
+    wayBack: WayBack = { kind: 'privateLink', link: editLink },
+  ): Promise<ComponentFixture<VoteThanks>> {
     const fixture = TestBed.createComponent(VoteThanks);
     fixture.componentRef.setInput('organizerName', organizerName);
     fixture.componentRef.setInput('deadline', '2026-07-01');
-    fixture.componentRef.setInput('editLink', editLink);
+    fixture.componentRef.setInput('wayBack', wayBack);
     await fixture.whenStable();
     return fixture;
   }
@@ -44,10 +47,7 @@ describe('VoteThanks', () => {
   });
 
   it('says the vote was updated after an edit', async () => {
-    const fixture = TestBed.createComponent(VoteThanks);
-    fixture.componentRef.setInput('organizerName', 'ana');
-    fixture.componentRef.setInput('deadline', '2026-07-01');
-    fixture.componentRef.setInput('editLink', editLink);
+    const fixture = await render();
     fixture.componentRef.setInput('updated', true);
     await fixture.whenStable();
 
@@ -111,17 +111,22 @@ describe('VoteThanks', () => {
     );
   });
 
-  it('gives no private link where the email finds the vote, and says how to come back', async () => {
-    const fixture = TestBed.createComponent(VoteThanks);
-    fixture.componentRef.setInput('organizerName', 'ana');
-    fixture.componentRef.setInput('deadline', '2026-07-01');
-    fixture.componentRef.setInput('editLink', null);
-    await fixture.whenStable();
+  it.each<[string, WayBack, string]>([
+    [
+      'the email finds the vote',
+      { kind: 'email' },
+      'Abre de nuevo el enlace de la votación. Desde otro dispositivo, escribe este mismo email y verás tu voto.',
+    ],
+    [
+      'the voter has a link of their own',
+      { kind: 'ownLink' },
+      'Abre otra vez tu enlace, en este dispositivo o en cualquier otro. Guárdalo: quien lo tenga puede votar por ti.',
+    ],
+  ])('gives no private link where %s, and says how to come back', async (_where, wayBack, help) => {
+    const fixture = await render('ana', wayBack);
 
     expect(text(fixture, 'h3')).toBe('¿Quieres cambiar tu voto?');
-    expect(text(fixture, '.change-help')).toBe(
-      'Abre de nuevo el enlace de la votación. Desde otro dispositivo, escribe este mismo email y verás tu voto.',
-    );
+    expect(text(fixture, '.change-help')).toBe(help);
     expect(element(fixture).querySelectorAll('a, button')).toHaveLength(0);
     expect(element(fixture).querySelector('.keep-private')).toBeNull();
   });

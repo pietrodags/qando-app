@@ -95,11 +95,31 @@
       "deadlineBefore": "Tienes hasta el",
       "deadlineAfter": "para decidir junto a los demás.",
       "nameLabel": "Escribe tu nombre para votar",
+      "votingAs": "Votas como",
+      "ownLink": "Este enlace es solo tuyo: no lo reenvíes.",
       "anonymous": "Votación anónima: no se te pedirá el nombre y tu voto no lo llevará.",
       "quickVote": "Me adapto a lo que elija la mayoría…",
       "choosePreferences": "Quiero elegir mis preferencias…",
       "alreadyVoted": "<strong>Ya has votado.</strong> Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.",
       "unknownLink": "<strong>No encontramos ningún voto con este enlace.</strong> Comprueba que lo has copiado entero, o vota aquí."
+    },
+    "ownLink": {
+      "groupLink": {
+        "lead": "Para votar, abre tu enlace.",
+        "help": "En este evento cada persona tiene el suyo. Búscalo en los mensajes de {organizer} o pídeselo."
+      },
+      "unknownLink": {
+        "lead": "Este enlace no sirve para votar.",
+        "help": "Comprueba que lo has copiado entero o pídele otro a {organizer}."
+      },
+      "refused": {
+        "lead": "Tu voto no se ha enviado.",
+        "help": "Ahora cada persona vota con su propio enlace: búscalo en los mensajes de {organizer} o pídeselo."
+      },
+      "takenOff": {
+        "lead": "Tu voto no se ha enviado.",
+        "help": "Este enlace ya no sirve para votar: pídele otro a {organizer}."
+      }
     },
     "days": {
       "instructionsMouse": "Haz clic para indicar si puedes o no. Doble clic para marcar tu día preferido (máximo uno).",
@@ -143,7 +163,8 @@
       "changeHelp": "En este navegador, abre de nuevo el enlace de la votación.<br>Desde otro dispositivo, usa tu enlace privado:",
       "editLink": "Editar mi voto",
       "copyLink": "Copiar enlace",
-      "keepPrivate": "Guárdalo y no lo compartas: quien lo tenga puede cambiar tu voto."
+      "keepPrivate": "Guárdalo y no lo compartas: quien lo tenga puede cambiar tu voto.",
+      "ownLinkHelp": "Abre otra vez tu enlace, en este dispositivo o en cualquier otro. Guárdalo: quien lo tenga puede votar por ti."
     },
     "times": {
       "instructionsMouse": "Y ahora los horarios... Haz doble clic para marcar tu preferido (máximo uno).",

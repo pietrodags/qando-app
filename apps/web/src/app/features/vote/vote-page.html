@@ -8,9 +8,11 @@
       <app-vote-thanks
         [organizerName]="event.value().organizerName"
         [deadline]="event.value().deadline"
-        [editLink]="asksEmail() ? null : thanks.link"
+        [wayBack]="thanks.wayBack"
         [updated]="thanks.updated"
       />
+    } @else if (ownLinkNeeded(); as why) {
+      <app-own-link-needed [event]="event.value()" [why]="why" />
     } @else {
       <!--
       While the vote is on its way the steps stay put: answers changed then would not be sent.
@@ -46,6 +48,7 @@
               appSwap="brief"
               [event]="event.value()"
               [(name)]="name"
+              [listedAs]="listedAs()"
               [email]="asksEmail() ? voterEmail.shown() : null"
               [emailFailure]="voterEmail.failure()"
               [sending]="locked()"

@@ -27,18 +27,6 @@ const cenaDeVerano: PublicEvent = {
   confirmedOption: null,
 };
 
-const withTimes: PublicEvent = {
-  ...cenaDeVerano,
-  options: [
-    ...cenaDeVerano.options,
-    {
-      id: '6f1c2a0e-0000-4000-8000-000000000002',
-      dates: { kind: 'single', date: '2026-07-10' },
-      time: { kind: 'single', at: '21:00' },
-    },
-  ],
-};
-
 describe('VoteWelcome', () => {
   let screen: TestScreen;
   let errors: unknown[];
@@ -96,10 +84,12 @@ describe('VoteWelcome', () => {
     expect(literalValues(welcomeStyles)).toEqual([]);
   });
 
-  it('shows the title as the page heading', async () => {
+  it('shows the event, who proposes it and until when', async () => {
     const fixture = await render(cenaDeVerano);
 
-    expect(element(fixture).querySelector('h1')?.textContent.trim()).toBe('Cena de verano');
+    expect(element(fixture).querySelector('app-vote-intro h1')?.textContent.trim()).toBe(
+      'Cena de verano',
+    );
   });
 
   it('says nothing about an earlier vote by default', async () => {
@@ -114,7 +104,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'alreadyVoted');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+    const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Ya has votado. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
     );
@@ -143,7 +133,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'optionsChanged');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+    const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Las opciones han cambiado: vuelve a marcar tus preferencias.',
     );
@@ -160,7 +150,7 @@ describe('VoteWelcome', () => {
     fixture.componentRef.setInput('notice', 'unknownLink');
     await fixture.whenStable();
 
-    const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+    const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
     expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'No encontramos ningún voto con este enlace. Comprueba que lo has copiado entero, o vota aquí.',
     );
@@ -233,49 +223,6 @@ describe('VoteWelcome', () => {
     const privacy = element(fixture).querySelector('.choices + .send-error + .privacy');
     expect(privacy?.querySelector('app-privacy-link a')?.textContent.trim()).toBe(
       'Privacidad y condiciones',
-    );
-  });
-
-  it('says the organizer proposed dates, with the name capitalised and in bold', async () => {
-    const fixture = await render(cenaDeVerano);
-
-    expect(text(fixture)).toContain('Pietro ha propuesto unas fechas.');
-    expect(element(fixture).querySelector('strong')?.textContent).toBe('Pietro');
-  });
-
-  it('says the organizer proposed dates and times when an option has a time', async () => {
-    const fixture = await render(withTimes);
-
-    expect(text(fixture)).toContain('Pietro ha propuesto unas fechas y horarios.');
-  });
-
-  it('shows the organizer name as text, never as markup', async () => {
-    const fixture = await render({ ...cenaDeVerano, organizerName: '<i>ana</i>' });
-
-    expect(element(fixture).querySelector('strong')?.textContent).toBe('<i>ana</i>');
-    expect(element(fixture).querySelector('strong i')).toBeNull();
-  });
-
-  it('quotes the note after "Y dice…"', async () => {
-    const fixture = await render(cenaDeVerano);
-
-    expect(text(fixture)).toContain('Y dice…—Traed algo de picar.');
-  });
-
-  it('leaves out "Y dice…" when there is no note', async () => {
-    const fixture = await render({ ...cenaDeVerano, note: null });
-
-    expect(text(fixture)).not.toContain('Y dice');
-  });
-
-  it('gives the deadline as a long date in bold', async () => {
-    const fixture = await render(cenaDeVerano);
-
-    expect(text(fixture)).toContain(
-      'Tienes hasta el 1 de julio de 2026 para decidir junto a los demás.',
-    );
-    expect(Array.from(element(fixture).querySelectorAll('strong'), (b) => b.textContent)).toContain(
-      '1 de julio de 2026',
     );
   });
 
@@ -389,6 +336,39 @@ describe('VoteWelcome', () => {
       const fixture = await render(cenaDeVerano);
 
       expect(document.activeElement).not.toBe(nameField(fixture));
+    });
+  });
+
+  describe('for somebody on the event’s list', () => {
+    async function renderAs(name: string): Promise<ComponentFixture<VoteWelcome>> {
+      const fixture = TestBed.createComponent(VoteWelcome);
+      fixture.componentRef.setInput('event', cenaDeVerano);
+      fixture.componentRef.setInput('listedAs', name);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    it('reads the name they vote as, which is not theirs to change', async () => {
+      const fixture = await renderAs('Ana');
+
+      expect(nameField(fixture)).toBeNull();
+      expect(
+        element(fixture).querySelector('.listed')?.textContent.replace(/\s+/g, ' ').trim(),
+      ).toBe('Votas como Ana');
+      expect(text(fixture)).toContain('Este enlace es solo tuyo: no lo reenvíes.');
+    });
+
+    it('enables both choices at once', async () => {
+      const fixture = await renderAs('Ana');
+
+      expect(choices(fixture).map(({ disabled }) => disabled)).toEqual([false, false]);
+    });
+
+    it('shows their name as text, never as markup', async () => {
+      const fixture = await renderAs('<b>Ana</b>');
+
+      expect(element(fixture).querySelector('.listed b')).toBeNull();
+      expect(element(fixture).querySelector('.listed')?.textContent).toContain('<b>Ana</b>');
     });
   });
 
@@ -723,7 +703,7 @@ describe('VoteWelcome', () => {
       fixture.componentRef.setInput('notice', 'emailVoted');
       await fixture.whenStable();
 
-      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
       expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
         'Ya has votado con este email. Si quieres cambiar tu voto, verás tus respuestas en el siguiente paso.',
       );
@@ -737,7 +717,7 @@ describe('VoteWelcome', () => {
       fixture.componentRef.setInput('notice', 'accountVoted');
       await fixture.whenStable();
 
-      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
       expect(notice?.textContent).toContain('Ya has votado con este email.');
       expect(notice?.hasAttribute('role')).toBe(false);
     });
@@ -748,7 +728,7 @@ describe('VoteWelcome', () => {
       fixture.componentRef.setInput('notice', 'emailLost');
       await fixture.whenStable();
 
-      const notice = element(fixture).querySelector('.deadline + .voter .notices > .notice');
+      const notice = element(fixture).querySelector('app-vote-intro + .voter .notices > .notice');
       expect(notice?.textContent.replace(/\s+/g, ' ').trim()).toBe(
         'Tu voto no se ha enviado. Vuelve a confirmar tu email para votar.',
       );

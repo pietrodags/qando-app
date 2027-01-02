@@ -243,11 +243,16 @@ export class VoterEmail {
       : this.myVotes.cast(this.voter().eventId, vote);
   }
 
-  read(): Promise<StoredVote> {
+  /** The account's vote or, where no account votes, that of the token this page sends. */
+  async read(): Promise<StoredVote> {
     const { eventId, account } = this.voter();
-    return account === null
-      ? this.myVotes.stored(eventId)
-      : this.myVotes.ofAccount(eventId, account);
+    if (account !== null) return this.myVotes.ofAccount(eventId, account);
+    try {
+      const held = await this.myVotes.held(eventId);
+      return held === null ? { kind: 'none' } : { kind: 'voted', vote: held.vote };
+    } catch {
+      return { kind: 'unread' };
+    }
   }
 
   /**

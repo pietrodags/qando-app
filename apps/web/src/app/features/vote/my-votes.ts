@@ -7,7 +7,9 @@ import {
   confirmEmailEndpoint,
   editVoteEndpoint,
   myVoteEndpoint,
+  publicEventEndpoint,
   type CastVoteBody,
+  type ListedVoter,
   type MyVote,
 } from '@qando/contracts/public-events';
 import { sameVoterName } from '@qando/domain';
@@ -16,6 +18,7 @@ import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
+/** The last private link's, there also once a token made here takes its place (`opened`). */
 const linkKey = (eventId: string) => `qando.voteToken.${eventId}.fromLink`;
 const sessionKey = (eventId: string) => `qando.voteToken.${eventId}.toSession`;
 const openedKey = (eventId: string) => `qando.voteToken.${eventId}.opened`;
@@ -47,20 +50,28 @@ export interface HeldVote {
 
 export type StoredVote =
   | { readonly kind: 'voted'; readonly vote: MyVote }
+  /** None yet, by the link of somebody on the event's list of who votes. */
+  | { readonly kind: 'listed'; readonly name: string }
   | { readonly kind: 'none' }
   /** The API could not answer (network, server, limit): there may be a vote or not. */
-  | { readonly kind: 'unread' }
+  | { readonly kind: 'unread'; readonly error?: unknown }
   /**
-   * A private link, just opened, that holds no vote of the event (copied in part, or of another
-   * event).
+   * A private link, just opened, of no vote of the event and of nobody on its list (copied in part,
+   * or of another event).
    */
   | { readonly kind: 'unknownLink' };
 
+interface Opened {
+  readonly token: string;
+  readonly held: MyVote | ListedVoter | null;
+}
+
 /**
- * A vote is guarded by a token this browser creates and keeps per event before the first send, so a
- * retry, a double click or a reload after a lost answer sends the same token and the API stores one
- * vote. The API says when it had one already (its answer was lost, or another tab sent it), which
- * is then edited: the answers sent last stand. Only a vote the voter knows of is edited at once.
+ * A vote is guarded by a token that this browser keeps per event: that of a private link opened in
+ * it or else a new one, stored before the first send, so a retry, a double click or a reload after
+ * a lost answer sends the same token and the API stores one vote. The API says when it had one
+ * already (its answer was lost, or it was sent from elsewhere), which is then edited: the answers
+ * sent last stand. Only a vote the voter knows of is edited at once.
  * An account's token is kept nowhere (`bySession`): after a reload, only the API's one vote for
  * each email keeps its vote single.
  */
@@ -75,10 +86,15 @@ export class MyVotes {
    * tab replaces the token, and never where the browser refuses it.
    */
   private readonly left = new Set<string>();
+  /** Tokens that this page took from a private link: no mark of them where storage is refused. */
+  private readonly fromLinks = new Set<string>();
+  /** Tokens of a private link that could not be read: each is asked for again before it is sent. */
+  private readonly unread = new Set<string>();
   /**
    * The private link this page was opened from, per event: its token until the page takes it,
-   * `null` once it is found to hold no vote of the event. Read with `linkOf`: the tab keeps the
-   * token too, as it is no longer in the address when the page is loaded again.
+   * `null` once it is found to be of no vote of the event and of nobody on its list. Read with
+   * `linkOf`: the tab keeps the token too, as it is no longer in the address when the page is
+   * loaded again.
    */
   private readonly links = new Map<string, string | null>();
   /**
@@ -101,8 +117,9 @@ export class MyVotes {
   }
 
   /**
-   * The token of a private link opened on this page. Once it is found to hold a vote of the event
-   * it replaces the one this browser held: the link just opened is the vote the voter means.
+   * The token of a private link opened on this page. Once it is found to be of a vote of the event,
+   * or of somebody on its list, it replaces the one this browser held: the link just opened is the
+   * vote the voter means.
    */
   claim(eventId: string, token: string): void {
     this.setLink(eventId, voteTokenSchema.safeParse(token).success ? token : null);
@@ -145,9 +162,10 @@ export class MyVotes {
   /**
    * The vote this browser holds for the event, or the private link's. The page sends the token of
    * the vote it shows from then on, even if another tab stores another one. Unread, voting edits
-   * the vote the token may hold, as after a lost answer; one left to a session is asked for again,
-   * and voting fails while nothing tells whose it is. Rejects while a private link's vote cannot be
-   * read: nobody may vote until asking again answers.
+   * the vote the token may hold, as after a lost answer; one left to a session, or taken from a
+   * private link, is asked for again, and voting fails while nothing tells whose it is. Rejects
+   * while the vote of a private link just opened cannot be read: nobody may vote until asking again
+   * answers.
    */
   async stored(eventId: string): Promise<StoredVote> {
     const link = this.linkOf(eventId);
@@ -158,28 +176,37 @@ export class MyVotes {
     if (readStored(eventId) === token && !marked(sessionKey(eventId), token))
       this.left.delete(token);
     const left = link === undefined && this.isLeft(eventId, token);
+    const linked = this.fromLinks.has(token) || marked(linkKey(eventId), token);
     // Whoever knew of its vote on this page may have gone with the session.
     if (left) this.existing.delete(token);
-    let vote: MyVote | null;
+    let opened: Opened;
     try {
-      vote = await this.voteOf(eventId, token);
+      opened =
+        link === undefined
+          ? await this.opened(eventId, token)
+          : { token, held: await this.heldBy(eventId, token) };
     } catch (error) {
       if (link !== undefined) throw error;
+      if (linked) this.unread.add(token);
       this.take(eventId, token);
-      return { kind: 'unread' };
+      return { kind: 'unread', error };
     }
-    if (vote === null && link !== undefined) {
+    this.unread.delete(token);
+    const { held } = opened;
+    if (held === null && link !== undefined) {
       this.setLink(eventId, null);
       return this.unknownLink(eventId);
     }
-    if (left && opensTheirs(vote)) {
+    // Whoever has a private link could open and change a vote sent with its token.
+    if ((linked && held === null) || (left && opensTheirs(held))) {
       this.used.delete(eventId);
       return { kind: 'none' };
     }
-    this.take(eventId, token);
-    if (vote === null) return { kind: 'none' };
-    this.existing.add(token);
-    return { kind: 'voted', vote };
+    this.take(eventId, opened.token);
+    if (held === null) return { kind: 'none' };
+    if (held.votes === null) return { kind: 'listed', name: held.name };
+    this.existing.add(opened.token);
+    return { kind: 'voted', vote: held };
   }
 
   /**
@@ -274,13 +301,32 @@ export class MyVotes {
     return vote;
   }
 
+  /**
+   * What the browser's token opens. One made here votes for nobody in an event with a list: if it
+   * took the place of a private link, the browser's is still that link, but never the organizer's,
+   * which may have been left to their session.
+   */
+  private async opened(eventId: string, token: string): Promise<Opened> {
+    const held = await this.heldBy(eventId, token);
+    const link = held === null ? read(linkKey(eventId)) : null;
+    if (link === null || link === token) return { token, held };
+    const event = await this.api.send(publicEventEndpoint, { params: { id: eventId } });
+    if (!event.hasVoterList) return { token, held };
+    const before = await this.heldBy(eventId, link);
+    return opensTheirs(before) ? { token, held } : { token: link, held: before };
+  }
+
   private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
+    const held = await this.heldBy(eventId, token);
+    return held === null || held.votes === null ? null : held;
+  }
+
+  private async heldBy(eventId: string, token: string): Promise<MyVote | ListedVoter | null> {
     try {
-      const mine = await this.api.send(myVoteEndpoint, {
+      return await this.api.send(myVoteEndpoint, {
         params: { id: eventId },
         headers: { 'x-vote-token': token },
       });
-      return mine.votes === null ? null : mine;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 403) return null;
       throw error;
@@ -329,14 +375,11 @@ export class MyVotes {
     if (readStored(eventId) === token) removeStored(eventId);
   }
 
-  /**
-   * The token this page sends from now on. On a page opened from a private link it also becomes the
-   * browser's, marked when it is the link's own.
-   */
   private take(eventId: string, token: string): void {
     const link = this.linkOf(eventId);
     if (link !== undefined) {
       store(eventId, token, link === token);
+      if (link === token) this.fromLinks.add(token);
       this.left.delete(token);
       this.forgetLink(eventId);
     }
@@ -413,12 +456,14 @@ export class MyVotes {
 
   /**
    * `tokenOf`, or a token of whoever votes here when that one is of the organizer's vote, left to
-   * their session, and this page does not show it.
+   * their session, or of a private link that opens nothing, and this page does not show it.
    */
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
-    if (!this.isLeft(eventId, token) || this.existing.has(token)) return token;
-    if (!opensTheirs(await this.voteOf(eventId, token))) return token;
+    const left = this.isLeft(eventId, token);
+    if (!this.unread.has(token) && (!left || this.existing.has(token))) return token;
+    const held = await this.heldBy(eventId, token);
+    if (held !== null && !(left && opensTheirs(held))) return token;
     this.used.delete(eventId);
     return this.tokenOf(eventId, token);
   }
@@ -446,11 +491,11 @@ function request(eventId: string, token: string, vote: CastVoteBody) {
 }
 
 /**
- * Whether the vote of a token left to a session is the organizer's. One that has gone counts as
- * theirs: the private link of whoever voted next with its token would be the organizer's old one.
+ * Whether a token that may have been left to a session is the organizer's. One whose vote has gone
+ * counts as theirs: the private link of whoever voted next with it would be their old one.
  */
-function opensTheirs(vote: MyVote | null): boolean {
-  return vote === null || vote.byOrganizer === true;
+function opensTheirs(held: MyVote | ListedVoter | null): boolean {
+  return held === null || (held.votes !== null && held.byOrganizer === true);
 }
 
 function tokenTaken(error: unknown): boolean {
@@ -477,8 +522,12 @@ async function oneTabAtATime<T>(name: string, read: () => T): Promise<T> {
 }
 
 function readStored(eventId: string): string | null {
+  return read(storageKey(eventId));
+}
+
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(storageKey(eventId));
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -488,7 +537,6 @@ function store(eventId: string, token: string, linked = false): void {
   try {
     // The mark first: a token from a link is never stored without it.
     if (linked) localStorage.setItem(linkKey(eventId), token);
-    else localStorage.removeItem(linkKey(eventId));
     localStorage.removeItem(sessionKey(eventId));
     localStorage.setItem(storageKey(eventId), token);
   } catch {
@@ -532,9 +580,5 @@ function mark(key: string, token: string): void {
 }
 
 function marked(key: string, token: string): boolean {
-  try {
-    return localStorage.getItem(key) === token;
-  } catch {
-    return false;
-  }
+  return read(key) === token;
 }

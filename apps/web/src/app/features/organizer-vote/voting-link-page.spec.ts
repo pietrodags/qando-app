@@ -220,20 +220,35 @@ describe('VotingLinkPage', () => {
   });
 
   describe('from a private link', () => {
-    async function openedLink(account: object, status: number): Promise<void> {
+    async function openedLink(
+      account: object,
+      status: number,
+      held: object | null = null,
+    ): Promise<void> {
       TestBed.inject(MyVotes).claim('k3Jd9', 'ownownownownownownowno');
       await opened();
       await session(account);
       httpTesting.expectNone(MANAGED);
-      await mine(status);
+      await mine(status, held);
     }
 
-    async function mine(status: number): Promise<void> {
+    async function mine(status: number, held: object | null = null): Promise<void> {
       httpTesting
         .expectOne('/api/public/events/k3Jd9/participations/mine')
-        .flush(null, { status, statusText: 'Answered' });
+        .flush(held, { status, statusText: 'Answered' });
       await stable();
     }
+
+    it('of somebody on the event’s list who has not voted, shows the organizer what they see', async () => {
+      await openedLink(pietro, 200, { name: 'Ana', votes: null });
+      httpTesting
+        .expectOne('/api/public/events/k3Jd9')
+        .flush({ ...cenaPublic, hasVoterList: true });
+      await stable();
+
+      expect(shown('app-vote-page')?.textContent).toContain('Votas como Ana');
+      httpTesting.expectNone(MANAGED);
+    });
 
     it('that holds no vote, gives the organizer their own and says so', async () => {
       await openedLink(pietro, 403);

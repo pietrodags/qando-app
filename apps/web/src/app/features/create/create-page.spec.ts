@@ -1312,6 +1312,7 @@ describe('CreatePage', () => {
         .expectOne({ method: 'POST', url: '/api/auth/sign-in-code' })
         .flush({ sent: true, resendAfterSeconds: 30 });
       await settle();
+      await left.whenStable();
 
       const fixture = await reload(left);
       expect(tabsOff(fixture)).toEqual([true, true]);

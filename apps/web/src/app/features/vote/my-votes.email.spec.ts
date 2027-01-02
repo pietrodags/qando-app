@@ -129,6 +129,20 @@ describe('MyVotes, in an event that asks for the email', () => {
     await expect(edit(emails)).resolves.toEqual({ token, updated: true });
   });
 
+  it('casts a first vote once read that there is none yet', async () => {
+    const evas = myVotes().byCode('k3Jd9', 'eva@example.com', EVAS);
+    await confirm(evas, null, '482915');
+    const reading = evas.read();
+    await answerRead(EVAS, null);
+    await reading;
+
+    void evas.cast(vote);
+    await settle();
+
+    const sent = httpTesting.expectOne(`${event}/participations`);
+    expect(sent.request.method).toBe('POST');
+  });
+
   describe('confirmed by its code', () => {
     const eva = 'eva@example.com';
 
@@ -334,7 +348,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       localStorage.setItem(storageKey, HELD);
       const reading = votes.stored('k3Jd9');
       await answerRead(HELD, 'failed');
-      await expect(reading).resolves.toEqual({ kind: 'unread' });
+      await expect(reading).resolves.toMatchObject({ kind: 'unread' });
       const anas = votes.bySession('k3Jd9', ana);
 
       const refused = anas.confirm();

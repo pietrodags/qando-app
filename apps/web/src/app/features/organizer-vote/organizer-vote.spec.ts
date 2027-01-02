@@ -337,6 +337,19 @@ describe('OrganizerVote', () => {
   describe('with a vote this browser holds', () => {
     const held = { name: ' pietro ', votes: { [july10.id]: 'unavailable' } };
     const own = { [july10.id]: 'unavailable', [july11.id]: 'available' } as const;
+    const voterList: ManagedEvent['voterList'] = {
+      id: '6f1c2a0e-0000-4000-8000-0000000000a1',
+      name: 'Pádel jueves',
+      people: [
+        {
+          id: '6f1c2a0e-0000-4000-8000-0000000000b1',
+          name: 'Pietro',
+          token: HELD,
+          linkSent: true,
+          voted: true,
+        },
+      ],
+    };
 
     async function foundOnceSignedOut(): Promise<string> {
       const stored = TestBed.inject(MyVotes).stored(EVENT);
@@ -402,6 +415,7 @@ describe('OrganizerVote', () => {
     it.each([
       ['once the organizer has voted', { voters: 1, organizerVote: own }, 'No puedo'],
       ['where the email finds the vote', { voterIdentity: 'verified' }, 'Disponible'],
+      ['where it is of somebody of their name on its list', { voterList }, 'Disponible'],
     ] as const)('does not start from it %s, but leaves it to the session', async (...row) => {
       const [, changes, answer] = row;
       await shown({ ...cena, ...changes });
