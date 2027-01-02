@@ -155,16 +155,22 @@ describe('casting a vote in an event with a list of who votes', () => {
     expect(participations).toEqual([]);
   });
 
-  it.each([
-    ['voting has closed', { votes }, '2026-07-02T08:00:00Z'],
-    ['the vote breaks the rules', { votes: {} }, '2026-06-15T08:00:00Z'],
-  ])('says so, before anything else, when %s too', async (_case, body, now) => {
-    const { cast } = setUp({ now });
+  it('says so, before what is wrong with the vote', async () => {
+    const { cast } = setUp();
 
-    const response = await cast(nobodysToken, body);
+    const response = await cast(nobodysToken, { votes: {} });
 
     expect(response.status).toBe(403);
     expect(errorOf(response).code).toBe('NOT_ON_THE_LIST');
+  });
+
+  it('says that voting has closed, once it has, to whoever is not on the list too', async () => {
+    const { cast } = setUp({ now: '2026-07-02T08:00:00Z' });
+
+    const response = await cast(nobodysToken, { votes });
+
+    expect(response.status).toBe(409);
+    expect(errorOf(response).code).toBe('VOTING_CLOSED');
   });
 
   it('takes none with the token of a vote of another event, for the same reason', async () => {

@@ -186,6 +186,8 @@ async function castFromList(
     ? voter.participation
     : await ballot.participation(hashCapabilityToken(token));
   if (earlier?.eventId === event.id) return repeatedCast(earlier, event);
+  // First: whoever is on no list would look for a link of their own in vain.
+  if (currentState(event, now()) !== 'open') return { status: 'closed' };
   if (!voter) return { status: 'not-on-the-list' };
   const accepted = accept(event, now(), asListed(input, voter));
   if (accepted.status !== 'valid') return accepted;
