@@ -81,7 +81,7 @@ function readLink(pasted: string): { publicId: string; token?: string | null } |
   if (!path?.[1]) return null;
   const publicId = path[1];
   if (path[2] === undefined) return { publicId };
-  return { publicId, token: /#t=([\w-]{22})$/.exec(url.hash)?.[1] ?? null };
+  return { publicId, token: /^#t=([\w-]{22})$/.exec(url.hash)?.[1] ?? null };
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {

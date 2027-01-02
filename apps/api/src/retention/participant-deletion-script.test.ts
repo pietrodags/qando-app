@@ -106,6 +106,7 @@ describe('readScriptArguments', () => {
       '#t=Hy4mQ7vZ2xT9bLm4Np0RsA.',
       '#t=Hy4mQ7vZ2xT9bLm4Np0RsAMarta',
       '#Hy4mQ7vZ2xT9bLm4Np0RsA',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsA\nhttps://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote#t=Jw6pS9xB4zV1dNo6Qr2TuC',
     ]) {
       expect(
         readScriptArguments([`https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote${end}`]),
