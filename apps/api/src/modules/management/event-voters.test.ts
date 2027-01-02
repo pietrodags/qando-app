@@ -130,7 +130,7 @@ describe('who votes in an event', () => {
 
   describe('reading it', () => {
     it('answers that anybody votes, without a list', async () => {
-      expect(listIn(await read(appWith()))).toBeNull();
+      expect((await read(appWith())).body).not.toHaveProperty('voterList');
     });
 
     it('answers the list in alphabetical order, each person with their link and where they are', async () => {
@@ -183,7 +183,7 @@ describe('who votes in an event', () => {
       const response = await sent.set('X-Management-Token', token);
 
       expect(response.status).toBe(200);
-      expect(listIn(response)).toBeNull();
+      expect(listIn(response)).toBeUndefined();
     });
 
     it('keeps the link of whoever is on both lists, and whether it was sent', async () => {
@@ -221,7 +221,7 @@ describe('who votes in an event', () => {
       const response = await signed(choose(appWith({ votes: [vote] }), null, 'Ana'));
 
       expect(response.status).toBe(200);
-      expect(listIn(response)).toBeNull();
+      expect(listIn(response)).toBeUndefined();
     });
 
     it('brings the people and the name the same list has now', async () => {
@@ -561,7 +561,7 @@ describe('who votes in an event', () => {
       const without = await signed(mark(appWith(), idOf.Hugo));
 
       expect([gone.status, listIn(gone)]).toEqual([200, voterList]);
-      expect([without.status, listIn(without)]).toEqual([200, null]);
+      expect([without.status, listIn(without)]).toEqual([200, undefined]);
     });
 
     it('refuses an ID that is none with 400', async () => {

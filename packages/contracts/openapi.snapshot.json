@@ -6020,15 +6020,8 @@
             "$ref": "#/components/schemas/VoterIdentity"
           },
           "voterList": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EventVoterList"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null: anybody with the participation link votes."
+            "description": "Absent when anybody with the participation link votes.",
+            "$ref": "#/components/schemas/EventVoterList"
           },
           "voters": {
             "type": "integer",
@@ -6092,7 +6085,6 @@
           "options",
           "confirmedOption",
           "voterIdentity",
-          "voterList",
           "voters",
           "organizerVote",
           "recommendedOptionIds",

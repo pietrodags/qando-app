@@ -43,7 +43,6 @@ const cena: ManagedEvent = {
   options: [july10, july11],
   confirmedOption: null,
   voterIdentity: 'named',
-  voterList: null,
   voters: 0,
   organizerVote: null,
   recommendedOptionIds: [],

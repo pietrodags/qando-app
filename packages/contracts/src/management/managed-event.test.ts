@@ -59,7 +59,8 @@ describe('managed event contract', () => {
   });
 
   it('accepts an event where anybody with the link votes, and a list with nobody left', () => {
-    const anybody = { ...cena, voterList: null };
+    const anybody = { ...cena };
+    delete anybody.voterList;
     const nobody = { ...cena, voterList: { ...cena.voterList, people: [] } };
     expect(managedEventSchema.parse(anybody)).toEqual(anybody);
     expect(managedEventSchema.parse(nobody)).toEqual(nobody);
@@ -72,7 +73,6 @@ describe('managed event contract', () => {
   it.each([
     ['an answer of the organizer that is no vote state', { ...cena, organizerVote: { a: 'yes' } }],
     ['no word of who its voters are', { ...cena, voterIdentity: undefined }],
-    ['no word of who can vote', { ...cena, voterList: undefined }],
     [
       'a person whose link has no token of 128 bits',
       {

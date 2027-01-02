@@ -96,8 +96,8 @@ export const managedEventSchema = z
     confirmedOption: optionSchema.nullable(),
     voterIdentity: publicEventSchema.shape.voterIdentity,
     voterList: eventVoterListSchema
-      .nullable()
-      .meta({ description: 'Null: anybody with the participation link votes.' }),
+      .optional()
+      .meta({ description: 'Absent when anybody with the participation link votes.' }),
     voters: z.int().min(0).meta({ description: 'How many have voted, the organizer included.' }),
     organizerVote: castVoteBodySchema.shape.votes.nullable().meta({
       description: 'The organizer’s own vote, one state per option ID; null when there is none.',

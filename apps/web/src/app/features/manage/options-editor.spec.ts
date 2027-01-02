@@ -65,7 +65,6 @@ const cena: ManagedEvent = {
   options: [gone, endsToday, nov21, begun, nov27, nov28, dec5],
   confirmedOption: null,
   voterIdentity: 'named',
-  voterList: null,
   voters: 0,
   organizerVote: null,
   recommendedOptionIds: [],

@@ -192,7 +192,7 @@ describe('who votes in an event, against PostgreSQL', () => {
 
     expect(await choose(null)).toEqual([]);
 
-    expect((await read()).voterList).toBeNull();
+    expect((await read()).voterList).toBeUndefined();
     expect(await db.$count(eventVoters, eq(eventVoters.eventId, cena.eventId))).toBe(0);
     expect((await vote()).status).toBe(201);
   });
@@ -235,7 +235,7 @@ describe('who votes in an event, against PostgreSQL', () => {
     const refused = await duringAVote(() => choosing(family, []), { editTokenHash: randomUUID() });
 
     expect([refused.status, codeIn(refused)]).toEqual([409, 'VOTES_EXIST']);
-    expect((await read()).voterList).toBeNull();
+    expect((await read()).voterList).toBeUndefined();
   });
 
   it('a vote sent with the choice is stored before it, or refused after it', async () => {
@@ -244,7 +244,7 @@ describe('who votes in an event, against PostgreSQL', () => {
     const stored = await read();
     if (voted.status === 201) {
       expect(codeIn(chosen)).toBe('VOTES_EXIST');
-      expect([stored.voters, stored.voterList]).toEqual([1, null]);
+      expect([stored.voters, stored.voterList]).toEqual([1, undefined]);
     } else {
       expect([codeIn(voted), chosen.status]).toEqual(['NOT_ON_THE_LIST', 200]);
       expect([stored.voters, stored.voterList!.people.length]).toEqual([0, 3]);

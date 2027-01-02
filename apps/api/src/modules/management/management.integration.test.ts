@@ -103,7 +103,6 @@ describe('GET /api/events/:id against PostgreSQL', () => {
       ],
       confirmedOption: null,
       voterIdentity: 'named',
-      voterList: null,
       voters: 2,
       organizerVote: null,
       recommendedOptionIds: [july10],

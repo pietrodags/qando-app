@@ -48,10 +48,12 @@ function managedEventOf(event: StoredManagedEvent, at: Date): ManagedEvent {
   return {
     ...shown,
     options: [...shown.options],
-    voterList: voterList && {
-      ...voterList,
-      people: voterList.people.toSorted((a, b) => compareNames(a.name, b.name)),
-    },
+    ...(voterList && {
+      voterList: {
+        ...voterList,
+        people: voterList.people.toSorted((a, b) => compareNames(a.name, b.name)),
+      },
+    }),
     ...facts,
     recommendedOptionIds: [...facts.recommendedOptionIds],
     emails: emails.map((email) => emailStateOf(email, facts.state)),

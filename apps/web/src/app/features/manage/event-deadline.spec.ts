@@ -31,7 +31,6 @@ const cena: ManagedEvent = {
   ],
   confirmedOption: null,
   voterIdentity: 'named',
-  voterList: null,
   voters: 4,
   organizerVote: null,
   recommendedOptionIds: [dec5],
