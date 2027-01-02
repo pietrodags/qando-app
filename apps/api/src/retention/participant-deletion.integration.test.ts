@@ -153,11 +153,11 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const marta = byLink(seeded.publicId, seeded.votes[1]!.token);
       await ask(marta, true);
 
-      expect(await ask(byLink(seeded.publicId, other.votes[1]!.token), true)).toEqual({
+      expect(await ask(byLink(seeded.publicId, other.votes[1]!.token), true)).toMatchObject({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
-      expect(await ask(marta, true)).toEqual({
+      expect(await ask(marta, true)).toMatchObject({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
@@ -379,7 +379,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
         expect(await listedIn(eventId)).toEqual(['Ana']);
         expect(await savedIn(ownerId, listId)).toEqual(['Ana']);
-        expect(await ask(request, true)).toEqual({
+        expect(await ask(request, true)).toMatchObject({
           outcome: 'no vote',
           title: 'Cena de verano',
         });
@@ -816,6 +816,81 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         title: 'Cena de verano',
         vote: { name: 'Hugo', castAt: anyDate },
         deletionsSince: await firstDeletionIn(seeded.publicId),
+      });
+    });
+
+    describe('when it finds nothing, as what is asked for may be what was deleted', () => {
+      const threeMartas: EventSeed = {
+        ...cena,
+        votes: Array.from({ length: 3 }, () => ({
+          name: 'Marta',
+          states: ['available', 'preferred'],
+        })),
+      };
+      type Link = ReturnType<typeof byLink>;
+
+      it.each<[string, EventSeed, (link: Link) => VoterRequest, object]>([
+        ['the same link', cena, (link) => link, { outcome: 'no vote' }],
+        [
+          'a name that nobody has now',
+          cena,
+          ({ publicId }) => ({ publicId, name: 'Marta López' }),
+          { outcome: 'no vote' },
+        ],
+        [
+          'a name that several still have',
+          threeMartas,
+          ({ publicId }) => ({ publicId, name: 'Marta' }),
+          { outcome: 'several', count: 2 },
+        ],
+        [
+          'a name in an anonymous event',
+          cafe,
+          ({ publicId }) => ({ publicId, name: 'Marta' }),
+          { outcome: 'anonymous' },
+        ],
+        [
+          'a name in an event that asks for the email',
+          { ...cena, voterIdentity: 'verified' },
+          ({ publicId }) => ({ publicId, name: 'Luis' }),
+          { outcome: 'asks for email' },
+        ],
+        [
+          'an email in an event that asks for none',
+          cena,
+          ({ publicId }) => ({ publicId, email: 'eva@example.com' }),
+          { outcome: 'no email' },
+        ],
+        [
+          'the email of an organizer who has not voted',
+          { ...cena, organizer: ana },
+          ({ publicId }) => ({ publicId, email: ana.email }),
+          { outcome: 'organizer without vote' },
+        ],
+      ])('says since when of %s', async (_what, seed, request, nothing) => {
+        const seeded = await seedEvent(db, seed);
+        const deleted = byLink(seeded.publicId, seeded.votes[1]!.token);
+        await ask(deleted, true);
+
+        expect(await ask(request(deleted), true)).toEqual({
+          ...nothing,
+          title: seed.title,
+          deletionsSince: await firstDeletionIn(seeded.publicId),
+        });
+      });
+
+      it('says since when of a name that only the organizer has now', async () => {
+        const seeded = await seedEvent(db, cena);
+        await db
+          .insert(participations)
+          .values({ eventId: seeded.eventId!, name: 'Ana', byOrganizer: true });
+        await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
+
+        expect(await ask({ publicId: seeded.publicId, name: 'Ana' }, true)).toEqual({
+          outcome: 'only its organizer',
+          title: 'Cena de verano',
+          deletionsSince: anyDate,
+        });
       });
     });
 

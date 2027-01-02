@@ -372,6 +372,22 @@ describe('describeDeletion', () => {
       );
     });
 
+    it('says, when it finds nothing, that theirs may be one of them', () => {
+      const nothing = { title: 'Cena de verano', deletionsSince: since };
+      const theirs =
+        'Votes or names have been deleted there on request since 2026-07-03 at 09:12 UTC: theirs ' +
+        'may be one of them.';
+
+      expect(said(byEmail, { outcome: 'no email', ...nothing })).toBe(
+        '"Cena de verano" asks its voters for no email, and this one is not its organizer\'s: ask ' +
+          `the voter for their edit link or, if the vote has one, their name. Nothing deleted. ${theirs}`,
+      );
+      expect(said(byName, { outcome: 'several', ...nothing, count: 2 })).toBe(
+        '2 voters of "Cena de verano" have that name: nothing deleted. Ask the voter for their ' +
+          `edit link, or the email of their account if the event is theirs. ${theirs}`,
+      );
+    });
+
     it('says so too of a name on a list, without a vote', () => {
       const nobodyVoted = { title: 'Cena de verano', vote: null, deletionsSince: since };
 

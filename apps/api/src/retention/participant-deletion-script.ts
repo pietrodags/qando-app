@@ -85,6 +85,20 @@ function readLink(pasted: string): { publicId: string; token?: string | null } |
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
+  const said = whatHappened(request, deletion);
+  switch (deletion.outcome) {
+    case 'no event':
+    case 'found':
+    case 'deleted':
+      return said;
+    default:
+      return deletion.deletionsSince === undefined
+        ? said
+        : `${said} ${deletedBefore(deletion.deletionsSince)} theirs may be one of them.`;
+  }
+}
+
+function whatHappened(request: VoterRequest, deletion: ParticipantDeletion): string {
   switch (deletion.outcome) {
     case 'no event':
       return (
@@ -152,9 +166,8 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
       const askFirst =
         deletionsSince === undefined
           ? ''
-          : `Votes or names have been deleted there on request since ${moment(deletionsSince)}: ` +
-            "if one was this voter's, this may be another person's, or one they keep. Ask them " +
-            'first. ';
+          : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
+            "person's, or one they keep. Ask them first. ";
       const again = (what: string) =>
         `${askFirst}Nothing deleted yet: run again with --yes to delete ${what}.`;
       if (vote !== null) {
@@ -210,6 +223,10 @@ const askTheOrganizer =
 const votedUnderTheName =
   'has voted under that name, and a name never finds their vote: use --email if this request came ' +
   'from the email of their account.';
+
+function deletedBefore(since: Date): string {
+  return `Votes or names have been deleted there on request since ${moment(since)}:`;
+}
 
 function andTheName({ listed, saved }: { listed?: string; saved?: string }): string {
   if (listed === undefined) return '';
