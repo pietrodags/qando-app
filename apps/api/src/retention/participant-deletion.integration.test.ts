@@ -971,15 +971,16 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         },
       );
 
-      it('says since when beside an email confirmed again, whose vote may be one of those deleted', async () => {
+      it('says since when beside an email confirmed again once its vote was deleted', async () => {
         const { publicId, eventId } = await seedVerified();
-        const emailFingerprint = fingerprintOf(eventId, 'mar@example.com');
-        await db
-          .insert(emailProofs)
-          .values({ eventId, tokenHash: 'mar, on the phone', emailFingerprint });
         await byEmail(publicId, 'eva@example.com');
+        await db.insert(emailProofs).values({
+          eventId,
+          tokenHash: hashCapabilityToken('a token of the phone'),
+          emailFingerprint: fingerprintOf(eventId, 'eva@example.com'),
+        });
 
-        expect(await byEmail(publicId, 'mar@example.com', false)).toEqual({
+        expect(await byEmail(publicId, 'eva@example.com', false)).toEqual({
           outcome: 'found',
           title: 'Cena de verano',
           vote: null,

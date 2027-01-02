@@ -205,7 +205,7 @@ export function deleteParticipant(
     if (person) await tx.delete(eventVoters).where(eq(eventVoters.id, person.id));
     await saved?.takeOff();
     await tx.delete(emailProofs).where(proofs);
-    if (!deletionsSince && (cast || person || saved)) {
+    if (!deletionsSince && !nobody) {
       await tx
         .update(events)
         .set({ deletionsOnRequestSince: sql`now()` })

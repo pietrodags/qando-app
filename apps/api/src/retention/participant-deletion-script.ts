@@ -163,15 +163,12 @@ function whatHappened(request: VoterRequest, deletion: ParticipantDeletion): str
       );
     case 'found': {
       const { title, vote, listed, saved, organizerToo, deletionsSince } = deletion;
-      const confirmationAlone = vote === null && listed === undefined && saved === undefined;
-      const before =
+      const askFirst =
         deletionsSince === undefined
           ? ''
-          : confirmationAlone
-            ? `${theirsMayBeOne(deletionsSince)} `
-            : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
-              "person's, or one they keep. Ask them first. ";
-      const again = (what: string) =>
+          : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
+            "person's, or one they keep. Ask them first. ";
+      const again = (what: string, before = askFirst) =>
         `${before}Nothing deleted yet: run again with --yes to delete ${what}.`;
       if (vote !== null) {
         const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
@@ -187,10 +184,17 @@ function whatHappened(request: VoterRequest, deletion: ParticipantDeletion): str
           : `"${listed}" is on the list of who votes in "${title}" and on ${theSavedList}, and ` +
               `has not voted. ${again('the name from both')}`;
       }
-      return saved === undefined
-        ? `The email is confirmed in "${title}" and has not voted. ${again('its confirmation')}`
-        : `"${saved}" is not on the list of who votes in "${title}", only on ${theSavedList}. ` +
-            `${organizerToo ? `The organizer ${votedUnderTheName} ` : ''}${again('the name')}`;
+      if (saved !== undefined) {
+        return (
+          `"${saved}" is not on the list of who votes in "${title}", only on ${theSavedList}. ` +
+          `${organizerToo ? `The organizer ${votedUnderTheName} ` : ''}${again('the name')}`
+        );
+      }
+      const theirVote = deletionsSince === undefined ? '' : `${theirsMayBeOne(deletionsSince)} `;
+      return (
+        `The email is confirmed in "${title}" and has not voted. ` +
+        again('its confirmation', theirVote)
+      );
     }
     case 'deleted': {
       const { title, vote, listed, saved } = deletion;
