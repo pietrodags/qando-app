@@ -1075,12 +1075,24 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const other = await seedEvent(db, { ...cena, title: 'Comida' });
       const before = Date.now();
       await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
+
       const first = await firstDeletionIn(seeded.publicId);
+      expect(Math.abs(first!.getTime() - before)).toBeLessThan(5000);
+      expect(await firstDeletionIn(other.publicId)).toBeNull();
+    });
+
+    it('keeps the first one after the next', async () => {
+      const seeded = await seedEvent(db, cena);
+      const longAgo = new Date('2026-06-21T09:12:00Z');
+      await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
+      await db
+        .update(events)
+        .set({ deletionsOnRequestSince: longAgo })
+        .where(eq(events.publicId, seeded.publicId));
+
       await ask(byLink(seeded.publicId, seeded.votes[1]!.token), true);
 
-      expect(Math.abs(first!.getTime() - before)).toBeLessThan(5000);
-      expect(await firstDeletionIn(seeded.publicId)).toEqual(first);
-      expect(await firstDeletionIn(other.publicId)).toBeNull();
+      expect(await firstDeletionIn(seeded.publicId)).toEqual(longAgo);
     });
   });
 
