@@ -136,9 +136,9 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
             `of who votes there. Nothing deleted. ${askTheOrganizer}`
         : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
-            'it was deleted already, the organizer has changed who votes since, or ' +
-            'BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
-            'deleted. ' +
+            'it was deleted already, the organizer has changed who votes since, a letter of the ' +
+            'link is wrong, or BETTER_AUTH_SECRET is not the one the API runs with or was changed ' +
+            'since. Nothing deleted. ' +
             "If the organizer sent them that link, look for their name with the event's link: it " +
             'may still be on a list.';
     case 'several':

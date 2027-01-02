@@ -402,9 +402,10 @@ describe('describeDeletion', () => {
   it('says why a link may find nobody, and how to look for them then', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
-        'deleted already, the organizer has changed who votes since, or BETTER_AUTH_SECRET is not ' +
-        'the one the API runs with or was changed since. Nothing deleted. If the organizer sent ' +
-        "them that link, look for their name with the event's link: it may still be on a list.",
+        'deleted already, the organizer has changed who votes since, a letter of the link is wrong, ' +
+        'or BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
+        "deleted. If the organizer sent them that link, look for their name with the event's link: " +
+        'it may still be on a list.',
     );
   });
 
