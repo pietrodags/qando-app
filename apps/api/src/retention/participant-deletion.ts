@@ -174,8 +174,8 @@ export function deleteParticipant(
     }
 
     // A name finds the one left of two voters; the link of a vote deleted, the next one sent from
-    // its browser, whoever sends it; and an email, the vote its person may be keeping. A person's
-    // own link is nobody else's, ever.
+    // its browser, whoever sends it; and an email, given or confirmed by the link, the vote its
+    // person may be keeping. A person's own link is nobody else's, ever.
     const mayBeAnother =
       deletionsSince !== null &&
       ('name' in request ||
