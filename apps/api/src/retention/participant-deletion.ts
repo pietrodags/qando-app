@@ -59,8 +59,8 @@ export type ParticipantDeletion =
 /**
  * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
  * the saved one it came from only when `confirmed`; without it, it answers what it would delete
- * (`found`). A name identifies a voter only when no other of the event, on its list or not, has that
- * name.
+ * (`found`). A name identifies a voter only when no other of the event, on its list or not, has
+ * that name.
  */
 export function deleteParticipant(
   db: Database,

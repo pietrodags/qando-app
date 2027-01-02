@@ -45,7 +45,10 @@ export async function changeManagedEvent<Refusal>(
 export type NotOpen =
   { readonly status: 'already-confirmed' } | { readonly status: 'voting-closed' };
 
-/** Undefined while voting is open. The request may have waited for the lock: ask once it is held. */
+/**
+ * Undefined while voting is open. Asked with the event locked: voting may have closed while the
+ * request waited for it.
+ */
 export function unlessOpen(event: StoredEventState, now: () => Date): NotOpen | undefined {
   const state = currentState(event, now());
   if (state === 'open') return undefined;

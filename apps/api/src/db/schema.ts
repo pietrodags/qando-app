@@ -355,7 +355,8 @@ export const events = pgTable(
     voterListName: text('voter_list_name'),
     /**
      * The one of `voterLists` its people came from, maybe deleted since. No key to it: deleting a
-     * list would wait for its events, while whoever adds somebody to one of them waits for the list.
+     * list would then hold it before its events, and adding somebody holds the event first, so each
+     * could wait for the other.
      */
     voterListId: uuid('voter_list_id'),
     state: eventState('state').notNull().default('open'),
