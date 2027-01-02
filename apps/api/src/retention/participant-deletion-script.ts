@@ -1,12 +1,8 @@
 import { codeEmailSchema } from '@qando/contracts/auth';
-import type { IdentifiedVote, ParticipantDeletion } from './participant-deletion.js';
-
-export type ScriptRequest = { readonly publicId: string } & (
-  { readonly token: string } | { readonly name: string } | { readonly email: string }
-);
+import type { IdentifiedVote, ParticipantDeletion, VoterRequest } from './participant-deletion.js';
 
 export type ScriptArguments =
-  { readonly request: ScriptRequest; readonly confirmed: boolean } | { readonly problem: string };
+  { readonly request: VoterRequest; readonly confirmed: boolean } | { readonly problem: string };
 
 export const usage = [
   'Usage: npm run db:delete-participant --workspace @qando/api -- <link> [name] [--email=<address>] [--yes]',
@@ -14,9 +10,9 @@ export const usage = [
   "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
   "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
   '           in any event',
-  "  --yes    deletes the vote, and the voter's name on the event's list of who votes; without it,",
-  '           only says what would be deleted',
-  'An edit link and an email need the BETTER_AUTH_SECRET the API runs with.',
+  "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
+  '           saved list it came from; without it, only says what would be deleted',
+  'It needs the BETTER_AUTH_SECRET the API runs with.',
 ].join('\n');
 
 /**
@@ -78,15 +74,19 @@ function readLink(link: string): { publicId: string; token?: string } | null {
   return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') ?? '' };
 }
 
-export function describeDeletion(request: ScriptRequest, deletion: ParticipantDeletion): string {
+export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
   switch (deletion.outcome) {
     case 'no event':
       return (
         'No event has this link: it was deleted (6 months after its date, or with its ' +
-        "organizer's account) or never existed, and nothing of it is kept. Nothing to delete."
+        "organizer's account) or never existed, and nothing of it is kept. Nothing deleted. " +
+        askTheOrganizer
       );
     case 'cancelled':
-      return `"${deletion.title}" was cancelled: its votes were deleted with it. Nothing to delete.`;
+      return (
+        `"${deletion.title}" was cancelled: its votes were deleted with it. Nothing deleted. ` +
+        askTheOrganizer
+      );
     case 'anonymous':
       return (
         `"${deletion.title}" is anonymous: its votes have no name. Ask the voter for their edit ` +
@@ -103,6 +103,11 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
         "they sent signed out is any voter's: ask them for its edit link or, if the vote has " +
         'one, its name. Nothing deleted.'
       );
+    case 'only its organizer':
+      return (
+        `Only the organizer of "${deletion.title}" ${votedUnderTheName} Nothing deleted. ` +
+        askTheOrganizer
+      );
     case 'no vote':
       if ('email' in request) {
         return (
@@ -112,46 +117,83 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
       }
       return 'name' in request
         ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
-            'of who votes there. Nothing deleted.'
+            `of who votes there. Nothing deleted. ${askTheOrganizer}`
         : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
-            'it was deleted already, the link is not complete, or BETTER_AUTH_SECRET is not the ' +
-            'one the API runs with. Nothing deleted.';
+            'it was deleted already, the organizer has changed who votes since, the link is not ' +
+            'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
+            "If the organizer sent them that link, look for their name with the event's link: it " +
+            'may still be on a list.';
     case 'several':
       return (
         `${deletion.count} voters of "${deletion.title}" have that name: ` +
         'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
         'it or is theirs.'
       );
-    case 'found':
-      if (deletion.vote !== null) {
-        const [nameToo, them] =
-          deletion.listed === undefined ? ['', 'it'] : [`, and ${nameOnTheList}`, 'both'];
+    case 'found': {
+      const { title, vote, listed, saved, organizerToo } = deletion;
+      const again = (what: string) =>
+        `Nothing deleted yet: run again with --yes to delete ${what}.`;
+      if (vote !== null) {
+        const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
         return (
-          `The vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", cast on ` +
-          `${moment(deletion.vote.castAt)}${nameToo}. ` +
-          `Nothing deleted yet: run again with --yes to delete ${them}.`
+          `The vote of ${voterOf(request, vote)} in "${title}", cast on ${moment(vote.castAt)}` +
+          `${andTheName(deletion)}. ${again(what)}`
         );
       }
-      return deletion.listed === undefined
-        ? `The email is confirmed in "${deletion.title}" and has not voted. ` +
-            'Nothing deleted yet: run again with --yes to delete its confirmation.'
-        : `"${deletion.listed}" is on the list of who votes in "${deletion.title}" and has not ` +
-            'voted. Nothing deleted yet: run again with --yes to delete the name.';
-    case 'deleted':
-      if (deletion.vote !== null) {
-        const nameToo = deletion.listed === undefined ? '' : `, and ${nameOnTheList}`;
-        return `Deleted the vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", with its answers${nameToo}.`;
+      if (listed !== undefined) {
+        return saved === undefined
+          ? `"${listed}" is on the list of who votes in "${title}" and has not voted. ` +
+              again('the name')
+          : `"${listed}" is on the list of who votes in "${title}" and on ${theSavedList}, and ` +
+              `has not voted. ${again('the name from both')}`;
       }
-      return deletion.listed === undefined
-        ? `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`
-        : `Deleted "${deletion.listed}" from the list of who votes in "${deletion.title}", where ` +
-            'they had not voted.';
+      return saved === undefined
+        ? `The email is confirmed in "${title}" and has not voted. ${again('its confirmation')}`
+        : `"${saved}" is not on the list of who votes in "${title}", only on ${theSavedList}. ` +
+            `${organizerToo ? `The organizer ${votedUnderTheName} ` : ''}${again('the name')}`;
+    }
+    case 'deleted': {
+      const { title, vote, listed, saved } = deletion;
+      const isNamed = (vote?.name ?? listed ?? saved) !== undefined;
+      const keptElsewhere = isNamed && !('email' in request) ? ` ${askTheOrganizer}` : '';
+      if (vote !== null) {
+        return (
+          `Deleted the vote of ${voterOf(request, vote)} in "${title}", with its ` +
+          `answers${andTheName(deletion)}.${keptElsewhere}`
+        );
+      }
+      if (listed !== undefined) {
+        const fromBoth = saved === undefined ? '' : `, and from ${theSavedList}`;
+        return (
+          `Deleted "${listed}" from the list of who votes in "${title}", where they had not ` +
+          `voted${fromBoth}.${keptElsewhere}`
+        );
+      }
+      return saved === undefined
+        ? `Deleted the confirmation of the email in "${title}", where it had not voted.`
+        : `Deleted "${saved}" from the saved list that the people of "${title}" came from. They ` +
+            `were not on the event's list.${keptElsewhere}`;
+    }
   }
 }
 
-const nameOnTheList = 'their name on its list of who votes';
+const theSavedList = 'the saved list it came from';
 
-function voterOf(request: ScriptRequest, vote: IdentifiedVote): string {
+const askTheOrganizer =
+  'If the voter was sent a link of their own, the organizer may still keep their name on some ' +
+  'saved list, and can take it off.';
+
+const votedUnderTheName =
+  'has voted under that name, and a name never finds their vote: use --email if this request came ' +
+  'from the email of their account.';
+
+function andTheName({ listed, saved }: { listed?: string; saved?: string }): string {
+  if (listed === undefined) return '';
+  const onBoth = saved === undefined ? '' : ` and on ${theSavedList}`;
+  return `, and their name on its list of who votes${onBoth}`;
+}
+
+function voterOf(request: VoterRequest, vote: IdentifiedVote): string {
   if (vote.name !== null) return `"${vote.name}"`;
   // An event that asks for the email asks for the name too: no other email finds such a vote.
   return 'email' in request ? 'its organizer' : 'an anonymous voter';

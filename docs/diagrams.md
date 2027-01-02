@@ -100,6 +100,7 @@ erDiagram
     timestamptz closes_at "deadline 23:59 in time_zone"
     enum voter_identity "anonymous | named | verified"
     text voter_list_name "nullable: whoever has the link votes"
+    uuid voter_list_id "nullable, no key"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }
@@ -127,6 +128,7 @@ erDiagram
     uuid id PK "their link's token comes from it"
     uuid event_id FK
     text name
+    boolean link_sent "the organizer has sent it"
   }
   EMAIL_PROOF {
     text token_hash PK "of the vote-edit token"
@@ -181,7 +183,7 @@ erDiagram
 
 `EMAIL_PROOF` says which email a vote-edit token has confirmed in an event; it has no key to `PARTICIPATION`, as an email is confirmed before it votes, by as many tokens as devices it is used from, and each of them reads and edits the one vote with that `email_fingerprint`. The fingerprint is a keyed hash of the event and the email, the same for the ways of writing one mailbox (`eva+cena@…`); the voter's email itself is not stored.
 
-`EVENT_VOTER` is a person on the event's list of who votes. The token of their own link is worked out from their `id` with a key derived from the server's secret, and neither it nor its hash is stored. The list is the event's own: it has no key to the `VOTER_LIST` its people may be copied from.
+`EVENT_VOTER` is a person on the event's list of who votes. The token of their own link is worked out from their `id` with a key derived from the server's secret, and neither it nor its hash is stored. The list is the event's own, copied from the `VOTER_LIST` of `voter_list_id`, to which it has no key: that one changes apart and may be deleted.
 
 **Constraints**
 
@@ -190,7 +192,7 @@ erDiagram
 | EVENT | `public_id`, `results_id`: ≥ 128 random bits, unique | Capability links that cannot be guessed. They are kept in clear because the management page shows them again; the management token is only stored as a hash. |
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
 | EVENT | `voter_identity` NOT NULL | Every event says what it asks of its voters. |
-| EVENT | `voter_list_name` only when `voter_identity` is `named` | What says that the event has a list is its name, not its people: with nobody left on it, nobody votes. |
+| EVENT | `voter_list_name` only when `voter_identity` is `named`, and with `voter_list_id` or neither | What says that the event has a list is its name, not its people: with nobody left on it, nobody votes. |
 | EVENT_VOTER | `ON DELETE CASCADE` from `EVENT` | The list goes with the event. Its names have no unique key, as in VOTER_LIST_PERSON. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |

@@ -9,8 +9,8 @@ import { runMigrations } from '../../db/migrate.js';
 import { users, voterListPeople, voterLists as listsTable } from '../../db/schema.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
-import type { ListToSave, VoterLists } from './voter-lists.js';
-import { createVoterLists } from './voter-lists-repository.js';
+import type { ListToSave, SavedLists, VoterLists } from './voter-lists.js';
+import { createVoterLists, savedListsIn } from './voter-lists-repository.js';
 
 describe('the lists of who votes, against PostgreSQL', () => {
   let database: FreshDatabase;
@@ -61,11 +61,11 @@ describe('the lists of who votes, against PostgreSQL', () => {
     (await voterLists.save(accountId, list, from)).status;
 
   async function during<T>(
-    change: (meanwhile: VoterLists) => Promise<unknown>,
+    change: (meanwhile: VoterLists, fromAnEvent: SavedLists) => Promise<unknown>,
     asked: () => Promise<T>,
   ): Promise<T> {
     const { answer } = await db.transaction(async (tx) => {
-      await change(createVoterLists(tx));
+      await change(createVoterLists(tx), savedListsIn(tx));
       const answer = asked();
       await waitingInTheDatabase(pool, 1);
       return { answer };
@@ -308,6 +308,104 @@ describe('the lists of who votes, against PostgreSQL', () => {
 
     expect(validateVoterList(list).problems).toEqual([]);
     expect(await statusOf('ana', list)).toBe('saved');
+  });
+
+  describe('from a change to an event', () => {
+    const family = listOf('Familia', 'Ana', 'Hugo');
+    const joining = (...names: string[]) => names.map((name) => ({ name }));
+    const join = (accountId: string | undefined, listId: string, ...names: string[]) =>
+      db.transaction((tx) => savedListsIn(tx).join(accountId, listId, joining(...names)));
+    const namesKept = async () => (await keptBy('ana')).map(({ people }) => people);
+
+    beforeEach(async () => {
+      await saved('ana', family);
+    });
+
+    it('a list is found by the account that keeps it, with its people', async () => {
+      await saved('ana', listOf('Pádel', 'Marta'));
+      const found = await savedListsIn(db).find('ana', family.id);
+
+      expect(found && { ...found, people: namesIn(found) }).toMatchObject({
+        id: family.id,
+        name: 'Familia',
+        people: ['Ana', 'Hugo'],
+      });
+      expect(await savedListsIn(db).find('luis', family.id)).toBeUndefined();
+      expect(await savedListsIn(db).find('ana', randomUUID())).toBeUndefined();
+      expect(await savedListsIn(db).find(undefined, family.id)).toBeUndefined();
+    });
+
+    it('whoever is not on it yet joins it, once, and it is then another version', async () => {
+      const [before] = await voterLists.of('ana');
+      await saved('ana', listOf('Pádel', 'Marta'));
+
+      await join('ana', family.id, 'Eva', 'hugo', 'eva', 'Marta');
+
+      const [after] = await voterLists.of('ana');
+      expect(after!.version).not.toBe(before!.version);
+      expect(await namesKept()).toEqual([['Ana', 'Eva', 'Hugo', 'Marta'], ['Marta']]);
+    });
+
+    it('nobody joins it when they are all there', async () => {
+      await join('ana', family.id, 'Hugo');
+      await join('ana', family.id);
+
+      expect(await namesKept()).toEqual([['Ana', 'Hugo']]);
+    });
+
+    it('as many join it as it has room for', async () => {
+      const crowd = Array.from({ length: 297 }, (_, index) => `Persona ${index}`);
+      await db.insert(voterListPeople).values(crowd.map((name) => ({ listId: family.id, name })));
+
+      await join('ana', family.id, 'Eva', 'Luis');
+
+      const [people] = await namesKept();
+      expect(people).toHaveLength(300);
+      expect(people).toContain('Eva');
+      await join('ana', family.id, 'Marta');
+      expect((await namesKept())[0]).toHaveLength(300);
+    });
+
+    it('nobody joins the list of another account, nor one that is not there, nor without an account', async () => {
+      await join('luis', family.id, 'Eva');
+      await join(undefined, family.id, 'Eva');
+      await join('ana', randomUUID(), 'Eva');
+
+      expect(await namesKept()).toEqual([['Ana', 'Hugo']]);
+      expect(await db.$count(voterListPeople)).toBe(2);
+    });
+
+    it('whoever joins it stays: a save sent meanwhile finds another version', async () => {
+      const [read] = await voterLists.of('ana');
+
+      const saving = await during(
+        (_meanwhile, fromAnEvent) => fromAnEvent.join('ana', family.id, joining('Eva')),
+        () => statusOf('ana', { ...family, name: 'Los míos' }, read!.version),
+      );
+
+      expect(saving).toBe('changed');
+      expect(await keptBy('ana')).toEqual([{ ...family, people: ['Ana', 'Eva', 'Hugo'] }]);
+    });
+
+    it('whoever joins it while it is saved joins what is saved', async () => {
+      const [read] = await voterLists.of('ana');
+
+      await during(
+        (meanwhile) => meanwhile.save('ana', { ...family, people: joining('Eva') }, read!.version),
+        () => join('ana', family.id, 'Eva', 'Luis'),
+      );
+
+      expect(await namesKept()).toEqual([['Eva', 'Luis']]);
+    });
+
+    it('nobody joins it while it is deleted, and nothing fails', async () => {
+      await during(
+        (meanwhile) => meanwhile.delete('ana', family.id),
+        () => join('ana', family.id, 'Eva'),
+      );
+
+      expect(await db.$count(voterListPeople)).toBe(0);
+    });
   });
 
   it('deletes a list with its people, and no other', async () => {

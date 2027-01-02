@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -143,7 +143,10 @@ describe('GET /api/public/events/:id against PostgreSQL', () => {
   );
 
   it('tells an event with a list of who votes from one where anybody with the link does', async () => {
-    const { event: listed } = await storeCena({ voterListName: 'Familia' });
+    const { event: listed } = await storeCena({
+      voterListId: randomUUID(),
+      voterListName: 'Familia',
+    });
     const { event: open } = await storeCena();
 
     expect((await read(listed.publicId)).body).toMatchObject({ hasVoterList: true });

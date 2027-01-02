@@ -29,7 +29,7 @@ import {
 } from '../test/connected-application.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
 import { storeVoters } from '../test/stored-voters.js';
-import { testFingerprintOf } from '../test/test-dependencies.js';
+import { testFingerprintOf, testVoterTokens } from '../test/test-dependencies.js';
 import { storeUser } from '../test/stored-user.js';
 import { deleteExpired } from './delete-expired.js';
 
@@ -181,7 +181,7 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
     });
 
     it('leaves an event being confirmed meanwhile for a later run, which keeps it by its new date', async () => {
-      const managedEvents = createManagedEvents(db, testFingerprintOf);
+      const managedEvents = createManagedEvents(db, testFingerprintOf, testVoterTokens);
       const seeded = await seedEvent(db, {
         ...unconfirmedCena,
         options: ['2026-07-11', '2026-12-19'],

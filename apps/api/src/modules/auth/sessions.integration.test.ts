@@ -10,7 +10,11 @@ import { runMigrations } from '../../db/migrate.js';
 import { confirmations, sessions, signingKeys, users } from '../../db/schema.js';
 import { seedEvent, type SeededEvent } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
-import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
+import {
+  testDependencies,
+  testFingerprintOf,
+  testVoterTokens,
+} from '../../test/test-dependencies.js';
 import { createManagedEvents } from '../management/managed-events-repository.js';
 import { createAuth, sessionsOf, type Auth, type AuthLogEntry } from './auth.js';
 
@@ -43,7 +47,7 @@ describe('sessions against PostgreSQL', () => {
     auth = authOn(origin);
     app = createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       sessions: sessionsOf(auth),
       now: () => new Date('2026-06-15T08:00:00Z'),
       logError: (entry) => failures.push(entry),

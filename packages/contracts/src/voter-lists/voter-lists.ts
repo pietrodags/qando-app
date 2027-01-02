@@ -55,21 +55,17 @@ const voterListParamsSchema = z.strictObject({
   }),
 });
 
+export const listedPersonSchema = z.strictObject({
+  name: z.string().meta({ description: '2–30 characters as people see them, once trimmed.' }),
+});
+
 export const voterListBodySchema = z
   .strictObject({
     name: z.string().meta({ description: '1–50 characters as people see them, once trimmed.' }),
-    people: z
-      .array(
-        z.strictObject({
-          name: z
-            .string()
-            .meta({ description: '2–30 characters as people see them, once trimmed.' }),
-        }),
-      )
-      .meta({
-        description:
-          '1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written.',
-      }),
+    people: z.array(listedPersonSchema).meta({
+      description:
+        '1–300 people. A name written more than once, whatever its case and its spaces, is one person, kept as first written.',
+    }),
     version: z.string().min(1).optional().meta({
       description:
         'The version of the list that the change starts from, the same one when it is sent again because no answer came. Left out for a new list.',
@@ -79,16 +75,19 @@ export const voterListBodySchema = z
 
 export type VoterListBody = z.infer<typeof voterListBodySchema>;
 
+export const peopleProblemSchemas = [
+  z.object({ code: z.enum(['NO_PEOPLE', 'TOO_MANY_PEOPLE']) }),
+  z.object({
+    code: z.enum(['NAME_TOO_SHORT', 'NAME_TOO_LONG']),
+    index: z.int().min(0).meta({ description: 'The person’s place among those sent, from 0.' }),
+  }),
+] as const;
+
 const voterListProblemSchema = z
   .union([
     fieldProblemSchema,
-    z.object({
-      code: z.enum(['LIST_NAME_MISSING', 'LIST_NAME_TOO_LONG', 'NO_PEOPLE', 'TOO_MANY_PEOPLE']),
-    }),
-    z.object({
-      code: z.enum(['NAME_TOO_SHORT', 'NAME_TOO_LONG']),
-      index: z.int().min(0).meta({ description: 'The person’s place in `people`, from 0.' }),
-    }),
+    z.object({ code: z.enum(['LIST_NAME_MISSING', 'LIST_NAME_TOO_LONG']) }),
+    ...peopleProblemSchemas,
   ])
   .meta({ id: 'VoterListProblem' });
 

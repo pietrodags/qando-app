@@ -121,12 +121,14 @@ const outbox = emailOutbox({ db, sendEmail, compose: composeEventEmail(publicUrl
 
 const codes = emailCodesOf(auth, { sendEmail, log });
 
+const tokens = voterTokens(authSecret);
+
 const app = createApp({
   checkDatabase,
   publicEvents: createPublicEvents(db),
-  participations: createParticipations(db, fingerprintOf, voterTokens(authSecret)),
+  participations: createParticipations(db, fingerprintOf, tokens),
   results: createEventResults(db, fingerprintOf),
-  managedEvents: createManagedEvents(db, fingerprintOf),
+  managedEvents: createManagedEvents(db, fingerprintOf, tokens),
   newEvents: createNewEvents(db, now),
   sessions: sessionsOf(auth),
   signInCodes: codes.signInCodes,

@@ -104,7 +104,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       googleSignIn: googleSignInOf(auth, { log }),
       signInCodes: codes.signInCodes,
       accountDeletion: codes.accountDeletion,
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       now: () => new Date(),
     });
     earlier = cookiesOf(await signIn(ana));
@@ -672,7 +672,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
   });
 
   const cancel = async (links: { publicId: string; managementToken: string }) => {
-    const managedEvents = createManagedEvents(db, testFingerprintOf);
+    const managedEvents = createManagedEvents(db, testFingerprintOf, testVoterTokens);
     const access = await actingOrganizer(managedEvents, links.publicId, links);
     if (access.status !== 'granted') throw new Error('The management link should manage it');
     await managedEvents.cancel(access.organizer);

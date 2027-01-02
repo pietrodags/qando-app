@@ -1,13 +1,8 @@
-import {
-  currentState,
-  localDate,
-  validateOptions,
-  type OptionProblem,
-  type ProposedOption,
-} from '@qando/domain';
-import { changeManagedEvent } from './change-managed-event.js';
+import { localDate, validateOptions, type OptionProblem, type ProposedOption } from '@qando/domain';
+import { changeManagedEvent, unlessOpen, type NotOpen } from './change-managed-event.js';
 import type { ManagedEvents, ManagementCredentials } from './managed-events.js';
 import type { ManagedEventReading } from './read-managed-event.js';
+import { sameMembers } from './same-members.js';
 
 export interface OptionsReplacement {
   readonly options: readonly ProposedOption[];
@@ -17,8 +12,7 @@ export interface OptionsReplacement {
 
 export type OptionsChange =
   | ManagedEventReading
-  | { readonly status: 'already-confirmed' }
-  | { readonly status: 'voting-closed' }
+  | NotOpen
   | { readonly status: 'votes-exist' }
   | { readonly status: 'options-changed' }
   | { readonly status: 'options-refused'; readonly problems: readonly OptionProblem[] };
@@ -40,27 +34,18 @@ export async function replaceOptions(
     credentials,
     now,
     async (event, change, organizer) => {
-      // Read the clock only now: the request may have waited for the lock.
-      const at = now();
-      const state = currentState(event, at);
-      if (state === 'confirmed') return { status: 'already-confirmed' } as const;
-      if (state === 'closed') return { status: 'voting-closed' } as const;
+      const notOpen = unlessOpen(event, now);
+      if (notOpen) return notOpen;
       if (event.othersVoted || (event.organizerVoted && !deletesVote)) {
         return { status: 'votes-exist' } as const;
       }
-      if (!sameOptions(event.optionIds, replacesOptionIds)) {
+      if (!sameMembers(event.optionIds, replacesOptionIds)) {
         return { status: 'options-changed' } as const;
       }
-      const checked = validateOptions(options, localDate(at, event.timeZone));
+      const checked = validateOptions(options, localDate(now(), event.timeZone));
       if (!checked.ok) return { status: 'options-refused', problems: checked.problems } as const;
       await change.replaceOptions(organizer, checked.options);
       return undefined;
     },
   );
-}
-
-function sameOptions(current: readonly string[], sent: readonly string[]): boolean {
-  const sorted = sent.toSorted();
-  const stored = current.toSorted();
-  return sorted.length === stored.length && sorted.every((id, index) => id === stored[index]);
 }

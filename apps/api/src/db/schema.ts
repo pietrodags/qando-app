@@ -353,6 +353,12 @@ export const events = pgTable(
      * event's `eventVoters`, also once nobody is left there.
      */
     voterListName: text('voter_list_name'),
+    /**
+     * The one of `voterLists` its people came from, maybe deleted since. No key to it: deleting a
+     * list would then hold it before its events, and adding somebody holds the event first, so each
+     * could wait for the other.
+     */
+    voterListId: uuid('voter_list_id'),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
@@ -366,6 +372,10 @@ export const events = pgTable(
     check(
       'events_voter_list_named',
       sql`${table.voterListName} IS NULL OR ${table.voterIdentity} = 'named'`,
+    ),
+    check(
+      'events_voter_list_whole',
+      sql`(${table.voterListName} IS NULL) = (${table.voterListId} IS NULL)`,
     ),
   ],
 );
@@ -415,6 +425,8 @@ export const eventVoters = pgTable(
       .notNull()
       .references(() => events.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    /** As the organizer said: qando sends nobody their link. */
+    linkSent: boolean('link_sent').notNull().default(false),
   },
   // The event first, so that the key finds its people too. No unique name, as in `voterListPeople`.
   (table) => [unique('event_voters_event_id_id_unique').on(table.eventId, table.id)],
@@ -640,8 +652,13 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
 export const eventsRelations = relations(events, ({ one, many }) => ({
   owner: one(users, { fields: [events.ownerId], references: [users.id] }),
   options: many(options),
+  voters: many(eventVoters),
   participations: many(participations),
   confirmation: one(confirmations),
+}));
+
+export const eventVotersRelations = relations(eventVoters, ({ one }) => ({
+  event: one(events, { fields: [eventVoters.eventId], references: [events.id] }),
 }));
 
 export const optionsRelations = relations(options, ({ one }) => ({

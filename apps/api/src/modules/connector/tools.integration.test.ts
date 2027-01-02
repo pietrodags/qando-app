@@ -16,6 +16,7 @@ import {
   type PublishedApplication,
 } from '../../test/published-application.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
+import { storeVoters } from '../../test/stored-voters.js';
 import {
   testDependencies,
   testFingerprintOf,
@@ -101,7 +102,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     const dependencies = testDependencies();
     app = createApp({
       ...dependencies,
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       results: createEventResults(db, testFingerprintOf),
       newEvents: createNewEvents(db, dependencies.now),
@@ -509,6 +510,40 @@ describe('the connector’s tools for a connected application, against PostgreSQ
         structuredContent: { results: { voters: 1 } },
       });
     });
+  });
+
+  it('tells the assistant nothing of who is on an event’s list, and above all not their links', async () => {
+    const eva = { ...ana, email: 'eva@example.com' };
+    const paella = await seedEvent(db, event('Paella', '2026-07-01', { organizer: eva }));
+    const people = await storeVoters(db, paella.eventId ?? '', ['Nuria', 'Óscar']);
+    const access = await connected(applications.publish('Claude'), eva.email);
+    const on = (date: string, state?: string) => ({
+      option: { dates: { kind: 'single', date }, time: null },
+      state,
+    });
+    const calls: [string, Record<string, unknown>][] = [
+      ['read_event', {}],
+      ['cast_vote', { votes: [on('2026-07-06', 'preferred'), on('2026-07-10', 'available')] }],
+      ['change_deadline', { deadline: '2026-06-30' }],
+      ['confirm_option', { option: on('2026-07-06').option }],
+      ['close_voting', {}],
+      ['cancel_event', {}],
+    ];
+
+    const said: string[] = [];
+    for (const [name, args] of calls) {
+      const response = await callTool(app, '2026-07-28', name, access, {
+        id: paella.publicId,
+        ...args,
+      });
+      expect(resultOf(response), name).not.toMatchObject({ isError: true });
+      said.push(JSON.stringify(resultOf(response)));
+    }
+
+    expect(said.join()).toContain('Paella');
+    for (const { id, name, token } of people) {
+      for (const theirs of [id, name, token]) expect(said.join()).not.toContain(theirs);
+    }
   });
 
   it('refuses a call to a tool without an access token with the 401 that says where to ask for one', async () => {

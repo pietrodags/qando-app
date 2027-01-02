@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_LIST_PEOPLE,
+  newcomersTo,
   validateVoterList,
   VOTER_LIST_NAME_MAX_LENGTH,
   type VoterListInput,
@@ -112,6 +113,47 @@ describe('validateVoterList', () => {
     expect(problemsOf({ name: 'x'.repeat(51), people: [] })).toEqual([
       { code: 'LIST_NAME_TOO_LONG' },
       { code: 'NO_PEOPLE' },
+    ]);
+  });
+});
+
+describe('newcomersTo', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ name: `Persona ${index}` }));
+
+  it('answers whoever is not on the list yet, with their names trimmed', () => {
+    expect(newcomersTo(people('Ana', 'Hugo'), people(' Eva ', 'Hugo', 'Luis'))).toEqual({
+      people: people('Eva', 'Luis'),
+      problems: [],
+    });
+  });
+
+  it('knows who is there whatever the case and the spaces of the name, on either side', () => {
+    expect(
+      newcomersTo(people('Luis  García'), people(' luis garcía', 'LUIS GARCÍA')).people,
+    ).toEqual([]);
+  });
+
+  it('counts once whoever is written more than once, as first written', () => {
+    expect(newcomersTo(people('Ana'), people('Eva', 'eva', 'EVA')).people).toEqual(people('Eva'));
+  });
+
+  it('has a problem when nobody would be on the list, and none with somebody there or coming', () => {
+    expect(newcomersTo([], []).problems).toEqual([{ code: 'NO_PEOPLE' }]);
+    expect(newcomersTo(people('Ana'), []).problems).toEqual([]);
+    expect(newcomersTo([], people('Ana')).problems).toEqual([]);
+  });
+
+  it('has a problem when there would be more than three hundred with those already there', () => {
+    expect(newcomersTo(many(299), people('Eva')).problems).toEqual([]);
+    expect(newcomersTo(many(300), people('Persona 7')).problems).toEqual([]);
+    expect(newcomersTo(many(300), people('Eva')).problems).toEqual([{ code: 'TOO_MANY_PEOPLE' }]);
+  });
+
+  it('tells each name a voter cannot have by its place among those sent', () => {
+    expect(newcomersTo(people('Ana'), people('Eva', 'A', 'x'.repeat(31))).problems).toEqual([
+      { code: 'NAME_TOO_SHORT', index: 1 },
+      { code: 'NAME_TOO_LONG', index: 2 },
     ]);
   });
 });

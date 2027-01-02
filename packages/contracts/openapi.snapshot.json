@@ -1754,6 +1754,399 @@
         }
       }
     },
+    "/api/events/{id}/voters": {
+      "put": {
+        "summary": "Says who votes in an event, a saved list or anybody, while voting is open and nobody but its organizer has voted",
+        "tags": [
+          "management"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          },
+          {
+            "in": "header",
+            "name": "x-management-token",
+            "schema": {
+              "description": "The token of the event’s management link, sent from the page, never in the URL.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            },
+            "description": "The token of the event’s management link, sent from the page, never in the URL."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseVoters"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "They are who votes, also when they already were: the event as its organizer manages it. Whoever was there under the same name keeps their link; those of the others stop working.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential does not manage this event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementForbidden"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list cannot be chosen, or who votes can no longer change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VotersChoiceConflict"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Adds people to an event’s list of who votes and takes others out, while voting is open",
+        "tags": [
+          "management"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          },
+          {
+            "in": "header",
+            "name": "x-management-token",
+            "schema": {
+              "description": "The token of the event’s management link, sent from the page, never in the URL.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            },
+            "description": "The token of the event’s management link, sent from the page, never in the URL."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVoters"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list is changed: the event as its organizer manages it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The list was not changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VotersRejected"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential does not manage this event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementForbidden"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The event is confirmed or closed, its list is another one, or somebody who would leave has voted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VotersConflict"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events/{id}/voters/{voterId}/link-sent": {
+      "put": {
+        "summary": "Says that the organizer has sent a person of the event’s list their link",
+        "tags": [
+          "management"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The participation ID of the link."
+            },
+            "required": true,
+            "description": "The participation ID of the link."
+          },
+          {
+            "in": "path",
+            "name": "voterId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "header",
+            "name": "x-management-token",
+            "schema": {
+              "description": "The token of the event’s management link, sent from the page, never in the URL.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22,64}$"
+            },
+            "description": "The token of the event’s management link, sent from the page, never in the URL."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is marked, once however many times it is said: the event as its organizer manages it. Nothing changes when the person is no longer on the list, as the event then shows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagedEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request breaks the contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthenticated"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential does not manage this event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementForbidden"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The event was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventCancelled"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "description": "Seconds to wait before the next request is answered.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Seconds to wait before the next request is answered."
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The request failed unexpectedly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/events/{id}/deadline": {
       "patch": {
         "summary": "Changes the deadline of an event, reopening voting if it had closed; the \"voting closed\" email follows the new closing",
@@ -3617,6 +4010,83 @@
         ],
         "additionalProperties": false,
         "description": "The organizer’s answer to every option of the event. Its name is the account’s; an anonymous event’s has none."
+      },
+      "ChooseVoters": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the lists that the session’s account keeps, whose people vote as it has them now. Null: anybody with the participation link votes."
+          },
+          "replacesVoterIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "The IDs of the people the page shows on the event’s list, none without one: unless they are the current ones, nothing changes (`VOTERS_CHANGED`), so a page opened earlier never undoes a list whose links are on their way."
+          }
+        },
+        "required": [
+          "listId",
+          "replacesVoterIds"
+        ],
+        "additionalProperties": false,
+        "description": "Who votes in an event, in place of who did."
+      },
+      "ChangeVoters": {
+        "type": "object",
+        "properties": {
+          "listId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The `id` of the event’s list that the page shows: once another one is chosen, or none, nothing changes (`VOTERS_CHANGED`)."
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "2–30 characters as people see them, once trimmed."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Who joins. Whoever is there already, whatever the case and the spaces of the name, is not added again. They join the saved list too when it is one of the session’s account, while it has room."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "The IDs of who leaves, whose links stop working. The saved list keeps them. One that is not there is left out."
+          }
+        },
+        "required": [
+          "listId",
+          "add",
+          "remove"
+        ],
+        "additionalProperties": false,
+        "description": "Who joins an event’s list and who leaves it; everybody else stays as they are."
       },
       "ChangeDeadline": {
         "type": "object",
@@ -5549,6 +6019,10 @@
           "voterIdentity": {
             "$ref": "#/components/schemas/VoterIdentity"
           },
+          "voterList": {
+            "description": "Absent when anybody with the participation link votes.",
+            "$ref": "#/components/schemas/EventVoterList"
+          },
           "voters": {
             "type": "integer",
             "minimum": 0,
@@ -5620,6 +6094,71 @@
         ],
         "additionalProperties": false,
         "description": "What the organizer sees of an event to manage it, with the facts a decision needs: how many voted and which options are recommended."
+      },
+      "EventVoterList": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The saved list its people came from, which may have other people since, or be deleted."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The one the list had when it was chosen."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventVoter"
+            },
+            "description": "In Spanish alphabetical order, a number by its value. Maybe nobody, when the last one asked for their data to be deleted."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people"
+        ],
+        "additionalProperties": false,
+        "description": "The people who vote in an event. Nobody else does, its organizer apart."
+      },
+      "EventVoter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,64}$",
+            "description": "The token of the link of their own, the same one whenever it is read. Whoever has it votes as them."
+          },
+          "linkSent": {
+            "type": "boolean",
+            "description": "Whether the organizer has sent them their link."
+          },
+          "voted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "token",
+          "linkSent",
+          "voted"
+        ],
+        "additionalProperties": false,
+        "description": "A person on an event’s list of who votes."
       },
       "EmailState": {
         "oneOf": [
@@ -5863,7 +6402,7 @@
             "$ref": "#/components/schemas/OptionsChanged"
           }
         ],
-        "description": "Nothing changed, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`), voting is closed (`VOTING_CLOSED`: extending the deadline reopens it), someone has voted (`VOTES_EXIST`), or the options are not the ones the editor started from (`OPTIONS_CHANGED`)."
+        "description": "Nothing changed, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`), voting is closed (`VOTING_CLOSED`: extending the deadline reopens it), someone has voted (`VOTES_EXIST`), unless only the organizer has and the request says `deletesVote`, or the options are not the ones the editor started from (`OPTIONS_CHANGED`)."
       },
       "VotesExist": {
         "type": "object",
@@ -5895,7 +6434,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "Someone has voted: the options can no longer change, unless only the organizer has and the request says `deletesVote`."
+        "description": "Nothing changed: somebody has voted. Each request says whether the organizer’s own vote counts."
       },
       "OrganizerVoteConflict": {
         "anyOf": [
@@ -5910,6 +6449,242 @@
           }
         ],
         "description": "Nothing was stored, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`), voting is closed (`VOTING_CLOSED`), or the vote answers an option the event no longer has (`OPTIONS_CHANGED`)."
+      },
+      "VotersChoiceConflict": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "LIST_NOT_FOUND"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "LIST_NOT_ALLOWED"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "$ref": "#/components/schemas/AlreadyConfirmed"
+          },
+          {
+            "$ref": "#/components/schemas/VotingClosed"
+          },
+          {
+            "$ref": "#/components/schemas/VotesExist"
+          },
+          {
+            "$ref": "#/components/schemas/VotersChanged"
+          }
+        ],
+        "description": "Nothing changed, the first that applies: the session’s account keeps no such list, as when another device deleted it or the browser has no session (`LIST_NOT_FOUND`); the event does not ask for the name alone (`LIST_NOT_ALLOWED`); a date is confirmed (`ALREADY_CONFIRMED`); voting is closed (`VOTING_CLOSED`); somebody other than the organizer has voted (`VOTES_EXIST`); the people are not the ones the request replaces (`VOTERS_CHANGED`)."
+      },
+      "VotersChanged": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VOTERS_CHANGED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "Who votes in the event is no longer what the page shows: it reads the event again."
+      },
+      "VotersRejected": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VALIDATION_FAILED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VotersProblem"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "details"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "description": "Nothing changed: the list would have nobody or more than 300 people, a name is not valid, or the parts of the request that break the contract."
+      },
+      "VotersProblem": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FieldProblem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "NO_PEOPLE",
+                  "TOO_MANY_PEOPLE"
+                ]
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "NAME_TOO_SHORT",
+                  "NAME_TOO_LONG"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The person’s place among those sent, from 0."
+              }
+            },
+            "required": [
+              "code",
+              "index"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "VotersConflict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AlreadyConfirmed"
+          },
+          {
+            "$ref": "#/components/schemas/VotingClosed"
+          },
+          {
+            "$ref": "#/components/schemas/VotersChanged"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "const": "VOTER_HAS_VOTED"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "error"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "Nothing changed, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`); voting is closed (`VOTING_CLOSED`); the event’s list is another one, or it has none (`VOTERS_CHANGED`); somebody who would leave has voted (`VOTER_HAS_VOTED`)."
       },
       "DeadlineRejected": {
         "type": "object",
@@ -6460,7 +7235,21 @@
                 "type": "string",
                 "enum": [
                   "LIST_NAME_MISSING",
-                  "LIST_NAME_TOO_LONG",
+                  "LIST_NAME_TOO_LONG"
+                ]
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
                   "NO_PEOPLE",
                   "TOO_MANY_PEOPLE"
                 ]
@@ -6485,7 +7274,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "The person’s place in `people`, from 0."
+                "description": "The person’s place among those sent, from 0."
               }
             },
             "required": [

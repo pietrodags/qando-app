@@ -1,4 +1,4 @@
-import type { EmailType } from '@qando/contracts/management';
+import type { EmailType, EventVoterList } from '@qando/contracts/management';
 import type { Option, VoterIdentity } from '@qando/contracts/public-events';
 import type {
   Closing,
@@ -8,6 +8,7 @@ import type {
   VoteState,
 } from '@qando/domain';
 import { hashCapabilityToken } from '../../capability-token.js';
+import type { SavedLists } from '../voter-lists/voter-lists.js';
 
 /** Either one that manages the event grants it. */
 export interface ManagementCredentials {
@@ -57,6 +58,8 @@ export type StoredManagedEvent = {
   readonly participationId: string;
   readonly resultsId: string;
   readonly voterIdentity: VoterIdentity;
+  /** Its people come unsorted. */
+  readonly voterList: EventVoterList | null;
   /** Each participant's states by option ID, the organizer's own among them. */
   readonly votes: readonly Readonly<Record<string, VoteState>>[];
   readonly organizerVote: Readonly<Record<string, VoteState>> | null;
@@ -78,10 +81,19 @@ export type LockedEvent = {
   readonly optionIds: readonly string[];
   readonly confirmedOptionId: string | null;
   readonly voterIdentity: VoterIdentity;
+  readonly voterList: EventVoterList | null;
   readonly organizerName: string;
   readonly organizerVoted: boolean;
   readonly othersVoted: boolean;
 } & StoredEventState;
+
+export interface VoterListToSet {
+  /** The saved list the people came from. */
+  readonly id: string;
+  readonly name: string;
+  /** With an ID, whoever has it on the event's list already; without one, somebody new. */
+  readonly people: readonly { readonly id?: string | undefined; readonly name: string }[];
+}
 
 export interface EventChange {
   /**
@@ -114,6 +126,19 @@ export interface EventChange {
    * any other may be of somebody else who used the browser.
    */
   vote(organizer: ActingOrganizer, vote: ValidVote, heldTokenHash?: string): Promise<void>;
+  /**
+   * Puts the list in the place of the event's, null letting anybody vote. Whoever stays keeps their
+   * link and whether it was sent, under the name they come with; whoever is left out must not have
+   * voted. Only a `named` event takes a list.
+   */
+  setVoterList(organizer: ActingOrganizer, list: VoterListToSet | null): Promise<void>;
+  /** Nothing when nobody on the event's list has the ID. */
+  markLinkSent(organizer: ActingOrganizer, voterId: string): Promise<void>;
+  /**
+   * In the same transaction. Reached after `lock` alone: an event is held before a list everywhere,
+   * or two changes could wait for each other.
+   */
+  readonly savedLists: SavedLists;
 }
 
 /** Port to the stored events an organizer manages. */

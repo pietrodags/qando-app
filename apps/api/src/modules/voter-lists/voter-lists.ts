@@ -9,7 +9,7 @@ import {
   type VoterListDeleted,
   type VoterListRejectedBody,
 } from '@qando/contracts/voter-lists';
-import { compareNames, validateVoterList } from '@qando/domain';
+import { compareNames, validateVoterList, type ListedPerson } from '@qando/domain';
 import express, { Router, type Response } from 'express';
 import { noStore } from '../../http/no-store.js';
 import { contractBroken, readRequest } from '../../http/read-request.js';
@@ -38,6 +38,23 @@ export interface VoterLists {
   >;
   /** `deleted` too when nobody has such a list. */
   delete(accountId: string, listId: string): Promise<'deleted' | 'of-another-account'>;
+}
+
+/**
+ * What a change to an event reads of the lists, and adds to them, in its own transaction. A request
+ * without an account, as one with the management link alone, keeps none.
+ */
+export interface SavedLists {
+  find(accountId: string | undefined, listId: string): Promise<VoterList | undefined>;
+  /**
+   * Whoever is not on the list yet joins it, as many as it has room for; nobody when the account
+   * keeps no such list. A save under way ends first, and one sent meanwhile finds it `changed`.
+   */
+  join(
+    accountId: string | undefined,
+    listId: string,
+    people: readonly ListedPerson[],
+  ): Promise<void>;
 }
 
 /** The longest list takes some 40 kB in an alphabet of four bytes a letter. */

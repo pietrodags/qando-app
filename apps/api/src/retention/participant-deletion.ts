@@ -7,6 +7,7 @@ import type { Queries } from '../modules/auth/whole-requests.js';
 import { organizersAmong } from '../modules/participations/organizers-vote-repository.js';
 import { type FingerprintOf, mailboxOf } from '../modules/participations/voter-fingerprints.js';
 import type { VoterTokens } from '../modules/participations/voter-tokens.js';
+import { personOnSavedList } from '../modules/voter-lists/voter-lists-repository.js';
 
 /**
  * qando keeps no participant's email, so a request names the vote by what the participant holds:
@@ -14,18 +15,9 @@ import type { VoterTokens } from '../modules/participations/voter-tokens.js';
  * email in an event that asks for it, whose fingerprint is all that is stored. The email of the
  * organizer's account names the organizer's own vote in any event: it may have no edit link.
  */
-export type VoterRequest =
-  | {
-      readonly publicId: string;
-      readonly token: string;
-      readonly voterTokens: VoterTokens;
-    }
-  | { readonly publicId: string; readonly name: string }
-  | {
-      readonly publicId: string;
-      readonly email: string;
-      readonly fingerprintOf: FingerprintOf;
-    };
+export type VoterRequest = { readonly publicId: string } & (
+  { readonly token: string } | { readonly name: string } | { readonly email: string }
+);
 
 export interface IdentifiedVote {
   /** Null on an anonymous event. */
@@ -37,26 +29,42 @@ export type ParticipantDeletion =
   | { readonly outcome: 'no event' }
   | {
       readonly outcome:
-        'cancelled' | 'anonymous' | 'no email' | 'organizer without vote' | 'no vote';
+        | 'cancelled'
+        | 'anonymous'
+        | 'no email'
+        | 'organizer without vote'
+        | 'only its organizer'
+        | 'no vote';
       readonly title: string;
     }
   | { readonly outcome: 'several'; readonly title: string; readonly count: number }
   | {
       readonly outcome: 'found' | 'deleted';
       readonly title: string;
-      /** Null for an email confirmed in the event, or a person on its list, that has not voted. */
+      /**
+       * Null for an email confirmed in the event, or a person on its list, that has not voted, and
+       * for somebody on the saved list alone.
+       */
       readonly vote: IdentifiedVote | null;
       /** Their name on the event's list of who votes, which goes too. */
       readonly listed?: string;
+      /** The same on the saved list that the event's people came from. */
+      readonly saved?: string;
+      /** The organizer has voted under the name too, and their vote stays. */
+      readonly organizerToo?: true;
     };
 
 /**
- * Deletes the vote, every confirmation of its email and its voter's name on the event's list only
- * when `confirmed`; without it, it answers what it would delete (`found`). A name identifies a
- * voter only when no other of the event, on its list or not, has that name.
+ * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
+ * the saved one it came from only when `confirmed`; without it, it answers what it would delete
+ * (`found`). A name identifies a voter only when no other of the event, on its list or not, has
+ * that name, and never the vote known as the organizer's (`organizersAmong`), which the email of
+ * their account finds: whoever asks may be another person of that name, taken out of the event.
  */
 export function deleteParticipant(
   db: Database,
+  fingerprintOf: FingerprintOf,
+  tokens: VoterTokens,
   request: VoterRequest,
   confirmed: boolean,
 ): Promise<ParticipantDeletion> {
@@ -69,6 +77,7 @@ export function deleteParticipant(
         id: events.id,
         title: events.title,
         voterIdentity: events.voterIdentity,
+        voterListId: events.voterListId,
         organizerEmail: events.organizerEmail,
       })
       .from(events)
@@ -93,7 +102,7 @@ export function deleteParticipant(
     }
     const requested =
       'email' in request
-        ? request.fingerprintOf(event.id, request.email)
+        ? fingerprintOf(event.id, request.email)
         : 'token' in request
           ? await emailConfirmedBy(tx, event.id, request.token)
           : undefined;
@@ -121,9 +130,8 @@ export function deleteParticipant(
       }),
       ...votes.filter(({ voterId }) => voterId === null).map((cast) => ({ cast })),
     ];
-    const own = fromOrganizer && requested ? organizersAmong(votes, requested) : undefined;
-    const holder =
-      'token' in request ? request.voterTokens.holderAmong(people, request.token) : undefined;
+    const organizers = organizersAmong(votes, fingerprintOf(event.id, event.organizerEmail));
+    const holder = 'token' in request ? tokens.holderAmong(people, request.token) : undefined;
     const named = ({ person, cast }: (typeof voters)[number]) => {
       if (holder) return person === holder;
       if (requested !== undefined && cast?.emailFingerprint === requested) return true;
@@ -131,29 +139,42 @@ export function deleteParticipant(
       const name = person?.name ?? cast?.name ?? null;
       return 'name' in request && name !== null && sameVoterName(name, request.name);
     };
-    const matches = own ? [{ cast: own }] : voters.filter(named);
-    const [match] = matches;
-    const fingerprint = match?.cast ? match.cast.emailFingerprint : requested;
+    const matches: typeof voters =
+      fromOrganizer && organizers ? [{ cast: organizers }] : voters.filter(named);
+    if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
+    const [match = {}] = matches;
+    const organizerNamed =
+      'name' in request && organizers !== undefined && match.cast === organizers;
+    const { person, cast }: typeof match = organizerNamed ? {} : match;
+    const savedAs = 'name' in request ? request.name : person?.name;
+    const saved =
+      event.voterListId !== null && savedAs !== undefined
+        ? await personOnSavedList(tx, event.voterListId, savedAs)
+        : undefined;
+    if (organizerNamed && !saved) return { outcome: 'only its organizer', title };
+    const fingerprint = cast ? cast.emailFingerprint : requested;
     const proofs =
       fingerprint != null &&
       and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
-    if (!match && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
+    const nobody = !person && !cast && !saved;
+    if (nobody && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
       const withoutVote = fromOrganizer && !asksForEmail;
       return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
     }
-    if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
 
-    const { person, cast }: (typeof voters)[number] = match ?? {};
     const identified = {
       title,
       vote: cast ? { name: cast.name, castAt: cast.castAt } : null,
       ...(person && { listed: person.name }),
+      ...(saved && { saved: saved.name }),
+      ...(organizerNamed && ({ organizerToo: true } as const)),
     };
     if (!confirmed) return { outcome: 'found', ...identified };
     // Its answers go with it (their key cascades), and its voter only after it: the key of the vote
     // keeps whoever has one.
     if (cast) await tx.delete(participations).where(eq(participations.id, cast.id));
     if (person) await tx.delete(eventVoters).where(eq(eventVoters.id, person.id));
+    await saved?.takeOff();
     if (proofs) await tx.delete(emailProofs).where(proofs);
     return { outcome: 'deleted', ...identified };
   });

@@ -13,6 +13,7 @@ import {
   testDependencies,
   testSessionCookie,
   testFingerprintOf,
+  testVoterTokens,
 } from '../../test/test-dependencies.js';
 import { createManagedEvents } from './managed-events-repository.js';
 
@@ -87,7 +88,7 @@ describe('GET /api/me/events against PostgreSQL', () => {
   const myEvents = (accountId: string | undefined, now = beforeDeadline) => {
     const app = createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       now: () => now,
     });
     const sent = request(app).get('/api/me/events');

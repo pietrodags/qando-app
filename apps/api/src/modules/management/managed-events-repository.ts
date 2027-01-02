@@ -1,5 +1,5 @@
-import type { EmailType } from '@qando/contracts/management';
-import { and, asc, desc, eq, or } from 'drizzle-orm';
+import type { EmailType, EventVoterList } from '@qando/contracts/management';
+import { and, asc, desc, eq, notInArray, or, sql } from 'drizzle-orm';
 import { sameVoterName, type VoteState } from '@qando/domain';
 import type { Database } from '../../db/database.js';
 import { optionColumns, optionFromRow } from '../../db/option-row.js';
@@ -7,6 +7,7 @@ import {
   cancelledEvents,
   confirmations,
   events,
+  eventVoters,
   notifications,
   options,
   participations,
@@ -22,6 +23,8 @@ import { ballotIn } from '../participations/participations-repository.js';
 import type { EventChange, ManagedEvents, StoredEmail } from './managed-events.js';
 import { organizersAmong } from '../participations/organizers-vote-repository.js';
 import type { FingerprintOf } from '../participations/voter-fingerprints.js';
+import type { VoterTokens } from '../participations/voter-tokens.js';
+import { savedListsIn } from '../voter-lists/voter-lists-repository.js';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -47,7 +50,11 @@ function storedEmailOf(row: {
   return { type, status, sentAt };
 }
 
-export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf): ManagedEvents {
+export function createManagedEvents(
+  db: Database,
+  fingerprintOf: FingerprintOf,
+  tokens: VoterTokens,
+): ManagedEvents {
   return {
     async access(participationId, { tokenHash, ownerId }) {
       const [event] = await db
@@ -91,6 +98,7 @@ export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf):
         .orderBy(desc(events.createdAt), desc(events.id)),
 
     async event({ eventId }) {
+      // In one statement, so that the list's name, its people and the votes are of one moment.
       const event = await db.query.events.findFirst({
         where: eq(events.id, eventId),
         columns: {
@@ -102,13 +110,16 @@ export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf):
           publicId: true,
           resultsId: true,
           voterIdentity: true,
+          voterListId: true,
+          voterListName: true,
           organizerEmail: true,
         },
         with: {
           options: { orderBy: asc(options.position) },
           confirmation: { columns: {}, with: { option: true } },
+          voters: { columns: { id: true, name: true, linkSent: true } },
           participations: {
-            columns: { byOrganizer: true, emailFingerprint: true },
+            columns: { byOrganizer: true, emailFingerprint: true, voterId: true },
             with: { votes: { columns: { optionId: true, state: true } } },
           },
         },
@@ -124,12 +135,13 @@ export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf):
         .where(eq(notifications.eventId, eventId))
         // In the order the type's values are declared: the summary first.
         .orderBy(asc(notifications.type));
-      const { organizerEmail, publicId, ...shared } = event;
+      const { organizerEmail, publicId, voterListId, voterListName, voters, ...shared } = event;
       const { options: offered, confirmation, participations: cast, ...shown } = shared;
       const own = organizersAmong(cast, fingerprintOf(eventId, organizerEmail));
       return {
         ...shown,
         participationId: publicId,
+        voterList: voterListOf({ voterListId, voterListName }, voters, cast, tokens),
         options: offered.map(optionFromRow),
         confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,
         votes: cast.map(statesOf),
@@ -158,20 +170,41 @@ export function createManagedEvents(db: Database, fingerprintOf: FingerprintOf):
         return deleted.title;
       }),
 
-    change: (work) => db.transaction((tx) => work(changeIn(tx, fingerprintOf))),
+    change: (work) => db.transaction((tx) => work(changeIn(tx, fingerprintOf, tokens))),
+  };
+}
+
+function voterListOf(
+  { voterListId, voterListName }: { voterListId: string | null; voterListName: string | null },
+  people: readonly { id: string; name: string; linkSent: boolean }[],
+  cast: readonly { voterId: string | null }[],
+  tokens: VoterTokens,
+): EventVoterList | null {
+  // The table's check keeps both or neither.
+  if (voterListId === null || voterListName === null) return null;
+  const voted = new Set(cast.map(({ voterId }) => voterId));
+  return {
+    id: voterListId,
+    name: voterListName,
+    people: people.map((person) => ({
+      ...person,
+      token: tokens.of(person.id),
+      voted: voted.has(person.id),
+    })),
   };
 }
 
 const statesOf = ({ votes }: { votes: readonly { optionId: string; state: VoteState }[] }) =>
   Object.fromEntries(votes.map(({ optionId, state }): [string, VoteState] => [optionId, state]));
 
-function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
+function changeIn(tx: Transaction, fingerprintOf: FingerprintOf, tokens: VoterTokens): EventChange {
   const castIn = async (eventId: string, organizerEmail: string) => {
     const cast = await tx
       .select({
         id: participations.id,
         byOrganizer: participations.byOrganizer,
         emailFingerprint: participations.emailFingerprint,
+        voterId: participations.voterId,
       })
       .from(participations)
       .where(eq(participations.eventId, eventId));
@@ -195,6 +228,8 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
           state: events.state,
           closesAt: events.closesAt,
           voterIdentity: events.voterIdentity,
+          voterListId: events.voterListId,
+          voterListName: events.voterListName,
           organizerEmail: events.organizerEmail,
           ownerId: events.ownerId,
         })
@@ -218,6 +253,10 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
         .select({ optionId: confirmations.optionId })
         .from(confirmations)
         .where(eq(confirmations.eventId, eventId));
+      const people = await tx
+        .select({ id: eventVoters.id, name: eventVoters.name, linkSent: eventVoters.linkSent })
+        .from(eventVoters)
+        .where(eq(eventVoters.eventId, eventId));
       const { timeZone, state, closesAt, voterIdentity } = event;
       const { cast, own } = await castIn(eventId, event.organizerEmail);
       return {
@@ -225,6 +264,7 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
         state,
         closesAt,
         voterIdentity,
+        voterList: voterListOf(event, people, cast, tokens),
         organizerName: owner.name,
         optionIds: offered.map(({ id }) => id),
         confirmedOptionId: confirmed?.optionId ?? null,
@@ -303,5 +343,31 @@ function changeIn(tx: Transaction, fingerprintOf: FingerprintOf): EventChange {
       if (!stored) throw new Error('The vote was not stored');
       await ballotIn(tx, fingerprintOf).replace(eventId, stored.id, vote);
     },
+
+    async setVoterList({ eventId }, list) {
+      await tx
+        .update(events)
+        .set({ voterListId: list?.id ?? null, voterListName: list?.name ?? null })
+        .where(eq(events.id, eventId));
+      const people = list?.people ?? [];
+      const staying = people.flatMap(({ id }) => id ?? []);
+      await tx
+        .delete(eventVoters)
+        .where(and(eq(eventVoters.eventId, eventId), notInArray(eventVoters.id, staying)));
+      if (people.length === 0) return;
+      await tx
+        .insert(eventVoters)
+        .values(people.map(({ id, name }) => ({ id, eventId, name })))
+        .onConflictDoUpdate({ target: eventVoters.id, set: { name: sql`excluded.name` } });
+    },
+
+    async markLinkSent({ eventId }, voterId) {
+      await tx
+        .update(eventVoters)
+        .set({ linkSent: true })
+        .where(and(eq(eventVoters.eventId, eventId), eq(eventVoters.id, voterId)));
+    },
+
+    savedLists: savedListsIn(tx),
   };
 }

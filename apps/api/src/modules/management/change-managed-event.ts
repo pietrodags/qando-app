@@ -1,3 +1,4 @@
+import { currentState, type StoredEventState } from '@qando/domain';
 import {
   actingOrganizer,
   refusalSinceTheCheck,
@@ -39,4 +40,17 @@ export async function changeManagedEvent<Refusal>(
   });
   if (refusal === gone) return refusalSinceTheCheck(managedEvents, participationId, credentials);
   return refusal ?? readAsOrganizer(managedEvents, organizer, participationId, credentials, now);
+}
+
+export type NotOpen =
+  { readonly status: 'already-confirmed' } | { readonly status: 'voting-closed' };
+
+/**
+ * Undefined while voting is open. Asked with the event locked: voting may have closed while the
+ * request waited for it.
+ */
+export function unlessOpen(event: StoredEventState, now: () => Date): NotOpen | undefined {
+  const state = currentState(event, now());
+  if (state === 'open') return undefined;
+  return { status: state === 'confirmed' ? 'already-confirmed' : 'voting-closed' };
 }

@@ -20,9 +20,9 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const secret = process.env.BETTER_AUTH_SECRET ?? '';
-if (!('name' in read.request) && !secret) {
-  console.error('BETTER_AUTH_SECRET is not set: an edit link and an email are only known by it');
+const secret = process.env.BETTER_AUTH_SECRET;
+if (!secret) {
+  console.error('BETTER_AUTH_SECRET is not set: only it tells whose a link or an email is');
   process.exit(1);
 }
 
@@ -30,7 +30,9 @@ const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
 try {
   const deletion = await deleteParticipant(
     createDatabase(pool),
-    { ...read.request, voterTokens: voterTokens(secret), fingerprintOf: voterFingerprints(secret) },
+    voterFingerprints(secret),
+    voterTokens(secret),
+    read.request,
     read.confirmed,
   );
   console.log(describeDeletion(read.request, deletion));

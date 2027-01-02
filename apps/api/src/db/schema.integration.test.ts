@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -239,7 +239,7 @@ describe('database schema', () => {
   });
 
   describe('events with a list of who votes', () => {
-    const insertListed = () => insertEvent({ voterListName: 'Familia' });
+    const insertListed = () => insertEvent({ voterListId: randomUUID(), voterListName: 'Familia' });
 
     async function insertVoter(eventId: string, name = 'Hugo') {
       const [voter] = await db.insert(eventVoters).values({ eventId, name }).returning();
@@ -253,10 +253,17 @@ describe('database schema', () => {
       'events_voter_list_named: an event whose voters are %s has none',
       async (voterIdentity) => {
         await expectRefusedBy('events_voter_list_named', () =>
-          insertEvent({ voterIdentity, voterListName: 'Familia' }),
+          insertEvent({ voterIdentity, voterListId: randomUUID(), voterListName: 'Familia' }),
         );
       },
     );
+
+    it.each([
+      ['its name alone', { voterListName: 'Familia' }],
+      ['the saved list it came from alone', { voterListId: randomUUID() }],
+    ])('events_voter_list_whole: a list is never kept with %s', async (_case, half) => {
+      await expectRefusedBy('events_voter_list_whole', () => insertEvent(half));
+    });
 
     it('participations_voter_id_unique: a person votes once, with no token stored', async () => {
       const event = await insertListed();

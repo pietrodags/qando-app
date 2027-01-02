@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { VoteState } from '@qando/domain';
+import type { VoterList } from '@qando/contracts/voter-lists';
+import { newcomersTo, type VoteState } from '@qando/domain';
 import type { AppDependencies } from '../app.js';
 import type { Sessions } from '../http/session.js';
 import type {
@@ -12,6 +13,7 @@ import { voterFingerprints } from '../modules/participations/voter-fingerprints.
 import { voterTokens } from '../modules/participations/voter-tokens.js';
 import type { PublicEventLookup } from '../modules/public-events/public-events.js';
 import type { ResultsLookup, StoredOrganizerEvent } from '../modules/results/read-results.js';
+import type { SavedLists } from '../modules/voter-lists/voter-lists.js';
 
 export interface TestParticipation {
   readonly id: string;
@@ -46,6 +48,10 @@ export type TestManagedEvent =
     }
   | { readonly status: 'cancelled'; readonly title: string };
 
+export interface TestSavedList extends Omit<VoterList, 'version'> {
+  readonly ownerId: string;
+}
+
 /**
  * Events are keyed by the participation ID of their link, which the fakes also use as the event's
  * own ID, and `results` by the results ID; any other ID is missing.
@@ -55,6 +61,8 @@ export interface TestState {
   publicEvents?: Readonly<Record<string, PublicEventLookup>>;
   results?: Readonly<Record<string, ResultsLookup>>;
   managedEvents?: Readonly<Record<string, TestManagedEvent>>;
+  /** What a change to an event finds of the accounts' lists; whoever joins one is added here. */
+  savedLists?: TestSavedList[];
   organizerEvents?: Readonly<Record<string, StoredOrganizerEvent>>;
   /** The app adds the votes it stores to this same list, so a test can read them. */
   participations?: TestParticipation[];
@@ -107,6 +115,7 @@ export function testDependencies({
   voters = [],
   results = {},
   managedEvents = {},
+  savedLists = [],
   organizerEvents = {},
   now = new Date('2026-06-15T08:00:00Z'),
 }: TestState = {}): AppDependencies {
@@ -121,7 +130,7 @@ export function testDependencies({
       find: (resultsId) => Promise.resolve(results[resultsId] ?? { status: 'missing' }),
       ofOrganizer: ({ eventId }) => Promise.resolve(organizerEvents[eventId]),
     },
-    managedEvents: inMemoryManagedEvents(managedEvents),
+    managedEvents: inMemoryManagedEvents(managedEvents, inMemorySavedLists(savedLists)),
     sessions: testSessions,
     signInCodes: {
       send: () => Promise.reject(new Error('No sign-in code is sent in this test')),
@@ -255,7 +264,28 @@ function inMemoryParticipations(
   return { transaction: (work) => work(ballot) };
 }
 
-function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>>): ManagedEvents {
+function inMemorySavedLists(lists: TestSavedList[]): SavedLists {
+  const kept = (accountId: string | undefined, listId: string) =>
+    lists.find(({ ownerId, id }) => ownerId === accountId && id === listId);
+  return {
+    find: (accountId, listId) => {
+      const list = kept(accountId, listId);
+      if (!list) return Promise.resolve(undefined);
+      const { id, name, people } = list;
+      return Promise.resolve({ id, name, people: [...people], version: 'as it is' });
+    },
+    join: (accountId, listId, joining) => {
+      const list = kept(accountId, listId);
+      list?.people.push(...newcomersTo(list.people, joining).people);
+      return Promise.resolve();
+    },
+  };
+}
+
+function inMemoryManagedEvents(
+  events: Readonly<Record<string, TestManagedEvent>>,
+  savedLists: SavedLists,
+): ManagedEvents {
   const stored = new Map(Object.entries(events));
   return {
     access: (participationId, { tokenHash, ownerId }) => {
@@ -315,7 +345,7 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
           const found = stored.get(eventId);
           if (found?.status !== 'found') return Promise.resolve(undefined);
           const { options, confirmedOption, timeZone, state, closesAt, votes } = found.event;
-          const { voterIdentity, organizerVote } = found.event;
+          const { voterIdentity, voterList, organizerVote } = found.event;
           const organizerVoted = organizerVote !== null;
           return Promise.resolve({
             timeZone,
@@ -324,6 +354,7 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
             optionIds: options.map(({ id }) => id),
             confirmedOptionId: confirmedOption?.id ?? null,
             voterIdentity,
+            voterList,
             organizerName: 'Ana',
             organizerVoted,
             othersVoted: votes.length > (organizerVoted ? 1 : 0),
@@ -380,6 +411,36 @@ function inMemoryManagedEvents(events: Readonly<Record<string, TestManagedEvent>
           stored.set(eventId, { ...found, event: { ...found.event, votes, organizerVote } });
           return Promise.resolve();
         },
+        setVoterList: ({ eventId }, list) => {
+          const found = stored.get(eventId);
+          if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
+          const there = found.event.voterList?.people ?? [];
+          const voterList = list && {
+            id: list.id,
+            name: list.name,
+            people: list.people.map(({ id = randomUUID(), name }) => {
+              const before = there.find((person) => person.id === id);
+              const { linkSent, voted } = before ?? { linkSent: false, voted: false };
+              return { id, name, token: testVoterTokens.of(id), linkSent, voted };
+            }),
+          };
+          stored.set(eventId, { ...found, event: { ...found.event, voterList } });
+          return Promise.resolve();
+        },
+        markLinkSent: ({ eventId }, voterId) => {
+          const found = stored.get(eventId);
+          if (found?.status !== 'found') return Promise.reject(new Error('No such event'));
+          const { voterList } = found.event;
+          const marked = voterList && {
+            ...voterList,
+            people: voterList.people.map((person) =>
+              person.id === voterId ? { ...person, linkSent: true } : person,
+            ),
+          };
+          stored.set(eventId, { ...found, event: { ...found.event, voterList: marked } });
+          return Promise.resolve();
+        },
+        savedLists,
       }),
   };
 }
