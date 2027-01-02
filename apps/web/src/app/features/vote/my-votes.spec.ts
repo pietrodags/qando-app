@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { CastVoteBody } from '@qando/contracts/public-events';
+import type { CastVoteBody, PublicEvent } from '@qando/contracts/public-events';
 import { MyVotes } from './my-votes';
 
 const vote: CastVoteBody = { name: 'Luis', votes: { a: 'available', b: 'preferred' } };
@@ -1016,11 +1016,31 @@ describe('MyVotes', () => {
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
   });
 
-  describe('a vote sent over the private link that another tab has opened', () => {
+  describe('a vote sent from a page opened before a private link in another tab', () => {
     const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
+    const eventUrl = '/api/public/events/k3Jd9';
+    const withoutList: PublicEvent = {
+      title: 'Cena de verano',
+      organizerName: 'Marta',
+      note: null,
+      deadline: '2026-07-01',
+      timeZone: 'Europe/Madrid',
+      voterIdentity: 'named',
+      state: 'open',
+      options: [
+        {
+          id: '6f1c2a0e-0000-4000-8000-000000000001',
+          dates: { kind: 'single', date: '2026-07-06' },
+          time: null,
+        },
+      ],
+      confirmedOption: null,
+    };
+    const withList: PublicEvent = { ...withoutList, hasVoterList: true };
     const ana = { name: 'Ana', votes: null };
-    const bob = { name: 'Bob', votes: { a: 'preferred' } };
+    const anasVote = { name: 'Ana', votes: { a: 'preferred' } };
     const marta = { name: 'Marta', votes: {}, byOrganizer: true };
+    const error = { status: 500, statusText: 'Error' };
 
     async function opens(token: string, held: object | null): Promise<void> {
       await settle();
@@ -1029,6 +1049,11 @@ describe('MyVotes', () => {
       expect(request.request.headers.get('x-vote-token')).toBe(token);
       if (held === null) request.flush(null, forbidden);
       else request.flush(held);
+    }
+
+    async function isOf(event: PublicEvent): Promise<void> {
+      await settle();
+      httpTesting.expectOne(eventUrl).flush(event);
     }
 
     async function opensLink(held: object): Promise<MyVotes> {
@@ -1063,46 +1088,30 @@ describe('MyVotes', () => {
     }
 
     for (const [page, opened] of [
-      ['a page opened empty', openedEmpty],
-      ['a page opened by a link copied in part', openedByPartialLink],
+      ['opened empty', openedEmpty],
+      ['opened by a link copied in part', openedByPartialLink],
     ] as const) {
-      describe(`from ${page}`, () => {
+      describe(page, () => {
         let sent: string;
 
         beforeEach(async () => {
           const votes = await opened();
-          await opensLink(bob);
+          await opensLink(ana);
           sent = await sends(votes);
         });
 
-        it('is the browser’s after a reload, once it has arrived, also when it is deleted later', async () => {
+        it('is the browser’s after a reload, once it has arrived', async () => {
           const read = myVotes().stored('k3Jd9');
           await opens(sent, vote);
+
           await expect(read).resolves.toEqual({ kind: 'voted', vote });
-
-          const later = myVotes().stored('k3Jd9');
-          await opens(sent, null);
-          await expect(later).resolves.toEqual({ kind: 'none' });
-        });
-
-        it('leaves the browser the vote of the link when it never arrived', async () => {
-          const reloaded = myVotes();
-          const read = reloaded.stored('k3Jd9');
-          await opens(sent, null);
-          await opens(LINK_TOKEN, bob);
-          await expect(read).resolves.toEqual({ kind: 'voted', vote: bob });
-
-          void reloaded.cast('k3Jd9', vote);
-          await settle();
-          const edit = httpTesting.expectOne(mine);
-          expect(edit.request.method).toBe('PUT');
-          expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
         });
 
         it('leaves the browser whoever the link is of on the event’s list, on every page loaded since', async () => {
           for (const reloaded of [myVotes(), myVotes()]) {
             const read = reloaded.stored('k3Jd9');
             await opens(sent, null);
+            await isOf(withList);
             await opens(LINK_TOKEN, ana);
             await expect(read).resolves.toEqual({ kind: 'listed', name: 'Ana' });
 
@@ -1111,73 +1120,68 @@ describe('MyVotes', () => {
           }
         });
 
-        it.each([
-          ['opens nothing either', () => opens(LINK_TOKEN, null), 'none'],
-          ['cannot be read', () => unread(), 'unread'],
-        ])('is sent again with its own token while the link %s', async (_what, link, kind) => {
+        it('leaves the browser the vote they had sent by then', async () => {
           const reloaded = myVotes();
           const read = reloaded.stored('k3Jd9');
           await opens(sent, null);
-          await link();
-          await expect(read).resolves.toHaveProperty('kind', kind);
+          await isOf(withList);
+          await opens(LINK_TOKEN, anasVote);
+          await expect(read).resolves.toEqual({ kind: 'voted', vote: anasVote });
+
+          void reloaded.cast('k3Jd9', vote);
+          await settle();
+          const edit = httpTesting.expectOne(mine);
+          expect(edit.request.method).toBe('PUT');
+          expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
+        });
+
+        it('is sent again with its own token in an event without a list, never as the link’s', async () => {
+          const reloaded = myVotes();
+          const read = reloaded.stored('k3Jd9');
+          await opens(sent, null);
+          await isOf(withoutList);
+          await expect(read).resolves.toEqual({ kind: 'none' });
 
           void reloaded.cast('k3Jd9', vote);
 
           expect(await answer('k3Jd9')).toBe(sent);
         });
+
+        it('is sent again with its own token once the link is of nobody on the list', async () => {
+          const reloaded = myVotes();
+          const read = reloaded.stored('k3Jd9');
+          await opens(sent, null);
+          await isOf(withList);
+          await opens(LINK_TOKEN, null);
+          await expect(read).resolves.toEqual({ kind: 'none' });
+
+          void reloaded.cast('k3Jd9', vote);
+
+          expect(await answer('k3Jd9')).toBe(sent);
+        });
+
+        it.each([
+          ['whether the event has a list', () => undefined],
+          ['whose the link is', () => isOf(withList)],
+        ])('leaves it to be asked again when it cannot be read %s', async (_what, before) => {
+          const reloaded = myVotes();
+          const read = reloaded.stored('k3Jd9');
+          await opens(sent, null);
+          await before();
+          await settle();
+          httpTesting.expectOne(({ url }) => url.startsWith(eventUrl)).flush(null, error);
+          await expect(read).resolves.toMatchObject({ kind: 'unread', error });
+
+          const again = reloaded.stored('k3Jd9');
+          await opens(sent, null);
+          await isOf(withList);
+          await opens(LINK_TOKEN, ana);
+          await expect(again).resolves.toEqual({ kind: 'listed', name: 'Ana' });
+        });
       });
     }
 
-    async function unread(): Promise<void> {
-      await settle();
-      httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
-    }
-
-    it('is the browser’s once its answer has come, also when it is deleted later', async () => {
-      const votes = await openedEmpty();
-      await opensLink(bob);
-      const sending = votes.cast('k3Jd9', vote);
-      const sent = await answer('k3Jd9');
-      await sending;
-
-      const later = myVotes().stored('k3Jd9');
-      await opens(sent, null);
-
-      await expect(later).resolves.toEqual({ kind: 'none' });
-    });
-
-    it('leaves the vote of the link to be edited behind an unknown one, by its name', async () => {
-      const votes = await openedEmpty();
-      await opensLink(bob);
-      const sent = await sends(votes);
-      const behind = myVotes();
-      behind.claim('k3Jd9', 'gnBC8IU');
-      const read = behind.stored('k3Jd9');
-      await opens(sent, null);
-      await opens(LINK_TOKEN, bob);
-      await expect(read).resolves.toEqual({ kind: 'unknownLink' });
-
-      void behind.cast('k3Jd9', { ...vote, name: 'Bob' });
-      await settle();
-
-      const edit = httpTesting.expectOne(mine);
-      expect(edit.request.method).toBe('PUT');
-      expect(edit.request.headers.get('x-vote-token')).toBe(LINK_TOKEN);
-    });
-
-    it('leaves the vote of the link to the organizer, as the one this browser holds', async () => {
-      const votes = await openedEmpty();
-      await opensLink(bob);
-      const sent = await sends(votes);
-
-      const held = myVotes().held('k3Jd9');
-      await opens(sent, null);
-      await opens(LINK_TOKEN, bob);
-
-      await expect(held).resolves.toEqual({ token: LINK_TOKEN, vote: bob });
-    });
-
-    it('leaves the browser any other, also once the organizer has signed in and out of it', async () => {
+    it('leaves the browser whoever the link is of, also once the organizer has signed in and out of it', async () => {
       const votes = await openedEmpty();
       await opensLink(ana);
       const sent = await sends(votes);
@@ -1186,6 +1190,7 @@ describe('MyVotes', () => {
       const next = myVotes();
       const read = next.stored('k3Jd9');
       await opens(sent, null);
+      await isOf(withList);
       await opens(LINK_TOKEN, ana);
       await expect(read).resolves.toEqual({ kind: 'listed', name: 'Ana' });
       void next.cast('k3Jd9', vote);
@@ -1216,6 +1221,7 @@ describe('MyVotes', () => {
       const next = myVotes();
       const read = next.stored('k3Jd9');
       await opens(sent, null);
+      await isOf(withList);
       await opens(LINK_TOKEN, marta);
       await expect(read).resolves.toEqual({ kind: 'none' });
       const failed = next.cast('k3Jd9', vote);
@@ -1227,6 +1233,45 @@ describe('MyVotes', () => {
       await opens(last, null);
       await expect(reloaded).resolves.toEqual({ kind: 'none' });
     });
+
+    it('never goes on with the link of another event', async () => {
+      const votes = await openedEmpty();
+      await opensLink(ana);
+      const failed = votes.cast('other', vote);
+      await answer('other', 0);
+      await expect(failed).rejects.toMatchObject({ status: 0 });
+
+      const reloaded = myVotes().stored('other');
+      await settle();
+      httpTesting.expectOne('/api/public/events/other/participations/mine').flush(null, forbidden);
+
+      await expect(reloaded).resolves.toEqual({ kind: 'none' });
+    });
+
+    it('leaves a page opened by a link of no vote as it was', async () => {
+      await opensLink(ana);
+      const unknown = 'uuuuuuuuuuuuuuuuuuuuuu';
+      const votes = myVotes();
+      votes.claim('k3Jd9', unknown);
+
+      const read = votes.stored('k3Jd9');
+      await opens(unknown, null);
+      await opens(LINK_TOKEN, ana);
+
+      await expect(read).resolves.toEqual({ kind: 'unknownLink' });
+    });
+  });
+
+  it('asks once for a private link that opens nothing any more', async () => {
+    const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
+    localStorage.setItem('qando.voteToken.k3Jd9', LINK_TOKEN);
+    localStorage.setItem('qando.voteToken.k3Jd9.fromLink', LINK_TOKEN);
+
+    const read = myVotes().stored('k3Jd9');
+    await settle();
+    httpTesting.expectOne(mine).flush(null, forbidden);
+
+    await expect(read).resolves.toEqual({ kind: 'none' });
   });
 
   describe('whether a cast replaced a vote the voter knew of', () => {

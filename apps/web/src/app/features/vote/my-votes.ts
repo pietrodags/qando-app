@@ -7,6 +7,7 @@ import {
   confirmEmailEndpoint,
   editVoteEndpoint,
   myVoteEndpoint,
+  publicEventEndpoint,
   type CastVoteBody,
   type ListedVoter,
   type MyVote,
@@ -17,7 +18,7 @@ import { apiError } from '../../core/api/api-resource';
 import { newCapabilityToken } from '../../core/api/capability-token';
 
 const storageKey = (eventId: string) => `qando.voteToken.${eventId}`;
-/** The last private link's, there also once a token made here takes its place. */
+/** The last private link's, there also once a token made here takes its place (`opened`). */
 const linkKey = (eventId: string) => `qando.voteToken.${eventId}.fromLink`;
 const sessionKey = (eventId: string) => `qando.voteToken.${eventId}.toSession`;
 const openedKey = (eventId: string) => `qando.voteToken.${eventId}.opened`;
@@ -62,7 +63,6 @@ export type StoredVote =
 
 interface Opened {
   readonly token: string;
-  /** Null: no vote of the event, and nobody on its list. */
   readonly held: MyVote | ListedVoter | null;
 }
 
@@ -131,10 +131,9 @@ export class MyVotes {
    * send it again: rejects when it is unread.
    */
   async held(eventId: string): Promise<HeldVote | null> {
-    const own = this.used.get(eventId) ?? readStored(eventId);
-    if (own === null) return null;
-    const { token, held } = await this.opened(eventId, own);
-    const vote = voteIn(held);
+    const token = this.used.get(eventId) ?? readStored(eventId);
+    if (token === null) return null;
+    const vote = await this.voteOf(eventId, token);
     return vote && { token, vote };
   }
 
@@ -197,7 +196,7 @@ export class MyVotes {
     this.take(eventId, opened.token);
     if (held === null) return { kind: 'none' };
     if (held.votes === null) return { kind: 'listed', name: held.name };
-    this.known(eventId, opened.token);
+    this.existing.add(opened.token);
     return { kind: 'voted', vote: held };
   }
 
@@ -273,7 +272,7 @@ export class MyVotes {
       const { repeated } = await this.api.send(castVoteEndpoint, sending);
       if (repeated) await this.api.send(editVoteEndpoint, sending);
     }
-    this.known(eventId, token);
+    this.existing.add(token);
     return { link: privateLink(eventId, token), updated };
   }
 
@@ -289,31 +288,26 @@ export class MyVotes {
       body: code === undefined ? { email } : { email, code },
     });
     if (vote === null) this.existing.delete(token);
-    else this.known(eventId, token);
+    else this.existing.add(token);
     return vote;
   }
 
-  /** The voter knows of its vote: the browser has no more use for the link whose place it took. */
-  private known(eventId: string, token: string): void {
-    this.existing.add(token);
-    const link = read(linkKey(eventId));
-    if (link !== token && readStored(eventId) === token) remove(linkKey(eventId));
-  }
-
   /**
-   * What the browser's token opens. While that is nothing (its vote never arrived, or was refused),
-   * the private link whose place it took is still the browser's.
+   * What the browser's token opens. One made here votes for nobody in an event with a list: if it
+   * took the place of a private link, the browser's is still that link.
    */
   private async opened(eventId: string, token: string): Promise<Opened> {
     const held = await this.heldBy(eventId, token);
     const link = held === null ? read(linkKey(eventId)) : null;
     if (link === null || link === token) return { token, held };
-    const before = await this.heldBy(eventId, link);
+    const event = await this.api.send(publicEventEndpoint, { params: { id: eventId } });
+    const before = event.hasVoterList ? await this.heldBy(eventId, link) : null;
     return before === null ? { token, held } : { token: link, held: before };
   }
 
   private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
-    return voteIn(await this.heldBy(eventId, token));
+    const held = await this.heldBy(eventId, token);
+    return held === null || held.votes === null ? null : held;
   }
 
   private async heldBy(eventId: string, token: string): Promise<MyVote | ListedVoter | null> {
@@ -330,7 +324,7 @@ export class MyVotes {
 
   private async read(eventId: string, token: string): Promise<MyVote | null> {
     const vote = await this.voteOf(eventId, token);
-    if (vote !== null) this.known(eventId, token);
+    if (vote !== null) this.existing.add(token);
     return vote;
   }
 
@@ -409,8 +403,8 @@ export class MyVotes {
     this.unshown.set(eventId, { token, name: undefined });
     if (token === null) return;
     try {
-      const opened = await this.opened(eventId, token);
-      this.unshown.set(eventId, { token: opened.token, name: voteIn(opened.held)?.name });
+      const vote = await this.voteOf(eventId, token);
+      this.unshown.set(eventId, { token, name: vote?.name });
     } catch {
       // Unread, it is never edited: the vote is cast anew.
     }
@@ -428,7 +422,7 @@ export class MyVotes {
     if (own?.token != null && own.name !== undefined && sameVoterName(own.name, name)) {
       this.links.delete(eventId);
       this.used.set(eventId, own.token);
-      this.known(eventId, own.token);
+      this.existing.add(own.token);
       return own.token;
     }
     const token = newCapabilityToken();
@@ -480,10 +474,6 @@ export class MyVotes {
     this.used.set(eventId, chosen);
     return chosen;
   }
-}
-
-function voteIn(held: MyVote | ListedVoter | null): MyVote | null {
-  return held === null || held.votes === null ? null : held;
 }
 
 function request(eventId: string, token: string, vote: CastVoteBody) {
@@ -548,12 +538,10 @@ function store(eventId: string, token: string, linked = false): void {
 }
 
 function removeStored(eventId: string): void {
-  remove(linkKey(eventId), sessionKey(eventId), storageKey(eventId));
-}
-
-function remove(...keys: string[]): void {
   try {
-    for (const key of keys) localStorage.removeItem(key);
+    localStorage.removeItem(linkKey(eventId));
+    localStorage.removeItem(sessionKey(eventId));
+    localStorage.removeItem(storageKey(eventId));
   } catch {
     // Refused as in `store`, which then stored nothing either.
   }

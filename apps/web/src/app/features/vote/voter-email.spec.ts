@@ -107,7 +107,7 @@ describe('VoterEmail', () => {
   }
 
   async function request(
-    path: 'voter-code' | 'voter-email' | 'participations/mine',
+    path: 'voter-code' | 'voter-email' | 'participations' | 'participations/mine',
   ): Promise<TestRequest> {
     await settle();
     return httpTesting.expectOne(`${event}/${path}`);
@@ -667,10 +667,36 @@ describe('VoterEmail', () => {
       await expect(reading).resolves.toEqual({ kind: 'voted', vote: evasVote });
     });
 
-    it('is the vote the browser holds, with no session', async () => {
-      const email = await voterEmail();
+    describe('with no session', () => {
+      const refusedLate = { error: { code: 'VOTING_CLOSED', message: 'x', details: [] } };
 
-      await expect(email.read()).resolves.toEqual({ kind: 'none' });
+      it('is none where nothing was sent', async () => {
+        const email = await voterEmail();
+
+        await expect(email.read()).resolves.toEqual({ kind: 'none' });
+      });
+
+      it.each([
+        ['is the one sent from here, when only its answer was lost', 200, evasVote, 'voted'],
+        ['is none when it never arrived', 403, {}, 'none'],
+        ['may be there or not when that cannot be read', 500, {}, 'unread'],
+      ])('%s, whatever link another tab has opened since', async (_what, status, body, kind) => {
+        const email = await voterEmail();
+        const casting = email.cast({ name: 'Eva', votes: {} });
+        const sent = await request('participations');
+        refuse(sent, 409, refusedLate);
+        await expect(casting).rejects.toBeDefined();
+        localStorage.setItem('qando.voteToken.k3Jd9', 'gnBC8IUdhskzM84pbChyLw');
+
+        const reading = email.read();
+        const asked = await request('participations/mine');
+        asked.flush(body, { status, statusText: 'Answered' });
+
+        await expect(reading).resolves.toHaveProperty('kind', kind);
+        expect(asked.request.headers.get('x-vote-token')).toBe(
+          sent.request.headers.get('x-vote-token'),
+        );
+      });
     });
   });
 

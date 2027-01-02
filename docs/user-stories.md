@@ -280,7 +280,7 @@ Nothing else is kept; the title is already public through the participation link
 - The organizer's vote is sent with options replaced since the page loaded: it is refused and the days open again with the new options and the same notice. Sent once voting has ended, it is refused and the management page opens, which says why.
 - A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
 - The organizer chooses who votes while the page is open: the vote is rejected (`403`), and the page says "Tu voto no se ha enviado. Ahora cada persona vota con su propio enlace: búscalo en los mensajes de Marta o pídeselo." If it was somebody on the list, taken off it while the page of their own link was open, it says "Tu voto no se ha enviado. Este enlace ya no sirve para votar: pídele otro a Marta."
-- A vote sent from a page opened before somebody's private link, or a link of their own, in another tab, and that never arrives or is refused: loaded again, the page goes on with that link, and not with an empty form.
+- In an event with a list of who votes, a vote sent from a page opened before somebody's own link in another tab is refused, as above: loaded again, the page goes on with whoever that link is of.
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 
 **Done when:** the shared definition of done is met, and the vote validation has unit tests in the domain package.
