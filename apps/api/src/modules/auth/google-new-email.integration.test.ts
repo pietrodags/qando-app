@@ -29,7 +29,11 @@ import {
 } from '../../test/fake-google.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
 import { signedInCookie } from '../../test/signed-in-cookie.js';
-import { testDependencies, testFingerprintOf } from '../../test/test-dependencies.js';
+import {
+  testDependencies,
+  testFingerprintOf,
+  testVoterTokens,
+} from '../../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../../test/waiting-in-the-database.js';
 import { createParticipations } from '../participations/participations-repository.js';
 import { createNewEvents } from '../events/new-events-repository.js';
@@ -173,7 +177,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
 
   describe('in an event that asks its voters for the email', () => {
     const votes = (publicId: string, tokens: Record<string, string>) =>
-      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
+      createParticipations(db, testFingerprintOf, testVoterTokens).transaction(async (ballot) => {
         const lookup = await ballot.event(publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         const { id, optionIds } = lookup.event;
@@ -181,9 +185,10 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
           optionIds.map((option) => [option, 'available' as const]),
         );
         for (const [email, token] of Object.entries(tokens)) {
-          const [hash, voter] = [hashCapabilityToken(token), testFingerprintOf(id, email)];
-          await ballot.confirmEmail(id, hash, voter);
-          await ballot.add(id, hash, { name: email, votes: states }, voter);
+          const tokenHash = hashCapabilityToken(token);
+          const emailFingerprint = testFingerprintOf(id, email);
+          await ballot.confirmEmail(id, tokenHash, emailFingerprint);
+          await ballot.add(id, { tokenHash, emailFingerprint }, { name: email, votes: states });
         }
       });
 
@@ -198,7 +203,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
         .body as ManagedEvent;
 
     const voteOf = (publicId: string, email: string) =>
-      createParticipations(db, testFingerprintOf).transaction(async (ballot) => {
+      createParticipations(db, testFingerprintOf, testVoterTokens).transaction(async (ballot) => {
         const lookup = await ballot.event(publicId);
         if (lookup.status !== 'found') throw new Error('No such event');
         return ballot.participationOf(lookup.event.id, testFingerprintOf(lookup.event.id, email));
@@ -208,7 +213,7 @@ describe('a Google account whose email has changed, against PostgreSQL and a ser
       request(
         createApp({
           ...testDependencies(),
-          participations: createParticipations(db, testFingerprintOf),
+          participations: createParticipations(db, testFingerprintOf, testVoterTokens),
         }),
       )
         .get(`/api/public/events/${publicId}/participations/mine`)

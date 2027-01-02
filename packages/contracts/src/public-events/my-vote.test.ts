@@ -4,6 +4,7 @@ import { castVoteBodySchema, voteConflictSchema } from './cast-vote.js';
 import {
   editVoteEndpoint,
   editVoteRejectedSchema,
+  listedVoterSchema,
   myVoteEndpoint,
   myVoteHeadersSchema,
   myVoteSchema,
@@ -57,6 +58,25 @@ describe('my vote', () => {
   });
 });
 
+describe('somebody of a list who has not voted', () => {
+  const ana = { name: 'Ana', votes: null };
+
+  it('is their name, and no vote: never an empty one', () => {
+    expect(listedVoterSchema.parse(ana)).toEqual(ana);
+    expect(listedVoterSchema.safeParse({ ...ana, votes: {} }).success).toBe(false);
+    expect(listedVoterSchema.safeParse({ votes: null }).success).toBe(false);
+    expect(myVoteSchema.safeParse(ana).success).toBe(false);
+  });
+
+  it('is read with the token, as a vote is, and never what an edit answers', () => {
+    const vote = { name: 'Luis', votes: { [july6]: 'available' } };
+    const read = myVoteEndpoint.responses[200].schema;
+    expect(read.parse(ana)).toEqual(ana);
+    expect(read.parse(vote)).toEqual(vote);
+    expect(editVoteEndpoint.responses[200].schema.safeParse(ana).success).toBe(false);
+  });
+});
+
 describe('my vote errors', () => {
   it('answers a token without a vote of this event with FORBIDDEN', () => {
     const body = { error: { code: 'FORBIDDEN', message: 'Not your vote', details: [] } };
@@ -90,7 +110,6 @@ describe('my vote endpoints', () => {
       headers: myVoteHeadersSchema,
     });
     expect(myVoteEndpoint).not.toHaveProperty('body');
-    expect(myVoteEndpoint.responses[200].schema).toBe(myVoteSchema);
     expect(myVoteEndpoint.responses[403].schema).toBe(voteForbiddenSchema);
     expect(Object.keys(myVoteEndpoint.responses)).toEqual([
       '200',

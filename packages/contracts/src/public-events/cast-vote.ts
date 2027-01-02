@@ -12,7 +12,7 @@ import { eventCancelledSchema, eventNotFoundSchema, optionsChangedSchema } from 
 export const castVoteHeadersSchema = z.object({
   'x-vote-token': voteTokenSchema.meta({
     description:
-      'The new vote-edit token. Sending it again stores no second vote: the first one stays as it was (`repeated`).',
+      'The new vote-edit token or, in an event with a list of who votes, the token of a person’s own link. Sending it again stores no second vote: the first one stays as it was (`repeated`).',
   }),
 });
 
@@ -21,7 +21,8 @@ export const voteStateSchema = z.enum(['available', 'preferred', 'unavailable'])
 export const castVoteBodySchema = z
   .strictObject({
     name: z.string().optional().meta({
-      description: 'Required on named events (2–30 characters trimmed), absent on anonymous ones.',
+      description:
+        'Required on named events (2–30 characters trimmed), absent on anonymous ones. A person votes under their name on the event’s list, whatever this says.',
     }),
     votes: z
       .record(z.string(), voteStateSchema)
@@ -100,6 +101,17 @@ export const emailNotConfirmedSchema = errorBodySchema('EMAIL_NOT_CONFIRMED', {}
   description: 'The event asks for an email, and the token has confirmed none.',
 });
 
+export const notOnTheListSchema = errorBodySchema('NOT_ON_THE_LIST', {}).meta({
+  id: 'NotOnTheList',
+  description: 'The event has a list of who votes, and the token is of nobody on it.',
+});
+
+export const castForbiddenSchema = z.union([emailNotConfirmedSchema, notOnTheListSchema]).meta({
+  id: 'CastForbidden',
+  description:
+    'Nothing was stored: the token has not confirmed the email the event asks for (`EMAIL_NOT_CONFIRMED`), or is of nobody on its list of who votes (`NOT_ON_THE_LIST`).',
+});
+
 export const castVoteEndpoint = defineEndpoint({
   method: 'post',
   path: '/api/public/events/{id}/participations',
@@ -117,8 +129,8 @@ export const castVoteEndpoint = defineEndpoint({
     },
     400: { description: 'The vote was rejected; nothing was stored', schema: voteRejectedSchema },
     403: {
-      description: 'The event asks for an email, and the token has confirmed none',
-      schema: emailNotConfirmedSchema,
+      description: 'The token may not vote in this event',
+      schema: castForbiddenSchema,
     },
     404: { description: 'No event has this participation link', schema: eventNotFoundSchema },
     409: {

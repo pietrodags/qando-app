@@ -13,6 +13,7 @@ import {
   oauthClients,
   oauthConsents,
   oauthRefreshTokens,
+  participations,
   sessions,
   users,
   verifications,
@@ -27,6 +28,7 @@ import {
   storeConnectedApplication,
 } from '../test/connected-application.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
+import { storeVoters } from '../test/stored-voters.js';
 import { testFingerprintOf } from '../test/test-dependencies.js';
 import { storeUser } from '../test/stored-user.js';
 import { deleteExpired } from './delete-expired.js';
@@ -103,8 +105,10 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
       expect(await eventExists(eventId)).toBe(true);
     });
 
-    it('deletes it on the next day, with its options, votes, confirmation and emails', async () => {
+    it('deletes it on the next day, with its options, votes, people, confirmation and emails', async () => {
       const { eventId } = await seedEvent(db, cena);
+      const [ana] = await storeVoters(db, eventId!, ['Ana', 'Hugo']);
+      await db.insert(participations).values({ eventId: eventId!, name: 'Ana', voterId: ana!.id });
       await db
         .insert(emailProofs)
         .values({ eventId: eventId!, tokenHash: 'expired', emailFingerprint: 'eva' });
@@ -115,11 +119,12 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
 
       expect(stored).toEqual({
         options: 2,
-        participations: 2,
+        participations: 3,
         votes: 4,
         confirmations: 1,
         emails: 1,
         emailProofs: 1,
+        voters: 2,
       });
       expect(await eventExists(eventId)).toBe(false);
       expect(await storedRows(db, eventId!)).toEqual({
@@ -129,6 +134,7 @@ describe('deleting what qando no longer keeps, against PostgreSQL', () => {
         confirmations: 0,
         emails: 0,
         emailProofs: 0,
+        voters: 0,
       });
     });
 

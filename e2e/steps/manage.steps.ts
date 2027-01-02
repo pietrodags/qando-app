@@ -893,6 +893,7 @@ Then(
       confirmations: 0,
       emails: 0,
       emailProofs: 0,
+      voters: 0,
     });
   },
 );

@@ -15,6 +15,7 @@ export function createPublicEvents(db: Database): PublicEvents {
           deadline: true,
           timeZone: true,
           voterIdentity: true,
+          voterListName: true,
           state: true,
           closesAt: true,
         },
@@ -25,12 +26,13 @@ export function createPublicEvents(db: Database): PublicEvents {
         },
       });
       if (event) {
-        const { owner, options: offered, confirmation, ...shown } = event;
+        const { owner, options: offered, confirmation, voterListName, ...shown } = event;
         return {
           status: 'found',
           event: {
             ...shown,
             organizerName: owner.name,
+            ...(voterListName !== null && { hasVoterList: true }),
             options: offered.map(optionFromRow),
             confirmedOption: confirmation ? optionFromRow(confirmation.option) : null,
           },

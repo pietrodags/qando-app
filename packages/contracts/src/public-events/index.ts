@@ -21,6 +21,7 @@ export {
   myVoteSchema,
   voteForbiddenSchema,
   type EditVoteProblemDetail,
+  type ListedVoter,
   type MyVote,
 } from './my-vote.js';
 export {

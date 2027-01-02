@@ -67,16 +67,21 @@ export async function readResults(
     : lookup;
 }
 
+/**
+ * The event as its voting page shows it, but for whether it has a list of who votes, which is not
+ * read: without it, a `PublicEvent` says that anybody with the link votes.
+ */
+export type OrganizerEvent = Omit<PublicEvent, 'hasVoterList'>;
+
 export type OrganizerEventReading =
   | {
       readonly status: 'found';
-      readonly event: PublicEvent;
+      readonly event: OrganizerEvent;
       readonly organizerVote: Readonly<Record<string, VoteState>> | null;
       readonly results: Results;
     }
   | ManagementRefusal;
 
-/** The event as its voting page shows it, its organizer's vote and its results, from one read. */
 export async function readOrganizerEvent(
   managedEvents: ManagedEvents,
   eventResults: EventResults,

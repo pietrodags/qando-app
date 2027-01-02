@@ -56,6 +56,8 @@ erDiagram
   VOTER_LIST ||--|{ VOTER_LIST_PERSON : "names (1..300)"
   EVENT ||--|{ OPTION : "offers (1..60)"
   EVENT ||--o{ PARTICIPATION : "receives"
+  EVENT ||--o{ EVENT_VOTER : "lets vote (named only)"
+  EVENT_VOTER |o--o| PARTICIPATION : "casts"
   PARTICIPATION ||--|{ VOTE : "answers"
   OPTION ||--o{ VOTE : "is answered by"
   EVENT ||--o| CONFIRMATION : "may have"
@@ -97,6 +99,7 @@ erDiagram
     date deadline
     timestamptz closes_at "deadline 23:59 in time_zone"
     enum voter_identity "anonymous | named | verified"
+    text voter_list_name "nullable: whoever has the link votes"
     enum state "open | closed | confirmed"
     timestamptz created_at
   }
@@ -113,11 +116,17 @@ erDiagram
     uuid id PK
     uuid event_id FK
     text name "nullable: anonymous"
-    text edit_token_hash UK "nullable: cast by the organizer"
+    text edit_token_hash UK "nullable: cast by the organizer or an EVENT_VOTER"
+    uuid voter_id FK, UK "nullable: of nobody on a list"
     boolean by_organizer "one at most per event"
     text email_fingerprint "nullable: verified events only"
     timestamptz created_at
     timestamptz updated_at
+  }
+  EVENT_VOTER {
+    uuid id PK "their link's token comes from it"
+    uuid event_id FK
+    text name
   }
   EMAIL_PROOF {
     text token_hash PK "of the vote-edit token"
@@ -172,6 +181,8 @@ erDiagram
 
 `EMAIL_PROOF` says which email a vote-edit token has confirmed in an event; it has no key to `PARTICIPATION`, as an email is confirmed before it votes, by as many tokens as devices it is used from, and each of them reads and edits the one vote with that `email_fingerprint`. The fingerprint is a keyed hash of the event and the email, the same for the ways of writing one mailbox (`eva+cena@…`); the voter's email itself is not stored.
 
+`EVENT_VOTER` is a person on the event's list of who votes. The token of their own link is worked out from their `id` with a key derived from the server's secret, and neither it nor its hash is stored. The list is the event's own: it has no key to the `VOTER_LIST` its people may be copied from.
+
 **Constraints**
 
 | Table | Constraint | Why |
@@ -179,11 +190,15 @@ erDiagram
 | EVENT | `public_id`, `results_id`: ≥ 128 random bits, unique | Capability links that cannot be guessed. They are kept in clear because the management page shows them again; the management token is only stored as a hash. |
 | EVENT | `owner_id` NOT NULL | Every event belongs to a verified account. Added with sign-up (HU01), in the same migration as the `USER` table: the events stored before it (by the seed script) got the verified account of their organizer email, and the seed script creates that account from then on. |
 | EVENT | `voter_identity` NOT NULL | Every event says what it asks of its voters. |
+| EVENT | `voter_list_name` only when `voter_identity` is `named` | What says that the event has a list is its name, not its people: with nobody left on it, nobody votes. |
+| EVENT_VOTER | `ON DELETE CASCADE` from `EVENT` | The list goes with the event. Its names have no unique key, as in VOTER_LIST_PERSON. |
 | USER | `email` unique | One account per email; Better Auth stores it lowercase. |
 | SESSION | `token` unique, `ON DELETE CASCADE` from `USER` | The cookie carries the token signed with the server's secret, so the stored token alone does not open a session. |
 | OPTION | `end_date > start_date` when set; `end_time > start_time` when set; times only when `end_date` is null; unique (`event_id`, `start_date`, `end_date`, `start_time`, `end_time`) with nulls not distinct; unique (`event_id`, `position`) | No degenerate ranges, times only on single dates, no exact duplicates (a whole day twice counts as a duplicate), one option per position. |
 | OPTION | At most 60 per event, dates at most 12 months ahead | Checked by the API in the same transaction (a row count is not a column constraint). |
 | PARTICIPATION | Unique (`event_id`, `email_fingerprint`) | An email votes once in an event, also when two devices vote at once. The votes without one (null) are not limited. |
+| PARTICIPATION | `voter_id` unique; composite FK (`voter_id`, `event_id`) to `EVENT_VOTER`, `ON DELETE NO ACTION` | A person on the list votes once, also from two devices at once, and never in another event. Whoever has voted cannot be deleted before their vote, and deleting the event removes both. |
+| PARTICIPATION | `edit_token_hash`, `voter_id` or `by_organizer` set | No vote is stored that nobody could open again. |
 | EMAIL_PROOF | Primary key `token_hash`; index (`event_id`, `email_fingerprint`) | A token confirms one email, in one event; an email may be confirmed by several tokens. |
 | VOTER_LIST | No new one in an account with 50; `ON DELETE CASCADE` from `USER` | Counted by the API with the account's row held, as a row count is not a column constraint. Two accounts joined into one may keep more. The lists go with the account. |
 | VOTER_LIST_PERSON | Nobody twice in a list; `ON DELETE CASCADE` from `VOTER_LIST` | Checked by the API, which takes as one person a name written in another case or with other spaces. Not a unique key: a name of 30 characters as people see them can be too long for an index. |
@@ -193,7 +208,7 @@ erDiagram
 | CONFIRMATION | Primary key `event_id` | A confirmation is final: a second one is impossible. |
 | NOTIFICATION | Unique (`event_id`, `type`) | One summary row and one "voting closed" row per event (the latter reused at each closing): retries and restarts never create duplicates. |
 
-**Deletion policy (cancelling an event).** One transaction inserts the `CANCELLED_EVENT` row and deletes the `EVENT`. Options, participations, votes, the proofs of its voters' emails, the confirmation and its notifications go with it (`ON DELETE CASCADE`).
+**Deletion policy (cancelling an event).** One transaction inserts the `CANCELLED_EVENT` row and deletes the `EVENT`. Options, participations, votes, the people on its list, the proofs of its voters' emails, the confirmation and its notifications go with it (`ON DELETE CASCADE`).
 
 **Deletion policy (deleting an account).** An organizer deletes their account with a code sent to its email. One transaction holds the `USER` row, deletes its events (everything under them cascades), its tombstones (by owner) and then the `USER`, whose sessions and lists of who votes cascade, and uses the code up. `EVENT.owner_id` stays `ON DELETE RESTRICT`, so an account is never deleted with events left behind.
 

@@ -577,6 +577,40 @@ const eventNamed = (pool: pg.Pool, ownerId: string, organizerName: string, creat
     [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
   );
 
+describe('the migration that gives an event its list of who votes', () => {
+  let database: FreshDatabase;
+  let pool: pg.Pool;
+
+  beforeEach(async () => {
+    database = await createFreshDatabase();
+    pool = new pg.Pool({ connectionString: database.url });
+    await migrateBefore(pool, '0022_event_voters');
+  });
+
+  afterEach(async () => {
+    await pool.end();
+    await database.drop();
+  });
+
+  it('waits for a vote on its way, and fails neither', async () => {
+    const voting = await pool.connect();
+    try {
+      await voting.query('BEGIN');
+      await voting.query('SELECT id FROM events FOR SHARE');
+      const migrating = runMigrations(pool);
+      await waitingInTheDatabase(pool, 1);
+
+      await voting.query('SELECT id FROM participations');
+      await voting.query('COMMIT');
+
+      await expect(migrating).resolves.toBeUndefined();
+    } finally {
+      await voting.query('ROLLBACK');
+      voting.release();
+    }
+  });
+});
+
 async function migrateBefore(pool: pg.Pool, tag: string): Promise<void> {
   const copy = await mkdtemp(join(tmpdir(), 'qando-migrations-'));
   await cp(migrationsFolder, copy, { recursive: true });

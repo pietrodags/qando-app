@@ -26,6 +26,7 @@ import { createNewEvents } from './modules/events/new-events-repository.js';
 import { createManagedEvents } from './modules/management/managed-events-repository.js';
 import { createParticipations } from './modules/participations/participations-repository.js';
 import { voterFingerprints } from './modules/participations/voter-fingerprints.js';
+import { voterTokens } from './modules/participations/voter-tokens.js';
 import { createPublicEvents } from './modules/public-events/public-events-repository.js';
 import { geminiEditor } from './phrase-editor/gemini-editor.js';
 import { phraseEditor, type PhraseEditLogEntry } from './phrase-editor/phrase-editor.js';
@@ -123,7 +124,7 @@ const codes = emailCodesOf(auth, { sendEmail, log });
 const app = createApp({
   checkDatabase,
   publicEvents: createPublicEvents(db),
-  participations: createParticipations(db, fingerprintOf),
+  participations: createParticipations(db, fingerprintOf, voterTokens(authSecret)),
   results: createEventResults(db, fingerprintOf),
   managedEvents: createManagedEvents(db, fingerprintOf),
   newEvents: createNewEvents(db, now),

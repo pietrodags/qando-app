@@ -11,6 +11,7 @@ import {
   confirmations,
   emailProofs,
   events,
+  eventVoters,
   notifications,
   oauthAccessTokens,
   oauthClientAssertions,
@@ -237,6 +238,67 @@ describe('database schema', () => {
     });
   });
 
+  describe('events with a list of who votes', () => {
+    const insertListed = () => insertEvent({ voterListName: 'Familia' });
+
+    async function insertVoter(eventId: string, name = 'Hugo') {
+      const [voter] = await db.insert(eventVoters).values({ eventId, name }).returning();
+      return voter!;
+    }
+
+    const voteOf = (eventId: string, voterId: string) =>
+      db.insert(participations).values({ eventId, name: 'Hugo', voterId });
+
+    it.each(['anonymous', 'verified'] as const)(
+      'events_voter_list_named: an event whose voters are %s has none',
+      async (voterIdentity) => {
+        await expectRefusedBy('events_voter_list_named', () =>
+          insertEvent({ voterIdentity, voterListName: 'Familia' }),
+        );
+      },
+    );
+
+    it('participations_voter_id_unique: a person votes once, with no token stored', async () => {
+      const event = await insertListed();
+      const hugo = await insertVoter(event.id);
+      await voteOf(event.id, hugo.id);
+
+      await voteOf(event.id, (await insertVoter(event.id, 'Luis')).id);
+      await expectRefusedBy('participations_voter_id_unique', () => voteOf(event.id, hugo.id));
+    });
+
+    it('participations_voter_same_event_fk: a person votes in their event alone', async () => {
+      const event = await insertListed();
+      const other = await insertVoter((await insertListed()).id);
+
+      await expectRefusedBy('participations_voter_same_event_fk', () => voteOf(event.id, other.id));
+    });
+
+    it('participations_voter_same_event_fk: whoever has voted cannot be taken out', async () => {
+      const event = await insertListed();
+      const hugo = await insertVoter(event.id);
+      const luis = await insertVoter(event.id, 'Luis');
+      await voteOf(event.id, hugo.id);
+
+      await db.delete(eventVoters).where(eq(eventVoters.id, luis.id));
+      await expectRefusedBy('participations_voter_same_event_fk', () =>
+        db.delete(eventVoters).where(eq(eventVoters.id, hugo.id)),
+      );
+    });
+
+    it('deleting an event deletes its people, those who have voted too', async () => {
+      const event = await insertListed();
+      const hugo = await insertVoter(event.id);
+      await insertVoter(event.id, 'Luis');
+      await voteOf(event.id, hugo.id);
+
+      await db.delete(events).where(eq(events.id, event.id));
+
+      expect(await db.$count(eventVoters, eq(eventVoters.eventId, event.id))).toBe(0);
+      expect(await db.$count(participations, eq(participations.eventId, event.id))).toBe(0);
+    });
+  });
+
   describe('the organizer’s own vote', () => {
     const organizersOf = (eventId: string) =>
       db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
@@ -250,7 +312,7 @@ describe('database schema', () => {
       await expectRefusedBy('participations_one_by_organizer', () => organizersOf(event.id));
     });
 
-    it('participations_reachable: only the organizer’s has no token', async () => {
+    it('participations_reachable: any other vote has its token, or its person on the list', async () => {
       const event = await insertEvent();
 
       await expectRefusedBy('participations_reachable', () =>

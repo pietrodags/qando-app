@@ -10,11 +10,13 @@ import type { ErrorLogEntry } from '../../http/error-boundary.js';
 import { runMigrations } from '../../db/migrate.js';
 import { seedEvent, type EventSeed } from '../../seed/seed-event.js';
 import { createFreshDatabase, type FreshDatabase } from '../../test/fresh-database.js';
+import { storeVoters } from '../../test/stored-voters.js';
 import {
   testDependencies,
   testSessionCookie,
   testTrustedOrigin,
   testFingerprintOf,
+  testVoterTokens,
 } from '../../test/test-dependencies.js';
 import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
@@ -22,6 +24,7 @@ import {
   cancelledEvents,
   confirmations,
   events,
+  eventVoters,
   notifications,
   options,
   participations,
@@ -278,7 +281,7 @@ describe('POST /api/events/:id/confirmation against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       now: () => now,
     });
 
@@ -598,7 +601,7 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       results: createEventResults(db, testFingerprintOf),
       now: () => beforeDeadline,
     });
@@ -645,10 +648,18 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
       emails: await count(
         db.select().from(notifications).where(eq(notifications.eventId, eventId)),
       ),
+      voters: await count(db.select().from(eventVoters).where(eq(eventVoters.eventId, eventId))),
     };
   }
 
-  const nothingLeft = { options: 0, participations: 0, votes: 0, confirmations: 0, emails: 0 };
+  const nothingLeft = {
+    options: 0,
+    participations: 0,
+    votes: 0,
+    confirmations: 0,
+    emails: 0,
+    voters: 0,
+  };
 
   it('deletes the event and everything under it, keeping its title behind its links and its owner', async () => {
     const seeded = await seedEvent(db, {
@@ -656,13 +667,17 @@ describe('DELETE /api/events/:id against PostgreSQL', () => {
       emails: { summary: 'sent' },
       outcome: { confirmed: 1 },
     });
+    const eventId = seeded.eventId!;
+    const [ana] = await storeVoters(db, eventId, ['Ana', 'Hugo']);
+    await db.insert(participations).values({ eventId, name: 'Ana', voterId: ana!.id });
     const before = (await storedEvent(seeded.publicId))!;
     expect(await rowsLeft(before.id, before.participationIds)).toEqual({
       options: 2,
-      participations: 2,
+      participations: 3,
       votes: 4,
       confirmations: 1,
       emails: 1,
+      voters: 2,
     });
 
     const response = await cancel(seeded.publicId, { token: seeded.managementToken });
@@ -828,7 +843,7 @@ describe('changing the deadline and closing voting against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       now: () => now,
     });
 
@@ -1046,7 +1061,7 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
       ...testDependencies(),
       managedEvents: createManagedEvents(db, testFingerprintOf),
       publicEvents: createPublicEvents(db),
-      participations: createParticipations(db, testFingerprintOf),
+      participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       now: () => now,
     });
 
@@ -1122,6 +1137,19 @@ describe('PUT /api/events/:id/options against PostgreSQL', () => {
     const participation = await request(app()).get(`/api/public/events/${seeded.publicId}`);
     const shown = participation.body as PublicEvent;
     expect(shown.options.map(({ id }) => id)).toEqual(storedIds);
+  });
+
+  it('keeps whoever is on its list of who votes, each with their link', async () => {
+    const seeded = await seedEvent(db, unvoted);
+    const [ana] = await storeVoters(db, seeded.eventId!, ['Ana', 'Hugo']);
+
+    const response = await replaceOptions(seeded, [july11], seeded.optionIds);
+
+    expect(response.status).toBe(200);
+    const mine = await request(app())
+      .get(`/api/public/events/${seeded.publicId}/participations/mine`)
+      .set('X-Vote-Token', ana!.token);
+    expect(mine.body).toEqual({ name: 'Ana', votes: null });
   });
 
   it('refuses an event someone has voted on with 409 VOTES_EXIST, changing nothing', async () => {
