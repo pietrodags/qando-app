@@ -1,3 +1,4 @@
+import { voteTokenSchema } from '@qando/contracts';
 import { codeEmailSchema } from '@qando/contracts/auth';
 import type { IdentifiedVote, ParticipantDeletion, VoterRequest } from './participant-deletion.js';
 
@@ -51,12 +52,14 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
       : { problem: "Give one of the voter's edit link, their name or their email." };
   }
   if (read.token !== undefined) {
-    return read.token === ''
+    const { data: token } = voteTokenSchema.safeParse(read.token);
+    return token === undefined
       ? {
           problem:
-            'The edit link has no token, which follows "#t=" at its end: check it was copied whole.',
+            'The edit link has no token after "#t=", or not a whole one: check it was copied ' +
+            'whole, with nothing after it.',
         }
-      : { request: { publicId: read.publicId, token: read.token }, confirmed };
+      : { request: { publicId: read.publicId, token }, confirmed };
   }
   const name = words.join(' ').trim();
   if (name === '') {
@@ -69,14 +72,14 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
 
 const emailOption = '--email=';
 
-function readLink(link: string): { publicId: string; token?: string } | null {
-  const url = URL.parse(link.includes('://') ? link : `https://${link}`);
+function readLink(link: string): { publicId: string; token?: string | null } | null {
+  const url = URL.parse(/^https?:/i.test(link) ? link : `https://${link}`);
   if (url === null) return null;
   const path = /^\/vote\/([^/]+)(\/my-vote)?\/?$/.exec(url.pathname);
   if (!path?.[1]) return null;
   const publicId = path[1];
   if (path[2] === undefined) return { publicId };
-  return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') ?? '' };
+  return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') };
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {

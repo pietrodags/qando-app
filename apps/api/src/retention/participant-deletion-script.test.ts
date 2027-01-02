@@ -57,10 +57,16 @@ describe('readScriptArguments', () => {
       request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', token: 'Hy4mQ7vZ2xT9bLm4Np0RsA' },
       confirmed: false,
     });
-    expect(readScriptArguments(['localhost:4200/vote/k3JdQ9vZ2xT9bLm4Np0Rs8', 'Marta'])).toEqual({
-      request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' },
-      confirmed: false,
-    });
+    for (const link of [
+      'localhost:4200/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'Https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8?from=https://example.com',
+    ]) {
+      expect(readScriptArguments([link, 'Marta'])).toEqual({
+        request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' },
+        confirmed: false,
+      });
+    }
   });
 
   it('asks for a link when none is given', () => {
@@ -87,18 +93,16 @@ describe('readScriptArguments', () => {
     }
   });
 
-  it('refuses an edit link without its token', () => {
-    const problem = {
-      problem:
-        'The edit link has no token, which follows "#t=" at its end: check it was copied whole.',
-    };
-
-    expect(readScriptArguments(['https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote'])).toEqual(
-      problem,
-    );
-    expect(
-      readScriptArguments(['https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote#t=']),
-    ).toEqual(problem);
+  it('refuses an edit link without its token, or with what is not a whole one', () => {
+    for (const end of ['', '#t=', '#t=Hy4mQ7vZ2x', '#t=Hy4mQ7vZ2xT9bLm4Np0RsA.']) {
+      expect(
+        readScriptArguments([`https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote${end}`]),
+      ).toEqual({
+        problem:
+          'The edit link has no token after "#t=", or not a whole one: check it was copied whole, ' +
+          'with nothing after it.',
+      });
+    }
   });
 
   it("asks for the voter's name or email with an event link", () => {

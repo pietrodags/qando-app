@@ -1,5 +1,5 @@
 import { sameVoterName } from '@qando/domain';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { hashCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import { cancelledEvents, emailProofs, events, eventVoters, participations } from '../db/schema.js';
@@ -155,12 +155,14 @@ export function deleteParticipant(
         ? await personOnSavedList(tx, event.voterListId, savedAs)
         : undefined;
     if (organizerNamed && !saved) return { outcome: 'only its organizer', title };
-    const fingerprint = cast ? cast.emailFingerprint : requested;
-    const proofs =
-      fingerprint != null &&
-      and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
+    // One email has two once the secret is changed: its vote keeps the one it was cast with.
+    const fingerprints = [cast?.emailFingerprint, requested].filter((one) => one != null);
+    const proofs = and(
+      eq(emailProofs.eventId, event.id),
+      inArray(emailProofs.emailFingerprint, fingerprints),
+    );
     const nobody = !person && !cast && !saved;
-    if (nobody && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
+    if (nobody && (await tx.$count(emailProofs, proofs)) === 0) {
       const withoutVote = fromOrganizer && !asksForEmail;
       return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
     }
@@ -178,7 +180,7 @@ export function deleteParticipant(
     if (cast) await tx.delete(participations).where(eq(participations.id, cast.id));
     if (person) await tx.delete(eventVoters).where(eq(eventVoters.id, person.id));
     await saved?.takeOff();
-    if (proofs) await tx.delete(emailProofs).where(proofs);
+    await tx.delete(emailProofs).where(proofs);
     return { outcome: 'deleted', ...identified };
   });
 }

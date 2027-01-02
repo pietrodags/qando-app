@@ -695,21 +695,23 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
       });
 
-      it('deletes with their own vote what had confirmed it before the secret was changed', async () => {
-        const { publicId, eventId } = await seedVerified();
-        const emailFingerprint = voterFingerprints('the secret before')(eventId!, ana.email);
+      it('deletes with their own vote what confirmed their email, before the secret was changed and since', async () => {
+        const seeded = await seedVerified();
+        const [publicId, eventId] = [seeded.publicId, seeded.eventId!];
+        const before = voterFingerprints('the secret before')(eventId, ana.email);
         await db
           .insert(participations)
-          .values({ eventId: eventId!, name: 'Ana', byOrganizer: true, emailFingerprint });
-        await db
-          .insert(emailProofs)
-          .values({ eventId: eventId!, tokenHash: 'a phone', emailFingerprint });
+          .values({ eventId, name: 'Ana', byOrganizer: true, emailFingerprint: before });
+        await db.insert(emailProofs).values([
+          { eventId, tokenHash: 'a phone', emailFingerprint: before },
+          { eventId, tokenHash: 'a laptop', emailFingerprint: fingerprintOf(eventId, ana.email) },
+        ]);
 
         expect(await byEmail(publicId, ana.email)).toMatchObject({
           outcome: 'deleted',
           vote: { name: 'Ana' },
         });
-        expect(await storedRows(db, eventId!)).toMatchObject({
+        expect(await storedRows(db, eventId)).toMatchObject({
           participations: 3,
           emailProofs: 0,
         });
