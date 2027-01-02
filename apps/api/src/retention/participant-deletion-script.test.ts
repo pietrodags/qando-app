@@ -372,7 +372,7 @@ describe('describeDeletion', () => {
       );
     });
 
-    it('says, when it finds nothing, that theirs may be one of them', () => {
+    it('says, when it finds no vote nor name, that theirs may be one of them', () => {
       const nothing = { title: 'Cena de verano', deletionsSince: since };
       const theirs =
         'Votes or names have been deleted there on request since 2026-07-03 at 09:12 UTC: theirs ' +
@@ -385,6 +385,10 @@ describe('describeDeletion', () => {
       expect(said(byName, { outcome: 'several', ...nothing, count: 2 })).toBe(
         '2 voters of "Cena de verano" have that name: nothing deleted. Ask the voter for their ' +
           `edit link, or the email of their account if the event is theirs. ${theirs}`,
+      );
+      expect(said(byEmail, { outcome: 'found', ...nothing, vote: null })).toBe(
+        `The email is confirmed in "Cena de verano" and has not voted. ${theirs} Nothing deleted ` +
+          'yet: run again with --yes to delete its confirmation.',
       );
     });
 

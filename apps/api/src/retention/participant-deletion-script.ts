@@ -94,7 +94,7 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
     default:
       return deletion.deletionsSince === undefined
         ? said
-        : `${said} ${deletedBefore(deletion.deletionsSince)} theirs may be one of them.`;
+        : `${said} ${theirsMayBeOne(deletion.deletionsSince)}`;
   }
 }
 
@@ -163,13 +163,16 @@ function whatHappened(request: VoterRequest, deletion: ParticipantDeletion): str
       );
     case 'found': {
       const { title, vote, listed, saved, organizerToo, deletionsSince } = deletion;
-      const askFirst =
+      const confirmationAlone = vote === null && listed === undefined && saved === undefined;
+      const before =
         deletionsSince === undefined
           ? ''
-          : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
-            "person's, or one they keep. Ask them first. ";
+          : confirmationAlone
+            ? `${theirsMayBeOne(deletionsSince)} `
+            : `${deletedBefore(deletionsSince)} if one was this voter's, this may be another ` +
+              "person's, or one they keep. Ask them first. ";
       const again = (what: string) =>
-        `${askFirst}Nothing deleted yet: run again with --yes to delete ${what}.`;
+        `${before}Nothing deleted yet: run again with --yes to delete ${what}.`;
       if (vote !== null) {
         const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
         return (
@@ -223,6 +226,10 @@ const askTheOrganizer =
 const votedUnderTheName =
   'has voted under that name, and a name never finds their vote: use --email if this request came ' +
   'from the email of their account.';
+
+function theirsMayBeOne(since: Date): string {
+  return `${deletedBefore(since)} theirs may be one of them.`;
+}
 
 function deletedBefore(since: Date): string {
   return `Votes or names have been deleted there on request since ${moment(since)}:`;

@@ -61,8 +61,8 @@ export type ParticipantDeletion =
       /** The organizer has voted under the name too, and their vote stays. */
       readonly organizerToo?: true;
       /**
-       * Only if this may not be what is asked for now: another person's, or a vote that whoever
-       * asked for another one keeps.
+       * Only if this may not be what is asked for now: another person's, a vote that whoever asked
+       * for another one keeps, or the confirmation of an email whose vote is one of those deleted.
        */
       readonly deletionsSince?: Date;
     };
@@ -183,10 +183,12 @@ export function deleteParticipant(
 
     // A name finds the one left of two voters; the link of a vote deleted, the next one sent from
     // its browser, whoever sends it; and an email, given or confirmed by the link, the vote its
-    // person may be keeping. A person's own link is nobody else's, ever.
-    const mayBeAnother =
+    // person may be keeping, or none once theirs was deleted. A person's own link is nobody
+    // else's, ever.
+    const unsure =
       deletionsSince !== null &&
-      ('name' in request ||
+      (nobody ||
+        'name' in request ||
         (cast && !holder && (requested !== undefined || cast.castAt >= deletionsSince)));
     const identified = {
       title,
@@ -194,7 +196,7 @@ export function deleteParticipant(
       ...(person && { listed: person.name }),
       ...(saved && { saved: saved.name }),
       ...(organizerNamed && ({ organizerToo: true } as const)),
-      ...(mayBeAnother && { deletionsSince }),
+      ...(unsure && { deletionsSince }),
     };
     if (!confirmed) return { outcome: 'found', ...identified };
     // Its answers go with it (their key cascades), and its voter only after it: the key of the vote
