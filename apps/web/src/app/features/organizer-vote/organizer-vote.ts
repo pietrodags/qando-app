@@ -122,16 +122,17 @@ export class OrganizerVote {
   /**
    * A vote the organizer had cast from this browser as anybody else, for it to become theirs and
    * not count beside. Only a name tells it from the vote of somebody else who used the browser: an
-   * anonymous one is left alone, and where the email is asked for the API finds it by itself.
+   * anonymous one is left alone, as is any in an event with a list, which is of somebody on it.
+   * Where the email is asked for the API finds it by itself.
    */
   private async heldVote(event: ManagedEvent): Promise<HeldVote | null> {
-    const { participationId, voterIdentity, organizerVote } = event;
+    const { participationId, voterIdentity, voterList, organizerVote } = event;
     if (voterIdentity === 'anonymous' || !this.myVotes.holds(participationId)) return null;
     await this.session.signedIn();
     const account = this.session.account();
     if (!account) return null;
     if (!this.ownersSession() && !(await this.ownedBySession(participationId))) return null;
-    if (organizerVote !== null || voterIdentity !== 'named') return null;
+    if (organizerVote !== null || voterIdentity !== 'named' || voterList) return null;
     const held = await this.myVotes.held(participationId);
     return held && sameVoterName(held.vote.name ?? '', account.name) ? held : null;
   }

@@ -37,9 +37,9 @@ interface Shown {
 
 /**
  * The page of the voting link: the organizer's own vote for the account that owns the event, while
- * voting is open and no private link was opened, save one found to hold no vote; the voting page
- * otherwise. Only the session tells the organizer: a helper may hold the event's management token
- * in this browser, and votes as themself.
+ * voting is open and no private link was opened, save one found to be of no vote and of nobody on
+ * the event's list; the voting page otherwise. Only the session tells the organizer: a helper may
+ * hold the event's management token in this browser, and votes as themself.
  */
 @Component({
   selector: 'app-voting-link-page',
@@ -86,7 +86,7 @@ export class VotingLinkPage {
 
   /** By itself, not read in `own`: a change of the account's name alone asks nothing again. */
   private readonly email = computed(() => this.session.account()?.email);
-  /** The event whose private link was found to hold no vote. */
+  /** The event whose private link was found to be of no vote and of nobody on its list. */
   protected readonly withoutVote = signal<string | null>(null);
   /**
    * Its vote is the one meant, whoever is signed in; with none, it is as the voting link. Not
