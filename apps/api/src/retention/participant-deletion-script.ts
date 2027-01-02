@@ -37,7 +37,8 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
     return {
       problem:
         `"${link}" is not an event's link to vote (…/vote/<id>) ` +
-        "nor a voter's edit link (…/vote/<id>/my-vote#t=<token>).",
+        "nor a voter's edit link (…/vote/<id>/my-vote#t=<token>): check it was copied whole, with " +
+        'nothing after it.',
     };
   }
   const confirmed = options.includes('--yes');
@@ -76,7 +77,8 @@ function readLink(pasted: string): { publicId: string; token?: string | null } |
   const link = pasted.trim();
   const url = URL.parse(/^https?:/i.test(link) ? link : `https://${link}`);
   if (url === null) return null;
-  const path = /^\/vote\/([^/]+)(\/my-vote)?\/?$/.exec(url.pathname);
+  // The ID whole (`newCapabilityToken`): a cut one would be answered as of an event deleted since.
+  const path = /^\/vote\/([\w-]{22})(\/my-vote)?\/?$/.exec(url.pathname);
   if (!path?.[1]) return null;
   const publicId = path[1];
   if (path[2] === undefined) return { publicId };

@@ -81,13 +81,16 @@ describe('readScriptArguments', () => {
 
   it('refuses what is not a link to vote nor an edit link', () => {
     const problem = (link: string) =>
-      `"${link}" is not an event's link to vote (…/vote/<id>) nor a voter's edit link (…/vote/<id>/my-vote#t=<token>).`;
+      `"${link}" is not an event's link to vote (…/vote/<id>) nor a voter's edit link (…/vote/<id>/my-vote#t=<token>): check it was copied whole, with nothing after it.`;
 
     for (const link of [
       'https://qando.app/results/k3JdQ9vZ2xT9bLm4Np0Rs8',
       'https://qando.app/vote/',
       'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/other',
       'https://qando.app/en/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      'https://qando.app/vote/k3JdQ9vZ2x',
+      'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8.',
+      'https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8Marta',
       'Marta',
       'not a link',
     ]) {
