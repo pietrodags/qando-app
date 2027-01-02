@@ -1318,6 +1318,24 @@ describe('MyVotes', () => {
       expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
     });
 
+    it('is not theirs either in the same tab where the browser refuses its storage', async () => {
+      localStorage.clear();
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('refused');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('refused');
+      });
+      const votes = myVotes();
+      votes.claim('k3Jd9', LINK_TOKEN);
+      await expect(reads(votes, ana)).resolves.toBe('listed');
+      await expect(reads(votes, null)).resolves.toBe('none');
+
+      void votes.cast('k3Jd9', vote);
+
+      expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
+    });
+
     describe('when it could not be read', () => {
       let votes: MyVotes;
 

@@ -86,6 +86,8 @@ export class MyVotes {
    * tab replaces the token, and never where the browser refuses it.
    */
   private readonly left = new Set<string>();
+  /** Tokens that this page took from a private link: no mark of them where storage is refused. */
+  private readonly fromLinks = new Set<string>();
   /** Tokens of a private link that could not be read: each is asked for again before it is sent. */
   private readonly unread = new Set<string>();
   /**
@@ -174,7 +176,7 @@ export class MyVotes {
     if (readStored(eventId) === token && !marked(sessionKey(eventId), token))
       this.left.delete(token);
     const left = link === undefined && this.isLeft(eventId, token);
-    const linked = marked(linkKey(eventId), token);
+    const linked = this.fromLinks.has(token) || marked(linkKey(eventId), token);
     // Whoever knew of its vote on this page may have gone with the session.
     if (left) this.existing.delete(token);
     let opened: Opened;
@@ -381,6 +383,7 @@ export class MyVotes {
     const link = this.linkOf(eventId);
     if (link !== undefined) {
       store(eventId, token, link === token);
+      if (link === token) this.fromLinks.add(token);
       this.left.delete(token);
       this.forgetLink(eventId);
     }
