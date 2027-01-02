@@ -130,7 +130,6 @@ export class VotePage {
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
-  /** Null too while it is read again. */
   private readonly holder = computed<StoredVote | null>(() =>
     this.stored.hasValue() && !this.stored.isLoading() ? this.stored.value() : null,
   );
@@ -236,7 +235,7 @@ export class VotePage {
       return { kind: 'closed', title, organizerName, notice: refused.notice };
     // The closed card says that the vote was registered: it waits for its read, but shows without
     // it when that fails. `error()` would go on telling of the last read during the next.
-    const asked = this.stored.hasValue() || this.stored.status() === 'error';
+    const asked = this.holder() !== null || this.stored.status() === 'error';
     if (!asked || !this.voterEmail.ready()) return null;
     const voted = this.organizerVoted() || this.voterEmail.vote() !== null;
     const notice = voted ? 'voted' : null;
@@ -318,8 +317,7 @@ export class VotePage {
   });
   /**
    * Who has sent a vote, also one that failed, as only its answer may be lost. The limit of
-   * requests refuses before anything is stored, and options are replaced only while there is no
-   * vote.
+   * requests refuses before anything is stored, and no vote outlives the options it was for.
    */
   private readonly senders = new WeakSet<Voter>();
   /**

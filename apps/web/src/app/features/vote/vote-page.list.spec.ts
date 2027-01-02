@@ -284,6 +284,16 @@ describe('VotePage of an event with a list of who votes', () => {
         expect(text(fixture)).toContain('Votas como Ana');
       });
 
+      it('tells whether the vote was registered as it says that voting has ended', async () => {
+        const fixture = await tryAgain({ ...withoutList, state: 'closed' });
+        expect(text(fixture)).toBe('Cargando…');
+
+        httpTesting.expectOne(mine).flush(anasVote);
+        await settled(fixture);
+
+        expect(text(fixture)).toContain('Tu voto quedó registrado');
+      });
+
       it('opens no step of an event without a list before it is known either', async () => {
         const fixture = await tryAgain(withoutList);
         expect(steps(fixture)).toBeNull();

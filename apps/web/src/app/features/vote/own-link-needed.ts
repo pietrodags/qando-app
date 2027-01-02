@@ -22,7 +22,7 @@ export type WhyOwnLink =
   | 'unknownLink'
   /** A vote was refused: the organizer has chosen who votes since the page was opened. */
   | 'refused'
-  /** A vote sent from a link of their own was refused: the organizer has taken them off the list. */
+  /** A vote sent from a link of their own was refused: they have been taken off the list. */
   | 'takenOff';
 
 @Component({
