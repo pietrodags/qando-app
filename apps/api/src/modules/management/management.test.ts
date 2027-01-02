@@ -40,6 +40,7 @@ const cena: StoredManagedEvent = {
   participationId: 'k3Jd9',
   resultsId: 'Qw7p2',
   voterIdentity: 'named',
+  voterList: null,
   organizerVote: null,
   votes: [
     { [july6.id]: 'available', [july10.id]: 'preferred' },
@@ -114,6 +115,12 @@ function goneSinceTheCheck() {
         replaceOptions: () => Promise.reject(new Error('Nothing to replace')),
         votes: () => Promise.reject(new Error('No votes to read')),
         vote: () => Promise.reject(new Error('Nothing to vote on')),
+        setVoterList: () => Promise.reject(new Error('Nobody to change')),
+        markLinkSent: () => Promise.reject(new Error('Nobody to mark')),
+        savedLists: {
+          find: () => Promise.reject(new Error('No list to choose')),
+          join: () => Promise.reject(new Error('No list to join')),
+        },
       }),
   };
   return createApp({ ...dependencies, managedEvents });
@@ -133,6 +140,7 @@ describe('GET /api/events/:id', () => {
       options: [july6, july10],
       confirmedOption: null,
       voterIdentity: 'named',
+      voterList: null,
       voters: 2,
       organizerVote: null,
       recommendedOptionIds: [july10.id],
@@ -422,6 +430,7 @@ describe('POST /api/events/:id/confirmation', () => {
       options: [july6, july10],
       confirmedOption: july10,
       voterIdentity: 'named',
+      voterList: null,
       voters: 2,
       organizerVote: null,
       recommendedOptionIds: [july10.id],
@@ -1043,6 +1052,7 @@ describe('PATCH /api/events/:id/deadline', () => {
       options: [july6, july10],
       confirmedOption: null,
       voterIdentity: 'named',
+      voterList: null,
       voters: 2,
       organizerVote: null,
       recommendedOptionIds: [july10.id],
@@ -1248,6 +1258,7 @@ describe('POST /api/events/:id/close', () => {
       options: [july6, july10],
       confirmedOption: null,
       voterIdentity: 'named',
+      voterList: null,
       voters: 2,
       organizerVote: null,
       recommendedOptionIds: [july10.id],

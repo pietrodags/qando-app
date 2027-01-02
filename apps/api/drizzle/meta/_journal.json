@@ -162,6 +162,13 @@
       "when": 1798844701890,
       "tag": "0022_event_voters",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798881367382,
+      "tag": "0023_event_voter_links",
+      "breakpoints": true
     }
   ]
 }

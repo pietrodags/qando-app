@@ -141,7 +141,7 @@ describe('voting in an event with a list of who votes, against PostgreSQL', () =
 
   it('votes for nobody when nobody is left on the list', async () => {
     const { publicId, eventId, optionIds } = await seedEvent(db, cena);
-    await db.update(events).set({ voterListName: 'Familia' }).where(eq(events.id, eventId!));
+    await storeVoters(db, eventId!, []);
     const votes = Object.fromEntries(optionIds.map((id) => [id, 'available']));
 
     const response = await at(publicId).cast(newCapabilityToken(), { name: 'Ana', votes });

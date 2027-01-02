@@ -21,6 +21,11 @@ import { myEventsEndpoint } from './management/my-events.js';
 import { organizerVoteEndpoint } from './management/organizer-vote.js';
 import { replaceOptionsEndpoint } from './management/replace-options.js';
 import { retryEmailEndpoint } from './management/retry-email.js';
+import {
+  changeVotersEndpoint,
+  chooseVotersEndpoint,
+  markLinkSentEndpoint,
+} from './management/voters.js';
 import { castVoteEndpoint } from './public-events/cast-vote.js';
 import { editVoteEndpoint, myVoteEndpoint } from './public-events/my-vote.js';
 import { publicEventEndpoint } from './public-events/public-event.js';
@@ -56,6 +61,9 @@ export const endpoints: readonly Endpoint[] = [
   confirmOptionEndpoint,
   replaceOptionsEndpoint,
   organizerVoteEndpoint,
+  chooseVotersEndpoint,
+  changeVotersEndpoint,
+  markLinkSentEndpoint,
   cancelEventEndpoint,
   changeDeadlineEndpoint,
   closeVotingEndpoint,

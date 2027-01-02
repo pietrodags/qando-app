@@ -57,7 +57,7 @@ describe('PUT /api/events/:id/vote against PostgreSQL', () => {
   const app = () =>
     createApp({
       ...testDependencies(),
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       results: createEventResults(db, testFingerprintOf),
       now: () => beforeDeadline,

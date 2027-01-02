@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { managementTokenSchema } from '../capability-tokens.js';
+import { managementTokenSchema, voteTokenSchema } from '../capability-tokens.js';
 import { defineEndpoint } from '../endpoint.js';
 import {
   errorBodySchema,
@@ -54,6 +54,38 @@ export const emailStateSchema = z
 
 export type EmailState = z.infer<typeof emailStateSchema>;
 
+const eventVoterSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string().min(1),
+    token: voteTokenSchema.meta({
+      description:
+        'The token of the link of their own, the same one whenever it is read. Whoever has it votes as them.',
+    }),
+    linkSent: z.boolean().meta({ description: 'Whether the organizer has sent them their link.' }),
+    voted: z.boolean(),
+  })
+  .meta({ id: 'EventVoter', description: 'A person on an event’s list of who votes.' });
+
+const eventVoterListSchema = z
+  .object({
+    id: z.uuid().meta({
+      description:
+        'The saved list its people came from, which may have other people since, or be deleted.',
+    }),
+    name: z.string().min(1).meta({ description: 'The one the list had when it was chosen.' }),
+    people: z.array(eventVoterSchema).meta({
+      description:
+        'In Spanish alphabetical order, a number by its value. Maybe nobody, when the last one asked for their data to be deleted.',
+    }),
+  })
+  .meta({
+    id: 'EventVoterList',
+    description: 'The people who vote in an event. Nobody else does, its organizer apart.',
+  });
+
+export type EventVoterList = z.infer<typeof eventVoterListSchema>;
+
 export const managedEventSchema = z
   .object({
     title: z.string(),
@@ -63,6 +95,9 @@ export const managedEventSchema = z
     options: z.array(optionSchema).meta({ description: 'In chronological order.' }),
     confirmedOption: optionSchema.nullable(),
     voterIdentity: publicEventSchema.shape.voterIdentity,
+    voterList: eventVoterListSchema
+      .nullable()
+      .meta({ description: 'Null: anybody with the participation link votes.' }),
     voters: z.int().min(0).meta({ description: 'How many have voted, the organizer included.' }),
     organizerVote: castVoteBodySchema.shape.votes.nullable().meta({
       description: 'The organizer’s own vote, one state per option ID; null when there is none.',

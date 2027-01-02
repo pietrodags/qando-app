@@ -15,12 +15,13 @@ export interface VoterListInput {
   readonly people: readonly ListedPerson[];
 }
 
-export type VoterListProblem =
-  | { readonly code: 'LIST_NAME_MISSING' }
-  | { readonly code: 'LIST_NAME_TOO_LONG' }
+export type PeopleProblem =
   | { readonly code: 'NO_PEOPLE' }
   | { readonly code: 'TOO_MANY_PEOPLE' }
   | (VoterNameProblem & { readonly index: number });
+
+export type VoterListProblem =
+  { readonly code: 'LIST_NAME_MISSING' } | { readonly code: 'LIST_NAME_TOO_LONG' } | PeopleProblem;
 
 export interface VoterListValidation {
   /**
@@ -33,19 +34,39 @@ export interface VoterListValidation {
 }
 
 export function validateVoterList({ name, people }: VoterListInput): VoterListValidation {
+  const newcomers = newcomersTo([], people);
+  return {
+    list: { name: name.trim(), people: newcomers.people },
+    problems: [...listNameProblems(name), ...newcomers.problems],
+  };
+}
+
+export interface Newcomers {
+  /** Whoever is not listed yet (`sameVoterName`), as in `VoterListValidation`. */
+  readonly people: readonly ListedPerson[];
+  /** Of the names sent, and of how many the list would have with the newcomers in it. */
+  readonly problems: readonly PeopleProblem[];
+}
+
+export function newcomersTo(
+  listed: readonly ListedPerson[],
+  sent: readonly ListedPerson[],
+): Newcomers {
   // By key, not with `sameVoterName` one by one: a request can bring thousands of names.
-  const listed = new Map<string, ListedPerson>();
-  for (const person of people) {
-    const key = comparableName(person.name);
-    if (!listed.has(key)) listed.set(key, { name: person.name.trim() });
+  const there = new Set(listed.map(({ name }) => comparableName(name)));
+  const people: ListedPerson[] = [];
+  for (const { name } of sent) {
+    const key = comparableName(name);
+    if (there.has(key)) continue;
+    there.add(key);
+    people.push({ name: name.trim() });
   }
   return {
-    list: { name: name.trim(), people: [...listed.values()] },
+    people,
     problems: [
-      ...listNameProblems(name),
-      ...countProblems(listed.size),
-      ...people.flatMap((person, index): VoterListProblem[] => {
-        const problem = voterNameProblem(person.name);
+      ...countProblems(there.size),
+      ...sent.flatMap(({ name }, index): PeopleProblem[] => {
+        const problem = voterNameProblem(name);
         return problem ? [{ ...problem, index }] : [];
       }),
     ],
@@ -58,7 +79,7 @@ function listNameProblems(name: string): VoterListProblem[] {
   return length > VOTER_LIST_NAME_MAX_LENGTH ? [{ code: 'LIST_NAME_TOO_LONG' }] : [];
 }
 
-function countProblems(people: number): VoterListProblem[] {
+function countProblems(people: number): PeopleProblem[] {
   if (people === 0) return [{ code: 'NO_PEOPLE' }];
   return people > MAX_LIST_PEOPLE ? [{ code: 'TOO_MANY_PEOPLE' }] : [];
 }

@@ -101,7 +101,7 @@ describe('the connector’s tools for a connected application, against PostgreSQ
     const dependencies = testDependencies();
     app = createApp({
       ...dependencies,
-      managedEvents: createManagedEvents(db, testFingerprintOf),
+      managedEvents: createManagedEvents(db, testFingerprintOf, testVoterTokens),
       participations: createParticipations(db, testFingerprintOf, testVoterTokens),
       results: createEventResults(db, testFingerprintOf),
       newEvents: createNewEvents(db, dependencies.now),

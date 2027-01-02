@@ -22,6 +22,19 @@ const cena: ManagedEvent = {
   options: [july10],
   confirmedOption: null,
   voterIdentity: 'named',
+  voterList: {
+    id: '3f0c8c1e-7c0f-4a57-8f3a-0d9a7f5b1e01',
+    name: 'Familia',
+    people: [
+      {
+        id: '9b1f6d2a-5e43-4c1b-a7d8-2f6c3e4b5a02',
+        name: 'Ana',
+        token: 'Zx81aB2cD4eF6gH8iJ0kLm',
+        linkSent: true,
+        voted: false,
+      },
+    ],
+  },
   voters: 2,
   organizerVote: { [july10.id]: 'preferred' },
   recommendedOptionIds: [july10.id],
@@ -45,6 +58,13 @@ describe('managed event contract', () => {
     expect(managedEventSchema.parse(confirmed)).toEqual(confirmed);
   });
 
+  it('accepts an event where anybody with the link votes, and a list with nobody left', () => {
+    const anybody = { ...cena, voterList: null };
+    const nobody = { ...cena, voterList: { ...cena.voterList, people: [] } };
+    expect(managedEventSchema.parse(anybody)).toEqual(anybody);
+    expect(managedEventSchema.parse(nobody)).toEqual(nobody);
+  });
+
   it('accepts an event its organizer has not voted in', () => {
     expect(managedEventSchema.parse({ ...cena, organizerVote: null }).organizerVote).toBeNull();
   });
@@ -52,6 +72,17 @@ describe('managed event contract', () => {
   it.each([
     ['an answer of the organizer that is no vote state', { ...cena, organizerVote: { a: 'yes' } }],
     ['no word of who its voters are', { ...cena, voterIdentity: undefined }],
+    ['no word of who can vote', { ...cena, voterList: undefined }],
+    [
+      'a person whose link has no token of 128 bits',
+      {
+        ...cena,
+        voterList: {
+          ...cena.voterList,
+          people: [{ ...cena.voterList!.people[0], token: 'Ana' }],
+        },
+      },
+    ],
     ['no word of the organizer’s vote', { ...cena, organizerVote: undefined }],
     ['an unknown state', { ...cena, state: 'cancelled' }],
     ['a negative vote count', { ...cena, voters: -1 }],

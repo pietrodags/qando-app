@@ -1,5 +1,5 @@
 import type { EmailState, ManagedEvent } from '@qando/contracts/management';
-import { decisionFacts, type EventState } from '@qando/domain';
+import { compareNames, decisionFacts, type EventState } from '@qando/domain';
 import {
   actingOrganizer,
   refusalSinceTheCheck,
@@ -42,12 +42,16 @@ export async function readAsOrganizer(
 }
 
 function managedEventOf(event: StoredManagedEvent, at: Date): ManagedEvent {
-  const { state: stored, closesAt, votes, emails, ...shown } = event;
+  const { state: stored, closesAt, votes, emails, voterList, ...shown } = event;
   const optionIds = event.options.map(({ id }) => id);
   const facts = decisionFacts(optionIds, votes, { state: stored, closesAt }, at);
   return {
     ...shown,
     options: [...shown.options],
+    voterList: voterList && {
+      ...voterList,
+      people: voterList.people.toSorted((a, b) => compareNames(a.name, b.name)),
+    },
     ...facts,
     recommendedOptionIds: [...facts.recommendedOptionIds],
     emails: emails.map((email) => emailStateOf(email, facts.state)),

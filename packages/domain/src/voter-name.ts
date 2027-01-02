@@ -26,6 +26,7 @@ export function sameVoterName(stored: string, typed: string): boolean {
   return comparableName(stored) === comparableName(typed);
 }
 
+/** The same for two names that `sameVoterName` takes as one, to look up one among many. */
 export function comparableName(name: string): string {
   return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }

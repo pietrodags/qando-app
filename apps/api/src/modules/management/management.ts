@@ -2,10 +2,13 @@ import { type ErrorResponse, type FieldProblem } from '@qando/contracts';
 import {
   cancelEventEndpoint,
   changeDeadlineEndpoint,
+  changeVotersEndpoint,
+  chooseVotersEndpoint,
   closeVotingEndpoint,
   confirmOptionEndpoint,
   managedEventEndpoint,
   managedEventSchema,
+  markLinkSentEndpoint,
   organizerVoteEndpoint,
   replaceOptionsEndpoint,
   retryEmailEndpoint,
@@ -20,9 +23,12 @@ import { signedInAccount } from '../../http/session.js';
 import { cancelEvent, type EventCancellation } from './cancel-event.js';
 import { castOrganizerVote, type OrganizerVoteCast } from './cast-organizer-vote.js';
 import { changeDeadline, type DeadlineChange } from './change-deadline.js';
+import { changeVoters, type VotersChange } from './change-voters.js';
+import { chooseVoters, type VotersChoice } from './choose-voters.js';
 import { closeVoting, type VotingClosure } from './close-voting.js';
 import { confirmOption, type Confirmation } from './confirm-option.js';
 import type { ManagedEvents, ManagementCredentials } from './managed-events.js';
+import { markLinkSent } from './mark-link-sent.js';
 import { readManagedEvent } from './read-managed-event.js';
 import { replaceOptions, type OptionsChange } from './replace-options.js';
 import { retryEmail, type EmailRetry } from './retry-email.js';
@@ -35,7 +41,10 @@ type ErrorAnswer =
   | ErrorResponse<typeof changeDeadlineEndpoint>
   | ErrorResponse<typeof closeVotingEndpoint>
   | ErrorResponse<typeof replaceOptionsEndpoint>
-  | ErrorResponse<typeof organizerVoteEndpoint>;
+  | ErrorResponse<typeof organizerVoteEndpoint>
+  | ErrorResponse<typeof chooseVotersEndpoint>
+  | ErrorResponse<typeof changeVotersEndpoint>
+  | ErrorResponse<typeof markLinkSentEndpoint>;
 
 type ManagementResponse = Response<ManagedEvent | EmailState | Cancellation | ErrorAnswer['body']>;
 
@@ -46,7 +55,9 @@ type Outcome =
   | DeadlineChange
   | VotingClosure
   | OptionsChange
-  | OrganizerVoteCast;
+  | OrganizerVoteCast
+  | VotersChoice
+  | VotersChange;
 
 type Refusal = Exclude<
   Outcome,
@@ -143,6 +154,61 @@ function refusalAnswer(refusal: Refusal): ErrorAnswer {
           },
         },
       };
+    case 'list-not-found':
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'LIST_NOT_FOUND',
+            message: 'The session’s account keeps no such list',
+            details: [],
+          },
+        },
+      };
+    case 'list-not-allowed':
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'LIST_NOT_ALLOWED',
+            message: 'Only an event that asks for the name alone takes a list of who votes',
+            details: [],
+          },
+        },
+      };
+    case 'voters-changed':
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'VOTERS_CHANGED',
+            message: 'Who votes was changed since the page loaded',
+            details: [],
+          },
+        },
+      };
+    case 'voter-has-voted':
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'VOTER_HAS_VOTED',
+            message: 'Whoever has voted stays on the list',
+            details: [],
+          },
+        },
+      };
+    case 'voters-refused':
+      return {
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_FAILED',
+            message: 'The list of who votes breaks a rule',
+            details: [...refusal.problems],
+          },
+        },
+      };
     case 'vote-refused':
       return {
         status: 400,
@@ -205,6 +271,12 @@ const bodyLimit = '1kb';
 
 /** Sixty options, with the IDs they replace or the answers to them: far below this. */
 const optionsBodyLimit = '16kb';
+
+/**
+ * Three hundred people who join take some 40 kB in an alphabet of four bytes a letter, and the IDs
+ * of as many who leave, 12 kB.
+ */
+const votersBodyLimit = '64kb';
 
 /**
  * `:id` is the participation ID of the link. The management token travels in
@@ -296,6 +368,51 @@ export function managementRouter(managedEvents: ManagedEvents, now: () => Date):
       );
     },
   );
+
+  router.put(
+    routePath(chooseVotersEndpoint),
+    express.json({ limit: votersBodyLimit }),
+    async (request, response: ManagementResponse) => {
+      const read = readRequest(chooseVotersEndpoint, request);
+      if (!read.ok) {
+        answerContractBroken(response, read.problems);
+        return;
+      }
+      const credentials = credentialsOf(request, read.headers);
+      answer(
+        response,
+        await chooseVoters(managedEvents, read.params.id, credentials, read.body, now),
+      );
+    },
+  );
+
+  router.patch(
+    routePath(changeVotersEndpoint),
+    express.json({ limit: votersBodyLimit }),
+    async (request, response: ManagementResponse) => {
+      const read = readRequest(changeVotersEndpoint, request);
+      if (!read.ok) {
+        answerContractBroken(response, read.problems);
+        return;
+      }
+      const credentials = credentialsOf(request, read.headers);
+      answer(
+        response,
+        await changeVoters(managedEvents, read.params.id, credentials, read.body, now),
+      );
+    },
+  );
+
+  router.put(routePath(markLinkSentEndpoint), async (request, response: ManagementResponse) => {
+    const read = readRequest(markLinkSentEndpoint, request);
+    if (!read.ok) {
+      answerContractBroken(response, read.problems);
+      return;
+    }
+    const { id, voterId } = read.params;
+    const credentials = credentialsOf(request, read.headers);
+    answer(response, await markLinkSent(managedEvents, id, credentials, voterId, now));
+  });
 
   router.post(routePath(closeVotingEndpoint), async (request, response: ManagementResponse) => {
     const read = readRequest(closeVotingEndpoint, request);

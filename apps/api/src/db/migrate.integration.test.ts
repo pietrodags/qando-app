@@ -577,14 +577,17 @@ const eventNamed = (pool: pg.Pool, ownerId: string, organizerName: string, creat
     [ownerId, randomUUID(), randomUUID(), randomUUID(), organizerName, createdAt],
   );
 
-describe('the migration that gives an event its list of who votes', () => {
+describe.each([
+  { tag: '0022_event_voters', readAfterTheEvent: 'participations' },
+  { tag: '0023_event_voter_links', readAfterTheEvent: 'event_voters' },
+])('the migration $tag', ({ tag, readAfterTheEvent }) => {
   let database: FreshDatabase;
   let pool: pg.Pool;
 
   beforeEach(async () => {
     database = await createFreshDatabase();
     pool = new pg.Pool({ connectionString: database.url });
-    await migrateBefore(pool, '0022_event_voters');
+    await migrateBefore(pool, tag);
   });
 
   afterEach(async () => {
@@ -600,7 +603,7 @@ describe('the migration that gives an event its list of who votes', () => {
       const migrating = runMigrations(pool);
       await waitingInTheDatabase(pool, 1);
 
-      await voting.query('SELECT id FROM participations');
+      await voting.query(`SELECT id FROM ${readAfterTheEvent}`);
       await voting.query('COMMIT');
 
       await expect(migrating).resolves.toBeUndefined();

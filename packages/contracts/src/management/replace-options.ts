@@ -57,8 +57,7 @@ export const optionsRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 
 export const votesExistSchema = errorBodySchema('VOTES_EXIST', {}).meta({
   id: 'VotesExist',
-  description:
-    'Someone has voted: the options can no longer change, unless only the organizer has and the request says `deletesVote`.',
+  description: 'Nothing changed: it does once nobody has voted, and somebody has.',
 });
 
 export const optionsConflictSchema = z
@@ -66,7 +65,7 @@ export const optionsConflictSchema = z
   .meta({
     id: 'OptionsConflict',
     description:
-      'Nothing changed, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`), voting is closed (`VOTING_CLOSED`: extending the deadline reopens it), someone has voted (`VOTES_EXIST`), or the options are not the ones the editor started from (`OPTIONS_CHANGED`).',
+      'Nothing changed, the first that applies: a date is confirmed (`ALREADY_CONFIRMED`), voting is closed (`VOTING_CLOSED`: extending the deadline reopens it), someone has voted (`VOTES_EXIST`), unless only the organizer has and the request says `deletesVote`, or the options are not the ones the editor started from (`OPTIONS_CHANGED`).',
   });
 
 export const replaceOptionsEndpoint = defineEndpoint({

@@ -33,6 +33,7 @@ export {
   managementHeadersSchema,
   type EmailState,
   type EmailType,
+  type EventVoterList,
   type ManagedEvent,
 } from './managed-event.js';
 export { myEventSchema, myEventsEndpoint, myEventsSchema, type MyEvent } from './my-events.js';
@@ -51,3 +52,15 @@ export {
   type ReplaceOptionsBody,
 } from './replace-options.js';
 export { emailNotFailedSchema, retryEmailEndpoint } from './retry-email.js';
+export {
+  changeVotersBodySchema,
+  changeVotersEndpoint,
+  chooseVotersBodySchema,
+  chooseVotersEndpoint,
+  markLinkSentEndpoint,
+  votersChoiceConflictSchema,
+  votersConflictSchema,
+  votersRejectedSchema,
+  type ChangeVotersBody,
+  type ChooseVotersBody,
+} from './voters.js';

@@ -1,6 +1,6 @@
-import { currentState, validateVote, type VoteProblem, type VoteState } from '@qando/domain';
+import { validateVote, type VoteProblem, type VoteState } from '@qando/domain';
 import { hashCapabilityToken } from '../../capability-token.js';
-import { changeManagedEvent } from './change-managed-event.js';
+import { changeManagedEvent, unlessOpen, type NotOpen } from './change-managed-event.js';
 import type { ManagedEvents, ManagementCredentials } from './managed-events.js';
 import type { ManagedEventReading } from './read-managed-event.js';
 
@@ -12,8 +12,7 @@ export interface OrganizerVote {
 
 export type OrganizerVoteCast =
   | ManagedEventReading
-  | { readonly status: 'already-confirmed' }
-  | { readonly status: 'voting-closed' }
+  | NotOpen
   | { readonly status: 'options-changed' }
   | { readonly status: 'vote-refused'; readonly problems: readonly VoteProblem[] };
 
@@ -30,10 +29,8 @@ export async function castOrganizerVote(
     credentials,
     now,
     async (event, change, organizer) => {
-      // Read the clock only now: the request may have waited for the lock.
-      const state = currentState(event, now());
-      if (state === 'confirmed') return { status: 'already-confirmed' } as const;
-      if (state === 'closed') return { status: 'voting-closed' } as const;
+      const notOpen = unlessOpen(event, now);
+      if (notOpen) return notOpen;
       const named = event.voterIdentity !== 'anonymous';
       const checked = validateVote(event, { ...(named && { name: event.organizerName }), votes });
       if (checked.status === 'other-options') return { status: 'options-changed' } as const;
