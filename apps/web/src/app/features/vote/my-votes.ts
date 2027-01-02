@@ -309,7 +309,8 @@ export class MyVotes {
     const link = held === null ? read(linkKey(eventId)) : null;
     if (link === null || link === token) return { token, held };
     const event = await this.api.send(publicEventEndpoint, { params: { id: eventId } });
-    const before = event.hasVoterList ? await this.heldBy(eventId, link) : null;
+    if (!event.hasVoterList) return { token, held };
+    const before = await this.heldBy(eventId, link);
     return opensTheirs(before) ? { token, held } : { token: link, held: before };
   }
 
@@ -461,7 +462,7 @@ export class MyVotes {
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
     const left = this.isLeft(eventId, token);
-    if (this.existing.has(token) || !(left || this.unread.has(token))) return token;
+    if (!this.unread.has(token) && (!left || this.existing.has(token))) return token;
     const held = await this.heldBy(eventId, token);
     if (held !== null && !(left && opensTheirs(held))) return token;
     this.used.delete(eventId);
@@ -491,8 +492,8 @@ function request(eventId: string, token: string, vote: CastVoteBody) {
 }
 
 /**
- * Whether a token left to a session is the organizer's. One whose vote has gone counts as theirs:
- * the private link of whoever voted next with it would be the organizer's old one.
+ * Whether a token that may have been left to a session is the organizer's. One whose vote has gone
+ * counts as theirs: the private link of whoever voted next with it would be their old one.
  */
 function opensTheirs(held: MyVote | ListedVoter | null): boolean {
   return held === null || (held.votes !== null && held.byOrganizer === true);

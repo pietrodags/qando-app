@@ -1348,6 +1348,16 @@ describe('MyVotes', () => {
         });
       });
 
+      it('is asked for too on a page that had read its vote before', async () => {
+        await expect(reads(votes, vote)).resolves.toBe('voted');
+        await expect(reads(votes, null, error)).resolves.toBe('unread');
+
+        void votes.cast('k3Jd9', vote);
+        await opens(null);
+
+        expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
+      });
+
       it('is not sent while nothing tells what it opens', async () => {
         const cast = votes.cast('k3Jd9', vote);
         await opens(null, error);
