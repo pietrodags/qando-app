@@ -22,7 +22,7 @@ import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.
 import { storeVoters } from '../test/stored-voters.js';
 import { testFingerprintOf, testVoterTokens } from '../test/test-dependencies.js';
 import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
-import { deleteParticipant } from './participant-deletion.js';
+import { deleteParticipant, type VoterRequest } from './participant-deletion.js';
 
 const anyDate: unknown = expect.any(Date);
 
@@ -74,20 +74,18 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
   const names = async (publicId: string) => (await byName(publicId)).map(({ name }) => name);
 
   const fingerprintOf = testFingerprintOf;
-  const byLink = (publicId: string, token: string) => ({
-    publicId,
-    token,
-    voterTokens: testVoterTokens,
-  });
+  const ask = (request: VoterRequest, confirmed: boolean) =>
+    deleteParticipant(db, fingerprintOf, testVoterTokens, request, confirmed);
+  const byLink = (publicId: string, token: string) => ({ publicId, token });
   const byEmail = (publicId: string, email: string, confirmed = true) =>
-    deleteParticipant(db, { publicId, email, fingerprintOf }, confirmed);
+    ask({ publicId, email }, confirmed);
 
   describe('by the edit link', () => {
     it('says the vote it holds and deletes nothing without the confirmation', async () => {
       const seeded = await seedEvent(db, cena);
       const marta = seeded.votes[1]!;
 
-      const deletion = await deleteParticipant(db, byLink(seeded.publicId, marta.token), false);
+      const deletion = await ask(byLink(seeded.publicId, marta.token), false);
 
       expect(deletion).toEqual({
         outcome: 'found',
@@ -101,7 +99,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const seeded = await seedEvent(db, cena);
       const marta = seeded.votes[1]!;
 
-      const deletion = await deleteParticipant(db, byLink(seeded.publicId, marta.token), true);
+      const deletion = await ask(byLink(seeded.publicId, marta.token), true);
 
       expect(deletion).toEqual({
         outcome: 'deleted',
@@ -128,11 +126,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const seeded = await seedEvent(db, cena);
       const after = new Date();
 
-      const deletion = await deleteParticipant(
-        db,
-        byLink(seeded.publicId, seeded.votes[0]!.token),
-        false,
-      );
+      const deletion = await ask(byLink(seeded.publicId, seeded.votes[0]!.token), false);
 
       const castAt = deletion.outcome === 'found' ? deletion.vote?.castAt.getTime() : NaN;
       expect(castAt).toBeGreaterThanOrEqual(before.getTime() - 1000);
@@ -142,11 +136,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     it('deletes a vote of an anonymous event, which has no name', async () => {
       const seeded = await seedEvent(db, cafe);
 
-      const deletion = await deleteParticipant(
-        db,
-        byLink(seeded.publicId, seeded.votes[0]!.token),
-        true,
-      );
+      const deletion = await ask(byLink(seeded.publicId, seeded.votes[0]!.token), true);
 
       expect(deletion).toEqual({
         outcome: 'deleted',
@@ -160,12 +150,13 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const seeded = await seedEvent(db, cena);
       const other = await seedEvent(db, { ...cena, title: 'Comida' });
       const marta = byLink(seeded.publicId, seeded.votes[1]!.token);
-      await deleteParticipant(db, marta, true);
+      await ask(marta, true);
 
-      expect(
-        await deleteParticipant(db, byLink(seeded.publicId, other.votes[1]!.token), true),
-      ).toEqual({ outcome: 'no vote', title: 'Cena de verano' });
-      expect(await deleteParticipant(db, marta, true)).toEqual({
+      expect(await ask(byLink(seeded.publicId, other.votes[1]!.token), true)).toEqual({
+        outcome: 'no vote',
+        title: 'Cena de verano',
+      });
+      expect(await ask(marta, true)).toEqual({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
@@ -177,16 +168,8 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     it('deletes the one vote of that name, whatever the case and the spaces', async () => {
       const seeded = await seedEvent(db, cena);
 
-      const found = await deleteParticipant(
-        db,
-        { publicId: seeded.publicId, name: '  marta   LÓPEZ ' },
-        false,
-      );
-      const deleted = await deleteParticipant(
-        db,
-        { publicId: seeded.publicId, name: '  marta   LÓPEZ ' },
-        true,
-      );
+      const found = await ask({ publicId: seeded.publicId, name: '  marta   LÓPEZ ' }, false);
+      const deleted = await ask({ publicId: seeded.publicId, name: '  marta   LÓPEZ ' }, true);
 
       expect(found).toEqual({
         outcome: 'found',
@@ -204,9 +187,10 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     it('needs the same letters and accents', async () => {
       const seeded = await seedEvent(db, cena);
 
-      expect(
-        await deleteParticipant(db, { publicId: seeded.publicId, name: 'Marta Lopez' }, true),
-      ).toEqual({ outcome: 'no vote', title: 'Cena de verano' });
+      expect(await ask({ publicId: seeded.publicId, name: 'Marta Lopez' }, true)).toEqual({
+        outcome: 'no vote',
+        title: 'Cena de verano',
+      });
       expect(await names(seeded.publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
     });
 
@@ -220,9 +204,11 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         ],
       });
 
-      expect(
-        await deleteParticipant(db, { publicId: seeded.publicId, name: 'Marta' }, true),
-      ).toEqual({ outcome: 'several', title: 'Cena de verano', count: 2 });
+      expect(await ask({ publicId: seeded.publicId, name: 'Marta' }, true)).toEqual({
+        outcome: 'several',
+        title: 'Cena de verano',
+        count: 2,
+      });
       expect(await names(seeded.publicId)).toEqual(['Luis', 'marta', 'Marta']);
     });
 
@@ -230,7 +216,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const { publicId, eventId } = await seedEvent(db, { ...cena, votes: [] });
       await db.insert(participations).values({ eventId: eventId!, name: 'Ana', byOrganizer: true });
 
-      expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+      expect(await ask({ publicId, name: 'Ana' }, true)).toEqual({
         outcome: 'only its organizer',
         title: 'Cena de verano',
       });
@@ -240,9 +226,10 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     it('identifies no vote of an anonymous event', async () => {
       const seeded = await seedEvent(db, cafe);
 
-      expect(
-        await deleteParticipant(db, { publicId: seeded.publicId, name: 'Marta' }, true),
-      ).toEqual({ outcome: 'anonymous', title: 'Café' });
+      expect(await ask({ publicId: seeded.publicId, name: 'Marta' }, true)).toEqual({
+        outcome: 'anonymous',
+        title: 'Café',
+      });
       expect(await storedRows(db, seeded.eventId!)).toMatchObject({ participations: 2 });
     });
   });
@@ -275,14 +262,14 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           listed: 'Ana',
         };
 
-        expect(await deleteParticipant(db, request, false)).toEqual({
+        expect(await ask(request, false)).toEqual({
           outcome: 'found',
           ...voteOfAna,
         });
         expect(await names(publicId)).toEqual(['Ana']);
         expect(await listedIn(eventId)).toEqual(['Ana', 'Hugo']);
 
-        expect(await deleteParticipant(db, request, true)).toEqual({
+        expect(await ask(request, true)).toEqual({
           outcome: 'deleted',
           ...voteOfAna,
         });
@@ -299,13 +286,13 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           by === 'their name' ? { publicId, name: 'hugo' } : byLink(publicId, hugo.token);
         const nameOfHugo = { title: 'Cena de verano', vote: null, listed: 'Hugo' };
 
-        expect(await deleteParticipant(db, request, false)).toEqual({
+        expect(await ask(request, false)).toEqual({
           outcome: 'found',
           ...nameOfHugo,
         });
         expect(await listedIn(eventId)).toEqual(['Ana', 'Hugo']);
 
-        expect(await deleteParticipant(db, request, true)).toEqual({
+        expect(await ask(request, true)).toEqual({
           outcome: 'deleted',
           ...nameOfHugo,
         });
@@ -348,13 +335,13 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
             by === 'their name' ? { publicId, name: 'Ana' } : byLink(publicId, people[0]!.token);
           const nameOfAna = { title: 'Cena de verano', vote: null, listed: 'Ana', saved: 'ana' };
 
-          expect(await deleteParticipant(db, request, false)).toEqual({
+          expect(await ask(request, false)).toEqual({
             outcome: 'found',
             ...nameOfAna,
           });
           expect(await savedIn(ownerId, listId)).toEqual(['Hugo', 'ana']);
 
-          expect(await deleteParticipant(db, request, true)).toEqual({
+          expect(await ask(request, true)).toEqual({
             outcome: 'deleted',
             ...nameOfAna,
           });
@@ -368,18 +355,18 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const request = { publicId, name: 'eva' };
         const nameOfEva = { title: 'Cena de verano', vote: null, saved: 'Eva' };
 
-        expect(await deleteParticipant(db, request, false)).toEqual({
+        expect(await ask(request, false)).toEqual({
           outcome: 'found',
           ...nameOfEva,
         });
-        expect(await deleteParticipant(db, request, true)).toEqual({
+        expect(await ask(request, true)).toEqual({
           outcome: 'deleted',
           ...nameOfEva,
         });
 
         expect(await listedIn(eventId)).toEqual(['Ana']);
         expect(await savedIn(ownerId, listId)).toEqual(['Ana']);
-        expect(await deleteParticipant(db, request, true)).toEqual({
+        expect(await ask(request, true)).toEqual({
           outcome: 'no vote',
           title: 'Cena de verano',
         });
@@ -389,7 +376,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const { publicId, ownerId, listId } = await seedFromSaved(['Ana'], 'Ana', 'Hugo');
         const work = await saveList(ownerId, 'Luis');
 
-        await deleteParticipant(db, { publicId, name: 'Ana' }, true);
+        await ask({ publicId, name: 'Ana' }, true);
 
         expect(await savedIn(ownerId, listId)).toBeUndefined();
         expect(await savedIn(ownerId, work)).toEqual(['Luis']);
@@ -402,7 +389,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           const lists = createVoterLists(tx);
           const kept = (await lists.of(ownerId)).find(({ id }) => id === listId)!;
           await lists.save(ownerId, { ...kept, name: 'Los míos' }, kept.version);
-          const deletion = deleteParticipant(db, { publicId, name: 'Ana' }, true);
+          const deletion = ask({ publicId, name: 'Ana' }, true);
           await waitingInTheDatabase(pool, 1);
           return { deletion };
         });
@@ -415,8 +402,8 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const { publicId, ownerId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
         const work = await saveList(ownerId, 'Ana', 'Luis');
 
-        await deleteParticipant(db, { publicId, name: 'Ana' }, true);
-        const luis = await deleteParticipant(db, { publicId, name: 'Luis' }, true);
+        await ask({ publicId, name: 'Ana' }, true);
+        const luis = await ask({ publicId, name: 'Luis' }, true);
 
         expect(luis.outcome).toBe('no vote');
         expect(await savedIn(ownerId, work)).toEqual(['Ana', 'Luis']);
@@ -427,11 +414,12 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const { publicId, eventId, ownerId, listId } = seeded;
         await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
 
-        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+        expect(await ask({ publicId, name: 'Ana' }, true)).toEqual({
           outcome: 'deleted',
           title: 'Cena de verano',
           vote: null,
           saved: 'Ana',
+          organizerToo: true,
         });
         expect(await savedIn(ownerId, listId)).toEqual(['Hugo']);
         expect(await db.$count(participations, eq(participations.eventId, eventId))).toBe(1);
@@ -441,7 +429,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const { publicId, eventId } = await seedFromSaved(['Hugo'], 'Hugo');
         await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
 
-        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+        expect(await ask({ publicId, name: 'Ana' }, true)).toEqual({
           outcome: 'only its organizer',
           title: 'Cena de verano',
         });
@@ -453,7 +441,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const { publicId, eventId } = await seedListed();
       await db.insert(participations).values({ eventId, name: 'Hugo', byOrganizer: true });
 
-      expect(await deleteParticipant(db, { publicId, name: 'Hugo' }, true)).toEqual({
+      expect(await ask({ publicId, name: 'Hugo' }, true)).toEqual({
         outcome: 'several',
         title: 'Cena de verano',
         count: 2,
@@ -465,7 +453,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       const { publicId } = await seedListed();
       const other = await seedListed();
 
-      expect(await deleteParticipant(db, byLink(publicId, other.ana.token), true)).toEqual({
+      expect(await ask(byLink(publicId, other.ana.token), true)).toEqual({
         outcome: 'no vote',
         title: 'Cena de verano',
       });
@@ -473,8 +461,8 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
 
     it('opens the event to nobody else once its last person goes', async () => {
       const { publicId, eventId } = await seedListed();
-      await deleteParticipant(db, { publicId, name: 'Ana' }, true);
-      await deleteParticipant(db, { publicId, name: 'Hugo' }, true);
+      await ask({ publicId, name: 'Ana' }, true);
+      await ask({ publicId, name: 'Hugo' }, true);
 
       const [event] = await db.select().from(events).where(eq(events.id, eventId));
       expect(await listedIn(eventId)).toEqual([]);
@@ -535,7 +523,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     it('deletes them too when the vote is named by its voter', async () => {
       const { publicId, eventId } = await seedVerified();
 
-      await deleteParticipant(db, { publicId, name: 'Luis' }, true);
+      await ask({ publicId, name: 'Luis' }, true);
 
       expect(await confirmations(eventId, eva)).toBe(0);
       expect(await confirmations(eventId, 'mar@example.com')).toBe(2);
@@ -562,7 +550,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         emailFingerprint: fingerprintOf(eventId, eva),
       });
 
-      expect(await deleteParticipant(db, byLink(publicId, laptop), true)).toMatchObject({
+      expect(await ask(byLink(publicId, laptop), true)).toMatchObject({
         outcome: 'deleted',
         vote: { name: 'Luis' },
       });
@@ -673,19 +661,32 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
     describe('in an event that asks its voters for an email', () => {
       const seedVerified = () =>
         seedEvent(db, { ...cena, voterIdentity: 'verified', organizer: ana });
+      const sendWithCode = (eventId: string, name: string) =>
+        db
+          .update(participations)
+          .set({ emailFingerprint: fingerprintOf(eventId, ana.email) })
+          .where(and(eq(participations.eventId, eventId), eq(participations.name, name)));
 
       it('finds the vote they had sent with a code, by any way of writing its mailbox', async () => {
         const { publicId, eventId } = await seedVerified();
-        await db
-          .update(participations)
-          .set({ emailFingerprint: fingerprintOf(eventId!, ana.email) })
-          .where(and(eq(participations.eventId, eventId!), eq(participations.name, 'Pablo')));
+        await sendWithCode(eventId!, 'Pablo');
 
         expect(await byEmail(publicId, 'anaruiz+qando@gmail.com')).toMatchObject({
           outcome: 'deleted',
           vote: { name: 'Pablo' },
         });
         expect(await names(publicId)).toEqual(['Luis', 'Marta López']);
+      });
+
+      it('leaves that vote alone when it is asked for by its name', async () => {
+        const { publicId, eventId } = await seedVerified();
+        await sendWithCode(eventId!, 'Pablo');
+
+        expect(await ask({ publicId, name: 'Pablo' }, true)).toEqual({
+          outcome: 'only its organizer',
+          title: 'Cena de verano',
+        });
+        expect(await names(publicId)).toEqual(['Luis', 'Marta López', 'Pablo']);
       });
 
       it('says no vote has their email, as any voter is told, when they have not voted', async () => {
@@ -703,13 +704,15 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
   it('says a cancelled event has no votes left', async () => {
     const seeded = await seedEvent(db, { ...cena, outcome: 'cancelled' });
 
-    expect(
-      await deleteParticipant(db, { publicId: seeded.publicId, name: 'Marta López' }, true),
-    ).toEqual({ outcome: 'cancelled', title: 'Cena de verano' });
+    expect(await ask({ publicId: seeded.publicId, name: 'Marta López' }, true)).toEqual({
+      outcome: 'cancelled',
+      title: 'Cena de verano',
+    });
     // Its votes went with it, and so did their tokens: any edit link answers the same.
-    expect(
-      await deleteParticipant(db, byLink(seeded.publicId, 'Hy4mQ7vZ2xT9bLm4Np0RsA'), true),
-    ).toEqual({ outcome: 'cancelled', title: 'Cena de verano' });
+    expect(await ask(byLink(seeded.publicId, 'Hy4mQ7vZ2xT9bLm4Np0RsA'), true)).toEqual({
+      outcome: 'cancelled',
+      title: 'Cena de verano',
+    });
   });
 
   describe('while a vote is being stored', () => {
@@ -742,11 +745,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           .then(() => undefined),
       );
 
-      const deletion = deleteParticipant(
-        db,
-        { publicId: seeded.publicId, name: 'Marta López' },
-        true,
-      );
+      const deletion = ask({ publicId: seeded.publicId, name: 'Marta López' }, true);
       await voting.commit();
 
       expect(await deletion).toEqual({ outcome: 'several', title: 'Cena de verano', count: 2 });
@@ -761,11 +760,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
           .then(() => undefined),
       );
 
-      const deletion = deleteParticipant(
-        db,
-        { publicId: seeded.publicId, name: 'Marta López' },
-        true,
-      );
+      const deletion = ask({ publicId: seeded.publicId, name: 'Marta López' }, true);
       await voting.commit();
 
       expect(await deletion).toEqual({ outcome: 'no vote', title: 'Cena de verano' });
@@ -776,12 +771,8 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
   it('says no event has a link that leads nowhere', async () => {
     await seedEvent(db, cena);
 
-    expect(
-      await deleteParticipant(
-        db,
-        { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta López' },
-        true,
-      ),
-    ).toEqual({ outcome: 'no event' });
+    expect(await ask({ publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta López' }, true)).toEqual({
+      outcome: 'no event',
+    });
   });
 });
