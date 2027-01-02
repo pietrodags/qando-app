@@ -96,7 +96,6 @@ describe('who votes in an event', () => {
 
   type App = ReturnType<typeof appWith>;
 
-  /** The owner's session, unless the link's token is given. */
   const signed = (sent: request.Test, accountId = 'ana') =>
     sent.set('Cookie', `${testSessionCookie}=${accountId}`).set('Origin', testTrustedOrigin);
 
@@ -235,6 +234,15 @@ describe('who votes in an event', () => {
       expect(listIn(renamed)).toEqual({ ...voterList, name: 'Los míos' });
     });
 
+    it('takes a list with the same name and people as another one: who joins later goes to it', async () => {
+      const voterList = familyOf(voter('Ana'), voter('Hugo'), voter('Luis'));
+      savedLists[1] = { ...savedLists[0]!, id: padelId };
+
+      const response = await signed(choose(appWith({ voterList }), padelId, 'Ana', 'Hugo', 'Luis'));
+
+      expect(listIn(response)).toEqual({ ...voterList, id: padelId });
+    });
+
     it('takes a list when only the organizer has voted', async () => {
       const response = await signed(
         choose(appWith({ votes: [vote], organizerVote: vote }), familyId),
@@ -292,6 +300,18 @@ describe('who votes in an event', () => {
         await expectRefused(app, sent, 409, 'VOTERS_CHANGED');
       }
       await expectRefused(app, signed(choose(app, null)), 409, 'VOTERS_CHANGED');
+    });
+
+    it.each<[string, string, Partial<StoredManagedEvent>, string?]>([
+      ['LIST_NOT_FOUND', july6, { voterIdentity: 'verified' }],
+      ['LIST_NOT_ALLOWED', padelId, { voterIdentity: 'verified', ...confirmed }],
+      ['ALREADY_CONFIRMED', padelId, { ...confirmed, votes: [vote] }],
+      ['VOTING_CLOSED', padelId, { votes: [vote] }, afterDeadline],
+      ['VOTES_EXIST', padelId, { votes: [vote], voterList: familyOf(voter('Ana')) }],
+    ])('says %s before any other refusal after it', async (code, listId, event, now) => {
+      const app = appWith(event, now);
+
+      await expectRefused(app, signed(choose(app, listId)), 409, code);
     });
 
     it('refuses a request that breaks the contract with 400', async () => {
@@ -510,6 +530,18 @@ describe('who votes in an event', () => {
       await expectRefused(app, sent, 409, 'VOTERS_CHANGED');
       const open = appWith();
       await expectRefused(open, signed(change(open, { add: ['Eva'] })), 409, 'VOTERS_CHANGED');
+    });
+
+    it.each<[string, string, Partial<StoredManagedEvent>, string?]>([
+      ['ALREADY_CONFIRMED', padelId, confirmed],
+      ['VOTING_CLOSED', padelId, {}, afterDeadline],
+      ['VOTERS_CHANGED', padelId, {}],
+      ['VOTER_HAS_VOTED', familyId, {}],
+    ])('says %s before any other refusal after it', async (code, listId, event, now) => {
+      const voterList = familyOf(voter('Ana', { voted: true }));
+      const app = appWith({ voterList, votes: [vote], ...event }, now);
+
+      await expectRefused(app, signed(change(app, { remove: ['Ana'], listId })), 409, code);
     });
 
     it('refuses a request that breaks the contract with 400', async () => {

@@ -98,8 +98,7 @@ export function createManagedEvents(
         .orderBy(desc(events.createdAt), desc(events.id)),
 
     async event({ eventId }) {
-      // The people with the votes, in one statement: no vote is stored between the two, which
-      // would count in `votes` and not in who has voted.
+      // In one statement, so that the list's name, its people and the votes are of one moment.
       const event = await db.query.events.findFirst({
         where: eq(events.id, eventId),
         columns: {

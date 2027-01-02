@@ -265,7 +265,7 @@ function inMemoryParticipations(
 }
 
 function inMemorySavedLists(lists: TestSavedList[]): SavedLists {
-  const kept = (accountId: string, listId: string) =>
+  const kept = (accountId: string | undefined, listId: string) =>
     lists.find(({ ownerId, id }) => ownerId === accountId && id === listId);
   return {
     find: (accountId, listId) => {

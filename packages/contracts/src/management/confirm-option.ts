@@ -7,11 +7,8 @@ import {
   unauthenticatedSchema,
   validationFailedSchema,
 } from '../error.js';
-import {
-  eventCancelledSchema,
-  optionIdSchema,
-  optionsChangedSchema,
-} from '../public-events/public-event.js';
+import { idSchema } from '../ids.js';
+import { eventCancelledSchema, optionsChangedSchema } from '../public-events/public-event.js';
 import {
   managedEventEndpoint,
   managedEventSchema,
@@ -20,7 +17,7 @@ import {
 
 export const confirmOptionBodySchema = z
   .strictObject({
-    optionId: optionIdSchema.meta({ description: 'The ID of one of the event’s options.' }),
+    optionId: idSchema.meta({ description: 'The ID of one of the event’s options.' }),
   })
   .meta({ id: 'ConfirmOption', description: 'The option the organizer confirms as final.' });
 

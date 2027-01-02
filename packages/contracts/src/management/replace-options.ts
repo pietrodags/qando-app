@@ -7,12 +7,9 @@ import {
   rateLimitedResponse,
   unauthenticatedSchema,
 } from '../error.js';
+import { idSchema } from '../ids.js';
 import { votingClosedSchema } from '../public-events/cast-vote.js';
-import {
-  eventCancelledSchema,
-  optionIdSchema,
-  optionsChangedSchema,
-} from '../public-events/public-event.js';
+import { eventCancelledSchema, optionsChangedSchema } from '../public-events/public-event.js';
 import { alreadyConfirmedSchema } from './confirm-option.js';
 import { optionProblemSchemas, proposedOptionSchema } from './create-event.js';
 import {
@@ -27,7 +24,7 @@ export const replaceOptionsBodySchema = z
       description:
         'The whole new list, as on creation: 1 to 60, from today to the same day twelve months later in the event’s time zone, in any order; the API stores them in chronological order with new IDs.',
     }),
-    replacesOptionIds: z.array(optionIdSchema).meta({
+    replacesOptionIds: z.array(idSchema).meta({
       description:
         'The IDs of the options the editor started from: unless they are the event’s current ones, nothing changes (`OPTIONS_CHANGED`), so a save from an outdated list never undoes another.',
     }),
@@ -57,7 +54,8 @@ export const optionsRejectedSchema = errorBodySchema('VALIDATION_FAILED', {
 
 export const votesExistSchema = errorBodySchema('VOTES_EXIST', {}).meta({
   id: 'VotesExist',
-  description: 'Nothing changed: it does once nobody has voted, and somebody has.',
+  description:
+    'Nothing changed: somebody has voted. Each request says whether the organizer’s own vote counts.',
 });
 
 export const optionsConflictSchema = z

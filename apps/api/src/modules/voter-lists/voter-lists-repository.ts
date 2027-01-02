@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { VoterList } from '@qando/contracts/voter-lists';
 import { MAX_LIST_PEOPLE, MAX_VOTER_LISTS, newcomersTo, sameVoterName } from '@qando/domain';
-import { and, asc, eq, type SQL } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users, voterListPeople, voterLists } from '../../db/schema.js';
 import type { ListToSave, SavedLists, VoterLists } from './voter-lists.js';
@@ -70,8 +70,12 @@ export function createVoterLists(db: Pick<Database, 'query' | 'transaction'>): V
 
 /** `tx` is a transaction: a list that somebody joins is held until it ends. */
 export function savedListsIn(tx: Pick<Database, 'query' | 'select' | 'insert'>): SavedLists {
-  const kept = (accountId: string, listId: string) =>
-    and(eq(voterLists.id, listId), eq(voterLists.ownerId, accountId));
+  const kept = (accountId: string | undefined, listId: string) =>
+    and(
+      eq(voterLists.id, listId),
+      // Said, as `and` drops a condition that is undefined and would find anybody's list.
+      accountId === undefined ? sql`false` : eq(voterLists.ownerId, accountId),
+    );
   return {
     find: async (accountId, listId) => {
       // In one statement, as nothing holds the list: its name and its people are of one save.

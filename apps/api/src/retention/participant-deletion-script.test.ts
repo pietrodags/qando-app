@@ -327,20 +327,34 @@ describe('describeDeletion', () => {
 
   it('says no vote matched, as the request named it', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
-      'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
-        'deleted already, the link is not complete, or BETTER_AUTH_SECRET is not the one the API ' +
-        'runs with. Nothing deleted.',
+      'The edit link holds no vote of "Cena de verano": it was deleted already, the organizer has ' +
+        'changed who votes since, or the link is not complete. Nothing deleted.',
     );
     expect(said(byName, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
-      'No vote of "Cena de verano" is named "Marta", nor is anybody on a list of who votes ' +
-        'there. Nothing deleted.',
+      'No vote of "Cena de verano" is named "Marta". Nothing deleted.',
     );
   });
 
-  it('says how many voters share the name, and asks for the edit link', () => {
+  it('says it of an event with a list, where the name of whoever has a dead link may still be', () => {
+    const deletion = { outcome: 'no vote', title: 'Cena de verano', hasVoterList: true } as const;
+
+    expect(said(byLink, deletion)).toBe(
+      'The edit link holds no vote of "Cena de verano" and is of nobody on its list of who votes: ' +
+        'it was deleted already, the organizer has changed who votes since, the link is not ' +
+        'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
+        "The name may still be on a list: look for it with the event's link and the name.",
+    );
+    expect(said(byName, deletion)).toBe(
+      'No vote of "Cena de verano" is named "Marta", nor is anybody on its list of who votes or ' +
+        'on the saved list it came from. Nothing deleted.',
+    );
+  });
+
+  it('says how many people share the name, and asks for the edit link', () => {
     expect(said(byName, { outcome: 'several', title: 'Cena de verano', count: 2 })).toBe(
-      '2 voters of "Cena de verano" have that name: nothing deleted. ' +
-        'Ask the voter for their edit link, or their email if the event asks for it or is theirs.',
+      '2 people of "Cena de verano" have that name, counting its organizer and its lists: ' +
+        'nothing deleted. Ask the voter for their edit link, or their email if the event asks ' +
+        'for it or is theirs.',
     );
   });
 });

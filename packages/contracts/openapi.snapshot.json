@@ -6434,7 +6434,7 @@
           "error"
         ],
         "additionalProperties": false,
-        "description": "Nothing changed: it does once nobody has voted, and somebody has."
+        "description": "Nothing changed: somebody has voted. Each request says whether the organizer’s own vote counts."
       },
       "OrganizerVoteConflict": {
         "anyOf": [

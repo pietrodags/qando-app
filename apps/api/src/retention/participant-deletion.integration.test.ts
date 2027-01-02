@@ -21,6 +21,7 @@ import { storedVotes } from '../seed/stored-votes.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
 import { storeVoters } from '../test/stored-voters.js';
 import { testFingerprintOf, testVoterTokens } from '../test/test-dependencies.js';
+import { waitingInTheDatabase } from '../test/waiting-in-the-database.js';
 import { deleteParticipant } from './participant-deletion.js';
 
 const anyDate: unknown = expect.any(Date);
@@ -370,15 +371,34 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         expect(await deleteParticipant(db, request, true)).toEqual({
           outcome: 'no vote',
           title: 'Cena de verano',
+          hasVoterList: true,
         });
       });
 
-      it('deletes the saved list with its last person', async () => {
+      it('deletes the saved list with its last person, and no other', async () => {
         const { publicId, ownerId, listId } = await seedFromSaved(['Ana'], 'Ana', 'Hugo');
+        const work = await saveList(ownerId, 'Luis');
 
         await deleteParticipant(db, { publicId, name: 'Ana' }, true);
 
         expect(await savedIn(ownerId, listId)).toBeUndefined();
+        expect(await savedIn(ownerId, work)).toEqual(['Luis']);
+      });
+
+      it('deletes them from what is being saved meanwhile', async () => {
+        const { publicId, ownerId, listId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
+
+        const { deletion } = await db.transaction(async (tx) => {
+          const lists = createVoterLists(tx);
+          const kept = (await lists.of(ownerId)).find(({ id }) => id === listId)!;
+          await lists.save(ownerId, { ...kept, name: 'Los míos' }, kept.version);
+          const deletion = deleteParticipant(db, { publicId, name: 'Ana' }, true);
+          await waitingInTheDatabase(pool, 1);
+          return { deletion };
+        });
+
+        expect(await deletion).toMatchObject({ outcome: 'deleted', saved: 'Ana' });
+        expect(await savedIn(ownerId, listId)).toEqual(['Hugo']);
       });
 
       it('leaves alone somebody of that name on another list, who may be another person', async () => {
@@ -386,19 +406,50 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         const work = await saveList(ownerId, 'Ana', 'Luis');
 
         await deleteParticipant(db, { publicId, name: 'Ana' }, true);
+        const luis = await deleteParticipant(db, { publicId, name: 'Luis' }, true);
 
+        expect(luis.outcome).toBe('no vote');
         expect(await savedIn(ownerId, work)).toEqual(['Ana', 'Luis']);
       });
 
-      it('leaves it alone when the name is the one the organizer has voted under', async () => {
+      it('deletes none when they are on it alone and the organizer has voted under that name', async () => {
         const seeded = await seedFromSaved(['Ana', 'Hugo'], 'Hugo');
         const { publicId, eventId, ownerId, listId } = seeded;
         await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
 
         expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
-          outcome: 'deleted',
+          outcome: 'several',
           title: 'Cena de verano',
-          vote: { name: 'Ana', castAt: anyDate },
+          count: 2,
+        });
+        expect(await db.$count(participations, eq(participations.eventId, eventId))).toBe(1);
+        expect(await savedIn(ownerId, listId)).toEqual(['Ana', 'Hugo']);
+      });
+
+      it('counts once whoever is on both, beside the organizer who has voted under that name', async () => {
+        const { publicId, eventId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
+        await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
+
+        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toMatchObject({
+          outcome: 'several',
+          count: 2,
+        });
+      });
+
+      it('finds nobody by a link that the organizer has made stop working, and says there is a list', async () => {
+        const { publicId, eventId, ownerId, listId, people } = await seedFromSaved(
+          ['Ana', 'Hugo'],
+          'Ana',
+          'Hugo',
+        );
+        await db
+          .delete(eventVoters)
+          .where(and(eq(eventVoters.eventId, eventId), eq(eventVoters.name, 'Ana')));
+
+        expect(await deleteParticipant(db, byLink(publicId, people[0]!.token), true)).toEqual({
+          outcome: 'no vote',
+          title: 'Cena de verano',
+          hasVoterList: true,
         });
         expect(await savedIn(ownerId, listId)).toEqual(['Ana', 'Hugo']);
       });
@@ -423,6 +474,7 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
       expect(await deleteParticipant(db, byLink(publicId, other.ana.token), true)).toEqual({
         outcome: 'no vote',
         title: 'Cena de verano',
+        hasVoterList: true,
       });
     });
 

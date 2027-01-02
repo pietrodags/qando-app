@@ -4,10 +4,8 @@ import type { ManagedEvents, ManagementCredentials } from './managed-events.js';
 import type { ManagedEventReading } from './read-managed-event.js';
 
 export interface VotersToChange {
-  /** The one the page shows, `EventVoterList.id`. */
   readonly listId: string;
   readonly add: readonly ListedPerson[];
-  /** The IDs of who leaves; one that is not there is left out. */
   readonly remove: readonly string[];
 }
 
@@ -20,7 +18,7 @@ export type VotersChange =
 
 /**
  * Two devices that add somebody at once both count. Whoever joins the event joins its saved list
- * too, if the session's account keeps it; whoever leaves stays there.
+ * too, if the session's account keeps it and it has room; whoever leaves stays there.
  */
 export async function changeVoters(
   managedEvents: ManagedEvents,
@@ -53,7 +51,7 @@ export async function changeVoters(
         ...voterList,
         people: [...staying, ...joining.people],
       });
-      if (accountId !== undefined) await change.savedLists.join(accountId, listId, joining.people);
+      await change.savedLists.join(accountId, listId, joining.people);
       return undefined;
     },
   );

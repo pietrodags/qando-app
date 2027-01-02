@@ -103,24 +103,33 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
         "they sent signed out is any voter's: ask them for its edit link or, if the vote has " +
         'one, its name. Nothing deleted.'
       );
-    case 'no vote':
+    case 'no vote': {
+      const { title, hasVoterList } = deletion;
       if ('email' in request) {
         return (
-          `No vote of "${deletion.title}" was cast with this email, if BETTER_AUTH_SECRET is the ` +
-          'one the API runs with. Nothing deleted.'
+          `No vote of "${title}" was cast with this email, if BETTER_AUTH_SECRET is the one the ` +
+          'API runs with. Nothing deleted.'
         );
       }
-      return 'name' in request
-        ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
-            'of who votes there. Nothing deleted.'
-        : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
-            'it was deleted already, the link is not complete, or BETTER_AUTH_SECRET is not the ' +
-            'one the API runs with. Nothing deleted.';
+      if ('name' in request) {
+        const norOnItsLists = hasVoterList
+          ? `, nor is anybody on its list of who votes or on ${theSavedList}`
+          : '';
+        return `No vote of "${title}" is named "${request.name}"${norOnItsLists}. Nothing deleted.`;
+      }
+      return hasVoterList
+        ? `The edit link holds no vote of "${title}" and is of nobody on its list of who votes: ` +
+            'it was deleted already, the organizer has changed who votes since, the link is not ' +
+            'complete, or BETTER_AUTH_SECRET is not the one the API runs with. Nothing deleted. ' +
+            "The name may still be on a list: look for it with the event's link and the name."
+        : `The edit link holds no vote of "${title}": it was deleted already, the organizer has ` +
+            'changed who votes since, or the link is not complete. Nothing deleted.';
+    }
     case 'several':
       return (
-        `${deletion.count} voters of "${deletion.title}" have that name: ` +
-        'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
-        'it or is theirs.'
+        `${deletion.count} people of "${deletion.title}" have that name, counting its organizer ` +
+        'and its lists: nothing deleted. Ask the voter for their edit link, or their email if the ' +
+        'event asks for it or is theirs.'
       );
     case 'found': {
       const { title, vote, listed, saved } = deletion;

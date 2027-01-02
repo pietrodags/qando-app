@@ -37,9 +37,14 @@ export interface IdentifiedVote {
 export type ParticipantDeletion =
   | { readonly outcome: 'no event' }
   | {
-      readonly outcome:
-        'cancelled' | 'anonymous' | 'no email' | 'organizer without vote' | 'no vote';
+      readonly outcome: 'cancelled' | 'anonymous' | 'no email' | 'organizer without vote';
       readonly title: string;
+    }
+  | {
+      readonly outcome: 'no vote';
+      readonly title: string;
+      /** The link of whoever has left the list finds nobody; the saved one may keep their name. */
+      readonly hasVoterList?: true;
     }
   | { readonly outcome: 'several'; readonly title: string; readonly count: number }
   | {
@@ -59,8 +64,8 @@ export type ParticipantDeletion =
 /**
  * Deletes the vote, every confirmation of its email and its voter's name on the event's list and on
  * the saved one it came from only when `confirmed`; without it, it answers what it would delete
- * (`found`). A name identifies a voter only when no other of the event, on its list or not, has
- * that name.
+ * (`found`). A name identifies somebody only when nobody else has it in the event, on its list or
+ * on the saved one.
  */
 export function deleteParticipant(
   db: Database,
@@ -139,24 +144,27 @@ export function deleteParticipant(
       const name = person?.name ?? cast?.name ?? null;
       return 'name' in request && name !== null && sameVoterName(name, request.name);
     };
-    const matches = own ? [{ cast: own }] : voters.filter(named);
-    if (matches.length > 1) return { outcome: 'several', title, count: matches.length };
-    const [match] = matches;
-    const { person, cast }: (typeof voters)[number] = match ?? {};
-    // A vote with nobody on the event's list is its organizer's: another person may have that name
-    // on the saved one.
-    const savedAs = person?.name ?? (!match && 'name' in request ? request.name : undefined);
+    const matches: typeof voters = own ? [{ cast: own }] : voters.filter(named);
+    const listed = matches.find(({ person }) => person)?.person;
+    const savedAs = 'name' in request ? request.name : listed?.name;
     const saved =
       event.voterListId !== null && savedAs !== undefined
         ? await personOnSavedList(tx, event.voterListId, savedAs)
         : undefined;
+    // Whoever is on the saved list alone is somebody else than the organizer, whose vote may have
+    // that name too: in an event with a list, a vote of nobody on it is the organizer's.
+    const count = matches.length + (saved && !listed ? 1 : 0);
+    if (count > 1) return { outcome: 'several', title, count };
+    const [match] = matches;
+    const { person, cast }: (typeof voters)[number] = match ?? {};
     const fingerprint = match?.cast ? match.cast.emailFingerprint : requested;
     const proofs =
       fingerprint != null &&
       and(eq(emailProofs.eventId, event.id), eq(emailProofs.emailFingerprint, fingerprint));
     if (!match && !saved && !(proofs && (await tx.$count(emailProofs, proofs)) > 0)) {
-      const withoutVote = fromOrganizer && !asksForEmail;
-      return { outcome: withoutVote ? 'organizer without vote' : 'no vote', title };
+      if (fromOrganizer && !asksForEmail) return { outcome: 'organizer without vote', title };
+      const withAList = event.voterListId !== null && ({ hasVoterList: true } as const);
+      return { outcome: 'no vote', title, ...withAList };
     }
 
     const identified = {

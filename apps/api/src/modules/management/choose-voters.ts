@@ -7,7 +7,6 @@ import type { ManagedEventReading } from './read-managed-event.js';
 import { sameMembers } from './same-members.js';
 
 export interface VotersToChoose {
-  /** Null: anybody with the participation link votes. */
   readonly listId: string | null;
   readonly replacesVoterIds: readonly string[];
 }
@@ -34,13 +33,9 @@ export async function chooseVoters(
     credentials,
     now,
     async (event, change, organizer) => {
-      const kept =
-        listId !== null && accountId !== undefined
-          ? await change.savedLists.find(accountId, listId)
-          : undefined;
-      if (listId !== null && !kept) return { status: 'list-not-found' } as const;
-      const chosen = kept ?? null;
-      // Before anything else: a choice sent again, as no answer came, finds itself made, and
+      const chosen = listId === null ? null : await change.savedLists.find(accountId, listId);
+      if (chosen === undefined) return { status: 'list-not-found' } as const;
+      // Before the rules below: a choice sent again, as no answer came, finds itself made, and
       // perhaps voting closed or votes cast since.
       if (isSame(event.voterList, chosen)) return undefined;
       if (event.voterIdentity !== 'named') return { status: 'list-not-allowed' } as const;

@@ -8,6 +8,7 @@ import {
   unauthenticatedSchema,
   validationFailedSchema,
 } from '../error.js';
+import { idSchema } from '../ids.js';
 import { votingClosedSchema } from '../public-events/cast-vote.js';
 import { eventCancelledSchema } from '../public-events/public-event.js';
 import { listedPersonSchema, peopleProblemSchemas } from '../voter-lists/voter-lists.js';
@@ -18,9 +19,6 @@ import {
   managementForbiddenSchema,
 } from './managed-event.js';
 import { votesExistSchema } from './replace-options.js';
-
-/** A UUID in either letter case, read in lower case as it is stored and answered. */
-const idSchema = z.uuid().toLowerCase();
 
 const votersChangedSchema = errorBodySchema('VOTERS_CHANGED', {}).meta({
   id: 'VotersChanged',

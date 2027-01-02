@@ -197,6 +197,18 @@ describe('who votes in an event, against PostgreSQL', () => {
     expect((await vote()).status).toBe(201);
   });
 
+  it('a list where nobody is left is still the event’s: nobody votes until somebody joins it', async () => {
+    await choose(family);
+    await db.delete(eventVoters).where(eq(eventVoters.eventId, cena.eventId));
+
+    expect((await read()).voterList).toEqual({ id: family, name: 'Familia', people: [] });
+    expect(codeIn(await vote())).toBe('NOT_ON_THE_LIST');
+
+    await managed(changing(['Eva']));
+    const [eva] = await peopleOf();
+    expect((await vote(eva!.token)).status).toBe(201);
+  });
+
   it('a link stays sent after another is, and after the dates change', async () => {
     const [ana, hugo] = await choose(family);
 
@@ -221,11 +233,12 @@ describe('who votes in an event, against PostgreSQL', () => {
   it('what changes in one event leaves the others alone, those with the same list too', async () => {
     const other = await newCena();
     await db.update(events).set({ ownerId }).where(eq(events.id, other.eventId));
-    const [ana] = await choose(family);
+    const here = await choose(family);
     const there = await choose(family, other);
 
-    await managed(marking(ana!.id, other));
-    await managed(changing(['Eva'], [ana!.id, there[1]!.id]));
+    await managed(marking(here[0]!.id, other));
+    expect(await peopleOf()).toEqual(here);
+    await managed(changing(['Eva'], [here[0]!.id, there[1]!.id]));
     await choose(null);
 
     expect(await peopleOf(other)).toEqual(there);

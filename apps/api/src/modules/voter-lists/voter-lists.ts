@@ -40,15 +40,21 @@ export interface VoterLists {
   delete(accountId: string, listId: string): Promise<'deleted' | 'of-another-account'>;
 }
 
-/** What a change to an event reads of the lists, and adds to them, in its own transaction. */
+/**
+ * What a change to an event reads of the lists, and adds to them, in its own transaction. A request
+ * without an account, as one with the event's link alone, keeps none.
+ */
 export interface SavedLists {
-  /** Undefined when the account keeps no such list. */
-  find(accountId: string, listId: string): Promise<VoterList | undefined>;
+  find(accountId: string | undefined, listId: string): Promise<VoterList | undefined>;
   /**
    * Whoever is not on the list yet joins it, as many as it has room for; nobody when the account
    * keeps no such list. A save under way ends first, and one sent meanwhile finds it `changed`.
    */
-  join(accountId: string, listId: string, people: readonly ListedPerson[]): Promise<void>;
+  join(
+    accountId: string | undefined,
+    listId: string,
+    people: readonly ListedPerson[],
+  ): Promise<void>;
 }
 
 /** The longest list takes some 40 kB in an alphabet of four bytes a letter. */

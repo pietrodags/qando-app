@@ -313,7 +313,7 @@ describe('the lists of who votes, against PostgreSQL', () => {
   describe('from a change to an event', () => {
     const family = listOf('Familia', 'Ana', 'Hugo');
     const joining = (...names: string[]) => names.map((name) => ({ name }));
-    const join = (accountId: string, listId: string, ...names: string[]) =>
+    const join = (accountId: string | undefined, listId: string, ...names: string[]) =>
       db.transaction((tx) => savedListsIn(tx).join(accountId, listId, joining(...names)));
     const namesKept = async () => (await keptBy('ana')).map(({ people }) => people);
 
@@ -332,18 +332,18 @@ describe('the lists of who votes, against PostgreSQL', () => {
       });
       expect(await savedListsIn(db).find('luis', family.id)).toBeUndefined();
       expect(await savedListsIn(db).find('ana', randomUUID())).toBeUndefined();
+      expect(await savedListsIn(db).find(undefined, family.id)).toBeUndefined();
     });
 
     it('whoever is not on it yet joins it, once, and it is then another version', async () => {
       const [before] = await voterLists.of('ana');
       await saved('ana', listOf('Pádel', 'Marta'));
 
-      await join('ana', family.id, 'Eva', 'hugo', 'eva');
+      await join('ana', family.id, 'Eva', 'hugo', 'eva', 'Marta');
 
       const [after] = await voterLists.of('ana');
-      expect(namesIn(after!)).toEqual(['Ana', 'Eva', 'Hugo']);
       expect(after!.version).not.toBe(before!.version);
-      expect(await namesKept()).toEqual([['Ana', 'Eva', 'Hugo'], ['Marta']]);
+      expect(await namesKept()).toEqual([['Ana', 'Eva', 'Hugo', 'Marta'], ['Marta']]);
     });
 
     it('nobody joins it when they are all there', async () => {
@@ -366,8 +366,9 @@ describe('the lists of who votes, against PostgreSQL', () => {
       expect((await namesKept())[0]).toHaveLength(300);
     });
 
-    it('nobody joins the list of another account, nor one that is not there', async () => {
+    it('nobody joins the list of another account, nor one that is not there, nor without an account', async () => {
       await join('luis', family.id, 'Eva');
+      await join(undefined, family.id, 'Eva');
       await join('ana', randomUUID(), 'Eva');
 
       expect(await namesKept()).toEqual([['Ana', 'Hugo']]);
