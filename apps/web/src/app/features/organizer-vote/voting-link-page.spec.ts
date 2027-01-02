@@ -40,6 +40,7 @@ const cena: ManagedEvent = {
   ],
   confirmedOption: null,
   voterIdentity: 'verified',
+  voterList: null,
   voters: 0,
   organizerVote: null,
   recommendedOptionIds: [],

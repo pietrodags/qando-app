@@ -134,7 +134,10 @@ export interface EventChange {
   setVoterList(organizer: ActingOrganizer, list: VoterListToSet | null): Promise<void>;
   /** Nothing when nobody on the event's list has the ID. */
   markLinkSent(organizer: ActingOrganizer, voterId: string): Promise<void>;
-  /** For whoever holds the event already, as every change does: never the lists first. */
+  /**
+   * In the same transaction. Reached after `lock` alone: an event is held before a list everywhere,
+   * or two changes could wait for each other.
+   */
   readonly savedLists: SavedLists;
 }
 

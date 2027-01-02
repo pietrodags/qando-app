@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { VoterList } from '@qando/contracts/voter-lists';
-import { MAX_LIST_PEOPLE, MAX_VOTER_LISTS, newcomersTo } from '@qando/domain';
+import { MAX_LIST_PEOPLE, MAX_VOTER_LISTS, newcomersTo, sameVoterName } from '@qando/domain';
 import { and, asc, eq, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/database.js';
 import { users, voterListPeople, voterLists } from '../../db/schema.js';
@@ -74,6 +74,7 @@ export function savedListsIn(tx: Pick<Database, 'query' | 'select' | 'insert'>):
     and(eq(voterLists.id, listId), eq(voterLists.ownerId, accountId));
   return {
     find: async (accountId, listId) => {
+      // In one statement, as nothing holds the list: its name and its people are of one save.
       const list = await tx.query.voterLists.findFirst({
         columns: { id: true, name: true },
         with: withItsPeople,
@@ -96,6 +97,34 @@ export function savedListsIn(tx: Pick<Database, 'query' | 'select' | 'insert'>):
         .values(joining.map(({ name }) => ({ listId: list.id, name })));
     },
   };
+}
+
+/**
+ * Whoever has the name on the list, whichever account keeps it, for somebody who asks for their
+ * data to be deleted. `tx` is a transaction: the list is held until it ends.
+ */
+export async function personOnSavedList(
+  tx: Pick<Database, 'select' | 'delete'>,
+  listId: string,
+  name: string,
+): Promise<{ readonly name: string; takeOff(): Promise<void> } | undefined> {
+  await heldList(tx, eq(voterLists.id, listId));
+  const people = await tx
+    .select({ id: voterListPeople.id, name: voterListPeople.name })
+    .from(voterListPeople)
+    .where(eq(voterListPeople.listId, listId));
+  const person = people.find((listed) => sameVoterName(listed.name, name));
+  return (
+    person && {
+      name: person.name,
+      takeOff: async () => {
+        // No list is kept with nobody: it goes with its last person.
+        await (people.length === 1
+          ? tx.delete(voterLists).where(eq(voterLists.id, listId))
+          : tx.delete(voterListPeople).where(eq(voterListPeople.id, person.id)));
+      },
+    }
+  );
 }
 
 function heldList(tx: Pick<Database, 'select'>, which: SQL | undefined) {

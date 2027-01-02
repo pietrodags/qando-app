@@ -152,8 +152,8 @@ describe('usage', () => {
         "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
         "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
         '           in any event',
-        "  --yes    deletes the vote, and the voter's name on the event's list of who votes; without it,",
-        '           only says what would be deleted',
+        "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
+        '           saved list it came from; without it, only says what would be deleted',
         'An edit link and an email need the BETTER_AUTH_SECRET the API runs with.',
       ].join('\n'),
     );
@@ -206,6 +206,47 @@ describe('describeDeletion', () => {
     expect(said(byName, { outcome: 'deleted', ...deletion })).toBe(
       'Deleted "Marta" from the list of who votes in "Cena de verano", where they had not voted.',
     );
+  });
+
+  describe('of a person who is on the saved list too', () => {
+    const both = { title: 'Cena de verano', listed: 'Marta', saved: 'marta' };
+
+    it('says it with their vote', () => {
+      expect(said(byLink, { outcome: 'found', ...both, vote: marta })).toBe(
+        'The vote of "Marta" in "Cena de verano", cast on 2026-07-01 at 10:22 UTC, and their name ' +
+          'on its list of who votes and on the saved list it came from. Nothing deleted yet: run ' +
+          'again with --yes to delete all three.',
+      );
+      expect(said(byLink, { outcome: 'deleted', ...both, vote: marta })).toBe(
+        'Deleted the vote of "Marta" in "Cena de verano", with its answers, and their name on its ' +
+          'list of who votes and on the saved list it came from.',
+      );
+    });
+
+    it('says it when they have not voted', () => {
+      expect(said(byName, { outcome: 'found', ...both, vote: null })).toBe(
+        '"Marta" is on the list of who votes in "Cena de verano" and on the saved list it came ' +
+          'from, and has not voted. Nothing deleted yet: run again with --yes to delete the name ' +
+          'from both.',
+      );
+      expect(said(byName, { outcome: 'deleted', ...both, vote: null })).toBe(
+        'Deleted "Marta" from the list of who votes in "Cena de verano", where they had not ' +
+          'voted, and from the saved list it came from.',
+      );
+    });
+
+    it('says it when they are not in the event', () => {
+      const alone = { title: 'Cena de verano', vote: null, saved: 'marta' };
+
+      expect(said(byName, { outcome: 'found', ...alone })).toBe(
+        '"marta" is not in "Cena de verano", only on the saved list its people came from. ' +
+          'Nothing deleted yet: run again with --yes to delete the name.',
+      );
+      expect(said(byName, { outcome: 'deleted', ...alone })).toBe(
+        'Deleted "marta" from the saved list the people of "Cena de verano" came from. They were ' +
+          'not in the event.',
+      );
+    });
   });
 
   it('names a vote of an anonymous event as such', () => {

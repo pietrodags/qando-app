@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -14,6 +15,7 @@ import {
 } from '../db/schema.js';
 import { seedEvent, type EventSeed } from '../seed/seed-event.js';
 import { createParticipations } from '../modules/participations/participations-repository.js';
+import { createVoterLists } from '../modules/voter-lists/voter-lists-repository.js';
 import { storedRows } from '../seed/stored-rows.js';
 import { storedVotes } from '../seed/stored-votes.js';
 import { createFreshDatabase, type FreshDatabase } from '../test/fresh-database.js';
@@ -299,6 +301,108 @@ describe('deleting one participant from one event, against PostgreSQL', () => {
         expect(await names(publicId)).toEqual(['Ana']);
       },
     );
+
+    describe('whose people came from a saved list', () => {
+      const saveList = async (accountId: string, ...people: string[]) => {
+        const id = randomUUID();
+        const list = { id, name: 'Familia', people: people.map((name) => ({ name })) };
+        await createVoterLists(db).save(accountId, list);
+        return id;
+      };
+
+      async function seedFromSaved(saved: string[], ...onTheEvent: string[]) {
+        const { publicId, eventId } = await seedEvent(db, { ...cena, votes: [] });
+        const [event] = await db
+          .select({ ownerId: events.ownerId })
+          .from(events)
+          .where(eq(events.id, eventId!));
+        const listId = await saveList(event!.ownerId, ...saved);
+        const people = await storeVoters(db, eventId!, onTheEvent, listId);
+        return { publicId, eventId: eventId!, ownerId: event!.ownerId, listId, people };
+      }
+
+      const savedIn = async (accountId: string, listId: string) =>
+        (await createVoterLists(db).of(accountId))
+          .find(({ id }) => id === listId)
+          ?.people.map(({ name }) => name)
+          .sort();
+
+      it.each(['their own link', 'their name'])(
+        'finds them on it too by %s, and deletes their name on both',
+        async (by) => {
+          const seeded = await seedFromSaved(['ana', 'Hugo'], 'Ana', 'Hugo');
+          const { publicId, eventId, ownerId, listId, people } = seeded;
+          const request =
+            by === 'their name' ? { publicId, name: 'Ana' } : byLink(publicId, people[0]!.token);
+          const nameOfAna = { title: 'Cena de verano', vote: null, listed: 'Ana', saved: 'ana' };
+
+          expect(await deleteParticipant(db, request, false)).toEqual({
+            outcome: 'found',
+            ...nameOfAna,
+          });
+          expect(await savedIn(ownerId, listId)).toEqual(['Hugo', 'ana']);
+
+          expect(await deleteParticipant(db, request, true)).toEqual({
+            outcome: 'deleted',
+            ...nameOfAna,
+          });
+          expect(await listedIn(eventId)).toEqual(['Hugo']);
+          expect(await savedIn(ownerId, listId)).toEqual(['Hugo']);
+        },
+      );
+
+      it('finds them by their name once they are on it alone, taken out of the event', async () => {
+        const { publicId, eventId, ownerId, listId } = await seedFromSaved(['Ana', 'Eva'], 'Ana');
+        const request = { publicId, name: 'eva' };
+        const nameOfEva = { title: 'Cena de verano', vote: null, saved: 'Eva' };
+
+        expect(await deleteParticipant(db, request, false)).toEqual({
+          outcome: 'found',
+          ...nameOfEva,
+        });
+        expect(await deleteParticipant(db, request, true)).toEqual({
+          outcome: 'deleted',
+          ...nameOfEva,
+        });
+
+        expect(await listedIn(eventId)).toEqual(['Ana']);
+        expect(await savedIn(ownerId, listId)).toEqual(['Ana']);
+        expect(await deleteParticipant(db, request, true)).toEqual({
+          outcome: 'no vote',
+          title: 'Cena de verano',
+        });
+      });
+
+      it('deletes the saved list with its last person', async () => {
+        const { publicId, ownerId, listId } = await seedFromSaved(['Ana'], 'Ana', 'Hugo');
+
+        await deleteParticipant(db, { publicId, name: 'Ana' }, true);
+
+        expect(await savedIn(ownerId, listId)).toBeUndefined();
+      });
+
+      it('leaves alone somebody of that name on another list, who may be another person', async () => {
+        const { publicId, ownerId } = await seedFromSaved(['Ana', 'Hugo'], 'Ana', 'Hugo');
+        const work = await saveList(ownerId, 'Ana', 'Luis');
+
+        await deleteParticipant(db, { publicId, name: 'Ana' }, true);
+
+        expect(await savedIn(ownerId, work)).toEqual(['Ana', 'Luis']);
+      });
+
+      it('leaves it alone when the name is the one the organizer has voted under', async () => {
+        const seeded = await seedFromSaved(['Ana', 'Hugo'], 'Hugo');
+        const { publicId, eventId, ownerId, listId } = seeded;
+        await db.insert(participations).values({ eventId, name: 'Ana', byOrganizer: true });
+
+        expect(await deleteParticipant(db, { publicId, name: 'Ana' }, true)).toEqual({
+          outcome: 'deleted',
+          title: 'Cena de verano',
+          vote: { name: 'Ana', castAt: anyDate },
+        });
+        expect(await savedIn(ownerId, listId)).toEqual(['Ana', 'Hugo']);
+      });
+    });
 
     it('deletes none by a name that the organizer has voted under too', async () => {
       const { publicId, eventId } = await seedListed();

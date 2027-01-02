@@ -150,10 +150,10 @@ describe('marking a link as sent', () => {
 
   it('takes the event of the link and a person by their ID', () => {
     const params = { id: 'k3Jd9', voterId: ana };
-    expect(markLinkSentEndpoint.params?.parse({ ...params, voterId: ana.toUpperCase() })).toEqual(
+    expect(markLinkSentEndpoint.params.parse({ ...params, voterId: ana.toUpperCase() })).toEqual(
       params,
     );
-    expect(markLinkSentEndpoint.params?.safeParse({ ...params, voterId: 'Ana' }).success).toBe(
+    expect(markLinkSentEndpoint.params.safeParse({ ...params, voterId: 'Ana' }).success).toBe(
       false,
     );
   });

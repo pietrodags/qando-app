@@ -14,8 +14,8 @@ export const usage = [
   "           or the event's link (…/vote/<id>), with the voter's name after it or --email",
   "  --email  the voter's, in an event that asks for it, or its organizer's, for their own vote",
   '           in any event',
-  "  --yes    deletes the vote, and the voter's name on the event's list of who votes; without it,",
-  '           only says what would be deleted',
+  "  --yes    deletes the vote, and the voter's name on the event's list of who votes and on the",
+  '           saved list it came from; without it, only says what would be deleted',
   'An edit link and an email need the BETTER_AUTH_SECRET the API runs with.',
 ].join('\n');
 
@@ -122,34 +122,59 @@ export function describeDeletion(request: ScriptRequest, deletion: ParticipantDe
         'nothing deleted. Ask the voter for their edit link, or their email if the event asks for ' +
         'it or is theirs.'
       );
-    case 'found':
-      if (deletion.vote !== null) {
-        const [nameToo, them] =
-          deletion.listed === undefined ? ['', 'it'] : [`, and ${nameOnTheList}`, 'both'];
+    case 'found': {
+      const { title, vote, listed, saved } = deletion;
+      const again = (what: string) =>
+        `Nothing deleted yet: run again with --yes to delete ${what}.`;
+      if (vote !== null) {
+        const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
         return (
-          `The vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", cast on ` +
-          `${moment(deletion.vote.castAt)}${nameToo}. ` +
-          `Nothing deleted yet: run again with --yes to delete ${them}.`
+          `The vote of ${voterOf(request, vote)} in "${title}", cast on ${moment(vote.castAt)}` +
+          `${andTheName(deletion)}. ${again(what)}`
         );
       }
-      return deletion.listed === undefined
-        ? `The email is confirmed in "${deletion.title}" and has not voted. ` +
-            'Nothing deleted yet: run again with --yes to delete its confirmation.'
-        : `"${deletion.listed}" is on the list of who votes in "${deletion.title}" and has not ` +
-            'voted. Nothing deleted yet: run again with --yes to delete the name.';
-    case 'deleted':
-      if (deletion.vote !== null) {
-        const nameToo = deletion.listed === undefined ? '' : `, and ${nameOnTheList}`;
-        return `Deleted the vote of ${voterOf(request, deletion.vote)} in "${deletion.title}", with its answers${nameToo}.`;
+      if (listed !== undefined) {
+        return saved === undefined
+          ? `"${listed}" is on the list of who votes in "${title}" and has not voted. ` +
+              again('the name')
+          : `"${listed}" is on the list of who votes in "${title}" and on ${theSavedList}, and ` +
+              `has not voted. ${again('the name from both')}`;
       }
-      return deletion.listed === undefined
-        ? `Deleted the confirmation of the email in "${deletion.title}", where it had not voted.`
-        : `Deleted "${deletion.listed}" from the list of who votes in "${deletion.title}", where ` +
-            'they had not voted.';
+      return saved === undefined
+        ? `The email is confirmed in "${title}" and has not voted. ${again('its confirmation')}`
+        : `"${saved}" is not in "${title}", only on the saved list its people came from. ` +
+            again('the name');
+    }
+    case 'deleted': {
+      const { title, vote, listed, saved } = deletion;
+      if (vote !== null) {
+        return (
+          `Deleted the vote of ${voterOf(request, vote)} in "${title}", with its ` +
+          `answers${andTheName(deletion)}.`
+        );
+      }
+      if (listed !== undefined) {
+        const fromBoth = saved === undefined ? '' : `, and from ${theSavedList}`;
+        return (
+          `Deleted "${listed}" from the list of who votes in "${title}", where they had not ` +
+          `voted${fromBoth}.`
+        );
+      }
+      return saved === undefined
+        ? `Deleted the confirmation of the email in "${title}", where it had not voted.`
+        : `Deleted "${saved}" from the saved list the people of "${title}" came from. They were ` +
+            'not in the event.';
+    }
   }
 }
 
-const nameOnTheList = 'their name on its list of who votes';
+const theSavedList = 'the saved list it came from';
+
+function andTheName({ listed, saved }: { listed?: string; saved?: string }): string {
+  if (listed === undefined) return '';
+  const onBoth = saved === undefined ? '' : ` and on ${theSavedList}`;
+  return `, and their name on its list of who votes${onBoth}`;
+}
 
 function voterOf(request: ScriptRequest, vote: IdentifiedVote): string {
   if (vote.name !== null) return `"${vote.name}"`;

@@ -2,7 +2,10 @@ import { changeManagedEvent } from './change-managed-event.js';
 import type { ManagedEvents, ManagementCredentials } from './managed-events.js';
 import type { ManagedEventReading } from './read-managed-event.js';
 
-/** Whatever the event's state, and also for somebody no longer on its list, whom it then lacks. */
+/**
+ * In any state of the event. For somebody no longer on its list nothing changes, and the event
+ * answered is without them.
+ */
 export async function markLinkSent(
   managedEvents: ManagedEvents,
   participationId: string,
