@@ -72,7 +72,8 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
 
 const emailOption = '--email=';
 
-function readLink(link: string): { publicId: string; token?: string | null } | null {
+function readLink(pasted: string): { publicId: string; token?: string | null } | null {
+  const link = pasted.trim();
   const url = URL.parse(/^https?:/i.test(link) ? link : `https://${link}`);
   if (url === null) return null;
   const path = /^\/vote\/([^/]+)(\/my-vote)?\/?$/.exec(url.pathname);

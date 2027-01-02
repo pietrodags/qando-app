@@ -61,6 +61,8 @@ describe('readScriptArguments', () => {
       'localhost:4200/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
       'Https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
       'qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8?from=https://example.com',
+      ' https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8',
+      '\nqando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8\n',
     ]) {
       expect(readScriptArguments([link, 'Marta'])).toEqual({
         request: { publicId: 'k3JdQ9vZ2xT9bLm4Np0Rs8', name: 'Marta' },
