@@ -147,15 +147,27 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         'nothing deleted. Ask the voter for their edit link, or the email of their account if the ' +
         'event is theirs.'
       );
+    case 'had deletions':
+      return (
+        `"${deletion.title}" has had votes or names deleted on request since ` +
+        `${moment(deletion.since)}, and no vote is looked for there by a name, which may be ` +
+        "another person's now: ask the voter for their edit link, or the email of their account " +
+        `if the event is theirs. Nothing deleted. ${askTheOrganizer}`
+      );
     case 'found': {
-      const { title, vote, listed, saved, organizerToo } = deletion;
+      const { title, vote, listed, saved, organizerToo, deletionsSince } = deletion;
       const again = (what: string) =>
         `Nothing deleted yet: run again with --yes to delete ${what}.`;
       if (vote !== null) {
         const what = listed === undefined ? 'it' : saved === undefined ? 'both' : 'all three';
+        const doubt = deletionsSince
+          ? `Votes or names have been deleted there on request since ${moment(deletionsSince)}: if ` +
+            "one was this voter's, this may be another person's vote, or one they keep. Ask them " +
+            'first. '
+          : '';
         return (
           `The vote of ${voterOf(request, vote)} in "${title}", cast on ${moment(vote.castAt)}` +
-          `${andTheName(deletion)}. ${again(what)}`
+          `${andTheName(deletion)}. ${doubt}${again(what)}`
         );
       }
       if (listed !== undefined) {

@@ -353,6 +353,33 @@ describe('describeDeletion', () => {
     );
   });
 
+  describe('of an event where votes or names were deleted on request before', () => {
+    const since = new Date('2026-07-03T09:12:40Z');
+
+    it('says that no name is looked for there, and what to ask for', () => {
+      expect(said(byName, { outcome: 'had deletions', title: 'Cena de verano', since })).toBe(
+        '"Cena de verano" has had votes or names deleted on request since 2026-07-03 at 09:12 ' +
+          "UTC, and no vote is looked for there by a name, which may be another person's now: " +
+          'ask the voter for their edit link, or the email of their account if the event is ' +
+          `theirs. Nothing deleted. ${askTheOrganizer}`,
+      );
+    });
+
+    it('says to ask the voter about what it found, before anything is deleted', () => {
+      const deletion = { title: 'Cena de verano', vote: marta, deletionsSince: since };
+
+      expect(said(byLink, { outcome: 'found', ...deletion })).toBe(
+        'The vote of "Marta" in "Cena de verano", cast on 2026-07-01 at 10:22 UTC. Votes or ' +
+          'names have been deleted there on request since 2026-07-03 at 09:12 UTC: if one was ' +
+          "this voter's, this may be another person's vote, or one they keep. Ask them first. " +
+          'Nothing deleted yet: run again with --yes to delete it.',
+      );
+      expect(said(byEmail, { outcome: 'deleted', ...deletion })).toBe(
+        'Deleted the vote of "Marta" in "Cena de verano", with its answers.',
+      );
+    });
+  });
+
   it('says the event asks for no email', () => {
     expect(said(byEmail, { outcome: 'no email', title: 'Cena de verano' })).toBe(
       '"Cena de verano" asks its voters for no email, and this one is not its organizer\'s: ask ' +

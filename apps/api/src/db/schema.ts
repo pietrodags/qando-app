@@ -359,6 +359,11 @@ export const events = pgTable(
      * could wait for the other.
      */
     voterListId: uuid('voter_list_id'),
+    /**
+     * When a voter's vote or name was first deleted at their request; null, never. Nothing says
+     * whose it was, so from then on any name may be another person's.
+     */
+    deletionsOnRequestSince: timestamp('deletions_on_request_since', { withTimezone: true }),
     state: eventState('state').notNull().default('open'),
     createdAt: createdAt(),
   },
