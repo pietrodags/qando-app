@@ -26,7 +26,8 @@ import { FailureNotice } from '../../shared/ui/failure-notice';
 import { Swap, Unfold } from '../../shared/ui/motion';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { PrivacyLink } from '../../shared/ui/privacy-link';
-import { capitalised, longDate } from './display';
+import { capitalised } from './display';
+import { VoteIntro } from './vote-intro';
 import type { EmailFailure, EmailShown } from './voter-email';
 
 export type VoteNotice =
@@ -69,13 +70,24 @@ const AUTOFOCUS_QUERY = '(min-width: 650px)';
 
 @Component({
   selector: 'app-vote-welcome',
-  imports: [CharacterLimit, FailureNotice, FormField, PrivacyLink, Swap, TranslocoPipe, Unfold],
+  imports: [
+    CharacterLimit,
+    FailureNotice,
+    FormField,
+    PrivacyLink,
+    Swap,
+    TranslocoPipe,
+    Unfold,
+    VoteIntro,
+  ],
   styleUrl: './vote-welcome.scss',
   templateUrl: './vote-welcome.html',
 })
 export class VoteWelcome {
   readonly event = input.required<PublicEvent>();
   readonly name = model('');
+  /** The voter's name on the event's list of who votes: it is read in place of `name`'s field. */
+  readonly listedAs = input<string | null>(null);
   /** Null in an event that does not ask for it. */
   readonly email = input<EmailShown | null>(null);
   readonly emailFailure = input<EmailFailure | null>(null);
@@ -97,12 +109,6 @@ export class VoteWelcome {
   protected readonly organizer = computed(() =>
     capitalised(this.event().organizerName, this.locale),
   );
-
-  protected readonly hasTimes = computed(() =>
-    this.event().options.some((option) => option.time !== null),
-  );
-
-  protected readonly deadline = computed(() => longDate(this.event().deadline, this.locale));
 
   protected readonly voterName = form(this.name, (path) => {
     validate(path, ({ value }) => (isValidVoterName(value()) ? null : { kind: 'voterName' }));
@@ -137,7 +143,9 @@ export class VoteWelcome {
       !this.sending() &&
       !waiting(this.quickVoteFailure()) &&
       !waiting(this.emailFailure()?.failure ?? null) &&
-      (this.event().voterIdentity === 'anonymous' || this.voterName().valid()) &&
+      (this.event().voterIdentity === 'anonymous' ||
+        this.listedAs() !== null ||
+        this.voterName().valid()) &&
       (this.email()?.kind !== 'field' || this.emailText().trim() !== '')
     );
   });

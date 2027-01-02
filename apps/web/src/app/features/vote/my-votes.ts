@@ -8,6 +8,7 @@ import {
   editVoteEndpoint,
   myVoteEndpoint,
   type CastVoteBody,
+  type ListedVoter,
   type MyVote,
 } from '@qando/contracts/public-events';
 import { sameVoterName } from '@qando/domain';
@@ -47,9 +48,11 @@ export interface HeldVote {
 
 export type StoredVote =
   | { readonly kind: 'voted'; readonly vote: MyVote }
+  /** None yet, by the link of somebody on the event's list of who votes. */
+  | { readonly kind: 'listed'; readonly name: string }
   | { readonly kind: 'none' }
   /** The API could not answer (network, server, limit): there may be a vote or not. */
-  | { readonly kind: 'unread' }
+  | { readonly kind: 'unread'; readonly error?: unknown }
   /**
    * A private link, just opened, that holds no vote of the event (copied in part, or of another
    * event).
@@ -86,6 +89,11 @@ export class MyVotes {
    * not shown (undefined when unread or anonymous).
    */
   private readonly unshown = new Map<string, { token: string | null; name: string | undefined }>();
+  /**
+   * By each new token of this page, the one that the browser held until then, and whether a private
+   * link's. Not one left to a session, which goes with it.
+   */
+  private readonly replaced = new Map<string, { token: string; linked: boolean }>();
 
   constructor() {
     // Another tab takes the vote out of the browser as its account sends it again.
@@ -160,26 +168,27 @@ export class MyVotes {
     const left = link === undefined && this.isLeft(eventId, token);
     // Whoever knew of its vote on this page may have gone with the session.
     if (left) this.existing.delete(token);
-    let vote: MyVote | null;
+    let held: MyVote | ListedVoter | null;
     try {
-      vote = await this.voteOf(eventId, token);
+      held = await this.heldBy(eventId, token);
     } catch (error) {
       if (link !== undefined) throw error;
       this.take(eventId, token);
-      return { kind: 'unread' };
+      return { kind: 'unread', error };
     }
-    if (vote === null && link !== undefined) {
+    if (held === null && link !== undefined) {
       this.setLink(eventId, null);
       return this.unknownLink(eventId);
     }
-    if (left && opensTheirs(vote)) {
+    if (left && opensTheirs(held)) {
       this.used.delete(eventId);
       return { kind: 'none' };
     }
     this.take(eventId, token);
-    if (vote === null) return { kind: 'none' };
+    if (held === null) return { kind: 'none' };
+    if (held.votes === null) return { kind: 'listed', name: held.name };
     this.existing.add(token);
-    return { kind: 'voted', vote };
+    return { kind: 'voted', vote: held };
   }
 
   /**
@@ -244,7 +253,12 @@ export class MyVotes {
       this.links.get(eventId) === null
         ? this.afterUnknownLink(eventId, vote.name ?? '')
         : await this.ownToken(eventId);
-    return this.send(eventId, token, vote);
+    try {
+      return await this.send(eventId, token, vote);
+    } catch (error) {
+      if (ofNobodyOnTheList(error)) this.putBack(eventId, token);
+      throw error;
+    }
   }
 
   private async send(eventId: string, token: string, vote: CastVoteBody): Promise<CastVote> {
@@ -275,12 +289,16 @@ export class MyVotes {
   }
 
   private async voteOf(eventId: string, token: string): Promise<MyVote | null> {
+    const held = await this.heldBy(eventId, token);
+    return held === null || held.votes === null ? null : held;
+  }
+
+  private async heldBy(eventId: string, token: string): Promise<MyVote | ListedVoter | null> {
     try {
-      const mine = await this.api.send(myVoteEndpoint, {
+      return await this.api.send(myVoteEndpoint, {
         params: { id: eventId },
         headers: { 'x-vote-token': token },
       });
-      return mine.votes === null ? null : mine;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 403) return null;
       throw error;
@@ -390,7 +408,7 @@ export class MyVotes {
       this.existing.add(own.token);
       return own.token;
     }
-    const token = newCapabilityToken();
+    const token = this.newToken(eventId, readStored(eventId));
     this.take(eventId, token);
     return token;
   }
@@ -418,7 +436,7 @@ export class MyVotes {
   private async ownToken(eventId: string): Promise<string> {
     const token = await this.tokenOf(eventId);
     if (!this.isLeft(eventId, token) || this.existing.has(token)) return token;
-    if (!opensTheirs(await this.voteOf(eventId, token))) return token;
+    if (!opensTheirs(await this.heldBy(eventId, token))) return token;
     this.used.delete(eventId);
     return this.tokenOf(eventId, token);
   }
@@ -432,12 +450,30 @@ export class MyVotes {
       const stored = readStored(eventId);
       const shared = stored !== theirs && stored !== null && !marked(linkKey(eventId), stored);
       if (shared) return stored;
-      const token = newCapabilityToken();
+      const token = this.newToken(eventId, stored);
       store(eventId, token);
       return token;
     });
     this.used.set(eventId, chosen);
     return chosen;
+  }
+
+  /** For the caller to store in place of `held`, the one the browser's storage has. */
+  private newToken(eventId: string, held: string | null): string {
+    const token = newCapabilityToken();
+    if (held !== null && !this.isLeft(eventId, held))
+      this.replaced.set(token, { token: held, linked: marked(linkKey(eventId), held) });
+    return token;
+  }
+
+  /**
+   * `token` votes for nobody: kept, it would hide whoever voted from this browser before, or has
+   * just opened the link of their own in another tab, once the page is loaded again.
+   */
+  private putBack(eventId: string, token: string): void {
+    const held = this.replaced.get(token);
+    if (held !== undefined && readStored(eventId) === token)
+      store(eventId, held.token, held.linked);
   }
 }
 
@@ -446,11 +482,15 @@ function request(eventId: string, token: string, vote: CastVoteBody) {
 }
 
 /**
- * Whether the vote of a token left to a session is the organizer's. One that has gone counts as
- * theirs: the private link of whoever voted next with its token would be the organizer's old one.
+ * Whether a token left to a session is the organizer's. One whose vote has gone counts as theirs:
+ * the private link of whoever voted next with it would be the organizer's old one.
  */
-function opensTheirs(vote: MyVote | null): boolean {
-  return vote === null || vote.byOrganizer === true;
+function opensTheirs(held: MyVote | ListedVoter | null): boolean {
+  return held === null || (held.votes !== null && held.byOrganizer === true);
+}
+
+function ofNobodyOnTheList(error: unknown): boolean {
+  return apiError(castVoteEndpoint, error)?.body.error.code === 'NOT_ON_THE_LIST';
 }
 
 function tokenTaken(error: unknown): boolean {

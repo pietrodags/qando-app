@@ -236,6 +236,7 @@ Nothing else is kept; the title is already public through the participation link
 - An event may ask its voters for a name and an email. The email is confirmed with a 6-digit code before the vote, or by the session of whoever is signed in, and votes once in the event. The voter gets no account, and the organizer never sees the email.
 - In such an event whoever is signed in is who votes: the voting page and the account menu are never of two people. To vote as somebody else, the session is ended.
 - In such an event the thank-you screen gives no private link: the participation link and the same email open the vote on any device.
+- **An event may have a list of who votes**, only where the voters give a name alone. Each person on it votes once, under their name there, with a link of their own that opens their vote on any device. Nobody else votes but the organizer, with their own vote: the participation link shows the event and votes for nobody.
 - **The organizer votes too**, once in each event and the same vote from everywhere: "¡Hecho!", the management page, the participation link opened with their session and a connected assistant (HU11), on any device. On the web they have no first step: the days open at once, every option available or the vote already sent. The name is the account's, and an anonymous event stores none. In the results it is one more vote.
 - After voting, the organizer's thank-you screen shares the participation link again and leads to the management page, where the vote can be changed; it gives no private link.
 - Votes and edits are rejected when the event is closed, confirmed or cancelled.
@@ -258,6 +259,9 @@ Nothing else is kept; the title is already public through the participation link
 13. Once the session has ended, there or from the account menu, the browser no longer shows a vote sent while it lasted, nor one sent before with a code and changed then: the email finds it.
 14. Whoever signs in where somebody else has voted sees their own vote, or none; the other one is left as it is.
 15. The organizer who opens the participation link signed in finds the days at once. When they sign out from the account menu, also once their vote is sent, the voting page comes in its place, for somebody else to vote: the browser no longer shows the organizer's vote, which still counts. A private "Editar mi voto" link opens the vote it is of, whoever is signed in; one that holds none tells the organizer so (6) over their own days.
+16. In an event with a list of who votes, somebody on it who opens their own link finds "Votas como **Ana**", with no name to type, and "Este enlace es solo tuyo: no lo reenvíes." Once they have voted, the thank-you screen sends them to that same link, which opens the vote again with its answers, on this device or another.
+17. The participation link of such an event shows its title, who proposes it, the deadline and "Para votar, abre tu enlace. En este evento cada persona tiene el suyo. Búscalo en los mensajes de Marta o pídeselo.", with no way to vote. In a browser where somebody has opened their own link, it goes on with them.
+18. A link copied in part, or of somebody no longer on the list, shows the same event and "Este enlace no sirve para votar. Comprueba que lo has copiado entero o pídele otro a Marta."
 
 **Validations, errors and edge cases**
 - Marking a second preferred moves the preference (only one).
@@ -274,6 +278,7 @@ Nothing else is kept; the title is already public through the participation link
 - The organizer, signed in, had voted from that browser as anybody else, under their account's name: their days start from that vote, which becomes the organizer's and does not count twice. In an anonymous event nothing says whose that vote is: it is left alone, and the organizer's counts beside it. In an event that asks for the email, the vote of the account's email is the organizer's, whatever the device.
 - The organizer's vote is sent with options replaced since the page loaded: it is refused and the days open again with the new options and the same notice. Sent once voting has ended, it is refused and the management page opens, which says why.
 - A vote deleted on request while the page was open, with its email: the next one is rejected (`403`), and the page asks for the email again, the name and the answers kept.
+- The organizer chooses who votes while the page is open: the vote is rejected (`403`), and the page says "Tu voto no se ha enviado. Ahora cada persona vota con su propio enlace: búscalo en los mensajes de Marta o pídeselo."
 - The API never returns names on anonymous events, and never returns other voters' answers to participants.
 
 **Done when:** the shared definition of done is met, and the vote validation has unit tests in the domain package.

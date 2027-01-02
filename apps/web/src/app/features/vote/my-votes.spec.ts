@@ -69,7 +69,7 @@ describe('MyVotes', () => {
     const votes = myVotes();
     const failed = votes.cast('k3Jd9', vote);
     const first = await answer('k3Jd9', 500);
-    await expect(failed).rejects.toBeDefined();
+    await expect(failed).rejects.toMatchObject({ status: 500 });
 
     const retried = votes.cast('k3Jd9', vote);
 
@@ -306,12 +306,41 @@ describe('MyVotes', () => {
       await expect(read).resolves.toEqual({ kind: 'none' });
     });
 
-    it('is none when its token is of a person on a list who has not voted', async () => {
-      localStorage.setItem('qando.voteToken.k3Jd9', LINK_TOKEN);
+    describe('of somebody on the event’s list who has not voted', () => {
+      const listed = { name: 'Luis', votes: null };
 
-      const read = answered(myVotes().stored('k3Jd9'), { name: 'Luis', votes: null });
+      it('is theirs to cast, from the link of their own', async () => {
+        const votes = myVotes();
+        votes.claim('k3Jd9', LINK_TOKEN);
 
-      await expect(read).resolves.toEqual({ kind: 'none' });
+        const read = answered(votes.stored('k3Jd9'), listed);
+
+        await expect(read).resolves.toEqual({ kind: 'listed', name: 'Luis' });
+      });
+
+      it('is theirs after a reload too', async () => {
+        const votes = myVotes();
+        votes.claim('k3Jd9', LINK_TOKEN);
+        await answered(votes.stored('k3Jd9'), listed);
+
+        const read = answered(myVotes().stored('k3Jd9'), listed);
+
+        await expect(read).resolves.toEqual({ kind: 'listed', name: 'Luis' });
+      });
+
+      it('is cast with the link of their own, which it gives back', async () => {
+        const votes = myVotes();
+        votes.claim('k3Jd9', LINK_TOKEN);
+        await answered(votes.stored('k3Jd9'), listed);
+
+        const sent = votes.cast('k3Jd9', vote);
+
+        expect(await answer('k3Jd9')).toBe(LINK_TOKEN);
+        await expect(sent).resolves.toEqual({
+          link: `/vote/k3Jd9/my-vote#t=${LINK_TOKEN}`,
+          updated: false,
+        });
+      });
     });
 
     describe('of the organizer', () => {
@@ -396,7 +425,7 @@ describe('MyVotes', () => {
         votes.leaveToSession('k3Jd9');
         const stored = votes.stored('k3Jd9');
         await unread();
-        await expect(stored).resolves.toEqual({ kind: 'unread' });
+        await expect(stored).resolves.toMatchObject({ kind: 'unread' });
         if (another) {
           const tab = myVotes();
           const first = tab.cast('k3Jd9', vote);
@@ -526,6 +555,21 @@ describe('MyVotes', () => {
         await expect(stored).resolves.toEqual({ kind: 'voted', vote });
       });
 
+      it('leaves somebody on the event’s list as they were, to vote with their own link', async () => {
+        const listed = { name: 'Luis', votes: null };
+        const votes = myVotes();
+        votes.leaveToSession('k3Jd9');
+        const stored = votes.stored('k3Jd9');
+        await read(theirs, listed);
+        await expect(stored).resolves.toEqual({ kind: 'listed', name: 'Luis' });
+
+        const sent = votes.cast('k3Jd9', vote);
+        await read(theirs, listed);
+
+        expect(await answer('k3Jd9')).toBe(theirs);
+        await sent;
+      });
+
       it('leaves nothing where this browser holds no token', () => {
         expect(myVotes().holds('k3Jd9')).toBe(true);
         localStorage.clear();
@@ -612,7 +656,7 @@ describe('MyVotes', () => {
         votes.leaveToSession('k3Jd9');
         const stored = votes.stored('k3Jd9');
         await unread();
-        await expect(stored).resolves.toEqual({ kind: 'unread' });
+        await expect(stored).resolves.toMatchObject({ kind: 'unread' });
 
         const sent = votes.cast('k3Jd9', vote);
         await read(theirs, body);
@@ -631,7 +675,7 @@ describe('MyVotes', () => {
       await settle();
       httpTesting.expectOne(mine).flush(null, { status: 500, statusText: 'Error' });
 
-      await expect(read).resolves.toEqual({ kind: 'unread' });
+      await expect(read).resolves.toMatchObject({ kind: 'unread', error: { status: 500 } });
     });
 
     it("is the vote of the private link's token, which replaces the browser's own", async () => {
@@ -976,6 +1020,142 @@ describe('MyVotes', () => {
     expect(await answer('k3Jd9')).not.toBe(LINK_TOKEN);
   });
 
+  describe('a vote refused as of nobody on the event’s list', () => {
+    const LINK_TOKEN = 'gnBC8IUdhskzM84pbChyLw';
+    const notOnTheList = {
+      error: { code: 'NOT_ON_THE_LIST', message: 'of nobody on the list', details: [] },
+    };
+
+    async function openedEmpty(): Promise<MyVotes> {
+      const votes = myVotes();
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'none' });
+      return votes;
+    }
+
+    async function opensLink(held: object): Promise<MyVotes> {
+      const votes = myVotes();
+      votes.claim('k3Jd9', LINK_TOKEN);
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush(held);
+      await read;
+      return votes;
+    }
+
+    /** Answers the token the vote was sent with. */
+    async function refused(votes: MyVotes, meanwhile?: () => void): Promise<string | null> {
+      const sent = votes.cast('k3Jd9', vote);
+      await settle();
+      const request = httpTesting.expectOne('/api/public/events/k3Jd9/participations');
+      meanwhile?.();
+      request.flush(notOnTheList, forbidden);
+      await expect(sent).rejects.toMatchObject({ status: 403 });
+      return request.request.headers.get('x-vote-token');
+    }
+
+    async function tokenAfterReload(): Promise<string | null> {
+      void myVotes().stored('k3Jd9');
+      await settle();
+      const request = httpTesting.expectOne(mine);
+      request.flush(null, forbidden);
+      return request.request.headers.get('x-vote-token');
+    }
+
+    it('leaves the browser the link of somebody on it, opened in another tab', async () => {
+      const votes = await openedEmpty();
+      await opensLink({ name: 'Ana', votes: null });
+
+      await refused(votes);
+
+      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
+    });
+
+    it('leaves it too after a first send that got no answer', async () => {
+      const votes = await openedEmpty();
+      await opensLink({ name: 'Ana', votes: null });
+      const lost = votes.cast('k3Jd9', vote);
+      await answer('k3Jd9', 0);
+      await expect(lost).rejects.toBeDefined();
+
+      await refused(votes);
+
+      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
+    });
+
+    it('leaves it too from a page opened by a link copied in part', async () => {
+      const votes = myVotes();
+      votes.claim('k3Jd9', 'gnBC8IU');
+      await expect(votes.stored('k3Jd9')).resolves.toEqual({ kind: 'unknownLink' });
+      await opensLink({ name: 'Ana', votes: null });
+
+      await refused(votes);
+
+      expect(await tokenAfterReload()).toBe(LINK_TOKEN);
+    });
+
+    it('goes on sharing that link with no tab that did not open it', async () => {
+      const [votes, another] = [await openedEmpty(), await openedEmpty()];
+      await opensLink({ name: 'Ana', votes: null });
+
+      await refused(votes);
+
+      expect(await refused(another)).not.toBe(LINK_TOKEN);
+    });
+
+    it('leaves too, and still shared, the vote that the browser held without any link', async () => {
+      const another = await openedEmpty();
+      const held = 'BBBBBBBBBBBBBBBBBBBBBB';
+      localStorage.setItem('qando.voteToken.k3Jd9', held);
+      const votes = myVotes();
+      votes.claim('k3Jd9', 'gnBC8IU');
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush({ name: 'Marta', votes: {}, byOrganizer: true });
+      await expect(read).resolves.toEqual({ kind: 'unknownLink' });
+
+      await refused(votes);
+
+      expect(await refused(another)).toBe(held);
+    });
+
+    it('leaves the link opened while the vote was on its way', async () => {
+      const votes = await openedEmpty();
+      await opensLink({ name: 'Ana', votes: null });
+      const later = 'CCCCCCCCCCCCCCCCCCCCCC';
+
+      await refused(votes, () => {
+        localStorage.setItem('qando.voteToken.k3Jd9', later);
+      });
+
+      expect(await tokenAfterReload()).toBe(later);
+    });
+
+    it('brings back no vote of the organizer, left to their session', async () => {
+      const organizer = await opensLink({ name: 'Marta', votes: {}, byOrganizer: true });
+      organizer.leaveToSession('k3Jd9');
+      const votes = myVotes();
+      const read = votes.stored('k3Jd9');
+      await settle();
+      httpTesting.expectOne(mine).flush({ name: 'Marta', votes: {}, byOrganizer: true });
+      await expect(read).resolves.toEqual({ kind: 'none' });
+
+      const sent = await refused(votes);
+
+      expect(await tokenAfterReload()).toBe(sent);
+    });
+
+    it('is the only one that does: after any other error the same token is sent again', async () => {
+      const votes = await openedEmpty();
+      await opensLink({ name: 'Ana', votes: null });
+
+      const failed = votes.cast('k3Jd9', vote);
+      const sent = await answer('k3Jd9', 500);
+      await expect(failed).rejects.toBeDefined();
+
+      expect(await tokenAfterReload()).toBe(sent);
+    });
+  });
+
   describe('whether a cast replaced a vote the voter knew of', () => {
     const BROWSER_TOKEN = 'BBBBBBBBBBBBBBBBBBBBBB';
 
@@ -1075,6 +1255,15 @@ describe('MyVotes', () => {
 
       const held = myVotes().held('k3Jd9');
       httpTesting.expectOne(mine).flush(null, forbidden);
+
+      await expect(held).resolves.toBeNull();
+    });
+
+    it('answers none when the token is of somebody on the event’s list who has not voted', async () => {
+      localStorage.setItem(key, own);
+
+      const held = myVotes().held('k3Jd9');
+      httpTesting.expectOne(mine).flush({ name: 'Ana', votes: null });
 
       await expect(held).resolves.toBeNull();
     });

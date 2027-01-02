@@ -11,9 +11,12 @@ const resultsId = 'r'.repeat(22);
 const july6 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-06' }, time: null };
 const july10 = { id: randomUUID(), dates: { kind: 'single', date: '2026-07-10' }, time: null };
 
+/** The longest name, of the widest letter and with no space to break it at. */
+const LONGEST_NAME = 'M'.repeat(30);
+
 const withTimes = {
   title: 'Cena de verano',
-  organizerName: 'Ana',
+  organizerName: LONGEST_NAME,
   note: null,
   deadline: '2026-07-01',
   timeZone: 'Europe/Madrid',
@@ -59,7 +62,19 @@ const results = {
   attending: 2,
   notAttending: 1,
   winnersListed: true,
-  winners: [{ option: july10, preferred: 1, available: 1, unavailable: 1 }],
+  winners: [
+    {
+      option: july10,
+      preferred: 1,
+      available: 1,
+      unavailable: 1,
+      names: {
+        preferred: [LONGEST_NAME],
+        available: [`${LONGEST_NAME} (2)`],
+        unavailable: [`${LONGEST_NAME} (3)`],
+      },
+    },
+  ],
   alternatives: [],
   confirmedOption: null,
 };
@@ -112,6 +127,14 @@ async function voting(page: Page, step: number): Promise<void> {
   await leave(page, 'Confirmar mis horas');
 }
 
+async function votingEnded(page: Page, ending: object): Promise<void> {
+  await page.route(`**/api/public/events/${participationId}`, (route) =>
+    route.fulfill({ json: { ...withTimes, ...ending } }),
+  );
+  await page.goto(`/vote/${participationId}`);
+  await expect(page.locator('app-vote-ended')).toBeVisible();
+}
+
 async function votingByEmail(page: Page, { asksCode }: { asksCode: boolean }): Promise<void> {
   const eventApi = `**/api/public/events/${participationId}`;
   await page.route(eventApi, (route) =>
@@ -129,6 +152,23 @@ async function votingByEmail(page: Page, { asksCode }: { asksCode: boolean }): P
   await page.getByRole('button', { name: 'Quiero elegir mis preferencias…' }).click();
   await expect(page.getByLabel('Código', { exact: true })).toBeVisible();
 }
+
+async function votingFromList(page: Page, link: string): Promise<void> {
+  const eventApi = `**/api/public/events/${participationId}`;
+  await page.route(eventApi, (route) =>
+    route.fulfill({ json: { ...withTimes, hasVoterList: true } }),
+  );
+  await page.route(`${eventApi}/participations/mine`, (route) =>
+    route.fulfill({ json: { name: LONGEST_NAME, votes: null } }),
+  );
+  await page.route(`${eventApi}/participations`, (route) =>
+    route.fulfill({ status: 201, json: { participationId: randomUUID() } }),
+  );
+  await page.goto(link);
+  await expect(page.getByText(LONGEST_NAME).last()).toBeVisible();
+}
+
+const ownLink = `/vote/${participationId}/my-vote#t=${'T'.repeat(22)}`;
 
 /**
  * Turns the step's pages with its forward arrow until it leaves the step by `last`, with the
@@ -159,7 +199,34 @@ const pages: [string, (page: Page) => Promise<void>][] = [
   ["the voting page's days step", (page) => voting(page, 2)],
   ["the voting page's times step", (page) => voting(page, 3)],
   ["the voting page's end", (page) => voting(page, 4)],
+  ['the voting page once voting has closed', (page) => votingEnded(page, { state: 'closed' })],
+  [
+    'the voting page with its date confirmed',
+    (page) =>
+      votingEnded(page, { state: 'confirmed', confirmedOption: withTimes.options[1] ?? null }),
+  ],
+  ["the voting page from somebody's own link", (page) => votingFromList(page, ownLink)],
+  [
+    "the voting page's thanks, from somebody's own link",
+    async (page) => {
+      await votingFromList(page, ownLink);
+      await page.getByRole('button', { name: 'Me adapto a lo que elija la mayoría…' }).click();
+      await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeVisible();
+    },
+  ],
+  [
+    'the voting page that asks for their own link',
+    (page) => votingFromList(page, `/vote/${participationId}`),
+  ],
   ['the results page', (page) => page.goto(`/results/${resultsId}`).then(() => undefined)],
+  [
+    'the results page, its names unfolded',
+    async (page) => {
+      await page.goto(`/results/${resultsId}`);
+      await page.locator('app-name-list button').first().click();
+      await expect(page.getByText(`${LONGEST_NAME} (3)`)).toBeVisible();
+    },
+  ],
   [
     'the management page, every section open',
     async (page) => {

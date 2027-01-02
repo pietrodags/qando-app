@@ -38,11 +38,12 @@ import { GiveWay } from '../../shared/ui/give-way';
 import { Step, StepStack } from '../../shared/ui/step-stack';
 import { type Answers, allAvailable, resumed } from './answers';
 import { type Choice, type KeptCode, forgetCode, keepCode, keptCode } from './kept-code';
-import { MyVotes } from './my-votes';
+import { MyVotes, type StoredVote } from './my-votes';
+import { OwnLinkNeeded, type WhyOwnLink } from './own-link-needed';
 import { VoteConfirm } from './vote-confirm';
 import { VoteDays } from './vote-days';
 import { type Ended, type LateNotice, VoteEnded } from './vote-ended';
-import { VoteThanks } from './vote-thanks';
+import { VoteThanks, type WayBack } from './vote-thanks';
 import { VoteTimes } from './vote-times';
 import { type VoteNotice, VoteWelcome } from './vote-welcome';
 import { type CodeSent, type EmailShown, type Voter, VoterEmail } from './voter-email';
@@ -90,6 +91,7 @@ interface Sending {
     NgTemplateOutlet,
     LoadingState,
     NotFoundCard,
+    OwnLinkNeeded,
     Step,
     StepStack,
     Swap,
@@ -128,9 +130,20 @@ export class VotePage {
     params: () => this.eventId(),
     loader: ({ params }) => this.myVotes.stored(params),
   });
-  protected readonly unreadable = computed<Error | undefined>(() => {
+  private readonly holder = computed<StoredVote | null>(() =>
+    this.stored.hasValue() ? this.stored.value() : null,
+  );
+  private readonly hasVoterList = computed<boolean>(
+    () => this.event.hasValue() && this.event.value().hasVoterList === true,
+  );
+  /** With a list of who votes, nobody does before it is known who they are on it. */
+  private readonly holderUnread = computed<unknown>(() => {
+    const holder = this.holder();
+    return holder?.kind === 'unread' && this.hasVoterList() ? holder.error : this.stored.error();
+  });
+  protected readonly unreadable = computed<unknown>(() => {
     if (!this.event.hasValue()) return this.event.error();
-    return this.event.value().state === 'open' ? this.stored.error() : undefined;
+    return this.event.value().state === 'open' ? this.holderUnread() : undefined;
   });
   protected readonly asksEmail = computed<boolean>(
     () => this.event.hasValue() && this.event.value().voterIdentity === 'verified',
@@ -141,15 +154,21 @@ export class VotePage {
       this.event.hasValue() &&
       !this.event.isLoading() &&
       this.stored.hasValue() &&
+      this.holderUnread() === undefined &&
       this.voterEmail.ready(),
   );
   private readonly storedVote = computed(() => {
-    const stored = this.stored.hasValue() ? this.stored.value() : null;
-    return stored?.kind === 'voted' ? stored.vote : null;
+    const holder = this.holder();
+    return holder?.kind === 'voted' ? holder.vote : null;
   });
-  private readonly linkUnknown = computed(
-    () => this.stored.hasValue() && this.stored.value().kind === 'unknownLink',
-  );
+  private readonly linkUnknown = computed(() => this.holder()?.kind === 'unknownLink');
+  /** The name on the event's list of whoever votes here; null where the voter gives theirs. */
+  protected readonly listedAs = computed<string | null>(() => {
+    const holder = this.holder();
+    if (holder?.kind === 'listed') return holder.name;
+    const vote = this.hasVoterList() ? this.storedVote() : null;
+    return (vote?.byOrganizer ? null : vote?.name) ?? null;
+  });
   /** Read once for each voter: it is forgotten while the page still goes on from it. */
   private readonly kept = computed<KeptCode | null>(() => {
     const { eventId, account } = this.voterEmail.voter();
@@ -353,10 +372,27 @@ export class VotePage {
     this.failureFor('confirmed'),
   );
   private readonly sent = signal<{ voter: Voter; link: string; updated: boolean } | null>(null);
-  protected readonly thanks = computed<{ link: string; updated: boolean } | null>(() => {
+  protected readonly thanks = computed<{ wayBack: WayBack; updated: boolean } | null>(() => {
     const sent = this.sent();
-    return sent?.voter === this.voterEmail.voter() ? sent : null;
+    if (sent?.voter !== this.voterEmail.voter()) return null;
+    const { link, updated } = sent;
+    if (this.listedAs() !== null) return { wayBack: { kind: 'ownLink' }, updated };
+    return {
+      wayBack: this.asksEmail() ? { kind: 'email' } : { kind: 'privateLink', link },
+      updated,
+    };
   });
+  private readonly notOnTheList = signal<Voter | null>(null);
+  protected readonly ownLinkNeeded = computed<WhyOwnLink | null>(() => {
+    if (this.notOnTheList() === this.voterEmail.voter()) return 'refused';
+    if (!this.hasVoterList()) return null;
+    if (this.linkUnknown()) return 'unknownLink';
+    return this.holder()?.kind === 'none' ? 'groupLink' : null;
+  });
+  /** Another card has taken the place of the steps. */
+  private readonly stepsGone = computed<boolean>(
+    () => this.notFound() || !!(this.ended() ?? this.thanks() ?? this.ownLinkNeeded()),
+  );
 
   protected readonly hasTimes = computed(
     () => this.event.hasValue() && this.event.value().options.some(({ time }) => time !== null),
@@ -374,7 +410,7 @@ export class VotePage {
       halfDone: () => {
         const sending = this.sending();
         const voting = sending === 'quick' || sending === 'vote';
-        return !voting && !this.thanks() && !this.ended() && !this.notFound();
+        return !voting && !this.stepsGone();
       },
       signedOut: () => {
         this.focusSignedOut();
@@ -395,7 +431,7 @@ export class VotePage {
   /** The event too: the vote's error may say that it was cancelled, but `ended` ignores it. */
   protected readAgain(): void {
     this.event.reload();
-    if (this.stored.error()) this.stored.reload();
+    if (this.holderUnread()) this.stored.reload();
   }
 
   protected async choose(choice: Choice): Promise<void> {
@@ -456,8 +492,7 @@ export class VotePage {
   }
 
   private staysInStep1(eventId: string): boolean {
-    const gone = this.thanks() ?? this.ended() ?? this.code();
-    return eventId === this.eventId() && this.step() === 1 && !gone && !this.notFound();
+    return eventId === this.eventId() && this.step() === 1 && !this.code() && !this.stepsGone();
   }
 
   private accountName(): string {
@@ -524,7 +559,7 @@ export class VotePage {
     if (confirmed === null) return;
     if (confirmed === 'ready') await this.goOn(kept.choice);
     if (eventId !== this.eventId() || this.step() !== 1) return;
-    if (this.thanks() || this.ended() || this.notFound()) return;
+    if (this.stepsGone()) return;
     this.code.set(null);
     this.onceRendered(() => this.steps()?.focusCard());
   }
@@ -558,7 +593,8 @@ export class VotePage {
     this.refusedFor.set(null);
     try {
       const { link, updated } = await this.voterEmail.cast({
-        ...(named && { name: this.name().trim() }),
+        // With a list the API takes the name on it, but the list may have gone since it was read.
+        ...(named && { name: this.listedAs() ?? this.name().trim() }),
         votes,
       });
       this.sent.set({ voter, link, updated });
@@ -568,6 +604,7 @@ export class VotePage {
       if (code === 'OPTIONS_CHANGED') await this.showNewOptions(voter, way);
       else if (code === 'EMAIL_NOT_CONFIRMED') this.askEmailAgain(voter);
       else if (code === 'ALREADY_VOTED') await this.showVoteFound(voter, error);
+      else if (code === 'NOT_ON_THE_LIST') this.notOnTheList.set(voter);
       else if (!(await this.refuse(voter, error, this.voterEmail.vote() ? 'lateEdit' : null))) {
         this.failed.set({ voter, way, error });
       }

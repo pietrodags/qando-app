@@ -755,6 +755,55 @@ Then(
   },
 );
 
+Given(
+  'only {string}, {string} and {string} can vote, each with a link of their own',
+  async ({ events }, first: string, second: string, third: string) => {
+    await events.listVoters([first, second, third]);
+  },
+);
+
+When('I open the link of {string}', async ({ page, events }, name: string) => {
+  await page.goto(events.ownLink(name));
+});
+
+When('I open the link of {string} copied in part', async ({ page, events }, name: string) => {
+  await page.goto(events.ownLink(name).slice(0, -5));
+});
+
+When(
+  'I open the link of {string} in another browser',
+  async ({ otherBrowsers, events, myVote }, name: string) => {
+    const page = await otherBrowsers.page();
+    await page.goto(events.ownLink(name));
+    myVote.page = page;
+  },
+);
+
+Given(
+  'I have voted with the link of {string} and {string} available',
+  async ({ page, events, myVote }, name: string, date: string) => {
+    await page.goto(events.ownLink(name));
+    await sendAnswers(page, myVote, name, onlyAvailable(events, date));
+  },
+);
+
+Then('I vote as {string}, whose name I cannot change', async ({ myVote }, name: string) => {
+  const step = currentStep(myVote.page);
+  await expect(step.getByText(new RegExp(`^\\s*Votas como\\s+${name}\\s*$`))).toBeVisible();
+  await expect(step.getByText('Este enlace es solo tuyo: no lo reenvíes.')).toBeVisible();
+  await expect(nameField(myVote.page)).toHaveCount(0);
+});
+
+Then(
+  'I see the thank-you screen, which sends me to my own link to change my vote',
+  async ({ page }) => {
+    await expect(page.getByRole('heading', { name: '¡Hecho!' })).toBeVisible();
+    await expect(page.getByText(/^\s*Abre otra vez tu enlace/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Editar mi voto' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Copiar enlace' })).toHaveCount(0);
+  },
+);
+
 Then('the vote is not stored', async ({ events }) => {
   expect(await events.votesOf(events.latest.title)).toHaveLength(0);
 });

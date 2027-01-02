@@ -12,6 +12,17 @@ import { LinkCopier } from '../../shared/ui/link-copier';
 import { PageFocus } from '../../shared/ui/page-focus';
 import { capitalised, longDate } from './display';
 
+/** How the voter comes back to their vote, from any browser. */
+export type WayBack =
+  | {
+      readonly kind: 'privateLink';
+      /** A path: `/vote/:id/my-vote#t=<token>`. */
+      readonly link: string;
+    }
+  | { readonly kind: 'email' }
+  /** The one the organizer sent them, as somebody on the event's list. */
+  | { readonly kind: 'ownLink' };
+
 @Component({
   selector: 'app-vote-thanks',
   imports: [TranslocoPipe],
@@ -22,11 +33,7 @@ export class VoteThanks {
   readonly organizerName = input.required<string>();
   /** As `YYYY-MM-DD`. */
   readonly deadline = input.required<string>();
-  /**
-   * The private edit link, a path: `/vote/:id/my-vote#t=<token>`. Null where the voter's email
-   * finds the vote.
-   */
-  readonly editLink = input.required<string | null>();
+  readonly wayBack = input.required<WayBack>();
   readonly updated = input(false);
 
   private readonly transloco = inject(TranslocoService);

@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { VoterIdentity } from '@qando/contracts/public-events';
 import { closingInstant, type VoteState } from '@qando/domain';
+import { eq } from 'drizzle-orm';
 import { hashCapabilityToken, newCapabilityToken } from '../capability-token.js';
 import type { Database } from '../db/database.js';
 import {
   cancelledEvents,
   confirmations,
   events,
+  eventVoters,
   notifications,
   options,
   participations,
@@ -179,6 +181,32 @@ export async function seedEvent(db: Database, seed: EventSeed): Promise<SeededEv
     }
     return { ...links, optionIds, votes: storedVotes, cancelled: false, eventId };
   });
+}
+
+export interface SeededVoter {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Gives an event a list of who votes, from the saved one of `voterListId` or from one that nobody
+ * keeps, and answers its people in the order of `names`.
+ */
+export async function seedVoters(
+  db: Pick<Database, 'update' | 'insert'>,
+  eventId: string,
+  names: readonly string[],
+  voterListId: string = randomUUID(),
+): Promise<SeededVoter[]> {
+  await db
+    .update(events)
+    .set({ voterListId, voterListName: 'Familia' })
+    .where(eq(events.id, eventId));
+  const people = names.map((name) => ({ id: randomUUID(), name }));
+  if (people.length > 0) {
+    await db.insert(eventVoters).values(people.map((person) => ({ ...person, eventId })));
+  }
+  return people;
 }
 
 /** The email is compared as Better Auth stores it, lowercase. */

@@ -1,0 +1,47 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: var(--q-space-8) 0 var(--q-space-7);
+  color: var(--q-text);
+  font-size: var(--q-fs-2xl);
+  font-weight: var(--q-fw-bold);
+  line-height: var(--q-lh-tight);
+
+  @include bp.from-tablet {
+    font-size: var(--q-fs-4xl);
+  }
+}
+
+.proposal,
+.note-intro,
+.deadline {
+  margin: 0 0 var(--q-space-3);
+  font-size: var(--q-fs-md);
+  line-height: var(--q-lh-normal);
+}
+
+.emph {
+  font-size: var(--q-fs-base);
+  font-weight: var(--q-fw-bold);
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.note {
+  margin: 0 0 var(--q-space-8);
+  font-size: var(--q-fs-sm-plus);
+  font-style: italic;
+  line-height: var(--q-lh-normal);
+}
+
+.deadline {
+  // None under it: the notices unfolding there would add it at once, uncollapsed.
+  margin: var(--q-space-8) 0 0;
+}

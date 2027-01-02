@@ -15,10 +15,11 @@
 
 <div class="change">
   <h3 class="change-title">{{ 'vote.thanks.changeTitle' | transloco }}</h3>
-  @if (editLink(); as link) {
+  @let back = wayBack();
+  @if (back.kind === 'privateLink') {
     <p class="change-help" [innerHTML]="'vote.thanks.changeHelp' | transloco"></p>
     <div class="actions">
-      <a class="action" [href]="link">
+      <a class="action" [href]="back.link">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -35,7 +36,7 @@
         </svg>
         {{ 'vote.thanks.editLink' | transloco }}
       </a>
-      <button class="action copy" type="button" (click)="copy(link)">
+      <button class="action copy" type="button" (click)="copy(back.link)">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -55,6 +56,10 @@
     </div>
     <p class="keep-private">{{ 'vote.thanks.keepPrivate' | transloco }}</p>
   } @else {
-    <p class="change-help">{{ 'vote.byEmail.changeHelp' | transloco }}</p>
+    <p class="change-help">
+      {{
+        (back.kind === 'email' ? 'vote.byEmail.changeHelp' : 'vote.thanks.ownLinkHelp') | transloco
+      }}
+    </p>
   }
 </div>

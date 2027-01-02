@@ -1,0 +1,38 @@
+@use 'arrival';
+@use 'breakpoints' as bp;
+@use 'vote-notice';
+
+// As tall over the title as a step's card, whose label is not here.
+:host {
+  display: block;
+  padding: calc(var(--q-space-11) + var(--q-space-7)) var(--q-space-8) var(--q-space-10);
+  border: var(--q-border-edge);
+  border-radius: var(--q-radius-card);
+  background: var(--q-card-highlight), var(--q-card-bg);
+  box-shadow: var(--q-shadow-card);
+  color: var(--q-text);
+  font-family: var(--q-font-brand);
+  text-align: center;
+
+  @include arrival.card($host: true);
+
+  @include bp.from-tablet {
+    padding: calc(var(--q-space-12) + var(--q-space-7)) var(--q-space-10) var(--q-space-11);
+  }
+}
+
+.notice {
+  @include vote-notice.box;
+
+  margin: var(--q-space-10) auto 0;
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.privacy {
+  margin: var(--q-space-8) 0 0;
+  font-size: var(--q-fs-sm-plus);
+}

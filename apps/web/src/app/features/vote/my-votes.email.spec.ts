@@ -334,7 +334,7 @@ describe('MyVotes, in an event that asks for the email', () => {
       localStorage.setItem(storageKey, HELD);
       const reading = votes.stored('k3Jd9');
       await answerRead(HELD, 'failed');
-      await expect(reading).resolves.toEqual({ kind: 'unread' });
+      await expect(reading).resolves.toMatchObject({ kind: 'unread' });
       const anas = votes.bySession('k3Jd9', ana);
 
       const refused = anas.confirm();

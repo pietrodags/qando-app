@@ -9,7 +9,7 @@ import {
   type VoteSeed,
 } from '@qando/api/seed';
 import { test as base } from 'playwright-bdd';
-import { RestartedApi } from '../api-process.js';
+import { RestartedApi, apiEnvironment } from '../api-process.js';
 import { Assistants } from '../assistants.js';
 import { databaseUrl } from '../database-url.js';
 import { Google } from '../google/google.js';
@@ -22,6 +22,7 @@ export class StoredEvents {
   readonly #seeder: Seeder;
   readonly #clock: ScenarioClock;
   readonly #byTitle = new Map<string, { seed: EventSeed; seeded: SeededEvent }>();
+  readonly #ownLinks = new Map<string, string>();
   #latest: SeededEvent | undefined;
   #stored = 0;
   /**
@@ -58,6 +59,23 @@ export class StoredEvents {
   get latest(): SeededEvent {
     if (!this.#latest) throw new Error('The scenario stored no event');
     return this.#latest;
+  }
+
+  /** Only these people vote in the latest event from now on, each with a link of their own. */
+  async listVoters(names: readonly string[]): Promise<void> {
+    const { title, publicId, eventId } = this.latest;
+    if (eventId === null) throw new Error(`"${title}" was stored cancelled: nobody votes in it`);
+    const secret = apiEnvironment.BETTER_AUTH_SECRET;
+    const tokens = await this.#seeder.listVoters(eventId, names, secret);
+    names.forEach((name, index) => {
+      this.#ownLinks.set(name, `/vote/${publicId}/my-vote#t=${tokens[index] ?? ''}`);
+    });
+  }
+
+  ownLink(name: string): string {
+    const link = this.#ownLinks.get(name);
+    if (link === undefined) throw new Error(`"${name}" is on no list of the scenario`);
+    return link;
   }
 
   votesOf(title: string): Promise<VoteSeed[]> {

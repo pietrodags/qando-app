@@ -42,6 +42,7 @@ li {
   box-shadow: var(--q-names-chip-outline);
   color: var(--q-text);
   font-size: var(--q-fs-sm);
+  overflow-wrap: anywhere;
 }
 
 .preferred {
