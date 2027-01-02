@@ -99,7 +99,14 @@ describe('readScriptArguments', () => {
   });
 
   it('refuses an edit link without its token, or with what is not a whole one', () => {
-    for (const end of ['', '#t=', '#t=Hy4mQ7vZ2x', '#t=Hy4mQ7vZ2xT9bLm4Np0RsA.']) {
+    for (const end of [
+      '',
+      '#t=',
+      '#t=Hy4mQ7vZ2x',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsA.',
+      '#t=Hy4mQ7vZ2xT9bLm4Np0RsAMarta',
+      '#Hy4mQ7vZ2xT9bLm4Np0RsA',
+    ]) {
       expect(
         readScriptArguments([`https://qando.app/vote/k3JdQ9vZ2xT9bLm4Np0Rs8/my-vote${end}`]),
       ).toEqual({
@@ -394,10 +401,9 @@ describe('describeDeletion', () => {
   it('says why a link may find nobody, and how to look for them then', () => {
     expect(said(byLink, { outcome: 'no vote', title: 'Cena de verano' })).toBe(
       'The edit link holds no vote of "Cena de verano" and is of nobody on a list there: it was ' +
-        'deleted already, the organizer has changed who votes since, the link is not complete, or ' +
-        'BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
-        "deleted. If the organizer sent them that link, look for their name with the event's link: " +
-        'it may still be on a list.',
+        'deleted already, the organizer has changed who votes since, or BETTER_AUTH_SECRET is not ' +
+        'the one the API runs with or was changed since. Nothing deleted. If the organizer sent ' +
+        "them that link, look for their name with the event's link: it may still be on a list.",
     );
   });
 

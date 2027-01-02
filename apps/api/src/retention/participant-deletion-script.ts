@@ -1,4 +1,3 @@
-import { voteTokenSchema } from '@qando/contracts';
 import { codeEmailSchema } from '@qando/contracts/auth';
 import type { IdentifiedVote, ParticipantDeletion, VoterRequest } from './participant-deletion.js';
 
@@ -53,14 +52,13 @@ export function readScriptArguments(args: readonly string[]): ScriptArguments {
       : { problem: "Give one of the voter's edit link, their name or their email." };
   }
   if (read.token !== undefined) {
-    const { data: token } = voteTokenSchema.safeParse(read.token);
-    return token === undefined
+    return read.token === null
       ? {
           problem:
             'The edit link has no token after "#t=", or not a whole one: check it was copied ' +
             'whole, with nothing after it.',
         }
-      : { request: { publicId: read.publicId, token }, confirmed };
+      : { request: { publicId: read.publicId, token: read.token }, confirmed };
   }
   const name = words.join(' ').trim();
   if (name === '') {
@@ -77,12 +75,13 @@ function readLink(pasted: string): { publicId: string; token?: string | null } |
   const link = pasted.trim();
   const url = URL.parse(/^https?:/i.test(link) ? link : `https://${link}`);
   if (url === null) return null;
-  // The ID whole (`newCapabilityToken`): a cut one would be answered as of an event deleted since.
+  // The ID and the token whole, with nothing after them (`newCapabilityToken`): looked for as they
+  // came, the answer would be that the event, or the vote, was deleted already.
   const path = /^\/vote\/([\w-]{22})(\/my-vote)?\/?$/.exec(url.pathname);
   if (!path?.[1]) return null;
   const publicId = path[1];
   if (path[2] === undefined) return { publicId };
-  return { publicId, token: new URLSearchParams(url.hash.slice(1)).get('t') };
+  return { publicId, token: /#t=([\w-]{22})$/.exec(url.hash)?.[1] ?? null };
 }
 
 export function describeDeletion(request: VoterRequest, deletion: ParticipantDeletion): string {
@@ -137,9 +136,9 @@ export function describeDeletion(request: VoterRequest, deletion: ParticipantDel
         ? `No vote of "${deletion.title}" is named "${request.name}", nor is anybody on a list ` +
             `of who votes there. Nothing deleted. ${askTheOrganizer}`
         : `The edit link holds no vote of "${deletion.title}" and is of nobody on a list there: ` +
-            'it was deleted already, the organizer has changed who votes since, the link is not ' +
-            'complete, or BETTER_AUTH_SECRET is not the one the API runs with or was changed ' +
-            'since. Nothing deleted. ' +
+            'it was deleted already, the organizer has changed who votes since, or ' +
+            'BETTER_AUTH_SECRET is not the one the API runs with or was changed since. Nothing ' +
+            'deleted. ' +
             "If the organizer sent them that link, look for their name with the event's link: it " +
             'may still be on a list.';
     case 'several':
